@@ -297,6 +297,12 @@ With the flag off, nothing changes. With the flag on, these items change:
     its keys in sorted order. Today the order is that of the header map of
     Blink. The merge of duplicate headers and the case of the names do not
     change.
+*   **URL length limit (`url.mojom.Url`):** `DevToolsRendererRequest.url`,
+    `DevToolsRendererResponse.url`, `DevToolsRendererInitiator.url`, and
+    `document_url` use `url.mojom.Url`. Mojo rejects URLs longer than
+    `url::kMaxURLChars` (2 MB) and non-URL strings, turning them into an
+    empty `GURL` (`""`). In practice this affects `data:` URLs larger than
+    2 MB and non-URL initiator strings.
 
 All other fields, the event order, the targets that get each event, the
 `dataReceived` chunks, the timestamps, `Network.getResponseBody`,

@@ -31,7 +31,9 @@
 #include "third_party/blink/renderer/core/inspector/inspector_network_agent.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/containers/span_or_size.h"
@@ -39,8 +41,10 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/url_pattern/simple_url_pattern_matcher.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/cert/ct_sct_to_string.h"
@@ -50,10 +54,13 @@
 #include "net/ssl/ssl_cipher_suite_names.h"
 #include "net/ssl/ssl_connection_status_flags.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
+#include "services/network/public/cpp/features.h"
+#include "services/network/public/mojom/http_raw_headers.mojom-blink.h"
 #include "services/network/public/mojom/referrer_policy.mojom-blink.h"
 #include "services/network/public/mojom/trust_tokens.mojom-blink.h"
 #include "services/network/public/mojom/websocket.mojom-blink.h"
 #include "third_party/blink/public/common/loader/referrer_utils.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom-blink.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/mixed_content.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/request_context_frame_type.mojom-blink.h"
@@ -69,6 +76,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/inspector/ad_tagging_utils.h"
+#include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/network_resources_data.h"
@@ -1287,12 +1295,297 @@ BuildObjectForResourceResponse(const ResourceResponse& response,
   return response_object;
 }
 
+// The functions below build the typed reports that the browser process turns
+// into CDP events when network::features::kDevToolsNetworkEventsInBrowser is
+// enabled. See devtools_network_event.mojom. They report the same data as
+// BuildObjectForResourceRequest() and BuildObjectForResourceResponse(), but
+// they do not report connection or security data. The browser process takes
+// that data from the network service.
+
+// Returns `value`, or the empty string when `value` is null. A Mojo string
+// that is not nullable cannot be null.
+static String NonNullString(const String& value) {
+  return value.IsNull() ? g_empty_string : value;
+}
+
+static Vector<network::mojom::blink::HttpRawHeaderPairPtr> BuildRendererHeaders(
+    const HTTPHeaderMap& headers) {
+  Vector<network::mojom::blink::HttpRawHeaderPairPtr> result;
+  for (const auto& header : headers) {
+    result.push_back(network::mojom::blink::HttpRawHeaderPair::New(
+        header.key, NonNullString(header.value)));
+  }
+  return result;
+}
+
+static mojom::blink::DevToolsRendererResourceType ToRendererResourceType(
+    InspectorPageAgent::ResourceType type) {
+  using Type = mojom::blink::DevToolsRendererResourceType;
+  switch (type) {
+    case InspectorPageAgent::kDocumentResource:
+      return Type::kDocument;
+    case InspectorPageAgent::kStylesheetResource:
+      return Type::kStylesheet;
+    case InspectorPageAgent::kImageResource:
+      return Type::kImage;
+    case InspectorPageAgent::kFontResource:
+      return Type::kFont;
+    case InspectorPageAgent::kMediaResource:
+      return Type::kMedia;
+    case InspectorPageAgent::kScriptResource:
+      return Type::kScript;
+    case InspectorPageAgent::kTextTrackResource:
+      return Type::kTextTrack;
+    case InspectorPageAgent::kXHRResource:
+      return Type::kXHR;
+    case InspectorPageAgent::kFetchResource:
+      return Type::kFetch;
+    case InspectorPageAgent::kEventSourceResource:
+      return Type::kEventSource;
+    case InspectorPageAgent::kWebSocketResource:
+      return Type::kWebSocket;
+    case InspectorPageAgent::kManifestResource:
+      return Type::kManifest;
+    case InspectorPageAgent::kSignedExchangeResource:
+      return Type::kSignedExchange;
+    case InspectorPageAgent::kPingResource:
+      return Type::kPing;
+    case InspectorPageAgent::kOtherResource:
+      return Type::kOther;
+  }
+  return Type::kOther;
+}
+
+// Returns null for kUnset.
+static std::optional<mojom::blink::DevToolsRendererRenderBlockingBehavior>
+ToRendererRenderBlockingBehavior(RenderBlockingBehavior behavior) {
+  using Behavior = mojom::blink::DevToolsRendererRenderBlockingBehavior;
+  switch (behavior) {
+    case RenderBlockingBehavior::kUnset:
+      return std::nullopt;
+    case RenderBlockingBehavior::kBlocking:
+      return Behavior::kBlocking;
+    case RenderBlockingBehavior::kNonBlocking:
+      return Behavior::kNonBlocking;
+    case RenderBlockingBehavior::kNonBlockingDynamic:
+      return Behavior::kNonBlockingDynamic;
+    case RenderBlockingBehavior::kPotentiallyBlocking:
+      return Behavior::kPotentiallyBlocking;
+    case RenderBlockingBehavior::kInBodyParserBlocking:
+      return Behavior::kInBodyParserBlocking;
+  }
+  return std::nullopt;
+}
+
+// Returns the DevTools navigation token of `loader`: CDP Network.LoaderId.
+// Returns null when there is no loader (a worker).
+static std::optional<base::UnguessableToken> RendererLoaderId(
+    DocumentLoader* loader) {
+  if (!loader || loader->GetDevToolsNavigationToken().is_empty()) {
+    return std::nullopt;
+  }
+  return loader->GetDevToolsNavigationToken();
+}
+
+// Returns the DevTools token of the frame of `loader`: CDP Page.FrameId.
+// Returns null when there is no frame (a worker).
+static std::optional<base::UnguessableToken> RendererFrameId(
+    DocumentLoader* loader) {
+  LocalFrame* frame = loader ? loader->GetFrame() : nullptr;
+  if (!frame || frame->GetDevToolsFrameToken().is_empty()) {
+    return std::nullopt;
+  }
+  return frame->GetDevToolsFrameToken();
+}
+
+// Builds the initiator of a report from the CDP initiator that
+// BuildInitiatorObject() makes. V8 gives the stack only in serialized form,
+// so the stack stays CBOR.
+static mojom::blink::DevToolsRendererInitiatorPtr BuildRendererInitiator(
+    protocol::Network::Initiator& initiator) {
+  auto result = mojom::blink::DevToolsRendererInitiator::New();
+  const String type = initiator.getType();
+  if (type == protocol::Network::Initiator::TypeEnum::Parser) {
+    result->type = mojom::blink::DevToolsRendererInitiatorType::kParser;
+  } else if (type == protocol::Network::Initiator::TypeEnum::Script) {
+    result->type = mojom::blink::DevToolsRendererInitiatorType::kScript;
+  } else {
+    result->type = mojom::blink::DevToolsRendererInitiatorType::kOther;
+  }
+  if (auto* stack = initiator.getStack(nullptr)) {
+    std::vector<uint8_t> cbor;
+    stack->AppendSerialized(&cbor);
+    result->stack_cbor = mojo_base::BigBuffer(cbor);
+  }
+  if (initiator.hasUrl()) {
+    result->url = KURL(initiator.getUrl(String()));
+  }
+  if (initiator.hasLineNumber()) {
+    result->line_number = static_cast<int32_t>(initiator.getLineNumber(0));
+  }
+  if (initiator.hasColumnNumber()) {
+    result->column_number = static_cast<int32_t>(initiator.getColumnNumber(0));
+  }
+  return result;
+}
+
+// Builds the ad provenance of a report from the CDP object that
+// CreateAdProvenanceProtocolObject() makes.
+static mojom::blink::DevToolsRendererAdProvenancePtr BuildRendererAdProvenance(
+    protocol::Network::AdProvenance& provenance) {
+  auto result = mojom::blink::DevToolsRendererAdProvenance::New();
+  if (provenance.hasFilterlistRule()) {
+    result->filterlist_rule = provenance.getFilterlistRule(String());
+  }
+  if (auto* ancestry = provenance.getAdScriptAncestry(nullptr)) {
+    auto renderer_ancestry = mojom::blink::DevToolsRendererAdAncestry::New();
+    for (const auto& script : *ancestry->getAncestryChain()) {
+      renderer_ancestry->ancestry_chain.push_back(
+          mojom::blink::DevToolsRendererAdScriptIdentifier::New(
+              NonNullString(script->getScriptId()),
+              NonNullString(script->getDebuggerId()),
+              NonNullString(script->getName())));
+    }
+    if (ancestry->hasRootScriptFilterlistRule()) {
+      renderer_ancestry->root_script_filterlist_rule =
+          ancestry->getRootScriptFilterlistRule(String());
+    }
+    result->ad_script_ancestry = std::move(renderer_ancestry);
+  }
+  return result;
+}
+
+static mojom::blink::DevToolsRendererRequestPtr BuildRendererRequest(
+    const ResourceRequest& request,
+    scoped_refptr<EncodedFormData> post_data,
+    size_t max_body_size,
+    AdTracker* ad_tracker) {
+  auto result = mojom::blink::DevToolsRendererRequest::New();
+  result->url = request.Url();
+  result->method = NonNullString(request.HttpMethod());
+
+  // The request's referrer must be generated at this point.
+  DCHECK_NE(request.ReferrerString(), Referrer::ClientReferrerString());
+  HTTPHeaderMap headers = request.HttpHeaderFields();
+  headers.Set(http_names::kReferer, AtomicString(request.ReferrerString()));
+  // The context User-Agent is not a header, but the network service sends it
+  // unless the request has a User-Agent header.
+  if (!request.ContentUserAgent().IsNull() &&
+      !headers.Contains(http_names::kUserAgent)) {
+    headers.Set(http_names::kUserAgent, request.ContentUserAgent());
+  }
+  result->headers = BuildRendererHeaders(headers);
+
+  result->priority = WebURLRequest::ConvertToNetPriority(request.Priority());
+  result->referrer_policy = request.GetReferrerPolicy();
+  if (request.TrustTokenParams()) {
+    result->trust_token_params = request.TrustTokenParams()->Clone();
+  }
+  if (const std::optional<AdProvenance>& ad_provenance =
+          request.GetAdProvenance()) {
+    result->is_ad_related = true;
+    result->ad_provenance = BuildRendererAdProvenance(
+        *CreateAdProvenanceProtocolObject(ad_tracker, *ad_provenance));
+  }
+
+  // Report the body as FormDataToString() does: only when all elements are in
+  // memory and the body is within the session limit.
+  if (!post_data || post_data->IsEmpty()) {
+    return result;
+  }
+  result->has_post_data = true;
+  const bool all_in_memory = std::ranges::all_of(
+      post_data->Elements(), [](const FormDataElement& element) {
+        return element.type_ == FormDataElement::kData;
+      });
+  if (!all_in_memory ||
+      (max_body_size != 0 && post_data->SizeInBytes() > max_body_size)) {
+    return result;
+  }
+  // The browser process builds postData from the entries.
+  for (const FormDataElement& element : post_data->Elements()) {
+    result->post_data_entries.emplace_back(base::as_byte_span(element.data_));
+  }
+  return result;
+}
+
+// Returns null for a null response. `request_id` is the DevTools id of the
+// request that received `response`.
+static mojom::blink::DevToolsRendererResponsePtr BuildRendererResponse(
+    const ResourceResponse& response,
+    const Resource* cached_resource = nullptr,
+    const String& request_id = String(),
+    bool* is_empty = nullptr) {
+  if (response.IsNull()) {
+    return nullptr;
+  }
+  auto result = mojom::blink::DevToolsRendererResponse::New();
+  result->url = response.CurrentRequestUrl();
+  result->status_code = response.HttpStatusCode();
+  result->status_text = NonNullString(response.HttpStatusText());
+  result->headers = BuildRendererHeaders(response.HttpHeaderFields());
+
+  // Use mime type and charset from cached resource in case the one in response
+  // is empty or the response is a 304 Not Modified.
+  String mime_type = response.MimeType();
+  String charset = response.TextEncodingName();
+  if (cached_resource) {
+    if (mime_type.empty() || response.HttpStatusCode() == 304) {
+      mime_type = cached_resource->GetResponse().MimeType();
+    }
+    if (charset.empty() || response.HttpStatusCode() == 304) {
+      charset = cached_resource->GetResponse().TextEncodingName();
+    }
+  }
+  if (is_empty) {
+    *is_empty = !result->status_code && mime_type.empty() &&
+                !response.HttpHeaderFields().size();
+  }
+  result->mime_type = NonNullString(mime_type);
+  result->charset = NonNullString(charset);
+
+  result->encoded_data_length = response.EncodedDataLength();
+  result->from_disk_cache = response.WasCached();
+  result->from_prefetch_cache = response.WasInPrefetchCache();
+  result->from_early_hints =
+      cached_resource && cached_resource->IsPreloadedByEarlyHints();
+  if (response.WasFetchedViaServiceWorker()) {
+    result->service_worker_response_source =
+        response.GetServiceWorkerResponseSource();
+  }
+  result->cache_storage_cache_name =
+      NonNullString(response.CacheStorageCacheName());
+  if (response.GetServiceWorkerRouterInfo()) {
+    result->service_worker_router_info =
+        response.GetServiceWorkerRouterInfo()->ToMojo();
+  }
+  if (auto* timing = response.GetResourceLoadTiming()) {
+    result->timing = timing->ToMojo();
+  }
+  result->response_time = response.ResponseTime();
+  result->security_state_unknown =
+      response.GetSecurityStyle() == SecurityStyle::kUnknown;
+
+  // The memory cache served this response when the resource belongs to a
+  // different request. Name that request, so that the browser process can use
+  // the record of the response that loaded the resource.
+  if (cached_resource && !request_id.IsNull()) {
+    String original_request_id = IdentifiersFactory::SubresourceRequestId(
+        cached_resource->InspectorId());
+    if (!original_request_id.IsNull() && original_request_id != request_id) {
+      result->original_request_id = original_request_id;
+    }
+  }
+  return result;
+}
+
 InspectorNetworkAgent::~InspectorNetworkAgent() = default;
 
 void InspectorNetworkAgent::Trace(Visitor* visitor) const {
   visitor->Trace(inspected_frames_);
   visitor->Trace(worker_or_worklet_global_scope_);
   visitor->Trace(resources_data_);
+  visitor->Trace(devtools_session_);
   visitor->Trace(replay_xhrs_);
   visitor->Trace(pending_xhr_replay_data_);
   InspectorBaseAgent::Trace(visitor);
@@ -1352,8 +1645,21 @@ void InspectorNetworkAgent::DidBlockRequest(
   // the ResourceRequestBlockedReason::kConversionRequest even when everything
   // worked out fine, we mark the request as successful, as to not confuse devs.
   if (reason == ResourceRequestBlockedReason::kConversionRequest) {
-    GetFrontend()->loadingFinished(
-        request_id, base::TimeTicks::Now().since_origin().InSecondsF(), 0, 0);
+    EmitLoadingFinished(request_id, base::TimeTicks::Now(), 0, 0);
+    return;
+  }
+
+  if (SendsTypedNetworkEvents()) {
+    auto event = mojom::blink::DevToolsRendererLoadingFailed::New();
+    event->request_id = NonNullString(request_id);
+    event->resource_type =
+        ToRendererResourceType(resources_data_->GetResourceType(request_id));
+    event->error_code = net::ERR_BLOCKED_BY_CLIENT;
+    event->extended_error_code = static_cast<int>(reason);
+    event->blocked_before_start = true;
+    event->timestamp = base::TimeTicks::Now();
+    devtools_session_->SendNetworkEvent(
+        mojom::blink::DevToolsNetworkEvent::NewLoadingFailed(std::move(event)));
     return;
   }
 
@@ -1370,6 +1676,16 @@ void InspectorNetworkAgent::DidChangeResourcePriority(
     uint64_t identifier,
     ResourceLoadPriority load_priority) {
   String request_id = RequestId(loader, identifier);
+  if (SendsTypedNetworkEvents()) {
+    auto event = mojom::blink::DevToolsRendererPriorityChanged::New();
+    event->request_id = NonNullString(request_id);
+    event->priority = WebURLRequest::ConvertToNetPriority(load_priority);
+    event->timestamp = base::TimeTicks::Now();
+    devtools_session_->SendNetworkEvent(
+        mojom::blink::DevToolsNetworkEvent::NewPriorityChanged(
+            std::move(event)));
+    return;
+  }
   GetFrontend()->resourceChangedPriority(
       request_id, ResourcePriorityJSON(load_priority),
       base::TimeTicks::Now().since_origin().InSecondsF());
@@ -1441,55 +1757,93 @@ void InspectorNetworkAgent::WillSendRequestInternal(
       loader && loader->GetFrame()
           ? loader->GetFrame()->GetAdTracker()
           : AdTracker::FromExecutionContext(GetTargetExecutionContext());
-  std::unique_ptr<protocol::Network::Request> request_info(
-      BuildObjectForResourceRequest(request, post_data,
-                                    max_post_data_size_.Get(), ad_tracker));
+  if (SendsTypedNetworkEvents()) {
+    // The browser process builds the CDP event from this report.
+    auto event = mojom::blink::DevToolsRendererRequestWillBeSent::New();
+    event->request_id = NonNullString(request_id);
+    event->loader_id = RendererLoaderId(loader);
+    event->frame_id = RendererFrameId(loader);
+    event->document_url =
+        UrlWithoutFragment(loader ? loader->Url() : fetch_context_url);
+    event->resource_type = ToRendererResourceType(type);
+    event->initiator = BuildRendererInitiator(*initiator_object);
+    if (render_blocking_behavior) {
+      event->render_blocking_behavior =
+          ToRendererRenderBlockingBehavior(*render_blocking_behavior);
+    }
+    event->has_user_gesture = request.HasUserGesture();
+    event->request = BuildRendererRequest(
+        request, post_data, max_post_data_size_.Get(), ad_tracker);
+    // |loader| is null while inspecting worker.
+    if (loader) {
+      event->request->mixed_content_type =
+          MixedContentChecker::ContextTypeForInspector(loader->GetFrame(),
+                                                       request);
+    }
+    event->request->is_link_preload = options.initiator_info.is_link_preload;
+    if (loader && loader->GetFrame() && loader->GetFrame()->GetDocument()) {
+      event->request->is_same_site =
+          loader->GetFrame()->GetDocument()->SiteForCookies().IsFirstParty(
+              GURL(request.Url()));
+    }
+    event->redirect_response = BuildRendererResponse(redirect_response);
+    event->redirect_has_extra_info = redirect_response.EmittedExtraInfo();
+    event->timestamp = timestamp;
+    event->wall_time = base::Time::Now();
+    devtools_session_->SendNetworkEvent(
+        mojom::blink::DevToolsNetworkEvent::NewRequestWillBeSent(
+            std::move(event)));
+  } else {
+    std::unique_ptr<protocol::Network::Request> request_info(
+        BuildObjectForResourceRequest(request, post_data,
+                                      max_post_data_size_.Get(), ad_tracker));
 
-  // |loader| is null while inspecting worker.
-  // TODO(horo): Refactor MixedContentChecker and set mixed content type even if
-  // |loader| is null.
-  if (loader) {
-    request_info->setMixedContentType(MixedContentTypeForContextType(
-        MixedContentChecker::ContextTypeForInspector(loader->GetFrame(),
-                                                     request)));
-  }
+    // |loader| is null while inspecting worker.
+    // TODO(horo): Refactor MixedContentChecker and set mixed content type even
+    // if |loader| is null.
+    if (loader) {
+      request_info->setMixedContentType(MixedContentTypeForContextType(
+          MixedContentChecker::ContextTypeForInspector(loader->GetFrame(),
+                                                       request)));
+    }
 
-  request_info->setReferrerPolicy(
-      GetReferrerPolicy(request.GetReferrerPolicy()));
-  if (options.initiator_info.is_link_preload) {
-    request_info->setIsLinkPreload(true);
-  }
+    request_info->setReferrerPolicy(
+        GetReferrerPolicy(request.GetReferrerPolicy()));
+    if (options.initiator_info.is_link_preload) {
+      request_info->setIsLinkPreload(true);
+    }
 
-  String resource_type = InspectorPageAgent::ResourceTypeJson(type);
-  String documentURL = loader
-                           ? UrlWithoutFragment(loader->Url()).GetString()
-                           : UrlWithoutFragment(fetch_context_url).GetString();
-  std::optional<String> maybe_frame_id;
-  if (!frame_id.empty()) {
-    maybe_frame_id = frame_id;
-  }
-  if (loader && loader->GetFrame() && loader->GetFrame()->GetDocument()) {
-    request_info->setIsSameSite(
-        loader->GetFrame()->GetDocument()->SiteForCookies().IsFirstParty(
-            GURL(request.Url())));
-  }
+    String resource_type = InspectorPageAgent::ResourceTypeJson(type);
+    String documentURL =
+        loader ? UrlWithoutFragment(loader->Url()).GetString()
+               : UrlWithoutFragment(fetch_context_url).GetString();
+    std::optional<String> maybe_frame_id;
+    if (!frame_id.empty()) {
+      maybe_frame_id = frame_id;
+    }
+    if (loader && loader->GetFrame() && loader->GetFrame()->GetDocument()) {
+      request_info->setIsSameSite(
+          loader->GetFrame()->GetDocument()->SiteForCookies().IsFirstParty(
+              GURL(request.Url())));
+    }
 
-  std::optional<String> protocol_render_blocking_behavior;
-  if (render_blocking_behavior &&
-      *render_blocking_behavior != RenderBlockingBehavior::kUnset) {
-    protocol_render_blocking_behavior =
-        RenderBlockingBehaviorToString(*render_blocking_behavior);
-  }
+    std::optional<String> protocol_render_blocking_behavior;
+    if (render_blocking_behavior &&
+        *render_blocking_behavior != RenderBlockingBehavior::kUnset) {
+      protocol_render_blocking_behavior =
+          RenderBlockingBehaviorToString(*render_blocking_behavior);
+    }
 
-  GetFrontend()->requestWillBeSent(
-      request_id, loader_id, documentURL, std::move(request_info),
-      timestamp.since_origin().InSecondsF(),
-      base::Time::Now().InSecondsFSinceUnixEpoch(), std::move(initiator_object),
-      redirect_response.EmittedExtraInfo(),
-      BuildObjectForResourceResponse(redirect_response,
-                                     GetTargetExecutionContext()),
-      resource_type, std::move(maybe_frame_id), request.HasUserGesture(),
-      std::move(protocol_render_blocking_behavior));
+    GetFrontend()->requestWillBeSent(
+        request_id, loader_id, documentURL, std::move(request_info),
+        timestamp.since_origin().InSecondsF(),
+        base::Time::Now().InSecondsFSinceUnixEpoch(),
+        std::move(initiator_object), redirect_response.EmittedExtraInfo(),
+        BuildObjectForResourceResponse(redirect_response,
+                                       GetTargetExecutionContext()),
+        resource_type, std::move(maybe_frame_id), request.HasUserGesture(),
+        std::move(protocol_render_blocking_behavior));
+  }
   if (options.synchronous_policy == SynchronousPolicy::kRequestSynchronously) {
     GetFrontend()->flush();
   }
@@ -1666,9 +2020,78 @@ void InspectorNetworkAgent::WillSendRequest(
                           std::make_optional(render_blocking_behavior));
 }
 
+void InspectorNetworkAgent::SetDevToolsSession(DevToolsSession* session) {
+  devtools_session_ = session;
+}
+
+bool InspectorNetworkAgent::SendsTypedNetworkEvents() const {
+  return devtools_session_ &&
+         base::FeatureList::IsEnabled(
+             network::features::kDevToolsNetworkEventsInBrowser);
+}
+
+void InspectorNetworkAgent::EmitRequestServedFromCache(
+    const String& request_id) {
+  if (!SendsTypedNetworkEvents()) {
+    GetFrontend()->requestServedFromCache(request_id);
+    return;
+  }
+  devtools_session_->SendNetworkEvent(
+      mojom::blink::DevToolsNetworkEvent::NewRequestServedFromCache(
+          mojom::blink::DevToolsRendererRequestServedFromCache::New(
+              NonNullString(request_id))));
+}
+
+void InspectorNetworkAgent::EmitDataReceived(
+    const String& request_id,
+    int data_length,
+    int encoded_data_length,
+    std::optional<base::span<const uint8_t>> data) {
+  const base::TimeTicks timestamp = base::TimeTicks::Now();
+  if (!SendsTypedNetworkEvents()) {
+    std::optional<protocol::Binary> binary_data;
+    if (data) {
+      binary_data = protocol::Binary::fromSpan(*data);
+    }
+    GetFrontend()->dataReceived(
+        request_id, timestamp.since_origin().InSecondsF(), data_length,
+        encoded_data_length, std::move(binary_data));
+    return;
+  }
+  auto event = mojom::blink::DevToolsRendererDataReceived::New();
+  event->request_id = NonNullString(request_id);
+  event->data_length = data_length;
+  event->encoded_data_length = encoded_data_length;
+  if (data) {
+    event->data = mojo_base::BigBuffer(*data);
+  }
+  event->timestamp = timestamp;
+  devtools_session_->SendNetworkEvent(
+      mojom::blink::DevToolsNetworkEvent::NewDataReceived(std::move(event)));
+}
+
+void InspectorNetworkAgent::EmitLoadingFinished(const String& request_id,
+                                                base::TimeTicks timestamp,
+                                                int64_t encoded_data_length,
+                                                int64_t encoded_body_length) {
+  if (!SendsTypedNetworkEvents()) {
+    GetFrontend()->loadingFinished(request_id,
+                                   timestamp.since_origin().InSecondsF(),
+                                   encoded_data_length, encoded_body_length);
+    return;
+  }
+  auto event = mojom::blink::DevToolsRendererLoadingFinished::New();
+  event->request_id = NonNullString(request_id);
+  event->encoded_data_length = encoded_data_length;
+  event->encoded_body_length = encoded_body_length;
+  event->timestamp = timestamp;
+  devtools_session_->SendNetworkEvent(
+      mojom::blink::DevToolsNetworkEvent::NewLoadingFinished(std::move(event)));
+}
+
 void InspectorNetworkAgent::MarkResourceAsCached(DocumentLoader* loader,
                                                  uint64_t identifier) {
-  GetFrontend()->requestServedFromCache(RequestId(loader, identifier));
+  EmitRequestServedFromCache(RequestId(loader, identifier));
 }
 
 void InspectorNetworkAgent::DidReceiveResourceResponse(
@@ -1679,10 +2102,19 @@ void InspectorNetworkAgent::DidReceiveResourceResponse(
   String request_id = RequestId(loader, identifier);
   bool is_not_modified = response.HttpStatusCode() == 304;
 
+  // With typed reports, the browser process builds the CDP response.
+  const bool sends_typed_events = SendsTypedNetworkEvents();
   bool resource_is_empty = true;
-  std::unique_ptr<protocol::Network::Response> resource_response =
-      BuildObjectForResourceResponse(response, GetTargetExecutionContext(),
-                                     cached_resource, &resource_is_empty);
+  std::unique_ptr<protocol::Network::Response> resource_response;
+  mojom::blink::DevToolsRendererResponsePtr renderer_response;
+  if (sends_typed_events) {
+    renderer_response = BuildRendererResponse(response, cached_resource,
+                                              request_id, &resource_is_empty);
+  } else {
+    resource_response =
+        BuildObjectForResourceResponse(response, GetTargetExecutionContext(),
+                                       cached_resource, &resource_is_empty);
+  }
 
   InspectorPageAgent::ResourceType type =
       cached_resource
@@ -1720,6 +2152,19 @@ void InspectorNetworkAgent::DidReceiveResourceResponse(
 
   if (IsNavigation(loader, identifier))
     return;
+  if (renderer_response && !resource_is_empty) {
+    auto event = mojom::blink::DevToolsRendererResponseReceived::New();
+    event->request_id = NonNullString(request_id);
+    event->loader_id = RendererLoaderId(loader);
+    event->frame_id = RendererFrameId(loader);
+    event->resource_type = ToRendererResourceType(type);
+    event->response = std::move(renderer_response);
+    event->has_extra_info = response.EmittedExtraInfo();
+    event->timestamp = base::TimeTicks::Now();
+    devtools_session_->SendNetworkEvent(
+        mojom::blink::DevToolsNetworkEvent::NewResponseReceived(
+            std::move(event)));
+  }
   if (resource_response && !resource_is_empty) {
     std::optional<String> maybe_frame_id;
     if (!frame_id.empty())
@@ -1775,7 +2220,7 @@ void InspectorNetworkAgent::DidReceiveData(uint64_t identifier,
                                            DocumentLoader* loader,
                                            base::SpanOrSize<const char> data) {
   String request_id = RequestId(loader, identifier);
-  std::optional<protocol::Binary> binary_data;
+  std::optional<base::span<const uint8_t>> streamed_data;
 
   if (auto data_span = data.span(); data_span) {
     NetworkResourcesData::ResourceData const* resource_data =
@@ -1790,16 +2235,15 @@ void InspectorNetworkAgent::DidReceiveData(uint64_t identifier,
     }
 
     if (streaming_request_ids_.Contains(request_id)) {
-      binary_data = protocol::Binary::fromSpan(base::as_bytes(*data_span));
+      streamed_data = base::as_bytes(*data_span);
     }
   }
 
-  GetFrontend()->dataReceived(
-      request_id, base::TimeTicks::Now().since_origin().InSecondsF(),
-      static_cast<int>(data.size()),
+  EmitDataReceived(
+      request_id, static_cast<int>(data.size()),
       static_cast<int>(
           resources_data_->GetAndClearPendingEncodedDataLength(request_id)),
-      std::move(binary_data));
+      streamed_data);
 }
 
 void InspectorNetworkAgent::DidReceiveBlob(uint64_t identifier,
@@ -1833,9 +2277,7 @@ void InspectorNetworkAgent::DidFinishLoading(
   int pending_encoded_data_length = static_cast<int>(
       resources_data_->GetAndClearPendingEncodedDataLength(request_id));
   if (pending_encoded_data_length > 0) {
-    GetFrontend()->dataReceived(
-        request_id, base::TimeTicks::Now().since_origin().InSecondsF(), 0,
-        pending_encoded_data_length);
+    EmitDataReceived(request_id, 0, pending_encoded_data_length, std::nullopt);
   }
 
   if (!is_durable_messages_enabled_.Get() && resource_data &&
@@ -1853,9 +2295,8 @@ void InspectorNetworkAgent::DidFinishLoading(
     monotonic_finish_time = base::TimeTicks::Now();
 
   // TODO: Use base::TimeTicks in Network.h.
-  GetFrontend()->loadingFinished(
-      request_id, monotonic_finish_time.since_origin().InSecondsF(),
-      encoded_data_length, encoded_body_length);
+  EmitLoadingFinished(request_id, monotonic_finish_time, encoded_data_length,
+                      encoded_body_length);
 }
 
 void InspectorNetworkAgent::DidReceiveCorsRedirectResponse(
@@ -1884,9 +2325,31 @@ void InspectorNetworkAgent::DidFailLoading(
   // with a special error code. Sementically, the request did succeed, so that
   // is what we report to the frontend.
   if (error.IsTrustTokenCacheHit()) {
-    GetFrontend()->requestServedFromCache(request_id);
-    GetFrontend()->loadingFinished(
-        request_id, base::TimeTicks::Now().since_origin().InSecondsF(), 0, 0);
+    EmitRequestServedFromCache(request_id);
+    EmitLoadingFinished(request_id, base::TimeTicks::Now(), 0, 0);
+    return;
+  }
+
+  if (SendsTypedNetworkEvents()) {
+    // The browser process builds the error text and the blocked reason from
+    // the codes.
+    auto event = mojom::blink::DevToolsRendererLoadingFailed::New();
+    event->request_id = NonNullString(request_id);
+    event->resource_type =
+        ToRendererResourceType(resources_data_->GetResourceType(request_id));
+    event->error_code = error.ErrorCode();
+    event->extended_error_code = error.ExtendedErrorCode();
+    event->canceled = error.IsCancellation();
+    event->blocked_by_response_reason = error.GetBlockedByResponseReason();
+    if (auto cors_error_status = error.CorsErrorStatus()) {
+      event->cors_error = mojom::blink::DevToolsRendererCorsError::New(
+          cors_error_status->cors_error,
+          NonNullString(String::FromUtf8WithLatin1Fallback(
+              cors_error_status->failed_parameter)));
+    }
+    event->timestamp = base::TimeTicks::Now();
+    devtools_session_->SendNetworkEvent(
+        mojom::blink::DevToolsNetworkEvent::NewLoadingFailed(std::move(event)));
     return;
   }
 

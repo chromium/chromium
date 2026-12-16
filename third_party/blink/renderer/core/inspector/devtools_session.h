@@ -148,8 +148,28 @@ class CORE_EXPORT DevToolsSession
 
   bool client_is_trusted() const { return client_is_trusted_; }
 
+  // Queues one CDP Network lifecycle event for the browser process, which
+  // builds the CDP event from it. The event keeps its order relative to the
+  // protocol notifications of this session. Used for all requests when
+  // network::features::kDevToolsNetworkEventsInBrowser is enabled.
+  void SendNetworkEvent(mojom::blink::DevToolsNetworkEventPtr event);
+
  private:
   class IOSession;
+
+  // An entry of `notification_queue_`: a protocol notification to serialize,
+  // or a typed Network event.
+  struct QueuedNotification {
+    explicit QueuedNotification(
+        base::OnceCallback<std::vector<uint8_t>()> serialize);
+    explicit QueuedNotification(mojom::blink::DevToolsNetworkEventPtr event);
+    QueuedNotification(QueuedNotification&&);
+    QueuedNotification& operator=(QueuedNotification&&);
+    ~QueuedNotification();
+
+    base::OnceCallback<std::vector<uint8_t>()> serialize;
+    mojom::blink::DevToolsNetworkEventPtr network_event;
+  };
 
   // mojom::blink::DevToolsSession implementation.
   void DispatchProtocolCommand(int call_id,
@@ -224,7 +244,7 @@ class CORE_EXPORT DevToolsSession
   // Notifications are lazily serialized to shift the serialization overhead
   // from performance measurements. We may want to revisit this.
   // See https://bugs.chromium.org/p/chromium/issues/detail?id=1044989#c8
-  Vector<base::OnceCallback<std::vector<uint8_t>()>> notification_queue_;
+  Vector<QueuedNotification> notification_queue_;
   const bool client_expects_binary_responses_;
   const bool client_is_trusted_;
   InspectorAgentState v8_session_state_;

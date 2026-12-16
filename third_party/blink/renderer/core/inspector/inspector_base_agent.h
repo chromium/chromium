@@ -42,6 +42,7 @@
 
 namespace blink {
 
+class DevToolsSession;
 class LocalFrame;
 
 class CORE_EXPORT InspectorAgent : public GarbageCollected<InspectorAgent> {
@@ -50,6 +51,7 @@ class CORE_EXPORT InspectorAgent : public GarbageCollected<InspectorAgent> {
   virtual ~InspectorAgent() = default;
   virtual void Trace(Visitor* visitor) const {}
 
+  virtual void SetDevToolsSession(DevToolsSession*) {}
   virtual void Restore() {}
   virtual void DidCommitLoadForLocalFrame(LocalFrame*) {}
   virtual void FlushPendingProtocolNotifications() {}
