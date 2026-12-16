@@ -47,9 +47,10 @@ sessions::LiveTabContext* ChromeTabRestoreServiceClient::CreateLiveTabContext(
     const std::string& user_title,
     const std::map<std::string, std::string>& extra_data) {
 #if BUILDFLAG(IS_ANDROID)
-  // Android does not support creating a LiveTabContext here. Return the
-  // existing context instead.
-  CHECK(existing_context, base::NotFatalUntil::M163);
+  // Android cannot synchronously create a LiveTabContext (a new window's
+  // TabModel is created asynchronously when its Activity launches), so return
+  // `existing_context`, or nullptr if none was provided (e.g., when the profile
+  // has no open window).
   return existing_context;
 #else
   return BrowserLiveTabContext::Create(profile_, type, app_name, bounds,

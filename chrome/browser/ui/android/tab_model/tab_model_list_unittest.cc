@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -28,11 +30,15 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "components/sessions/core/session_types.h"
+#include "components/sessions/core/tab_restore_service_client.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
 namespace {
@@ -263,6 +269,38 @@ TEST_F(TabModelListTest, FindLiveTabContextWithIDIsScopedToProfile) {
             client.FindLiveTabContextWithID(other_window_id));
   EXPECT_EQ(profile_model.GetLiveTabContext(),
             client.FindLiveTabContextWithID(otr_window_id));
+}
+
+TEST_F(TabModelListTest, CreateLiveTabContextReturnsExistingContextOrNull) {
+  std::unique_ptr<TestingProfile> other_profile =
+      TestingProfile::Builder().Build();
+  PopupCapturingTabModel other_model(other_profile.get());
+  other_model.SetSessionId(SessionID::NewUnique());
+
+  ChromeTabRestoreServiceClient chrome_client(profile());
+  sessions::TabRestoreServiceClient& client = chrome_client;
+
+  // When `profile()` has no open window (even if another profile does),
+  // Android cannot synchronously create a LiveTabContext and returns nullptr.
+  EXPECT_EQ(
+      nullptr,
+      client.CreateLiveTabContext(
+          /*existing_context=*/nullptr, sessions::SessionWindow::TYPE_NORMAL,
+          /*app_name=*/"", gfx::Rect(), ui::mojom::WindowShowState::kDefault,
+          /*workspace=*/"", /*user_title=*/"",
+          /*extra_data=*/{}));
+
+  PopupCapturingTabModel profile_model(profile());
+  profile_model.SetSessionId(SessionID::NewUnique());
+  sessions::LiveTabContext* existing_context =
+      profile_model.GetLiveTabContext();
+  ASSERT_NE(nullptr, existing_context);
+  EXPECT_EQ(
+      existing_context,
+      client.CreateLiveTabContext(
+          existing_context, sessions::SessionWindow::TYPE_NORMAL,
+          /*app_name=*/"", gfx::Rect(), ui::mojom::WindowShowState::kDefault,
+          /*workspace=*/"", /*user_title=*/"", /*extra_data=*/{}));
 }
 
 TEST_F(TabModelListTest, FindLiveTabContextWithIDRequiresStandardTabbedModel) {
