@@ -97,7 +97,7 @@ class COMPONENT_EXPORT(AX_PLATFORM)
  private:
   using AXPositionInstance = AXNodePosition::AXPositionInstance;
   using AXPositionInstanceType = typename AXPositionInstance::element_type;
-  using AXNodeRange = AXRange<AXPositionInstanceType>;
+  using AXNodeRange = AXRange;
 
   friend class AXPlatformNodeTextRangeProviderTest;
   friend class AXPlatformNodeTextProviderTest;

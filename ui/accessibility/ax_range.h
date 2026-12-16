@@ -7,13 +7,11 @@
 
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
 
-#include "base/export_template.h"
 #include "ui/accessibility/ax_clipping_behavior.h"
 #include "ui/accessibility/ax_export.h"
 #include "ui/accessibility/ax_node.h"
@@ -54,10 +52,10 @@ class AXRangeRectDelegate {
 //
 // In order to avoid any confusion regarding whether a deep or a shallow copy is
 // being performed, this class can be moved, but not copied.
-template <class AXPositionType>
-class AXRange final {
+class AX_EXPORT AXRange final {
  public:
-  using AXPositionInstance = std::unique_ptr<AXPositionType>;
+  using AXPositionType = AXNodePosition::AXPositionInstance::element_type;
+  using AXPositionInstance = AXNodePosition::AXPositionInstance;
 
   // Creates an `AXRange` encompassing the contents of the given `AXNode`.
   static AXRange RangeOfContents(const AXNode& node);
@@ -223,14 +221,9 @@ class AXRange final {
   AXPositionInstance focus_;
 };
 
-template <class AXPositionType>
-std::ostream& operator<<(std::ostream& stream,
-                         const AXRange<AXPositionType>& range) {
+inline std::ostream& operator<<(std::ostream& stream, const AXRange& range) {
   return stream << range.ToString();
 }
-
-extern template class EXPORT_TEMPLATE_DECLARE(
-    AX_EXPORT) AXRange<AXPosition<AXNodePosition, AXNode>>;
 
 }  // namespace ui
 

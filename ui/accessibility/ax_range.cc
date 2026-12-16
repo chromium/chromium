@@ -15,9 +15,7 @@
 
 namespace ui {
 
-template <class AXPositionType>
-AXRange<AXPositionType> AXRange<AXPositionType>::RangeOfContents(
-    const AXNode& node) {
+AXRange AXRange::RangeOfContents(const AXNode& node) {
   AXPositionInstance start_position =
       AXNodePosition::CreatePosition(node, /* child_index_or_text_offset */ 0);
   AXPositionInstance end_position =
@@ -25,41 +23,33 @@ AXRange<AXPositionType> AXRange<AXPositionType>::RangeOfContents(
   return AXRange(std::move(start_position), std::move(end_position));
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::AXRange()
+AXRange::AXRange()
     : anchor_(AXPositionType::CreateNullPosition()),
       focus_(AXPositionType::CreateNullPosition()) {}
 
-template <class AXPositionType>
-AXRange<AXPositionType>::AXRange(AXPositionInstance anchor,
-                                 AXPositionInstance focus) {
+AXRange::AXRange(AXPositionInstance anchor, AXPositionInstance focus) {
   anchor_ = anchor ? std::move(anchor) : AXPositionType::CreateNullPosition();
   focus_ = focus ? std::move(focus) : AXPositionType::CreateNullPosition();
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::AXRange(AXRange&& other) : AXRange() {
+AXRange::AXRange(AXRange&& other) : AXRange() {
   anchor_.swap(other.anchor_);
   focus_.swap(other.focus_);
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::~AXRange() = default;
+AXRange::~AXRange() = default;
 
-template <class AXPositionType>
-AXPositionType* AXRange<AXPositionType>::anchor() const {
+AXRange::AXPositionType* AXRange::anchor() const {
   CHECK(anchor_, base::NotFatalUntil::M163);
   return anchor_.get();
 }
 
-template <class AXPositionType>
-AXPositionType* AXRange<AXPositionType>::focus() const {
+AXRange::AXPositionType* AXRange::focus() const {
   CHECK(focus_, base::NotFatalUntil::M163);
   return focus_.get();
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>& AXRange<AXPositionType>::operator=(AXRange&& other) {
+AXRange& AXRange::operator=(AXRange&& other) {
   if (this != &other) {
     anchor_ = AXPositionType::CreateNullPosition();
     focus_ = AXPositionType::CreateNullPosition();
@@ -69,8 +59,7 @@ AXRange<AXPositionType>& AXRange<AXPositionType>::operator=(AXRange&& other) {
   return *this;
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::operator==(const AXRange& other) const {
+bool AXRange::operator==(const AXRange& other) const {
   if (IsNull()) {
     return other.IsNull();
   }
@@ -78,15 +67,12 @@ bool AXRange<AXPositionType>::operator==(const AXRange& other) const {
          *focus_ == *other.focus();
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::operator!=(const AXRange& other) const {
+bool AXRange::operator!=(const AXRange& other) const {
   return !(*this == other);
 }
 
-template <class AXPositionType>
-std::optional<int> AXRange<AXPositionType>::CompareEndpoints(
-    const AXPositionType* first,
-    const AXPositionType* second) {
+std::optional<int> AXRange::CompareEndpoints(const AXPositionType* first,
+                                             const AXPositionType* second) {
   // TODO(crbug.com/579995794, crbug.com/580191612): CHECK-exclusion: Convert
   // to a CHECK once we are confident it won't be triggered.
   DCHECK(first->IsValid());
@@ -101,51 +87,42 @@ std::optional<int> AXRange<AXPositionType>::CompareEndpoints(
              : first->CompareTo(*second);
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType> AXRange<AXPositionType>::AsForwardRange() const {
+AXRange AXRange::AsForwardRange() const {
   return (CompareEndpoints(anchor(), focus()).value_or(0) > 0)
              ? AXRange(focus_->Clone(), anchor_->Clone())
              : AXRange(anchor_->Clone(), focus_->Clone());
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType> AXRange<AXPositionType>::AsBackwardRange() const {
+AXRange AXRange::AsBackwardRange() const {
   return (CompareEndpoints(anchor(), focus()).value_or(0) < 0)
              ? AXRange(focus_->Clone(), anchor_->Clone())
              : AXRange(anchor_->Clone(), focus_->Clone());
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::IsCollapsed() const {
+bool AXRange::IsCollapsed() const {
   return !IsNull() && *anchor_ == *focus_;
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::IsLeafTextRange() const {
+bool AXRange::IsLeafTextRange() const {
   return !IsNull() && anchor_->GetAnchor() == focus_->GetAnchor() &&
          anchor_->IsLeafTextPosition() && focus_->IsLeafTextPosition();
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::IsNull() const {
+bool AXRange::IsNull() const {
   CHECK(anchor_ && focus_, base::NotFatalUntil::M163);
   return anchor_->IsNullPosition() || focus_->IsNullPosition();
 }
 
-template <class AXPositionType>
-std::string AXRange<AXPositionType>::ToString() const {
+std::string AXRange::ToString() const {
   return "Range\nAnchor:" + anchor_->ToString() +
          "\nFocus:" + focus_->ToString();
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::Iterator::Iterator()
+AXRange::Iterator::Iterator()
     : current_start_(AXPositionType::CreateNullPosition()),
       iterator_end_(AXPositionType::CreateNullPosition()) {}
 
-template <class AXPositionType>
-AXRange<AXPositionType>::Iterator::Iterator(AXPositionInstance start,
-                                            AXPositionInstance end) {
+AXRange::Iterator::Iterator(AXPositionInstance start, AXPositionInstance end) {
   if (end && !end->IsNullPosition()) {
     current_start_ = !start ? AXPositionType::CreateNullPosition()
                             : start->AsLeafTextPosition();
@@ -156,32 +133,24 @@ AXRange<AXPositionType>::Iterator::Iterator(AXPositionInstance start,
   }
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::Iterator::Iterator(Iterator&& other)
+AXRange::Iterator::Iterator(Iterator&& other)
     : current_start_(std::move(other.current_start_)),
       iterator_end_(std::move(other.iterator_end_)) {}
 
-template <class AXPositionType>
-AXRange<AXPositionType>::Iterator::~Iterator() = default;
+AXRange::Iterator::~Iterator() = default;
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::Iterator::operator==(
-    const Iterator& other) const {
+bool AXRange::Iterator::operator==(const Iterator& other) const {
   return current_start_->GetAnchor() == other.current_start_->GetAnchor() &&
          iterator_end_->GetAnchor() == other.iterator_end_->GetAnchor() &&
          *current_start_ == *other.current_start_ &&
          *iterator_end_ == *other.iterator_end_;
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::Iterator::operator!=(
-    const Iterator& other) const {
+bool AXRange::Iterator::operator!=(const Iterator& other) const {
   return !(*this == other);
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::Iterator&
-AXRange<AXPositionType>::Iterator::operator++() {
+AXRange::Iterator& AXRange::Iterator::operator++() {
   CHECK(!current_start_->IsNullPosition(), base::NotFatalUntil::M163);
   if (current_start_->GetAnchor() == iterator_end_->GetAnchor()) {
     current_start_ = AXPositionType::CreateNullPosition();
@@ -194,8 +163,7 @@ AXRange<AXPositionType>::Iterator::operator++() {
   return *this;
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType> AXRange<AXPositionType>::Iterator::operator*() const {
+AXRange AXRange::Iterator::operator*() const {
   CHECK(!current_start_->IsNullPosition(), base::NotFatalUntil::M163);
   AXPositionInstance current_end =
       (current_start_->GetAnchor() != iterator_end_->GetAnchor())
@@ -208,12 +176,10 @@ AXRange<AXPositionType> AXRange<AXPositionType>::Iterator::operator*() const {
   AXRange current_leaf_text_range(current_start_->AsTextPosition(),
                                   current_end->AsTextPosition());
   CHECK(current_leaf_text_range.IsLeafTextRange(), base::NotFatalUntil::M163);
-  return std::move(current_leaf_text_range);
+  return current_leaf_text_range;
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::Iterator AXRange<AXPositionType>::begin()
-    const {
+AXRange::Iterator AXRange::begin() const {
   if (IsNull()) {
     return Iterator(nullptr, nullptr);
   }
@@ -222,9 +188,7 @@ typename AXRange<AXPositionType>::Iterator AXRange<AXPositionType>::begin()
                   std::move(forward_range.focus_));
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::Iterator AXRange<AXPositionType>::end()
-    const {
+AXRange::Iterator AXRange::end() const {
   if (IsNull()) {
     return Iterator(nullptr, nullptr);
   }
@@ -232,15 +196,12 @@ typename AXRange<AXPositionType>::Iterator AXRange<AXPositionType>::end()
   return Iterator(nullptr, std::move(forward_range.focus_));
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::ReverseIterator::ReverseIterator()
+AXRange::ReverseIterator::ReverseIterator()
     : anchor_(AXPositionType::CreateNullPosition()),
       focus_(AXPositionType::CreateNullPosition()) {}
 
-template <class AXPositionType>
-AXRange<AXPositionType>::ReverseIterator::ReverseIterator(
-    AXPositionInstance start,
-    AXPositionInstance end) {
+AXRange::ReverseIterator::ReverseIterator(AXPositionInstance start,
+                                          AXPositionInstance end) {
   if (start && !start->IsNullPosition()) {
     anchor_ = start->AsLeafTextPosition();
     focus_ =
@@ -251,31 +212,22 @@ AXRange<AXPositionType>::ReverseIterator::ReverseIterator(
   }
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType>::ReverseIterator::ReverseIterator(
-    ReverseIterator&& other)
+AXRange::ReverseIterator::ReverseIterator(ReverseIterator&& other)
     : anchor_(std::move(other.anchor_)), focus_(std::move(other.focus_)) {}
 
-template <class AXPositionType>
-AXRange<AXPositionType>::ReverseIterator::~ReverseIterator() = default;
+AXRange::ReverseIterator::~ReverseIterator() = default;
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::ReverseIterator::operator==(
-    const ReverseIterator& other) const {
+bool AXRange::ReverseIterator::operator==(const ReverseIterator& other) const {
   return anchor_->GetAnchor() == other.anchor_->GetAnchor() &&
          focus_->GetAnchor() == other.focus_->GetAnchor() &&
          *anchor_ == *other.anchor_ && *focus_ == *other.focus_;
 }
 
-template <class AXPositionType>
-bool AXRange<AXPositionType>::ReverseIterator::operator!=(
-    const ReverseIterator& other) const {
+bool AXRange::ReverseIterator::operator!=(const ReverseIterator& other) const {
   return !(*this == other);
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::ReverseIterator&
-AXRange<AXPositionType>::ReverseIterator::operator--() {
+AXRange::ReverseIterator& AXRange::ReverseIterator::operator--() {
   CHECK(!focus_->IsNullPosition(), base::NotFatalUntil::M163);
   if (anchor_->GetAnchor() == focus_->GetAnchor()) {
     focus_ = AXPositionType::CreateNullPosition();
@@ -287,9 +239,7 @@ AXRange<AXPositionType>::ReverseIterator::operator--() {
   return *this;
 }
 
-template <class AXPositionType>
-AXRange<AXPositionType> AXRange<AXPositionType>::ReverseIterator::operator*()
-    const {
+AXRange AXRange::ReverseIterator::operator*() const {
   CHECK(!focus_->IsNullPosition(), base::NotFatalUntil::M163);
   AXPositionInstance current_anchor =
       (anchor_->GetAnchor() != focus_->GetAnchor())
@@ -300,12 +250,10 @@ AXRange<AXPositionType> AXRange<AXPositionType>::ReverseIterator::operator*()
   AXRange current_leaf_text_range(current_anchor->AsTextPosition(),
                                   focus_->AsTextPosition());
   CHECK(current_leaf_text_range.IsLeafTextRange(), base::NotFatalUntil::M163);
-  return std::move(current_leaf_text_range);
+  return current_leaf_text_range;
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::ReverseIterator
-AXRange<AXPositionType>::rbegin() const {
+AXRange::ReverseIterator AXRange::rbegin() const {
   if (IsNull()) {
     return ReverseIterator(nullptr, nullptr);
   }
@@ -314,9 +262,7 @@ AXRange<AXPositionType>::rbegin() const {
                          std::move(forward_range.focus_));
 }
 
-template <class AXPositionType>
-typename AXRange<AXPositionType>::ReverseIterator
-AXRange<AXPositionType>::rend() const {
+AXRange::ReverseIterator AXRange::rend() const {
   if (IsNull()) {
     return ReverseIterator(AXPositionType::CreateNullPosition(),
                            AXPositionType::CreateNullPosition());
@@ -326,8 +272,7 @@ AXRange<AXPositionType>::rend() const {
                          AXPositionType::CreateNullPosition());
 }
 
-template <class AXPositionType>
-std::u16string AXRange<AXPositionType>::GetText(
+std::u16string AXRange::GetText(
     AXTextConcatenationBehavior concatenation_behavior,
     AXEmbeddedObjectBehavior embedded_object_behavior,
     int max_count,
@@ -580,9 +525,7 @@ std::u16string AXRange<AXPositionType>::GetText(
   return range_text;
 }
 
-template <class AXPositionType>
-std::vector<gfx::Rect> AXRange<AXPositionType>::GetRects(
-    AXRangeRectDelegate* delegate) const {
+std::vector<gfx::Rect> AXRange::GetRects(AXRangeRectDelegate* delegate) const {
   std::vector<gfx::Rect> rects;
 
   AXPositionInstance range_start = anchor()->AsLeafTextPosition();
@@ -669,8 +612,5 @@ std::vector<gfx::Rect> AXRange<AXPositionType>::GetRects(
   }
   return rects;
 }
-
-template class EXPORT_TEMPLATE_DEFINE(
-    AX_EXPORT) AXRange<AXPosition<AXNodePosition, AXNode>>;
 
 }  // namespace ui

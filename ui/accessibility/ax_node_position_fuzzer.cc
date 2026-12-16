@@ -10,7 +10,6 @@
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_position.h"
 #include "ui/accessibility/ax_position.h"
-#include "ui/accessibility/ax_range.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_data.h"
@@ -36,8 +35,6 @@ const size_t kMaxFuzzDataSize = 3500;
 
 using TestPositionType =
     std::unique_ptr<ui::AXPosition<ui::AXNodePosition, ui::AXNode>>;
-using TestPositionRange =
-    ui::AXRange<ui::AXPosition<ui::AXNodePosition, ui::AXNode>>;
 
 // Helper to create positions in the given tree.
 class AXNodePositionFuzzerGenerator {

@@ -33,7 +33,7 @@
 namespace ui {
 
 using TestPositionType = std::unique_ptr<AXPosition<AXNodePosition, AXNode>>;
-using TestPositionRange = AXRange<AXPosition<AXNodePosition, AXNode>>;
+using TestPositionRange = AXRange;
 
 namespace {
 

@@ -631,8 +631,7 @@ std::vector<int> AutomationTreeManagerOwner::CalculateSentenceBoundary(
         head_pos->CreatePreviousParagraphStartPosition(
             {AXBoundaryBehavior::kStopAtLastAnchorBoundary,
              AXBoundaryDetection::kDontCheckInitialPosition});
-    AXRange<AXPosition<AXNodePosition, AXNode>> pre_range(
-        start_para_pos->Clone(), head_pos->Clone());
+    AXRange pre_range(start_para_pos->Clone(), head_pos->Clone());
     pre_str = pre_range.GetText();
   }
 
@@ -642,8 +641,7 @@ std::vector<int> AutomationTreeManagerOwner::CalculateSentenceBoundary(
       head_pos->CreateNextParagraphEndPosition(
           {AXBoundaryBehavior::kStopAtLastAnchorBoundary,
            AXBoundaryDetection::kDontCheckInitialPosition});
-  AXRange<AXPosition<AXNodePosition, AXNode>> post_range(head_pos->Clone(),
-                                                         end_para_pos->Clone());
+  AXRange post_range(head_pos->Clone(), end_para_pos->Clone());
   post_str = post_range.GetText();
 
   // Calculate the boundary of the |combined_str|.

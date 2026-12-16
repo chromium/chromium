@@ -178,8 +178,7 @@ AXComputedNodeData::GetOrComputeTextContentWithParagraphBreaksUTF8() const {
     VLOG_IF(1, text_content_with_paragraph_breaks_utf16_)
         << "Only a single encoding of text content with paragraph breaks "
            "should be cached.";
-    auto range =
-        AXRange<AXPosition<AXNodePosition, AXNode>>::RangeOfContents(*owner_);
+    auto range = AXRange::RangeOfContents(*owner_);
     text_content_with_paragraph_breaks_utf8_ = base::UTF16ToUTF8(
         range.GetText(AXTextConcatenationBehavior::kWithParagraphBreaks,
                       AXEmbeddedObjectBehavior::kSuppressCharacter));
@@ -193,8 +192,7 @@ AXComputedNodeData::GetOrComputeTextContentWithParagraphBreaksUTF16() const {
     VLOG_IF(1, text_content_with_paragraph_breaks_utf8_)
         << "Only a single encoding of text content with paragraph breaks "
            "should be cached.";
-    auto range =
-        AXRange<AXPosition<AXNodePosition, AXNode>>::RangeOfContents(*owner_);
+    auto range = AXRange::RangeOfContents(*owner_);
     text_content_with_paragraph_breaks_utf16_ =
         range.GetText(AXTextConcatenationBehavior::kWithParagraphBreaks,
                       AXEmbeddedObjectBehavior::kSuppressCharacter);

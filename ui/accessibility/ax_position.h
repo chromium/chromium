@@ -206,7 +206,6 @@ class AX_EXPORT ScopedAXEmbeddedObjectBehaviorSetter {
 // Forward declarations.
 template <class AXPositionType, class AXNodeType>
 class AXPosition;
-template <class AXPositionType>
 class AXRange;
 template <class AXPositionType, class AXNodeType>
 bool operator==(const AXPosition<AXPositionType, AXNodeType>& first,
@@ -247,7 +246,7 @@ class AXPosition {
   using AXPositionInstance =
       std::unique_ptr<AXPosition<AXPositionType, AXNodeType>>;
 
-  using AXRangeType = AXRange<AXPosition<AXPositionType, AXNodeType>>;
+  using AXRangeType = AXRange;
 
   using BoundaryConditionPredicate =
       base::RepeatingCallback<bool(const AXPositionInstance&)>;
@@ -2158,37 +2157,7 @@ class AXPosition {
   // right.
   AXRangeType ExpandToEnclosingTextBoundary(
       ax::mojom::TextBoundary boundary,
-      AXRangeExpandBehavior expand_behavior) const {
-    AXMovementOptions left_options{AXBoundaryBehavior::kStopAtAnchorBoundary,
-                                   AXBoundaryDetection::kCheckInitialPosition};
-    AXMovementOptions right_options{
-        AXBoundaryBehavior::kStopAtAnchorBoundary,
-        AXBoundaryDetection::kDontCheckInitialPosition};
-    if (boundary == ax::mojom::TextBoundary::kWebPage) {
-      left_options =
-          right_options = {AXBoundaryBehavior::kCrossBoundary,
-                           AXBoundaryDetection::kDontCheckInitialPosition};
-    }
-
-    switch (expand_behavior) {
-      case AXRangeExpandBehavior::kLeftFirst: {
-        AXPositionInstance left_position = CreatePositionAtTextBoundary(
-            boundary, ax::mojom::MoveDirection::kBackward, left_options);
-        AXPositionInstance right_position =
-            left_position->CreatePositionAtTextBoundary(
-                boundary, ax::mojom::MoveDirection::kForward, right_options);
-        return AXRangeType(std::move(left_position), std::move(right_position));
-      }
-      case AXRangeExpandBehavior::kRightFirst: {
-        AXPositionInstance right_position = CreatePositionAtTextBoundary(
-            boundary, ax::mojom::MoveDirection::kForward, left_options);
-        AXPositionInstance left_position =
-            right_position->CreatePositionAtTextBoundary(
-                boundary, ax::mojom::MoveDirection::kBackward, right_options);
-        return AXRangeType(std::move(left_position), std::move(right_position));
-      }
-    }
-  }
+      AXRangeExpandBehavior expand_behavior) const;
 
   // Starting from this position, moves in the given direction until it finds
   // the given text boundary, and creates a new position at that location.
