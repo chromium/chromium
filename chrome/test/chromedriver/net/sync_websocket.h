@@ -21,6 +21,10 @@ class SyncWebSocket {
   // reader thread. The callback must be thread-safe and must not block.
   using MessageCallback = base::RepeatingCallback<void(std::string)>;
 
+  // Enqueues one message for writing. The callback is thread-safe. It does
+  // nothing after the transport stops.
+  using PostMessageCallback = base::RepeatingCallback<void(std::string)>;
+
   virtual ~SyncWebSocket() = default;
 
   virtual void SetId(const std::string& socket_id) {}
@@ -33,6 +37,27 @@ class SyncWebSocket {
 
   // Sends message. Returns true on success.
   virtual bool Send(const std::string& message) = 0;
+
+  // Enqueues `message` for writing on the transport thread. Does not wait for
+  // the transport thread. Call this method on the thread that owns the socket,
+  // after a successful Connect(). Before Connect() a transport can drop the
+  // message.
+  // Use GetPostMessageCallback() to write from a different thread.
+  //
+  // The default implementation does nothing.
+  virtual void PostMessage(std::string message);
+
+  // Returns a thread-safe callback that enqueues a message for writing. The
+  // callback holds a weak reference to the writer, which the transport thread
+  // checks. A write that arrives after the shutdown does nothing.
+  //
+  // Call this method on the thread that owns the socket, after a successful
+  // Connect(). The pipe transports start their writer thread in Connect(). A
+  // callback that they return before Connect() drops each message, also after
+  // Connect().
+  //
+  // The default implementation returns a callback that does nothing.
+  virtual PostMessageCallback GetPostMessageCallback();
 
   // Receives next message and modifies the message on success. Returns
   // StatusCode::kTimedout if no message is received within |timeout|.

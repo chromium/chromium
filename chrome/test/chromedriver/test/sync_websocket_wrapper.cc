@@ -28,6 +28,15 @@ bool SyncWebSocketWrapper::Send(const std::string& message) {
   return wrapped_socket_->Send(message);
 }
 
+void SyncWebSocketWrapper::PostMessage(std::string message) {
+  wrapped_socket_->PostMessage(std::move(message));
+}
+
+SyncWebSocket::PostMessageCallback
+SyncWebSocketWrapper::GetPostMessageCallback() {
+  return wrapped_socket_->GetPostMessageCallback();
+}
+
 SyncWebSocket::StatusCode SyncWebSocketWrapper::ReceiveNextMessage(
     std::string* message,
     const Timeout& timeout) {

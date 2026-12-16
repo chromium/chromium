@@ -11,6 +11,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/synchronization/condition_variable.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
@@ -40,6 +41,8 @@ class SyncWebSocketImpl : public SyncWebSocket {
   bool IsConnected() override;
   bool Connect(const GURL& url) override;
   bool Send(const std::string& message) override;
+  void PostMessage(std::string message) override;
+  PostMessageCallback GetPostMessageCallback() override;
   StatusCode ReceiveNextMessage(std::string* message,
                                 const Timeout& timeout) override;
   bool HasNextMessage() override;
@@ -65,6 +68,10 @@ class SyncWebSocketImpl : public SyncWebSocket {
     bool IsConnected();
     bool Connect(const GURL& url);
     bool Send(const std::string& message);
+    // Posts the write to the IO thread. Does not wait for the IO thread.
+    void PostMessage(std::string message);
+    // Returns a thread-safe callback that posts a write to the IO thread.
+    SyncWebSocket::PostMessageCallback GetPostMessageCallback();
     SyncWebSocket::StatusCode ReceiveNextMessage(
         std::string* message,
         const Timeout& timeout);
@@ -97,6 +104,9 @@ class SyncWebSocketImpl : public SyncWebSocket {
     void SendOnIO(const std::string& message,
                   bool* result,
                   base::WaitableEvent* event);
+    // Writes a message that PostMessage() or the callback of
+    // GetPostMessageCallback() posted.
+    void PostedSendOnIO(std::string message);
     void CloseOnIO(base::WaitableEvent* event);
 
     // OnDestruct is meant to ensure deletion on the IO thread.
@@ -129,6 +139,11 @@ class SyncWebSocketImpl : public SyncWebSocket {
     // Sequence where the instance was created.
     // The notifications about new data are emitted in this sequence.
     scoped_refptr<base::SequencedTaskRunner> owning_sequence_;
+
+    // Weak pointer for the posted writes. It is dereferenced and invalidated
+    // only on the IO thread.
+    base::WeakPtr<Core> io_weak_this_;
+    base::WeakPtrFactory<Core> io_weak_factory_{this};
   };
 
   scoped_refptr<Core> core_;

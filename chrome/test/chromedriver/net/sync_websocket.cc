@@ -6,6 +6,14 @@
 
 #include <string>
 
+#include "base/functional/callback_helpers.h"
+
+void SyncWebSocket::PostMessage(std::string message) {}
+
+SyncWebSocket::PostMessageCallback SyncWebSocket::GetPostMessageCallback() {
+  return base::DoNothing();
+}
+
 void SyncWebSocket::RegisterCdpSessionHandler(std::string cdp_session_id,
                                               MessageCallback callback) {}
 

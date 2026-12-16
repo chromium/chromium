@@ -15,6 +15,8 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/message_loop/message_pump_type.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/synchronization/condition_variable.h"
 #include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
@@ -81,6 +83,19 @@ class SyncWebSocketImplTest : public testing::Test {
   void TearDown() override { server_.Stop(); }
 
   Timeout long_timeout() const { return Timeout(long_timeout_); }
+
+  // Call this method before a test destroys `sock` immediately after
+  // Connect(). Connect() returns when the IO thread signals an event, but at
+  // that time the IO thread is still in WebSocket::OnRead() and still holds a
+  // reference to the core of `sock` in the connect callback. If the test
+  // destroys `sock` at that time, the IO thread releases the last reference
+  // and deletes the WebSocket while WebSocket::OnRead() uses it. This race
+  // also exists without the methods under test: see DISABLED_Connect.
+  // Send() waits for a task that the IO thread runs after it leaves
+  // WebSocket::OnRead(), therefore the destruction is safe after this call.
+  void WaitForConnectTaskOnIOThread(SyncWebSocketImpl& sock) {
+    ASSERT_TRUE(sock.Send("connected"));
+  }
 
   base::test::SingleThreadTaskEnvironment task_environment;
   base::Thread client_thread_;
@@ -269,6 +284,110 @@ TEST_F(SyncWebSocketImplTest, NotificationArrives) {
   run_loop.Run();
 
   EXPECT_TRUE(notified);
+}
+
+TEST_F(SyncWebSocketImplTest, PostMessage) {
+  SyncWebSocketImpl sock(context_getter_.get());
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+  sock.PostMessage("hi");
+  std::string message;
+  ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+  ASSERT_STREQ("hi", message.c_str());
+}
+
+// Before Connect() the socket drops a posted message. The callback of
+// GetPostMessageCallback() from that time sends messages after Connect().
+TEST_F(SyncWebSocketImplTest, PostMessageBeforeConnect) {
+  SyncWebSocketImpl sock(context_getter_.get());
+  sock.PostMessage("dropped1");
+  SyncWebSocket::PostMessageCallback post_message =
+      sock.GetPostMessageCallback();
+  post_message.Run("dropped2");
+  // Let the IO thread drop the two messages before the connection exists.
+  client_thread_.FlushForTesting();
+
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+  post_message.Run("sent");
+  // The server echoes only the message from the time after Connect().
+  std::string message;
+  ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_EQ("sent", message);
+  EXPECT_FALSE(sock.HasNextMessage());
+}
+
+TEST_F(SyncWebSocketImplTest, PostMessageAfterRemoteDisconnect) {
+  server_.SetMessageAction(TestHttpServer::kCloseOnMessage);
+  SyncWebSocketImpl sock(context_getter_.get());
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+  SyncWebSocket::PostMessageCallback post_message =
+      sock.GetPostMessageCallback();
+  // The server closes the connection when it receives this message.
+  sock.PostMessage("1");
+  std::string message;
+  ASSERT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_FALSE(sock.IsConnected());
+
+  // The IO thread drops the later messages.
+  sock.PostMessage("late1");
+  post_message.Run("late2");
+  client_thread_.FlushForTesting();
+  EXPECT_FALSE(sock.HasNextMessage());
+}
+
+// The session thread calls Send() while a different thread posts messages with
+// the callback of GetPostMessageCallback(). Run this test under TSan and ASan
+// too.
+TEST_F(SyncWebSocketImplTest, ConcurrentSendAndPostMessage) {
+  const int kMessageCount = 100;
+  SyncWebSocketImpl sock(context_getter_.get());
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+
+  base::Thread poster_thread("PosterThread");
+  ASSERT_TRUE(poster_thread.Start());
+  poster_thread.task_runner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](SyncWebSocket::PostMessageCallback post_message, int count) {
+            for (int i = 0; i < count; ++i) {
+              post_message.Run("post:" + base::NumberToString(i));
+            }
+          },
+          sock.GetPostMessageCallback(), kMessageCount));
+  for (int i = 0; i < kMessageCount; ++i) {
+    ASSERT_TRUE(sock.Send("send:" + base::NumberToString(i)));
+  }
+
+  // The server echoes each message. Each writer keeps its own FIFO order.
+  int next_sent = 0;
+  int next_posted = 0;
+  for (int i = 0; i < 2 * kMessageCount; ++i) {
+    std::string message;
+    ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
+              sock.ReceiveNextMessage(&message, long_timeout()));
+    if (base::StartsWith(message, "send:")) {
+      EXPECT_EQ("send:" + base::NumberToString(next_sent++), message);
+    } else {
+      EXPECT_EQ("post:" + base::NumberToString(next_posted++), message);
+    }
+  }
+  EXPECT_EQ(kMessageCount, next_sent);
+  EXPECT_EQ(kMessageCount, next_posted);
+}
+
+TEST_F(SyncWebSocketImplTest, PostMessageCallbackAfterDestruction) {
+  SyncWebSocket::PostMessageCallback post_message;
+  {
+    SyncWebSocketImpl sock(context_getter_.get());
+    ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+    ASSERT_NO_FATAL_FAILURE(WaitForConnectTaskOnIOThread(sock));
+    post_message = sock.GetPostMessageCallback();
+  }
+  // The write is a safe no-op: the IO thread checks the weak pointer.
+  post_message.Run("late");
+  client_thread_.FlushForTesting();
 }
 
 TEST_F(SyncWebSocketImplTest, RoutesCdpSessionToHandler) {

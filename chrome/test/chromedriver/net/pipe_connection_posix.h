@@ -38,6 +38,10 @@ class PipeConnectionPosix : public SyncWebSocket {
 
   bool Send(const std::string& message) override;
 
+  void PostMessage(std::string message) override;
+
+  PostMessageCallback GetPostMessageCallback() override;
+
   StatusCode ReceiveNextMessage(std::string* message,
                                 const Timeout& timeout) override;
 

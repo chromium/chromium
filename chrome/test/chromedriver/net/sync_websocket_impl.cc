@@ -11,7 +11,9 @@
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
+#include "base/logging.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/test/chromedriver/net/cdp_session_demux.h"
@@ -45,6 +47,14 @@ bool SyncWebSocketImpl::Connect(const GURL& url) {
 
 bool SyncWebSocketImpl::Send(const std::string& message) {
   return core_->Send(message);
+}
+
+void SyncWebSocketImpl::PostMessage(std::string message) {
+  core_->PostMessage(std::move(message));
+}
+
+SyncWebSocket::PostMessageCallback SyncWebSocketImpl::GetPostMessageCallback() {
+  return core_->GetPostMessageCallback();
 }
 
 SyncWebSocket::StatusCode SyncWebSocketImpl::ReceiveNextMessage(
@@ -82,7 +92,9 @@ SyncWebSocketImpl::Core::Core(net::URLRequestContextGetter* context_getter)
     : context_getter_(context_getter),
       is_connected_(false),
       on_update_event_(&lock_),
-      owning_sequence_(base::SequencedTaskRunner::GetCurrentDefault()) {}
+      owning_sequence_(base::SequencedTaskRunner::GetCurrentDefault()) {
+  io_weak_this_ = io_weak_factory_.GetWeakPtr();
+}
 
 bool SyncWebSocketImpl::Core::IsConnected() {
   base::AutoLock lock(lock_);
@@ -130,6 +142,22 @@ bool SyncWebSocketImpl::Core::Send(const std::string& message) {
                                 message, &success, &event));
   event.Wait();
   return success;
+}
+
+void SyncWebSocketImpl::Core::PostMessage(std::string message) {
+  context_getter_->GetNetworkTaskRunner()->PostTask(
+      FROM_HERE, base::BindOnce(&SyncWebSocketImpl::Core::PostedSendOnIO,
+                                io_weak_this_, std::move(message)));
+}
+
+SyncWebSocket::PostMessageCallback
+SyncWebSocketImpl::Core::GetPostMessageCallback() {
+  // The IO thread checks the weak pointer. A write that the IO thread runs
+  // after the destruction of this object does nothing.
+  return base::BindPostTask(
+      context_getter_->GetNetworkTaskRunner(),
+      base::BindRepeating(&SyncWebSocketImpl::Core::PostedSendOnIO,
+                          io_weak_this_));
 }
 
 SyncWebSocket::StatusCode SyncWebSocketImpl::Core::ReceiveNextMessage(
@@ -250,6 +278,22 @@ void SyncWebSocketImpl::Core::SendOnIO(
     base::WaitableEvent* event) {
   *success = socket_->Send(message);
   event->Signal();
+}
+
+void SyncWebSocketImpl::Core::PostedSendOnIO(std::string message) {
+  // Do not use IsConnected() here. A later CL adds a second condition to it,
+  // and that condition must not stop the posted writes.
+  bool is_connected = false;
+  {
+    base::AutoLock lock(lock_);
+    is_connected = is_connected_;
+  }
+  if (!socket_ || !is_connected) {
+    return;
+  }
+  if (!socket_->Send(message)) {
+    LOG(WARNING) << "Unable to send the posted message";
+  }
 }
 
 void SyncWebSocketImpl::Core::OnDestruct() const {

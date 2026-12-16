@@ -14,15 +14,24 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/synchronization/atomic_flag.h"
+#include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread.h"
+#include "base/time/time.h"
 #include "chrome/test/chromedriver/net/cdp_session_demux.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
 #include "chrome/test/chromedriver/net/timeout.h"
@@ -33,6 +42,42 @@ namespace {
 const size_t kWritePacketSize = 1 << 16;
 const int kMinReadBufferCapacity = 4096;
 const int kMaxReadBufferCapacity = 100 * 1024 * 1024;  // 100Mb
+
+// The interval between two attempts to cancel the pipe operation of a pipe
+// thread during the shutdown.
+constexpr base::TimeDelta kCancelIoRetryInterval = base::Milliseconds(10);
+
+// Cancels the synchronous pipe operation of the thread of `task_runner` and
+// waits until that thread is idle. Then the thread can run the deletion task
+// of `pipe_io`. `pipe_io` is a PipeReader or a PipeWriter that has its
+// shutdown flag set.
+//
+// CancelIoEx() cancels only an operation that is already pending. The pipe
+// thread can start one more ReadFile() or WriteFile() call after it reads the
+// shutdown flag and before this function calls CancelIoEx(). That call can
+// block forever. Therefore this function repeats the cancellation until the
+// pipe thread runs the task that signals `idle`. The pipe thread starts no
+// pipe operation after that task, because it reads the shutdown flag before
+// each ReadFile() or WriteFile() call.
+//
+// The session thread does not close the pipe handle. CloseHandle() blocks
+// while a different thread has a pending synchronous operation for the handle.
+// The pipe thread closes the handle when it deletes `pipe_io`.
+template <typename PipeIo>
+void CancelIoUntilIdle(base::SingleThreadTaskRunner* task_runner,
+                       PipeIo* pipe_io) {
+  base::WaitableEvent idle{base::WaitableEvent::ResetPolicy::MANUAL,
+                           base::WaitableEvent::InitialState::NOT_SIGNALED};
+  // base::Unretained is safe: this function returns only after the task ran.
+  if (!task_runner->PostTask(FROM_HERE,
+                             base::BindOnce(&base::WaitableEvent::Signal,
+                                            base::Unretained(&idle)))) {
+    return;
+  }
+  do {
+    pipe_io->CancelPendingIo();
+  } while (!idle.TimedWait(kCancelIoRetryInterval));
+}
 
 }  // namespace
 
@@ -68,6 +113,10 @@ class PipeReader {
     read_file_ = std::move(read_file);
     if (!thread_->StartWithOptions(std::move(options))) {
       is_connected_ = false;
+      // After a failed start, base::Thread still returns a task runner, but
+      // no thread runs its tasks. Delete the object, so that the other
+      // methods find no thread and do not wait for a posted task.
+      thread_.reset();
       return false;
     }
     thread_->task_runner()->PostTask(
@@ -173,6 +222,10 @@ class PipeReader {
       file = read_file_.get();
     }
     while (bytes_read < size) {
+      // Do not start a new read after the start of the shutdown.
+      if (shutting_down_.IsSet()) {
+        return 0;
+      }
       DWORD size_read = 0;
       bool had_error = !ReadFile(file, UNSAFE_TODO(buffer + bytes_read),
                                  size - bytes_read, &size_read, nullptr);
@@ -225,25 +278,29 @@ class PipeReader {
     }
     auto thread = std::move(pipe_io->thread_);
     pipe_io->shutting_down_.Set();
-    pipe_io->ClosePipe();
-    // Post self destruction on the custom thread if it's running.
-    if (thread->task_runner()) {
-      thread->task_runner()->DeleteSoon(FROM_HERE, std::move(pipe_io));
-    } else {
+    // `thread` is null if Start() failed.
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        thread ? thread->task_runner() : nullptr;
+    if (!task_runner) {
+      // The reader thread does not run.
       pipe_io.reset();
+      return;
+    }
+    CancelIoUntilIdle(task_runner.get(), pipe_io.get());
+    // Post self destruction on the reader thread. The destructor closes the
+    // pipe handle there.
+    task_runner->DeleteSoon(FROM_HERE, std::move(pipe_io));
+  }
+
+  // Cancels the pending synchronous read of the reader thread. Thread-safe.
+  void CancelPendingIo() {
+    base::AutoLock lock(lock_);
+    if (read_file_.is_valid()) {
+      CancelIoEx(read_file_.get(), nullptr);
     }
   }
 
  protected:
-  // Concurrently discard the pipe handles to successfully join threads.
-  void ClosePipe() {
-    DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
-    base::AutoLock lock(lock_);
-    // Cancel pending synchronous read.
-    CancelIoEx(read_file_.get(), nullptr);
-    read_file_ = base::ScopedPlatformFile();
-  }
-
   mutable base::Lock lock_;
   // Protected by |lock_|.
   bool is_connected_ = false;
@@ -278,6 +335,7 @@ class PipeWriter {
         pipe_connection_(std::move(pipe_connection)),
         thread_(new base::Thread("PipeConnectionWinWriteThread")) {
     DETACH_FROM_THREAD(io_thread_checker_);
+    io_weak_this_ = io_weak_factory_.GetWeakPtr();
   }
 
   virtual ~PipeWriter() = default;
@@ -292,16 +350,38 @@ class PipeWriter {
                                base::WaitableEvent* event) {
     DCHECK_CALLED_ON_VALID_THREAD(io_thread_checker_);
     // Trying to guess if the connection is still there
+    bool is_connected = false;
     {
       base::AutoLock lock(lock_);
-      *success = is_connected_;
+      is_connected = is_connected_;
     }
+    *success = is_connected;
     event->Signal();
+    if (!is_connected) {
+      return;
+    }
     // The rest is done without blocking the session thread
+    WriteMessageOnIOThread(message);
+  }
+
+  // Writes a message that PostMessage() or the callback of
+  // GetPostMessageCallback() posted. Nobody waits for this task.
+  void PostedWriteOnIOThread(std::string message) {
+    DCHECK_CALLED_ON_VALID_THREAD(io_thread_checker_);
+    if (!IsConnected()) {
+      return;
+    }
+    WriteMessageOnIOThread(message);
+  }
+
+  void WriteMessageOnIOThread(const std::string& message) {
+    DCHECK_CALLED_ON_VALID_THREAD(io_thread_checker_);
     bool ok = WriteBytesOnIOThread(message.data(), message.size());
     ok = ok && WriteBytesOnIOThread("\0", 1);
 
-    if (!ok) {
+    // During the shutdown, WriteBytesOnIOThread() returns false for a
+    // cancelled write. The shutdown is in progress, so do not post it again.
+    if (!ok && !shutting_down_.IsSet()) {
       owning_sequence_->PostTask(
           FROM_HERE,
           base::BindOnce(&PipeConnectionWin::Shutdown, pipe_connection_));
@@ -315,6 +395,10 @@ class PipeWriter {
     write_file_ = std::move(write_file);
     if (!thread_->StartWithOptions(std::move(options))) {
       is_connected_ = false;
+      // After a failed start, base::Thread still returns a task runner, but
+      // no thread runs its tasks. Delete the object, so that the other
+      // methods find no thread and do not wait for a posted task.
+      thread_.reset();
       return false;
     }
     return true;
@@ -327,11 +411,13 @@ class PipeWriter {
     if (!IsConnected()) {
       return false;
     }
-    base::TaskRunner* task_runner = thread_->task_runner().get();
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        thread_ ? thread_->task_runner() : nullptr;
     base::WaitableEvent event{base::WaitableEvent::ResetPolicy::AUTOMATIC,
                               base::WaitableEvent::InitialState::NOT_SIGNALED};
     bool success = false;
-    if (!task_runner->PostTask(
+    if (!task_runner ||
+        !task_runner->PostTask(
             FROM_HERE, base::BindOnce(&PipeWriter::WriteIntoPipeOnIOThread,
                                       base::Unretained(this),
                                       std::move(message), &success, &event))) {
@@ -341,10 +427,42 @@ class PipeWriter {
     return success;
   }
 
-  void ClosePipe() {
-    base::AutoLock lock(lock_);
+  // Posts the write to the writer thread. Does not wait for the writer thread.
+  void PostMessage(std::string message) {
     DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
-    write_file_ = base::ScopedPlatformFile();
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        thread_ ? thread_->task_runner() : nullptr;
+    if (!task_runner) {
+      return;
+    }
+    task_runner->PostTask(FROM_HERE,
+                          base::BindOnce(&PipeWriter::PostedWriteOnIOThread,
+                                         io_weak_this_, std::move(message)));
+  }
+
+  // Returns a thread-safe callback that posts a write to the writer thread.
+  // The writer thread checks the weak pointer. A write that the writer thread
+  // runs after the destruction of this object does nothing.
+  // Call this method on the session thread, after Start(). Before Start() the
+  // writer thread does not run, and the returned callback does nothing.
+  SyncWebSocket::PostMessageCallback GetPostMessageCallback() {
+    DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        thread_ ? thread_->task_runner() : nullptr;
+    if (!task_runner) {
+      return base::DoNothing();
+    }
+    return base::BindPostTask(
+        std::move(task_runner),
+        base::BindRepeating(&PipeWriter::PostedWriteOnIOThread, io_weak_this_));
+  }
+
+  // Cancels the pending synchronous write of the writer thread. Thread-safe.
+  void CancelPendingIo() {
+    base::AutoLock lock(lock_);
+    if (write_file_.is_valid()) {
+      CancelIoEx(write_file_.get(), nullptr);
+    }
   }
 
   bool WriteBytesOnIOThread(const char* bytes, size_t size) {
@@ -356,6 +474,12 @@ class PipeWriter {
       file = write_file_.get();
     }
     while (total_written < size) {
+      // Do not start a new write after the start of the shutdown.
+      if (shutting_down_.IsSet()) {
+        base::AutoLock lock(lock_);
+        is_connected_ = false;
+        return false;
+      }
       size_t length = size - total_written;
       if (length > kWritePacketSize) {
         length = kWritePacketSize;
@@ -383,13 +507,18 @@ class PipeWriter {
     }
     auto thread = std::move(pipe_io->thread_);
     pipe_io->shutting_down_.Set();
-    pipe_io->ClosePipe();
-    // Post self destruction on the custom thread if it's running.
-    if (thread->task_runner()) {
-      thread->task_runner()->DeleteSoon(FROM_HERE, std::move(pipe_io));
-    } else {
+    // `thread` is null if Start() failed.
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+        thread ? thread->task_runner() : nullptr;
+    if (!task_runner) {
+      // The writer thread does not run.
       pipe_io.reset();
+      return;
     }
+    CancelIoUntilIdle(task_runner.get(), pipe_io.get());
+    // Post self destruction on the writer thread. The destructor closes the
+    // pipe handle there.
+    task_runner->DeleteSoon(FROM_HERE, std::move(pipe_io));
   }
 
  private:
@@ -404,9 +533,15 @@ class PipeWriter {
   THREAD_CHECKER(io_thread_checker_);
   base::WeakPtr<PipeConnectionWin> pipe_connection_;
   base::ScopedPlatformFile write_file_;
-  // Thread is the last member, to be destroyed first.
-  // This ensures that there will be no races in the destructor.
+  // Shutdown() moves `thread_` out of this object before it deletes the
+  // object. Thus the destructor of this object never joins the thread.
   std::unique_ptr<base::Thread> thread_;
+  // Weak pointer for the posted writes. It is dereferenced and invalidated
+  // only on the writer thread: Shutdown() deletes this object on that thread.
+  // `io_weak_factory_` must be the last member. Then the weak pointers become
+  // invalid before the destruction of the other members.
+  base::WeakPtr<PipeWriter> io_weak_this_;
+  base::WeakPtrFactory<PipeWriter> io_weak_factory_{this};
 };
 
 PipeConnectionWin::PipeConnectionWin(base::ScopedPlatformFile read_file,
@@ -458,6 +593,21 @@ bool PipeConnectionWin::Send(const std::string& message) {
     return false;
   }
   return pipe_writer_->Write(message);
+}
+
+void PipeConnectionWin::PostMessage(std::string message) {
+  // pipe_writer_ is nullptr only after Shutdown
+  if (!pipe_writer_) {
+    return;
+  }
+  pipe_writer_->PostMessage(std::move(message));
+}
+
+SyncWebSocket::PostMessageCallback PipeConnectionWin::GetPostMessageCallback() {
+  if (!pipe_writer_) {
+    return base::DoNothing();
+  }
+  return pipe_writer_->GetPostMessageCallback();
 }
 
 SyncWebSocket::StatusCode PipeConnectionWin::ReceiveNextMessage(
