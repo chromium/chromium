@@ -13,7 +13,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "content/browser/browsing_data/clear_site_data_utils_internal.h"
-#include "content/browser/buckets/bucket_utils.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
@@ -21,6 +20,7 @@
 #include "net/base/load_flags.h"
 #include "net/url_request/clear_site_data.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
+#include "third_party/blink/public/common/buckets/bucket_utils.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 
@@ -359,8 +359,9 @@ bool ClearSiteDataHandler::ParseHeader(
           input_type.length() -
               (prefix_len + strlen(net::kDatatypeStorageBucketSuffix)));
 
-      if (IsValidBucketName(bucket_name))
+      if (blink::IsValidCustomBucketName(bucket_name)) {
         storage_buckets_to_remove->insert(std::move(bucket_name));
+      }
 
       // Exit the loop and continue since for buckets, there are no booleans
       // and the logic later would cause a crash.

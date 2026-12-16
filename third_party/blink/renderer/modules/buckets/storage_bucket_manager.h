@@ -53,7 +53,8 @@ class MODULES_EXPORT StorageBucketManager final
                                       const String& name);
 
  private:
-  mojom::blink::BucketManagerHost* GetBucketManager(ScriptState* script_state);
+  mojom::blink::BucketManagerHostProxy* GetBucketManager(
+      ScriptState* script_state);
 
   void DidOpen(ScriptPromiseResolver<StorageBucket>* resolver,
                const String& name,

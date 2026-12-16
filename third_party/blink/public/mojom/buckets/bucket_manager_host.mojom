@@ -110,7 +110,7 @@ interface BucketManagerHost {
   // browser process. Returns a null remote on error, e.g. if the storage bucket
   // failed to be created or retrieved due to a database error. `error` is only
   // meaningful if `remote` is null.
-  OpenBucket(string name, BucketPolicies policy)
+  OpenBucket([Unverified] string name, BucketPolicies policy)
       => (pending_remote<BucketHost>? remote, BucketError error);
 
   // Gets bucket without creating or updating it.
@@ -120,5 +120,5 @@ interface BucketManagerHost {
   Keys() => (array<string> buckets, bool success);
 
   // Deletes the bucket.
-  DeleteBucket(string name) => (bool success);
+  DeleteBucket([Unverified] string name) => (bool success);
 };

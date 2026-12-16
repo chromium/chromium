@@ -5,20 +5,36 @@
 #include "content/browser/buckets/bucket_manager_host.h"
 
 #include <algorithm>
+#include <string>
+#include <utility>
 
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "components/services/storage/public/cpp/buckets/bucket_info.h"
 #include "content/browser/buckets/bucket_host.h"
 #include "content/browser/buckets/bucket_manager.h"
-#include "content/browser/buckets/bucket_utils.h"
 #include "content/browser/storage_partition_impl.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/unverified.h"
+#include "third_party/blink/public/common/buckets/bucket_utils.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 
 namespace content {
+
+namespace {
+
+base::expected<void, std::string> ValidateCustomBucketName(
+    const std::string& name) {
+  if (!blink::IsValidCustomBucketName(name)) {
+    return base::unexpected("Invalid bucket name");
+  }
+  return base::ok();
+}
+
+}  // namespace
 
 // This enum is used in metrics. Do not reorder or change its values.
 // Append new values to the end.
@@ -52,15 +68,18 @@ void BucketManagerHost::BindReceiver(
   receivers_.Add(this, std::move(receiver), std::move(context));
 }
 
-void BucketManagerHost::OpenBucket(const std::string& name,
-                                   blink::mojom::BucketPoliciesPtr policies,
-                                   OpenBucketCallback callback) {
-  if (!IsValidBucketName(name)) {
-    receivers_.ReportBadMessage("Invalid bucket name");
+void BucketManagerHost::OpenBucket(
+    mojo::Unverified<std::string> unverified_name,
+    blink::mojom::BucketPoliciesPtr policies,
+    OpenBucketCallback callback) {
+  base::expected<std::string, std::string> name =
+      std::move(unverified_name).Extract(&ValidateCustomBucketName);
+  if (!name.has_value()) {
+    receivers_.ReportBadMessage(name.error());
     return;
   }
 
-  storage::BucketInitParams params(storage_key_, name);
+  storage::BucketInitParams params(storage_key_, *name);
   if (policies) {
     if (policies->expires) {
       params.expiration = *policies->expires;
@@ -134,17 +153,20 @@ void BucketManagerHost::Keys(KeysCallback callback) {
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
-void BucketManagerHost::DeleteBucket(const std::string& name,
-                                     DeleteBucketCallback callback) {
-  if (!IsValidBucketName(name)) {
-    receivers_.ReportBadMessage("Invalid bucket name");
+void BucketManagerHost::DeleteBucket(
+    mojo::Unverified<std::string> unverified_name,
+    DeleteBucketCallback callback) {
+  base::expected<std::string, std::string> name =
+      std::move(unverified_name).Extract(&ValidateCustomBucketName);
+  if (!name.has_value()) {
+    receivers_.ReportBadMessage(name.error());
     return;
   }
 
   GetQuotaManagerProxy()->DeleteBucket(
-      storage_key_, name,
+      storage_key_, *name,
       base::BindOnce(&BucketManagerHost::DidDeleteBucket,
-                     weak_factory_.GetWeakPtr(), name, std::move(callback)));
+                     weak_factory_.GetWeakPtr(), *name, std::move(callback)));
 }
 
 void BucketManagerHost::RemoveBucketHost(storage::BucketId id) {

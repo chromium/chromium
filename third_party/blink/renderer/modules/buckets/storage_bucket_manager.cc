@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include "third_party/blink/public/common/buckets/bucket_utils.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
@@ -20,7 +21,7 @@
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
-#include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_utf8_adaptor.h"
 
 namespace blink {
 
@@ -34,30 +35,6 @@ bool CheckStorageBucketsAccess(ScriptState* script_state,
   if (script_state->World().IsRestrictedIsolatedWorld()) {
     exception_state.ThrowSecurityError(kStorageBucketsDisabledInWorldMessage);
     return false;
-  }
-  return true;
-}
-
-bool IsValidName(const String& name) {
-  if (!name.ContainsNoAsciiUpper()) {
-    return false;
-  }
-
-  if (!name.ContainsOnlyAsciiOrEmpty()) {
-    return false;
-  }
-
-  if (name.empty() || name.length() >= 64) {
-    return false;
-  }
-
-  // | name | must only contain lowercase latin letters, digits 0-9, or special
-  // characters '-' & '_' in the middle of the name, but not at the beginning.
-  for (wtf_size_t i = 0; i < name.length(); i++) {
-    if (!IsAsciiAlphanumeric(name[i]) &&
-        (i == 0 || (name[i] != '_' && name[i] != '-'))) {
-      return false;
-    }
   }
   return true;
 }
@@ -139,7 +116,7 @@ ScriptPromise<StorageBucket> StorageBucketManager::open(
     return promise;
   }
 
-  if (!IsValidName(name)) {
+  if (!IsValidCustomBucketName(StringUtf8Adaptor(name).AsStringView())) {
     resolver->Reject(V8ThrowException::CreateTypeError(
         script_state->GetIsolate(),
         StrCat({"The bucket name '", name, "' is not a valid name."})));
@@ -216,7 +193,7 @@ ScriptPromise<IDLUndefined> StorageBucketManager::Delete(
     return promise;
   }
 
-  if (!IsValidName(name)) {
+  if (!IsValidCustomBucketName(StringUtf8Adaptor(name).AsStringView())) {
     resolver->Reject(V8ThrowException::CreateTypeError(
         script_state->GetIsolate(),
         StrCat({"The bucket name ", name, " is not a valid name."})));
@@ -230,7 +207,7 @@ ScriptPromise<IDLUndefined> StorageBucketManager::Delete(
   return promise;
 }
 
-mojom::blink::BucketManagerHost* StorageBucketManager::GetBucketManager(
+mojom::blink::BucketManagerHostProxy* StorageBucketManager::GetBucketManager(
     ScriptState* script_state) {
   if (!manager_remote_.is_bound()) {
     ExecutionContext* context = ExecutionContext::From(script_state);

@@ -140,6 +140,7 @@ source_set("common") {
     "blob/blob_url.cc",
     "blob/blob_utils.cc",
     "bluetooth/web_bluetooth_device_id.cc",
+    "buckets/bucket_utils.cc",
     "cache_storage/cache_storage_utils.cc",
     "chrome_debug_urls.cc",
     "client_hints/client_hints.cc",
@@ -382,6 +383,7 @@ source_set("common_unittests_sources") {
 
   sources = [
     "bluetooth/web_bluetooth_device_id_unittest.cc",
+    "buckets/bucket_utils_unittest.cc",
     "client_hints/client_hints_unittest.cc",
     "client_hints/enabled_client_hints_unittest.cc",
     "custom_handlers/protocol_handler_utils_unittest.cc",

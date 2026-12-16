@@ -7,6 +7,7 @@
 
 #include <map>
 #include <set>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -16,6 +17,7 @@
 #include "content/browser/buckets/bucket_host.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/mojom/buckets/bucket_manager_host.mojom.h"
 #include "third_party/blink/public/mojom/quota/quota_types.mojom-shared.h"
 
@@ -61,7 +63,7 @@ class BucketManagerHost : public blink::mojom::BucketManagerHost {
   bool has_connected_receivers() const { return !receivers_.empty(); }
 
   // blink::mojom::BucketsManagerHost:
-  void OpenBucket(const std::string& name,
+  void OpenBucket(mojo::Unverified<std::string> unverified_name,
                   blink::mojom::BucketPoliciesPtr policy,
                   OpenBucketCallback callback) override;
   // Gets the bucket with the given name. Doesn't create the bucket if it
@@ -70,7 +72,7 @@ class BucketManagerHost : public blink::mojom::BucketManagerHost {
       const std::string& name,
       mojo::PendingReceiver<blink::mojom::BucketHost> receiver) override;
   void Keys(KeysCallback callback) override;
-  void DeleteBucket(const std::string& name,
+  void DeleteBucket(mojo::Unverified<std::string> unverified_name,
                     DeleteBucketCallback callback) override;
 
   void RemoveBucketHost(storage::BucketId id);
