@@ -25,11 +25,6 @@
 #include "ui/gfx/mac/io_surface.h"
 #include "ui/gl/ca_renderer_layer_params.h"
 
-API_AVAILABLE(macos(26.0), ios(26.0))
-@interface CALayer (ContentsHeadroom)
-@property float contentsHeadroom;
-@end
-
 namespace gpu {
 
 namespace {
