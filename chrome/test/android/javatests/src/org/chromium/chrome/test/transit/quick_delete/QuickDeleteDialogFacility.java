@@ -51,26 +51,35 @@ public class QuickDeleteDialogFacility extends ModalDialogFacility {
 
         // Not an actual ModalDialog title, so don't use declareTitle() here.
         declareView(dialogElement.descendant(withText(R.string.quick_delete_dialog_title)));
+        // Rows below the title live in a ScrollView and may be scrolled offscreen in short windows
+        // (e.g. phone split-screen).
+        ViewElement.Options scrollable = ViewElement.displayingAtLeastOption(0);
+        ViewElement.Options scrollableAllowDisabled =
+                ViewElement.newOptions().allowDisabled().displayingAtLeast(0).build();
         spinnerElement =
                 declareView(
-                        dialogElement.descendant(Spinner.class, withId(R.id.quick_delete_spinner)));
+                        dialogElement.descendant(Spinner.class, withId(R.id.quick_delete_spinner)),
+                        scrollable);
         historyInfoElement =
                 declareView(
                         dialogElement.descendant(
                                 TextView.class, withId(R.id.quick_delete_history_row_title)),
-                        ViewElement.allowDisabledOption());
+                        scrollableAllowDisabled);
         tabsInfoElement =
                 declareView(
                         dialogElement.descendant(
                                 TextView.class, withId(R.id.quick_delete_tabs_row_title)),
-                        ViewElement.allowDisabledOption());
+                        scrollableAllowDisabled);
         declareView(
                 dialogElement.descendant(
                         withText(
                                 R.string
-                                        .quick_delete_dialog_cookies_cache_and_other_site_data_text)));
+                                        .quick_delete_dialog_cookies_cache_and_other_site_data_text)),
+                scrollable);
         moreOptionsElement =
-                declareView(dialogElement.descendant(withId(R.id.quick_delete_more_options)));
+                declareView(
+                        dialogElement.descendant(withId(R.id.quick_delete_more_options)),
+                        scrollable);
 
         declareEnterCondition(new TimePeriodSelectedCondition());
     }

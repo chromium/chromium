@@ -16,6 +16,9 @@ import static org.mockito.Mockito.verify;
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.chrome.browser.quick_delete.QuickDeleteController.QUICK_DELETE_EVER_USED_PREF;
 
+import android.os.Build.VERSION_CODES;
+
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
@@ -33,8 +36,12 @@ import org.chromium.base.test.transit.ConditionalState;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataBridgeJni;
@@ -42,6 +49,7 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.ClearBrowsingDataFragment;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.browsing_data.TimePeriodUtils;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -50,13 +58,16 @@ import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.MultiProfileCleanupRule;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
 import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.components.browsing_data.DeleteBrowsingDataAction;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -68,9 +79,12 @@ import java.util.concurrent.TimeoutException;
 public class QuickDeleteControllerTest {
     private static final long FIFTEEN_MINUTES_IN_MS = TimeUnit.MINUTES.toMillis(15);
 
-    @Rule
+    @Rule(order = 0)
     public AutoResetCtaTransitTestRule mCtaTestRule =
             ChromeTransitTestRules.autoResetCtaActivityRule();
+
+    @Rule(order = 1)
+    public MultiProfileCleanupRule mMultiProfileCleanupRule = new MultiProfileCleanupRule();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -297,6 +311,41 @@ public class QuickDeleteControllerTest {
         mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
 
         assertEquals(1, realPage.getTabModel().getCount());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @LargeTest
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(
+            message = "crbug.com/590138463: Tab closing disabled when other profile has window.")
+    public void testTabsClosed_WithOtherProfileWindowOpen() {
+        RegularNewTabPageStation secondWindow =
+                mSecondPage.openNewWindowInNewProfileFast("Secondary");
+        CriteriaHelper.pollUiThread(
+                () ->
+                        secondWindow.getActivity().getWindow().getDecorView().hasWindowFocus()
+                                && !mSecondPage
+                                        .getActivity()
+                                        .getWindow()
+                                        .getDecorView()
+                                        .hasWindowFocus());
+        mSecondPage.bringWindowToFront();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher("Privacy.QuickDelete.TabsEnabled", true);
+
+        QuickDeleteDialogFacility dialog = mSecondPage.openRegularTabAppMenu().clearBrowsingData();
+        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
+
+        runOnUiThreadBlocking(
+                () -> {
+                    assertEquals(1, mTabSwitcher.getTabModel().getCount());
+                    assertEquals(1, secondWindow.getTabModel().getCount());
+                });
         histogramWatcher.assertExpected();
     }
 

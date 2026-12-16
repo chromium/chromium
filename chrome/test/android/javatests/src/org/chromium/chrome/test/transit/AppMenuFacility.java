@@ -51,6 +51,14 @@ public abstract class AppMenuFacility<HostStationT extends Station<?>>
                         ListView.class, withId(R.id.app_menu_list), ViewElement.defaultOptions());
     }
 
+    @Override
+    protected int getMinimumOnScreenItemCount() {
+        // In short multi-window panes (e.g. phone split-screen), the second item can be clipped.
+        return mHostStation.getActivity().isInMultiWindowMode()
+                ? 1
+                : super.getMinimumOnScreenItemCount();
+    }
+
     /** Create a new app menu item. */
     protected Item declareMenuItem(ItemsBuilder items, @IdRes int id) {
         return items.declareItem(withId(id), withMenuItemId(id));
