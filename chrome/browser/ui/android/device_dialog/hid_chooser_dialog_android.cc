@@ -19,6 +19,7 @@
 #include "components/security_state/core/security_state.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -60,7 +61,9 @@ base::OnceClosure HidChooserDialogAndroid::CreateInternal(
     CreateJavaDialogCallback create_java_dialog_callback) {
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(render_frame_host);
-  if (!web_contents || !web_contents->GetNativeView() ||
+  if (!web_contents ||
+      web_contents->GetVisibility() != content::Visibility::VISIBLE ||
+      !web_contents->GetNativeView() ||
       !web_contents->GetNativeView()->GetWindowAndroid()) {
     return base::OnceClosure();
   }
@@ -118,7 +121,9 @@ HidChooserDialogAndroid::~HidChooserDialogAndroid() {
     Java_HidChooserDialog_closeDialog(base::android::AttachCurrentThread(),
                                       java_dialog_);
   }
-  controller_->set_view(nullptr);
+  if (controller_) {
+    controller_->set_view(nullptr);
+  }
 }
 
 void HidChooserDialogAndroid::OnOptionsInitialized() {
@@ -204,7 +209,11 @@ void HidChooserDialogAndroid::Cancel() {
     Java_HidChooserDialog_closeDialog(base::android::AttachCurrentThread(),
                                       java_dialog_);
   }
-  controller_->Cancel();
+  if (controller_) {
+    controller_->Cancel();
+    controller_->set_view(nullptr);
+    controller_.reset();
+  }
 }
 
 DEFINE_JNI(HidChooserDialog)

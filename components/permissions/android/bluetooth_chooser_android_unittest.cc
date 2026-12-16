@@ -188,6 +188,35 @@ TEST_F(BluetoothChooserAndroidTest, ShowHelpLinksDestroyedDuringOpenURL) {
                                GURL(kChooserBluetoothOverviewURL)}));
 }
 
+TEST_F(BluetoothChooserAndroidTest, NoDialogForHiddenWebContents) {
+  NavigateAndCommit(GURL("https://main-frame.com"));
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  web_contents()->WasHidden();
+
+  base::MockCallback<BluetoothChooserAndroid::CreateJavaDialogCallback>
+      mock_callback;
+  base::MockCallback<BluetoothChooserAndroid::EventHandler> event_handler;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(event_handler, Run).Times(0);
+
+  std::unique_ptr<BluetoothChooserAndroid> chooser =
+      BluetoothChooserAndroid::CreateForTesting(
+          main_rfh(), event_handler.Get(),
+          std::make_unique<FakeBluetoothChooserAndroidDelegate>(),
+          mock_callback.Get());
+  EXPECT_FALSE(chooser->CanAskForScanningPermission());
+  chooser->SetAdapterPresence(
+      content::BluetoothChooser::AdapterPresence::POWERED_OFF);
+  chooser->ShowDiscoveryState(content::BluetoothChooser::DiscoveryState::IDLE);
+  chooser->AddOrUpdateDevice("id", /*should_update_name=*/false, u"device",
+                             /*is_gatt_connected=*/false, /*is_paired=*/false,
+                             /*signal_strength_level=*/-1);
+}
+
 }  // namespace
 
 }  // namespace permissions

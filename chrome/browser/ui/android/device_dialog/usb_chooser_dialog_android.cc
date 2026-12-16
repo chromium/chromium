@@ -22,6 +22,7 @@
 #include "components/security_state/core/security_state.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -71,6 +72,12 @@ UsbChooserDialogAndroid::CreateInternal(
     CreateJavaDialogCallback create_java_dialog_callback) {
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(render_frame_host);
+  if (!web_contents ||
+      web_contents->GetVisibility() != content::Visibility::VISIBLE ||
+      !web_contents->GetNativeView() ||
+      !web_contents->GetNativeView()->GetWindowAndroid()) {
+    return nullptr;
+  }
 
   // Create (and show) the UsbChooser dialog.
   base::android::ScopedJavaLocalRef<jobject> window_android =
@@ -197,7 +204,9 @@ void UsbChooserDialogAndroid::LoadUsbHelpPage(JNIEnv* env) {
 
 void UsbChooserDialogAndroid::Cancel() {
   controller_->Cancel();
-  std::move(on_close_).Run();
+  if (on_close_) {
+    std::move(on_close_).Run();
+  }
 }
 
 DEFINE_JNI(UsbChooserDialog)

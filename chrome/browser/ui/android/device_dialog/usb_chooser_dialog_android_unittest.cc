@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/usb/usb_chooser_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/navigation_handle.h"
@@ -140,6 +141,30 @@ TEST_F(UsbChooserDialogAndroidTest, LoadUsbHelpPageDestroyedDuringOpenURL) {
   dialog->LoadUsbHelpPage(/*env=*/nullptr);
   EXPECT_EQ(delegate.open_url_count(), 1);
   EXPECT_FALSE(dialog);
+}
+
+TEST_F(UsbChooserDialogAndroidTest, NoDialogForHiddenWebContents) {
+  NavigateAndCommit(GURL("https://main-frame.com"));
+
+  auto options = blink::mojom::WebUsbRequestDeviceOptions::New();
+  base::test::TestFuture<device::mojom::UsbDeviceInfoPtr> device_future;
+  auto controller = std::make_unique<UsbChooserController>(
+      main_rfh(), std::move(options), device_future.GetCallback());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  web_contents()->WasHidden();
+
+  base::MockCallback<UsbChooserDialogAndroid::CreateJavaDialogCallback>
+      mock_callback;
+  base::MockCallback<base::OnceClosure> on_close;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(on_close, Run).Times(0);
+  EXPECT_FALSE(UsbChooserDialogAndroid::CreateForTesting(
+      main_rfh(), std::move(controller), on_close.Get(), mock_callback.Get()));
+  EXPECT_FALSE(device_future.Get());
 }
 
 }  // namespace

@@ -1577,6 +1577,36 @@ TEST_F(WebBluetoothServiceImplTest,
   EXPECT_FALSE(future.Get<1>());
 }
 
+TEST_F(WebBluetoothServiceImplTest,
+       CannotAskForScanningPermissionWhenOsPermissionDenied) {
+  class CannotAskBluetoothChooser : public BluetoothChooser {
+   public:
+    bool CanAskForScanningPermission() override { return false; }
+  };
+
+  contents()->GetPrimaryMainFrame()->SimulateUserActivation();
+  ON_CALL(*adapter_, GetOsPermissionStatus())
+      .WillByDefault(
+          testing::Return(device::BluetoothAdapter::PermissionStatus::kDenied));
+  browser_client_.bluetooth_delegate()->set_run_bluetooth_chooser_callback(
+      base::BindLambdaForTesting(
+          [](RenderFrameHost* frame,
+             const BluetoothChooser::EventHandler& event_handler)
+              -> std::unique_ptr<BluetoothChooser> {
+            return std::make_unique<CannotAskBluetoothChooser>();
+          }));
+
+  auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
+  options->accept_all_devices = true;
+  TestFuture<WebBluetoothResult, blink::mojom::WebBluetoothDevicePtr> future;
+  RequestDevice(std::move(options), future.GetCallback());
+
+  EXPECT_EQ(
+      future.Get<0>(),
+      WebBluetoothResult::CHOOSER_NOT_SHOWN_USER_DENIED_PERMISSION_TO_SCAN);
+  EXPECT_FALSE(future.Get<1>());
+}
+
 TEST_F(WebBluetoothServiceImplTest, DuplicateTerminalChooserEventIgnored) {
   contents()->GetPrimaryMainFrame()->SimulateUserActivation();
   BluetoothChooser::EventHandler chooser_event_handler;

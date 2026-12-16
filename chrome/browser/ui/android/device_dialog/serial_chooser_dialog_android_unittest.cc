@@ -11,6 +11,7 @@
 #include "base/android/jni_android.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ui/android/device_dialog/serial_chooser_dialog_android.h"
 #include "chrome/browser/ui/serial/mock_serial_chooser_controller.h"
 #include "chrome/browser/ui/serial/serial_chooser_controller.h"
@@ -140,6 +141,25 @@ TEST_F(SerialChooserDialogAndroidTest, FrameTree) {
   SerialChooserDialogAndroid::CreateForTesting(
       subframe, std::move(controller), base::BindLambdaForTesting([]() {}),
       mock_callback_.Get());
+}
+
+TEST_F(SerialChooserDialogAndroidTest, NoDialogForHiddenWebContents) {
+  web_contents()->WasHidden();
+
+  std::vector<blink::mojom::SerialPortFilterPtr> filters;
+  std::vector<device::BluetoothUUID> allowed_bluetooth_service_class_ids;
+  base::test::TestFuture<device::mojom::SerialPortInfoPtr> port_future;
+  auto controller = std::make_unique<SerialChooserController>(
+      main_rfh(), std::move(filters),
+      std::move(allowed_bluetooth_service_class_ids),
+      port_future.GetCallback());
+
+  base::MockCallback<base::OnceClosure> on_close;
+  EXPECT_CALL(mock_callback_, Run).Times(0);
+  EXPECT_CALL(on_close, Run).Times(0);
+  EXPECT_FALSE(SerialChooserDialogAndroid::CreateForTesting(
+      main_rfh(), std::move(controller), on_close.Get(), mock_callback_.Get()));
+  EXPECT_FALSE(port_future.Get());
 }
 
 TEST_F(SerialChooserDialogAndroidTest, OnOptionAdded) {

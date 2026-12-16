@@ -15,6 +15,7 @@
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/bluetooth_chooser.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "device/base/public/cpp/string_util.h"
 #include "ui/android/window_android.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -47,6 +48,13 @@ BluetoothChooserAndroid::BluetoothChooserAndroid(
     : web_contents_(content::WebContents::FromRenderFrameHost(frame)),
       event_handler_(event_handler),
       delegate_(std::move(delegate)) {
+  if (!web_contents_ ||
+      web_contents_->GetVisibility() != content::Visibility::VISIBLE ||
+      !web_contents_->GetNativeView() ||
+      !web_contents_->GetNativeView()->GetWindowAndroid()) {
+    return;
+  }
+
   // Permission delegation means the permission request should be attributed to
   // the main frame.
   const url::Origin origin = url::Origin::Create(
@@ -90,6 +98,10 @@ bool BluetoothChooserAndroid::CanAskForScanningPermission() {
 }
 
 void BluetoothChooserAndroid::SetAdapterPresence(AdapterPresence presence) {
+  if (java_dialog_.is_null()) {
+    return;
+  }
+
   JNIEnv* env = AttachCurrentThread();
   switch (presence) {
     case AdapterPresence::POWERED_OFF:
@@ -107,6 +119,10 @@ void BluetoothChooserAndroid::SetAdapterPresence(AdapterPresence presence) {
 }
 
 void BluetoothChooserAndroid::ShowDiscoveryState(DiscoveryState state) {
+  if (java_dialog_.is_null()) {
+    return;
+  }
+
   // These constants are used in BluetoothChooserDialog.notifyDiscoveryState.
   int java_state = -1;
   switch (state) {
@@ -131,6 +147,10 @@ void BluetoothChooserAndroid::AddOrUpdateDevice(
     bool is_gatt_connected,
     bool is_paired,
     int signal_strength_level) {
+  if (java_dialog_.is_null()) {
+    return;
+  }
+
   Java_BluetoothChooserDialog_addOrUpdateDevice(
       AttachCurrentThread(), java_dialog_, device_id,
       device::ContainStringForDisplay(device_name), is_gatt_connected,

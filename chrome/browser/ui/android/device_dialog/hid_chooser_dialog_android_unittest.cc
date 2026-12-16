@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ui/hid/hid_chooser_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/render_frame_host.h"
@@ -59,6 +60,32 @@ TEST_F(HidChooserDialogAndroidTest, FrameTree) {
                                  /*native_hid_chooser_dialog_ptr=*/_));
   HidChooserDialogAndroid::CreateForTesting(subframe, std::move(controller),
                                             mock_callback.Get());
+}
+
+TEST_F(HidChooserDialogAndroidTest, NoDialogForHiddenWebContents) {
+  NavigateAndCommit(GURL("https://main-frame.com"));
+
+  std::vector<blink::mojom::HidDeviceFilterPtr> filters;
+  std::vector<blink::mojom::HidDeviceFilterPtr> exclusion_filters;
+  base::test::TestFuture<std::vector<device::mojom::HidDeviceInfoPtr>>
+      devices_future;
+  auto controller = std::make_unique<HidChooserController>(
+      main_rfh(), std::move(filters), std::move(exclusion_filters),
+      devices_future.GetCallback());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  web_contents()->WasHidden();
+
+  base::MockCallback<HidChooserDialogAndroid::CreateJavaDialogCallback>
+      mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_TRUE(HidChooserDialogAndroid::CreateForTesting(
+                  main_rfh(), std::move(controller), mock_callback.Get())
+                  .is_null());
+  EXPECT_TRUE(devices_future.Get().empty());
 }
 
 }  // namespace
