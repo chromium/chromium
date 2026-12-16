@@ -264,6 +264,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
        "PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN",
        prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, kBoolean},
       // Added 12/2026.
+      {"payment_complete_once", payments::kPaymentsFirstTransactionCompleted,
+       kBoolean},
+      // Added 12/2026.
       {"sync_error_infobar_shown_shown_at_time",
        prefs::kSyncErrorMessageShownAtTime, kLong},
   };

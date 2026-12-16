@@ -510,9 +510,6 @@ public final class ChromePreferenceKeys {
     /** The accounts Password Protection should protect. */
     public static final String PASSWORD_PROTECTION_ACCOUNTS = "Chrome.PasswordProtection.Accounts";
 
-    /** Preference to indicate whether payment request has been completed successfully once. */
-    public static final String PAYMENTS_PAYMENT_COMPLETE_ONCE = "payment_complete_once";
-
     /** Represents the current authoritative store type for a given window. */
     public static final KeyPrefix TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE =
             new KeyPrefix("Chrome.TabPersistence.CurrentAuthoritativeStore.*");
@@ -1150,7 +1147,8 @@ public final class ChromePreferenceKeys {
                 NOTIFICATIONS_NEXT_TRIGGER,
                 OFFLINE_AUTO_FETCH_SHOWING_IN_PROGRESS,
                 OFFLINE_AUTO_FETCH_USER_CANCEL_ACTION_IN_PROGRESS,
-                PAYMENTS_PAYMENT_COMPLETE_ONCE,
+                // Migrated 12/2026 to payments::kPaymentsFirstTransactionCompleted.
+                "payment_complete_once",
                 PRIVACY_IN_SAMPLE_FOR_METRICS,
                 PROFILES_BOOT_TIMESTAMP,
                 PROMOS_SKIPPED_ON_FIRST_START,

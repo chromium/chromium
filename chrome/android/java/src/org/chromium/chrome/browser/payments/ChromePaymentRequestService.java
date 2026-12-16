@@ -670,8 +670,12 @@ public class ChromePaymentRequestService
     // Implements BrowserPaymentRequest:
     @Override
     public void complete(int result, Runnable onCompleteHandled) {
-        if (result != PaymentComplete.FAIL && !PaymentPreferencesUtil.isPaymentCompleteOnce()) {
-            PaymentPreferencesUtil.setPaymentCompleteOnce();
+        if (result != PaymentComplete.FAIL) {
+            // The profile is null if the WebContents has been destroyed.
+            Profile profile = Profile.fromWebContents(mWebContents);
+            if (profile != null && !profile.shutdownStarted()) {
+                PaymentPreferencesUtil.setPaymentCompleteOnce(profile);
+            }
         }
 
         mPaymentUiService.onPaymentRequestComplete(result, onCompleteHandled);

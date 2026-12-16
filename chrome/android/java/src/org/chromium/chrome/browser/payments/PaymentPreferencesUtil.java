@@ -8,8 +8,6 @@ import androidx.annotation.MainThread;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
@@ -24,17 +22,26 @@ public class PaymentPreferencesUtil {
     /**
      * Checks whehter the payment request has been successfully completed once.
      *
+     * @param profile The profile whose preferences are used. Off-the-record profiles use the
+     *     preferences of their original profile.
      * @return True If payment request has been successfully completed once.
      */
-    public static boolean isPaymentCompleteOnce() {
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.PAYMENTS_PAYMENT_COMPLETE_ONCE, false);
+    @MainThread
+    public static boolean isPaymentCompleteOnce(Profile profile) {
+        ThreadUtils.assertOnUiThread();
+        return getPrefs(profile).getBoolean(Pref.PAYMENTS_FIRST_TRANSACTION_COMPLETED);
     }
 
-    /** Sets the payment request has been successfully completed once. */
-    public static void setPaymentCompleteOnce() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.PAYMENTS_PAYMENT_COMPLETE_ONCE, true);
+    /**
+     * Sets the payment request has been successfully completed once.
+     *
+     * @param profile The profile whose preferences are used. Off-the-record profiles use the
+     *     preferences of their original profile.
+     */
+    @MainThread
+    public static void setPaymentCompleteOnce(Profile profile) {
+        ThreadUtils.assertOnUiThread();
+        getPrefs(profile).setBoolean(Pref.PAYMENTS_FIRST_TRANSACTION_COMPLETED, true);
     }
 
     /**

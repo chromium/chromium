@@ -1205,7 +1205,7 @@ public class PaymentUiService
                 new PaymentRequestUi(
                         activity,
                         /* client= */ this,
-                        !PaymentPreferencesUtil.isPaymentCompleteOnce(),
+                        !PaymentPreferencesUtil.isPaymentCompleteOnce(mProfile),
                         mMerchantName,
                         mTopLevelOriginFormattedForDisplay,
                         SecurityStateModel.getSecurityLevelForWebContents(mWebContents),
