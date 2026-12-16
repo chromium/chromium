@@ -20,14 +20,18 @@
 
 namespace blink {
 
+class CSSComputedStyleDeclaration;
+class Element;
 class Node;
 class SandboxWorldContext;
 class ScriptValue;
 
-// Single centralized C++ sink that mediates cross-world reads between a
-// sandbox world and the main world. Unresolved global lookups (`foo`,
-// `window.foo`, `globalThis.foo`) and nested object/array property reads flow
-// through this class.
+// Single centralized C++ sink that mediates all cross-world reads between a
+// sandbox world and the main world. Every unresolved global lookup (`foo`,
+// `window.foo`, `globalThis.foo`), DOM node expando lookup
+// (`el.__reactFiber$1`), computed style read (`getComputedStyle(el)`), and
+// nested object/array/Map/Set/built-in property access flows through this
+// class.
 //
 // Invariants enforced at the sink:
 // - Never executes main-world JavaScript, JS getters (AccessorPair), native
@@ -55,6 +59,19 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   // interceptor backed by this sink (shadow-on-write on sandbox globalThis).
   static v8::Local<v8::ObjectTemplate> CreateGlobalTemplate(
       v8::Isolate* isolate);
+
+  // Creates a read-only Proxy exposing computed CSS style properties for
+  // `element` (and optional `pseudo_element`) without creating a Blink
+  // CSSStyleDeclaration V8 wrapper.
+  v8::MaybeLocal<v8::Proxy> CreateComputedStyleProxy(
+      Element* element,
+      const StringView& pseudo_element);
+
+  // Returns the cached CSSComputedStyleDeclaration for a computed-style proxy's
+  // cell target, or nullptr if the world was invalidated or the key is invalid.
+  CSSComputedStyleDeclaration* GetComputedStyleDeclaration(
+      v8::Local<v8::Context> ctx,
+      v8::Local<v8::Object> cell_target);
 
   // Global-level sink operations backing the kNonMasking global interceptor.
   //
@@ -155,6 +172,7 @@ class CORE_EXPORT SandboxWorldObjectMirror final
 
   struct ObjectBucket;
   struct IteratorStateEntry;
+  struct ComputedStyleEntry;
 
   // Reads an allowed own data property from the main-world global `global`.
   // Returns true and writes the raw main-world value to `out_value` when
@@ -192,6 +210,11 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   Member<SandboxWorldContext> context_;
   HeapHashMap<uint32_t, Member<ObjectBucket>> object_buckets_;
   HeapVector<Member<IteratorStateEntry>> iterator_states_;
+  HeapHashMap<uint32_t, Member<ComputedStyleEntry>> style_id_to_computed_style_;
+  // Monotonic key allocator for `style_id_to_computed_style_`; `0` and
+  // `std::numeric_limits<uint32_t>::max()` are reserved as WTF::HashMap empty
+  // and deleted sentinels and are always skipped.
+  uint32_t next_computed_style_id_ = 1;
   uint32_t inserts_since_sweep_ = 0;
   ScopedPersistent<v8::ObjectTemplate> cell_template_;
   ScopedPersistent<v8::Private> cell_private_key_;

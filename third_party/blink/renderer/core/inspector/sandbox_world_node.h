@@ -80,6 +80,10 @@ class SandboxWorldNode final : public ScriptWrappable {
   // Returns the underlying DOM node, or nullptr after Detach().
   Node* GetNode() { return node_; }
 
+  bool BelongsTo(const SandboxWorldContext* context) const {
+    return context_ == context;
+  }
+
   void Trace(Visitor*) const override;
 
  private:

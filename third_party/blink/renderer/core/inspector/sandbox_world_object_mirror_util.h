@@ -58,6 +58,9 @@ enum class TargetKind : int32_t {
   kTypedArray = 11,
   // Read-only JS DataView (bounds-checked get* readers only).
   kDataView = 12,
+  // Read-only computed CSS style declaration backed by a cached
+  // CSSComputedStyleDeclaration without creating a Blink V8 wrapper.
+  kComputedStyle = 13,
 };
 
 struct PropertyDescriptorFlags {
@@ -84,8 +87,21 @@ v8::Local<v8::TypedArray> NewSandboxTypedArrayMatching(
     v8::Local<v8::ArrayBuffer> buf,
     size_t length);
 
-// Trap dispatch helpers for read-only built-in and collection mirrored proxies.
-// Each returns true when it set `info.GetReturnValue()` and handled the trap.
+// Trap dispatch helpers for read-only built-in, collection, and computed-style
+// mirrored proxies (`Map`, `Set`, `Date`, `RegExp`, `Error`, `ArrayBuffer`,
+// `TypedArray`, `DataView`, `URL`, and `CSSComputedStyleDeclaration`).
+// `HandleComputedStyle*Trap` helpers always handle the trap and return void;
+// `HandleBuiltin*Trap` helpers return true when they set
+// `info.GetReturnValue()` and handled the trap.
+
+void HandleComputedStyleGetTrap(
+    ScriptState* state,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> proxy_target,
+    v8::Local<v8::Value> prop,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::Object> cell_target,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
 
 bool HandleBuiltinSymbolGetTrap(
     v8::Isolate* isolate,
@@ -106,6 +122,15 @@ bool HandleBuiltinStringGetTrap(
     const StringView& prop_name,
     const v8::FunctionCallbackInfo<v8::Value>& info);
 
+void HandleComputedStyleHasTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> proxy_target,
+    v8::Local<v8::Value> prop,
+    v8::Local<v8::Object> cell_target,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
+
 bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
                           TargetKind kind,
                           const StringView& prop_name,
@@ -117,6 +142,14 @@ void SetDescriptor(v8::Isolate* isolate,
                    v8::Local<v8::Value> value,
                    PropertyDescriptorFlags flags);
 
+void HandleComputedStyleOwnKeysTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> cell_target,
+    v8::Local<v8::Array> result,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
+
 bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
                               v8::Local<v8::Context> ctx,
                               v8::Local<v8::Context> main_context,
@@ -126,6 +159,18 @@ bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
                               v8::Local<v8::Array> result,
                               const v8::FunctionCallbackInfo<v8::Value>& info);
 
+void HandleComputedStyleGetOwnPropertyDescriptorTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> cell_target,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
+
+// Handles getOwnPropertyDescriptor for read-only built-in proxies (`kRegExp`
+// `lastIndex`, `kTypedArray` indices, and `kUrl` properties). `ctx` is the
+// sandbox context, `main_context` is the main-world context, and `prop_name` is
+// the requested property name. Returns true when the trap was handled.
 bool HandleBuiltinGetOwnPropertyDescriptorTrap(
     v8::Isolate* isolate,
     v8::Local<v8::Context> ctx,

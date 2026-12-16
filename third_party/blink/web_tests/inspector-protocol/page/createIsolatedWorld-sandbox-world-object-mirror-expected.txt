@@ -1,12 +1,12 @@
 Tests SandboxWorldObjectMirror (window === self === globalThis with sandbox-local shadow-on-write, DOM/layout primitives, and non-executing main-world object mirroring) in a sandbox world.
 
 Normal global semantics (window === self === globalThis), shadow-on-write, and WebIDL filtering:
-[window === globalThis, self === globalThis, window.document === document, foo, window.foo, globalThis.foo, __NEXT_DATA__.props.total, window.__NEXT_DATA__.props.total, globalThis.__NEXT_DATA__.props.total] => [true,true,true,42,42,42,"$49.00","$49.00","$49.00"]
+[window === globalThis, self === globalThis, window.document === document, window.getComputedStyle === getComputedStyle, foo, window.foo, globalThis.foo, __NEXT_DATA__.props.total, window.__NEXT_DATA__.props.total, globalThis.__NEXT_DATA__.props.total] => [true,true,true,true,42,42,42,"$49.00","$49.00","$49.00"]
 (function() { result = 'sandbox-own'; let sum = 0; for (i = 0; i < 3; i++) { sum++; } return [result, sum, i]; })() => ["sandbox-own",3,3]
 [typeof fetch, typeof window.fetch, typeof XMLHttpRequest, typeof WebSocket, typeof Node, typeof localStorage, typeof CSS, typeof WebAssembly, typeof trapGlobal, typeof document.cookie] => ["undefined","undefined","undefined","undefined","undefined","undefined","undefined","undefined","undefined","undefined"]
 
 Expanded SandboxWorldNode reads (DOM, layout, shadow DOM, and form state):
-({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked}) => {"id":"root","className":"app main","tagName":"DIV","children":1,"closest":"wrap","matches":true,"rectW":100,"rectH":25,"shadow":"Pro Plan","name":"Ada Lovelace","pw":null,"checked":true}
+({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, color: getComputedStyle(document.querySelector('#root')).color, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked}) => {"id":"root","className":"app main","tagName":"DIV","children":1,"closest":"wrap","matches":true,"rectW":100,"rectH":25,"color":"rgb(1, 2, 3)","shadow":"Pro Plan","name":"Ada Lovelace","pw":null,"checked":true}
 
 Transparent DOM expando traversal (no .mainWorldObject / .get()):
 (function() {
@@ -57,10 +57,11 @@ Top-level writes shadow locally; nested writes, deletes, and calls throw in stri
       writeNodeExpando: tryWrite(() => { root.__reactFiber$demo = null; }),
       writeProxy: tryWrite(() => { root.__reactFiber$demo.hacked = 1; }),
       writeArray: tryWrite(() => { root.__reactFiber$demo.child.memoizedProps.items.push('x'); }),
+      writeStyle: tryWrite(() => { getComputedStyle(root).color = 'red'; }),
       callFn: tryWrite(() => { root.__reactFiber$demo.type(); }),
       localBinding,
       localScratch,
     };
-  })() => {"shadowedFoo":[99,99,99],"deleteMirrored":"TypeError","writeNodeExpando":"TypeError","writeProxy":"TypeError","writeArray":"TypeError","callFn":"TypeError","localBinding":123,"localScratch":456}
+  })() => {"shadowedFoo":[99,99,99],"deleteMirrored":"TypeError","writeNodeExpando":"TypeError","writeProxy":"TypeError","writeArray":"TypeError","writeStyle":"TypeError","callFn":"TypeError","localBinding":123,"localScratch":456}
 Main world state: {"traps":[],"foo":42,"result":"HOSTILE","i":0,"hasScratch":false}
 

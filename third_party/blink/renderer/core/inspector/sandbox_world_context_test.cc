@@ -206,6 +206,7 @@ TEST_F(SandboxWorldContextTest, GlobalsMatchPlainV8Context) {
   expected.erase(web_assembly);
   ASSERT_EQ(expected.end(), std::ranges::find(expected, "document"));
   expected.push_back("document");
+  expected.push_back("getComputedStyle");
   expected.push_back("self");
   expected.push_back("window");
   std::sort(expected.begin(), expected.end());

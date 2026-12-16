@@ -9,15 +9,20 @@
 
 #include "base/containers/span.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "v8/include/v8.h"
 
@@ -442,6 +447,7 @@ TEST_F(SandboxWorldObjectMirrorTest, GlobalShadowOnWriteAndWebIdlFiltering) {
       window === globalThis &&
       self === globalThis &&
       window.document === document &&
+      window.getComputedStyle === getComputedStyle &&
       foo === 42 &&
       window.foo === 42 &&
       globalThis.foo === 42 &&
@@ -1363,6 +1369,192 @@ TEST_F(SandboxWorldObjectMirrorTest, BinaryBuffersAndViewsReadOnly) {
             Run(main_context,
                 "new Uint8Array(rawBuf)[0] + ':' + u8[0] + ':' + u8[1] + ':' +"
                 "    onHeapU8[1]"));
+}
+
+TEST_F(SandboxWorldObjectMirrorTest, GetComputedStyleReadOnly) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #box {
+        display: block;
+        float: left;
+        color: rgb(1, 2, 3);
+        background-color: rgb(4, 5, 6);
+        --accent: hotpink;
+      }
+      #box::before {
+        content: 'hi';
+        color: rgb(7, 8, 9);
+      }
+    </style>
+    <div id='box'>hello</div><div id='host'></div>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    document.getElementById('host')
+        .attachShadow({mode: 'closed'}).innerHTML = '<span>shadow</span>';
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsTypeError = fn => {
+        try { fn(); return false; } catch (e) { return e.name === 'TypeError'; }
+      };
+      const box = document.querySelector('#box');
+      const textNode = box.firstChild;
+      const shadowRoot = document.querySelector('#host').shadowRoot;
+      const style = getComputedStyle(box);
+      const before = getComputedStyle(box, '::before');
+      const invalidPseudo = getComputedStyle(box, '::nonexistent');
+      const keys = Object.keys(style);
+      const json = JSON.parse(JSON.stringify(style));
+      const colorDesc = Object.getOwnPropertyDescriptor(style, 'color');
+      const accentDesc = Object.getOwnPropertyDescriptor(style, '--accent');
+      const idx0Desc = Object.getOwnPropertyDescriptor(style, '0');
+      const iter = style[Symbol.iterator]();
+      const spread = [...style];
+      const forOfFirst = (() => {
+        for (const prop of style) {
+          return prop;
+        }
+        return '';
+      })();
+
+      return String(
+        Object.prototype.toString.call(style) ===
+            '[object CSSStyleDeclaration]' &&
+        style.display === 'block' &&
+        style.cssFloat === 'left' &&
+        ('cssFloat' in style) &&
+        style.color === 'rgb(1, 2, 3)' &&
+        style.backgroundColor === 'rgb(4, 5, 6)' &&
+        style.getPropertyValue('background-color') === 'rgb(4, 5, 6)' &&
+        style['background-color'] === 'rgb(4, 5, 6)' &&
+        style.getPropertyValue('--accent').trim() === 'hotpink' &&
+        style['--accent'].trim() === 'hotpink' &&
+        ('--accent' in style) &&
+        !('--missing' in style) &&
+        typeof style.length === 'number' &&
+        style.length > 0 &&
+        typeof style.item(0) === 'string' &&
+        style.item(0).length > 0 &&
+        style[0] === style.item(0) &&
+        ('0' in style) &&
+        !(String(style.length) in style) &&
+        style[style.length] === undefined &&
+        keys.length === style.length &&
+        keys.includes('color') &&
+        keys.includes('--accent') &&
+        json.color === 'rgb(1, 2, 3)' &&
+        colorDesc && colorDesc.value === 'rgb(1, 2, 3)' &&
+        colorDesc.writable === false && colorDesc.enumerable === true &&
+        accentDesc && accentDesc.value.trim() === 'hotpink' &&
+        idx0Desc && idx0Desc.value === style[0] &&
+        Object.getPrototypeOf(iter) === Iterator.prototype &&
+        spread.length === style.length &&
+        spread[0] === style[0] &&
+        forOfFirst === style[0] &&
+        ('color' in style) &&
+        ('getPropertyValue' in style) &&
+        (Symbol.iterator in style) &&
+        typeof style.setProperty === 'undefined' &&
+        typeof style.removeProperty === 'undefined' &&
+        !('setProperty' in style) &&
+        before.color === 'rgb(7, 8, 9)' &&
+        invalidPseudo.length === 0 &&
+        invalidPseudo.color === '' &&
+        throwsTypeError(() => { style.color = 'red'; }) &&
+        throwsTypeError(() => getComputedStyle({})) &&
+        throwsTypeError(() => getComputedStyle(document)) &&
+        throwsTypeError(() => getComputedStyle(textNode)) &&
+        throwsTypeError(() => getComputedStyle(shadowRoot))
+      );
+    })();
+  )JS"));
+
+  // A SandboxWorldNode belonging to a different SandboxWorldContext is
+  // rejected by getComputedStyle().
+  Persistent<SandboxWorldContext> other_sandbox =
+      SandboxWorldContext::Create(GetFrame(), "other world");
+  ASSERT_TRUE(other_sandbox);
+  {
+    v8::Local<v8::Value> foreign_v8;
+    {
+      v8::Local<v8::Context> other_ctx =
+          other_sandbox->GetScriptState()->GetContext();
+      v8::Context::Scope other_scope(other_ctx);
+      SandboxWorldNode* foreign_node = other_sandbox->Wrap(
+          GetDocument().getElementById(AtomicString("box")));
+      ASSERT_TRUE(foreign_node);
+      foreign_v8 = ToV8Traits<SandboxWorldNode>::ToV8(
+          other_sandbox->GetScriptState(), foreign_node);
+    }
+    v8::Context::Scope scope(context);
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    ASSERT_TRUE(
+        context->Global()
+            ->Set(context, V8AtomicString(isolate, "foreignBox"), foreign_v8)
+            .FromMaybe(false));
+  }
+  EXPECT_EQ("TypeError", Run(context, R"JS(
+    (() => {
+      try {
+        getComputedStyle(foreignBox);
+        return 'ok';
+      } catch (e) {
+        return e.name;
+      }
+    })();
+  )JS"));
+
+  // Retaining only the iterator (after the style proxy is dropped) keeps its
+  // backing CSSComputedStyleDeclaration alive across GC and dead-entry sweeps.
+  EXPECT_EQ("detached", Run(context, R"JS(
+    globalThis.detachedIter =
+        getComputedStyle(document.querySelector('#box'))[Symbol.iterator]();
+    'detached';
+  )JS"));
+  CollectGarbage(isolate);
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const box = document.querySelector('#box');
+      for (let i = 0; i < 300; ++i) {
+        getComputedStyle(box);
+      }
+      const step = detachedIter.next();
+      return String(!step.done && typeof step.value === 'string' &&
+                    step.value.length > 0);
+    })();
+  )JS"));
+
+  // Destroying the world makes retained style proxies, iterators, and
+  // getComputedStyle throw the destroyed-world error.
+  EXPECT_EQ("saved", Run(context, R"JS(
+    globalThis.savedStyle = getComputedStyle(document.querySelector('#box'));
+    globalThis.savedStyleIter = savedStyle[Symbol.iterator]();
+    'saved';
+  )JS"));
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { savedStyle.color; 'ok' } catch (e) { e }"));
+  EXPECT_EQ(
+      "TypeError: The sandbox world is destroyed.",
+      Run(context, "try { savedStyleIter.next(); 'ok' } catch (e) { e }"));
+  EXPECT_EQ(
+      "TypeError: The sandbox world is destroyed.",
+      Run(context, "try { getComputedStyle(null); 'ok' } catch (e) { e }"));
 }
 
 }  // namespace blink

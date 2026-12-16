@@ -7,7 +7,9 @@
 #include "third_party/blink/renderer/bindings/core/v8/local_window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_state_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -26,6 +28,7 @@
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-object.h"
+#include "v8/include/v8-proxy.h"
 
 namespace blink {
 
@@ -112,6 +115,47 @@ void WindowAliasGetterCallback(
   info.GetReturnValue().Set(script_state->GetContext()->Global());
 }
 
+// Global `getComputedStyle(node, pseudoElement?)` returning a read-only style
+// mirror without exposing a Blink CSSStyleDeclaration wrapper.
+void GetComputedStyleCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* script_state = ScriptState::ForCurrentRealm(info);
+  SandboxWorldContext* context = SandboxWorldContext::From(script_state);
+  v8::Isolate* isolate = info.GetIsolate();
+  if (!context || !context->IsAlive() || !context->ObjectMirror()) {
+    V8ThrowException::ThrowTypeError(
+        isolate, SandboxWorldContext::kDestroyedWorldMessage);
+    return;
+  }
+  SandboxWorldNode* node =
+      (info.Length() >= 1 && info[0]->IsObject())
+          ? V8SandboxWorldNode::ToWrappable(isolate, info[0].As<v8::Object>())
+          : nullptr;
+  auto* element = (node && node->BelongsTo(context))
+                      ? DynamicTo<Element>(node->GetNode())
+                      : nullptr;
+  if (!element) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'getComputedStyle': parameter 1 is not of type "
+        "'Element'.");
+    return;
+  }
+  String pseudo_element;
+  if (info.Length() >= 2 && !info[1]->IsUndefined() && !info[1]->IsNull()) {
+    v8::Local<v8::String> pseudo_str;
+    if (!info[1]->ToString(script_state->GetContext()).ToLocal(&pseudo_str)) {
+      return;
+    }
+    pseudo_element = ToCoreString(isolate, pseudo_str);
+  }
+  v8::Local<v8::Proxy> style_proxy;
+  if (context->ObjectMirror()
+          ->CreateComputedStyleProxy(element, pseudo_element)
+          .ToLocal(&style_proxy)) {
+    info.GetReturnValue().Set(style_proxy);
+  }
+}
+
 }  // namespace
 
 const char SandboxWorldContext::kDestroyedWorldMessage[] =
@@ -194,6 +238,19 @@ SandboxWorldContext* SandboxWorldContext::Create(LocalFrame& frame,
                                 v8::DontDelete);
     global->SetAccessorProperty(V8AtomicString(isolate, "self"), window_getter,
                                 v8::Local<v8::Function>(), v8::DontDelete);
+    v8::Local<v8::Function> get_computed_style_fn =
+        v8::Function::New(context, GetComputedStyleCallback,
+                          v8::Local<v8::Value>(), 1,
+                          v8::ConstructorBehavior::kThrow,
+                          v8::SideEffectType::kHasNoSideEffect)
+            .ToLocalChecked();
+    CHECK(global
+              ->DefineOwnProperty(context,
+                                  V8AtomicString(isolate, "getComputedStyle"),
+                                  get_computed_style_fn,
+                                  static_cast<v8::PropertyAttribute>(
+                                      v8::ReadOnly | v8::DontDelete))
+              .FromMaybe(false));
   }
 
   MainThreadDebugger::Instance(isolate)->ContextCreated(

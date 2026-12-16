@@ -9,7 +9,7 @@
 
   await session.evaluate(() => {
     document.body.innerHTML =
-        `<style>#root { width: 100px; height: 25px; }</style>` +
+        `<style>#root { width: 100px; height: 25px; color: rgb(1, 2, 3); }</style>` +
         `<section id="wrap" class="outer"><div id="root" class="app main">app</div></section>` +
         `<div id="untouched">plain</div>` +
         `<div id="host"></div>` +
@@ -129,7 +129,7 @@
   testRunner.log(
       '\nNormal global semantics (window === self === globalThis), shadow-on-write, and WebIDL filtering:');
   await log(
-      `[window === globalThis, self === globalThis, window.document === document, foo, window.foo, globalThis.foo, __NEXT_DATA__.props.total, window.__NEXT_DATA__.props.total, globalThis.__NEXT_DATA__.props.total]`);
+      `[window === globalThis, self === globalThis, window.document === document, window.getComputedStyle === getComputedStyle, foo, window.foo, globalThis.foo, __NEXT_DATA__.props.total, window.__NEXT_DATA__.props.total, globalThis.__NEXT_DATA__.props.total]`);
   await log(
       `(function() { result = 'sandbox-own'; let sum = 0; for (i = 0; i < 3; i++) { sum++; } return [result, sum, i]; })()`);
   await log(
@@ -138,7 +138,7 @@
   testRunner.log(
       '\nExpanded SandboxWorldNode reads (DOM, layout, shadow DOM, and form state):');
   await log(
-      `({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked})`);
+      `({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, color: getComputedStyle(document.querySelector('#root')).color, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked})`);
 
   testRunner.log(
       '\nTransparent DOM expando traversal (no .mainWorldObject / .get()):');
@@ -193,6 +193,7 @@
       writeNodeExpando: tryWrite(() => { root.__reactFiber$demo = null; }),
       writeProxy: tryWrite(() => { root.__reactFiber$demo.hacked = 1; }),
       writeArray: tryWrite(() => { root.__reactFiber$demo.child.memoizedProps.items.push('x'); }),
+      writeStyle: tryWrite(() => { getComputedStyle(root).color = 'red'; }),
       callFn: tryWrite(() => { root.__reactFiber$demo.type(); }),
       localBinding,
       localScratch,

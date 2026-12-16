@@ -14,7 +14,9 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
+#include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
@@ -55,6 +57,12 @@ using blink::sandbox_world_object_mirror_internal::HandleBuiltinHasTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinOwnKeysTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinStringGetTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinSymbolGetTrap;
+using blink::sandbox_world_object_mirror_internal::
+    HandleComputedStyleGetOwnPropertyDescriptorTrap;
+using blink::sandbox_world_object_mirror_internal::HandleComputedStyleGetTrap;
+using blink::sandbox_world_object_mirror_internal::HandleComputedStyleHasTrap;
+using blink::sandbox_world_object_mirror_internal::
+    HandleComputedStyleOwnKeysTrap;
 using blink::sandbox_world_object_mirror_internal::IsBuiltinBinaryBufferOrView;
 using blink::sandbox_world_object_mirror_internal::IsDestroyedOrMissingMirror;
 using blink::sandbox_world_object_mirror_internal::kCellInternalFieldCount;
@@ -141,6 +149,9 @@ struct TrapContext {
 // context for a Proxy trap. Returns false if the world is destroyed (exception
 // already thrown, `out_destroyed` is true) or if the target is missing,
 // opaque, or has no initialized main-world context (`out_destroyed` is false).
+// Exception: `TargetKind::kComputedStyle` proxies are backed directly by a
+// Blink CSSComputedStyleDeclaration rather than a main-world JS object, so
+// they return true without requiring an initialized main-world context.
 bool ResolveTrapContext(const v8::FunctionCallbackInfo<v8::Value>& info,
                         int min_args,
                         TrapContext& out,
@@ -161,6 +172,11 @@ bool ResolveTrapContext(const v8::FunctionCallbackInfo<v8::Value>& info,
   if (!UnpackCell(out.cell_val, out.main_target, out.kind) ||
       out.kind == TargetKind::kOpaque) {
     return false;
+  }
+  // Computed-style proxies read directly from a Blink
+  // CSSComputedStyleDeclaration and do not depend on a main-world V8 context.
+  if (out.kind == TargetKind::kComputedStyle) {
+    return true;
   }
   out.main_context = out.mirror->Context()->GetMainWorldContextIfInitialized();
   return !out.main_context.IsEmpty();
@@ -363,6 +379,7 @@ v8::Local<v8::Object> GetFallbackPrototypeObject(
     case TargetKind::kOpaque:
     case TargetKind::kError:
     case TargetKind::kUrl:
+    case TargetKind::kComputedStyle:
       return proxy_target;
   }
   v8::Local<v8::Object> current = proxy_target;
@@ -386,6 +403,11 @@ void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     return;
   }
   v8::Local<v8::Value> prop = info[1];
+  if (trap.kind == TargetKind::kComputedStyle) {
+    HandleComputedStyleGetTrap(trap.state, trap.mirror, trap.proxy_target, prop,
+                               trap.cell_val, trap.main_target, info);
+    return;
+  }
 
   if (prop->IsSymbol()) {
     v8::Local<v8::Symbol> sym = prop.As<v8::Symbol>();
@@ -476,6 +498,11 @@ void ProxyHasTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     return;
   }
   v8::Local<v8::Value> prop = info[1];
+  if (trap.kind == TargetKind::kComputedStyle) {
+    HandleComputedStyleHasTrap(trap.isolate, trap.ctx, trap.mirror,
+                               trap.proxy_target, prop, trap.main_target, info);
+    return;
+  }
   if (!prop->IsString()) {
     info.GetReturnValue().Set(false);
     return;
@@ -525,6 +552,11 @@ void ProxyOwnKeysTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     return;
   }
   v8::Local<v8::Array> result = v8::Array::New(trap.isolate, 0);
+  if (trap.kind == TargetKind::kComputedStyle) {
+    HandleComputedStyleOwnKeysTrap(trap.isolate, trap.ctx, trap.mirror,
+                                   trap.main_target, result, info);
+    return;
+  }
   if (HandleBuiltinOwnKeysTrap(trap.isolate, trap.ctx, trap.main_context,
                                trap.mirror, trap.main_target, trap.kind, result,
                                info)) {
@@ -591,6 +623,11 @@ void ProxyGetOwnPropertyDescriptorTrap(
 
   using blink::sandbox_world_object_mirror_internal::PropertyDescriptorFlags;
 
+  if (trap.kind == TargetKind::kComputedStyle) {
+    HandleComputedStyleGetOwnPropertyDescriptorTrap(
+        trap.isolate, trap.ctx, trap.mirror, trap.main_target, prop_name, info);
+    return;
+  }
   if (trap.kind == TargetKind::kArray && prop_name == "length" &&
       trap.main_target->IsArray()) {
     SetDescriptor(
@@ -838,16 +875,24 @@ struct SandboxWorldObjectMirror::IteratorStateEntry final
   void Trace(Visitor* visitor) const {}
 };
 
+struct SandboxWorldObjectMirror::ComputedStyleEntry final
+    : public GarbageCollected<ComputedStyleEntry> {
+  ScopedPersistent<v8::Object> cell;
+  Member<CSSComputedStyleDeclaration> declaration;
+
+  void Trace(Visitor* visitor) const { visitor->Trace(declaration); }
+};
+
 // static
 v8::Local<v8::ObjectTemplate> SandboxWorldObjectMirror::CreateGlobalTemplate(
     v8::Isolate* isolate) {
   auto global_template = v8::ObjectTemplate::New(isolate);
   // kNonMasking guarantees sandbox built-ins (Object, Array, JSON, console,
-  // document, window, self) and sandbox-local own properties always resolve
-  // first. Leaving setter unset enables sandbox-local shadow-on-write on
-  // globalThis so sloppy-mode assignments (`result = ...`, `for (i = 0; ...)`)
-  // and top-level `var` never get hijacked by main-world globals and never
-  // mutate the main world.
+  // document, window, self, getComputedStyle) and sandbox-local own properties
+  // always resolve first. Leaving setter unset enables sandbox-local
+  // shadow-on-write on globalThis so sloppy-mode assignments (`result = ...`,
+  // `for (i = 0; ...)`) and top-level `var` never get hijacked by main-world
+  // globals and never mutate the main world.
   global_template->SetHandler(v8::NamedPropertyHandlerConfiguration(
       GlobalNamedGetterCallback,
       /*setter=*/nullptr, GlobalNamedQueryCallback, GlobalNamedDeleterCallback,
@@ -862,6 +907,69 @@ v8::Local<v8::ObjectTemplate> SandboxWorldObjectMirror::CreateGlobalTemplate(
 SandboxWorldObjectMirror::SandboxWorldObjectMirror(SandboxWorldContext* context)
     : context_(context) {
   CHECK(context_);
+}
+
+v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateComputedStyleProxy(
+    Element* element,
+    const StringView& pseudo_element) {
+  ScriptState* sandbox_state = context_->GetScriptState();
+  v8::Isolate* isolate = sandbox_state->GetIsolate();
+  v8::Local<v8::Context> ctx = sandbox_state->GetContext();
+  uint32_t style_id;
+  do {
+    style_id = next_computed_style_id_++;
+    if (style_id == 0 || style_id == std::numeric_limits<uint32_t>::max()) {
+      style_id = 1;
+      next_computed_style_id_ = 2;
+    }
+  } while (style_id_to_computed_style_.Contains(style_id));
+  v8::Local<v8::Array> id_holder = v8::Array::New(isolate, 1);
+  if (!id_holder
+           ->CreateDataProperty(ctx, 0,
+                                v8::Integer::NewFromUnsigned(isolate, style_id))
+           .FromMaybe(false)) {
+    return v8::MaybeLocal<v8::Proxy>();
+  }
+  v8::Local<v8::Object> cell;
+  v8::Local<v8::Proxy> proxy;
+  if (!CreateProxyForTarget(id_holder, TargetKind::kComputedStyle, cell)
+           .ToLocal(&proxy)) {
+    return v8::MaybeLocal<v8::Proxy>();
+  }
+  auto* entry = MakeGarbageCollected<ComputedStyleEntry>();
+  entry->cell.Set(isolate, cell);
+  entry->cell.SetPhantom();
+  entry->declaration = MakeGarbageCollected<CSSComputedStyleDeclaration>(
+      element, /*allow_visited_style=*/false, pseudo_element.ToString());
+  style_id_to_computed_style_.Set(style_id, entry);
+  if (++inserts_since_sweep_ >= kSweepInterval) {
+    inserts_since_sweep_ = 0;
+    SweepDeadEntries();
+  }
+  return proxy;
+}
+
+CSSComputedStyleDeclaration*
+SandboxWorldObjectMirror::GetComputedStyleDeclaration(
+    v8::Local<v8::Context> ctx,
+    v8::Local<v8::Object> cell_target) {
+  if (cell_target.IsEmpty() || !cell_target->IsArray()) {
+    return nullptr;
+  }
+  v8::Local<v8::Value> id_val;
+  if (!cell_target.As<v8::Array>()->Get(ctx, 0).ToLocal(&id_val) ||
+      !id_val->IsUint32()) {
+    return nullptr;
+  }
+  uint32_t style_id = id_val.As<v8::Uint32>()->Value();
+  if (style_id == 0 || style_id == std::numeric_limits<uint32_t>::max()) {
+    return nullptr;
+  }
+  auto it = style_id_to_computed_style_.find(style_id);
+  if (it == style_id_to_computed_style_.end()) {
+    return nullptr;
+  }
+  return it->value->declaration;
 }
 
 v8::Local<v8::ObjectTemplate> SandboxWorldObjectMirror::GetOrCreateCellTemplate(
@@ -1439,6 +1547,7 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateProxyForTarget(
     case TargetKind::kObject:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
+    case TargetKind::kComputedStyle:
       break;
   }
   if (proxy_target.IsEmpty()) {
@@ -1585,6 +1694,8 @@ void SandboxWorldObjectMirror::SweepDeadEntries() {
   EraseIf(iterator_states_, [](const Member<IteratorStateEntry>& entry) {
     return entry->state.IsEmpty();
   });
+  style_id_to_computed_style_.erase_if(
+      [](const auto& kv) { return kv.value->cell.IsEmpty(); });
 }
 
 v8::MaybeLocal<v8::Object> SandboxWorldObjectMirror::CreateIteratorStateCell(
@@ -1637,6 +1748,16 @@ void SandboxWorldObjectMirror::Invalidate(v8::Isolate* isolate) {
     entry->state.Clear();
   }
   iterator_states_.clear();
+  for (const auto& kv : style_id_to_computed_style_) {
+    if (kv.value->cell.IsEmpty()) {
+      continue;
+    }
+    v8::Local<v8::Object> cell = kv.value->cell.NewLocal(isolate);
+    cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    cell->SetInternalField(kCellMethodsIndex, v8::Undefined(isolate));
+    kv.value->cell.Clear();
+  }
+  style_id_to_computed_style_.clear();
   inserts_since_sweep_ = 0;
   cell_template_.Clear();
   cell_private_key_.Clear();
@@ -1647,6 +1768,7 @@ void SandboxWorldObjectMirror::Trace(Visitor* visitor) const {
   visitor->Trace(context_);
   visitor->Trace(object_buckets_);
   visitor->Trace(iterator_states_);
+  visitor->Trace(style_id_to_computed_style_);
   visitor->Trace(shared_handler_);
 }
 

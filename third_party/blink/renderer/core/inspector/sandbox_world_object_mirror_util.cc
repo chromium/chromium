@@ -19,6 +19,9 @@
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
+#include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
+#include "third_party/blink/renderer/core/css/css_property_names.h"
+#include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/core/url/url.h"
@@ -26,7 +29,9 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "v8/include/v8-array-buffer.h"
@@ -699,7 +704,7 @@ bool HandleSetStringGet(v8::Isolate* isolate,
   return false;
 }
 
-// --- Read-only Date, RegExp, Error, and URL handlers ---
+// --- Read-only Date, RegExp, Error, ArrayBuffer, TypedArray, DataView, URL ---
 
 bool IsAllowedReadOnlyDateMethod(const StringView& name) {
   return name == "getTime" || name == "valueOf" || name == "toISOString" ||
@@ -1967,6 +1972,193 @@ void SearchParamsIteratorCallback(
   }
 }
 
+// Resolves a CSS property name against `computed`, returning a null String if
+// the property does not exist.
+String GetComputedStylePropertyValue(CSSComputedStyleDeclaration* computed,
+                                     const StringView& prop_name) {
+  auto* style_decl = static_cast<CSSStyleDeclaration*>(computed);
+  String val = style_decl->AnonymousNamedGetter(AtomicString(prop_name));
+  // AnonymousNamedGetter resolves standard camelCase and kebab-case property
+  // names, but CSS custom properties (`--foo`) require getPropertyValue().
+  if (val.IsNull() && prop_name.starts_with("--")) {
+    String custom_val = style_decl->getPropertyValue(prop_name.ToString());
+    if (!custom_val.empty()) {
+      return custom_val;
+    }
+  }
+  return val;
+}
+
+struct ComputedStyleCallbackContext {
+  STACK_ALLOCATED();
+
+ public:
+  v8::Isolate* isolate = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  v8::Local<v8::Context> ctx;
+  v8::Local<v8::Object> style_cell;
+  v8::Local<v8::Object> cell_target;
+};
+
+bool ResolveComputedStyleCallbackContext(
+    const v8::FunctionCallbackInfo<v8::Value>& info,
+    ComputedStyleCallbackContext& out) {
+  ScriptState* state = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, out.mirror)) {
+    return false;
+  }
+  out.isolate = info.GetIsolate();
+  out.ctx = state->GetContext();
+  TargetKind kind = TargetKind::kOpaque;
+  return UnpackCellObject(info.Data(), out.style_cell) &&
+         UnpackCell(out.style_cell, out.cell_target, kind) &&
+         kind == TargetKind::kComputedStyle;
+}
+
+void ComputedStyleGetPropertyValueCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ComputedStyleCallbackContext call;
+  if (!ResolveComputedStyleCallbackContext(info, call)) {
+    return;
+  }
+  CSSComputedStyleDeclaration* computed =
+      call.mirror->GetComputedStyleDeclaration(call.ctx, call.cell_target);
+  if (!computed || info.Length() < 1) {
+    info.GetReturnValue().Set(V8AtomicString(call.isolate, g_empty_string));
+    return;
+  }
+  v8::Local<v8::String> name_str;
+  if (!info[0]->ToString(call.ctx).ToLocal(&name_str)) {
+    return;
+  }
+  String val = static_cast<CSSStyleDeclaration*>(computed)->getPropertyValue(
+      ToCoreString(call.isolate, name_str));
+  info.GetReturnValue().Set(V8String(call.isolate, val));
+}
+
+void ComputedStyleItemCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ComputedStyleCallbackContext call;
+  if (!ResolveComputedStyleCallbackContext(info, call)) {
+    return;
+  }
+  CSSComputedStyleDeclaration* computed =
+      call.mirror->GetComputedStyleDeclaration(call.ctx, call.cell_target);
+  if (!computed || info.Length() < 1) {
+    info.GetReturnValue().Set(V8AtomicString(call.isolate, g_empty_string));
+    return;
+  }
+  uint32_t index = 0;
+  if (!info[0]->Uint32Value(call.ctx).To(&index)) {
+    return;
+  }
+  info.GetReturnValue().Set(V8String(call.isolate, computed->item(index)));
+}
+
+void ComputedStyleIteratorNextCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> state_cell;
+  if (!UnpackCellObject(info.Data(), state_cell)) {
+    return;
+  }
+  v8::Local<v8::Data> target_data =
+      state_cell->GetInternalField(kCellTargetIndex);
+  v8::Local<v8::Data> index_data = state_cell->GetInternalField(kCellKindIndex);
+  if (target_data.IsEmpty() || !target_data->IsValue() ||
+      index_data.IsEmpty() || !index_data->IsValue()) {
+    return;
+  }
+  auto style_cell_val = target_data.As<v8::Value>();
+  auto index_val = index_data.As<v8::Value>();
+  if (style_cell_val->IsUndefined()) {
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  if (!style_cell_val->IsObject() || !index_val->IsUint32()) {
+    return;
+  }
+  uint32_t index = index_val.As<v8::Uint32>()->Value();
+  v8::Local<v8::Object> cell_target;
+  TargetKind kind = TargetKind::kOpaque;
+  CSSComputedStyleDeclaration* computed =
+      (UnpackCell(style_cell_val, cell_target, kind) &&
+       kind == TargetKind::kComputedStyle)
+          ? mirror->GetComputedStyleDeclaration(ctx, cell_target)
+          : nullptr;
+  if (!computed || index >= computed->length()) {
+    state_cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  state_cell->SetInternalField(
+      kCellKindIndex, v8::Integer::NewFromUnsigned(isolate, index + 1));
+  SetIteratorStep(isolate, ctx, V8String(isolate, computed->item(index)),
+                  IteratorStepState::kYielded, info);
+}
+
+void ComputedStyleIteratorCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ComputedStyleCallbackContext call;
+  if (!ResolveComputedStyleCallbackContext(info, call)) {
+    return;
+  }
+  // Retain `style_cell` (not just `cell_target`) in the iterator state cell so
+  // the phantom weak reference in `ComputedStyleEntry::cell` stays alive for
+  // the iterator's lifetime even if the style proxy is dropped before GC.
+  v8::Local<v8::Object> iter_state;
+  v8::Local<v8::Object> iter;
+  if (call.mirror
+          ->CreateIteratorStateCell(call.isolate, call.ctx, call.style_cell)
+          .ToLocal(&iter_state) &&
+      CreateSandboxIteratorObject(call.isolate, call.ctx,
+                                  ComputedStyleIteratorNextCallback, iter_state)
+          .ToLocal(&iter)) {
+    info.GetReturnValue().Set(iter);
+  }
+}
+
+bool TryResolveComputedStyleProperty(
+    v8::Isolate* isolate,
+    CSSComputedStyleDeclaration* computed,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (prop_name == "length") {
+    info.GetReturnValue().Set(
+        v8::Integer::NewFromUnsigned(isolate, computed->length()));
+    return true;
+  }
+  if (prop_name == "cssFloat") {
+    info.GetReturnValue().Set(
+        V8String(isolate, computed->GetPropertyValue(CSSPropertyID::kFloat)));
+    return true;
+  }
+  if (std::optional<size_t> idx = TryParseCanonicalArrayIndex(prop_name);
+      idx.has_value()) {
+    if (*idx < computed->length()) {
+      info.GetReturnValue().Set(
+          V8String(isolate, computed->item(static_cast<unsigned>(*idx))));
+    } else {
+      info.GetReturnValue().SetUndefined();
+    }
+    return true;
+  }
+  String val = GetComputedStylePropertyValue(computed, prop_name);
+  if (!val.IsNull()) {
+    info.GetReturnValue().Set(V8String(isolate, val));
+    return true;
+  }
+  return false;
+}
+
 // Builds a frozen read-only URLSearchParams-compatible snapshot directly from
 // `url->Url().Query()` without mutating the main-world URL's lazy
 // `search_params_`.
@@ -2307,6 +2499,7 @@ bool IsBuiltinBinaryBufferOrView(v8::Local<v8::Object> obj) {
   return obj->IsArrayBuffer() || obj->IsSharedArrayBuffer() ||
          obj->IsTypedArray() || obj->IsDataView();
 }
+
 bool IsDestroyedOrMissingMirror(const v8::FunctionCallbackInfo<v8::Value>& info,
                                 ScriptState*& out_state,
                                 SandboxWorldObjectMirror*& out_mirror) {
@@ -2355,7 +2548,7 @@ bool UnpackCell(v8::Local<v8::Data> data,
   }
   int32_t raw_kind = kind_val.As<v8::Int32>()->Value();
   if (raw_kind < static_cast<int32_t>(TargetKind::kObject) ||
-      raw_kind > static_cast<int32_t>(TargetKind::kDataView)) {
+      raw_kind > static_cast<int32_t>(TargetKind::kComputedStyle)) {
     return false;
   }
   out_kind = static_cast<TargetKind>(raw_kind);
@@ -2412,6 +2605,54 @@ v8::Local<v8::TypedArray> NewSandboxTypedArrayMatching(
     return v8::BigUint64Array::New(buf, 0, length);
   }
   return v8::Uint8Array::New(buf, 0, length);
+}
+
+void HandleComputedStyleGetTrap(
+    ScriptState* state,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> proxy_target,
+    v8::Local<v8::Value> prop,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::Object> cell_target,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  v8::Isolate* isolate = state->GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (prop->IsSymbol()) {
+    if (prop->StrictEquals(v8::Symbol::GetIterator(isolate))) {
+      SetCachedMethod(isolate, ctx, cell_val, "@@iterator",
+                      ComputedStyleIteratorCallback, 0, info);
+      return;
+    }
+    if (prop->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+      info.GetReturnValue().Set(V8AtomicString(isolate, "CSSStyleDeclaration"));
+      return;
+    }
+  } else if (prop->IsString()) {
+    v8::Local<v8::String> prop_str = prop.As<v8::String>();
+    String prop_name = ToCoreString(isolate, prop_str);
+    if (prop_name == "getPropertyValue") {
+      SetCachedMethod(isolate, ctx, cell_val, "getPropertyValue",
+                      ComputedStyleGetPropertyValueCallback, 1, info);
+      return;
+    }
+    if (prop_name == "item") {
+      SetCachedMethod(isolate, ctx, cell_val, "item", ComputedStyleItemCallback,
+                      1, info);
+      return;
+    }
+    if (CSSComputedStyleDeclaration* computed =
+            mirror->GetComputedStyleDeclaration(ctx, cell_target);
+        computed &&
+        TryResolveComputedStyleProperty(isolate, computed, prop_name, info)) {
+      return;
+    }
+  }
+  v8::Local<v8::Value> proto_val;
+  if (proxy_target->Get(ctx, prop).ToLocal(&proto_val)) {
+    info.GetReturnValue().Set(proto_val);
+    return;
+  }
+  info.GetReturnValue().SetUndefined();
 }
 
 bool HandleBuiltinSymbolGetTrap(
@@ -2531,6 +2772,7 @@ bool HandleBuiltinSymbolGetTrap(
     case TargetKind::kArray:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
+    case TargetKind::kComputedStyle:
       return false;
   }
 }
@@ -2596,8 +2838,60 @@ bool HandleBuiltinStringGetTrap(
     case TargetKind::kArray:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
+    case TargetKind::kComputedStyle:
       return false;
   }
+}
+
+void HandleComputedStyleHasTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> proxy_target,
+    v8::Local<v8::Value> prop,
+    v8::Local<v8::Object> cell_target,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (prop->IsSymbol()) {
+    if (prop->StrictEquals(v8::Symbol::GetIterator(isolate)) ||
+        prop->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+      info.GetReturnValue().Set(true);
+      return;
+    }
+    bool has_proto_property = false;
+    info.GetReturnValue().Set(
+        proxy_target->Has(ctx, prop).To(&has_proto_property) &&
+        has_proto_property);
+    return;
+  }
+  if (!prop->IsString()) {
+    info.GetReturnValue().Set(false);
+    return;
+  }
+  v8::Local<v8::String> prop_str = prop.As<v8::String>();
+  String prop_name = ToCoreString(isolate, prop_str);
+  if (prop_name == "length" || prop_name == "cssFloat" ||
+      prop_name == "getPropertyValue" || prop_name == "item") {
+    info.GetReturnValue().Set(true);
+    return;
+  }
+  if (CSSComputedStyleDeclaration* computed =
+          mirror->GetComputedStyleDeclaration(ctx, cell_target)) {
+    if (std::optional<size_t> idx = TryParseCanonicalArrayIndex(prop_name);
+        idx.has_value()) {
+      info.GetReturnValue().Set(*idx < computed->length());
+      return;
+    }
+    if (!GetComputedStylePropertyValue(computed, prop_name).IsNull()) {
+      info.GetReturnValue().Set(true);
+      return;
+    }
+  }
+  bool has_proto_property = false;
+  if (proxy_target->Has(ctx, prop_str).To(&has_proto_property)) {
+    info.GetReturnValue().Set(has_proto_property);
+    return;
+  }
+  info.GetReturnValue().Set(false);
 }
 
 bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
@@ -2683,6 +2977,7 @@ bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
     case TargetKind::kArray:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
+    case TargetKind::kComputedStyle:
       return false;
   }
   if (is_matched) {
@@ -2690,6 +2985,29 @@ bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
     return true;
   }
   return false;
+}
+
+void HandleComputedStyleOwnKeysTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> cell_target,
+    v8::Local<v8::Array> result,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (CSSComputedStyleDeclaration* computed =
+          mirror->GetComputedStyleDeclaration(ctx, cell_target)) {
+    uint32_t idx = 0;
+    unsigned len = computed->length();
+    for (unsigned i = 0; i < len; ++i) {
+      if (!result
+               ->CreateDataProperty(ctx, idx++,
+                                    V8String(isolate, computed->item(i)))
+               .FromMaybe(false)) {
+        return;
+      }
+    }
+  }
+  info.GetReturnValue().Set(result);
 }
 
 bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
@@ -2766,8 +3084,39 @@ bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
     case TargetKind::kError:
     case TargetKind::kArrayBuffer:
     case TargetKind::kDataView:
+    case TargetKind::kComputedStyle:
       return false;
   }
+}
+
+void HandleComputedStyleGetOwnPropertyDescriptorTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Object> cell_target,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (CSSComputedStyleDeclaration* computed =
+          mirror->GetComputedStyleDeclaration(ctx, cell_target)) {
+    if (std::optional<size_t> idx = TryParseCanonicalArrayIndex(prop_name);
+        idx.has_value() && *idx < computed->length()) {
+      SetDescriptor(
+          isolate, ctx, info,
+          V8String(isolate, computed->item(static_cast<unsigned>(*idx))),
+          PropertyDescriptorFlags{
+              .writable = false, .enumerable = true, .configurable = true});
+      return;
+    }
+    String val = GetComputedStylePropertyValue(computed, prop_name);
+    if (!val.IsNull()) {
+      SetDescriptor(
+          isolate, ctx, info, V8String(isolate, val),
+          PropertyDescriptorFlags{
+              .writable = false, .enumerable = true, .configurable = true});
+      return;
+    }
+  }
+  info.GetReturnValue().SetUndefined();
 }
 
 bool HandleBuiltinGetOwnPropertyDescriptorTrap(
@@ -2846,6 +3195,7 @@ bool HandleBuiltinGetOwnPropertyDescriptorTrap(
     case TargetKind::kError:
     case TargetKind::kArrayBuffer:
     case TargetKind::kDataView:
+    case TargetKind::kComputedStyle:
       return false;
   }
 }
