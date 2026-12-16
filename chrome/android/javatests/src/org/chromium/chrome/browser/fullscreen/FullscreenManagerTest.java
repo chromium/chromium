@@ -760,13 +760,8 @@ public class FullscreenManagerTest {
 
         ChromeTabbedActivity activity = page.getActivity();
         Tab tab = page.getTab();
-        BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
+                activity, /* showControls= */ false);
 
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
         PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererUnresponsive);
@@ -795,13 +790,8 @@ public class FullscreenManagerTest {
 
         ChromeTabbedActivity activity = page.getActivity();
         Tab tab = page.getTab();
-        BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
+                activity, /* showControls= */ false);
 
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
         PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererUnresponsive);
@@ -830,13 +820,8 @@ public class FullscreenManagerTest {
 
         ChromeTabbedActivity activity = page.getActivity();
         Tab tab = page.getTab();
-        BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
+                activity, /* showControls= */ false);
 
         setTabSwitcherModeAndWait(true);
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
@@ -866,13 +851,8 @@ public class FullscreenManagerTest {
 
         ChromeTabbedActivity activity = page.getActivity();
         Tab tab = page.getTab();
-        BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
+                activity, /* showControls= */ false);
 
         setTabSwitcherModeAndWait(true);
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);

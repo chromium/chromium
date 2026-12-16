@@ -33,6 +33,10 @@ public class FullscreenManagerTestUtils {
     private static final long DRAG_DURATION_MS = 500;
     private static final int DRAG_DISPATCH_INTERVAL_MS = 16;
 
+    // Slower debug and emulator builds can exceed CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL while
+    // browser controls animate to their target position.
+    private static final long WAIT_FOR_POSITION_TIMEOUT_MS = 5000L;
+
     /**
      * Performs a vertical wall-clock drag inside the visible web-content viewport.
      *
@@ -130,7 +134,9 @@ public class FullscreenManagerTestUtils {
                     Criteria.checkThat(
                             browserControlsStateProvider.getTopControlOffset(),
                             Matchers.is(position));
-                });
+                },
+                WAIT_FOR_POSITION_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     /**
