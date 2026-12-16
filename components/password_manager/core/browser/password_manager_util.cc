@@ -59,6 +59,8 @@
 #include "components/sync/service/sync_service.h"
 #include "crypto/process_bound_string.h"
 #include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 #include "url/url_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -101,6 +103,22 @@ bool IsBetterMatchStored(const StoredCredential& lhs,
 bool IsEligibleForEmptyUsernameMatching(const PasswordForm& submitted_form) {
   return submitted_form.username_value.empty() &&
          submitted_form.type != PasswordForm::Type::kApi;
+}
+
+bool IsFillingEnabledForDriver(
+    const password_manager::PasswordManagerClient& client,
+    const password_manager::PasswordManagerDriver& driver) {
+  const url::Origin& frame_origin = driver.GetLastCommittedOrigin();
+  const GURL& frame_url = driver.GetLastCommittedURL();
+  // TODO(crbug.com/523735038): Remove the `url` fallback once
+  // `kPasswordBlockOpaqueOrigins` is cleaned up.
+  // Match `GetURLFromRenderFrameHost()`: `about:blank` / `about:srcdoc`
+  // documents inherit their origin, while `CanShowBubbleOnURL()` rejects
+  // `about:` URLs when `kPasswordBlockOpaqueOrigins` is disabled.
+  if (frame_url.SchemeIs(url::kAboutScheme)) {
+    return client.IsFillingEnabled(frame_origin, frame_origin.GetURL());
+  }
+  return client.IsFillingEnabled(frame_origin, frame_url);
 }
 }  // namespace
 
@@ -817,6 +835,27 @@ std::u16string GetHumanReadableRealm(const std::string& signon_realm) {
     return base::UTF8ToUTF16(realm.GetHost());
   }
   return base::UTF8ToUTF16(signon_realm);
+}
+
+FrameFillingStatus CheckFillingEnabledForFrame(
+    const password_manager::PasswordManagerClient& client,
+    const password_manager::PasswordManagerDriver& driver) {
+  if (!IsFillingEnabledForDriver(client, driver)) {
+    return FrameFillingStatus::kTargetFrameDisabled;
+  }
+  const url::Origin main_frame_origin = client.GetLastCommittedOrigin();
+  if (!driver.GetLastCommittedOrigin().IsSameOriginWith(main_frame_origin) &&
+      !client.IsFillingEnabled(main_frame_origin)) {
+    return FrameFillingStatus::kMainFrameDisabled;
+  }
+  return FrameFillingStatus::kAllowed;
+}
+
+bool IsFillingEnabledForFrame(
+    const password_manager::PasswordManagerClient& client,
+    const password_manager::PasswordManagerDriver& driver) {
+  return CheckFillingEnabledForFrame(client, driver) ==
+         FrameFillingStatus::kAllowed;
 }
 
 }  // namespace password_manager_util

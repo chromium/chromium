@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
@@ -123,8 +125,6 @@ class MockPasswordManagerClient
   MOCK_METHOD(bool, IsOffTheRecord, (), (const, override));
 };
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
 class TestPasswordManagerDriver
     : public password_manager::StubPasswordManagerDriver {
  public:
@@ -138,7 +138,6 @@ class TestPasswordManagerDriver
   GURL url_;
   url::Origin origin_;
 };
-#endif
 
 PasswordForm GetTestAndroidCredential() {
   PasswordForm form;
@@ -191,6 +190,28 @@ std::vector<StoredCredential> MakeMatches(Args&&... args) {
   (matches.push_back(std::forward<Args>(args)), ...);
   return matches;
 }
+
+struct SameOriginFrameUrlTestCase {
+  std::string_view name;
+  std::string_view frame_url;
+  // When set, the frame's origin is derived from `inherited_origin_url`
+  // instead of `frame_url` (e.g., `about:blank` / `about:srcdoc` inheriting an
+  // origin).
+  std::optional<std::string_view> inherited_origin_url = std::nullopt;
+  bool expect_opaque_origin = false;
+  std::string_view expected_effective_url;
+};
+
+class MockFillingPasswordManagerClient
+    : public password_manager::StubPasswordManagerClient {
+ public:
+  using password_manager::StubPasswordManagerClient::IsFillingEnabled;
+  MOCK_METHOD(bool,
+              IsFillingEnabled,
+              (const url::Origin&, base::optional_ref<const GURL>),
+              (const, override));
+  MOCK_METHOD(url::Origin, GetLastCommittedOrigin, (), (const, override));
+};
 
 }  // namespace
 
@@ -1760,6 +1781,119 @@ TEST_F(IsLocalPasswordUpdateTest, ReturnsFalseForGeneratedPassword) {
       kTestUsername, kTestPassword, PasswordForm::Store::kProfileStore));
 
   EXPECT_FALSE(IsLocalPasswordUpdate(&form_manager_));
+}
+
+class IsFillingEnabledForFrameUrlTest
+    : public testing::TestWithParam<SameOriginFrameUrlTestCase> {};
+
+TEST_P(IsFillingEnabledForFrameUrlTest, ChecksEffectiveUrlOnce) {
+  const SameOriginFrameUrlTestCase& test_case = GetParam();
+  const GURL frame_url(test_case.frame_url);
+  const url::Origin origin =
+      test_case.inherited_origin_url.has_value()
+          ? url::Origin::Create(GURL(*test_case.inherited_origin_url))
+          : url::Origin::Create(frame_url);
+  ASSERT_EQ(origin.opaque(), test_case.expect_opaque_origin);
+
+  TestPasswordManagerDriver driver(frame_url, origin);
+  testing::NiceMock<MockFillingPasswordManagerClient> client;
+  ON_CALL(client, GetLastCommittedOrigin()).WillByDefault(Return(origin));
+  EXPECT_CALL(
+      client,
+      IsFillingEnabled(
+          origin, testing::Optional(GURL(test_case.expected_effective_url))))
+      .WillOnce(Return(true));
+  EXPECT_CALL(client, IsFillingEnabled(origin, testing::Eq(std::nullopt)))
+      .Times(0);
+
+  EXPECT_TRUE(IsFillingEnabledForFrame(client, driver));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    IsFillingEnabledForFrameUrlTest,
+    testing::Values(
+        SameOriginFrameUrlTestCase{
+            .name = "StandardHttps",
+            .frame_url = "https://example.com/change-password",
+            .expected_effective_url = "https://example.com/change-password",
+        },
+        SameOriginFrameUrlTestCase{
+            .name = "AboutBlankInheritedOrigin",
+            .frame_url = "about:blank",
+            .inherited_origin_url = "https://example.com",
+            .expected_effective_url = "https://example.com/",
+        },
+        SameOriginFrameUrlTestCase{
+            .name = "AboutSrcdocInheritedOrigin",
+            .frame_url = "about:srcdoc",
+            .inherited_origin_url = "https://example.com",
+            .expected_effective_url = "https://example.com/",
+        },
+        SameOriginFrameUrlTestCase{
+            .name = "AboutBlankOpaqueOrigin",
+            .frame_url = "about:blank",
+            .expect_opaque_origin = true,
+            .expected_effective_url = "",
+        },
+        SameOriginFrameUrlTestCase{
+            .name = "DataUrl",
+            .frame_url = "data:text/html,<input type=password>",
+            .expect_opaque_origin = true,
+            .expected_effective_url = "data:text/html,<input type=password>",
+        }),
+    [](const testing::TestParamInfo<SameOriginFrameUrlTestCase>& info) {
+      return std::string(info.param.name);
+    });
+
+class CheckFillingEnabledForFrameTest : public testing::Test {
+ protected:
+  CheckFillingEnabledForFrameTest()
+      : main_origin_(url::Origin::Create(GURL("https://example.com"))),
+        subframe_url_("https://accounts.example.com/change"),
+        subframe_origin_(url::Origin::Create(subframe_url_)),
+        driver_(subframe_url_, subframe_origin_) {
+    ON_CALL(client_, GetLastCommittedOrigin())
+        .WillByDefault(Return(main_origin_));
+  }
+
+  testing::NiceMock<MockFillingPasswordManagerClient> client_;
+  url::Origin main_origin_;
+  GURL subframe_url_;
+  url::Origin subframe_origin_;
+  TestPasswordManagerDriver driver_;
+};
+
+TEST_F(CheckFillingEnabledForFrameTest, CrossOriginSubframe_BothEnabled) {
+  EXPECT_CALL(client_, IsFillingEnabled(subframe_origin_,
+                                        testing::Optional(subframe_url_)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(client_,
+              IsFillingEnabled(main_origin_, testing::Eq(std::nullopt)))
+      .WillOnce(Return(true));
+  EXPECT_EQ(CheckFillingEnabledForFrame(client_, driver_),
+            FrameFillingStatus::kAllowed);
+}
+
+TEST_F(CheckFillingEnabledForFrameTest, CrossOriginSubframe_MainFrameDisabled) {
+  EXPECT_CALL(client_, IsFillingEnabled(subframe_origin_,
+                                        testing::Optional(subframe_url_)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(client_,
+              IsFillingEnabled(main_origin_, testing::Eq(std::nullopt)))
+      .WillOnce(Return(false));
+  EXPECT_EQ(CheckFillingEnabledForFrame(client_, driver_),
+            FrameFillingStatus::kMainFrameDisabled);
+}
+
+TEST_F(CheckFillingEnabledForFrameTest,
+       CrossOriginSubframe_SubframeDisabledShortCircuits) {
+  EXPECT_CALL(client_, IsFillingEnabled(subframe_origin_,
+                                        testing::Optional(subframe_url_)))
+      .WillOnce(Return(false));
+  EXPECT_CALL(client_, IsFillingEnabled(main_origin_, _)).Times(0);
+  EXPECT_EQ(CheckFillingEnabledForFrame(client_, driver_),
+            FrameFillingStatus::kTargetFrameDisabled);
 }
 
 }  // namespace password_manager_util

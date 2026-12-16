@@ -146,6 +146,11 @@ BASE_DECLARE_FEATURE(kPasswordBlockInsecureContent);
 // Intended as a kill-switch.
 BASE_DECLARE_FEATURE(kPasswordBlockOpaqueOrigins);
 
+// Re-checks `PasswordManagerClient::IsFillingEnabled()` (and frame activity at
+// the `ContentPasswordManagerDriver` boundary) before filling passwords.
+// Intended as a kill switch.
+BASE_DECLARE_FEATURE(kPasswordCheckFillingEnabledBeforeFill);
+
 #if BUILDFLAG(IS_ANDROID)
 // When enabled, DeletionOrigin is sent to Android Backend for password
 // deletions.

@@ -80,6 +80,26 @@ void UserTriggeredManualGenerationFromContextMenu(
 // Checks if password saving is possible at a storage level.
 bool IsAbleToSavePasswords(password_manager::PasswordManagerClient* client);
 
+// Result of checking whether password filling is enabled for a target frame
+// and its main frame.
+enum class FrameFillingStatus {
+  kAllowed,
+  kTargetFrameDisabled,
+  kMainFrameDisabled,
+};
+
+// Checks whether password filling is enabled for `driver`'s frame and, when
+// `driver` is cross-origin relative to `client.GetLastCommittedOrigin()`, for
+// the main frame as well.
+FrameFillingStatus CheckFillingEnabledForFrame(
+    const password_manager::PasswordManagerClient& client,
+    const password_manager::PasswordManagerDriver& driver);
+
+// Convenience wrapper around `CheckFillingEnabledForFrame()`.
+bool IsFillingEnabledForFrame(
+    const password_manager::PasswordManagerClient& client,
+    const password_manager::PasswordManagerDriver& driver);
+
 // Returns true if saving `form_manager`'s pending credentials only updates an
 // existing credential in the local profile store and does not write to the
 // account store. Returns false if `form_manager` is null.
