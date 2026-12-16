@@ -520,7 +520,7 @@ suite('SearchEnginePageTests', function() {
     await microtasksFinished();
 
     // Collapsible inactive shortcuts overflow should sit in a separate card
-    // below visible engines, keeping the 1px divider under cr-expand-button.
+    // below visible engines, keeping the 2px divider under cr-expand-button.
     const visibleCard =
         lists[2]!.shadowRoot.querySelector<HTMLElement>('#visibleEngines')!;
     const collapsedCard =
@@ -530,7 +530,7 @@ suite('SearchEnginePageTests', function() {
         collapsedCard.getBoundingClientRect().top -
             visibleCard.getBoundingClientRect().bottom >=
         24);
-    assertEquals('1px', getComputedStyle(collapsedCard).rowGap);
+    assertEquals('2px', getComputedStyle(collapsedCard).rowGap);
 
     // Extensions card renders without row gaps and hides when unmatched.
     const extensions =

@@ -114,7 +114,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    row-gap: 1px;
+    row-gap: 2px;
   }
 
   cr-button:has(cr-icon) {

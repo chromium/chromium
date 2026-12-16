@@ -90,7 +90,7 @@ settings-email-issuer-icon {
   .vertical-list {
     display: flex;
     flex-direction: column;
-    row-gap: 1px;
+    row-gap: 2px;
   }
 
   #addressList .list-item,

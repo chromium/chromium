@@ -29,11 +29,11 @@
   .vertical-list {
     display: flex;
     flex-direction: column;
-    row-gap: 1px;
+    row-gap: 2px;
   }
 
   .vertical-list:has(.payment-method) ~ .vertical-list:has(.payment-method) {
-    margin-top: 1px;
+    margin-top: 2px;
   }
 
   .payment-method,

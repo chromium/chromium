@@ -46,7 +46,7 @@
   }
 
   cr-collapse > cr-link-row + cr-link-row {
-    margin-top: 1px;
+    margin-top: 2px;
   }
 
   #sync-section > .section-header {

@@ -55,7 +55,7 @@
     flex-direction: column;
     overflow: hidden;
     padding: 0;
-    row-gap: 1px;
+    row-gap: 2px;
   }
 
   .list-item {
