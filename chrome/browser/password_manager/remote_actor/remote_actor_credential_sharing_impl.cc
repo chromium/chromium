@@ -444,6 +444,11 @@ RemoteActorCredentialSharingImpl::~RemoteActorCredentialSharingImpl() {
 void RemoteActorCredentialSharingImpl::Bind(
     mojo::PendingAssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
         receiver) {
+  if (receiver_.is_bound()) {
+    mojo::ReportBadMessage(
+        "RemoteActorCredentialSharing: Receiver is already bound");
+    return;
+  }
   receiver_.Bind(std::move(receiver));
   receiver_.set_disconnect_handler(
       base::BindOnce(&RemoteActorCredentialSharingImpl::OnReceiverDisconnected,

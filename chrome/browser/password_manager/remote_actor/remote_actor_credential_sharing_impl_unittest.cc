@@ -68,6 +68,7 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/system/functions.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -807,6 +808,55 @@ TEST_F(RemoteActorCredentialSharingImplTest, BindReceiverIgnoresSubframe) {
   EXPECT_FALSE(remote.is_connected());
   EXPECT_EQ(RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe),
             nullptr);
+}
+
+// Binding a second receiver while the first is still bound reports a bad
+// message instead of crashing, and rebinding works after disconnect.
+TEST_F(RemoteActorCredentialSharingImplTest,
+       DuplicateBindTriggersBadMessageAndRebindAfterDisconnectSucceeds) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+      first_remote = SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<std::string> bad_message_future;
+  EXPECT_CALL(bad_message_helper, OnBadMessage)
+      .WillOnce([&bad_message_future](const std::string& error) {
+        bad_message_future.SetValue(error);
+      });
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+      duplicate_remote;
+  {
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    RemoteActorCredentialSharingImpl::BindReceiver(
+        duplicate_remote.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+  }
+  EXPECT_THAT(bad_message_future.Get(),
+              testing::HasSubstr(
+                  "RemoteActorCredentialSharing: Receiver is already bound"));
+  duplicate_remote.FlushForTesting();
+  EXPECT_FALSE(duplicate_remote.is_connected());
+
+  // The original binding stays usable, and disconnecting it allows rebinding.
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+  base::test::TestFuture<bool> share_result =
+      StartAuthAndWaitForDialog(first_remote, "actor_rebind");
+  ASSERT_NE(last_dialog_controller_, nullptr);
+  first_remote.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return last_dialog_controller_ == nullptr; }));
+  EXPECT_FALSE(share_result.IsReady());
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+      rebound_remote;
+  RemoteActorCredentialSharingImpl::BindReceiver(
+      rebound_remote.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+  base::test::TestFuture<bool> rebound_result =
+      StartAuthAndWaitForDialog(rebound_remote, "actor_rebind_2");
+  ASSERT_NE(last_dialog_controller_, nullptr);
+  SimulateDialogSelection(std::nullopt);
+  EXPECT_FALSE(rebound_result.Get());
 }
 
 // Verify that calling `RequestAgentAuthentication()` from a subframe triggers a

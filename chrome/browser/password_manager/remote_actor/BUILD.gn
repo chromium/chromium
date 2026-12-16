@@ -84,6 +84,7 @@ source_set("unit_tests") {
     "//components/sync/protocol",
     "//content/test:test_support",
     "//google_apis",
+    "//mojo/public/cpp/test_support:test_utils",
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
