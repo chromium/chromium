@@ -4,26 +4,24 @@
 
 #include "testing/perf/perf_result_reporter.h"
 
+#include <stddef.h>
+
 #include <ostream>
 #include <string_view>
-#include <vector>
 
-#include "base/check.h"
-#include "base/no_destructor.h"
+#include "base/check_op.h"
 #include "base/notreached.h"
 #include "testing/perf/perf_test.h"
 
 namespace {
 
 // These characters mess with either the stdout parsing or the dashboard itself.
-static const base::NoDestructor<std::vector<std::string>> kInvalidCharacters{
-    {"/", ":", "="}};
+constexpr std::string_view kInvalidCharacters = "/:=";
 
 void CheckForInvalidCharacters(std::string_view str) {
-  for (const auto& invalid : *kInvalidCharacters) {
-    CHECK(!str.contains(invalid))
-        << "Given invalid character for perf names '" << invalid << "'";
-  }
+  size_t pos = str.find_first_of(kInvalidCharacters);
+  CHECK_EQ(pos, std::string_view::npos)
+      << "Given invalid character for perf names '" << str[pos] << "'";
 }
 
 }  // namespace
