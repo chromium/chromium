@@ -42,4 +42,15 @@ html[settings-refresh-2026] {
   --search-highlight-hit-background-color: transparent;
   --search-highlight-hit-color: inherit;
   --search-highlight-hit-font-weight: bold;
+
+  /* Typography styles for Settings Refresh 2026. */
+  --settings-body-font-size: 14px;
+  --settings-body-font-weight: 400;
+  --settings-body-line-height: 20px;
+  --settings-heading-font-size: 16px;
+  --settings-heading-font-weight: 500;
+  --settings-heading-line-height: 24px;
+  --settings-supporting-font-size: 12px;
+  --settings-supporting-font-weight: 400;
+  --settings-supporting-line-height: 18px;
 }

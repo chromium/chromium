@@ -47,7 +47,9 @@ ${(this.settingsRefresh2026Enabled_ ? ['activity', 'manage'] : [
               this.i18n('personalizeGoogleServicesDesc')}"
           @click="${this.onActivityControlsClick_}" external>
         ${this.settingsRefresh2026Enabled_ ? html`
-          <div slot="sub-label">$i18n{personalizeGoogleServicesWaaDesc}</div>
+          <div class="settings-supporting-text" slot="sub-label">
+            $i18n{personalizeGoogleServicesWaaDesc}
+          </div>
         ` : ''}
       </cr-link-row>
     ` : html`
@@ -57,7 +59,7 @@ ${(this.settingsRefresh2026Enabled_ ? ['activity', 'manage'] : [
           ?expanded="${this.personalizationCollapseExpanded_}"
           @expanded-changed="${this.onPersonalizationCollapseExpandedChanged_}">
         $i18n{personalizeGoogleServicesTitleV2}
-        <div class="secondary">
+        <div class="secondary settings-supporting-text">
           $i18n{personalizeGoogleServicesDescWithLinkedServices}
         </div>
       </cr-expand-button>
@@ -73,7 +75,7 @@ ${(this.settingsRefresh2026Enabled_ ? ['activity', 'manage'] : [
                 '' :
                 this.i18n('personalizeGoogleServicesLinkedServicesDesc')}">
           ${this.settingsRefresh2026Enabled_ ? html`
-            <div slot="sub-label">
+            <div class="settings-supporting-text" slot="sub-label">
               $i18n{personalizeGoogleServicesLinkedServicesDesc}
             </div>
           ` : ''}

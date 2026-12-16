@@ -20,19 +20,28 @@
   --cr-separator-line: none;
   --cr-title-text-color: var(--color-settings-title-text);
   --cr-icon-button-margin-start: 8px;
-  --settings-header-font-size: 16px;
-  --settings-header-font-weight: 500;
-  --settings-header-line-height: 24px;
   --settings-header-padding: 16px 20px;
 
   .cr-title-text,
   .section-header {
     color: var(--color-settings-title-text);
-    font-size: var(--settings-header-font-size);
-    font-weight: var(--settings-header-font-weight);
-    line-height: var(--settings-header-line-height);
+    font-size: var(--settings-heading-font-size);
+    font-weight: var(--settings-heading-font-weight);
+    line-height: var(--settings-heading-line-height);
     margin: 0;
     padding: var(--settings-header-padding);
+  }
+
+  .settings-heading {
+    font-size: var(--settings-heading-font-size);
+    font-weight: var(--settings-heading-font-weight);
+    line-height: var(--settings-heading-line-height);
+  }
+
+  .settings-supporting-text {
+    font-size: var(--settings-supporting-font-size);
+    font-weight: var(--settings-supporting-font-weight);
+    line-height: var(--settings-supporting-line-height);
   }
 
   cr-input.stroked,
@@ -48,6 +57,7 @@
 
   cr-link-row {
     --cr-link-row-start-icon-padding-end: 16px;
+    line-height: var(--settings-body-line-height);
   }
 
   .cr-row,

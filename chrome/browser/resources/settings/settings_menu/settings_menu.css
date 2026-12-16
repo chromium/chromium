@@ -134,8 +134,8 @@
 
 :host-context([settings-refresh-2026]) #management .menu-label {
   color: var(--cr-secondary-text-color);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--settings-supporting-font-size);
+  line-height: var(--settings-supporting-line-height);
   overflow-wrap: break-word;
   pointer-events: auto;
   white-space: normal;

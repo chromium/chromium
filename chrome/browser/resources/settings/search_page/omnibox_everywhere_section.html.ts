@@ -19,7 +19,7 @@ export function getHtml(this: SettingsOmniboxEverywhereSectionElement) {
   <cr-collapse id="expandedContent" ?opened="${this.isEnabled_}">
     <div class="cr-row hr shortcut-setting">
       <div class="flex cr-padded-text">
-        <div class="shortcut-label" aria-hidden="true">
+        <div aria-hidden="true">
           $i18n{omniboxEverywhereShortcutTitle}
         </div>
         <div class="secondary">

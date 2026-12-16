@@ -33,7 +33,7 @@ export function getHtml(this: SettingsHomePageElement) {
     ${this.maySetDefaultBrowser_ ? html`
       <div class="flex cr-padded-text">
         <div id="canBeDefaultBrowser">$i18n{defaultBrowser}</div>
-        <div class="secondary" id="makeDefaultLabel">
+        <div class="secondary settings-supporting-text" id="makeDefaultLabel">
           ${this.getMakeDefaultLabel_()}
         </div>
       </div>

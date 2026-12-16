@@ -6,7 +6,6 @@
  * #type=style-lit
  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #import=../settings_shared_lit.css.js
- * #import=../settings_vars.css.js
  * #include=settings-shared-lit
  * #css_wrapper_metadata_end */
 
@@ -101,19 +100,8 @@ settings-search-engine-entry {
     padding: 0 var(--cr-section-padding);
   }
 
-  cr-expand-button {
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
-  }
-
   settings-search-engine-entry::part(row) {
     border-radius: 0;
     padding: 0 var(--cr-section-padding);
-  }
-
-  settings-search-engine-entry::part(column) {
-    font-size: 14px;
-    line-height: 20px;
   }
 }

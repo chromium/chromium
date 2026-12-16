@@ -35,11 +35,14 @@
       background: var(--color-settings-webui-page-background);
     }
 
-<if expr="is_chromeos">
     html[settings-refresh-2026] body {
+<if expr="is_chromeos">
       font-family: 'Google Sans', Roboto, sans-serif;
-    }
 </if>
+      font-size: var(--settings-body-font-size, 14px);
+      font-weight: var(--settings-body-font-weight, 400);
+      line-height: var(--settings-body-line-height, 20px);
+    }
   </style>
 </head>
 <body>

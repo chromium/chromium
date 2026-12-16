@@ -94,7 +94,7 @@ ${!this.isAccountSettingsPage_ ? html`
         <div id="historyTabsCheckboxLabel">
           $i18n{historyTabsCheckboxLabel}
         </div>
-        <div class="cr-secondary-text"
+        <div class="cr-secondary-text settings-supporting-text"
             ?hidden="${this.mergedHistoryTabsToggleChecked_()}">
           $i18n{historyTabsCheckboxSubLabelOff}
         </div>

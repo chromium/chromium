@@ -52,29 +52,31 @@ export function getHtml(this: SettingsAboutPageElement) {
     ` : ''}
     <div class="flex cr-padded-text">
 <if expr="not is_chromeos">
-      <div id="updateStatusMessage" class="heading"
+      <div id="updateStatusMessage" class="heading settings-heading"
           ?hidden="${!this.showUpdateStatus_}">
         <div role="alert" aria-live="polite"
             .innerHTML="${this.getUpdateStatusMessage_()}">
         </div>
-        <a class="secondary" ?hidden="${!this.shouldShowLearnMoreLink_()}"
-            target="_blank"
+        <a class="secondary settings-supporting-text"
+            ?hidden="${!this.shouldShowLearnMoreLink_()}" target="_blank"
             href="https://support.google.com/chrome?p=update_error"
             aria-label="$i18nPolymer{aboutLearnMoreUpdatingErrors}">
           $i18n{learnMore}
         </a>
       </div>
-      <span id="deprecationWarning" class="heading"
+      <span id="deprecationWarning" class="heading settings-heading"
           ?hidden="${!this.obsoleteSystemInfo_.obsolete}">
         $i18n{aboutObsoleteSystem}
-        <a class="secondary" href="$i18n{aboutObsoleteSystemURL}"
-            target="_blank"
+        <a class="secondary settings-supporting-text"
+            href="$i18n{aboutObsoleteSystemURL}" target="_blank"
             aria-label="$i18nPolymer{aboutLearnMoreSystemRequirements}">
           $i18n{learnMore}
         </a>
       </span>
 </if>
-      <div class="secondary">$i18n{aboutBrowserVersion}</div>
+      <div class="secondary settings-supporting-text">
+        $i18n{aboutBrowserVersion}
+      </div>
     </div>
 <if expr="not is_chromeos">
     <div class="separator" ?hidden="${!this.showButtonContainer_}"></div>
@@ -98,17 +100,21 @@ ${this.settingsRefresh2026Enabled_ ? html`
 <settings-section>
   <div class="info-sections">
     <div class="info-section">
-      <div id="footerProductTitle" class="heading">
+      <div id="footerProductTitle" class="heading settings-heading">
         $i18n{aboutProductTitle}
       </div>
-      <div class="secondary">$i18n{aboutProductCopyright}</div>
+      <div class="secondary settings-supporting-text">
+        $i18n{aboutProductCopyright}
+      </div>
     </div>
 
     <div class="info-section">
-      <div class="secondary">$i18nRaw{aboutProductLicense}</div>
+      <div class="secondary settings-supporting-text">
+        $i18nRaw{aboutProductLicense}
+      </div>
     </div>
 <if expr="_google_chrome or _is_chrome_for_testing_branded">
-    <div class="secondary">
+    <div class="secondary settings-supporting-text">
 <if expr="_google_chrome">
       ${this.settingsRefresh2026Enabled_ ? html`
         <a id="privacyPolicy" href="${ABOUT_PAGE_PRIVACY_POLICY_URL}"

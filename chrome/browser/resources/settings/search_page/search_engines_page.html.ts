@@ -23,7 +23,7 @@ export function getHtml(this: SettingsSearchEnginesPageElement) {
           <div id="keyboardShortcutsTitle">
             $i18n{searchEnginesKeyboardShortcutsTitle}
           </div>
-          <div class="secondary">
+          <div class="secondary settings-supporting-text">
             $i18n{searchEnginesKeyboardShortcutsDescription}
           </div>
         </div>

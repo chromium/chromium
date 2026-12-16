@@ -6,6 +6,7 @@
  * #type=style-lit
  * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+ * #import=../settings_vars.css.js
  * #include=cr-shared-style-lit
  * #css_wrapper_metadata_end */
 
@@ -53,13 +54,11 @@
 
 .result-title {
   color: var(--cr-primary-text-color);
-  font-size: 14px;
-  line-height: 20px;
 }
 
 .result-breadcrumbs {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--settings-supporting-font-size);
+  line-height: var(--settings-supporting-line-height);
 }
 
 @media (forced-colors: active) {

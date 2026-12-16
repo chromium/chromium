@@ -15,7 +15,7 @@ export function getHtml(this: SettingsAccountPageElement) {
     @expanded-changed="${this.onEncryptionExpandedChanged_}"
     class="${this.settingsRefresh2026Enabled_ ? 'cr-row' : 'hr'}">
   $i18n{encryptionOptionsTitle}
-  <div class="secondary">
+  <div class="secondary settings-supporting-text">
     $i18n{syncDataEncryptedText}
     <div @click="${this.onResetSyncClick_}"
         ?hidden="${!this.syncPrefs?.encryptAllData}"

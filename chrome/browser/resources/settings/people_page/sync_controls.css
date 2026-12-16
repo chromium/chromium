@@ -44,9 +44,6 @@ cr-policy-indicator {
   #toggles-subheader,
   #toggles-header #batchUploadPromo {
     color: var(--cr-secondary-text-color);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
     margin: 16px 0;
     padding: 0 var(--cr-section-padding);
   }
@@ -54,17 +51,6 @@ cr-policy-indicator {
   #sync-data-types.card .list-item {
     background-color: var(--color-settings-section-background);
     border-radius: var(--settings-row-border-radius, 4px);
-    color: var(--cr-primary-text-color);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
     padding: 0 var(--cr-section-padding);
-  }
-
-  #sync-data-types.card .list-item .cr-secondary-text {
-    color: var(--cr-secondary-text-color);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
   }
 }

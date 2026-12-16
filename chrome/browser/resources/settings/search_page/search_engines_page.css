@@ -7,6 +7,7 @@
  * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #import=../settings_shared_lit.css.js
+ * #import=../settings_vars.css.js
  * #include=cr-shared-style-lit settings-shared-lit
  * #css_wrapper_metadata_end */
 
@@ -16,7 +17,7 @@ settings-omnibox-extension-entry {
 
 :host-context([settings-refresh-2026]) {
   settings-subpage {
-    --cr-input-font-size: 14px;
+    --cr-input-font-size: var(--settings-body-font-size);
   }
 
   /* Avoid inheriting the subpage's --cr-input-font-size into the dialog. */
@@ -36,24 +37,6 @@ settings-omnibox-extension-entry {
 
   #keyboardShortcutsCard .cr-row {
     border-radius: 0;
-  }
-
-  #pageExplanation,
-  #keyboardShortcutsTitle,
-  #keyboardShortcutsCard controlled-radio-button,
-  #noActiveEngines,
-  #noOtherEngines,
-  .no-search-results,
-  .section-header-row .secondary {
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
-  }
-
-  #keyboardShortcutsCard .secondary {
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
   }
 
   .section-header-row {

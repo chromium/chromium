@@ -5,6 +5,7 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=../settings_shared_lit.css.js
+ * #import=../settings_vars.css.js
  * #include=settings-shared-lit
  * #css_wrapper_metadata_end */
 
@@ -30,9 +31,9 @@
 
   #title {
     color: var(--color-settings-title-text);
-    font-size: var(--settings-header-font-size);
-    font-weight: var(--settings-header-font-weight);
-    line-height: var(--settings-header-line-height);
+    font-size: var(--settings-heading-font-size);
+    font-weight: var(--settings-heading-font-weight);
+    line-height: var(--settings-heading-line-height);
     margin: 0;
     padding: var(--settings-header-padding);
   }

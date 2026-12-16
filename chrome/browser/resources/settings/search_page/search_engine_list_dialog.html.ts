@@ -12,7 +12,7 @@ export function getHtml(this: SettingsSearchEngineListDialogElement) {
     class="${this.pickerWithMoreEnginesEnabled_ ? 'fixed-height' : ''}">
   <div slot="header">
     <h2 class="title">${this.getTitle_()}</h2>
-    <div class="subtitle">${this.getSubtitle_()}</div>
+    <div class="subtitle settings-supporting-text">${this.getSubtitle_()}</div>
     <cr-button id="moreEnginesButton"
         ?hidden="${!this.pickerWithMoreEnginesEnabled_}"
         @click="${this.onMoreEnginesClick_}">

@@ -26,6 +26,7 @@
 }
 
 :host-context([settings-refresh-2026]) {
+  line-height: inherit;
   --settings-menu-label-fade-collapse-time: 50ms;
   --settings-menu-width: 260px;
   --settings-menu-width-collapse-time: 100ms;

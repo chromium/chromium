@@ -55,23 +55,6 @@
     padding: 0 var(--cr-section-padding);
   }
 
-  .card cr-link-row,
-  .card cr-expand-button,
-  .card settings-sync-encryption-options {
-    color: var(--cr-primary-text-color);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
-  }
-
-  .card cr-link-row > [slot='sub-label'],
-  .card cr-expand-button .secondary {
-    color: var(--cr-secondary-text-color);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
-  }
-
   #signout-button-container {
     display: flex;
     justify-content: center;

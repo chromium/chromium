@@ -22,10 +22,10 @@ button {
   flex: 1;
   flex-direction: column;
   font-family: inherit;
-  font-size: 14px;
+  font-size: inherit;
   font-weight: 500;
   gap: 24px;
-  line-height: 20px;
+  line-height: inherit;
   overflow: hidden;
   padding: 16px;
   position: relative;  /* Needed for cr-ripple. */

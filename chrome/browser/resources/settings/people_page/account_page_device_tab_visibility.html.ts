@@ -17,7 +17,9 @@ ${this.enableDeviceTabVisibilitySettings_ ? html`
       @click="${this.onDeviceTabVisibilityClick_}"
       role-description="$i18n{subpageArrowRoleDescription}">
     ${this.settingsRefresh2026Enabled_ ? html`
-      <div slot="sub-label">$i18n{deviceTabVisibilitySublabel}</div>
+      <div class="settings-supporting-text" slot="sub-label">
+        $i18n{deviceTabVisibilitySublabel}
+      </div>
     ` : ''}
   </cr-link-row>
 ` : ''}

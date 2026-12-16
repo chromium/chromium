@@ -87,6 +87,7 @@ cr-radio-button {
 
 :host-context([settings-refresh-2026]) {
   [slot='header'] {
+    font-size: inherit;
     padding-inline-end: 24px;
     padding-inline-start: 24px;
     padding-top: 24px;
@@ -96,11 +97,5 @@ cr-radio-button {
     font-size: 18px;
     font-weight: 500;
     line-height: 24px;
-  }
-
-  cr-radio-button {
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
   }
 }
