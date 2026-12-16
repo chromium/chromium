@@ -27,7 +27,6 @@ class BLINK_EXPORT WebAXContext {
   ~WebAXContext();
 
   bool HasActiveDocument() const;
-  bool HasAXObjectCache() const;
 
   const ui::AXMode& GetAXMode() const;
 
@@ -84,12 +83,6 @@ class BLINK_EXPORT WebAXContext {
   // TODO(accessibility): This method can eventually be moved to AXObjectCache
   // when legacy mode is removed.
   void OnSerializationCancelled();
-
-  // Inform AXObjectCacheImpl that a serialization just started to be sent to
-  // the browser. Check IsSerializationInFlight details.
-  // TODO(accessibility): This method can eventually be moved to AXObjectCache
-  // when legacy mode is removed.
-  void OnSerializationStartSend();
 
   // Determine if a serialization is in progress or not. Sometimes when
   // serializing the events, more events are generated and a new lifecycle

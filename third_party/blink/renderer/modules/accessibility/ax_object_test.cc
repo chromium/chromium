@@ -15,6 +15,7 @@
 #include "base/containers/to_vector.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_ax_object.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_keyboard_event_init.h"
 #include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
@@ -844,45 +845,17 @@ TEST_F(AccessibilityTest, TreeNavigationWithInlineTextBoxes) {
 }
 
 TEST_F(AccessibilityTest, AXObjectComparisonOperators) {
-  SetBodyInnerHTML(R"HTML(<input id="input" type="text" value="value">
-                   <p id="paragraph">hello<br id="br">there</p>
-                   <button id="button">button</button>)HTML");
+  SetBodyInnerHTML(R"HTML(<input id="input" type="text" value="value">)HTML");
 
   const AXObject* root = GetAXRootObject();
   ASSERT_NE(nullptr, root);
   const AXObject* input = GetAXObjectByElementId("input");
   ASSERT_NE(nullptr, input);
-  const AXObject* paragraph = GetAXObjectByElementId("paragraph");
-  ASSERT_NE(nullptr, paragraph);
-  const AXObject* br = GetAXObjectByElementId("br");
-  ASSERT_NE(nullptr, br);
-  const AXObject* button = GetAXObjectByElementId("button");
-  ASSERT_NE(nullptr, button);
 
   EXPECT_TRUE(*root == *root);
   EXPECT_FALSE(*root != *root);
-  EXPECT_FALSE(*root < *root);
-  EXPECT_TRUE(*root <= *root);
-  EXPECT_FALSE(*root > *root);
-  EXPECT_TRUE(*root >= *root);
-
-  EXPECT_TRUE(*input > *root);
-  EXPECT_TRUE(*input >= *root);
-  EXPECT_FALSE(*input < *root);
-  EXPECT_FALSE(*input <= *root);
-
   EXPECT_TRUE(*input != *root);
-  EXPECT_TRUE(*input < *paragraph);
-  EXPECT_TRUE(*br > *input);
-  EXPECT_TRUE(*paragraph < *br);
-  EXPECT_TRUE(*br >= *paragraph);
-
-  EXPECT_TRUE(*paragraph < *button);
-  EXPECT_TRUE(*button > *br);
-  EXPECT_FALSE(*button < *button);
-  EXPECT_TRUE(*button <= *button);
-  EXPECT_TRUE(*button >= *button);
-  EXPECT_FALSE(*button > *button);
+  EXPECT_FALSE(*input == *root);
 }
 
 TEST_F(AccessibilityTest, AXObjectUnignoredAncestorsIterator) {

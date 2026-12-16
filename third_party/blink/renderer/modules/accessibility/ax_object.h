@@ -363,7 +363,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   virtual bool IsImageMapLink() const;
   virtual bool IsAXNodeObject() const;
   virtual bool IsAXInlineTextBox() const;
-  virtual bool IsList() const;
   virtual bool IsProgressIndicator() const;
   virtual bool IsSlider() const;
 
@@ -385,7 +384,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool IsImage() const;
   virtual bool IsInputImage() const;
   bool IsLink() const;
-  virtual bool IsNativeImage() const;
   virtual bool IsNativeSpinButton() const;
 
   // Returns true if this object is an input element of a text field type, such
@@ -450,7 +448,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   virtual bool IsLinked() const;
   virtual bool IsLoaded() const;
-  virtual bool IsModal() const;
+  bool IsModal() const;
   virtual bool IsMultiSelectable() const;
   virtual bool IsRequired() const;
   virtual AccessibilitySelectedState IsSelected() const;
@@ -720,7 +718,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
     *text_underline_style = ax::mojom::blink::TextDecorationStyle::kNone;
   }
 
-  virtual AXObject* GetChildFigcaption() const;
   virtual bool IsDescendantOfLandmarkDisallowedElement() const;
 
   virtual AXObjectVector RadioButtonsInGroup() const {
@@ -1189,8 +1186,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Works for all nodes that are included in the accessibility tree,
   // and may return nodes that are accessibility ignored.
   AXObject* PreviousSiblingIncludingIgnored() const;
-  // This version is safe to call in methods used to build the parents children.
-  AXObject* CachedPreviousSiblingIncludingIgnored() const;
 
   // Returns the next object in tree using depth-first pre-order traversal,
   // optionally staying within a specified AXObject.
@@ -1337,10 +1332,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Returns true if |parent_| is null and not at the root.
   bool IsMissingParent() const;
 
-  // Compute a missing parent, and ask it to update children.
-  // Must only be called if IsMissingParent() is true.
-  void RepairMissingParent() const;
-
   // Is this the root of this object hierarchy.
   bool IsRoot() const;
 
@@ -1396,7 +1387,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Properties of the object's owning document or page.
   virtual double EstimatedLoadingProgress() const { return 0; }
-  virtual AXObject* RootScroller() const;
+  AXObject* RootScroller() const;
 
   //
   // DOM and layout tree access.
@@ -1526,7 +1517,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Native implementations of actions. These all return true if handled.
   virtual bool OnNativeDecrementAction();
-  virtual bool OnNativeClickAction();
+  bool OnNativeClickAction();
   virtual bool OnNativeBlurAction();
   virtual bool OnNativeFocusAction();
   virtual bool OnNativeIncrementAction();
@@ -1547,7 +1538,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
       const gfx::Rect& target_rect,
       mojom::blink::ScrollAlignment horizontal_scroll_alignment,
       mojom::blink::ScrollAlignment vertical_scroll_alignment) const;
-  virtual bool OnNativeSetSelectedAction(bool);
   virtual bool OnNativeSetSequentialFocusNavigationStartingPointAction();
   virtual bool OnNativeSetValueAction(const String&);
   bool OnNativeShowContextMenuAction();
@@ -1674,9 +1664,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   void SerializeHTMLTagAndClass(ui::AXNodeData* node_data) const;
   void SerializeHTMLId(ui::AXNodeData* node_data) const;
   void SerializeInlineTextBox(ui::AXNodeData* node_data) const;
-#if BUILDFLAG(IS_WIN)
-  void SerializeJAWSNonStandardHTMLAttributes(ui::AXNodeData* node_data) const;
-#endif
   void SerializeLangAttribute(ui::AXNodeData* node_data) const;
   void SerializeLineAttributes(ui::AXNodeData* node_data) const;
   void SerializeListAttributes(ui::AXNodeData* node_data) const;
@@ -1818,7 +1805,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
       const gfx::Rect& target_rect,
       mojom::blink::ScrollAlignment horizontal_scroll_alignment,
       mojom::blink::ScrollAlignment vertical_scroll_alignment);
-  bool RequestSetSelectedAction(bool);
   bool RequestSetSequentialFocusNavigationStartingPointAction();
   bool RequestSetValueAction(const String&);
   bool RequestShowContextMenuAction();
@@ -1885,10 +1871,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 };
 
 MODULES_EXPORT bool operator==(const AXObject& first, const AXObject& second);
-MODULES_EXPORT bool operator<(const AXObject& first, const AXObject& second);
-MODULES_EXPORT bool operator<=(const AXObject& first, const AXObject& second);
-MODULES_EXPORT bool operator>(const AXObject& first, const AXObject& second);
-MODULES_EXPORT bool operator>=(const AXObject& first, const AXObject& second);
 MODULES_EXPORT std::ostream& operator<<(std::ostream&, const AXObject&);
 MODULES_EXPORT std::ostream& operator<<(std::ostream&, const AXObject*);
 

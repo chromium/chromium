@@ -83,10 +83,6 @@ class BLINK_EXPORT WebAXObject {
 
   bool operator==(const WebAXObject& other) const;
   bool operator!=(const WebAXObject& other) const;
-  bool operator<(const WebAXObject& other) const;
-  bool operator<=(const WebAXObject& other) const;
-  bool operator>(const WebAXObject& other) const;
-  bool operator>=(const WebAXObject& other) const;
   // Returns the WebAXObject for |node|. When |update_layout| is false, returns
   // the existing object without updating layout or the accessibility tree, so
   // the result may be stale or null.
@@ -142,7 +138,6 @@ class BLINK_EXPORT WebAXObject {
                  ui::AXMode accessibility_mode) const;
 
   void SetImageAsDataNodeId(const gfx::Size& max_size) const;
-  int ImageDataNodeId() const;
 
   ax::mojom::CheckedState CheckedState() const;
   bool IsClickable() const;
@@ -156,7 +151,6 @@ class BLINK_EXPORT WebAXObject {
   WebAXObject AriaActiveDescendant() const;
   WebString AutoComplete() const;
   ax::mojom::AriaCurrentState AriaCurrentState() const;
-  bool IsEditable() const;
   bool AriaOwns(std::vector<WebAXObject>& owns_elements) const;
   bool CanvasHasFallbackContent() const;
   // Returns true when Blink has requested renderer-side visual annotation for
@@ -194,14 +188,6 @@ class BLINK_EXPORT WebAXObject {
   // |description|, above, and retrieves the placeholder of the object, if
   // present and if it wasn't already exposed by one of the two functions above.
   WebString Placeholder(ax::mojom::NameFrom) const;
-
-  //
-  // Document-level interfaces.
-  //
-  // These are intended to be called on the root WebAXObject.
-  //
-
-  bool IsLoaded() const;
 
   // The following selection functions get or set the global document
   // selection and can be called on any object in the tree.

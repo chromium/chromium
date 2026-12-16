@@ -77,7 +77,6 @@ namespace blink {
 class AXBlockFlowData;
 class AXPostLayoutCallbackQueue;
 class AXRelationCache;
-class HTMLAreaElement;
 class WebLocalFrameClient;
 
 // Describes a decision on whether to create an AXNodeObject with or without a
@@ -472,10 +471,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // Return the input object's anchor.
   AXObject* GetAnchorForPositionedObject(const AXObject*);
 
-  // Return true if the object is still part of the tree, meaning that ancestors
-  // exist or can be repaired all the way to the root.
-  bool IsStillInTree(AXObject*);
-
   void ChildrenChangedWithCleanLayout(Node* optional_node_for_relation_update,
                                       AXObject*);
 
@@ -543,12 +538,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   void ClearPluginTreeSourceIfMatches(
       ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
           source);
-  ui::AXTreeSerializer<const ui::AXNode*,
-                       std::vector<const ui::AXNode*>,
-                       ui::AXTreeUpdate*,
-                       ui::AXTreeData*,
-                       ui::AXNodeData>*
-  GetPluginTreeSerializer();
   void ResetPluginTreeSerializer();
   void MarkPluginDescendantDirty(ui::AXNodeID node_id);
 
@@ -716,8 +705,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // AXObjectCacheImpl that a serialization was cancelled.
   void OnSerializationCancelled() override;
 
-  // Used by outside classes, mainly RenderAccessibilityImpl, to inform
-  // AXObjectCacheImpl that a serialization was sent.
+  // Called by SerializeUpdatesAndEvents() (and unit tests) to record that a
+  // serialization was sent.
   void OnSerializationStartSend() override;
 
   Node* GetAccessibilityFocus() const override;
@@ -1245,19 +1234,12 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // Get the currently focused Node (an element or a document).
   Node* FocusedNode() const;
 
-  AXObject* FocusedImageMapUIElement(HTMLAreaElement*);
-
   // Associate an AXObject with an AXID. Generate one if none is supplied.
   AXID AssociateAXID(AXObject*, AXID use_axid = 0);
 
   void TextChanged(Node*);
-  AXObject* NearestExistingAncestor(Node*);
 
   Settings* GetSettings();
-
-  // When a <tr> or <td> is inserted or removed, the containing table may have
-  // gained or lost rows or columns.
-  void ContainingTableRowsOrColsMaybeChanged(Node*);
 
   // Object for HTML validation alerts. Created at most once per object cache.
   AXObject* GetOrCreateValidationMessageObject();

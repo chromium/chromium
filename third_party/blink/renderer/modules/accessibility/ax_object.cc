@@ -3205,10 +3205,6 @@ bool AXObject::IsAXInlineTextBox() const {
   return false;
 }
 
-bool AXObject::IsList() const {
-  return ui::IsList(RoleValue());
-}
-
 bool AXObject::IsProgressIndicator() const {
   return false;
 }
@@ -3664,10 +3660,6 @@ bool AXObject::IsNativeCheckboxInMixedState(const Node* node) {
   if (inputType != input_type_names::kCheckbox)
     return false;
   return input->ShouldAppearIndeterminate();
-}
-
-bool AXObject::IsNativeImage() const {
-  return false;
 }
 
 bool AXObject::IsNativeSpinButton() const {
@@ -5837,8 +5829,6 @@ AccessibilityOrientation AXObject::Orientation() const {
   return kAccessibilityOrientationUndefined;
 }
 
-AXObject* AXObject::GetChildFigcaption() const { return nullptr; }
-
 bool AXObject::IsDescendantOfLandmarkDisallowedElement() const {
   return false;
 }
@@ -7030,29 +7020,6 @@ AXObject* AXObject::PreviousSiblingIncludingIgnored() const {
   return nullptr;
 }
 
-AXObject* AXObject::CachedPreviousSiblingIncludingIgnored() const {
-  if (!IsIncludedInTree()) {
-    NOTREACHED() << "We don't support iterating children of objects excluded "
-                    "from the accessibility tree: "
-                 << this;
-  }
-
-  const AXObject* included_parent = ParentObjectIncludedInTree();
-  if (!included_parent) {
-    return nullptr;
-  }
-
-  const AXObjectVector& siblings =
-      included_parent->CachedChildrenIncludingIgnored();
-
-  for (wtf_size_t count = 0; count < siblings.size(); count++) {
-    if (siblings[count] == this) {
-      return count > 0 ? siblings[count - 1] : nullptr;
-    }
-  }
-  return nullptr;
-}
-
 AXObject* AXObject::NextInPreOrderIncludingIgnored(
     const AXObject* within) const {
   if (!IsIncludedInTree()) {
@@ -7469,9 +7436,8 @@ bool AXObject::ShouldDestroyWhenDetachingFromParent() const {
   }
 
   // Destroy all pseudo-elements that can't compute their parents, because we
-  // are only able to re-attach them via top-down tree walk and not via
-  // RepairMissingParent. See GetParentNodeForComputeParent for more
-  // commentary.
+  // are only able to re-attach them via top-down tree walk. See
+  // GetParentNodeForComputeParent for more commentary.
   auto* layout_object = GetLayoutObject();
   if (layout_object) {
     Node* closest_node =
@@ -8577,10 +8543,6 @@ bool AXObject::RequestScrollToMakeVisibleWithSubFocusAction(
                 : false;
 }
 
-bool AXObject::RequestSetSelectedAction(bool selected) {
-  return OnNativeSetSelectedAction(selected);
-}
-
 bool AXObject::RequestSetSequentialFocusNavigationStartingPointAction() {
   return OnNativeSetSequentialFocusNavigationStartingPointAction();
 }
@@ -8985,10 +8947,6 @@ bool AXObject::OnNativeIncrementAction() {
 }
 
 bool AXObject::OnNativeSetValueAction(const String&) {
-  return false;
-}
-
-bool AXObject::OnNativeSetSelectedAction(bool) {
   return false;
 }
 
@@ -9804,42 +9762,6 @@ bool operator==(const AXObject& first, const AXObject& second) {
     return true;
   }
   return false;
-}
-
-bool operator<(const AXObject& first, const AXObject& second) {
-  if (first.IsDetached() || second.IsDetached())
-    return false;
-
-  int index_in_ancestor1, index_in_ancestor2;
-  const AXObject* ancestor = AXObject::LowestCommonAncestor(
-      first, second, &index_in_ancestor1, &index_in_ancestor2);
-  DCHECK_GE(index_in_ancestor1, -1);
-  DCHECK_GE(index_in_ancestor2, -1);
-  if (!ancestor)
-    return false;
-  return index_in_ancestor1 < index_in_ancestor2;
-}
-
-bool operator<=(const AXObject& first, const AXObject& second) {
-  return first == second || first < second;
-}
-
-bool operator>(const AXObject& first, const AXObject& second) {
-  if (first.IsDetached() || second.IsDetached())
-    return false;
-
-  int index_in_ancestor1, index_in_ancestor2;
-  const AXObject* ancestor = AXObject::LowestCommonAncestor(
-      first, second, &index_in_ancestor1, &index_in_ancestor2);
-  DCHECK_GE(index_in_ancestor1, -1);
-  DCHECK_GE(index_in_ancestor2, -1);
-  if (!ancestor)
-    return false;
-  return index_in_ancestor1 > index_in_ancestor2;
-}
-
-bool operator>=(const AXObject& first, const AXObject& second) {
-  return first == second || first > second;
 }
 
 std::ostream& operator<<(std::ostream& stream, const AXObject* obj) {

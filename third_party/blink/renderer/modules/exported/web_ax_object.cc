@@ -214,12 +214,6 @@ BLINK_EXPORT void WebAXObject::SetImageAsDataNodeId(
                                                  max_size);
 }
 
-BLINK_EXPORT int WebAXObject::ImageDataNodeId() const {
-  if (IsDetached())
-    return -1;
-  return private_->AXObjectCache().image_data_node_id();
-}
-
 WebString WebAXObject::AutoComplete() const {
   if (IsDetached())
     return WebString();
@@ -288,13 +282,6 @@ WebAXObject WebAXObject::AriaActiveDescendant() const {
     return WebAXObject();
 
   return WebAXObject(private_->ActiveDescendant());
-}
-
-bool WebAXObject::IsEditable() const {
-  if (IsDetached())
-    return false;
-
-  return private_->IsEditable();
 }
 
 bool WebAXObject::LiveRegionAtomic() const {
@@ -471,13 +458,6 @@ static ax::mojom::TextAffinity ToAXAffinity(TextAffinity affinity) {
     default:
       NOTREACHED();
   }
-}
-
-bool WebAXObject::IsLoaded() const {
-  if (IsDetached())
-    return false;
-
-  return private_->IsLoaded();
 }
 
 void WebAXObject::Selection(bool& is_selection_backward,
@@ -1037,30 +1017,6 @@ bool WebAXObject::operator!=(const WebAXObject& other) const {
   if (IsDetached() || other.IsDetached())
     return false;
   return *private_ != *other.private_;
-}
-
-bool WebAXObject::operator<(const WebAXObject& other) const {
-  if (IsDetached() || other.IsDetached())
-    return false;
-  return *private_ < *other.private_;
-}
-
-bool WebAXObject::operator<=(const WebAXObject& other) const {
-  if (IsDetached() || other.IsDetached())
-    return false;
-  return *private_ <= *other.private_;
-}
-
-bool WebAXObject::operator>(const WebAXObject& other) const {
-  if (IsDetached() || other.IsDetached())
-    return false;
-  return *private_ > *other.private_;
-}
-
-bool WebAXObject::operator>=(const WebAXObject& other) const {
-  if (IsDetached() || other.IsDetached())
-    return false;
-  return *private_ >= *other.private_;
 }
 
 WebAXObject::operator AXObject*() const {

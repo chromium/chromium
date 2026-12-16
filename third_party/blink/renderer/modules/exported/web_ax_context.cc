@@ -21,11 +21,6 @@ bool WebAXContext::HasActiveDocument() const {
   return private_->HasActiveDocument();
 }
 
-bool WebAXContext::HasAXObjectCache() const {
-  CHECK(HasActiveDocument());
-  return private_->GetDocument()->ExistingAXObjectCache();
-}
-
 const ui::AXMode& WebAXContext::GetAXMode() const {
   DCHECK(!private_->GetAXMode().is_mode_off());
   return private_->GetAXMode();
@@ -87,15 +82,6 @@ void WebAXContext::OnSerializationCancelled() {
 
   auto& cache = private_->GetAXObjectCache();
   cache.OnSerializationCancelled();
-}
-
-void WebAXContext::OnSerializationStartSend() {
-  if (!HasActiveDocument()) {
-    return;
-  }
-
-  auto& cache = private_->GetAXObjectCache();
-  cache.OnSerializationStartSend();
 }
 
 bool WebAXContext::IsSerializationInFlight() const {

@@ -2481,17 +2481,6 @@ void AXObjectCacheImpl::RemoveReferencesToAXID(AXID obj_id) {
   RemoveCustomAppA11yTracking(obj_id);
 }
 
-AXObject* AXObjectCacheImpl::NearestExistingAncestor(Node* node) {
-  // Find the nearest ancestor that already has an accessibility object, since
-  // we might be in the middle of a layout.
-  while (node) {
-    if (AXObject* obj = Get(node))
-      return obj;
-    node = node->parentNode();
-  }
-  return nullptr;
-}
-
 void AXObjectCacheImpl::InvalidateBoundingBoxForFixedOrStickyPosition() {
   for (AXID id : fixed_or_sticky_node_ids_)
     InvalidateBoundingBox(id);
@@ -7799,15 +7788,6 @@ void AXObjectCacheImpl::ClearPluginTreeSourceIfMatches(
   if (source && plugin_tree_source_.get() == source) {
     SetPluginTreeSource(ui::AXNodeData::kInvalidAXID, nullptr);
   }
-}
-
-ui::AXTreeSerializer<const ui::AXNode*,
-                     std::vector<const ui::AXNode*>,
-                     ui::AXTreeUpdate*,
-                     ui::AXTreeData*,
-                     ui::AXNodeData>*
-AXObjectCacheImpl::GetPluginTreeSerializer() {
-  return plugin_serializer_.get();
 }
 
 void AXObjectCacheImpl::ResetPluginTreeSerializer() {
