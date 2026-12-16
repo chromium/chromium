@@ -68,6 +68,9 @@
 #include "content/browser/renderer_host/navigation_type.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
+#include "content/browser/renderer_host/render_view_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
@@ -16369,6 +16372,302 @@ IN_PROC_BROWSER_TEST_P(PrerenderPendingDeletionSubframeBrowserTest,
   EXPECT_EQ(iframe->current_frame_host()->frame_tree(), &primary_frame_tree);
   EXPECT_EQ(iframe->current_frame_host()->GetLastCommittedURL(),
             next_iframe_url);
+}
+
+class PrerenderProxyOnlyRenderViewHostBrowserTest
+    : public PrerenderBrowserTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  PrerenderProxyOnlyRenderViewHostBrowserTest() {
+    // Explicitly enable `kPrerender2CrossOriginIframes`, which is disabled by
+    // default prior to M159 (https://crbug.com/440387014).
+    feature_list_.InitAndEnableFeature(
+        blink::features::kPrerender2CrossOriginIframes);
+  }
+
+  bool KeepOldRFHPendingDeletionUntilActivation() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PrerenderProxyOnlyRenderViewHostBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "PendingDeletionUntilActivation"
+                                             : "DeletedBeforeActivation";
+                         });
+
+// Tests that a proxy-only RenderViewHost kept alive by a
+// NavigationStateKeepAlive in a prerendered page has its FrameTree updated to
+// the primary FrameTree on activation, instead of keeping a dangling pointer to
+// the destroyed prerendering FrameTree. Covers both:
+// - `DeletedBeforeActivation`: the old RenderFrameHost finishes unloading and
+//   is deleted before activation.
+// - `PendingDeletionUntilActivation`: the old RenderFrameHost stays pending
+//   deletion until `ClearRFHsPendingShutdown()` deletes it during activation.
+// Regression test for crbug.com/596801153.
+IN_PROC_BROWSER_TEST_P(PrerenderProxyOnlyRenderViewHostBrowserTest,
+                       ProxyOnlyRenderViewHostRehomedOnActivation) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+  // Navigate to an initial page.
+  const GURL initial_url = GetUrl("/empty.html");
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  // Start a prerender that opts in to cross-origin iframes so that cross-site
+  // subframe navigations below are not deferred until activation.
+  const GURL prerendering_url = GetUrl(
+      "/set-header?Supports-Loading-Mode: prerender-cross-origin-frames");
+  PrerenderHostId host_id = AddPrerender(prerendering_url);
+  RenderFrameHostImpl* prerender_rfh = GetPrerenderedMainFrameHost(host_id);
+
+  // Add a cross-site iframe to the prerendered page.
+  const GURL initial_iframe_url = GetCrossSiteUrl("/title1.html");
+  EXPECT_TRUE(AddTestUtilJS(prerender_rfh));
+  ASSERT_EQ("LOADED", EvalJs(prerender_rfh,
+                             JsReplace("add_iframe($1)", initial_iframe_url)));
+  ASSERT_EQ(prerender_rfh->child_count(), 1u);
+  FrameTreeNode* iframe = prerender_rfh->child_at(0);
+  RenderFrameHostImplWrapper old_iframe_rfh(iframe->current_frame_host());
+  ASSERT_NE(old_iframe_rfh->GetProcess(), prerender_rfh->GetProcess());
+
+  SiteInstanceGroup* old_group = old_iframe_rfh->GetSiteInstance()->group();
+  const SiteInstanceGroupId old_group_id = old_group->GetId();
+  base::WeakPtr<RenderViewHostImpl> old_rvh =
+      old_iframe_rfh->render_view_host()->GetWeakPtr();
+  RenderProcessHost* old_process = old_iframe_rfh->GetProcess();
+
+  // Issue a NavigationStateKeepAlive on the iframe's SiteInstanceGroup so its
+  // proxy and RenderViewHost survive after its last active RenderFrameHost is
+  // deleted.
+  mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle> keep_alive;
+  old_iframe_rfh->IssueKeepAliveHandle(
+      keep_alive.InitWithNewPipeAndPassReceiver(),
+      old_iframe_rfh->current_initiator_state_token());
+  ASSERT_EQ(old_group->keep_alive_count(), 1u);
+
+  if (KeepOldRFHPendingDeletionUntilActivation()) {
+    // Keep the old RenderFrameHost pending deletion until activation, matching
+    // the case where ClearRFHsPendingShutdown() deletes it during activation.
+    old_iframe_rfh->DoNotDeleteForTesting();
+  }
+
+  // Navigate the iframe to another site during prerendering.
+  const GURL next_iframe_url = ssl_server().GetURL("c.test", "/title2.html");
+  TestNavigationManager iframe_navigation(web_contents(), next_iframe_url);
+  ASSERT_TRUE(ExecJs(old_iframe_rfh.get(),
+                     JsReplace("location.href = $1;", next_iframe_url)));
+  ASSERT_TRUE(iframe_navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(iframe_navigation.was_committed());
+  ASSERT_NE(iframe->current_frame_host(), old_iframe_rfh.get());
+  ASSERT_NE(iframe->current_frame_host()->GetProcess(), old_process);
+  if (KeepOldRFHPendingDeletionUntilActivation()) {
+    ASSERT_FALSE(old_iframe_rfh.IsDestroyed());
+  } else {
+    ASSERT_TRUE(old_iframe_rfh.WaitUntilRenderFrameDeleted());
+    ASSERT_TRUE(old_iframe_rfh.IsDestroyed());
+    ASSERT_EQ(old_group->active_frame_count(), 0u);
+    ASSERT_EQ(old_group->keep_alive_count(), 1u);
+    ASSERT_TRUE(old_rvh);
+  }
+
+  // Activate the prerendered page.
+  EXPECT_EQ(old_rvh->GetPageLifecycleStateManager()
+                ->CalculatePageLifecycleState()
+                ->visibility,
+            PageVisibilityState::kHidden);
+  test::PrerenderHostObserver host_observer(*web_contents(), host_id);
+  NavigatePrimaryPage(prerendering_url);
+  ASSERT_TRUE(host_observer.was_activated());
+  ASSERT_EQ(current_frame_host(), prerender_rfh);
+
+  // `old_group` is proxy-only because of `keep_alive`. Its RenderViewHost must
+  // now point to and be registered in the primary FrameTree.
+  EXPECT_TRUE(old_iframe_rfh.IsDestroyed());
+  EXPECT_EQ(old_group->active_frame_count(), 0u);
+  EXPECT_EQ(old_group->keep_alive_count(), 1u);
+  ASSERT_TRUE(old_rvh);
+  FrameTree& primary_frame_tree = web_contents_impl()->GetPrimaryFrameTree();
+  EXPECT_EQ(old_rvh->frame_tree(), &primary_frame_tree);
+  EXPECT_EQ(old_rvh->GetWidget()->frame_tree(), &primary_frame_tree);
+  EXPECT_TRUE(old_rvh->is_registered_with_frame_tree());
+  EXPECT_EQ(primary_frame_tree.GetRenderViewHost(old_group).get(),
+            old_rvh.get());
+  EXPECT_EQ(old_rvh->GetPageLifecycleStateManager()
+                ->CalculatePageLifecycleState()
+                ->visibility,
+            web_contents_impl()->GetPageVisibilityState());
+  EXPECT_TRUE(
+      current_frame_host()->browsing_context_state()->proxy_hosts().contains(
+          old_group_id));
+
+  // Killing the proxy-only renderer process triggers
+  // WebContentsImpl::RenderViewTerminated(), which dereferences
+  // `old_rvh->frame_tree()`. This must not access the destroyed prerendering
+  // FrameTree.
+  {
+    ScopedAllowRendererCrashes allow_renderer_crashes(old_process);
+    RenderProcessHostWatcher crash_observer(
+        old_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    EXPECT_TRUE(old_process->Shutdown(0));
+    crash_observer.Wait();
+  }
+  ASSERT_TRUE(old_rvh);
+  EXPECT_EQ(old_rvh->frame_tree(), &primary_frame_tree);
+
+  // Releasing the keep-alive triggers KeepAliveCountIsZero() -> DisallowReuse()
+  // -> UnregisterRenderViewHost() on the primary FrameTree and destroys the
+  // proxy-only RenderViewHost cleanly.
+  keep_alive.reset();
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !old_rvh; }));
+  EXPECT_FALSE(
+      current_frame_host()->browsing_context_state()->proxy_hosts().contains(
+          old_group_id));
+}
+
+// Regression test verifying that a pending-deletion RenderFrameHost on the
+// prerendering root is deleted before TakePrerenderedPage() rather than in
+// FrameTree::Shutdown() after page->render_view_hosts() are rehomed:
+// 1. During RenderFrameDeleted(), the RFH and its RVH still agree on the
+//    prerendering FrameTree.
+// 2. If a NavigationStateKeepAlive is active on the old main frame's
+//    SiteInstanceGroup, its proxy and RVH survive activation (not dropped by
+//    StoredPage::ActiveFrameCountIsZero()) and are rehomed to the primary
+//    FrameTree.
+IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
+                       PendingDeletionRootRFHWithKeepAliveOnActivation) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+  const GURL initial_url = GetUrl("/empty.html");
+  const GURL prerendering_url = GetUrl("/empty.html?prerender");
+  const GURL next_main_url =
+      GetSameSiteCrossOriginUrl("/prerender/prerender_with_opt_in_header.html");
+
+  // Isolate `b.a.test` before creating the prerender so that navigating the
+  // prerendered main frame from `a.test` to `b.a.test` swaps SiteInstanceGroup
+  // within the same BrowsingInstance.
+  ChildProcessSecurityPolicyImpl::GetInstance()->AddFutureIsolatedOrigins(
+      {url::Origin::Create(next_main_url)},
+      ChildProcessSecurityPolicy::IsolatedOriginSource::TEST);
+
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  PrerenderHostId host_id = AddPrerender(prerendering_url);
+  RenderFrameHostImplWrapper old_main_rfh(GetPrerenderedMainFrameHost(host_id));
+  SiteInstanceGroup* old_group = old_main_rfh->GetSiteInstance()->group();
+  const SiteInstanceGroupId old_group_id = old_group->GetId();
+  base::WeakPtr<RenderViewHostImpl> old_rvh =
+      old_main_rfh->render_view_host()->GetWeakPtr();
+  RenderProcessHost* old_process = old_main_rfh->GetProcess();
+
+  // Keep `old_group`'s proxy and RenderViewHost alive after `old_main_rfh` is
+  // deleted.
+  mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle> keep_alive;
+  old_main_rfh->IssueKeepAliveHandle(
+      keep_alive.InitWithNewPipeAndPassReceiver(),
+      old_main_rfh->current_initiator_state_token());
+  ASSERT_EQ(old_group->keep_alive_count(), 1u);
+
+  // Keep `old_main_rfh` in the root's pending deletion list until activation.
+  old_main_rfh->DoNotDeleteForTesting();
+
+  // Navigate the prerendered main frame to the isolated same-site cross-origin
+  // URL.
+  TestNavigationManager main_navigation(web_contents(), next_main_url);
+  NavigatePrerenderedPage(host_id, next_main_url);
+  ASSERT_TRUE(main_navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(main_navigation.was_committed());
+
+  RenderFrameHostImpl* new_main_rfh = GetPrerenderedMainFrameHost(host_id);
+  ASSERT_NE(new_main_rfh, old_main_rfh.get());
+  ASSERT_NE(new_main_rfh->GetSiteInstance()->group(), old_group);
+  ASSERT_TRUE(new_main_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+      old_main_rfh->GetSiteInstance()));
+  ASSERT_FALSE(old_main_rfh.IsDestroyed());
+  ASSERT_EQ(old_main_rfh->lifecycle_state(),
+            RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+
+  // Verify that when `old_main_rfh` is deleted on activation, its FrameTree
+  // still matches its RenderViewHost's and RenderWidgetHost's FrameTree (and
+  // that it is still torn down on the prerendering FrameTree).
+  class RenderFrameDeletedObserver : public WebContentsObserver {
+   public:
+    RenderFrameDeletedObserver(WebContents* web_contents,
+                               RenderFrameHostImpl* target_rfh)
+        : WebContentsObserver(web_contents), target_rfh_(target_rfh) {}
+
+    void RenderFrameDeleted(RenderFrameHost* rfh) override {
+      if (rfh != target_rfh_) {
+        return;
+      }
+      auto* rfh_impl = static_cast<RenderFrameHostImpl*>(rfh);
+      saw_deleted_ = true;
+      EXPECT_EQ(rfh_impl->frame_tree(),
+                rfh_impl->render_view_host()->frame_tree());
+      EXPECT_EQ(rfh_impl->frame_tree(),
+                rfh_impl->render_view_host()->GetWidget()->frame_tree());
+      EXPECT_TRUE(rfh_impl->frame_tree()->is_prerendering());
+      target_rfh_ = nullptr;
+    }
+
+    bool saw_deleted() const { return saw_deleted_; }
+
+   private:
+    raw_ptr<RenderFrameHostImpl> target_rfh_;
+    bool saw_deleted_ = false;
+  };
+  RenderFrameDeletedObserver delete_observer(web_contents(),
+                                             old_main_rfh.get());
+
+  // Activate the prerendered page.
+  ASSERT_EQ(web_contents_impl()->GetPageVisibilityState(),
+            PageVisibilityState::kVisible);
+  test::PrerenderHostObserver host_observer(*web_contents(), host_id);
+  NavigatePrimaryPage(prerendering_url);
+  ASSERT_TRUE(host_observer.was_activated());
+  ASSERT_EQ(current_frame_host(), new_main_rfh);
+
+  // `old_main_rfh` must have been deleted cleanly on the prerendering
+  // FrameTree, while `old_rvh` and its proxy survive because of `keep_alive`
+  // and are rehomed to the primary FrameTree.
+  EXPECT_TRUE(old_main_rfh.IsDestroyed());
+  EXPECT_TRUE(delete_observer.saw_deleted());
+  EXPECT_EQ(old_group->active_frame_count(), 0u);
+  EXPECT_EQ(old_group->keep_alive_count(), 1u);
+  ASSERT_TRUE(old_rvh);
+  FrameTree& primary_frame_tree = web_contents_impl()->GetPrimaryFrameTree();
+  EXPECT_EQ(old_rvh->frame_tree(), &primary_frame_tree);
+  EXPECT_EQ(old_rvh->GetWidget()->frame_tree(), &primary_frame_tree);
+  EXPECT_TRUE(old_rvh->is_registered_with_frame_tree());
+  EXPECT_EQ(primary_frame_tree.GetRenderViewHost(old_group).get(),
+            old_rvh.get());
+  EXPECT_EQ(old_rvh->GetPageLifecycleStateManager()
+                ->CalculatePageLifecycleState()
+                ->visibility,
+            PageVisibilityState::kVisible);
+  EXPECT_TRUE(
+      current_frame_host()->browsing_context_state()->proxy_hosts().contains(
+          old_group_id));
+
+  // Verify process termination and keep-alive release work cleanly on the
+  // primary FrameTree.
+  {
+    ScopedAllowRendererCrashes allow_renderer_crashes(old_process);
+    RenderProcessHostWatcher crash_observer(
+        old_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    ASSERT_TRUE(old_process->Shutdown(0));
+    crash_observer.Wait();
+  }
+  ASSERT_TRUE(old_rvh);
+  EXPECT_EQ(old_rvh->frame_tree(), &primary_frame_tree);
+
+  keep_alive.reset();
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !old_rvh; }));
+  EXPECT_FALSE(
+      current_frame_host()->browsing_context_state()->proxy_hosts().contains(
+          old_group_id));
 }
 
 // Tests that window.close() can cancel speculation rules.

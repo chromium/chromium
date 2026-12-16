@@ -1200,6 +1200,12 @@ void FrameTree::Shutdown() {
     CHECK(!root_.navigation_request(), base::NotFatalUntil::M152);
     CHECK(!root_manager->speculative_frame_host(), base::NotFatalUntil::M152);
     manager_delegate_->OnFrameTreeNodeDestroyed(&root_);
+
+    // Every surviving RenderViewHost must have been moved to the target
+    // FrameTree before this FrameTree is destroyed; otherwise it would retain
+    // a dangling pointer to `this`.
+    CHECK(render_view_host_map_.empty());
+    CHECK(!speculative_render_view_host_);
     return;
   }
 
