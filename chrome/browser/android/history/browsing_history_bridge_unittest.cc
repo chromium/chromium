@@ -4,7 +4,9 @@
 
 #include "chrome/browser/android/history/browsing_history_bridge.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,18 +19,23 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "url/android/gurl_android.h"
@@ -40,11 +47,15 @@
 namespace {
 
 using base::android::ScopedJavaGlobalRef;
+using testing::ElementsAre;
 
 struct JavaHistoryItem {
   GURL url;
+  std::u16string domain;
   std::u16string title;
   std::optional<std::string> app_id;
+  int64_t most_recent_timestamp_ms = 0;
+  std::map<GURL, std::vector<int64_t>> all_timestamps;
   bool is_actor_visit = false;
 };
 
@@ -58,6 +69,13 @@ struct QueryParams {
   int64_t begin_time_ms = 0;
   int64_t end_time_ms = 0;
 };
+
+// Mirrors kMaxQueryCount in browsing_history_bridge.cc.
+constexpr size_t kMaxQueryCount = 150;
+
+int64_t ToWindowsEpochMicros(base::Time time) {
+  return time.ToDeltaSinceWindowsEpoch().InMicroseconds();
+}
 
 base::Time YesterdayNoon() {
   return base::Time::Now().LocalMidnight() - base::Days(1) + base::Hours(12);
@@ -84,6 +102,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   // null sync/web-history services, then constructs a real Java
   // `BrowsingHistoryBridge` (and its native peer) via
   // `BrowsingHistoryBridgeNativeUnitTestSupport`.
+  // Any `feature_list_` overrides must be initialized before calling this.
   void InitBridge() {
     TestingProfile::Builder builder;
     builder.AddTestingFactory(HistoryServiceFactory::GetInstance(),
@@ -127,6 +146,17 @@ class BrowsingHistoryBridgeTest : public testing::Test {
     history_service_->AddPage(std::move(args));
   }
 
+  void AddNumberedVisits(const std::string& prefix, int count) {
+    const base::Time base_time = YesterdayNoon() - base::Hours(6);
+    for (int i = 0; i < count; ++i) {
+      AddVisit(
+          GURL(base::StringPrintf("https://%s%d.example.com/", prefix.c_str(),
+                                  i)),
+          base_time + base::Minutes(i),
+          base::UTF8ToUTF16(base::StringPrintf("%s %d", prefix.c_str(), i)));
+    }
+  }
+
   std::vector<JavaHistoryItem> ReadHistoryItems(JNIEnv* env) {
     int count = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getResultCount(
         env, java_support_);
@@ -136,13 +166,27 @@ class BrowsingHistoryBridgeTest : public testing::Test {
       JavaHistoryItem item;
       item.url = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getUrl(
           env, java_support_, i);
+      item.domain = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getDomain(
+          env, java_support_, i);
       item.title = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTitle(
           env, java_support_, i);
       item.app_id = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getAppId(
           env, java_support_, i);
+      item.most_recent_timestamp_ms =
+          Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestamp(
+              env, java_support_, i);
       item.is_actor_visit =
           Java_BrowsingHistoryBridgeNativeUnitTestSupport_isActorVisit(
               env, java_support_, i);
+      std::vector<GURL> timestamp_urls =
+          Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestampUrls(
+              env, java_support_, i);
+      for (const GURL& ts_url : timestamp_urls) {
+        item.all_timestamps.emplace(
+            ts_url,
+            Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestampsForUrl(
+                env, java_support_, i, ts_url));
+      }
       items.push_back(std::move(item));
     }
     return items;
@@ -158,6 +202,29 @@ class BrowsingHistoryBridgeTest : public testing::Test {
     return ReadHistoryItems(env);
   }
 
+  std::vector<JavaHistoryItem> QueryHistoryContinuation() {
+    JNIEnv* env = base::android::AttachCurrentThread();
+    Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryHistoryContinuation(
+        env, java_support_);
+    FlushHistory();
+    return ReadHistoryItems(env);
+  }
+
+  int GetQueryCompleteCount() {
+    JNIEnv* env = base::android::AttachCurrentThread();
+    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getQueryCompleteCount(
+        env, java_support_);
+  }
+
+  bool HasMorePotentialMatches() {
+    JNIEnv* env = base::android::AttachCurrentThread();
+    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_hasMorePotentialMatches(
+        env, java_support_);
+  }
+
+  // Declared first so it outlives `task_environment_`, `bridge_profile_`, and
+  // `java_support_` during teardown.
+  base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
   std::unique_ptr<TestingProfile> bridge_profile_;
@@ -439,6 +506,134 @@ TEST_F(BrowsingHistoryBridgeTest,
   ASSERT_EQ(bounded.size(), 2u);
   EXPECT_EQ(bounded[0].url, kUrl2);
   EXPECT_EQ(bounded[1].url, kUrl1);
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       QueryHistoryContinuation_NoOpWithoutStoredContinuation) {
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+
+  EXPECT_TRUE(QueryHistoryContinuation().empty());
+  EXPECT_EQ(GetQueryCompleteCount(), 0);
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       QueryHistoryContinuation_PaginatesBeyondMaxQueryCount) {
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+  constexpr int kTotalVisits = kMaxQueryCount + 5;
+  AddNumberedVisits("page", kTotalVisits);
+  FlushHistory();
+
+  std::vector<JavaHistoryItem> first_page = QueryHistory();
+  EXPECT_EQ(first_page.size(), kMaxQueryCount);
+  EXPECT_TRUE(HasMorePotentialMatches());
+
+  std::vector<JavaHistoryItem> second_page = QueryHistoryContinuation();
+  EXPECT_EQ(second_page.size(), 5u);
+  EXPECT_FALSE(HasMorePotentialMatches());
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       QueryHistory_SupersedingQueryResetsContinuation) {
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+  constexpr int kTotalVisits = kMaxQueryCount + 5;
+  AddNumberedVisits("site", kTotalVisits);
+  history_service_->SetPageTitle(GURL("https://site0.example.com/"),
+                                 u"UniqueNeedleTitle");
+  FlushHistory();
+
+  std::vector<JavaHistoryItem> first_page = QueryHistory();
+  ASSERT_EQ(first_page.size(), kMaxQueryCount);
+  ASSERT_TRUE(HasMorePotentialMatches());
+
+  std::vector<JavaHistoryItem> needle_results =
+      QueryHistory({.query = u"UniqueNeedleTitle"});
+  ASSERT_EQ(needle_results.size(), 1u);
+  EXPECT_FALSE(HasMorePotentialMatches());
+
+  // Continuing after the superseding query must not return the remaining 5
+  // items from the superseded 155-visit query.
+  EXPECT_TRUE(QueryHistoryContinuation().empty());
+  EXPECT_FALSE(HasMorePotentialMatches());
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       OnQueryComplete_FormatsIdnDomainAndFileScheme) {
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+  const base::Time base_time = YesterdayNoon();
+  const GURL kIdnUrl("https://xn--bcher-kva.example/");
+  const GURL kFileUrl("file:///sdcard/doc.html");
+
+  AddVisit(kIdnUrl, base_time, u"IDN Page");
+  AddVisit(kFileUrl, base_time + base::Minutes(1), u"Local File");
+  FlushHistory();
+
+  std::vector<JavaHistoryItem> items = QueryHistory();
+  ASSERT_EQ(items.size(), 2u);
+  EXPECT_EQ(items[0].url, kFileUrl);
+  EXPECT_EQ(items[0].domain, u"file:");
+  EXPECT_EQ(items[1].url, kIdnUrl);
+  EXPECT_EQ(items[1].domain, u"bücher.example");
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       OnQueryComplete_GroupingEnabledMergesSimilarVisits) {
+  feature_list_.InitAndEnableFeature(
+      history::kBrowsingHistorySimilarVisitsGrouping);
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+
+  const base::Time t1 = YesterdayNoon();
+  const base::Time t2 = t1 + base::Minutes(5);
+  const GURL kUrlA("https://example.com/a");
+  const GURL kUrlB("https://example.com/b");
+
+  AddVisit(kUrlA, t1, u"Shared Title");
+  AddVisit(kUrlB, t2, u"Shared Title");
+  FlushHistory();
+
+  std::vector<JavaHistoryItem> items = QueryHistory();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0].most_recent_timestamp_ms,
+            t2.InMillisecondsSinceUnixEpoch());
+  ASSERT_EQ(items[0].all_timestamps.size(), 2u);
+  EXPECT_THAT(items[0].all_timestamps.at(kUrlA),
+              ElementsAre(ToWindowsEpochMicros(t1)));
+  EXPECT_THAT(items[0].all_timestamps.at(kUrlB),
+              ElementsAre(ToWindowsEpochMicros(t2)));
+}
+
+TEST_F(BrowsingHistoryBridgeTest,
+       OnQueryComplete_GroupingDisabledKeepsUrlsSeparate) {
+  feature_list_.InitAndDisableFeature(
+      history::kBrowsingHistorySimilarVisitsGrouping);
+  ASSERT_NO_FATAL_FAILURE(InitBridge());
+
+  const base::Time t1 = YesterdayNoon();
+  const base::Time t2 = t1 + base::Minutes(5);
+  const base::Time t3 = t2 + base::Minutes(5);
+  const GURL kUrlA("https://example.com/a");
+  const GURL kUrlB("https://example.com/b");
+
+  AddVisit(kUrlA, t1, u"Shared Title");
+  AddVisit(kUrlA, t2, u"Shared Title");
+  AddVisit(kUrlB, t3, u"Shared Title");
+  FlushHistory();
+
+  std::vector<JavaHistoryItem> items = QueryHistory();
+  ASSERT_EQ(items.size(), 2u);
+
+  EXPECT_EQ(items[0].url, kUrlB);
+  EXPECT_EQ(items[0].most_recent_timestamp_ms,
+            t3.InMillisecondsSinceUnixEpoch());
+  ASSERT_EQ(items[0].all_timestamps.size(), 1u);
+  EXPECT_THAT(items[0].all_timestamps.at(kUrlB),
+              ElementsAre(ToWindowsEpochMicros(t3)));
+
+  EXPECT_EQ(items[1].url, kUrlA);
+  EXPECT_EQ(items[1].most_recent_timestamp_ms,
+            t2.InMillisecondsSinceUnixEpoch());
+  ASSERT_EQ(items[1].all_timestamps.size(), 1u);
+  EXPECT_THAT(items[1].all_timestamps.at(kUrlA),
+              ElementsAre(ToWindowsEpochMicros(t1), ToWindowsEpochMicros(t2)));
 }
 
 }  // namespace

@@ -18,6 +18,7 @@ import java.util.List;
 @NullMarked
 public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
     private @Nullable List<HistoryItem> mHistory;
+    private boolean mHasMorePotentialMatches;
     private final CallbackHelper mQueryCallback;
 
     public TestBrowsingHistoryObserver() {
@@ -27,6 +28,7 @@ public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
     @Override
     public void onQueryHistoryComplete(List<HistoryItem> items, boolean hasMorePotentialMatches) {
         mHistory = items;
+        mHasMorePotentialMatches = hasMorePotentialMatches;
         mQueryCallback.notifyCalled();
     }
 
@@ -55,5 +57,12 @@ public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
      */
     public @Nullable List<HistoryItem> getHistoryQueryResults() {
         return mHistory;
+    }
+
+    /**
+     * @return Whether the latest history query reported more potential matches.
+     */
+    public boolean hasMorePotentialMatches() {
+        return mHasMorePotentialMatches;
     }
 }

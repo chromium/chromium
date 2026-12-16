@@ -12,6 +12,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -57,6 +58,11 @@ final class BrowsingHistoryBridgeNativeUnitTestSupport {
     }
 
     @CalledByNativeForTesting
+    private void queryHistoryContinuation() {
+        mBridge.queryHistoryContinuation();
+    }
+
+    @CalledByNativeForTesting
     private int getResultCount() {
         List<HistoryItem> items = mObserver.getHistoryQueryResults();
         return items == null ? 0 : items.size();
@@ -65,6 +71,11 @@ final class BrowsingHistoryBridgeNativeUnitTestSupport {
     @CalledByNativeForTesting
     private @JniType("GURL") GURL getUrl(int index) {
         return getItem(index).getUrl();
+    }
+
+    @CalledByNativeForTesting
+    private @JniType("std::u16string") String getDomain(int index) {
+        return getItem(index).getDomain();
     }
 
     @CalledByNativeForTesting
@@ -78,8 +89,35 @@ final class BrowsingHistoryBridgeNativeUnitTestSupport {
     }
 
     @CalledByNativeForTesting
+    private long getTimestamp(int index) {
+        return getItem(index).getTimestamp();
+    }
+
+    @CalledByNativeForTesting
+    private @JniType("std::vector<GURL>") List<GURL> getTimestampUrls(int index) {
+        return new ArrayList<>(getItem(index).getAllTimestamps().keySet());
+    }
+
+    @CalledByNativeForTesting
+    private @JniType("std::vector<int64_t>") long[] getTimestampsForUrl(
+            int index, @JniType("GURL") GURL url) {
+        long[] timestamps = getItem(index).getAllTimestamps().get(url);
+        return timestamps == null ? new long[0] : timestamps;
+    }
+
+    @CalledByNativeForTesting
     private boolean isActorVisit(int index) {
         return getItem(index).isActorVisit();
+    }
+
+    @CalledByNativeForTesting
+    private int getQueryCompleteCount() {
+        return mObserver.getQueryCallback().getCallCount();
+    }
+
+    @CalledByNativeForTesting
+    private boolean hasMorePotentialMatches() {
+        return mObserver.hasMorePotentialMatches();
     }
 
     private HistoryItem getItem(int index) {
