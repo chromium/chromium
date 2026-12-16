@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_GPU_DRAWING_BUFFER_TEST_HELPERS_H_
 
 #include <array>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -22,6 +23,7 @@
 #include "third_party/blink/renderer/platform/graphics/gpu/drawing_buffer.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/extensions_3d_util.h"
 #include "third_party/blink/renderer/platform/graphics/test/test_webgraphics_shared_image_interface_provider.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/gl/gpu_preference.h"
 
 namespace blink {
@@ -124,6 +126,22 @@ class GLES2InterfaceForTests : public gpu::gles2::GLES2InterfaceStub,
         break;
       default:
         break;
+    }
+  }
+
+  void DrawBuffersEXT(GLsizei count, const GLenum* bufs) override {
+    if (count > 0) {
+      CHECK(bufs);
+      CHECK_NE(state_.draw_framebuffer_binding, 0u);
+      framebuffer_draw_buffer_.Set(state_.draw_framebuffer_binding, *bufs);
+    }
+  }
+
+  void Clear(GLbitfield mask) override {
+    if (mask & GL_COLOR_BUFFER_BIT) {
+      color_clear_draw_buffers_.emplace_back(
+          state_.draw_framebuffer_binding,
+          DrawBufferForFramebuffer(state_.draw_framebuffer_binding));
     }
   }
 
@@ -370,6 +388,25 @@ class GLES2InterfaceForTests : public gpu::gles2::GLES2InterfaceStub,
     return last_imported_shared_image_;
   }
 
+  GLuint BoundDrawFramebuffer() const {
+    return state_.draw_framebuffer_binding;
+  }
+
+  GLenum DrawBufferForFramebuffer(GLuint fbo) const {
+    if (fbo == 0) {
+      return GL_NONE;
+    }
+    auto it = framebuffer_draw_buffer_.find(fbo);
+    return it != framebuffer_draw_buffer_.end() ? it->value
+                                                : GL_COLOR_ATTACHMENT0;
+  }
+
+  void ClearRecordedColorClears() { color_clear_draw_buffers_.clear(); }
+
+  const Vector<std::pair<GLuint, GLenum>>& ColorClearDrawBuffers() const {
+    return color_clear_draw_buffers_;
+  }
+
  private:
   // The target to use when binding a texture to a Chromium image.
 #if BUILDFLAG(IS_MAC)
@@ -415,6 +452,8 @@ class GLES2InterfaceForTests : public gpu::gles2::GLES2InterfaceStub,
   HashMap<GLuint, gfx::Size> texture_sizes_;
   HashMap<GLuint, gfx::Size> image_sizes_;
   HashMap<GLuint, GLuint> image_to_texture_map_;
+  HashMap<GLuint, GLenum> framebuffer_draw_buffer_;
+  Vector<std::pair<GLuint, GLenum>> color_clear_draw_buffers_;
   gpu::Mailbox last_imported_shared_image_;
   bool context_lost_ = false;
 };

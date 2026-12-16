@@ -163,6 +163,60 @@ TEST_F(DrawingBufferTestMultisample, verifyMultisampleResolve) {
   drawing_buffer_->BeginDestruction();
 }
 
+TEST_F(DrawingBufferTestMultisample,
+       ClearFramebuffersPreservesResolveDrawBuffer) {
+  constexpr GLenum kNone = GL_NONE;
+  constexpr GLenum kColorAttachment0 = GL_COLOR_ATTACHMENT0;
+  GLES2InterfaceForTests* gl = drawing_buffer_->ContextGLForTests();
+  ASSERT_TRUE(drawing_buffer_->ExplicitResolveOfMultisampleData());
+
+  drawing_buffer_->Bind(GL_FRAMEBUFFER);
+  const GLuint default_fbo = gl->BoundDrawFramebuffer();
+  ASSERT_TRUE(drawing_buffer_->ResolveAndBindForReadAndDraw());
+  const GLuint resolve_fbo = gl->BoundDrawFramebuffer();
+  ASSERT_NE(0u, default_fbo);
+  ASSERT_NE(0u, resolve_fbo);
+  ASSERT_NE(default_fbo, resolve_fbo);
+
+  drawing_buffer_->Bind(GL_FRAMEBUFFER);
+  gl->DrawBuffersEXT(1, &kNone);
+  drawing_buffer_->SetDrawBuffer(kNone);
+
+  gl->ClearRecordedColorClears();
+  drawing_buffer_->ClearFramebuffers(GL_COLOR_BUFFER_BIT);
+  EXPECT_THAT(gl->ColorClearDrawBuffers(),
+              testing::UnorderedElementsAre(
+                  testing::Pair(resolve_fbo, kColorAttachment0),
+                  testing::Pair(default_fbo, kColorAttachment0)));
+  EXPECT_EQ(kNone, gl->DrawBufferForFramebuffer(default_fbo));
+  EXPECT_EQ(kColorAttachment0, gl->DrawBufferForFramebuffer(resolve_fbo));
+
+  drawing_buffer_->BeginDestruction();
+}
+
+TEST_F(DrawingBufferTest,
+       ClearFramebuffersRestoresDrawBufferWhenNotMultisampled) {
+  constexpr GLenum kNone = GL_NONE;
+  constexpr GLenum kColorAttachment0 = GL_COLOR_ATTACHMENT0;
+  GLES2InterfaceForTests* gl = drawing_buffer_->ContextGLForTests();
+  ASSERT_FALSE(drawing_buffer_->ExplicitResolveOfMultisampleData());
+
+  drawing_buffer_->Bind(GL_FRAMEBUFFER);
+  const GLuint default_fbo = gl->BoundDrawFramebuffer();
+  ASSERT_NE(0u, default_fbo);
+  gl->DrawBuffersEXT(1, &kNone);
+  drawing_buffer_->SetDrawBuffer(kNone);
+
+  gl->ClearRecordedColorClears();
+  drawing_buffer_->ClearFramebuffers(GL_COLOR_BUFFER_BIT);
+  EXPECT_THAT(
+      gl->ColorClearDrawBuffers(),
+      testing::ElementsAre(testing::Pair(default_fbo, kColorAttachment0)));
+  EXPECT_EQ(kNone, gl->DrawBufferForFramebuffer(default_fbo));
+
+  drawing_buffer_->BeginDestruction();
+}
+
 TEST_F(DrawingBufferTest, VerifyResizingProperlyAffectsResources) {
   gpu::TestSharedImageInterface* sii =
       drawing_buffer_->SharedImageInterfaceForTests();
