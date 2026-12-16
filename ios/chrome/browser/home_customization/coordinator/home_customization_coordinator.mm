@@ -60,6 +60,15 @@
 namespace {
 // The corner radius of the customization menu sheet.
 CGFloat const kSheetCornerRadius = 30;
+
+// Returns the expanded detent height, or inactive if none is needed.
+CGFloat DetentHeightForMainViewControllerExpanded(
+    HomeCustomizationMainViewController* main_view_controller) {
+  CGFloat height = main_view_controller.viewContentHeight;
+  return (height < kBottomSheetDetentHeight)
+             ? UISheetPresentationControllerDetentInactive
+             : height;
+}
 }  // namespace
 
 @interface HomeCustomizationCoordinator () <
@@ -434,7 +443,8 @@ CGFloat const kSheetCornerRadius = 30;
           loadRecentlyUsedBackgroundConfigurations];
       menuPage = self.mainViewController;
 
-      __weak __typeof(self) weakSelf = self;
+      __weak HomeCustomizationMainViewController* weakMainViewController =
+          self.mainViewController;
 
       // On iPad, use a single expanded detent so the sheet opens at full
       // content height and cannot be resized shorter. The presenting view
@@ -443,14 +453,15 @@ CGFloat const kSheetCornerRadius = 30;
       auto expandedDetentResolver = ^CGFloat(
           id<UISheetPresentationControllerDetentResolutionContext> context) {
         if (isRegularWidth) {
-          CGFloat height = weakSelf.mainViewController.viewContentHeight;
+          CGFloat height = weakMainViewController.viewContentHeight;
           // Before layout completes, content height may be too small.
           // Fall back to the maximum available height.
           return (height < kBottomSheetDetentHeight)
                      ? context.maximumDetentValue
                      : height;
         }
-        return [weakSelf detentHeightForMainViewControllerExpanded];
+        return DetentHeightForMainViewControllerExpanded(
+            weakMainViewController);
       };
 
       UISheetPresentationControllerDetent* expandedDetent =
@@ -565,19 +576,12 @@ CGFloat const kSheetCornerRadius = 30;
   }
 }
 
-- (CGFloat)detentHeightForMainViewControllerExpanded {
-  CGFloat height = self.mainViewController.viewContentHeight;
-  return (height < kBottomSheetDetentHeight)
-             ? UISheetPresentationControllerDetentInactive
-             : height;
-}
-
 // Returns the identifier of the detent that should currently be the largest
 // undimmed detent. This is required because if the largest undimmed detent
 // currently has an inactive height, UIKit dims everything. So when that detent
 // is inactive, the largest undimmed detent must change.
 - (NSString*)currentLargestUndimmedDetentIdentifier {
-  return ([self detentHeightForMainViewControllerExpanded] ==
+  return (DetentHeightForMainViewControllerExpanded(self.mainViewController) ==
           UISheetPresentationControllerDetentInactive)
              ? kBottomSheetDetentIdentifier
              : kBottomSheetExpandedDetentIdentifier;

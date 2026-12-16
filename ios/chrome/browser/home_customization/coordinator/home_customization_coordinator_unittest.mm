@@ -7,6 +7,7 @@
 #import <PhotosUI/PhotosUI.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -34,8 +35,10 @@
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
+#import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -45,6 +48,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -69,6 +73,9 @@ class HomeCustomizationCoordinatorUnitTest : public PlatformTest {
                 testing::NiceMock<feature_engagement::test::MockTracker>>));
     builder.AddTestingFactory(TipsManagerIOSFactory::GetInstance(),
                               TipsManagerIOSFactory::GetDefaultFactory());
+    builder.AddTestingFactory(
+        ios::TemplateURLServiceFactory::GetInstance(),
+        ios::TemplateURLServiceFactory::GetDefaultFactory());
     profile_ = std::move(builder).Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     DiscoverFeedVisibilityBrowserAgent::CreateForBrowser(browser_.get());
@@ -430,6 +437,81 @@ TEST_F(HomeCustomizationCoordinatorUnitTest,
   photo_picker_coordinator = nil;
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true, ^{
+        return base_view_controller_.presentedViewController == nil;
+      }));
+}
+
+// Tests that the expanded sheet detent continues to resolve to the main view
+// controller's content height after the coordinator is stopped and deallocated,
+// preventing UIKit from re-dimming the background during dismissal.
+TEST_F(HomeCustomizationCoordinatorUnitTest,
+       ExpandedDetentResolvesAfterCoordinatorDeallocation) {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(profile_.get());
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  ScopedKeyWindow scoped_key_window;
+  UIWindow* window = scoped_key_window.Get();
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  window.rootViewController = base_view_controller_;
+  base::ScopedClosureRunner window_cleanup(base::BindOnce(^{
+    window.rootViewController = nil;
+  }));
+
+  UINavigationController* navigation_controller = nil;
+  UISheetPresentationControllerDetent* expanded_detent = nil;
+  __weak HomeCustomizationCoordinator* weak_coordinator = coordinator_;
+
+  @autoreleasepool {
+    [coordinator_ start];
+    [coordinator_ presentCustomizationMenuPage:CustomizationMenuPage::kMain];
+
+    navigation_controller =
+        coordinator_.mainViewController.navigationController;
+    ASSERT_NE(nil, navigation_controller);
+
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^{
+          return !navigation_controller.isBeingPresented;
+        }));
+
+    for (UISheetPresentationControllerDetent* detent in navigation_controller
+             .sheetPresentationController.detents) {
+      if ([detent.identifier
+              isEqualToString:kBottomSheetExpandedDetentIdentifier]) {
+        expanded_detent = detent;
+        break;
+      }
+    }
+    ASSERT_NE(nil, expanded_detent);
+
+    OCMExpect([mock_snackbar_commands_handler_ dismissAllSnackbars]);
+    [coordinator_ stop];
+    coordinator_ = nil;
+  }
+
+  // Confirm the coordinator was actually deallocated while the presented
+  // navigation controller remains alive for the dismissal transition.
+  EXPECT_EQ(nil, weak_coordinator);
+
+  HomeCustomizationMainViewController* main_view_controller =
+      base::apple::ObjCCastStrict<HomeCustomizationMainViewController>(
+          navigation_controller.topViewController);
+  const CGFloat expanded_height = kBottomSheetDetentHeight + 100.0;
+  id mock_main_view_controller = OCMPartialMock(main_view_controller);
+  OCMStub([mock_main_view_controller viewContentHeight])
+      .andReturn(expanded_height);
+  id mock_context = OCMProtocolMock(
+      @protocol(UISheetPresentationControllerDetentResolutionContext));
+
+  EXPECT_DOUBLE_EQ(expanded_height,
+                   [expanded_detent resolvedValueInContext:mock_context]);
+
+  [mock_main_view_controller stopMocking];
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^{
         return base_view_controller_.presentedViewController == nil;
       }));
 }
