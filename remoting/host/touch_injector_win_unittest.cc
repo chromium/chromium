@@ -804,5 +804,22 @@ TEST_F(TouchInjectorWinTest,
   EXPECT_FALSE(IsRemoteTouchInjectionActive());
 }
 
+TEST_F(TouchInjectorWinTest, IgnoreUnknownTouchEventType) {
+  std::unique_ptr<TouchInjectorWinDelegateMock> delegate_mock(
+      new ::testing::StrictMock<TouchInjectorWinDelegateMock>());
+
+  EXPECT_CALL(*delegate_mock, InitializeTouchInjection(_, _))
+      .WillOnce(Return(1));
+
+  injector_.SetInjectorDelegateForTest(std::move(delegate_mock));
+  EXPECT_TRUE(injector_.Init());
+
+  TouchEvent undefined_event;
+  undefined_event.set_event_type(TouchEvent::TOUCH_POINT_UNDEFINED);
+  undefined_event.add_touch_points()->set_id(0u);
+  injector_.InjectTouchEvent(undefined_event);
+  EXPECT_FALSE(IsRemoteTouchInjectionActive());
+}
+
 }  // namespace
 }  // namespace remoting

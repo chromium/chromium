@@ -8,12 +8,14 @@
 
 #include <memory>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "remoting/base/compound_buffer.h"
 #include "remoting/host/mojom/webauthn_proxy.mojom.h"
 #include "remoting/host/webauthn/remote_webauthn_state_change_notifier.h"
 #include "remoting/proto/remote_webauthn.pb.h"
@@ -481,6 +483,13 @@ TEST_F(RemoteWebAuthnMessageHandlerTest, CancelGet_Failure) {
   fake_pipe_.ReceiveProtobufMessage(get_response);
 
   get_response_run_loop.Run();
+}
+
+TEST_F(RemoteWebAuthnMessageHandlerTest, MalformedMessageIgnored) {
+  auto buffer = std::make_unique<CompoundBuffer>();
+  buffer->AppendCopyOf(base::byte_span_from_cstring("\xff\xff\xff\xff\xff"));
+  buffer->Lock();
+  fake_pipe_.Receive(std::move(buffer));
 }
 
 }  // namespace remoting

@@ -66,6 +66,10 @@ void RemoteOpenUrlMessageHandler::OnIncomingMessage(
 
   auto remote_open_url =
       protocol::ParseMessage<protocol::RemoteOpenUrl>(message.get());
+  if (!remote_open_url) {
+    LOG(WARNING) << "Failed to parse RemoteOpenUrl message.";
+    return;
+  }
   if (!remote_open_url->has_open_url_response()) {
     LOG(WARNING)
         << "Received a RemoteOpenUrl message without open_url_response.";

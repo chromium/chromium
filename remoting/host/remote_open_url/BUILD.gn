@@ -109,10 +109,12 @@ source_set("unit_tests") {
   sources = [
     "remote_open_url_client_unittest.cc",
     "remote_open_url_message_handler_unittest.cc",
+    "url_forwarder_control_message_handler_unittest.cc",
   ]
 
   deps = [
     ":common",
+    ":test_support",
     "//base/test:test_support",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/platform",

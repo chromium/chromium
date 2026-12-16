@@ -770,6 +770,21 @@ TEST_F(PeerSessionImplTest, SetVideoLayout_Bad) {
   EXPECT_FALSE(screen_controls->set_video_layout_called());
 }
 
+TEST_F(PeerSessionImplTest, SetVideoLayoutWithNullScreenControls) {
+  CreatePeerSession();
+
+  protocol::VideoLayout layout;
+  protocol::VideoTrackLayout* track = layout.add_video_track();
+  track->set_width(800);
+  track->set_height(600);
+  track->set_x_dpi(96);
+  track->set_y_dpi(96);
+  track->set_screen_id(kDisplay1Id);
+
+  // Should be a no-op rather than dereferencing a null `screen_controls_`.
+  peer_session_->SetVideoLayout(layout);
+}
+
 TEST_F(PeerSessionImplTest, Terminal_CreateTerminal) {
   CreatePeerSession();
   ConnectPeerSession();

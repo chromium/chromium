@@ -36,6 +36,10 @@ void UrlForwarderControlMessageHandler::OnIncomingMessage(
     std::unique_ptr<CompoundBuffer> message) {
   auto url_forwarder_config =
       protocol::ParseMessage<protocol::UrlForwarderControl>(message.get());
+  if (!url_forwarder_config) {
+    LOG(WARNING) << "Failed to parse UrlForwarderControl message.";
+    return;
+  }
   if (url_forwarder_config->has_query_config_state_request()) {
     url_forwarder_configurator_->IsUrlForwarderSetUp(base::BindOnce(
         &UrlForwarderControlMessageHandler::OnIsUrlForwarderSetUpResult,

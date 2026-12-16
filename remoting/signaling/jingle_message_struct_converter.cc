@@ -493,6 +493,7 @@ bool JingleMessageFromStruct(const IqStanzaStruct& stanza,
     message->attachments.push_back(AttachmentFromStruct(attachment_struct));
   }
 
+  bool valid_action = true;
   std::visit(
       absl::Overload{
           [&](const SessionInitiateStruct& arg) {
@@ -518,10 +519,13 @@ bool JingleMessageFromStruct(const IqStanzaStruct& stanza,
           [&](const SessionTerminateStruct& arg) {
             message->SetPayload(SessionTerminateFromStruct(arg));
           },
-          [](std::monostate) { NOTREACHED(); }},
+          [&](std::monostate) {
+            *error = "Unknown Jingle action";
+            valid_action = false;
+          }},
       jingle_struct->action);
 
-  return true;
+  return valid_action;
 }
 
 IqStanzaStruct JingleMessageReplyToStruct(const JingleMessageReply& reply) {

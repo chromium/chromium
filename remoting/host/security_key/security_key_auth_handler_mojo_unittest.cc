@@ -304,4 +304,24 @@ TEST_F(SecurityKeyAuthHandlerMojoTest,
   ASSERT_EQ(auth_handler_->GetActiveConnectionCountForTest(), 0u);
 }
 
+TEST_F(SecurityKeyAuthHandlerMojoTest,
+       IgnoreUnsolicitedAndDuplicateClientResponses) {
+  mojo::Remote<mojom::SecurityKeyForwarder> remote;
+  EstablishIpcConnection(remote, kConnectionId1);
+
+  // Unsolicited response before any request is sent should be ignored.
+  auth_handler_->SendClientResponse(kConnectionId1, "unsolicited");
+  ASSERT_TRUE(auth_handler_->IsValidConnectionId(kConnectionId1));
+
+  // Normal request/response should still succeed.
+  SendRequestToSecurityKeyAuthHandler(remote, kConnectionId1, "0123456789");
+  SendResponseViaSecurityKeyAuthHandler(remote, kConnectionId1, "9876543210");
+
+  // Duplicate response after callback was already consumed should be ignored.
+  auth_handler_->SendClientResponse(kConnectionId1, "duplicate");
+  ASSERT_TRUE(auth_handler_->IsValidConnectionId(kConnectionId1));
+
+  CloseSecurityKeySessionIpcConnection(remote, kConnectionId1);
+}
+
 }  // namespace remoting

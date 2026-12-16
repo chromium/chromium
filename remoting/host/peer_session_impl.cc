@@ -608,6 +608,9 @@ void PeerSessionImpl::ControlPeerConnection(
 
 void PeerSessionImpl::SetVideoLayout(
     const protocol::VideoLayout& video_layout) {
+  if (!screen_controls_) {
+    return;
+  }
   for (int i = 0; i < video_layout.video_track_size(); i++) {
     const auto& track = video_layout.video_track(i);
     if (track.width() < 0 || track.height() < 0) {

@@ -478,5 +478,22 @@ TEST(JingleMessageStructConverterTest,
             AuthenticationMethod::SHARED_SECRET_SPAKE2_CURVE25519);
 }
 
+TEST(JingleMessageStructConverterTest, InboundUnknownActionReturnsFalse) {
+  internal::IqStanzaStruct stanza;
+  stanza.id = "test_id";
+  stanza.sender.local_part = "from";
+  stanza.receiver.local_part = "to";
+
+  internal::JingleMessageStruct jingle_struct;
+  jingle_struct.session_id = "test_sid";
+  // Leave jingle_struct.action as std::monostate (unset/unknown action).
+  stanza.payload = jingle_struct;
+
+  JingleMessage message;
+  std::string error;
+  EXPECT_FALSE(JingleMessageFromStruct(stanza, &message, &error));
+  EXPECT_FALSE(error.empty());
+}
+
 }  // namespace
 }  // namespace remoting

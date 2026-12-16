@@ -133,8 +133,9 @@ SdpMessage::Payloads SdpMessage::FindCodecPayloads(
     if (space_pos == std::string::npos) {
       continue;
     }
+    const size_t slash_pos = space_pos + 1 + codec.size();
     if (line.substr(space_pos + 1, codec.size()) == codec &&
-        line[space_pos + 1 + codec.size()] == '/') {
+        line.size() > slash_pos && line[slash_pos] == '/') {
       results.push_back(
           {.index = i,
            .type = std::string(line.substr(kRtpMapPrefix.size(),

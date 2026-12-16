@@ -184,6 +184,13 @@ INSTANTIATE_TEST_SUITE_P(RemotingMojomTraitsTest,
                                          protocol::MouseEvent::BUTTON_BACK,
                                          protocol::MouseEvent::BUTTON_FORWARD));
 
+TEST(RemotingMojomTraitsTest, MouseButtonMaxSerializesAsUndefined) {
+  protocol::MouseEvent::MouseButton output = protocol::MouseEvent::BUTTON_LEFT;
+  ASSERT_TRUE(mojo::test::SerializeAndDeserialize<mojom::MouseButton>(
+      protocol::MouseEvent::BUTTON_MAX, output));
+  EXPECT_EQ(output, protocol::MouseEvent::BUTTON_UNDEFINED);
+}
+
 class AudioPacketBytesPerSampleTest
     : public testing::TestWithParam<AudioPacket::BytesPerSample> {};
 

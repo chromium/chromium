@@ -143,8 +143,10 @@ void RemoteOpenUrlClient::OnOpenUrlResponse(mojom::OpenUrlResult result) {
     case mojom::OpenUrlResult::LOCAL_FALLBACK:
       delegate_->OpenUrlOnFallbackBrowser(url_);
       break;
-    default:
-      NOTREACHED();
+    case mojom::OpenUrlResult::UNSPECIFIED_OPEN_URL_RESULT:
+      LOG(WARNING) << "Received unspecified OpenUrlResult from client.";
+      delegate_->ShowOpenUrlError(url_);
+      break;
   }
   std::move(done_).Run();
   remote_.reset();

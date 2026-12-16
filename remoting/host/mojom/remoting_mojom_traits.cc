@@ -1276,6 +1276,7 @@ mojo::EnumTraits<remoting::mojom::MouseButton,
     ToMojom(::remoting::protocol::MouseEvent::MouseButton input) {
   switch (input) {
     case ::remoting::protocol::MouseEvent::BUTTON_UNDEFINED:
+    case ::remoting::protocol::MouseEvent::BUTTON_MAX:
       return remoting::mojom::MouseButton::kUndefined;
     case ::remoting::protocol::MouseEvent::BUTTON_LEFT:
       return remoting::mojom::MouseButton::kLeft;
@@ -1287,11 +1288,9 @@ mojo::EnumTraits<remoting::mojom::MouseButton,
       return remoting::mojom::MouseButton::kBack;
     case ::remoting::protocol::MouseEvent::BUTTON_FORWARD:
       return remoting::mojom::MouseButton::kForward;
-    case ::remoting::protocol::MouseEvent::BUTTON_MAX:
-      break;
   }
 
-  NOTREACHED();
+  return remoting::mojom::MouseButton::kUndefined;
 }
 
 // static

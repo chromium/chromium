@@ -82,6 +82,10 @@ void RemoteWebAuthnMessageHandler::OnIncomingMessage(
 
   auto remote_webauthn =
       protocol::ParseMessage<protocol::RemoteWebAuthn>(message.get());
+  if (!remote_webauthn) {
+    LOG(ERROR) << "Failed to parse RemoteWebAuthn message.";
+    return;
+  }
   if (!remote_webauthn->has_id()) {
     LOG(ERROR) << "Response doesn't have a message ID.";
     return;

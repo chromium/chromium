@@ -92,6 +92,11 @@ void SecurityKeyAuthHandlerMojo::SendClientResponse(
     return;
   }
   ActiveConnection& connection = iter->second;
+  if (!connection.on_security_key_request_callback) {
+    HOST_LOG << "Unexpected security key response for connection ID: "
+             << connection_id;
+    return;
+  }
   std::move(connection.on_security_key_request_callback).Run(response_data);
   // Reset the timer to give the client a chance to send another request.
   connection.disconnect_timer.Start(FROM_HERE, kSecurityKeyRequestTimeout,

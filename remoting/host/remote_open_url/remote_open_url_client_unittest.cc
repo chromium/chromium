@@ -189,6 +189,24 @@ TEST_F(RemoteOpenUrlClientTest, OpenUrl_Failure) {
   test_run_loop.Run();
 }
 
+TEST_F(RemoteOpenUrlClientTest, OpenUrl_UnspecifiedResult) {
+  BindMockRemoteUrlOpener();
+
+  EXPECT_CALL(remote_url_opener_, OpenUrl(GURL("http://google.com/"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          mojom::OpenUrlResult::UNSPECIFIED_OPEN_URL_RESULT));
+  EXPECT_CALL(*delegate_, ShowOpenUrlError(GURL("http://google.com/")))
+      .Times(1);
+
+  base::RunLoop test_run_loop;
+  base::MockCallback<base::OnceClosure> done;
+  EXPECT_CALL(done, Run())
+      .WillOnce(base::test::RunOnceClosure(test_run_loop.QuitClosure()));
+
+  client_->Open(ToCommandLineString("http://google.com/"), done.Get());
+  test_run_loop.Run();
+}
+
 TEST_F(RemoteOpenUrlClientTest, OpenUrl_LocalFallback) {
   BindMockRemoteUrlOpener();
 

@@ -187,4 +187,13 @@ TEST(SdpMessages, SetPreferredVideoFormat_PayloadDoesNotExist_H264) {
   EXPECT_EQ(sdp_message.ToString(), original_sdp_contents);
 }
 
+TEST(SdpMessages, TruncatedRtpmapDoesNotCrash) {
+  const std::string kTruncatedSdp =
+      "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+      "a=rtpmap:111 opus\r\n";
+  SdpMessage sdp_message(kTruncatedSdp);
+  EXPECT_FALSE(sdp_message.AddCodecParameter("opus", "stereo=1"));
+  EXPECT_EQ(sdp_message.ToString(), kTruncatedSdp);
+}
+
 }  // namespace remoting::protocol

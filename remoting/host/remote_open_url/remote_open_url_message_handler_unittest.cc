@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -17,6 +18,7 @@
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "remoting/base/compound_buffer.h"
 #include "remoting/host/mojom/remote_url_opener.mojom.h"
 #include "remoting/proto/remote_open_url.pb.h"
 #include "remoting/protocol/fake_message_pipe.h"
@@ -211,6 +213,13 @@ TEST_F(RemoteOpenUrlMessageHandlerTest,
   OpenUrl(remote, GURL("http://google.com/url1"), callback.Get());
   fake_pipe_.ClosePipe();
   run_loop.Run();
+}
+
+TEST_F(RemoteOpenUrlMessageHandlerTest, MalformedMessageIgnored) {
+  auto buffer = std::make_unique<CompoundBuffer>();
+  buffer->AppendCopyOf(base::byte_span_from_cstring("\xff\xff\xff\xff\xff"));
+  buffer->Lock();
+  fake_pipe_.Receive(std::move(buffer));
 }
 
 }  // namespace remoting

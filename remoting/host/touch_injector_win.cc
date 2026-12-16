@@ -226,8 +226,11 @@ void TouchInjectorWin::InjectTouchEvent(const TouchEvent& event) {
     case TouchEvent::TOUCH_POINT_CANCEL:
       CancelTouchPoints(event);
       break;
+    case TouchEvent::TOUCH_POINT_UNDEFINED:
     default:
-      NOTREACHED();
+      LOG(WARNING) << "Ignoring unknown touch event type: "
+                   << event.event_type();
+      break;
   }
 }
 
