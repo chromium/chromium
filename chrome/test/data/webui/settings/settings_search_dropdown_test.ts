@@ -224,13 +224,8 @@ suite('SettingsSearchDropdown', () => {
     await microtasksFinished();
     assertFalse(isVisible(dropdown.$.dropdown));
 
-    // Changing the query alone doesn't reopen it (e.g. a debounced search
-    // arriving after blur); calling show() does.
+    // Changing the query reopens it.
     await simulateSearchQuery('themes');
-    assertFalse(isVisible(dropdown.$.dropdown));
-
-    dropdown.show();
-    await microtasksFinished();
     assertTrue(isVisible(dropdown.$.dropdown));
   });
 
@@ -417,57 +412,12 @@ suite('SettingsSearchDropdownKeyboard', () => {
     await microtasksFinished();
     assertFalse(isVisible(dropdown.$.dropdown));
 
+    assertFalse(dropdown.selectNext());
     assertFalse(dropdown.selectPrevious());
     assertFalse(dropdown.navigateToSelected());
     await microtasksFinished();
-    assertFalse(isVisible(dropdown.$.dropdown));
-    assertEquals(routes.ABOUT, Router.getInstance().getCurrentRoute());
-  });
-
-  test('ShowAndHideResults', async () => {
-    dropdown.hide();
-    await microtasksFinished();
-    assertFalse(isVisible(dropdown.$.dropdown));
-
-    dropdown.show();
-    await microtasksFinished();
-    assertTrue(isVisible(dropdown.$.dropdown));
-  });
-
-  test('ShowDoesNotShowDropdownWithoutResults', async () => {
-    handler.setSearchResults([]);
-    await simulateSearchQuery('xyz');
-
-    dropdown.hide();
-    await microtasksFinished();
-    dropdown.show();
-    await microtasksFinished();
-    assertFalse(isVisible(dropdown.$.dropdown));
-  });
-
-  test('SelectNextReopensWithoutSelecting', async () => {
-    dropdown.hide();
-    await microtasksFinished();
-
-    assertTrue(dropdown.selectNext());
-    await microtasksFinished();
-    assertTrue(isVisible(dropdown.$.dropdown));
     assertDeepEquals([], getSelectedTitles());
-
-    dropdown.selectNext();
-    await microtasksFinished();
-    assertDeepEquals(['Appearance'], getSelectedTitles());
-  });
-
-  test('PreventsDefaultOnResultPointerdown', () => {
-    // Keeps focus in the search field, so that the dropdown isn't closed
-    // before the click.
-    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
-    assertTrue(!!row);
-    const e = new PointerEvent(
-        'pointerdown', {bubbles: true, composed: true, cancelable: true});
-    row.dispatchEvent(e);
-    assertTrue(e.defaultPrevented);
+    assertEquals(routes.ABOUT, Router.getInstance().getCurrentRoute());
   });
 
   test('DoesNothingWithoutResults', async () => {
@@ -492,9 +442,8 @@ suite('SettingsSearchDropdownKeyboard', () => {
     await microtasksFinished();
     assertFalse(isVisible(dropdown.$.dropdown));
 
-    // Reopening the dropdown clears the previous selection.
-    dropdown.show();
-    await microtasksFinished();
+    // Changing the query reopens the dropdown.
+    await simulateSearchQuery('appearances');
     assertTrue(isVisible(dropdown.$.dropdown));
     assertDeepEquals([], getSelectedTitles());
 

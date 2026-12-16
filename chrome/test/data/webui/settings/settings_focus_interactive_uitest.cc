@@ -89,11 +89,6 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, MAYBE_SettingsUISearch) {
   RunTest("settings/settings_ui_test.js", "runMochaSuite('SettingsUISearch')");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsSearch2026) {
-  RunTest("settings/settings_ui_test.js",
-          "runMochaSuite('SettingsSearch2026')");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, Menu) {
   RunTest("settings/settings_menu_interactive_ui_test.js", "mocha.run()");
 }

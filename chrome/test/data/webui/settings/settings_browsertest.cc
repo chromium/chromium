@@ -595,6 +595,11 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, SettingsRefresh2026) {
           "runMochaSuite('SettingsRefresh2026')");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsTest, SettingsSearch2026) {
+  RunTest("settings/settings_ui_test.js",
+          "runMochaSuite('SettingsSearch2026')");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, ActiveTimer) {
   RunTest("settings/active_timer_test.js", "mocha.run()");
 }
