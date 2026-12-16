@@ -977,4 +977,151 @@ TEST_F(SandboxWorldObjectMirrorTest, MapAndSetReadOnly) {
   )JS"));
 }
 
+TEST_F(SandboxWorldObjectMirrorTest, DateRegExpErrorAndURLReadOnly) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  // Enable detailed stack trace capture while creating `boom` so we also test
+  // the stack-frame formatting loop in FormatErrorStack.
+  isolate->SetCaptureStackTraceForUncaughtExceptions(true, 10);
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    window.when = new Date(Date.UTC(2026, 0, 15, 12, 30, 0));
+    window.when.settings = 'expando-ok';
+    window.pat = /foo(\d+)/gi;
+    window.pat.lastIndex = 0;
+    Error.prepareStackTrace = () => {
+      window.traps.push('prepareStackTrace');
+      return 'HIJACKED';
+    };
+    function createBoom() {
+      return new TypeError('bad input');
+    }
+    window.boom = createBoom();
+    window.boom.code = 'E_BAD';
+    class MyError extends Error {}
+    window.subErr = new MyError('sub');
+    window.link = new URL('https://alice:secret@example.com:8443/shop/cart?a=1&a=2&b=3#top');
+    window.link.customTag = 'nav';
+    'setup';
+  )JS"));
+  isolate->SetCaptureStackTraceForUncaughtExceptions(false, 0);
+
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  // Date: read-only methods, Symbol.toPrimitive, own `set*` expando, hidden
+  // mutators in both `get` and `has`.
+  EXPECT_EQ("true", Run(context, "String(when instanceof Date)"));
+  EXPECT_EQ("2026", Run(context, "String(when.getUTCFullYear())"));
+  EXPECT_EQ("2026-01-15T12:30:00.000Z", Run(context, "when.toISOString()"));
+  EXPECT_EQ("true", Run(context, "String((when + '') === when.toString())"));
+  EXPECT_EQ("expando-ok", Run(context, "String(when.settings)"));
+  EXPECT_EQ("true", Run(context, "String('settings' in when)"));
+  EXPECT_EQ("undefined:false:undefined:false", Run(context, R"JS(
+    [
+      typeof when.setTime,
+      'setTime' in when,
+      typeof when.setFullYear,
+      'setFullYear' in when,
+    ].join(':')
+  )JS"));
+
+  // RegExp: properties, global exec() loop advancing sandbox-local lastIndex
+  // without mutating main world, Symbol.match/matchAll/replace/search/split,
+  // and hidden compile().
+  EXPECT_EQ("true", Run(context, "String(pat instanceof RegExp)"));
+  EXPECT_EQ("foo(\\d+)", Run(context, "pat.source"));
+  EXPECT_EQ("gi", Run(context, "pat.flags"));
+  EXPECT_EQ("true:true", Run(context, "pat.global + ':' + pat.ignoreCase"));
+  EXPECT_EQ("/foo(\\d+)/gi", Run(context, "pat.toString()"));
+  EXPECT_EQ("undefined:false",
+            Run(context, "typeof pat.compile + ':' + ('compile' in pat)"));
+  EXPECT_EQ("1,2", Run(context, R"JS(
+    (() => {
+      const found = [];
+      let match;
+      while ((match = pat.exec('foo1 bar FOO2')) !== null) {
+        found.push(match[1]);
+        if (found.length > 5) break;
+      }
+      return found.join(',');
+    })()
+  )JS"));
+  EXPECT_EQ("true", Run(context, "String(pat.test('FOO42'))"));
+  EXPECT_EQ("FOO1,foo2", Run(context, "'FOO1 bar foo2'.match(pat).join(',')"));
+  EXPECT_EQ("1,2", Run(context,
+                       "[...'FOO1 bar foo2'.matchAll(pat)].map(match => "
+                       "match[1]).join(',')"));
+  EXPECT_EQ("X bar X", Run(context, "'FOO1 bar foo2'.replace(pat, 'X')"));
+  EXPECT_EQ("4", Run(context, "String('bar FOO9'.search(pat))"));
+  EXPECT_EQ("a,1,b,2,c", Run(context, "'aFOO1bfoo2c'.split(pat).join(',')"));
+
+  // Error: standard name/message/code/toString, stack frames formatted without
+  // running Error.prepareStackTrace, and Error subclass defaults to "Error".
+  EXPECT_EQ("true", Run(context, "String(boom instanceof Error)"));
+  EXPECT_EQ("TypeError", Run(context, "boom.name"));
+  EXPECT_EQ("bad input", Run(context, "boom.message"));
+  EXPECT_EQ("E_BAD", Run(context, "boom.code"));
+  EXPECT_EQ("TypeError: bad input", Run(context, "boom.toString()"));
+  EXPECT_EQ("true", Run(context, R"JS(
+    String(
+      typeof boom.stack === 'string' &&
+      boom.stack.includes('TypeError: bad input') &&
+      boom.stack.includes('createBoom') &&
+      !boom.stack.includes('HIJACKED')
+    )
+  )JS"));
+  EXPECT_EQ("Error", Run(context, "subErr.name"));
+
+  // URL: all components including username/password/searchParams, own expandos
+  // in ownKeys, and frozen read-only searchParams.
+  EXPECT_EQ("https://alice:secret@example.com:8443/shop/cart?a=1&a=2&b=3#top",
+            Run(context, "link.href"));
+  EXPECT_EQ("https://example.com:8443", Run(context, "link.origin"));
+  EXPECT_EQ("https:", Run(context, "link.protocol"));
+  EXPECT_EQ("alice", Run(context, "link.username"));
+  EXPECT_EQ("secret", Run(context, "link.password"));
+  EXPECT_EQ("example.com", Run(context, "link.hostname"));
+  EXPECT_EQ("8443", Run(context, "link.port"));
+  EXPECT_EQ("/shop/cart", Run(context, "link.pathname"));
+  EXPECT_EQ("?a=1&a=2&b=3", Run(context, "link.search"));
+  EXPECT_EQ("#top", Run(context, "link.hash"));
+  EXPECT_EQ("true", Run(context, "String(link.toString() === link.href)"));
+  EXPECT_EQ("true",
+            Run(context,
+                "String(JSON.stringify(link) === JSON.stringify(link.href))"));
+  EXPECT_EQ("1:1,2:true:false:3:a=1&a=2&b=3", Run(context, R"JS(
+    [
+      link.searchParams.get('a'),
+      link.searchParams.getAll('a').join(','),
+      link.searchParams.has('b', '3'),
+      link.searchParams.has('missing'),
+      link.searchParams.size,
+      link.searchParams.toString(),
+    ].join(':')
+  )JS"));
+  EXPECT_EQ("true", Run(context, R"JS(
+    String(
+      Object.keys(link).includes('pathname') &&
+      Object.keys(link).includes('username') &&
+      Object.keys(link).includes('searchParams') &&
+      Object.keys(link).includes('customTag') &&
+      link.customTag === 'nav' &&
+      ('href' in link)
+    )
+  )JS"));
+
+  // Main-world RegExp lastIndex, Date, and traps are untouched.
+  EXPECT_EQ("0:2026:0", Run(main_context,
+                            "window.pat.lastIndex + ':' +"
+                            "    window.when.getUTCFullYear() + ':' +"
+                            "    window.traps.length"));
+}
+
 }  // namespace blink

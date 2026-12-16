@@ -13,12 +13,15 @@
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror_util.h"
+// Required for V8URL::ToWrappable() to see URL inheriting from ScriptWrappable.
+#include "third_party/blink/renderer/core/url/url.h"
 #include "third_party/blink/renderer/platform/bindings/dom_data_store.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -31,6 +34,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-container.h"
+#include "v8/include/v8-date.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-message.h"
@@ -38,11 +42,15 @@
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 #include "v8/include/v8-proxy.h"
+#include "v8/include/v8-regexp.h"
 #include "v8/include/v8-template.h"
 
 namespace blink {
 
+using blink::sandbox_world_object_mirror_internal::
+    HandleBuiltinGetOwnPropertyDescriptorTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinHasTrap;
+using blink::sandbox_world_object_mirror_internal::HandleBuiltinOwnKeysTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinStringGetTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinSymbolGetTrap;
 using blink::sandbox_world_object_mirror_internal::IsDestroyedOrMissingMirror;
@@ -50,6 +58,7 @@ using blink::sandbox_world_object_mirror_internal::kCellInternalFieldCount;
 using blink::sandbox_world_object_mirror_internal::kCellKindIndex;
 using blink::sandbox_world_object_mirror_internal::kCellMethodsIndex;
 using blink::sandbox_world_object_mirror_internal::kCellTargetIndex;
+using blink::sandbox_world_object_mirror_internal::SetDescriptor;
 using blink::sandbox_world_object_mirror_internal::TargetKind;
 using blink::sandbox_world_object_mirror_internal::UnpackCell;
 
@@ -266,15 +275,18 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
   if (Node* node = V8Node::ToWrappable(isolate, obj)) {
     return owning_window && node->GetDocument().domWindow() == owning_window;
   }
+  v8::Local<v8::Context> creation_context;
+  if (!obj->GetCreationContext(isolate).ToLocal(&creation_context) ||
+      creation_context != main_context) {
+    return false;
+  }
+  if (V8URL::ToWrappable(isolate, obj)) {
+    return true;
+  }
   // Reject Blink ScriptWrappable, gin::Wrappable (CppHeap), module namespace
   // objects, and any other V8 API wrapper objects.
   if (V8DOMWrapper::IsWrapper(isolate, obj) || obj->IsApiWrapper() ||
       obj->InternalFieldCount() > 0 || obj->IsModuleNamespaceObject()) {
-    return false;
-  }
-  v8::Local<v8::Context> creation_context;
-  if (!obj->GetCreationContext(isolate).ToLocal(&creation_context) ||
-      creation_context != main_context) {
     return false;
   }
   // Reject WebIDL namespace objects (such as CSS, WebAssembly, GPU* constants),
@@ -315,12 +327,14 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
 
 // Returns the sandbox prototype object to fall back to for property lookups
 // (`get` and `has`) that miss own data properties. For allow-listed built-in
-// kinds (Map, Set), skip the built-in prototype and fall back only to
-// Object.prototype so unsupported or mutator prototype methods stay hidden.
+// kinds (Map, Set, Date, RegExp), skip the built-in prototype and fall back
+// only to Object.prototype so unsupported or mutator prototype methods stay
+// hidden.
 v8::Local<v8::Object> GetFallbackPrototypeObject(
     v8::Local<v8::Object> proxy_target,
     TargetKind kind) {
-  if (kind != TargetKind::kMap && kind != TargetKind::kSet) {
+  if (kind != TargetKind::kMap && kind != TargetKind::kSet &&
+      kind != TargetKind::kDate && kind != TargetKind::kRegExp) {
     return proxy_target;
   }
   v8::Local<v8::Value> builtin_proto = proxy_target->GetPrototype();
@@ -387,8 +401,9 @@ void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
             : V8AtomicString(trap.isolate, "").As<v8::Value>());
     return;
   }
-  if (HandleBuiltinStringGetTrap(trap.state, trap.cell_val, trap.main_target,
-                                 trap.kind, prop_name, info)) {
+  if (HandleBuiltinStringGetTrap(trap.state, trap.mirror, trap.main_context,
+                                 trap.cell_val, trap.main_target, trap.kind,
+                                 prop_name, info)) {
     return;
   }
 
@@ -483,6 +498,11 @@ void ProxyOwnKeysTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     return;
   }
   v8::Local<v8::Array> result = v8::Array::New(trap.isolate, 0);
+  if (HandleBuiltinOwnKeysTrap(trap.isolate, trap.ctx, trap.main_context,
+                               trap.mirror, trap.main_target, trap.kind, result,
+                               info)) {
+    return;
+  }
   Vector<String> names;
   if (!SandboxWorldObjectMirror::EnumerateOwnDataPropertyNames(
           trap.isolate, trap.main_context, trap.main_target, names)) {
@@ -490,9 +510,12 @@ void ProxyOwnKeysTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
   }
   uint32_t idx = 0;
   bool has_length = false;
+  bool has_last_index = false;
   for (const String& name : names) {
     if (name == "length") {
       has_length = true;
+    } else if (name == "lastIndex") {
+      has_last_index = true;
     }
     if (!result
              ->CreateDataProperty(trap.ctx, idx++, V8String(trap.isolate, name))
@@ -506,6 +529,14 @@ void ProxyOwnKeysTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (!result
              ->CreateDataProperty(trap.ctx, idx++,
                                   V8AtomicString(trap.isolate, "length"))
+             .FromMaybe(false)) {
+      return;
+    }
+  }
+  if (trap.kind == TargetKind::kRegExp && !has_last_index) {
+    if (!result
+             ->CreateDataProperty(trap.ctx, idx++,
+                                  V8AtomicString(trap.isolate, "lastIndex"))
              .FromMaybe(false)) {
       return;
     }
@@ -531,44 +562,34 @@ void ProxyGetOwnPropertyDescriptorTrap(
   v8::Local<v8::String> prop_str = prop.As<v8::String>();
   String prop_name = ToCoreString(trap.isolate, prop_str);
 
-  auto set_desc = [&](v8::Local<v8::Value> value, bool writable,
-                      bool enumerable, bool configurable) {
-    v8::Local<v8::Object> desc = v8::Object::New(trap.isolate);
-    if (!desc->CreateDataProperty(trap.ctx,
-                                  V8AtomicString(trap.isolate, "value"), value)
-             .FromMaybe(false) ||
-        !desc->CreateDataProperty(trap.ctx,
-                                  V8AtomicString(trap.isolate, "writable"),
-                                  v8::Boolean::New(trap.isolate, writable))
-             .FromMaybe(false) ||
-        !desc->CreateDataProperty(trap.ctx,
-                                  V8AtomicString(trap.isolate, "enumerable"),
-                                  v8::Boolean::New(trap.isolate, enumerable))
-             .FromMaybe(false) ||
-        !desc->CreateDataProperty(trap.ctx,
-                                  V8AtomicString(trap.isolate, "configurable"),
-                                  v8::Boolean::New(trap.isolate, configurable))
-             .FromMaybe(false)) {
-      return;
-    }
-    info.GetReturnValue().Set(desc);
-  };
+  using blink::sandbox_world_object_mirror_internal::PropertyDescriptorFlags;
 
   if (trap.kind == TargetKind::kArray && prop_name == "length" &&
       trap.main_target->IsArray()) {
-    set_desc(v8::Integer::NewFromUnsigned(
-                 trap.isolate, trap.main_target.As<v8::Array>()->Length()),
-             /*writable=*/true, /*enumerable=*/false, /*configurable=*/false);
+    SetDescriptor(
+        trap.isolate, trap.ctx, info,
+        v8::Integer::NewFromUnsigned(
+            trap.isolate, trap.main_target.As<v8::Array>()->Length()),
+        PropertyDescriptorFlags{
+            .writable = true, .enumerable = false, .configurable = false});
     return;
   }
   if (trap.kind == TargetKind::kFunction && prop_name == "name" &&
       trap.main_target->IsFunction()) {
     v8::Local<v8::Value> debug_name =
         trap.main_target.As<v8::Function>()->GetDebugName();
-    set_desc(debug_name->IsString()
-                 ? debug_name
-                 : V8AtomicString(trap.isolate, "").As<v8::Value>(),
-             /*writable=*/false, /*enumerable=*/false, /*configurable=*/true);
+    SetDescriptor(
+        trap.isolate, trap.ctx, info,
+        debug_name->IsString()
+            ? debug_name
+            : V8AtomicString(trap.isolate, "").As<v8::Value>(),
+        PropertyDescriptorFlags{
+            .writable = false, .enumerable = false, .configurable = true});
+    return;
+  }
+  if (HandleBuiltinGetOwnPropertyDescriptorTrap(
+          trap.isolate, trap.ctx, trap.main_context, trap.mirror, trap.cell_val,
+          trap.main_target, trap.kind, prop_name, info)) {
     return;
   }
   v8::Local<v8::Value> raw_value;
@@ -586,14 +607,14 @@ void ProxyGetOwnPropertyDescriptorTrap(
            .ToLocal(&mirrored)) {
     return;
   }
-  bool enumerable = true;
+  bool is_enumerable = true;
   {
     v8::TryCatch try_catch(trap.isolate);
     v8::PropertyAttribute attrs = v8::None;
     if (trap.main_target
             ->GetRealNamedPropertyAttributes(trap.main_context, prop_str)
             .To(&attrs)) {
-      enumerable = (attrs & v8::DontEnum) == 0;
+      is_enumerable = (attrs & v8::DontEnum) == 0;
     } else if (RethrowIfFatalOrStackOverflow(trap.isolate, try_catch)) {
       return;
     }
@@ -601,8 +622,10 @@ void ProxyGetOwnPropertyDescriptorTrap(
   // Report configurable: true to satisfy ES Proxy invariants against the
   // extensible target; defineProperty/set/deleteProperty traps still reject
   // all mutations.
-  set_desc(mirrored, /*writable=*/false, enumerable,
-           /*configurable=*/true);
+  SetDescriptor(trap.isolate, trap.ctx, info, mirrored,
+                PropertyDescriptorFlags{.writable = false,
+                                        .enumerable = is_enumerable,
+                                        .configurable = true});
 }
 
 void ProxyRejectMutationTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
@@ -1329,6 +1352,37 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateProxyForTarget(
     case TargetKind::kSet:
       proxy_target = v8::Set::New(isolate);
       break;
+    case TargetKind::kDate: {
+      double ms = target->IsDate() ? target.As<v8::Date>()->ValueOf()
+                                   : std::numeric_limits<double>::quiet_NaN();
+      v8::Local<v8::Value> date_val;
+      if (v8::Date::New(ctx, ms).ToLocal(&date_val) && date_val->IsObject()) {
+        proxy_target = date_val.As<v8::Object>();
+      } else {
+        proxy_target = v8::Object::New(isolate);
+      }
+      break;
+    }
+    case TargetKind::kRegExp: {
+      v8::Local<v8::RegExp> empty_re;
+      if (v8::RegExp::New(ctx, V8AtomicString(isolate, ""), v8::RegExp::kNone)
+              .ToLocal(&empty_re)) {
+        proxy_target = empty_re;
+      } else {
+        proxy_target = v8::Object::New(isolate);
+      }
+      break;
+    }
+    case TargetKind::kError: {
+      // Enter `ctx` so v8::Exception::Error uses the sandbox Error.prototype.
+      v8::Context::Scope ctx_scope(ctx);
+      v8::Local<v8::Value> err_val =
+          v8::Exception::Error(V8AtomicString(isolate, ""));
+      proxy_target = err_val->IsObject() ? err_val.As<v8::Object>()
+                                         : v8::Object::New(isolate);
+      break;
+    }
+    case TargetKind::kUrl:
     case TargetKind::kObject:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
@@ -1373,20 +1427,29 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::WrapObjectAsProxy(
       creation_context != main_context) {
     return CreateOpaqueProxy();
   }
-  if (V8DOMWrapper::IsWrapper(isolate, target) || target->IsApiWrapper() ||
-      target->InternalFieldCount() > 0) {
-    return CreateOpaqueProxy();
-  }
-
   TargetKind kind = TargetKind::kObject;
-  if (target->IsArray()) {
-    kind = TargetKind::kArray;
-  } else if (target->IsMap()) {
-    kind = TargetKind::kMap;
-  } else if (target->IsSet()) {
-    kind = TargetKind::kSet;
-  } else if (target->IsFunction()) {
-    kind = TargetKind::kFunction;
+  if (V8URL::ToWrappable(isolate, target)) {
+    kind = TargetKind::kUrl;
+  } else {
+    if (V8DOMWrapper::IsWrapper(isolate, target) || target->IsApiWrapper() ||
+        target->InternalFieldCount() > 0) {
+      return CreateOpaqueProxy();
+    }
+    if (target->IsArray()) {
+      kind = TargetKind::kArray;
+    } else if (target->IsMap()) {
+      kind = TargetKind::kMap;
+    } else if (target->IsSet()) {
+      kind = TargetKind::kSet;
+    } else if (target->IsFunction()) {
+      kind = TargetKind::kFunction;
+    } else if (target->IsDate()) {
+      kind = TargetKind::kDate;
+    } else if (target->IsRegExp()) {
+      kind = TargetKind::kRegExp;
+    } else if (target->IsNativeError()) {
+      kind = TargetKind::kError;
+    }
   }
 
   uint32_t bucket_key = NormalizeBucketKey(target->GetIdentityHash());

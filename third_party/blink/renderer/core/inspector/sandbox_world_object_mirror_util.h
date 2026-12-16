@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-object.h"
@@ -15,7 +16,6 @@ namespace blink {
 
 class SandboxWorldObjectMirror;
 class ScriptState;
-class StringView;
 
 namespace sandbox_world_object_mirror_internal {
 
@@ -40,6 +40,20 @@ enum class TargetKind : int32_t {
   kMap = 4,
   // Main-world Set backed by read-only allow-listed Set methods and iterators.
   kSet = 5,
+  // Read-only JS Date instance (forwards non-mutating reads via a fresh copy).
+  kDate = 6,
+  // Read-only JS RegExp instance with sandbox-local lastIndex tracking.
+  kRegExp = 7,
+  // Read-only native JS Error instance (formats stack without JS callbacks).
+  kError = 8,
+  // Read-only Blink URL wrapper exempted from the default opaque-wrapper rule.
+  kUrl = 9,
+};
+
+struct PropertyDescriptorFlags {
+  bool writable = false;
+  bool enumerable = false;
+  bool configurable = false;
 };
 
 bool IsDestroyedOrMissingMirror(const v8::FunctionCallbackInfo<v8::Value>& info,
@@ -67,6 +81,8 @@ bool HandleBuiltinSymbolGetTrap(
 
 bool HandleBuiltinStringGetTrap(
     ScriptState* state,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Context> main_context,
     v8::Local<v8::Value> cell_val,
     v8::Local<v8::Object> main_target,
     TargetKind kind,
@@ -76,6 +92,32 @@ bool HandleBuiltinStringGetTrap(
 bool HandleBuiltinHasTrap(TargetKind kind,
                           const StringView& prop_name,
                           const v8::FunctionCallbackInfo<v8::Value>& info);
+
+void SetDescriptor(v8::Isolate* isolate,
+                   v8::Local<v8::Context> ctx,
+                   const v8::FunctionCallbackInfo<v8::Value>& info,
+                   v8::Local<v8::Value> value,
+                   PropertyDescriptorFlags flags);
+
+bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
+                              v8::Local<v8::Context> ctx,
+                              v8::Local<v8::Context> main_context,
+                              SandboxWorldObjectMirror* mirror,
+                              v8::Local<v8::Object> main_target,
+                              TargetKind kind,
+                              v8::Local<v8::Array> result,
+                              const v8::FunctionCallbackInfo<v8::Value>& info);
+
+bool HandleBuiltinGetOwnPropertyDescriptorTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    v8::Local<v8::Context> main_context,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::Object> main_target,
+    TargetKind kind,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
 
 }  // namespace sandbox_world_object_mirror_internal
 }  // namespace blink
