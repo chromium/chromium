@@ -7734,6 +7734,22 @@
             ]
         }
     ],
+    "DeviceBoundSessionsDsePrewarmerSticky": [
+        {
+            "platforms": [
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DeviceBoundSessionsDsePrewarmerSticky"
+                    ]
+                }
+            ]
+        }
+    ],
     "DeviceBoundSessionsMtlsDogfood": [
         {
             "platforms": [
