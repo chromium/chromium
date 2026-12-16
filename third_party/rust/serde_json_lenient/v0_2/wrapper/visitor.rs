@@ -2,7 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
 use crate::{ffi, Dict, List};
+use safe_conversions::FloatCast;
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use std::borrow::Cow;
 use std::convert::TryFrom;
@@ -87,16 +92,17 @@ impl<'c, 'k> ValueVisitor<'c, 'k> {
         assert!(max_depth <= MAX_DEPTH);
         Self {
             aggregate: target,
-            // The `max_depth` includes the top level of the JSON input, which is where parsing
-            // starts. We subtract 1 to count the top level now.
+            // The `max_depth` includes the top level of the JSON input, which
+            // is where parsing starts. We subtract 1 to count the top level
+            // now.
             recursion_depth_check: RecursionDepthCheck(max_depth - 1),
         }
     }
 }
 
 impl<'de> Visitor<'de> for ValueVisitor<'_, '_> {
-    // We call out to C++ to construct the deserialized type, so no output from the
-    // visitor.
+    // We call out to C++ to construct the deserialized type, so no output from
+    // the visitor.
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -124,11 +130,12 @@ impl<'de> Visitor<'de> for ValueVisitor<'_, '_> {
     }
 
     fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
-        // Integer values that are > 32 bits large are returned as doubles instead. See
+        // Integer values that are > 32 bits large are returned as doubles
+        // instead, rounding to the nearest representable value. See
         // JSONReaderTest.LargerIntIsLossy for a related test.
         match i32::try_from(value) {
             Ok(value) => self.visit_i32(value),
-            Err(_) => self.visit_f64(value as f64),
+            Err(_) => self.visit_f64(value.lossy_as::<f64>()),
         }
     }
 
@@ -136,7 +143,7 @@ impl<'de> Visitor<'de> for ValueVisitor<'_, '_> {
         // See visit_i64 comment.
         match i32::try_from(value) {
             Ok(value) => self.visit_i32(value),
-            Err(_) => self.visit_f64(value as f64),
+            Err(_) => self.visit_f64(value.lossy_as::<f64>()),
         }
     }
 
