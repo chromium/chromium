@@ -103,16 +103,19 @@ PasteContentAnalysisController::PasteContentAnalysisController(
 }
 
 PasteContentAnalysisController::~PasteContentAnalysisController() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DismissPasteSpinnerIfPresented();
 }
 
 void PasteContentAnalysisController::SetEnterpriseDialogHandler(
     id<EnterpriseCommands> handler) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   enterprise_dialog_handler_ = handler;
 }
 
 void PasteContentAnalysisController::SetSnackbarHandler(
     id<SnackbarCommands> snackbar_handler) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   snackbar_handler_ = snackbar_handler;
 }
 
@@ -130,6 +133,7 @@ void PasteContentAnalysisController::PasteIfAllowedByContentAnalysis(
     ProfileIOS* destination_profile,
     ContentMetaData::CopiedTextSource copied_source,
     base::OnceCallback<void(bool)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // This should not be called when there is an active blocking scan.
   CHECK(state_ == PasteAnalysisState::kIdle, base::NotFatalUntil::M164);
   if (state_ != PasteAnalysisState::kIdle) {
@@ -159,11 +163,13 @@ void PasteContentAnalysisController::PasteIfAllowedByContentAnalysis(
 }
 
 bool PasteContentAnalysisController::HasActiveBlockingPaste() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return state_ != PasteAnalysisState::kIdle;
 }
 
 void PasteContentAnalysisController::InvalidateCurrentPaste(
     EnterprisePasteProtectionInvalidatedType reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   switch (state_) {
     case PasteAnalysisState::kIdle:
     case PasteAnalysisState::kPasteEventStale:
@@ -183,6 +189,7 @@ void PasteContentAnalysisController::InvalidateCurrentPaste(
 }
 
 void PasteContentAnalysisController::OnWebStateDestroyed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   InvalidateCurrentPaste(
       EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
   paste_spinner_timer_.Stop();
@@ -195,6 +202,7 @@ void PasteContentAnalysisController::StartAnalysis(
     ProfileIOS* profile,
     ContentMetaData::CopiedTextSource copied_source,
     base::OnceCallback<void(bool)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ConnectorsService* connectors_service =
       ConnectorsServiceFactory::GetForProfile(profile);
   CHECK(connectors_service);
@@ -242,6 +250,7 @@ PasteContentAnalysisController::CreateContentHandler(
     ContentMetaData::CopiedTextSource copied_source,
     PasteboardInfo pasteboard_info,
     base::OnceCallback<void(RequestHandlerResult)> result_callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto content_analysis_info = std::make_unique<ContentAnalysisInfo>(
       destination_url, std::move(settings).value_or(AnalysisSettings()),
       ContentAnalysisRequest::CLIPBOARD_PASTE, *web_state_);
@@ -264,6 +273,7 @@ void PasteContentAnalysisController::RunBlockingPastedContentAnalysis(
     ContentMetaData::CopiedTextSource copied_source,
     base::OnceCallback<void(bool)> callback,
     std::optional<PasteboardInfo> pasteboard_info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // This method should be guarded by `IsBulkDataEntryConnectorEnabled()` check
   // in `PasteIfAllowedByContentAnalysis()`.
   CHECK(base::FeatureList::IsEnabled(kEnableBulkDataEntryConnectorIOS));
@@ -307,6 +317,7 @@ void PasteContentAnalysisController::RunNonBlockingPastedContentAnalysis(
     std::optional<AnalysisSettings> settings,
     ContentMetaData::CopiedTextSource copied_source,
     std::optional<PasteboardInfo> pasteboard_info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // This method should be guarded by `IsBulkDataEntryConnectorEnabled` check in
   // `PasteIfAllowedByContentAnalysis`.
   CHECK(base::FeatureList::IsEnabled(kEnableBulkDataEntryConnectorIOS));
@@ -333,6 +344,7 @@ void PasteContentAnalysisController::RunNonBlockingPastedContentAnalysis(
 void PasteContentAnalysisController::OnBlockingAnalysisResult(
     base::OnceCallback<void(bool)> callback,
     RequestHandlerResult result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Discard the stale paste event if the paste was invalidated before content
   // analysis completed.
   if (state_ == PasteAnalysisState::kPasteEventStale) {
@@ -382,6 +394,7 @@ void PasteContentAnalysisController::OnBlockingAnalysisResult(
 void PasteContentAnalysisController::OnWarningDialogDecision(
     base::OnceCallback<void(bool)> callback,
     bool bypassed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (bypassed) {
     CHECK(pasteboard_content_handler_);
     pasteboard_content_handler_->ReportWarningBypass();
@@ -392,6 +405,7 @@ void PasteContentAnalysisController::OnWarningDialogDecision(
 void PasteContentAnalysisController::FinishAnalysis(
     base::OnceCallback<void(bool)> callback,
     bool allowed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Try to dismiss the spinner again in case the paste event did not go through
   // `OnBlockingAnalysisResult` and has a spinner showing.
   DismissPasteSpinnerIfPresented();
@@ -403,6 +417,7 @@ void PasteContentAnalysisController::FinishAnalysis(
 void PasteContentAnalysisController::OnReceiveAuditOnlyPasteResult(
     size_t index,
     RequestHandlerResult /*result*/) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Using `PostTask` to avoid deleting the handler while getting the result
   // synchronously in `StartContentAnalysisRequest`.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -419,6 +434,7 @@ void PasteContentAnalysisController::OnReceiveAuditOnlyPasteResult(
 
 void PasteContentAnalysisController::ShowPasteSpinner(
     const GURL& destination_url) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // If the `WebState` was destroyed, hidden, or navigated away before the
   // spinner timer fired, mark the paste as stale and do not show the spinner
   // overlay.
@@ -448,6 +464,7 @@ void PasteContentAnalysisController::ShowPasteSpinner(
 }
 
 void PasteContentAnalysisController::DismissPasteSpinnerIfPresented() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   paste_spinner_timer_.Stop();
   if (web_state_ && state_ == PasteAnalysisState::kDisplayingSpinner) {
     // This can either come from `OnBlockingAnalysisResult` because the scan
@@ -463,6 +480,7 @@ void PasteContentAnalysisController::DismissPasteSpinnerIfPresented() {
 }
 
 void PasteContentAnalysisController::OnPasteSpinnerRemoved() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   cancel_spinner_callback_.Reset();
 
   // If the spinner is not showing, it was dismissed by ourselves and we do not

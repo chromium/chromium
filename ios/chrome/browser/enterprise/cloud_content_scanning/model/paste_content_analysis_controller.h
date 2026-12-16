@@ -14,6 +14,7 @@
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/sequence_checker.h"
 #import "base/time/time.h"
 #import "base/timer/timer.h"
 #import "components/enterprise/common/proto/connectors.pb.h"
@@ -35,9 +36,6 @@ class PasteboardContentHandlerIOS;
 struct PasteboardInfo;
 struct RequestHandlerResult;
 
-// TODO(crbug.com/564445791): Add sequence checker to ensure state is only
-// updated in main thread.
-//
 // Orchestrates Bulk Data Entry cloud content analysis for paste actions on a
 // single `WebState`. Manages blocking and audit-only pasteboard scans, the
 // delayed spinning overlay, warning dialogs, and invalidation when the tab or
@@ -218,6 +216,8 @@ class PasteContentAnalysisController {
       audit_paste_events_;
 
   PasteAnalysisState state_ = PasteAnalysisState::kIdle;
+
+  SEQUENCE_CHECKER(sequence_checker_);
 
   base::WeakPtrFactory<PasteContentAnalysisController> weak_factory_{this};
 };
