@@ -7447,11 +7447,6 @@ inline constexpr char kAutoFramingOverrideDescription[] =
     "Overrides the default to forcibly enable or disable the auto-framing "
     "feature";
 
-inline constexpr char kAutocorrectParamsTuningName[] =
-    "CrOS autocorrect params tuning";
-inline constexpr char kAutocorrectParamsTuningDescription[] =
-    "Enables params tuning experiment for autocorrect on ChromeOS.";
-
 inline constexpr char kBluetoothAudioLEAudioOnlyName[] =
     "Bluetooth Audio LE Audio Only";
 inline constexpr char kBluetoothAudioLEAudioOnlyDescription[] =

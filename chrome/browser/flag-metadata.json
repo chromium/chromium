@@ -3846,11 +3846,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "enable-cros-autocorrect-params-tuning",
-    "owners": [ "tranbaoduy@chromium.org", "essential-inputs-team@google.com" ],
-    "expiry_milestone": 116
-  },
-  {
     "name": "enable-cros-cached-location-provider",
     "owners": [ "zauri@google.com", "cros-privacy-features-dev@google.com" ],
     "expiry_milestone": 153
