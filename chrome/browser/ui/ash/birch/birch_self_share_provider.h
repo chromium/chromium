@@ -9,11 +9,12 @@
 #include "ash/birch/birch_data_provider.h"
 #include "ash/birch/birch_item.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 
-class Profile;
+class PrefService;
 
 namespace ash {
 
@@ -21,9 +22,10 @@ namespace ash {
 // Fetched tabs are sent to 'BirchModel' to be stored.
 class ASH_EXPORT BirchSelfShareProvider : public BirchDataProvider {
  public:
-  // `sync_service` must be non-null and must outlive `this`.
+  // `prefs` and `sync_service` belong to the same user. Both must be
+  // non-null and must outlive `this`.
   BirchSelfShareProvider(
-      Profile* profile,
+      PrefService* prefs,
       send_tab_to_self::SendTabToSelfSyncService* sync_service);
   BirchSelfShareProvider(const BirchSelfShareProvider&) = delete;
   BirchSelfShareProvider& operator=(const BirchSelfShareProvider&) = delete;
@@ -39,7 +41,8 @@ class ASH_EXPORT BirchSelfShareProvider : public BirchDataProvider {
  private:
   friend class BirchKeyedServiceTest;
 
-  const raw_ptr<Profile> profile_;
+  // The prefs of the user whose shared tabs this provider fetches.
+  const raw_ref<PrefService> prefs_;
 
   const raw_ptr<send_tab_to_self::SendTabToSelfSyncService> sync_service_;
 

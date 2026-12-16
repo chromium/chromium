@@ -21,7 +21,7 @@
 namespace ash {
 
 BirchReleaseNotesProvider::BirchReleaseNotesProvider(Profile* profile)
-    : profile_(profile), release_notes_storage_(profile) {}
+    : release_notes_storage_(profile) {}
 
 BirchReleaseNotesProvider::~BirchReleaseNotesProvider() = default;
 

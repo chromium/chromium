@@ -21,8 +21,6 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
 
-class Profile;
-
 namespace ash {
 
 class VideoConferenceTrayController;
@@ -36,7 +34,7 @@ class ASH_EXPORT BirchLostMediaProvider
     : public BirchDataProvider,
       public media_session::mojom::MediaControllerObserver {
  public:
-  explicit BirchLostMediaProvider(Profile* profile);
+  BirchLostMediaProvider();
   BirchLostMediaProvider(const BirchLostMediaProvider&) = delete;
   BirchLostMediaProvider& operator=(const BirchLostMediaProvider&) = delete;
   ~BirchLostMediaProvider() override;
@@ -112,7 +110,6 @@ class ASH_EXPORT BirchLostMediaProvider
   // Used for loading favicons.
   base::CancelableTaskTracker cancelable_task_tracker_;
 
-  const raw_ptr<Profile> profile_;
 
   base::WeakPtrFactory<BirchLostMediaProvider> weak_factory_{this};
 };

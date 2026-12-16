@@ -44,8 +44,7 @@ bool IsFocusModePlayingMedia() {
 
 }  // namespace
 
-BirchLostMediaProvider::BirchLostMediaProvider(Profile* profile)
-    : profile_(profile) {
+BirchLostMediaProvider::BirchLostMediaProvider() {
   if (!media_controller_remote_.is_bound()) {
     media_session::MediaSessionService* service =
         Shell::Get()->shell_delegate()->GetMediaSessionService();

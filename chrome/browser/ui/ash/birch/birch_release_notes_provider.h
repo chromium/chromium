@@ -12,7 +12,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/release_notes/release_notes_storage.h"
-#include "chrome/browser/profiles/profile.h"
+
+class Profile;
 
 namespace ash {
 
@@ -30,7 +31,6 @@ class ASH_EXPORT BirchReleaseNotesProvider : public BirchDataProvider {
  private:
   bool IsTimeframeToShowBirchEnded();
 
-  const raw_ptr<Profile> profile_;
   ash::ReleaseNotesStorage release_notes_storage_;
   std::optional<base::Time> first_seen_time_;
   base::WeakPtrFactory<BirchReleaseNotesProvider> weak_ptr_factory_{this};

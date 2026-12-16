@@ -12,7 +12,6 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/profiles/profile.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -45,10 +44,10 @@ BirchTabItem::DeviceFormFactor GetTabItemFormFactor(
 }  // namespace
 
 BirchRecentTabsProvider::BirchRecentTabsProvider(
-    Profile* profile,
+    PrefService* prefs,
     syncer::SyncService* sync_service,
     sync_sessions::SessionSyncService* session_sync_service)
-    : profile_(profile),
+    : prefs_(CHECK_DEREF(prefs)),
       sync_service_(sync_service),
       session_sync_service_(CHECK_DEREF(session_sync_service)) {}
 
@@ -67,9 +66,7 @@ void BirchRecentTabsProvider::RequestBirchDataFetch() {
     return;
   }
 
-  const auto* const pref_service = profile_->GetPrefs();
-  if (!pref_service ||
-      !pref_service->GetList(prefs::kContextualGoogleIntegrationsConfiguration)
+  if (!prefs_->GetList(prefs::kContextualGoogleIntegrationsConfiguration)
            .contains(prefs::kChromeSyncIntegrationName)) {
     // ChromeSync integration is disabled by policy.
     Shell::Get()->birch_model()->SetRecentTabItems({});

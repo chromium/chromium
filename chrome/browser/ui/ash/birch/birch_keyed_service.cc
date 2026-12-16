@@ -85,7 +85,7 @@ BirchKeyedService::BirchKeyedService(
       file_suggest_provider_(
           std::make_unique<BirchFileSuggestProvider>(profile)),
       recent_tabs_provider_(
-          std::make_unique<BirchRecentTabsProvider>(profile,
+          std::make_unique<BirchRecentTabsProvider>(profile->GetPrefs(),
                                                     sync_service,
                                                     session_sync_service)),
       last_active_provider_(
@@ -95,9 +95,9 @@ BirchKeyedService::BirchKeyedService(
       release_notes_provider_(
           std::make_unique<BirchReleaseNotesProvider>(profile)),
       self_share_provider_(std::make_unique<BirchSelfShareProvider>(
-          profile,
+          profile->GetPrefs(),
           send_tab_to_self_sync_service)),
-      lost_media_provider_(std::make_unique<BirchLostMediaProvider>(profile)),
+      lost_media_provider_(std::make_unique<BirchLostMediaProvider>()),
       refresh_token_waiter_(
           std::make_unique<RefreshTokenWaiter>(identity_manager)) {
   // BirchKeyedServiceFactory is built for a subset of the profiles
