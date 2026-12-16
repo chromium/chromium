@@ -754,7 +754,7 @@ public class AccountMenuMediator
                                     avatar,
                                     v -> {
                                         mDismissCallback.run();
-                                        openProfileInNewWindow(summary.getProfileToken());
+                                        switchToProfile(summary.getProfileToken());
                                     },
                                     /* isSectionTop= */ profileRows.isEmpty(),
                                     /* isSectionBottom= */ false)));
@@ -777,13 +777,34 @@ public class AccountMenuMediator
                 new ListItem(ItemType.SECTION_HEADER, SectionHeaderProperties.createModel(header)));
     }
 
-    /** Loads the profile identified by {@code profileToken} and opens it in a new window. */
-    private void openProfileInNewWindow(String profileToken) {
+    /**
+     * Loads the profile identified by {@code profileToken} and focuses an existing window for it,
+     * or opens a new window if none is open.
+     */
+    private void switchToProfile(String profileToken) {
         if (mCallbackController == null) {
             return;
         }
         ProfileTokenUtils.resolveProfileToken(
-                profileToken, mCallbackController.makeCancelable(this::openWindowForProfile));
+                profileToken,
+                mCallbackController.makeCancelable(this::switchOrCreateProfileWindow));
+    }
+
+    /**
+     * Focuses an existing window for {@code profile} or opens a new one if {@code profile} and the
+     * host activity are available.
+     */
+    private void switchOrCreateProfileWindow(@Nullable Profile profile) {
+        if (profile == null || profile.shutdownStarted()) {
+            return;
+        }
+        Activity activity = mWindowAndroid.getActivity().get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        MultiInstanceOrchestratorFactory.getInstance()
+                .focusExistingWindowOrCreateNewForProfile(
+                        activity, profile, NewWindowAppSource.ACCOUNT_MENU);
     }
 
     /** Opens {@code profile} in a new window if it and the host activity are available. */

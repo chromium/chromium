@@ -18,6 +18,7 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -27,11 +28,13 @@ import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.MoveToWindowResult;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -39,6 +42,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
 import org.chromium.chrome.browser.tabmodel.HeadlessTabModelSelectorImpl;
+import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -173,6 +177,88 @@ import java.util.function.Supplier;
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    @Override
+    public boolean focusExistingWindowOrCreateNewForProfile(
+            Activity sourceActivity, Profile profile, @NewWindowAppSource int source) {
+        ThreadUtils.assertOnUiThread();
+        assert !profile.isOffTheRecord() : "profile must be a regular profile.";
+
+        boolean targetIncognitoWindow =
+                IncognitoUtils.shouldOpenIncognitoAsWindow()
+                        && IncognitoUtils.isIncognitoModeForced(profile);
+
+        if (MultiWindowUtils.isMultiInstanceApi31Enabled()
+                && ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            ChromeTabbedActivity existingWindow =
+                    findMostRecentlyAccessedWindowForProfile(profile, targetIncognitoWindow);
+            if (existingWindow != null) {
+                int targetTaskId = existingWindow.getTaskId();
+                if (existingWindow != sourceActivity
+                        && targetTaskId != sourceActivity.getTaskId()) {
+                    ApiCompatibilityUtils.moveTaskToFront(sourceActivity, targetTaskId, 0);
+                }
+                return true;
+            }
+        }
+
+        Profile targetProfile =
+                targetIncognitoWindow ? profile.getOrCreatePrimaryOtrProfile() : profile;
+        return createNewWindow(
+                sourceActivity,
+                targetProfile,
+                /* additionalIntentExtras= */ null,
+                /* startActivityOptions= */ null,
+                source);
+    }
+
+    private static @Nullable ChromeTabbedActivity findMostRecentlyAccessedWindowForProfile(
+            Profile regularProfile, boolean targetIncognitoWindow) {
+        ChromeTabbedActivity bestMatch = null;
+        long bestLastAccessedTime = -1;
+        // TODO(crbug.com/581783608): Also match background tasks whose Activity was destroyed by
+        // Android once each window's profile is persisted in ChromeMultiInstancePersistentStore.
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (!(activity instanceof ChromeTabbedActivity tabbedActivity)) continue;
+            if (tabbedActivity.isActivityFinishingOrDestroyed()) continue;
+            if (tabbedActivity.getTaskId() == MultiInstanceManager.INVALID_TASK_ID) continue;
+            @SupportedProfileType
+            int supportedProfileType = tabbedActivity.getSupportedProfileType();
+            if (supportedProfileType == SupportedProfileType.UNSET) continue;
+            if (supportedProfileType != SupportedProfileType.MIXED
+                    && tabbedActivity.isIncognitoWindow() != targetIncognitoWindow) {
+                continue;
+            }
+            if (!matchesOriginalProfile(tabbedActivity, regularProfile)) continue;
+
+            int windowId = tabbedActivity.getWindowId();
+            long lastAccessedTime =
+                    windowId != INVALID_WINDOW_ID
+                            ? ChromeMultiInstancePersistentStore.readLastAccessedTime(windowId)
+                            : 0;
+            if (bestMatch == null || lastAccessedTime > bestLastAccessedTime) {
+                bestMatch = tabbedActivity;
+                bestLastAccessedTime = lastAccessedTime;
+            }
+        }
+        return bestMatch;
+    }
+
+    private static boolean matchesOriginalProfile(
+            ChromeTabbedActivity tabbedActivity, Profile regularProfile) {
+        OneshotSupplier<ProfileProvider> profileProviderSupplier =
+                tabbedActivity.getProfileProviderSupplier();
+        ProfileProvider profileProvider = profileProviderSupplier.get();
+        if (profileProvider != null) {
+            return regularProfile.equals(profileProvider.getOriginalProfile());
+        }
+        if (profileProviderSupplier instanceof ActivityProfileProvider activityProfileProvider) {
+            return regularProfile
+                    .getBaseName()
+                    .equals(activityProfileProvider.getProfileToken().getRelativePath());
+        }
+        return false;
     }
 
     @Override

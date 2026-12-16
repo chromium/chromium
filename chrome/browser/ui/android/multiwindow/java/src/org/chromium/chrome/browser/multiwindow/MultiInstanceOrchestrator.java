@@ -62,6 +62,26 @@ public interface MultiInstanceOrchestrator {
             @NewWindowAppSource int source);
 
     /**
+     * Focuses the most recently accessed live {@code ChromeTabbedActivity} matching {@code
+     * profile}, or creates a new window for {@code profile} if none is currently open.
+     *
+     * <p>{@code profile} must be a regular (non-off-the-record) {@link Profile}. If incognito
+     * windows are forced by policy for {@code profile}, its primary off-the-record profile is
+     * targeted instead; otherwise incognito windows are ignored. When multi-profile or
+     * multi-instance API 31+ support is disabled, this delegates directly to {@link
+     * #createNewWindow}.
+     *
+     * @param sourceActivity The activity initiating the request.
+     * @param profile The target regular {@link Profile}. Must not be off-the-record.
+     * @param source The new window creation source used for metrics if a new window is created.
+     * @return {@code true} if an existing window was matched (and moved to the front if in a
+     *     different task than {@code sourceActivity}) or a new window was successfully created,
+     *     {@code false} otherwise.
+     */
+    boolean focusExistingWindowOrCreateNewForProfile(
+            Activity sourceActivity, Profile profile, @NewWindowAppSource int source);
+
+    /**
      * Creates a new ChromeTabbedActivity instance from an existing {@link WebContents}.
      *
      * @param sourceActivity The activity used to launch the intent.

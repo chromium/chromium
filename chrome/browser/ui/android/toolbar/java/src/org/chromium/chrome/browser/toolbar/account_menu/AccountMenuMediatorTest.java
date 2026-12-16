@@ -1010,7 +1010,7 @@ public class AccountMenuMediatorTest {
         ChromeFeatureList.ANDROID_MULTIPROFILE,
         SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
     })
-    public void testBrowseAs_clickProfileRow_opensProfileInNewWindow() {
+    public void testBrowseAs_clickProfileRow_focusesExistingOrOpensNewWindow() {
         doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
@@ -1025,12 +1025,8 @@ public class AccountMenuMediatorTest {
                 .resolveProfileFromBytes(any(), mProfileCallbackCaptor.capture());
         mProfileCallbackCaptor.getValue().onResult(mProfile2);
         verify(mOrchestrator)
-                .createNewWindow(
-                        eq(mActivity),
-                        eq(mProfile2),
-                        isNull(),
-                        isNull(),
-                        eq(NewWindowAppSource.ACCOUNT_MENU));
+                .focusExistingWindowOrCreateNewForProfile(
+                        eq(mActivity), eq(mProfile2), eq(NewWindowAppSource.ACCOUNT_MENU));
     }
 
     @Test
@@ -1051,7 +1047,8 @@ public class AccountMenuMediatorTest {
         verify(mProfileResolverNatives)
                 .resolveProfileFromBytes(any(), mProfileCallbackCaptor.capture());
         mProfileCallbackCaptor.getValue().onResult(null);
-        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+        verify(mOrchestrator, never())
+                .focusExistingWindowOrCreateNewForProfile(any(), any(), anyInt());
     }
 
     @Test
@@ -1072,7 +1069,8 @@ public class AccountMenuMediatorTest {
         verify(mProfileResolverNatives)
                 .resolveProfileFromBytes(any(), mProfileCallbackCaptor.capture());
         mProfileCallbackCaptor.getValue().onResult(mProfile2);
-        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+        verify(mOrchestrator, never())
+                .focusExistingWindowOrCreateNewForProfile(any(), any(), anyInt());
     }
 
     @Test
@@ -1094,7 +1092,8 @@ public class AccountMenuMediatorTest {
                 .resolveProfileFromBytes(any(), mProfileCallbackCaptor.capture());
         mMediator.destroy();
         mProfileCallbackCaptor.getValue().onResult(mProfile2);
-        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+        verify(mOrchestrator, never())
+                .focusExistingWindowOrCreateNewForProfile(any(), any(), anyInt());
     }
 
     @Test
