@@ -12,13 +12,15 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
+#include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_page_handler.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
@@ -26,27 +28,23 @@
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_controller.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/user_education/user_education_service.h"
-#include "chrome/grit/branded_strings.h"
-#include "chrome/grit/generated_resources.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
-#include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
-#include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/base/l10n/l10n_util.h"
-#include "ui/base/models/image_model.h"
+#include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/base/window_open_disposition_utils.h"
-#include "ui/color/color_id.h"
+#include "ui/menus/simple_menu_model.h"
 
 namespace send_tab_to_self {
 
 namespace {
+
+using Item = SendTabToSelfSubMenuController::Item;
 
 static_assert(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE_LAST -
                       IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + 1 ==
@@ -87,11 +85,38 @@ std::vector<base::WeakPtr<content::WebContents>> GetWeakWebContentsList(
   return list;
 }
 
-// Returns the label to show for a device in the context menu.
-std::u16string GetDeviceItemLabel(const syncer::RemoteDeviceInfo& device) {
-  return l10n_util::GetStringFUTF16(IDS_SEND_TAB_TO_SELF_DEVICE_LABEL,
-                                    base::UTF8ToUTF16(device.device_name),
-                                    device.GetLastActiveTimeForDisplay());
+// Adds the menu entry for `item`, which is the controller item at `index`.
+// Each item maps to exactly one menu entry. Context menus and the classic app
+// menu only show icons on promo rows.
+void AddMenuItem(ui::SimpleMenuModel& menu, const Item& item, size_t index) {
+  switch (item.type) {
+    case Item::Type::kHeader:
+      menu.AddTitle(item.label);
+      return;
+    case Item::Type::kSignIn:
+      menu.AddItemWithIcon(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN,
+                           item.label, item.icon);
+      return;
+    case Item::Type::kDevice:
+      // Device items come first, so `index` is also the device index.
+      menu.AddItem(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 +
+                       base::checked_cast<int>(index),
+                   item.label);
+      // User-defined device names may contain '&', which should not be
+      // interpreted as a menu mnemonic accelerator or stripped when computing
+      // the accessible name in Views menus.
+      menu.SetMayHaveMnemonicsAt(index, false);
+      menu.SetAccessibleNameAt(index, item.label);
+      return;
+    case Item::Type::kSeparator:
+      menu.AddSeparator(ui::NORMAL_SEPARATOR);
+      return;
+    case Item::Type::kManageDevices:
+      menu.AddItem(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_MANAGE_DEVICES,
+                   item.label);
+      return;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -149,65 +174,13 @@ SendTabToSelfSubMenuModel::SendTabToSelfSubMenuModel(
 SendTabToSelfSubMenuModel::~SendTabToSelfSubMenuModel() = default;
 
 void SendTabToSelfSubMenuModel::BuildMenu() {
-  switch (controller_->display_reason()) {
-    case EntryPointDisplayReason::kOfferSignIn:
-    case EntryPointDisplayReason::kOfferReauth: {
-      AddTitleWithStringId(IDS_PROFILES_LOCAL_PROFILE_STATE);
-      // The three-dot share menu (`kShareMenu`) uses sentence case on all
-      // platforms, whereas context menus use Title Case on macOS for
-      // consistency with macOS system menus. The existing sentence-case string
-      // `IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL` is reused to avoid
-      // duplicate GRD strings.
-      const int sign_in_string_id =
-          entry_point_ == ShareEntryPoint::kShareMenu
-              ? IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL
-              : IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_SIGN_IN;
-      AddItemWithStringIdAndIcon(
-          IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN, sign_in_string_id,
-          ui::ImageModel::FromVectorIcon(
-              features::IsRoundedIconsEnabled()
-                  ? kAccountCircleFilledIcon
-                  : vector_icons::kAccountCircleOldIcon,
-              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
-      return;
-    }
-    case EntryPointDisplayReason::kInformNoTargetDevice: {
-      AddTitleWithStringId(IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE);
-      const int sign_in_on_phone_string_id =
-          entry_point_ == ShareEntryPoint::kShareMenu
-              ? IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE
-              : IDS_PROFILE_MENU_SIGNIN_ON_PHONE_BUTTON_LABEL;
-      AddItemWithStringIdAndIcon(
-          IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN,
-          sign_in_on_phone_string_id,
-          ui::ImageModel::FromVectorIcon(
-              GetDeviceIcon(syncer::DeviceInfo::FormFactor::kPhone),
-              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
-      return;
-    }
-    case EntryPointDisplayReason::kOfferFeature:
-      break;
+  const std::vector<SendTabToSelfSubMenuController::Item>& items =
+      controller_->items();
+  for (size_t i = 0; i < items.size(); ++i) {
+    AddMenuItem(*this, items[i], i);
   }
-
-  const std::vector<syncer::RemoteDeviceInfo>& devices = controller_->devices();
-  for (size_t i = 0; i < devices.size(); ++i) {
-    const std::u16string label = GetDeviceItemLabel(devices[i]);
-    AddItem(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + i, label);
-    // User-defined device names may contain '&', which should not be
-    // interpreted as a menu mnemonic accelerator or stripped when computing
-    // the accessible name in Views menus.
-    const size_t item_index = GetItemCount() - 1;
-    SetMayHaveMnemonicsAt(item_index, false);
-    SetAccessibleNameAt(item_index, label);
-  }
-
-  AddSeparator(ui::NORMAL_SEPARATOR);
-  const int manage_devices_string_id =
-      entry_point_ == ShareEntryPoint::kShareMenu
-          ? IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES
-          : IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_MANAGE_DEVICES;
-  AddItemWithStringId(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_MANAGE_DEVICES,
-                      manage_devices_string_id);
+  // Each item adds exactly one menu entry, so menu indices match item indices.
+  CHECK_EQ(GetItemCount(), items.size());
 }
 
 bool SendTabToSelfSubMenuModel::IsCommandIdEnabled(int command_id) const {

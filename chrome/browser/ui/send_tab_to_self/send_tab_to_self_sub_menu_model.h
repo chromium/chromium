@@ -68,8 +68,7 @@ class SendTabToSelfSubMenuModel : public ui::SimpleMenuModel,
       const GURL& target_url,
       const std::string& target_title);
 
-  // Populates the submenu items appropriate for the controller's display
-  // reason.
+  // Populates the menu with one entry per controller item.
   void BuildMenu();
 
   base::WeakPtr<content::WebContents> primary_web_contents_;

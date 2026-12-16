@@ -6,24 +6,39 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
+#include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_util.h"
+#include "chrome/grit/branded_strings.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
+#include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
+#include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
+#include "ui/gfx/vector_icon_types.h"
+#include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -33,6 +48,8 @@
 namespace send_tab_to_self {
 
 namespace {
+
+using Item = SendTabToSelfSubMenuController::Item;
 
 // Returns the target devices to list in the submenu, capped at `kMaxDevices`.
 std::vector<syncer::RemoteDeviceInfo> GetDevicesForDisplay(
@@ -100,7 +117,100 @@ bool ShouldShowSubmenu(ShareEntryPoint entry_point,
   NOTREACHED();
 }
 
+ui::ImageModel GetMenuIcon(const gfx::VectorIcon& icon) {
+  return ui::ImageModel::FromVectorIcon(icon, ui::kColorMenuIcon,
+                                        ui::SimpleMenuModel::kDefaultIconSize);
+}
+
+// Returns the promo title followed by the promo action.
+std::vector<Item> BuildPromoItems(int header_string_id,
+                                  int action_string_id,
+                                  const gfx::VectorIcon& action_icon) {
+  return {
+      Item(Item::Type::kHeader, l10n_util::GetStringUTF16(header_string_id),
+           ui::ImageModel()),
+      Item(Item::Type::kSignIn, l10n_util::GetStringUTF16(action_string_id),
+           GetMenuIcon(action_icon)),
+  };
+}
+
+// Returns one item per device, followed by a separator and the device
+// management item.
+std::vector<Item> BuildDeviceItems(
+    base::span<const syncer::RemoteDeviceInfo> devices,
+    bool is_share_menu) {
+  std::vector<Item> items;
+  // One row per device, plus the separator and "Manage your devices".
+  items.reserve(devices.size() + 2);
+  for (const syncer::RemoteDeviceInfo& device : devices) {
+    items.emplace_back(
+        Item::Type::kDevice,
+        l10n_util::GetStringFUTF16(IDS_SEND_TAB_TO_SELF_DEVICE_LABEL,
+                                   base::UTF8ToUTF16(device.device_name),
+                                   device.GetLastActiveTimeForDisplay()),
+        GetMenuIcon(GetDeviceIcon(device.form_factor)));
+  }
+  items.emplace_back(Item::Type::kSeparator, std::u16string(),
+                     ui::ImageModel());
+  items.emplace_back(
+      Item::Type::kManageDevices,
+      l10n_util::GetStringUTF16(
+          is_share_menu ? IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES
+                        : IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_MANAGE_DEVICES),
+      GetMenuIcon(features::IsRoundedIconsEnabled() ? kSettingsIcon
+                                                    : kSettingsMenuOldIcon));
+  return items;
+}
+
+std::vector<Item> BuildItems(EntryPointDisplayReason display_reason,
+                             base::span<const syncer::RemoteDeviceInfo> devices,
+                             ShareEntryPoint entry_point) {
+  // The three-dot share menu (`kShareMenu`) uses sentence case on all
+  // platforms, whereas context menus use Title Case on macOS for consistency
+  // with macOS system menus. The existing sentence-case string
+  // `IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL` is reused to avoid
+  // duplicate GRD strings.
+  const bool is_share_menu = entry_point == ShareEntryPoint::kShareMenu;
+  switch (display_reason) {
+    case EntryPointDisplayReason::kOfferSignIn:
+    case EntryPointDisplayReason::kOfferReauth:
+      return BuildPromoItems(
+          IDS_PROFILES_LOCAL_PROFILE_STATE,
+          is_share_menu ? IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL
+                        : IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_SIGN_IN,
+          features::IsRoundedIconsEnabled()
+              ? kAccountCircleFilledIcon
+              : vector_icons::kAccountCircleOldIcon);
+    case EntryPointDisplayReason::kInformNoTargetDevice:
+      return BuildPromoItems(
+          IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE,
+          is_share_menu ? IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE
+                        : IDS_PROFILE_MENU_SIGNIN_ON_PHONE_BUTTON_LABEL,
+          GetDeviceIcon(syncer::DeviceInfo::FormFactor::kPhone));
+    case EntryPointDisplayReason::kOfferFeature:
+      return BuildDeviceItems(devices, is_share_menu);
+  }
+  NOTREACHED();
+}
+
 }  // namespace
+
+SendTabToSelfSubMenuController::Item::Item(Type type,
+                                           std::u16string label,
+                                           ui::ImageModel icon)
+    : type(type), label(std::move(label)), icon(std::move(icon)) {}
+
+SendTabToSelfSubMenuController::Item::Item(const Item&) = default;
+
+SendTabToSelfSubMenuController::Item&
+SendTabToSelfSubMenuController::Item::operator=(const Item&) = default;
+
+SendTabToSelfSubMenuController::Item::Item(Item&&) noexcept = default;
+
+SendTabToSelfSubMenuController::Item&
+SendTabToSelfSubMenuController::Item::operator=(Item&&) noexcept = default;
+
+SendTabToSelfSubMenuController::Item::~Item() = default;
 
 // static
 std::unique_ptr<SendTabToSelfSubMenuController>
@@ -130,14 +240,17 @@ SendTabToSelfSubMenuController::MaybeCreateForTab(
     }
   }
 
-  return base::WrapUnique(
-      new SendTabToSelfSubMenuController(*reason, std::move(devices)));
+  return base::WrapUnique(new SendTabToSelfSubMenuController(
+      *reason, std::move(devices), entry_point));
 }
 
 SendTabToSelfSubMenuController::SendTabToSelfSubMenuController(
     EntryPointDisplayReason display_reason,
-    std::vector<syncer::RemoteDeviceInfo> devices)
-    : display_reason_(display_reason), devices_(std::move(devices)) {}
+    std::vector<syncer::RemoteDeviceInfo> devices,
+    ShareEntryPoint entry_point)
+    : display_reason_(display_reason),
+      devices_(std::move(devices)),
+      items_(BuildItems(display_reason_, devices_, entry_point)) {}
 
 SendTabToSelfSubMenuController::~SendTabToSelfSubMenuController() = default;
 

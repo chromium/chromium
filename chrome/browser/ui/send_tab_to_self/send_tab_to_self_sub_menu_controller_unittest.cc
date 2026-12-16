@@ -10,10 +10,14 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_util.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
@@ -26,10 +30,19 @@
 #include "content/public/browser/browser_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
+#include "ui/gfx/vector_icon_types.h"
+#include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "base/notreached.h"
+#include "chrome/grit/branded_strings.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/vector_icons/vector_icons.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace send_tab_to_self {
@@ -41,14 +54,36 @@ using testing::ElementsAre;
 using testing::Field;
 using testing::Values;
 using testing::WithParamInterface;
+using Item = SendTabToSelfSubMenuController::Item;
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 using testing::IsEmpty;
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-RemoteDeviceInfo CreateDevice(const std::string& guid) {
-  return RemoteDeviceInfo("Device " + guid, guid,
-                          syncer::DeviceInfo::FormFactor::kDesktop,
+MATCHER_P3(IsItem,
+           type,
+           label,
+           icon,
+           "is an item of the given type, label and icon") {
+  return arg.type == type && arg.label == label && arg.icon == icon;
+}
+
+ui::ImageModel GetMenuIcon(const gfx::VectorIcon& icon) {
+  return ui::ImageModel::FromVectorIcon(icon, ui::kColorMenuIcon,
+                                        ui::SimpleMenuModel::kDefaultIconSize);
+}
+
+// Returns the label of the submenu row for `device`.
+std::u16string GetDeviceLabel(const RemoteDeviceInfo& device) {
+  return l10n_util::GetStringFUTF16(IDS_SEND_TAB_TO_SELF_DEVICE_LABEL,
+                                    base::UTF8ToUTF16(device.device_name),
+                                    device.GetLastActiveTimeForDisplay());
+}
+
+RemoteDeviceInfo CreateDevice(const std::string& guid,
+                              syncer::DeviceInfo::FormFactor form_factor =
+                                  syncer::DeviceInfo::FormFactor::kDesktop) {
+  return RemoteDeviceInfo("Device " + guid, guid, form_factor,
                           syncer::DeviceInfo::OsType::kLinux, base::Time::Now(),
                           /*has_high_precision_timestamp=*/false);
 }
@@ -172,6 +207,59 @@ TEST_F(SendTabToSelfSubMenuControllerTest,
                           Field(&RemoteDeviceInfo::cache_guid, "guid4")));
 }
 
+// Tests that the items list one row per device with its form factor icon,
+// then a separator, then "Manage your devices" with the settings icon, and
+// that device labels keep a literal '&'.
+TEST_F(SendTabToSelfSubMenuControllerTest,
+       ItemsListDevicesThenSeparatorThenManageDevices) {
+  base::test::ScopedFeatureList rounded_icons(features::kRoundedIcons);
+  RemoteDeviceInfo phone =
+      CreateDevice("guid0", syncer::DeviceInfo::FormFactor::kPhone);
+  phone.device_name = "Work & Home";
+  RemoteDeviceInfo tablet =
+      CreateDevice("guid1", syncer::DeviceInfo::FormFactor::kTablet);
+  model()->SetTargetDeviceInfoSortedList({phone, tablet});
+
+  std::unique_ptr<SendTabToSelfSubMenuController> controller =
+      SendTabToSelfSubMenuController::MaybeCreateForTab(
+          web_contents(), ShareEntryPoint::kShareMenu);
+  ASSERT_TRUE(controller);
+
+  EXPECT_THAT(
+      controller->items(),
+      ElementsAre(
+          IsItem(Item::Type::kDevice, GetDeviceLabel(phone),
+                 GetMenuIcon(
+                     GetDeviceIcon(syncer::DeviceInfo::FormFactor::kPhone))),
+          IsItem(Item::Type::kDevice, GetDeviceLabel(tablet),
+                 GetMenuIcon(
+                     GetDeviceIcon(syncer::DeviceInfo::FormFactor::kTablet))),
+          IsItem(Item::Type::kSeparator, std::u16string(), ui::ImageModel()),
+          IsItem(Item::Type::kManageDevices,
+                 l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES),
+                 GetMenuIcon(kSettingsIcon))));
+}
+
+// Tests that context menus use their own "Manage your devices" string and
+// that the settings icon falls back to the legacy icon without rounded icons.
+TEST_F(SendTabToSelfSubMenuControllerTest,
+       ItemsUseContextMenuStringAndLegacyIcon) {
+  base::test::ScopedFeatureList legacy_icons;
+  legacy_icons.InitWithFeatures(
+      {}, {features::kRoundedIcons, features::kDesktopGlowUp});
+
+  std::unique_ptr<SendTabToSelfSubMenuController> controller =
+      SendTabToSelfSubMenuController::MaybeCreateForTab(
+          web_contents(), ShareEntryPoint::kContentMenu);
+  ASSERT_TRUE(controller);
+
+  EXPECT_THAT(controller->items().back(),
+              IsItem(Item::Type::kManageDevices,
+                     l10n_util::GetStringUTF16(
+                         IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_MANAGE_DEVICES),
+                     GetMenuIcon(kSettingsMenuOldIcon)));
+}
+
 struct EntryPointTestCase {
   ShareEntryPoint entry_point;
   bool offered_with_enhanced_ui;
@@ -258,6 +346,90 @@ INSTANTIATE_TEST_SUITE_P(
     Values(EntryPointDisplayReason::kOfferSignIn,
            EntryPointDisplayReason::kOfferReauth,
            EntryPointDisplayReason::kInformNoTargetDevice));
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+const gfx::VectorIcon& GetExpectedPromoActionIcon(
+    EntryPointDisplayReason reason) {
+  switch (reason) {
+    case EntryPointDisplayReason::kOfferSignIn:
+    case EntryPointDisplayReason::kOfferReauth:
+      return features::IsRoundedIconsEnabled()
+                 ? kAccountCircleFilledIcon
+                 : vector_icons::kAccountCircleOldIcon;
+    case EntryPointDisplayReason::kInformNoTargetDevice:
+      return GetDeviceIcon(syncer::DeviceInfo::FormFactor::kPhone);
+    case EntryPointDisplayReason::kOfferFeature:
+      NOTREACHED();
+  }
+}
+
+struct PromoItemsTestCase {
+  EntryPointDisplayReason reason;
+  ShareEntryPoint entry_point;
+  int header_string_id;
+  int action_string_id;
+};
+
+class SendTabToSelfSubMenuControllerPromoItemsTest
+    : public SendTabToSelfSubMenuControllerTest,
+      public WithParamInterface<PromoItemsTestCase> {
+ private:
+  base::test::ScopedFeatureList followup_enabled_{
+      switches::kCrossDeviceSigninFromDesktopFollowup};
+};
+
+// Tests that promos list a title without an icon followed by a sign-in action
+// with an icon, using sentence case for the share menu and context menu
+// strings otherwise.
+TEST_P(SendTabToSelfSubMenuControllerPromoItemsTest,
+       ItemsListPromoTitleThenSignInAction) {
+  const PromoItemsTestCase& test_case = GetParam();
+  sync_service()->SetEntryPointDisplayReason(test_case.reason);
+
+  std::unique_ptr<SendTabToSelfSubMenuController> controller =
+      SendTabToSelfSubMenuController::MaybeCreateForTab(web_contents(),
+                                                        test_case.entry_point);
+  ASSERT_TRUE(controller);
+
+  EXPECT_THAT(
+      controller->items(),
+      ElementsAre(
+          IsItem(Item::Type::kHeader,
+                 l10n_util::GetStringUTF16(test_case.header_string_id),
+                 ui::ImageModel()),
+          IsItem(Item::Type::kSignIn,
+                 l10n_util::GetStringUTF16(test_case.action_string_id),
+                 GetMenuIcon(GetExpectedPromoActionIcon(test_case.reason)))));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SendTabToSelfSubMenuControllerPromoItemsTest,
+    Values(PromoItemsTestCase{EntryPointDisplayReason::kOfferSignIn,
+                              ShareEntryPoint::kShareMenu,
+                              IDS_PROFILES_LOCAL_PROFILE_STATE,
+                              IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL},
+           PromoItemsTestCase{EntryPointDisplayReason::kOfferSignIn,
+                              ShareEntryPoint::kContentMenu,
+                              IDS_PROFILES_LOCAL_PROFILE_STATE,
+                              IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_SIGN_IN},
+           PromoItemsTestCase{EntryPointDisplayReason::kOfferReauth,
+                              ShareEntryPoint::kShareMenu,
+                              IDS_PROFILES_LOCAL_PROFILE_STATE,
+                              IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL},
+           PromoItemsTestCase{EntryPointDisplayReason::kOfferReauth,
+                              ShareEntryPoint::kContentMenu,
+                              IDS_PROFILES_LOCAL_PROFILE_STATE,
+                              IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_SIGN_IN},
+           PromoItemsTestCase{EntryPointDisplayReason::kInformNoTargetDevice,
+                              ShareEntryPoint::kShareMenu,
+                              IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE,
+                              IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE},
+           PromoItemsTestCase{EntryPointDisplayReason::kInformNoTargetDevice,
+                              ShareEntryPoint::kTabMenu,
+                              IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE,
+                              IDS_PROFILE_MENU_SIGNIN_ON_PHONE_BUTTON_LABEL}));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 }  // namespace
 

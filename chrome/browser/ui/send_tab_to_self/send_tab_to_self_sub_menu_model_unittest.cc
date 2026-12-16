@@ -230,7 +230,8 @@ TEST_F(SendTabToSelfSubMenuModelTest,
 
 // Tests that `BuildMenu` adds the device items and the "Manage Devices" item
 // to the submenu model with mnemonics disabled and literal accessible names
-// preserved on all device rows (including device names containing '&').
+// preserved on all device rows (including device names containing '&'), and
+// without icons on device and "Manage Devices" rows.
 TEST_F(SendTabToSelfSubMenuModelTest, BuildMenuAddsDevicesAndManageItem) {
   base::Time now = base::Time::Now();
   std::vector<RemoteDeviceInfo> devices;
@@ -253,11 +254,13 @@ TEST_F(SendTabToSelfSubMenuModelTest, BuildMenuAddsDevicesAndManageItem) {
             IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1);
   EXPECT_FALSE(submenu->MayHaveMnemonicsAt(0));
   EXPECT_EQ(submenu->GetAccessibleNameAt(0), submenu->GetLabelAt(0));
+  EXPECT_TRUE(submenu->GetIconAt(0).IsEmpty());
 
   EXPECT_EQ(submenu->GetCommandIdAt(1),
             IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + 1);
   EXPECT_FALSE(submenu->MayHaveMnemonicsAt(1));
   EXPECT_EQ(submenu->GetAccessibleNameAt(1), submenu->GetLabelAt(1));
+  EXPECT_TRUE(submenu->GetIconAt(1).IsEmpty());
   EXPECT_THAT(base::UTF16ToUTF8(submenu->GetLabelAt(1)),
               HasSubstr("Work & Home"));
   EXPECT_THAT(base::UTF16ToUTF8(submenu->GetAccessibleNameAt(1)),
@@ -268,6 +271,7 @@ TEST_F(SendTabToSelfSubMenuModelTest, BuildMenuAddsDevicesAndManageItem) {
             IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_MANAGE_DEVICES);
   EXPECT_TRUE(submenu->MayHaveMnemonicsAt(3));
   EXPECT_TRUE(submenu->GetAccessibleNameAt(3).empty());
+  EXPECT_TRUE(submenu->GetIconAt(3).IsEmpty());
   EXPECT_EQ(submenu->GetLabelAt(3),
             l10n_util::GetStringUTF16(
                 IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_MANAGE_DEVICES));
