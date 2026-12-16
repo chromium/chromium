@@ -148,9 +148,9 @@ class BrowserFrameViewChromeOS
   // and this browser window is not showing in overview.
   bool GetShowCaptionButtons() const;
 
-  // Returns whether we should show caption buttons. False for fullscreen,
-  // tablet mode and webUI tab strip in most cases. The exceptions are if this
-  // is a packaged app, as they have immersive mode enabled, and floated windows
+  // Returns whether we should show caption buttons. In most cases this is
+  // false for fullscreen, tablet mode and the webUI tab strip. The exceptions
+  // are packaged apps, which have immersive mode enabled, and floated windows
   // in tablet mode.
   bool GetShowCaptionButtonsWhenNotInOverview() const;
 

@@ -14,6 +14,7 @@
 #include "ash/shelf/shelf.h"
 #include "ash/shelf/shelf_layout_manager.h"
 #include "ash/shell.h"
+#include "ash/wm/splitview/split_view_types.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "ash/wm/tablet_mode/tablet_mode_multitask_menu_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_window_manager.h"
@@ -73,6 +74,7 @@
 #include "chrome/browser/ui/views/location_bar/content_setting_image_view.h"
 #include "chrome/browser/ui/views/location_bar/custom_tab_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_coordinator.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
@@ -89,6 +91,7 @@
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_toolbar_button_container.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
+#include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/browser/web_applications/test/prevent_close_test_base.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
@@ -125,12 +128,15 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/background_color_change_waiter.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/client/aura_constants.h"
@@ -146,6 +152,7 @@
 #include "ui/events/event.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/gfx/vector_icon_types.h"
@@ -157,9 +164,12 @@
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/caption_button_layout_constants.h"
 #include "ui/views/window/frame_caption_button.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 using BrowserFrameViewChromeOSTest =
     TopChromeMdParamTest<ChromeOSBrowserUITest>;
@@ -1460,6 +1470,156 @@ IN_PROC_BROWSER_TEST_P(BrowserFrameViewChromeOSTest,
   // Should be able to enter immersive mode even when the tablet mode is
   // enabled.
   EnterImmersiveFullscreenMode(browser());
+}
+
+namespace {
+
+// Opens `url` in a popup from `opener`'s active tab the way a web page does,
+// by calling window.open(). Returns the popup's BrowserView.
+BrowserView* OpenPopupFromWebContent(BrowserWindowInterface* opener,
+                                     const GURL& url) {
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  content::TestNavigationObserver navigation_observer(url);
+  navigation_observer.StartWatchingNewWebContents();
+  EXPECT_TRUE(content::ExecJs(
+      opener->GetTabStripModel()->GetActiveWebContents(),
+      content::JsReplace(
+          "window.open($1, '_blank', 'popup,width=400,height=400');", url)));
+  BrowserWindowInterface* popup = browser_created_observer.Wait();
+  navigation_observer.WaitForNavigationFinished();
+  return BrowserView::GetBrowserViewForBrowser(popup);
+}
+
+// Succeeds if `browser_view`'s location bar is drawn inside its window, above
+// the web contents.
+testing::AssertionResult IsLocationBarOnScreen(BrowserView* browser_view) {
+  views::test::RunScheduledLayout(browser_view->GetWidget());
+  const LocationBarView* location_bar = browser_view->GetLocationBarView();
+  const gfx::Rect location_bar_bounds = location_bar->GetBoundsInScreen();
+  const gfx::Rect window_bounds =
+      browser_view->GetWidget()->GetWindowBoundsInScreen();
+  const gfx::Rect contents_bounds =
+      browser_view->contents_web_view_for_testing()->GetBoundsInScreen();
+  if (location_bar->IsDrawn() && !location_bar_bounds.IsEmpty() &&
+      window_bounds.Contains(location_bar_bounds) &&
+      location_bar_bounds.bottom() <= contents_bounds.y()) {
+    return testing::AssertionSuccess();
+  }
+  return testing::AssertionFailure()
+         << "location bar " << location_bar_bounds.ToString()
+         << (location_bar->IsDrawn() ? "" : " (not drawn)") << ", window "
+         << window_bounds.ToString() << ", contents "
+         << contents_bounds.ToString();
+}
+
+// Returns the y-coordinate of the top of `browser_view`'s location bar.
+int GetLocationBarTop(BrowserView* browser_view) {
+  return browser_view->GetLocationBarView()->GetBoundsInScreen().y();
+}
+
+}  // namespace
+
+// Regression test for crbug.com/593921289. A popup opened by web content has no
+// tab strip, so its location bar is the only indication of which origin it is
+// showing. Tablet mode must not put such a popup into immersive mode, which
+// would slide the location bar offscreen and let the page draw a fake one.
+IN_PROC_BROWSER_TEST_P(BrowserFrameViewChromeOSTest,
+                       UntrustedPopupKeepsLocationBarInTabletMode) {
+  gfx::ScopedAnimationDurationScaleMode zero_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  // Open the popup while already in tablet mode, which maximizes it.
+  EnterTabletMode();
+  BrowserView* popup_view = OpenPopupFromWebContent(
+      browser(), embedded_test_server()->GetURL("/title2.html"));
+  ASSERT_TRUE(popup_view);
+  BrowserWindowInterface* popup = popup_view->browser();
+  ASSERT_EQ(BrowserWindowInterface::Type::TYPE_POPUP, popup->GetType());
+  ASSERT_FALSE(WindowFeatureController::From(popup)->IsTrustedSource());
+  views::Widget* widget = popup_view->GetWidget();
+  auto* const immersive_mode_controller = ImmersiveModeController::From(popup);
+
+  // In tablet mode the popup has no title bar, so the location bar is at the
+  // top of the window.
+  EXPECT_TRUE(widget->IsMaximized());
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+  EXPECT_EQ(widget->GetWindowBoundsInScreen().y(),
+            GetLocationBarTop(popup_view));
+
+  // The page can enter and exit fullscreen itself. Exiting must not leave the
+  // popup in immersive mode.
+  content::WebContents* popup_contents = popup_view->GetActiveWebContents();
+  EnterTabFullscreenMode(popup, popup_contents);
+  ExitTabFullscreenMode(popup, popup_contents);
+  EXPECT_TRUE(widget->IsMaximized());
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+
+  // Snapping the popup doesn't hide the location bar either.
+  SnapWindow(widget->GetNativeWindow(), ash::SnapPosition::kPrimary);
+  EXPECT_EQ(
+      chromeos::WindowStateType::kPrimarySnapped,
+      widget->GetNativeWindow()->GetProperty(chromeos::kWindowStateTypeKey));
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+  EXPECT_EQ(widget->GetWindowBoundsInScreen().y(),
+            GetLocationBarTop(popup_view));
+
+  // In clamshell mode the location bar is below the title bar.
+  const views::View* caption_buttons =
+      GetFrameViewChromeOS(popup_view)->caption_button_container();
+  ExitTabletMode();
+  widget->Maximize();
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+  EXPECT_GE(GetLocationBarTop(popup_view),
+            caption_buttons->GetBoundsInScreen().bottom());
+
+  // Entering tablet mode with the popup already open and maximized doesn't
+  // hide the location bar, and the layout follows the mode in both directions.
+  EnterTabletMode();
+  EXPECT_TRUE(widget->IsMaximized());
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+  EXPECT_EQ(widget->GetWindowBoundsInScreen().y(),
+            GetLocationBarTop(popup_view));
+
+  ExitTabletMode();
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+  EXPECT_TRUE(IsLocationBarOnScreen(popup_view));
+  EXPECT_GE(GetLocationBarTop(popup_view),
+            caption_buttons->GetBoundsInScreen().bottom());
+}
+
+// Trusted popups don't show a location bar, so they still use immersive mode
+// to hide their frame in tablet mode.
+IN_PROC_BROWSER_TEST_P(BrowserFrameViewChromeOSTest,
+                       TrustedPopupUsesImmersiveModeInTabletMode) {
+  NavigateParams params(browser(), GURL(url::kAboutBlankURL),
+                        ui::PAGE_TRANSITION_LINK);
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+  params.trusted_source = true;
+  Navigate(&params);
+  ASSERT_TRUE(params.browser);
+  ASSERT_EQ(BrowserWindowInterface::Type::TYPE_POPUP,
+            params.browser->GetType());
+  ASSERT_TRUE(WindowFeatureController::From(params.browser)->IsTrustedSource());
+  BrowserView* popup_view =
+      BrowserView::GetBrowserViewForBrowser(params.browser);
+  auto* const immersive_mode_controller =
+      ImmersiveModeController::From(params.browser);
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
+
+  EnterTabletMode();
+  EXPECT_TRUE(popup_view->GetWidget()->IsMaximized());
+  EXPECT_TRUE(immersive_mode_controller->IsEnabled());
+
+  ExitTabletMode();
+  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
 }
 
 using FloatBrowserFrameViewChromeOSTest =
