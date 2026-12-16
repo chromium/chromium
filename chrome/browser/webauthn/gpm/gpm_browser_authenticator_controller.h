@@ -170,8 +170,7 @@ class GpmBrowserAuthenticatorController
 
   AccountState account_state_ = AccountState::kLoading;
   std::vector<sync_pb::WebauthnCredentialSpecifics> creds_;
-  std::vector<std::vector<uint8_t>> trusted_vault_keys_;
-  std::optional<int32_t> key_version_;
+  std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys_;
   std::optional<bool> is_active_;
   bool ready_for_ui_ = false;
   bool transaction_started_ = false;

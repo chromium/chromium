@@ -16,7 +16,6 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
-#include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
@@ -128,8 +127,8 @@ class GpmBrowserAuthenticatorTest : public testing::Test {
 
   GpmBrowserAuthenticatorRequest GetAssertionUiRequest(
       sync_pb::WebauthnCredentialSpecifics passkey,
-      std::vector<std::vector<uint8_t>> trusted_vault_keys =
-          {kTrustedVaultKey1.key, kTrustedVaultKey2.key},
+      std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys =
+          {kTrustedVaultKey1, kTrustedVaultKey2},
       bool user_verified = true) {
     GpmBrowserAuthenticatorRequest request(
         GpmBrowserAuthenticatorRequest::GetAssertion(
@@ -352,8 +351,7 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertion) {
     SCOPED_TRACE(user_verified);
     auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey2);
     GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(
-        passkey, {kTrustedVaultKey1.key, kTrustedVaultKey2.key},
-        user_verified));
+        passkey, {kTrustedVaultKey1, kTrustedVaultKey2}, user_verified));
     device::CtapGetAssertionRequest request = GetAssertionRequest(passkey);
     const auto client_data_hash = request.client_data_hash;
     GetAssertionFuture future;
@@ -410,7 +408,7 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertionWithOlderTrustedVaultKey) {
 TEST_F(GpmBrowserAuthenticatorTest, GetAssertionWrongTrustedVaultKey) {
   auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey1);
   GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(
-      passkey, /*trusted_vault_keys=*/{kTrustedVaultKey2.key}));
+      passkey, /*trusted_vault_keys=*/{kTrustedVaultKey2}));
   GetAssertionFuture future;
   authenticator.GetAssertion(GetAssertionRequest(passkey),
                              device::CtapGetAssertionOptions(),
@@ -418,6 +416,36 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertionWrongTrustedVaultKey) {
   auto [status, responses] = future.Take();
   EXPECT_EQ(status, device::GetAssertionStatus::kEnclaveError);
   EXPECT_TRUE(responses.empty());
+}
+
+// Assertion fails when `key_version` does not match any provided key version,
+// even if the matching key material is present under a different version.
+TEST_F(GpmBrowserAuthenticatorTest, GetAssertionMismatchedKeyVersionFails) {
+  auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey1);
+  const trusted_vault::TrustedVaultKeyAndVersion wrong_version_key(
+      kTrustedVaultKey1.key, /*version=*/kTrustedVaultKey2.version);
+  GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(
+      passkey, /*trusted_vault_keys=*/{wrong_version_key}));
+  GetAssertionFuture future;
+  authenticator.GetAssertion(GetAssertionRequest(passkey),
+                             device::CtapGetAssertionOptions(),
+                             future.GetCallback());
+  auto [status, responses] = future.Take();
+  EXPECT_EQ(status, device::GetAssertionStatus::kEnclaveError);
+  EXPECT_TRUE(responses.empty());
+}
+
+// Legacy passkeys without `key_version` fall back to trial decryption across
+// all provided trusted vault keys.
+TEST_F(GpmBrowserAuthenticatorTest, GetAssertionUnsetKeyVersionFallsBack) {
+  auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey1);
+  passkey.clear_key_version();
+  GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(passkey));
+  GetAssertionFuture future;
+  authenticator.GetAssertion(GetAssertionRequest(passkey),
+                             device::CtapGetAssertionOptions(),
+                             future.GetCallback());
+  EXPECT_EQ(future.Get<0>(), device::GetAssertionStatus::kSuccess);
 }
 
 TEST_F(GpmBrowserAuthenticatorTest, GetAssertionPrf) {

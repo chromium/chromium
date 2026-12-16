@@ -12,7 +12,6 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
-#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
@@ -483,9 +482,8 @@ void GpmBrowserAuthenticatorController::OnKeysFetched(
     CoreAccountInfo account,
     const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys) {
   // TODO(crbug.com/570170982): Poll the security domain service for freshness
-  // of the cached keys and plumb the current key's version.
-  trusted_vault_keys_ =
-      base::ToVector(keys, &trusted_vault::TrustedVaultKeyAndVersion::key);
+  // of the cached keys.
+  trusted_vault_keys_ = keys;
   if (request_type_ == device::FidoRequestType::kGetAssertion &&
       !trusted_vault_keys_.empty()) {
     SetAccountState(AccountState::kReady);
@@ -531,7 +529,6 @@ void GpmBrowserAuthenticatorController::OnAccountStateDownloaded(
   using Result =
       trusted_vault::DownloadAuthenticationFactorsRegistrationStateResult;
   download_account_state_request_.reset();
-  key_version_ = result.key_version;
 
   if (!trusted_vault_keys_.empty() && result.state != Result::State::kEmpty &&
       result.state != Result::State::kError) {
@@ -562,10 +559,7 @@ void GpmBrowserAuthenticatorController::OnKeysFetchedAfterRecovery(
     return;
   }
 
-  // TODO(crbug.com/570170982): Plumb the fetched keys' versions instead of
-  // stripping them once `trusted_vault_keys_` stores key versions.
-  trusted_vault_keys_ =
-      base::ToVector(keys, &trusted_vault::TrustedVaultKeyAndVersion::key);
+  trusted_vault_keys_ = keys;
   recovered_in_current_request_ = true;
   uv_method_ = PickUserVerificationMethod();
   SetAccountState(AccountState::kReady);
@@ -654,8 +648,7 @@ void GpmBrowserAuthenticatorController::DispatchTransaction() {
   switch (request_type_) {
     case device::FidoRequestType::kMakeCredential: {
       GpmBrowserAuthenticatorRequest::MakeCredential make_data(
-          trusted_vault::TrustedVaultKeyAndVersion(trusted_vault_keys_.back(),
-                                                   key_version_.value_or(1)));
+          trusted_vault_keys_.back());
       std::ranges::transform(
           passkey_model->GetPasskeys(
               rp_id_, webauthn::PasskeyModel::ShadowedCredentials::kExclude),

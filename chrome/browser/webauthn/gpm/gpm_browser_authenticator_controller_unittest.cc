@@ -66,9 +66,11 @@ constexpr char kRpId[] = "example.com";
 constexpr char kOrigin[] = "https://example.com";
 constexpr char kUserEmail[] = "user@example.com";
 
+const trusted_vault::TrustedVaultKeyAndVersion kOlderTrustedVaultKey(
+    std::vector<uint8_t>(32, 0x11),
+    /*version=*/6);
 const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey(
-    {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
-     17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32},
+    std::vector<uint8_t>(32, 0x22),
     /*version=*/7);
 
 class GpmBrowserAuthenticatorControllerTest
@@ -127,12 +129,9 @@ class GpmBrowserAuthenticatorControllerTest
         std::move(chrome_sync_client), std::move(passkeys_client));
   }
 
-  void SetRegistrationStateResult(
-      AuthenticationFactorsResult::State state,
-      std::optional<int32_t> key_version = kTrustedVaultKey.version) {
+  void SetRegistrationStateResult(AuthenticationFactorsResult::State state) {
     AuthenticationFactorsResult result;
     result.state = state;
-    result.key_version = key_version;
     auto connection = std::make_unique<testing::NiceMock<
         trusted_vault::MockTrustedVaultThrottlingConnection>>();
     EXPECT_CALL(*connection,
@@ -183,8 +182,9 @@ class GpmBrowserAuthenticatorControllerTest
 TEST_F(GpmBrowserAuthenticatorControllerTest, MakeCredentialReady) {
   sync_pb::WebauthnCredentialSpecifics existing = AddTestPasskey();
   auto model = base::MakeRefCounted<AuthenticatorRequestDialogModel>(nullptr);
-  passkeys_vault_client_->StoreKeys(account_info_.gaia, {kTrustedVaultKey.key},
-                                    kTrustedVaultKey.version, std::nullopt);
+  passkeys_vault_client_->StoreKeys(
+      account_info_.gaia, {kOlderTrustedVaultKey.key, kTrustedVaultKey.key},
+      kTrustedVaultKey.version, std::nullopt);
   SetRegistrationStateResult(AuthenticationFactorsResult::State::kRecoverable);
 
   base::test::TestFuture<GpmBrowserAuthenticatorRequest> request_future;
@@ -237,8 +237,9 @@ TEST_F(GpmBrowserAuthenticatorControllerTest, MakeCredentialReady) {
 TEST_F(GpmBrowserAuthenticatorControllerTest, GetAssertionReady) {
   sync_pb::WebauthnCredentialSpecifics passkey = AddTestPasskey();
   auto model = base::MakeRefCounted<AuthenticatorRequestDialogModel>(nullptr);
-  passkeys_vault_client_->StoreKeys(account_info_.gaia, {kTrustedVaultKey.key},
-                                    kTrustedVaultKey.version, std::nullopt);
+  passkeys_vault_client_->StoreKeys(
+      account_info_.gaia, {kOlderTrustedVaultKey.key, kTrustedVaultKey.key},
+      kTrustedVaultKey.version, std::nullopt);
 
   base::test::TestFuture<GpmBrowserAuthenticatorRequest> request_future;
   GpmBrowserAuthenticatorController controller(
@@ -258,7 +259,8 @@ TEST_F(GpmBrowserAuthenticatorControllerTest, GetAssertionReady) {
       std::get_if<GpmBrowserAuthenticatorRequest::GetAssertion>(&request.data);
   ASSERT_TRUE(get_data);
   EXPECT_EQ(get_data->trusted_vault_keys,
-            std::vector<std::vector<uint8_t>>{kTrustedVaultKey.key});
+            (std::vector<trusted_vault::TrustedVaultKeyAndVersion>{
+                kOlderTrustedVaultKey, kTrustedVaultKey}));
   EXPECT_EQ(get_data->entity.credential_id(), passkey.credential_id());
 }
 
@@ -295,8 +297,9 @@ TEST_F(GpmBrowserAuthenticatorControllerTest, RecoveryFlow) {
   controller.OnGPMTrustThisComputer();
   EXPECT_EQ(model->step(), Step::kGPMRecoverSecurityDomain);
 
-  passkeys_vault_client_->StoreKeys(account_info_.gaia, {kTrustedVaultKey.key},
-                                    kTrustedVaultKey.version, std::nullopt);
+  passkeys_vault_client_->StoreKeys(
+      account_info_.gaia, {kOlderTrustedVaultKey.key, kTrustedVaultKey.key},
+      kTrustedVaultKey.version, std::nullopt);
   GpmBrowserAuthenticatorRequest request = request_future.Take();
   EXPECT_EQ(controller.account_state_for_testing(), AccountState::kReady);
   EXPECT_EQ(controller.GetUserVerificationMethod(),
@@ -307,7 +310,8 @@ TEST_F(GpmBrowserAuthenticatorControllerTest, RecoveryFlow) {
       std::get_if<GpmBrowserAuthenticatorRequest::GetAssertion>(&request.data);
   ASSERT_TRUE(get_data);
   EXPECT_EQ(get_data->trusted_vault_keys,
-            std::vector<std::vector<uint8_t>>{kTrustedVaultKey.key});
+            (std::vector<trusted_vault::TrustedVaultKeyAndVersion>{
+                kOlderTrustedVaultKey, kTrustedVaultKey}));
 }
 
 TEST_F(GpmBrowserAuthenticatorControllerTest, LoadingTimeout) {

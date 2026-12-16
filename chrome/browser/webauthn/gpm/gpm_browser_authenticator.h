@@ -17,7 +17,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
-#include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/fido_discovery_base.h"
 
@@ -49,7 +49,8 @@ struct GpmBrowserAuthenticatorRequest {
   };
 
   struct GetAssertion {
-    GetAssertion(std::vector<std::vector<uint8_t>> trusted_vault_keys,
+    GetAssertion(std::vector<trusted_vault::TrustedVaultKeyAndVersion>
+                     trusted_vault_keys,
                  sync_pb::WebauthnCredentialSpecifics entity);
     GetAssertion(GetAssertion&&);
     GetAssertion& operator=(GetAssertion&&);
@@ -58,7 +59,7 @@ struct GpmBrowserAuthenticatorRequest {
     ~GetAssertion();
 
     // Ordered from oldest to newest.
-    std::vector<std::vector<uint8_t>> trusted_vault_keys;
+    std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys;
     // The credential selected for `GetAssertion`.
     sync_pb::WebauthnCredentialSpecifics entity;
   };
