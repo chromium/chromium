@@ -116,6 +116,7 @@ class ChromeDevToolsManagerDelegate : public content::DevToolsManagerDelegate,
       content::WebContents* web_contents,
       BrowserWindowCaptureDeviceCallback callback) override;
   void AcceptDebugging(AcceptCallback) override;
+  bool ShouldIssueDebuggingAuthTokens() const override;
   void SetActiveWebSocketConnections(size_t count) override;
 
   void DevicesAvailable(

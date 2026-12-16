@@ -51,8 +51,9 @@ class CONTENT_EXPORT DevToolsAgentHost
     // --remote-debugging-port.
     // The server does not require explicit user approval for debugging.
     kDefault,
-    // Each debugging connection will be rejected until the user explicitly
-    // approves it.
+    // Each debugging connection is rejected unless the user explicitly
+    // approves it or the client presents a valid auth token issued after a
+    // prior approval.
     kWithApprovalOnly,
   };
 

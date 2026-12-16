@@ -7,9 +7,13 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -38,13 +42,18 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_devtools_agent_host.h"
 #include "content/public/test/test_utils.h"
+#include "net/base/address_list.h"
 #include "net/base/completion_once_callback.h"
+#include "net/base/io_buffer.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
+#include "net/base/test_completion_callback.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_util.h"
 #include "net/socket/server_socket.h"
+#include "net/socket/tcp_client_socket.h"
 #include "net/socket/tcp_server_socket.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "net/url_request/url_request_context.h"
@@ -161,6 +170,8 @@ class MockDevToolsManagerDelegate : public DevToolsManagerDelegate {
     EXPECT_CALL(*this, ClientAttached(testing::_)).Times(testing::AtLeast(0));
     ON_CALL(*this, AllowInspectingTarget(testing::_))
         .WillByDefault(testing::Return(true));
+    ON_CALL(*this, ShouldIssueDebuggingAuthTokens())
+        .WillByDefault(testing::Return(true));
   }
   MOCK_METHOD(scoped_refptr<DevToolsAgentHost>,
               CreateNewTarget,
@@ -178,6 +189,7 @@ class MockDevToolsManagerDelegate : public DevToolsManagerDelegate {
               AcceptDebugging,
               (base::OnceCallback<void(AcceptConnectionResult)> callback),
               (override));
+  MOCK_METHOD(bool, ShouldIssueDebuggingAuthTokens, (), (const, override));
   MOCK_METHOD(void,
               SetActiveWebSocketConnections,
               (size_t count),
@@ -727,6 +739,71 @@ class DevToolsHttpHandlerWithApprovalTest
     return DevToolsHttpHandlerWithServerTest::StartServer(
         DevToolsAgentHost::RemoteDebuggingServerMode::kWithApprovalOnly);
   }
+
+  scoped_refptr<net::HttpResponseHeaders> PerformWebSocketHandshake(
+      int port,
+      std::string_view path,
+      const base::StringPairs& extra_headers = {}) {
+    net::AddressList addresses(
+        net::IPEndPoint(net::IPAddress::IPv4Localhost(), port));
+    net::TCPClientSocket socket(addresses, nullptr, nullptr, nullptr,
+                                net::NetLogSource(),
+                                net::handles::kInvalidNetworkHandle);
+    net::TestCompletionCallback connect_callback;
+    int rv =
+        connect_callback.GetResult(socket.Connect(connect_callback.callback()));
+    EXPECT_EQ(net::OK, rv);
+    if (rv != net::OK) {
+      return nullptr;
+    }
+
+    std::string request = base::StringPrintf(
+        "GET %s HTTP/1.1\r\n"
+        "Host: 127.0.0.1:%d\r\n"
+        "Upgrade: websocket\r\n"
+        "Connection: Upgrade\r\n"
+        "Sec-WebSocket-Version: 13\r\n"
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+        std::string(path).c_str(), port);
+    for (const auto& [name, value] : extra_headers) {
+      base::StringAppendF(&request, "%s: %s\r\n", name.c_str(), value.c_str());
+    }
+    request.append("\r\n");
+
+    auto write_buf = base::MakeRefCounted<net::DrainableIOBuffer>(
+        base::MakeRefCounted<net::StringIOBuffer>(request), request.size());
+    while (write_buf->BytesRemaining() > 0) {
+      net::TestCompletionCallback write_callback;
+      int written = write_callback.GetResult(socket.Write(
+          write_buf.get(), write_buf->BytesRemaining(),
+          write_callback.callback(), TRAFFIC_ANNOTATION_FOR_TESTS));
+      EXPECT_GT(written, 0);
+      if (written <= 0) {
+        return nullptr;
+      }
+      write_buf->DidConsume(written);
+    }
+
+    std::string response;
+    auto read_buf = base::MakeRefCounted<net::IOBufferWithSize>(2048);
+    while (net::HttpUtil::LocateEndOfHeaders(base::as_byte_span(response)) ==
+           std::string::npos) {
+      net::TestCompletionCallback read_callback;
+      int bytes_read = read_callback.GetResult(socket.Read(
+          read_buf.get(), read_buf->size(), read_callback.callback()));
+      EXPECT_GT(bytes_read, 0);
+      if (bytes_read <= 0) {
+        return nullptr;
+      }
+      response.append(read_buf->data(), bytes_read);
+    }
+
+    size_t end_of_headers =
+        net::HttpUtil::LocateEndOfHeaders(base::as_byte_span(response));
+    return base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(
+            std::string_view(response.data(), end_of_headers)));
+  }
 };
 
 TEST_F(DevToolsHttpHandlerWithApprovalTest, JsonRequestsReturn404) {
@@ -820,6 +897,130 @@ TEST_F(DevToolsHttpHandlerWithApprovalTest,
   StopServer();
 }
 
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       WebSocketApprovalIssuesAuthTokenAndAcceptsSubsequentRequest) {
+  int port = StartServer();
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .WillOnce(
+          [](base::OnceCallback<void(
+                 DevToolsManagerDelegate::AcceptConnectionResult)> callback) {
+            std::move(callback).Run(
+                DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
+          });
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance,
+              SetActiveWebSocketConnections(testing::_))
+      .Times(testing::AtLeast(1));
+
+  scoped_refptr<net::HttpResponseHeaders> headers1 =
+      PerformWebSocketHandshake(port, "/devtools/browser");
+  ASSERT_NE(headers1, nullptr);
+  EXPECT_EQ(101, headers1->response_code());
+  std::optional<std::string> token =
+      headers1->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(token.has_value());
+  EXPECT_FALSE(token->empty());
+
+  // Second request with valid token does not invoke AcceptDebugging (the
+  // WillOnce expectation above enforces a total cardinality of 1).
+  scoped_refptr<net::HttpResponseHeaders> headers2 = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", *token}});
+  ASSERT_NE(headers2, nullptr);
+  EXPECT_EQ(101, headers2->response_code());
+
+  // Non-browser WebSocket request with valid token is still rejected with 403.
+  scoped_refptr<net::HttpResponseHeaders> page_headers =
+      PerformWebSocketHandshake(port, "/devtools/page/test",
+                                {{"X-DevTools-Auth-Token", *token}});
+  ASSERT_NE(page_headers, nullptr);
+  EXPECT_EQ(403, page_headers->response_code());
+
+  StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       WebSocketInvalidAuthTokenFallsBackToApproval) {
+  int port = StartServer();
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .WillOnce(
+          [](base::OnceCallback<void(
+                 DevToolsManagerDelegate::AcceptConnectionResult)> callback) {
+            std::move(callback).Run(
+                DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
+          });
+
+  scoped_refptr<net::HttpResponseHeaders> headers = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", "invalid-token"}});
+  ASSERT_NE(headers, nullptr);
+  EXPECT_EQ(101, headers->response_code());
+  std::optional<std::string> new_token =
+      headers->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(new_token.has_value());
+  EXPECT_FALSE(new_token->empty());
+  EXPECT_NE("invalid-token", *new_token);
+
+  StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       WebSocketApprovalDoesNotIssueAuthTokenWhenDelegateDisallows) {
+  int port = StartServer();
+  ON_CALL(*MockDevToolsManagerDelegate::last_instance,
+          ShouldIssueDebuggingAuthTokens())
+      .WillByDefault(testing::Return(false));
+  // Each connection shows the approval dialog.
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .Times(2)
+      .WillRepeatedly(
+          [](base::OnceCallback<void(
+                 DevToolsManagerDelegate::AcceptConnectionResult)> callback) {
+            std::move(callback).Run(
+                DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
+          });
+
+  for (int i = 0; i < 2; ++i) {
+    scoped_refptr<net::HttpResponseHeaders> headers =
+        PerformWebSocketHandshake(port, "/devtools/browser");
+    ASSERT_NE(headers, nullptr);
+    EXPECT_EQ(101, headers->response_code());
+    EXPECT_FALSE(headers->HasHeader("X-DevTools-Auth-Token"));
+  }
+
+  StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       WebSocketIssuedAuthTokenIsIgnoredWhenDelegateDisallows) {
+  int port = StartServer();
+  // The second connection sends a valid token, but shows the approval dialog.
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .Times(2)
+      .WillRepeatedly(
+          [](base::OnceCallback<void(
+                 DevToolsManagerDelegate::AcceptConnectionResult)> callback) {
+            std::move(callback).Run(
+                DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
+          });
+
+  scoped_refptr<net::HttpResponseHeaders> headers1 =
+      PerformWebSocketHandshake(port, "/devtools/browser");
+  ASSERT_NE(headers1, nullptr);
+  EXPECT_EQ(101, headers1->response_code());
+  std::optional<std::string> token =
+      headers1->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(token.has_value());
+
+  ON_CALL(*MockDevToolsManagerDelegate::last_instance,
+          ShouldIssueDebuggingAuthTokens())
+      .WillByDefault(testing::Return(false));
+
+  scoped_refptr<net::HttpResponseHeaders> headers2 = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", *token}});
+  ASSERT_NE(headers2, nullptr);
+  EXPECT_EQ(101, headers2->response_code());
+  EXPECT_FALSE(headers2->HasHeader("X-DevTools-Auth-Token"));
+
+  StopServer();
+}
 
 TEST_F(DevToolsHttpHandlerWithServerTest, JsonActivateCloseRespectsAllowlist) {
   scoped_refptr<DevToolsAgentHost> host = DevToolsAgentHost::CreateForDiscovery();

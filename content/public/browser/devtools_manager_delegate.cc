@@ -155,6 +155,10 @@ void DevToolsManagerDelegate::AcceptDebugging(AcceptCallback callback) {
       content::DevToolsManagerDelegate::AcceptConnectionResult::kDeny);
 }
 
+bool DevToolsManagerDelegate::ShouldIssueDebuggingAuthTokens() const {
+  return false;
+}
+
 void DevToolsManagerDelegate::SetActiveWebSocketConnections(size_t count) {}
 
 DevToolsManagerDelegate::~DevToolsManagerDelegate() = default;

@@ -49,8 +49,10 @@ class CONTENT_EXPORT DevToolsManagerDelegate {
   };
 
   // When the remote debugging server is started in the approval mode, the
-  // AcceptDebugging() method is called for each connection. The result of
-  // that call determines whether the connection is allowed or denied.
+  // AcceptDebugging() method is called for each unauthenticated connection
+  // (connections without a valid auth token when
+  // ShouldIssueDebuggingAuthTokens() returns true). The result of that call
+  // determines whether the connection is allowed or denied.
   enum class AcceptConnectionResult {
     // The connection was denied by the user.
     kDeny,
@@ -232,6 +234,13 @@ class CONTENT_EXPORT DevToolsManagerDelegate {
   // Called when a new debugging connection is received if the
   // remote debugging server is started in approval mode.
   virtual void AcceptDebugging(AcceptCallback);
+  // Returns true if the remote debugging server in approval mode issues and
+  // accepts auth tokens. The server issues a token when the user approves a
+  // connection. A client that sends an issued token connects again without a
+  // new AcceptDebugging() call. The server calls this method for each
+  // connection. If it returns false, the server issues no token and ignores
+  // tokens that it issued before.
+  virtual bool ShouldIssueDebuggingAuthTokens() const;
   // Called when the number of active WebSocket connections changes
   // The embedder can use this information to update the UI.
   virtual void SetActiveWebSocketConnections(size_t count);

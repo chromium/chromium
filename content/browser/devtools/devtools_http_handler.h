@@ -14,6 +14,7 @@
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/string_split.h"
 #include "base/values.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_manager_delegate.h"
@@ -103,7 +104,11 @@ class DevToolsHttpHandler {
   void Send500(int connection_id,
                const std::string& message);
   void AcceptWebSocket(int connection_id,
-                       const net::HttpServerRequestInfo& request);
+                       const net::HttpServerRequestInfo& request,
+                       base::StringPairs response_headers = {});
+  void ConnectBrowserTarget(int connection_id,
+                            const net::HttpServerRequestInfo& request,
+                            base::StringPairs response_headers = {});
   void HandleDebuggingApproval(
       int connection_id,
       const net::HttpServerRequestInfo& request,
@@ -123,6 +128,7 @@ class DevToolsHttpHandler {
 
   DevToolsAgentHost::RemoteDebuggingServerMode mode_;
   std::set<std::string> remote_allow_origins_;
+  std::set<std::string> approved_tokens_;
   // The thread used by the devtools handler to run server socket.
   std::unique_ptr<base::Thread> thread_;
   std::string browser_guid_;
