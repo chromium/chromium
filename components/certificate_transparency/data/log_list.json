@@ -1,6 +1,6 @@
 {
-  "version": "100.3",
-  "log_list_timestamp": "2026-12-13T13:41:16Z",
+  "version": "101.1",
+  "log_list_timestamp": "2026-12-16T13:41:40Z",
   "operators": [
     {
       "name": "Google",
@@ -396,8 +396,8 @@
             "readonly": {
               "timestamp": "2025-09-18T17:20:00Z",
               "final_tree_head": {
-                "sha256_root_hash": "HWG3vP/FX6JRs5yyXDfrNoUA7D6TZAib9ZE2Llno0II=",
-                "tree_size": 68732791
+                "sha256_root_hash": "2H+fkyQkapPtDSgCZVAHUD6GShHJn0C/f0TPS1U3GcE=",
+                "tree_size": 68732793
               }
             }
           },
