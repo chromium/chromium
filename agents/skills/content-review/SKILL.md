@@ -335,10 +335,14 @@ When this skill is active:
    - **Automated review harness:** When invoked by an automated review agent or
      orchestrator that defines its own reporting tool or output schema, report
      each finding using that harness's format, anchored to exact 1-based file
-     paths and line ranges. Automated findings supplement `//content/` OWNER
-     review and don't replace it: don't emit approval-style verdicts (`LGTM`,
-     "the design is sufficient", "this change is harmless"); say "no issues
-     found" instead, and phrase design concerns you can't verify as questions.
+     paths and line ranges. Prefix the first line of each finding raised by this
+     skill with `[content-review]` (so it appears in collapsed Gerrit Checks
+     summaries), and end the message body with
+     `Feedback: https://crbug.com/596854898`. Automated findings supplement
+     `//content/` OWNER review and don't replace it: don't emit approval-style
+     verdicts (`LGTM`, "the design is sufficient", "this change is harmless");
+     say "no issues found" instead, and phrase design concerns you can't verify
+     as questions.
    - **Standalone / interactive review:** Start directly with the CL title, ID,
      and patchset (or branch/commit summary for local diffs) and a brief
      conclusion (`LGTM` if clean), followed by a **Suggested Gerrit Comments**
