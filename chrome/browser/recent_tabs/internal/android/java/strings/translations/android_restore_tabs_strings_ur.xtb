@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">منتخب</translation>
 <translation id="1356944128023012143">مطابقت پذیر کردہ آلات اور ان آلات سے منتخب کردہ ٹیبز جنہیں فریش بحالی کے ورک فلو پر بحال کیا جانا بند ہے۔</translation>
 <translation id="1816430105422765050">اس مینو آئٹم کے تحت دیگر مطابقت پذیر کردہ آلات میں تبدیل کریں۔</translation>
+<translation id="2279895109976596821">ٹیب گروپ <ph name="GROUP_TITLE" /> منتخب کریں</translation>
 <translation id="2575169127313449202">آپ نیچے مندرج آلے سے ٹیبز حاصل کر سکتے ہیں</translation>
 <translation id="3575801299326994724">فی الحال منتخب کردہ آلے سے بحال کرنے کے لیے منتخب کردہ ٹیبز کا جائزہ لیں۔</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> ٹیب، آخری بار اپ ڈیٹ کردہ: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> ٹیبز، آخری بار اپ ڈیٹ کردہ: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">غیر منتخب کردہ</translation>
 <translation id="8003146088970081079">وہ آلہ منتخب کریں جس سے آپ ٹیبز حاصل کرنا چاہتے ہیں</translation>
 <translation id="8019269305087157499">اس سے کھولیں</translation>
+<translation id="8534376667493353823">پہلے سے کھلا ہوا</translation>
 </translationbundle>

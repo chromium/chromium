@@ -417,6 +417,7 @@ Jei šis puslapis neveikia taip, kaip tikimasi, pabandykite leisti naudoti optim
 <translation id="5152381187352661267">Įgūdžiai naršyklėje „Chrome“</translation>
 <translation id="5163087008893166964">Sveiki, tai – „Chrome“; atidarytas naujas naršyklės langas</translation>
 <translation id="5166439563123238795">„Chrome“ reikalingas leidimas stebėti jūsų rankas</translation>
+<translation id="5168954962162525521">Klausti apie šį puslapį</translation>
 <translation id="5169778651486082413">Slaptažodžių naudojimas su „Chrome“ telefone</translation>
 <translation id="5170938038195470297">Jūsų profilio negalima naudoti, nes jis iš naujesnės „Google Chrome“ versijos.
 
@@ -867,6 +868,7 @@ Naujų žymių negalima išsaugoti paskyroje, kol ištrinsite kai kurias žymes.
 <translation id="93760716455950538">„ChromeOS Flex“ paleidimas iš naujo</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Panaikinti skirtuko bendrinimą su „Google“ paieška}one{Panaikinti # skirtuko bendrinimą su „Google“ paieška}few{Panaikinti # skirtukų bendrinimą su „Google“ paieška}many{Panaikinti # skirtuko bendrinimą su „Google“ paieška}other{Panaikinti # skirtukų bendrinimą su „Google“ paieška}}</translation>
 <translation id="945522503751344254">Siųsti atsiliepimą</translation>
+<translation id="977913350136942227">Uždaryti „Google Lens“</translation>
 <translation id="983803489796659991">Įdiegti nepavyko, nes atnaujinimo serveryje nėra jokių programos maišos duomenų.</translation>
 <translation id="989816563149873169">Naudojant spartųjį klavišą <ph name="SHORTCUT" /> galima perjungti „Chrome“ profilius</translation>
 </translationbundle>

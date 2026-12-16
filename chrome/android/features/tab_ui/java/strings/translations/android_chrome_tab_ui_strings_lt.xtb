@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Uždaryti kortelę.</translation>
 <translation id="4861953997778766866">Visi žmonės gali keisti bendrinamų skirtukų grupes</translation>
 <translation id="4871719318659334896">Uždaryti grupę</translation>
+<translation id="4873349390401707819">Pridėkite skirtukų prie paieškos</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Atkurti ir atidaryti skirtukų grupę „<ph name="TITLE_OF_GROUP" />“ su <ph name="TABS_COUNT_ONE" /> skirtuku, kurio spalva <ph name="COLOR_NAME" />.}one{Atkurti ir atidaryti skirtukų grupę „<ph name="TITLE_OF_GROUP" />“ su <ph name="TABS_COUNT_MANY" /> skirtuku, kurio spalva <ph name="COLOR_NAME" />.}few{Atkurti ir atidaryti skirtukų grupę „<ph name="TITLE_OF_GROUP" />“ su <ph name="TABS_COUNT_MANY" /> skirtukais, kurių spalva <ph name="COLOR_NAME" />.}many{Atkurti ir atidaryti skirtukų grupę „<ph name="TITLE_OF_GROUP" />“ su <ph name="TABS_COUNT_MANY" /> skirtuko, kurių spalva <ph name="COLOR_NAME" />.}other{Atkurti ir atidaryti skirtukų grupę „<ph name="TITLE_OF_GROUP" />“ su <ph name="TABS_COUNT_MANY" /> skirtukų, kurių spalva <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Atidaryti</translation>
 <translation id="4894777338623123366">Bendrinamas skirtuko ekranas</translation>

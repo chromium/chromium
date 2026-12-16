@@ -128,6 +128,7 @@
 <translation id="1437543266176261764">Chạy trong <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Chọn một thiết bị</translation>
 <translation id="1455845192930279203">Bạn vẫn muốn tải "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) xuống từ <ph name="DOWNLOAD_DOMAIN" />?</translation>
+<translation id="1458392174670503936">Tuỳ chỉnh Chrome theo ý bạn và mang theo bên mình</translation>
 <translation id="1460751212339734034">Tiết kiệm thời gian, tối giản thao tác</translation>
 <translation id="146522654774760805">Mật khẩu và tính năng tự động điền</translation>
 <translation id="1466383950273130737">Chọn ngôn ngữ cho Chrome</translation>
@@ -297,6 +298,7 @@ Chỉ những người có cụm mật khẩu mới đọc được dữ liệu 
 <translation id="2158475082070321257">Sao chép đường liên kết đến văn bản được làm nổi bật</translation>
 <translation id="2163089732491971196">Để sử dụng và lưu dữ liệu Chrome vào Tài khoản Google của bạn, hãy nhập cụm mật khẩu</translation>
 <translation id="2164015935042801524">Nhấp chuột phải vào đây để hiện các thẻ theo chiều dọc</translation>
+<translation id="216428714472334158">Hỏi Gemini mọi thứ, ngay trên thanh công cụ</translation>
 <translation id="2166228530126694506">Phiên bản <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">Tính năng mô tả hình ảnh đang tắt</translation>
 <translation id="2172905120685242547">Đóng cửa sổ?</translation>
@@ -861,7 +863,9 @@ Chỉ những người có cụm mật khẩu mới đọc được dữ liệu 
 <translation id="4320177379694898372">Không có kết nối Internet</translation>
 <translation id="4326079409704643112">Xác minh danh tính của bạn để lưu dữ liệu Chrome vào Tài khoản Google và sử dụng dữ liệu đó</translation>
 <translation id="4335835283689002019">Tính năng Duyệt web an toàn đang tắt</translation>
+<translation id="4340891501470176587">Đăng nhập vào Chrome để sử dụng dấu trang, mật khẩu và nhiều nội dung khác trên mọi thiết bị của bạn</translation>
 <translation id="4343250402091037179">Để tìm kiếm trong một trang web cụ thể hoặc một phần của Chrome, hãy nhập lối tắt của trang web hoặc phần đó vào thanh địa chỉ, sau đó nhập phím tắt ưu tiên của bạn.</translation>
+<translation id="4349691813584114052">Không thể mở lại các thẻ</translation>
 <translation id="4351244548802238354">Đóng hộp thoại</translation>
 <translation id="4352287748243729941">Dùng mật khẩu <ph name="PROVIDER" /> của bạn?</translation>
 <translation id="4355272626458588338">Bạn có thể thêm dấu trang để truy cập lại một trang mà bạn thấy quan trọng</translation>
@@ -1572,6 +1576,7 @@ Ví dụ: một số trang web có thể phản hồi yêu cầu này bằng cá
 <translation id="6965382102122355670">OK</translation>
 <translation id="6965978654500191972">Thiết bị</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Xem <ph name="TABS_COUNT_ONE" /> thẻ có hoạt động mới trong các nhóm thẻ được chia sẻ}other{Xem <ph name="TABS_COUNT_MANY" /> thẻ có hoạt động mới trong các nhóm thẻ được chia sẻ}}</translation>
+<translation id="6970220839340059505">Không thể mở lại thẻ</translation>
 <translation id="6971555615916967190">Đã mở các lựa chọn ưu tiên của Chế độ đọc ở nửa dưới của màn hình</translation>
 <translation id="6971862865055170158">Không phê duyệt</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, thẻ mới hoặc thẻ đã cập nhật</translation>

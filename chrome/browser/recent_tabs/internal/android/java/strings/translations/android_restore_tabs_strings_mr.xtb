@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">निवडले</translation>
 <translation id="1356944128023012143">नवीन रिस्टोअर वर्कफ्लोवर रिस्टोअर करण्यासाठी त्या डिव्हाइसमधील सिंक केलेली डिव्हाइस आणि निवडलेल्या टॅबची सूची बंद आहे.</translation>
 <translation id="1816430105422765050">या मेनू आयटम अंतर्गत इतर सिंक केलेल्या डिव्हाइसवर बदला.</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> टॅब गट निवडा</translation>
 <translation id="2575169127313449202">तुम्ही खाली सूचीबद्ध केलेल्या डिव्हाइसवरील टॅब मिळवू शकता</translation>
 <translation id="3575801299326994724">सध्या निवडलेल्या डिव्हाइसवरून रिस्टोअर करण्यासाठी निवडलेल्या टॅबचे पुनरावलोकन करा.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> टॅब, शेवटचा अपडेट केला: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> टॅब, शेवटचे अपडेट केले: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">न निवडलेले</translation>
 <translation id="8003146088970081079">तुम्हाला ज्या डिव्हाइसवरील टॅब मिळवायचे आहे ते डिव्हाइस निवडा</translation>
 <translation id="8019269305087157499">यामधून उघडा</translation>
+<translation id="8534376667493353823">आधीपासून उघडले आहे</translation>
 </translationbundle>

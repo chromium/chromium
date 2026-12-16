@@ -413,6 +413,7 @@ Ako ova stranica ne funkcionira ispravno, dopustite optimizaciju.</translation>
 <translation id="5152381187352661267">Vještine u Chromeu</translation>
 <translation id="5163087008893166964">Dobro došli u Chrome; otvorio se novi prozor preglednika</translation>
 <translation id="5166439563123238795">Chrome treba dopuštenje za praćenje pokreta vaših ruku</translation>
+<translation id="5168954962162525521">Postavite pitanje o ovoj stranici</translation>
 <translation id="5169778651486082413">Upotrebljavajte svoje zaporke uz Chrome na telefonu</translation>
 <translation id="5170938038195470297">Vaš se profil ne može upotrijebiti jer pripada novijoj verziji proizvoda Google Chrome. Neke značajke možda nisu dostupne. Navedite drugi direktorij profila ili upotrijebite noviju verziju proizvoda Chrome.</translation>
 <translation id="5174969993834422967">Uglavnom blokirate obavijesti. Da biste dopustili web-lokaciji da vas obavještava, kliknite ikonu obavijesti u desnom kutu trake za lokaciju.</translation>
@@ -859,6 +860,7 @@ Nove oznake ne mogu se spremiti na vaš račun dok neke ne izbrišete. Ako se sa
 <translation id="93760716455950538">Ponovo pokretanje ChromeOS Flexa</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Poništi dijeljenje kartice s Google pretraživanjem}one{Poništi dijeljenje # kartice s Google pretraživanjem}few{Poništi dijeljenje # kartice s Google pretraživanjem}other{Poništi dijeljenje # kartica s Google pretraživanjem}}</translation>
 <translation id="945522503751344254">Pošaljite povratne informacije</translation>
+<translation id="977913350136942227">Zatvori Google objektiv</translation>
 <translation id="983803489796659991">Instalacija nije uspjela jer poslužitelj za ažuriranje nema hashiranih podataka za aplikaciju.</translation>
 <translation id="989816563149873169">Pomoću prečaca <ph name="SHORTCUT" /> možete se prebacivati između profila u Chromeu</translation>
 </translationbundle>

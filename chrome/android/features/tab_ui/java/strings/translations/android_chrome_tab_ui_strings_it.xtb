@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Ignora la scheda.</translation>
 <translation id="4861953997778766866">Tutti possono apportare modifiche ai tuoi gruppi di schede condivisi</translation>
 <translation id="4871719318659334896">Chiudi gruppo</translation>
+<translation id="4873349390401707819">Aggiungi schede alla ricerca</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Ripristina e apri il gruppo di schede <ph name="TITLE_OF_GROUP" /> con <ph name="TABS_COUNT_ONE" /> scheda, colore <ph name="COLOR_NAME" />.}other{Ripristina e apri il gruppo di schede <ph name="TITLE_OF_GROUP" /> con <ph name="TABS_COUNT_MANY" /> schede, colore <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Apri</translation>
 <translation id="4894777338623123366">Condivisione schermo della scheda in corso…</translation>

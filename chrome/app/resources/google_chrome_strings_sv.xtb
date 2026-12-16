@@ -868,6 +868,7 @@ Nya bokmärken kan inte sparas i ditt konto förrän du har raderat några. Om d
 <translation id="93760716455950538">Starta om ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Sluta dela fliken med Google Sök}other{Sluta dela # flikar med Google Sök}}</translation>
 <translation id="945522503751344254">Skicka feedback</translation>
+<translation id="977913350136942227">Stäng Google Lens</translation>
 <translation id="983803489796659991">Installationen misslyckades eftersom uppdateringsservern inte har någon hashdata för appen.</translation>
 <translation id="989816563149873169">Du kan använda <ph name="SHORTCUT" /> för att byta mellan Chrome-profiler</translation>
 </translationbundle>

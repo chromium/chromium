@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="am">
+<translation id="1074351264807130949">Gemini በChrome ውስጥ በትሮችዎ ውስጥ ለመሥራት እና እንደ ቀጠሮዎችን ማስያዝ፣ የግዢ ጋሪዎችን መፍጠር እና ሌሎችም ያሉ ነገሮችን እንዲያከናውኑ ለማገዝ ራስ-ሰር ማሰስን ይጠቀማል። እርምጃዎቹን ያሳያል እና ልዩ ጥንቃቄ የሚያስፈልጋቸውን እርምጃዎች ከመውሰዱ በፊት ለማረጋገጥ ይሞክራል። በማንኛውም ጊዜ ማቆም ወይም መቆጣጠር ይችላሉ።</translation>
 <translation id="1076643793026027628">Chrome የYouTube ማንነት የማያሳውቁ አገናኞችን በራስ-ሰር በማንነት የማያሳውቅ ይከፍታል።</translation>
 <translation id="1081114897601629648">የሚከተሉት የይለፍ ቃላት ወደ Google የይለፍ ቃል አስተዳዳሪ አልመጡም፣ ምክንያቱም ከመስፈርቶቹ ጋር አይዛመዱም።</translation>
 <translation id="1086486568852410168">በGoogle ሌንስ ይፈልጉ</translation>
@@ -164,6 +165,7 @@
 <translation id="4647910807533196601">Chrome ውስጥ የእኔ የቅርብ ጊዜ ትርን ክፈት።</translation>
 <translation id="4693084815234024320">Chrome ማንነት የማያሳውቅ ውስጥ ነዎት</translation>
 <translation id="4713740144985377441">ፋይልዎን ለመስቀል ወደ Chrome ይመለሱ</translation>
+<translation id="472030797110265740">Gemini በChrome ውስጥ በትሮችዎ ውስጥ ለመሥራት እና የሚሰጡትን ተግባራት ለማጠናቀቅ ራስ-ሰር አሰሳን ይጠቀማል። <ph name="BEGIN_LINK" />የበለጠ ለመረዳት<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">በየትኛውም ቦታ Chrome ይጠቀሙ</translation>
 <translation id="4733290155432110050">በቀጥታ ወደ Chrome ይዝለሉ</translation>
 <translation id="4738647308035481133">የGoogle Chrome ገፅ</translation>
@@ -245,6 +247,7 @@
 <translation id="6373751563207403289">የደህንነት ፍተሻ እርስዎን ከውሂብ ጥሰቶች፣ ደህንነታቸው ካልተጠበቁ ድር ጣቢያዎች እና ከተጨማሪ ነገሮች ይጠብቅዎታል። Chrome ለእርስዎ በሚያገኛቸው ማናቸውም የግላዊነት ወይም የደህንነት ችግሮች ላይ ማንቂያዎችን ይቀበሉ።</translation>
 <translation id="6389317667633680932">ከChrome ማግኘት የሚቻለውን ሁሉ ለማግኘት የሚያግዙዎትን አዳዲስ ባሕሪያት ያስሱ።</translation>
 <translation id="6427126399757991875">የእርስዎ ድርጅት Chromeን እያዋቀረ ነው...</translation>
+<translation id="6453685805545451386">በChrome ራስ-ሰር ማሰስ ነገሮችን ያከናውኑ</translation>
 <translation id="6481963882741794338">Chromeን እና ሌሎች የGoogle አገልግሎቶችን ግላዊነት ለማላበስ እና ለሌሎች ዓላማዎች ያገናኟቸው</translation>
 <translation id="6484712497741564393">እንደ <ph name="EMAIL" /> ሆነው ገብተዋል።
 

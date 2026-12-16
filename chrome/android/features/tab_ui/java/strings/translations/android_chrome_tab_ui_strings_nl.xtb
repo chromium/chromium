@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">De kaart sluiten.</translation>
 <translation id="4861953997778766866">Iedereen kan wijzigingen aanbrengen in je gedeelde tabbladgroepen</translation>
 <translation id="4871719318659334896">Groep sluiten</translation>
+<translation id="4873349390401707819">Tabbladen toevoegen aan je zoekopdracht</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Herstel en open de tabbladgroep <ph name="TITLE_OF_GROUP" /> met <ph name="TABS_COUNT_ONE" /> tabblad, kleur <ph name="COLOR_NAME" />.}other{Herstel en open de tabbladgroep <ph name="TITLE_OF_GROUP" /> met <ph name="TABS_COUNT_MANY" /> tabbladen, kleur <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Openen</translation>
 <translation id="4894777338623123366">Tabbladscherm delen</translation>

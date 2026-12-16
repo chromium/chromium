@@ -940,6 +940,7 @@
 <translation id="4628972300801601502">၃၆၀° နှစ်ထပ်ပုံ</translation>
 <translation id="4634124774493850572">စကားဝှက်ကို အသုံးပြုရန်</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{စကားဝှက် ၁ ခုနှင့် အခြားအချက်အလက်များကို ဤစက်တွင်သာ သိမ်းသည်။ အခြားစက်များ၌သုံးရန် ၎င်းတို့ကို သင်၏ Google Account တွင် သိမ်းပါ။}other{စကားဝှက် # ခုနှင့် အခြားအချက်အလက်များကို ဤစက်တွင်သာ သိမ်းသည်။ အခြားစက်များ၌သုံးရန် ၎င်းတို့ကို သင်၏ Google Account တွင် သိမ်းပါ။}}</translation>
+<translation id="4634967805680719927">Gemini နှင့် Chrome တို့သည် သင့်ကင်မရာသုံးရန် ခွင့်ပြုချက်လိုအပ်သည်</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{ကျိုးပေါက်ထားသည့် စကားဝှက် 1 ခု}other{ကျိုးပေါက်ထားသည့် စကားဝှက် # ခု}}</translation>
 <translation id="4641919525231168205">နောက်စာမျက်နှာသို့ သွားရန်</translation>
 <translation id="4642472735733036929">ဈေးနှုန်းစောင့်ကြည့်ခြင်း ရပ်သွားသည်</translation>
@@ -1041,6 +1042,7 @@
 <translation id="4996042648402406470">ရယူရန်</translation>
 <translation id="4996095658297597226">အကြံပြုထားသည့် စကားဝှက်ကို သုံးမလား။</translation>
 <translation id="4996275162531289114">Google ၏ အလုံခြုံဆုံး ဘရောင်ဇာအသုံးပြုမှု</translation>
+<translation id="4999530514893182271">ပရိုဖိုင်ပုံ ပြောင်းရန်</translation>
 <translation id="5007392906805964215">ပြန်ကြည့်ရန်</translation>
 <translation id="5010886807652684893">ရုပ်မြင်ပြသခြင်း</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> သည် ချိတ်ဆက်လိုပါသည်</translation>

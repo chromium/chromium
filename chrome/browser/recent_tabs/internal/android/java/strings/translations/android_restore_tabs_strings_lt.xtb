@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Pasirinkta</translation>
 <translation id="1356944128023012143">Sinchronizuotų įrenginių ir pasirinktų tų įrenginių skirtukų, kuriuos bus galima atkurti atliekant naujus atkūrimo veiksmus, sąrašas uždarytas.</translation>
 <translation id="1816430105422765050">Pakeiskite į kitus sinchronizuotus įrenginius naudodami šį meniu elementą.</translation>
+<translation id="2279895109976596821">Pasirinkti skirtukų grupę „<ph name="GROUP_TITLE" />“</translation>
 <translation id="2575169127313449202">Skirtukus galite gauti iš toliau nurodyto įrenginio</translation>
 <translation id="3575801299326994724">Peržiūrėkite pasirinktus skirtukus, kuriuos norite atkurti iš šiuo metu pasirinkto įrenginio.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> skirtukas, paskutinį kartą atnaujinta: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> skirtukas, paskutinį kartą atnaujinta: <ph name="TIME_SINCE_MODIFIED" />}few{<ph name="TABS_COUNT_MANY" /> skirtukai, paskutinį kartą atnaujinta: <ph name="TIME_SINCE_MODIFIED" />}many{<ph name="TABS_COUNT_MANY" /> skirtuko, paskutinį kartą atnaujinta: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> skirtukų, paskutinį kartą atnaujinta: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Nepasirinkta</translation>
 <translation id="8003146088970081079">Pasirinkite įrenginį, iš kurio norite gauti skirtukus</translation>
 <translation id="8019269305087157499">Atidaryti iš</translation>
+<translation id="8534376667493353823">Jau atidaryta</translation>
 </translationbundle>

@@ -70,6 +70,7 @@
 <translation id="1110994991967754504"><ph name="PERMISSION_NAME" />ৰ বাবে অনুমতি বাছনি কৰক</translation>
 <translation id="1113000785583998331">IBAN ছেভ কৰিবনে?</translation>
 <translation id="1113869188872983271">পুনঃক্ৰম কৰাটো &amp;আনডু কৰক</translation>
+<translation id="1118223006730336949">কোনো কাৰ্য লগ কৰা হোৱা নাই</translation>
 <translation id="1119009590493440389"><ph name="MANAGE_SYNC_FOCUSED_FRIENDLY_MATCH_TEXT" />, আপুনি আপোনাৰ Google একাউণ্টত Chromeৰ কি তথ্য ছেভ কৰে সেয়া পৰিচালনা কৰিবলৈ প্ৰথমে টেব আৰু তাৰ পাছত এণ্টাৰ টিপক</translation>
 <translation id="1121990216147052230">মোৰ বাবে এখন কৰণীয় কাৰ্যৰ সূচী বনাওক</translation>
 <translation id="1123753900084781868">এই মুহূৰ্তত লাইভ কেপশ্বন উপলব্ধ নহয়</translation>
@@ -344,6 +345,7 @@
 <translation id="1569487616857761740">ম্যাদ উকলাৰ তাৰিখ দিয়ক</translation>
 <translation id="1569694109004336106">Google Chromeএ পাছৱৰ্ড পূৰ কৰিবলৈ Windows Hello অন কৰিবলৈ চেষ্টা কৰি আছে।</translation>
 <translation id="1569905000953679183">এক্সটেনশ্বন ইনষ্টল কৰাৰ নীতি আহৰণ</translation>
+<translation id="1571727024875938018">আপুনি চাবলৈ চেষ্টা কৰা ছাইটটোৰ আক্ৰমণকাৰীসকলে আপোনাক এনেকুৱা ক্ষতিকাৰক ছফ্টৱেৰ ইনষ্টল কৰিবলৈ ছলনা কৰিব পাৰে যিয়ে আপুনি ব্ৰাউজ কৰাৰ ধৰণত প্ৰভাৱ পেলাব পাৰে — উদাহৰণস্বৰূপে, আপোনাৰ গৃহপৃষ্ঠা সলনি কৰি বা আপুনি চোৱা ছাইটটোত অতিৰিক্ত বিজ্ঞাপন দেখুৱায়। ক্ষতিৰ পৰা হাত সাৰিবলৈ Androidএ সুৰক্ষিত স্থানলৈ উভতি যাবলৈ দৃঢ়ভাৱে চুপাৰিছ কৰে। <ph name="BEGIN_LEARN_MORE_LINK" />এই সকীয়নিৰ বিষয়ে অধিক জানক<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="1572383686781055412">সুৰক্ষিতভাৱে KTN আপডে’ট কৰক</translation>
 <translation id="1572765991610098222"><ph name="WIDTH" /> x <ph name="HEIGHT" /> ইঞ্চি</translation>
 <translation id="1574714699824202614">পৰিশোধ পদ্ধতি সত্যাপন কৰি থকা হৈছে</translation>
@@ -1026,6 +1028,7 @@
 <translation id="26774279487328902"><ph name="GROUP_COUNT" /> টেবৰ গোট আৰু উপলব্ধ নহয়</translation>
 <translation id="2677748264148917807">ত্যাগ কৰক</translation>
 <translation id="2679216653373462289">আপোনাৰ ম’শ্বন আৰু পোহৰৰ ছেন্সৰ ব্যৱহাৰ কৰক</translation>
+<translation id="2679292132982805454">আপুনি ব্ৰাউজ কৰি থকাৰ সময়ত আপোনাক সুৰক্ষিত ৰাখিবলৈ Androidত কিছুমান বিল্ট-ইন সুৰক্ষা সুবিধা আছে — যেনে Googleৰ সুৰক্ষিত ব্ৰাউজিং, যিয়ে আপুনি চাবলৈ চেষ্টা কৰা ছাইটটোত <ph name="BEGIN_LINK" />শেহতীয়াকৈ মালৱেৰ চিনাক্ত কৰিছে<ph name="END_LINK" />।</translation>
 <translation id="2679659833697380">আপোনাৰ তথ্য আপোনাৰ ডিভাইচত ছেভ কৰা হয়</translation>
 <translation id="2683195745483370038">অন্য ফলাফল পোৱা গৈছে</translation>
 <translation id="2686919536310834199">হেল্প মী ৰাইটৰ বাবে মতামত পঠিয়াওক</translation>
@@ -1743,6 +1746,7 @@
 <translation id="388632593194507180">নিৰীক্ষণ কৰি থকা বুলি চিনাক্ত কৰা হৈছে</translation>
 <translation id="3886948180919384617">ষ্টেকাৰ ৩</translation>
 <translation id="3890664840433101773">ইমেইল যোগ কৰক</translation>
+<translation id="3892361780508447729">আপুনি ব্ৰাউজ কৰি থকাৰ সময়ত আপোনাক সুৰক্ষিত ৰাখিবলৈ Androidত কিছুমান বিল্ট-ইন সুৰক্ষা সুবিধা আছে — যেনে Googleৰ সুৰক্ষিত ব্ৰাউজিং, যিয়ে আপুনি চাবলৈ চেষ্টা কৰা ছাইটটোত <ph name="BEGIN_LINK" />শেহতীয়াকৈ ফিশ্বিং চিনাক্ত কৰিছে<ph name="END_LINK" />। ফিশ্বিং ছাইটসমূহে আপোনাক ঠগিবলৈ অন্য ছাইটৰ ছদ্মৱেশ ধাৰণ কৰে।<ph name="NEW_LINE" />আনকি সাধাৰণতে সুৰক্ষিত ছাইটসমূহো কেতিয়াবা আক্ৰমণকাৰীয়ে হেক কৰে। আপুনি যদি কিবা ভুল হৈছে আৰু এই ছাইটটোত কোনো বিপদ নাই বুলি ভাবে <ph name="BEGIN_ERROR_LINK" />আমাক জনাওক<ph name="END_ERROR_LINK" />।</translation>
 <translation id="3892626428170730309">সুৰক্ষিতভাৱে পাছপ’ৰ্ট ছেভ কৰক</translation>
 <translation id="3897092660631435901">মেনু</translation>
 <translation id="3901925938762663762">কার্ডখনৰ ম্যাদ উকলিল</translation>
@@ -1912,6 +1916,7 @@
 <translation id="4176463684765177261">অক্ষম আছে</translation>
 <translation id="4178863275556660738">কাৰ্ডৰ বাহিৰে অন্য কোনো পৰিশোধ পদ্ধতিৰ জৰিয়তে পৰিশোধ কৰক</translation>
 <translation id="4179515394835346607"><ph name="ROW_NAME" /> <ph name="ROW_CONTENT" /></translation>
+<translation id="4179882094253302558">আপুনি চাবলৈ চেষ্টা কৰি থকা ছাইটটোত থকা আক্ৰমণকাৰীসকলে আপোনাক কোনো ছফ্টৱেৰ ইনষ্টল কৰিবলৈ বা আপোনাৰ পাছৱৰ্ড, ফট’ বা ক্ৰেডিট কাৰ্ডৰ নম্বৰৰ দৰে তথ্য ফাদিল কৰিবলৈ ছলনা কৰিব পাৰে। Androidএ পুনৰ সুৰক্ষা ব্যৱস্থা গ্ৰহণ কৰিবলৈ দৃঢ়ভাৱে চুপাৰিছ কৰে। <ph name="BEGIN_LEARN_MORE_LINK" />এই সকীয়নিৰ বিষয়ে অধিক জানক<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="4185037616931963178">ৰিড্ৰেছ নম্বৰ সুৰক্ষিতভাৱে আপডে’ট কৰক</translation>
 <translation id="4186035307311647330">মূল্য ট্ৰেক কৰা বন্ধ কৰক</translation>
 <translation id="4191334393248735295">দৈৰ্ঘ্য</translation>
@@ -2734,6 +2739,7 @@
 <translation id="5512381366239323820">কেমেৰা ফাইল</translation>
 <translation id="5513528801833998679">ডিভাইচত ছাইন ইন কৰাটো ব্যৱহাৰ কৰক</translation>
 <translation id="5515388687005870733">৫৫ x ৮৫ মি.মি.</translation>
+<translation id="5517076320656040650">আপুনি ব্ৰাউজ কৰি থকাৰ সময়ত আপোনাক সুৰক্ষিত ৰাখিবলৈ Androidত কিছুমান বিল্ট-ইন সুৰক্ষা সুবিধা আছে — যেনে Googleৰ সুৰক্ষিত ব্ৰাউজিং, যিয়ে আপুনি চাবলৈ চেষ্টা কৰা ছাইটটোত <ph name="BEGIN_LINK" />শেহতীয়াকৈ ক্ষতিকাৰক ছফ্টৱেৰ চিনাক্ত কৰিছে<ph name="END_LINK" />।</translation>
 <translation id="5519516356611866228">আপুনি কৰা সালসলনিসমূহৰ সৈতে</translation>
 <translation id="5519696598216267194">কাগজ (আগতে পাঞ্চ কৰা)</translation>
 <translation id="5520105693415771152">আপোনাৰ বৰ্তমানৰ তথ্য দেখা নাই নেকি? এয়া আপডে’ট কৰিবলৈ আপোনাৰ প্ৰদানকাৰীৰ সৈতে যোগাযোগ কৰক।</translation>
@@ -3060,6 +3066,7 @@
 <translation id="6060009363608157444">অমান্য DnsOverHttps ম’ড।</translation>
 <translation id="6062405040252994646">সঁজুলি</translation>
 <translation id="6062937464449575061">মূল্য ট্ৰেক কৰা বন্ধ কৰক</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">AI ম’ডৰ জৰিয়তে এই টেবটোৰ বিষয়ে প্ৰশ্ন সোধক</translation>
 <translation id="6070432475334343308"><ph name="CLOUD_PROVIDER" />ৰ <ph name="FOLDER_NAME" />ত এটা বা ততোধিক ফাইল আপল’ড কৰা হোৱা নাই</translation>
 <translation id="6071503852498277813">সমলৰ বুকমাৰ্ক পাৰ্ছাৰ সেৱা</translation>
@@ -3200,6 +3207,7 @@
 <translation id="6305205051461490394"><ph name="URL" />ত উপনীত হ’ব নোৱাৰি৷</translation>
 <translation id="6306713302480826305">এই ঠিকনাটো এইটো আৰু আপোনাৰ অন্য ছাইন-ইন কৰা ডিভাইচসমূহৰ পৰা মচি পেলোৱা হ’ব</translation>
 <translation id="6307968763353904914">এই মুহূৰ্তত আপোনাৰ বেংকে এই পৰিশোধ পদ্ধতিটোৰ বাবে ভাৰ্ছুৱেল কাৰ্ড প্ৰদান কৰিব নোৱাৰে, কিন্তু আপুনি তথাপি অনলাইনত পৰিশোধ কৰিবলৈ আপোনাৰ <ph name="CARD_LABEL" /> ব্যৱহাৰ কৰিব পাৰে।</translation>
+<translation id="6308458746221711905">আপুনি চাবলৈ চেষ্টা কৰা ছাইটটোৰ আক্ৰমণকাৰীসকলে ক্ষতিকাৰক ছফ্টৱেৰ ইনষ্টল কৰিব পাৰে যিয়ে আপোনাৰ পাছৱৰ্ড, ফট’, বাৰ্তা বা ক্ৰেডিট কাৰ্ডৰ নম্বৰৰ দৰে তথ্য চুৰি কৰে বা মচি পেলায়। Androidএ পুনৰ সুৰক্ষা ব্যৱস্থা গ্ৰহণ কৰিবলৈ দৃঢ়ভাৱে চুপাৰিছ কৰে। <ph name="BEGIN_LEARN_MORE_LINK" />এই সকীয়নিৰ বিষয়ে অধিক জানক<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="6309662731179180634">এটা বিষয়বস্তুৰ ওপৰত মোক কুইজ সোধক</translation>
 <translation id="6311410654831092784">কাৰ্ড ষ্টক</translation>
 <translation id="6311642842034740437">নাম দিয়া অৱস্থান</translation>
@@ -3296,6 +3304,7 @@
 <translation id="6446608382365791566">অধিক তথ্য যোগ দিয়ক</translation>
 <translation id="6447842834002726250">কুকীসমূহ</translation>
 <translation id="6448371595882710519">ডেটা নিয়ন্ত্ৰণৰ বিষয়ে অধিক জানক</translation>
+<translation id="6449111415641327648">আপোনাৰ নিজৰ প্ৰশ্ন সোধক</translation>
 <translation id="6450077999570164268">কুৱাৰ্ট’</translation>
 <translation id="6450212216969386944">এনভেল’প শ্বু ৪০</translation>
 <translation id="6451458296329894277">ফৰ্ম পুনৰ দাখিল কৰিবলৈ নিশ্চিত কৰক</translation>

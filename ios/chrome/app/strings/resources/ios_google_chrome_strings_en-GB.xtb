@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="en-GB">
+<translation id="1074351264807130949">Gemini in Chrome uses auto browse to work in your tabs and help you get things done, like book appointments, create shopping baskets and more. It shows its steps and tries to confirm before taking sensitive ones. You can stop or take over at any time.</translation>
 <translation id="1076643793026027628">Chrome automatically opens YouTube Incognito links in Incognito.</translation>
 <translation id="1081114897601629648">The following passwords were not imported to Google Password Manager, because they don't match with the requirements.</translation>
 <translation id="1086486568852410168">Search with Google Lens</translation>
@@ -164,6 +165,7 @@ New bookmarks can't be saved in your account until you delete some. If you sign 
 <translation id="4647910807533196601">Open my latest tab in Chrome.</translation>
 <translation id="4693084815234024320">You're in Chrome Incognito</translation>
 <translation id="4713740144985377441">Return to Chrome to upload your file</translation>
+<translation id="472030797110265740">Gemini in Chrome uses auto browse to work in your tabs and complete tasks that you give it. <ph name="BEGIN_LINK" />Learn more<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Use Chrome everywhere</translation>
 <translation id="4733290155432110050">Jump straight to Chrome</translation>
 <translation id="4738647308035481133">Google Chrome page</translation>
@@ -245,6 +247,7 @@ Try waiting a few minutes before switching accounts. If you switch accounts now,
 <translation id="6373751563207403289">Safety Check keeps you safe from data breaches, unsafe websites and more. Receive alerts on any privacy or security issues that Chrome detects for you.</translation>
 <translation id="6389317667633680932">Explore new features that help you get the most out of Chrome.</translation>
 <translation id="6427126399757991875">Your organisation is setting up Chrome…</translation>
+<translation id="6453685805545451386">Get things done with Chrome auto browse</translation>
 <translation id="6481963882741794338">Link Chrome and other Google services for personalisation and other purposes</translation>
 <translation id="6484712497741564393">Signed in as <ph name="EMAIL" />.
 

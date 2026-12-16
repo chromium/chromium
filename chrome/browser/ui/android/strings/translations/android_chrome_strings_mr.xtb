@@ -128,6 +128,7 @@
 <translation id="1437543266176261764"><ph name="APP_NAME" /> मध्ये रन होत आहे</translation>
 <translation id="1452651021404174820">डिव्हाइस निवडा</translation>
 <translation id="1455845192930279203">तुम्हाला तरीही <ph name="DOWNLOAD_DOMAIN" /> वरून "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) डाउनलोड करायची आहे का?</translation>
+<translation id="1458392174670503936">Chrome ला तुमचे स्वतःचे बनवा आणि ते नेहमी सोबत ठेवा</translation>
 <translation id="1460751212339734034">वेळ वाचवा, कमी टाइप करा</translation>
 <translation id="146522654774760805">पासवर्ड आणि ऑटोफिल</translation>
 <translation id="1466383950273130737">Chrome ची भाषा निवडा</translation>
@@ -862,7 +863,9 @@
 <translation id="4320177379694898372">कोणतेही इंटरनेट कनेक्शन नाही</translation>
 <translation id="4326079409704643112">तुमच्या Google खाते मधील Chrome डेटा वापरण्यासाठी आणि सेव्ह करण्यासाठी, हे तुम्हीच असल्याची पडताळणी करा</translation>
 <translation id="4335835283689002019">सुरक्षित ब्राउझिंग बंद आहे</translation>
+<translation id="4340891501470176587">तुमच्या सर्व डिव्हाइसवर तुमचे बुकमार्क, पासवर्ड आणि आणखी बऱ्याच गोष्टी मिळवण्यासाठी Chrome मध्ये साइन इन करा</translation>
 <translation id="4343250402091037179">विशिष्ट साइट किंवा Chrome चा भाग शोधण्यासाठी, त्याचा शॉर्टकट आणि त्यानंतर तुमचा प्राधान्य दिलेला कीबोर्ड शॉर्टकट अ‍ॅड्रेस बारमध्ये टाइप करा.</translation>
+<translation id="4349691813584114052">टॅब पुन्हा उघडू शकत नाही</translation>
 <translation id="4351244548802238354">डायलॉग बंद करा</translation>
 <translation id="4352287748243729941">तुमचा <ph name="PROVIDER" /> पासवर्ड वापरायचा आहे का?</translation>
 <translation id="4355272626458588338">तुम्ही बुकमार्क जोडून तुमच्यासाठी महत्त्वाच्या असलेल्या पेजवर परत जाऊ शकता</translation>
@@ -1573,6 +1576,7 @@
 <translation id="6965382102122355670">ठीक आहे</translation>
 <translation id="6965978654500191972">डिव्हाइस</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{शेअर केलेल्या टॅब गटांमध्ये नवीन अ‍ॅक्टिव्हिटी असलेला <ph name="TABS_COUNT_ONE" /> टॅब पहा}other{शेअर केलेल्या टॅब गटांमध्ये नवीन अ‍ॅक्टिव्हिटी असलेले <ph name="TABS_COUNT_MANY" /> टॅब पहा}}</translation>
+<translation id="6970220839340059505">टॅब पुन्हा उघडू शकत नाही</translation>
 <translation id="6971555615916967190">वाचन मोड प्राधान्ये अर्ध्या उंचीवर उघडली आहेत</translation>
 <translation id="6971862865055170158">मंजुरी देऊ नका</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, नवीन किंवा अपडेट केलेला टॅब</translation>

@@ -863,6 +863,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4326079409704643112">Google アカウントで Chrome のデータを使用、保存するには、本人確認を行ってください</translation>
 <translation id="4335835283689002019">セーフ ブラウジングはオフになっています</translation>
 <translation id="4343250402091037179">特定のサイトや Chrome のセクションを検索するには、アドレスバーにそれらのショートカットを入力して、設定したキーボード ショートカットを押します。</translation>
+<translation id="4349691813584114052">タブを再度開けません</translation>
 <translation id="4351244548802238354">ダイアログを閉じる</translation>
 <translation id="4352287748243729941"><ph name="PROVIDER" /> のパスワードを使用しますか？</translation>
 <translation id="4355272626458588338">重要なページは、ブックマークに追加しておくとすぐにアクセスできます</translation>
@@ -1573,6 +1574,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6965382102122355670">OK</translation>
 <translation id="6965978654500191972">デバイス</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{新しいアクティビティがある共有タブグループの <ph name="TABS_COUNT_ONE" /> 個のタブを表示}other{新しいアクティビティがある共有タブグループの <ph name="TABS_COUNT_MANY" /> 個のタブを表示}}</translation>
+<translation id="6970220839340059505">タブを再度開けません</translation>
 <translation id="6971555615916967190">リーディング モードの設定が画面の下半分に表示されています</translation>
 <translation id="6971862865055170158">承認しない</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />、新しいタブまたは更新されたタブ</translation>

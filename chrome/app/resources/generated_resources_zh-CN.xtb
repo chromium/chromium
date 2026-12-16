@@ -96,6 +96,7 @@
 <translation id="1090126737595388931">没有任何后台应用在运行</translation>
 <translation id="109038914521989341">请输入复制此数据的原因：</translation>
 <translation id="1092336815781089546">关闭此选项可将页面切换到专注模式</translation>
+<translation id="1092750063697752984">您的手机使用的是另一个账号，其中保存了更多信息。如需将该账号添加到此电脑，请在新窗口中创建个人资料。当前标签页会保持打开状态。</translation>
 <translation id="1094158807129647987">就“<ph name="SELECTION" />”提问</translation>
 <translation id="1095879482467973146">网页版 Google 密码管理工具</translation>
 <translation id="1097016918605049747">无法翻译此网页</translation>
@@ -111,6 +112,7 @@
 <translation id="1108938384783527433">历史记录同步</translation>
 <translation id="1109482864356262001">需要使用移动传感器或光传感器的功能将无法正常运行</translation>
 <translation id="1110155001042129815">等待</translation>
+<translation id="1110313526420181175">切换到另一部设备上的账号</translation>
 <translation id="111168944932507021">聚焦标签页组</translation>
 <translation id="1112227834592480032">选择“Google 智能镜头”按钮，然后点击并拖动题目</translation>
 <translation id="1112420131909513020">背景标签页正在使用蓝牙</translation>
@@ -388,6 +390,7 @@
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{移除应用}other{移除应用}}</translation>
 <translation id="1419086691207546433">添加扩展程序，保持井然有序、简化任务并提升浏览体验</translation>
 <translation id="1419274664315195766">上次更新检查时间：</translation>
+<translation id="14201241782450007">您的平板电脑使用的是另一个账号，其中保存了更多信息。您也可以在此电脑上使用该账号。当前标签页会保持打开状态。</translation>
 <translation id="1421334842435688311">移动网络位置信息</translation>
 <translation id="1421514190500081936">请输入下载此数据的原因：</translation>
 <translation id="1422159345171879700">加载不安全的脚本</translation>
@@ -2248,6 +2251,7 @@
 <translation id="3429174588714165399">创建此页面的快捷方式</translation>
 <translation id="343084100869297747">IWA 会自动遵循此设置</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> - 已释放 <ph name="MEMORY_VALUE" /></translation>
+<translation id="3433226814703931041">切换到手机上的账号</translation>
 <translation id="3434025015623587566">Google 密码管理工具需要更多访问权限</translation>
 <translation id="3434512374684753970">音频和视频</translation>
 <translation id="3435738964857648380">安全</translation>
@@ -2351,6 +2355,7 @@
 <translation id="354949590254473526">输入自定义 DNS 查询网址</translation>
 <translation id="3549827561154008969">已恢复下载</translation>
 <translation id="3551320343578183772">关闭标签页</translation>
+<translation id="3552587109852915854">您的平板电脑使用的是另一个账号，其中保存了更多信息。如需将该账号添加到此电脑，请在新窗口中创建个人资料。当前标签页会保持打开状态。</translation>
 <translation id="3553442438687311630">Microsoft 身份验证</translation>
 <translation id="3554493885489666172">您的设备由 <ph name="PROFILE_NAME" /> 管理。管理员可访问此设备上任意个人资料中的数据。</translation>
 <translation id="3555812735919707620">卸载扩展程序</translation>
@@ -2608,6 +2613,7 @@
 <translation id="3786224729726357296">为 <ph name="SITE" /> 删除网站数据和权限</translation>
 <translation id="3786890785076278600">静态行</translation>
 <translation id="3787434344076711519">正在等待翻译</translation>
+<translation id="378881628763859478">您的下一场会议在明天 <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint 和 OneDrive 文件</translation>
 <translation id="3789493399245366422">全屏, 全屏模式, 最大, 最大化, 沉浸式, 隐藏工具栏, 演示, F11, fullscreen, full-screen, maximize, maximise, immersive, hide toolbar, presentation</translation>
 <translation id="3789841737615482174">安装</translation>
@@ -2803,6 +2809,7 @@
 <translation id="3980708588513986958">查看和管理您的技能</translation>
 <translation id="398095528354975981">隐藏这些标签页</translation>
 <translation id="3981760180856053153">输入的保存类型无效。</translation>
+<translation id="398335557938868146">切换账号</translation>
 <translation id="3983586614702900908">来自未知供应商的设备</translation>
 <translation id="3984135167056005094">不附带电子邮件地址</translation>
 <translation id="398477389655464998">复制指向突出显示的内容的链接</translation>
@@ -2888,6 +2895,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">设置已保存。已开始同步。</translation>
+<translation id="4090539374356483788">今天没有会议</translation>
 <translation id="4091346685368677743">同时分享系统音频。此设备将设为静音，以免产生回声。</translation>
 <translation id="4092709865241032354">请添加您在此网站上使用的用户名，以便 Google 密码管理工具保存您的登录信息</translation>
 <translation id="4093955363990068916">本地文件：</translation>
@@ -3262,6 +3270,7 @@
 <translation id="4510195992002502722">未能发送反馈。正在重试…</translation>
 <translation id="4511344327646819192">为防止他人使用您的密码，请前往 <ph name="WEBSITE" /> 更改密码</translation>
 <translation id="4513946894732546136">反馈</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# 个密码}other{# 个密码}}</translation>
 <translation id="4516395361210407049">工具栏按钮已重置</translation>
 <translation id="4519331665958994620">网站可以请求使用您的摄像头</translation>
 <translation id="452039078290142656">来自<ph name="VENDOR_NAME" />的未知设备</translation>
@@ -3318,6 +3327,7 @@
 <translation id="4580596421317071374">系统会将密码保存到此设备上的 <ph name="GOOGLE_PASSWORD_MANAGER" />中。</translation>
 <translation id="4582297591746054421">网站通常会读取您的剪贴板内容以实现某些功能（例如保留您所复制文字的格式）</translation>
 <translation id="4582563038311694664">重置所有设置</translation>
+<translation id="458270732699112320">为另一部设备上的账号创建个人资料</translation>
 <translation id="4584094413232466841">要从 Chrome 自动填充功能中移除此信息吗？</translation>
 <translation id="4584770411839426377">窗口</translation>
 <translation id="4584836561445313300">您的组织将能够查看和管理任何现有的浏览数据，例如密码等</translation>
@@ -3442,6 +3452,7 @@
 <translation id="4710347732286177840">选择屏幕区域以提出跟进问题</translation>
 <translation id="4711638718396952945">恢复设置</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">切换到平板电脑上的账号</translation>
 <translation id="4713409221649555176">关闭所有窗口时删除</translation>
 <translation id="4714414859110184926">开始使用通行密钥</translation>
 <translation id="4715398813921022332">可处理多项任务，因此一次下载即可涵盖多项功能</translation>
@@ -3712,6 +3723,7 @@
 <translation id="4992066212339426712">取消静音</translation>
 <translation id="4994754230098574403">正在设置</translation>
 <translation id="4995676741161760215">开启，扩展程序已启用</translation>
+<translation id="4996127101220660414">您的手机使用的是另一个账号，其中保存了更多信息。您也可以在此电脑上使用该账号。当前标签页会保持打开状态。</translation>
 <translation id="4997086284911172121">未连接到互联网。</translation>
 <translation id="4999850761179946438">就此图片向 Gemini 提问</translation>
 <translation id="5001526427543320409">第三方 Cookie</translation>
@@ -3857,6 +3869,7 @@
 <translation id="5163910114647549394">此标签页已移至标签栏的末尾</translation>
 <translation id="5166614864040402649">如需切换回并排视图，请打开“设置”，然后依次选择“视图”和“侧边栏”。</translation>
 <translation id="5170568018924773124">在文件夹中显示</translation>
+<translation id="5170728736029349208">为平板电脑上的账号创建个人资料</translation>
 <translation id="5171045022955879922">搜索或输入网址</translation>
 <translation id="5171343362375269016">交换内存</translation>
 <translation id="5173668317844998239">向您的安全密钥中添加指纹和删除其中保存的指纹</translation>
@@ -4020,6 +4033,7 @@
 <translation id="5357010010552553606">不得自动进入全屏模式</translation>
 <translation id="5359910752122114278">1 条结果</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> 个标签页</translation>
+<translation id="5361178654165527562">未来 7 天的会议会显示在此处</translation>
 <translation id="5362741141255528695">选择私有密钥文件。</translation>
 <translation id="536278396489099088">ChromeOS 系统状态和报告</translation>
 <translation id="5362916924854054326">不显示 SharePoint 和 OneDrive 文件</translation>
@@ -4235,6 +4249,7 @@
 <translation id="5587592231724900065">此设置目前由一个扩展程序控制</translation>
 <translation id="5588712142463367677">过滤页面上的网站</translation>
 <translation id="5591465468509111843">非常宽</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">已在 Mac 系统设置中关闭麦克风</translation>
 <translation id="5594899180331219722">选择文件</translation>
 <translation id="5595307023264033512">网站占用的总存储空间：<ph name="TOTAL_USAGE" /></translation>
@@ -5622,6 +5637,7 @@
 <translation id="71200494435060621">以<ph name="OWNER_FULL_NAME" />的身份加入</translation>
 <translation id="7121728544325372695">智能破折号</translation>
 <translation id="7123030151043029868">允许自动下载多个文件</translation>
+<translation id="7123552243137865079">今天和明天的会议会显示在此处</translation>
 <translation id="7124712201233930202">不符合贵组织的政策</translation>
 <translation id="7125576351373654452">登录即可在所有设备上获取扩展程序等内容</translation>
 <translation id="7127980134843952133">下载记录</translation>
@@ -6080,6 +6096,7 @@
 <translation id="7620616707541471029">选择账号以继续</translation>
 <translation id="762200934554267613">网站可以请求访问此设备上的其他应用和服务</translation>
 <translation id="7622768823216805500">网站通常会安装付款处理程序以实现购物功能（例如更轻松的结算）</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# 个自动填充条目}other{# 个自动填充条目}}</translation>
 <translation id="7625568159987162309">查看各网站的权限及储存的数据</translation>
 <translation id="7625823789272218216">在左侧新增标签页</translation>
 <translation id="762730429396410864">手动设置向网站报告的 CPU 性能层级</translation>
@@ -6165,6 +6182,7 @@
 <translation id="7716648931428307506">选择所需的密码保存位置</translation>
 <translation id="7716781361494605745">Netscape 证书授权中心政策网址</translation>
 <translation id="7719367874908701697">网页缩放</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# 个阅读清单项}other{# 个阅读清单项}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />，查看详情</translation>
 <translation id="7721258531237831532">贵单位要求设置个人资料</translation>
 <translation id="7724603315864178912">剪切</translation>
@@ -6245,6 +6263,7 @@
 <translation id="7810202088502699111">已拦截此网页上的弹出式窗口。</translation>
 <translation id="7810951505946824824">Chrome 的诞生离不开 Chromium 开源项目以及其他<ph name="BEGIN_HIGHLIGHT" />开源<ph name="END_HIGHLIGHT" />软件。</translation>
 <translation id="7811263553491007091">请重试，或从下面之前生成的主题中选择一个。</translation>
+<translation id="7811562792995120469">目前登录的账号是 <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">右键点击此处，然后选择“垂直显示标签页”</translation>
 <translation id="7811986034759500329">在系统设置中设置</translation>
 <translation id="7812170317334653156">Google 日历已隐藏</translation>
@@ -6571,6 +6590,7 @@
 <translation id="8160775796528709999">只需在设置中启用“实时字幕”功能，即可为您的音频和视频生成字幕</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />，<ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">继续浏览</translation>
+<translation id="8162119658466024976">您的下一场会议在<ph name="DAY" /> <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{将标签页移至新窗口}other{将标签页移至新窗口}}</translation>
 <translation id="8163152278172770963">不允许网站自动进入画中画模式</translation>
 <translation id="8163708146810922598">从旧到新</translation>
@@ -7233,6 +7253,7 @@
 <translation id="8871043459130124414">仅在您点击此扩展程序后运行</translation>
 <translation id="8871696467337989339">您使用的是不受支持的命令行标记：<ph name="BAD_FLAG" />。稳定性和安全性会有所下降。</translation>
 <translation id="8871974300055371298">内容设置</translation>
+<translation id="8872391180696784709">另一部设备使用的是另一个账号，其中保存了更多信息。您也可以在此电脑上使用该账号。当前标签页会保持打开状态。</translation>
 <translation id="8872506776304248286">在应用中打开</translation>
 <translation id="887292602123626481">详细了解默认搜索引擎</translation>
 <translation id="8873075098103007382">为标签页分组，让页面井井有条</translation>
@@ -7311,6 +7332,7 @@
 <translation id="8970887620466824814">出了点问题。</translation>
 <translation id="8972513834460200407">请与您的网络管理员联系，确保防火墙没有阻止系统从 Google 服务器下载内容。</translation>
 <translation id="8973263196882835828">启用实时字幕(&amp;E)</translation>
+<translation id="8973364424200579960">为手机上的账号创建个人资料</translation>
 <translation id="8973557916016709913">移除缩放级别</translation>
 <translation id="897414447285476047">由于网络连接问题，目标文件下载未完成。</translation>
 <translation id="8974261761101622391">查找“<ph name="EXTENSION_NAME" />”的替代扩展程序</translation>
@@ -7473,6 +7495,7 @@
 <translation id="9133568201369135151">诊断数据收集已完成。这些数据中包含您的部分个人信息。</translation>
 <translation id="9133985615769429248">如果您与他人共用此设备，那么您每次使用已保存的密码时，都可使用屏幕解锁方式来验证身份</translation>
 <translation id="9134066738478820307">网站可以使用标识符来播放受保护内容</translation>
+<translation id="9137727811098628699">另一部设备使用的是另一个账号，其中保存了更多信息。如需将该账号添加到此电脑，请在新窗口中创建个人资料。当前标签页会保持打开状态。</translation>
 <translation id="9137916601698928395">以 <ph name="USER" /> 身份打开链接</translation>
 <translation id="9138978632494473300">在以下位置添加快捷方式：</translation>
 <translation id="9140050311673642960">深入探索新事物</translation>

@@ -863,6 +863,7 @@
 <translation id="93760716455950538">Επανεκκίνηση του ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Διακοπή κοινής χρήσης καρτέλας με την Αναζήτηση Google}other{Διακοπή κοινής χρήσης # καρτελών με την Αναζήτηση Google}}</translation>
 <translation id="945522503751344254">Αποστολή σχολίων</translation>
+<translation id="977913350136942227">Κλείσιμο Google Lens</translation>
 <translation id="983803489796659991">Η εγκατάσταση απέτυχε επειδή ο διακομιστής ενημέρωσης δεν διαθέτει δεδομένα κατακερματισμού για την εφαρμογή.</translation>
 <translation id="989816563149873169">Με τη συντόμευση <ph name="SHORTCUT" /> μπορείτε να κάνετε εναλλαγή μεταξύ των προφίλ Chrome</translation>
 </translationbundle>

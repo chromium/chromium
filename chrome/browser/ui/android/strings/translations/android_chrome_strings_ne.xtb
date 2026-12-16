@@ -863,6 +863,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4326079409704643112">तपाईं आफ्नो Google खातामा सेभ गरिएको Chrome को डेटा प्रयोग गर्न र Google खातामा Chrome को थप डेटा सेभ गर्न चाहनुहुन्छ भने आफ्नो पहिचान पुष्टि गर्नुहोस्</translation>
 <translation id="4335835283689002019">Safe Browsing अफ छ</translation>
 <translation id="4343250402091037179">तपाईं कुनै निश्चित साइट वा Chrome को कुनै निश्चित भागमा भएका कुराहरू खोज्न चाहनुहुन्छ भने एड्रेस बारमा त्यसको सर्टकट टाइप गर्नुहोस् अनि आफ्नो रोजाइको किबोर्ड सर्टकट थिच्नुहोस्।</translation>
+<translation id="4349691813584114052">ट्याबहरू फेरि खोल्न सकिएन</translation>
 <translation id="4351244548802238354">सम्बाद बन्द गर्नुहोस्</translation>
 <translation id="4352287748243729941">तपाईंको <ph name="PROVIDER" /> को पासवर्ड प्रयोग गर्ने हो?</translation>
 <translation id="4355272626458588338">कुनै महत्त्वपूर्ण पेजमा सजिलैसँग फर्कन उक्त पेज बुकमार्क गर्नुहोस्</translation>
@@ -1572,6 +1573,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="6965382102122355670">ठिक छ</translation>
 <translation id="6965978654500191972">डिभाइस</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{सेयर गरिएका ट्याब समूहमा नयाँ गतिविधि भएको <ph name="TABS_COUNT_ONE" /> ट्याब हेर्नुहोस्}other{सेयर गरिएका ट्याब समूहमा नयाँ गतिविधि भएका <ph name="TABS_COUNT_MANY" /> वटा ट्याब हेर्नुहोस्}}</translation>
+<translation id="6970220839340059505">ट्याब फेरि खोल्न सकिएन</translation>
 <translation id="6971555615916967190">रिडिङ मोडसम्बन्धी प्राथमिकताहरू आधा स्क्रिनमा खोलिएका छन्</translation>
 <translation id="6971862865055170158">अनुमोदन नगर्नुहोस्</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, नयाँ वा परिवर्तन गरिएको ट्याब</translation>

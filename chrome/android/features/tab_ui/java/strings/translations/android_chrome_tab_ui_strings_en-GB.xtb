@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Dismiss the card.</translation>
 <translation id="4861953997778766866">Everyone can make changes to your shared tab groups</translation>
 <translation id="4871719318659334896">Close group</translation>
+<translation id="4873349390401707819">Add tabs to your search</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restore and open <ph name="TITLE_OF_GROUP" /> tab group with <ph name="TABS_COUNT_ONE" /> tab, colour <ph name="COLOR_NAME" />.}other{Restore and open <ph name="TITLE_OF_GROUP" /> tab group with <ph name="TABS_COUNT_MANY" /> tabs, colour <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Open</translation>
 <translation id="4894777338623123366">Sharing tab screen</translation>

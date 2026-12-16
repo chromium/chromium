@@ -3064,6 +3064,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="6060009363608157444">Mode DnsOverHttps non valide.</translation>
 <translation id="6062405040252994646">Outil</translation>
 <translation id="6062937464449575061">Ne plus suivre le prix</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Posez des questions sur cet onglet avec le Mode IA</translation>
 <translation id="6070432475334343308">Un ou plusieurs fichiers n'ont pas été importés dans <ph name="FOLDER_NAME" /> sur <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Service d'analyse des favoris de contenu</translation>

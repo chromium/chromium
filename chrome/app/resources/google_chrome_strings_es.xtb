@@ -868,6 +868,7 @@ No podrás guardar marcadores nuevos en tu cuenta hasta que elimines algunos. Si
 <translation id="93760716455950538">Reiniciar ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Dejar de compartir pestaña con la Búsqueda de Google}other{Dejar de compartir # pestañas con la Búsqueda de Google}}</translation>
 <translation id="945522503751344254">Enviar comentarios</translation>
+<translation id="977913350136942227">Cerrar Google Lens</translation>
 <translation id="983803489796659991">No se ha podido realizar la instalación porque el servidor de actualizaciones no tiene datos hash de la aplicación.</translation>
 <translation id="989816563149873169">Usa <ph name="SHORTCUT" /> para cambiar de un perfil de Chrome a otro</translation>
 </translationbundle>

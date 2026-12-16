@@ -412,6 +412,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="5152381187352661267">Skill in Chrome</translation>
 <translation id="5163087008893166964">Ti diamo il benvenuto in Chrome; nuova finestra del browser aperta</translation>
 <translation id="5166439563123238795">Chrome deve avere l'autorizzazione per monitorare le tue mani</translation>
+<translation id="5168954962162525521">Chiedi informazioni su questa pagina</translation>
 <translation id="5169778651486082413">Usa le tue password con Chrome sullo smartphone</translation>
 <translation id="5170938038195470297">Non è possibile utilizzare il tuo profilo perché è associato a una versione di Google Chrome più recente. Alcune funzioni potrebbero non essere disponibili. Specifica una directory del profilo diversa o utilizza una versione di Chrome più recente.</translation>
 <translation id="5174969993834422967">Di solito blocchi le notifiche. Per ricevere notifiche da questo sito, fai clic sull'icona delle notifiche nell'angolo destro della barra degli indirizzi.</translation>
@@ -857,6 +858,7 @@ Non è possibile salvare nuovi preferiti nel tuo account finché non ne elimini 
 <translation id="93760716455950538">Riavvia ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Annulla la condivisione della scheda con la Ricerca Google}other{Annulla la condivisione di # schede con la Ricerca Google}}</translation>
 <translation id="945522503751344254">Invia feedback</translation>
+<translation id="977913350136942227">Chiudi Google Lens</translation>
 <translation id="983803489796659991">Installazione non riuscita perché il server di aggiornamento non dispone di dati di hashing per l'applicazione.</translation>
 <translation id="989816563149873169">La scorciatoia <ph name="SHORTCUT" /> consente di passare da un profilo Chrome all'altro</translation>
 </translationbundle>

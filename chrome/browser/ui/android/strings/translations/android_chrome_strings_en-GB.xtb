@@ -297,6 +297,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="2158475082070321257">Copy link to highlight</translation>
 <translation id="2163089732491971196">To use and save Chrome data in your Google Account, enter your passphrase</translation>
 <translation id="2164015935042801524">Right-click here to show tabs vertically</translation>
+<translation id="216428714472334158">Ask Gemini anything, now from the toolbar</translation>
 <translation id="2166228530126694506">Version <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">Image descriptions are off</translation>
 <translation id="2172905120685242547">Close window?</translation>
@@ -862,6 +863,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="4326079409704643112">To use and save Chrome data in your Google Account, verify that it's you</translation>
 <translation id="4335835283689002019">Safe Browsing is off</translation>
 <translation id="4343250402091037179">To search a specific site or part of Chrome, type its shortcut in the address bar, followed by your preferred keyboard shortcut.</translation>
+<translation id="4349691813584114052">Can't reopen tabs</translation>
 <translation id="4351244548802238354">Close dialogue</translation>
 <translation id="4352287748243729941">Use your <ph name="PROVIDER" /> password?</translation>
 <translation id="4355272626458588338">You can get back to a page that's important to you by adding a bookmark</translation>
@@ -1572,6 +1574,7 @@ For example, some websites may respond to this request by showing you ads that a
 <translation id="6965382102122355670">OK</translation>
 <translation id="6965978654500191972">Device</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{See <ph name="TABS_COUNT_ONE" /> tab with new activity in shared tab groups}other{See <ph name="TABS_COUNT_MANY" /> tabs with new activity in shared tab groups}}</translation>
+<translation id="6970220839340059505">Can't reopen tab</translation>
 <translation id="6971555615916967190">Reading mode preferences opened at half height</translation>
 <translation id="6971862865055170158">Don’t approve</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, new or updated tab</translation>

@@ -415,6 +415,7 @@
 <translation id="5152381187352661267">Chrome-এ স্কিল</translation>
 <translation id="5163087008893166964">Chrome-এ স্বাগতম; নতুন ব্রাউজার উইন্ডো খোলা হয়েছে</translation>
 <translation id="5166439563123238795">আপনার হাত ট্র্যাক করতে Chrome-এর অনুমতি প্রয়োজন</translation>
+<translation id="5168954962162525521">এই পৃষ্ঠা সম্পর্কে জিজ্ঞেস করুন</translation>
 <translation id="5169778651486082413">আপনার ফোনে Chrome-এর সাথে পাসওয়ার্ড ব্যবহার করুন</translation>
 <translation id="5170938038195470297">আপনার প্রোফাইল ব্যবহার করা যাবে কারণ এটি Google Chrome-এর একটি নতুন ভার্সনে গঠিত৷ 
 
@@ -862,6 +863,7 @@
 <translation id="93760716455950538">ChromeOS Flex রিস্টার্ট করুন</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google Search-এর সাথে ট্যাব শেয়ার করা বন্ধ করুন}one{Google Search-এর সাথে #টি ট্যাব শেয়ার করা বন্ধ করুন}other{Google Search-এর সাথে #টি ট্যাব শেয়ার করা বন্ধ করুন}}</translation>
 <translation id="945522503751344254">মতামত জানান</translation>
+<translation id="977913350136942227">Google Lens বন্ধ করুন</translation>
 <translation id="983803489796659991">ইনস্টলেশন করা যায়নি, কারণ আপডেট সার্ভারের অ্যাপ্লিকেশনের জন্য কোনও হ্যাশ ডেটা নেই।</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> ব্যবহার করে একটি Chrome প্রোফাইল থেকে আরেকটিতে পাল্টানো যায়</translation>
 </translationbundle>

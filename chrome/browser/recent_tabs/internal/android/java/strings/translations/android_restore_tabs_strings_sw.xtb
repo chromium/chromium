@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Umeichagua</translation>
 <translation id="1356944128023012143">Orodha ya vifaa vilivyosawazishwa na vichupo vilivyochaguliwa kwenye vifaa hivyo vitarejeshwa mtiririko mpya wa kazi wa kurejesha unapofungwa.</translation>
 <translation id="1816430105422765050">Badilisha utumie vifaa vingine vilivyosawazishwa chini ya kipengee hiki cha menyu.</translation>
+<translation id="2279895109976596821">Chagua kikundi cha vichupo cha <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">Unaweza kupata vichupo kutoka kwenye kifaa kilichoorodheshwa hapa chini</translation>
 <translation id="3575801299326994724">Kagua vichupo vilivyochaguliwa ili virejeshwe kwenye kifaa kilichochaguliwa sasa.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{Kichupo <ph name="TABS_COUNT_ONE" />, kilisasishwa mwisho: <ph name="TIME_SINCE_MODIFIED" />}other{Vichupo <ph name="TABS_COUNT_MANY" />, vilisasishwa mwisho: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Haijachaguliwa</translation>
 <translation id="8003146088970081079">Chagua kifaa ambapo ungependa kupata vichupo</translation>
 <translation id="8019269305087157499">Fungua kutoka</translation>
+<translation id="8534376667493353823">Tayari kimefunguliwa</translation>
 </translationbundle>

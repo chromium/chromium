@@ -371,6 +371,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="5088350632679445418">Start new thread with search</translation>
 <translation id="5123973130450702873">Chromium needs permission to track your hands</translation>
 <translation id="5141988424377517949">You haven't visited recently. Chromium removed <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" />.</translation>
+<translation id="5168954962162525521">Ask about this page</translation>
 <translation id="5171868502429358653">Sign In to Chromium</translation>
 <translation id="5174969993834422967">You usually block notifications. To let this site notify you, click the notification icon on the right corner of your location bar.</translation>
 <translation id="5174983315706567306">Not enough disk space.</translation>
@@ -705,6 +706,7 @@ Google Chrome is unable to recover your settings.</translation>
 <translation id="81770708095080097">This file is dangerous, so Chromium has blocked it.</translation>
 <translation id="8177354974561647890">To use this profile with Search with Chromium, open Chromium and sign in</translation>
 <translation id="8177472873527554730">Can't find content in page</translation>
+<translation id="8177569936387833594">Close image search</translation>
 <translation id="8200109504272824693">Enter your passphrase to use and save Chromium data in your account, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Search this image with image search</translation>
 <translation id="8221491193165283816">You usually block notifications. To let this site notify you, click here.</translation>

@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> でログイン方法を記憶し、可能な場合は自動的にログインします。オフにすると、毎回確認を求められます。</translation>
 <translation id="1008557486741366299">後で</translation>
 <translation id="100881991356161927">サイト名</translation>
+<translation id="1009435228598430690">共有タブ: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{ページが応答しません}other{ページが応答しません}}</translation>
 <translation id="1011431628606634753">Google パスワード マネージャーのリカバリ PIN を変更</translation>
 <translation id="1015318665228971643">フォルダ名の編集</translation>
@@ -238,6 +239,7 @@
 <translation id="1227260640693522019">城</translation>
 <translation id="1227660082540388410">パスキーの編集</translation>
 <translation id="1227993798763400520">キャストできませんでした。もう一度お試しください。</translation>
+<translation id="123061949293974774"><ph name="PRESET_NAME" /> に戻す</translation>
 <translation id="1230961867057865279">ページが <ph name="LANGUAGE" /> ではない場合</translation>
 <translation id="1231489110997683307">ページが <ph name="LANGUAGE" /> ではない場合</translation>
 <translation id="1231572247662419826">サイトがマウス入力の取得と使用を要求できるようにする</translation>
@@ -487,6 +489,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> は暗号化されています。所有者に復号するよう依頼してください。</translation>
 <translation id="151501797353681931">Safari からのインポート</translation>
 <translation id="1517467582299994451">コードを使ってキャストするには、Chrome ブラウザの同期設定を有効にしてください</translation>
+<translation id="1518936887781519196">編集済み · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">証明書の管理</translation>
 <translation id="1524903662136734524">ドライブから追加</translation>
 <translation id="1526274304859009691">ログインすると、<ph name="DEVICE" /> の拡張機能などを使用できます</translation>
@@ -805,6 +808,7 @@
 <translation id="1869433484041798909">ブックマーク ボタン</translation>
 <translation id="1871098866036088250">Chrome ブラウザで開く</translation>
 <translation id="1871131409931646355">すべてのダウンロード履歴</translation>
+<translation id="1871706713528993521">検索ボックスとショートカット</translation>
 <translation id="1872846000961079826">パスワードの変更中、パスワード ページのコンテンツと関連情報が Google に送信され、この機能の品質向上のために人間のレビュアーによって確認される場合があります</translation>
 <translation id="1873513359268939357">Outlook カレンダー</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> にもう一度権限を許可します</translation>
@@ -1542,6 +1546,7 @@
 <translation id="268053382412112343">履歴(&amp;S)</translation>
 <translation id="2683638487103917598">フォルダが並べ替えられました</translation>
 <translation id="2690024944919328218">言語オプションを表示</translation>
+<translation id="2691456337999647108">保護された動画はキャストできません</translation>
 <translation id="2692901429679246677">アクア</translation>
 <translation id="2694330288297637442">タスクを処理しています。Gemini に相談</translation>
 <translation id="2695943520968279338">拡張機能を見る</translation>
@@ -3284,6 +3289,7 @@
 <translation id="4531451811601110068">もう一度お試しいただくか、管理者にお問い合わせください</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 件のパスキー}other{{COUNT} 件のパスキー}}</translation>
 <translation id="4532646538815530781">このサイトはモーション センサーを使用しています。</translation>
+<translation id="4533776209722472459"><ph name="PRESET_NAME" /> を保持</translation>
 <translation id="4533985347672295764">CPU 時間</translation>
 <translation id="4535127706710932914">デフォルトのプロフィール</translation>
 <translation id="4538417792467843292">1 語削除する</translation>
@@ -4049,6 +4055,7 @@
 <translation id="5376169624176189338">クリックして前に戻るか、長押しで履歴を表示</translation>
 <translation id="5376931455988532197">ファイル サイズが大きすぎます</translation>
 <translation id="5379140238605961210">マイクへのアクセスを引き続きブロックする</translation>
+<translation id="5382844068579584645">このページの新しいデザインとカードを、お好みのテーマで。ウィジェットはそのまま下に表示されます。</translation>
 <translation id="5386856927586721327"><ph name="LENS_ICON" /> Google レンズで画面について質問する</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" /> を編集</translation>
 <translation id="538822246583124912">エンタープライズ ポリシーが変更され、ツールバーにテストボタンが追加されました。ボタンをクリックすると、ダイアログを開いてテストを有効にできます。</translation>
@@ -4729,6 +4736,7 @@
 <translation id="6155141482566063812">バックグラウンドのタブで画面が共有されています</translation>
 <translation id="6156323911414505561">ブックマーク バーを表示する</translation>
 <translation id="6156863943908443225">スクリプト キャッシュ</translation>
+<translation id="6157917544115107235">Gmail や YouTube などの一部の Google アプリでは、タブの更新が必要になる場合があります。</translation>
 <translation id="615930144153753547">サイトが画像を表示できるようにする</translation>
 <translation id="6160625263637492097">認証用の証明書の提供</translation>
 <translation id="6160887111111841751">保存した情報はここに表示されます</translation>
@@ -4940,6 +4948,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{なし}=1{<ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" />、他 1 個}other{<ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" />、他 {COUNT} 個}}</translation>
 <translation id="6393156038355142111">安全なパスワードを自動生成</translation>
 <translation id="6393550101331051049">安全でないコンテンツの表示を許可するサイト</translation>
+<translation id="6394271730634470150">この画面から選択</translation>
 <translation id="6394634179843537518">ファイルを追加</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />システム情報<ph name="END_LINK1" />と<ph name="BEGIN_LINK2" />指標データ<ph name="END_LINK2" />を送信する</translation>
 <translation id="6397487714290370018">Gemini Enterprise in Chrome を使用してブラウジングを開始するには、再起動してください</translation>
@@ -5281,6 +5290,7 @@
 <translation id="6756882635793733911">画面に表示されるあらゆるものについて質問できます</translation>
 <translation id="6757615605516049275"><ph name="TOKEN_NAME" /> のロックを解除してください。</translation>
 <translation id="6760354150216532978">警告: このサイトはあなたが行った編集内容を参照できます</translation>
+<translation id="6760445870754327294">新しいタブの新機能</translation>
 <translation id="676158322851696513">「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="6761623907967804682">デバイス上のサイトデータは許可されていません</translation>
 <translation id="6762861159308991328">リンクを開く方法はアプリの設定で変更できます</translation>
@@ -5345,6 +5355,7 @@
 <translation id="6815787852028615386">このファイルは偽物であるため、デバイスに予期しない変更が加えられる可能性があります</translation>
 <translation id="6816637904848970547">リスト内を移動するには、上下の矢印キーを使用します。</translation>
 <translation id="6818198425579322765">翻訳するページの言語</translation>
+<translation id="6819620738406509436">この拡張機能の使用を開始するには、ツールバーの拡張機能メニューを開き、この拡張機能をクリックします</translation>
 <translation id="6820107710950761542">詳しくは、管理者にお問い合わせいただくか、<ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> をご確認ください</translation>
 <translation id="6821439254917412979"><ph name="EXTENSION_NAME" /> の固定を解除</translation>
 <translation id="6822549133264420850">フォーカス（小）のスタイル</translation>
@@ -5750,6 +5761,7 @@
 <translation id="7235873936132740888">特定の種類のリンクをクリックしたときに、メール クライアントで新しいメールを作成したり、オンライン カレンダーに新しい予定を追加したりといったタスクをサイトで処理できるようにします</translation>
 <translation id="7237454422623102448">システム設定</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">履歴を同期して他のデバイスのタブを表示</translation>
 <translation id="7239401402533584029">ウェブ上で文章を作成する際に、より洗練された表現やクリエイティブな表現が提案されます</translation>
 <translation id="7241763419756062043">検索とブラウジングの品質を選択する</translation>
 <translation id="7243092385765551741">パスキーを削除しますか？</translation>
@@ -5872,6 +5884,7 @@
 <translation id="7364796246159120393">ファイルを選択</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - 固定済み</translation>
 <translation id="7366415735885268578">サイトの追加</translation>
+<translation id="7368269419268714200">領域を選択するには、この画面を共有してください</translation>
 <translation id="7368695150573390554">オフライン データがすべて削除されます</translation>
 <translation id="736877393389250337"><ph name="URL" /> を <ph name="ALTERNATIVE_BROWSER_NAME" /> で開けませんでした。システム管理者にお問い合わせください。</translation>
 <translation id="7368927539449986686">サイト内検索を編集</translation>
@@ -6016,6 +6029,7 @@
 <translation id="7508707215237589321">「<ph name="CERT_NAME" />」を削除しますか？</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{タブを閉じてグループを削除しますか？}=1{タブを閉じてグループを削除しますか？}other{タブを閉じてグループを削除しますか？}}</translation>
 <translation id="7509539379068593709">アプリをアンインストール</translation>
+<translation id="7511089201454813690">ページをそのままにする</translation>
 <translation id="7513438205469584978"><ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google アクティビティ<ph name="END_LINK_GOOGLE_ACTIVITY" />に基づく提案</translation>
 <translation id="7514365320538308">ダウンロード</translation>
 <translation id="7515139121338932179">ウィンドウを共有するには、システムのウィンドウ選択ツールを使用してください</translation>
@@ -6050,6 +6064,7 @@
 <translation id="7552196109089297786">Microsoft からログアウト</translation>
 <translation id="7552846755917812628">次のことをお試しください。</translation>
 <translation id="7554791636758816595">新しいタブ</translation>
+<translation id="755673540429820145"><ph name="PRESET_NAME" /> のプリセットを試す</translation>
 <translation id="7561196759112975576">常に使用</translation>
 <translation id="7563576896417108627"><ph name="APP_NAME" /> をカスタマイズして制御します。アップデートが利用可能です。</translation>
 <translation id="756445078718366910">ブラウザ ウィンドウを開く</translation>
@@ -6071,6 +6086,7 @@
 <translation id="7586498138629385861">Chrome アプリが開いている間 Chrome は実行され続けます。</translation>
 <translation id="7587297195142686341">Gemini によるログイン</translation>
 <translation id="7589448773774086276">現在のタブで新しい分割ビュー</translation>
+<translation id="7592220421768782272">ウィジェットなし</translation>
 <translation id="7595547011743502844"><ph name="ERROR" />（エラーコード <ph name="ERROR_CODE" />）。</translation>
 <translation id="7597816893408026784">Mac のメニューバーから開く</translation>
 <translation id="7600054753482800821">検索エンジンとサイト内検索を管理する(&amp;M)</translation>
@@ -7197,6 +7213,7 @@
 <translation id="8805140816472474147">同期を開始するには同期設定を確認してください。</translation>
 <translation id="8805255531353778052">非常に大量の節約</translation>
 <translation id="8805385115381080995">サイトであなたが実在のユーザーであることを確認する頻度が減るため、ブラウジングが高速化されます</translation>
+<translation id="8806541647632154365">この拡張機能の使用を開始するには、ツールバーのアイコンをクリックするか、拡張機能メニューから選択してください</translation>
 <translation id="8808478386290700967">ウェブストア</translation>
 <translation id="8808686172382650546">ネコ</translation>
 <translation id="8809147117840417135">明るい青緑</translation>
@@ -7461,6 +7478,7 @@
 <translation id="909554839118732438">シークレット モードを終了</translation>
 <translation id="9095819602391364796">サイトによる MIDI デバイスの操作と再プログラムを許可しない</translation>
 <translation id="9096776523567481218">ローカルにインストールされていません</translation>
+<translation id="9097305144250507866">共有タブの数が上限に達しました</translation>
 <translation id="9099383880226822604">熱帯雨林</translation>
 <translation id="9100765901046053179">詳細設定</translation>
 <translation id="9100928301185810363">名前のないグループにフォーカスしています - <ph name="GROUP_CONTENTS" /></translation>

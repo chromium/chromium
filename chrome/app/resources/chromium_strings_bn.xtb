@@ -369,6 +369,7 @@
 <translation id="5088350632679445418">Search-এর মাধ্যমে নতুন থ্রেড শুরু করুন</translation>
 <translation id="5123973130450702873">আপনার হাত ট্র্যাক করতে Chromium-এর অনুমতি প্রয়োজন</translation>
 <translation id="5141988424377517949">আপনি সম্প্রতি ভিজিট করেননি। Chromium <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" /> সম্পর্কিত অনুমতি সরিয়ে দিয়েছে।</translation>
+<translation id="5168954962162525521">এই পৃষ্ঠা সম্পর্কে জিজ্ঞেস করুন</translation>
 <translation id="5171868502429358653">Chromium-এ সাইন-ইন করুন</translation>
 <translation id="5174969993834422967">আপনি সাধারণত বিজ্ঞপ্তি ব্লক করেন। এই সাইট থেকে বিজ্ঞপ্তি পেতে, আপনার লোকেশন বারের ডানদিকের কোণায় বিজ্ঞপ্তির আইকনে ক্লিক করুন।</translation>
 <translation id="5174983315706567306">ডিস্ক স্টোরেজে যথেষ্ট খালি জায়গা নেই।</translation>
@@ -700,6 +701,7 @@ Chromium আপনার সেটিংস পুনরুদ্ধার ক�
 <translation id="81770708095080097">এই ফাইলটি বিপজ্জনক, তাই Chromium এটিকে অবরুদ্ধ করেছে।</translation>
 <translation id="8177354974561647890">Chromium-এর সাহায্যে সার্চ করুন ফিচারে এই প্রোফাইলটি ব্যবহার করতে, Chromium খুলে সাইন-ইন করুন</translation>
 <translation id="8177472873527554730">পৃষ্ঠায় কন্টেন্ট খুঁজে পাওয়া যাচ্ছে না</translation>
+<translation id="8177569936387833594">'ছবি সার্চ করা' ফিচার বন্ধ করুন</translation>
 <translation id="8200109504272824693">আপনার অ্যাকাউন্ট, <ph name="USER_EMAIL" />-এ Chromium ডেটা ব্যবহার এবং সেভ করার জন্য পাসফ্রেজ লিখুন</translation>
 <translation id="820759916613250543">'ছবি সার্চ করা' ফিচার ব্যবহার করে এই ছবিটি সার্চ করুন</translation>
 <translation id="8221491193165283816">আপনি সাধারণত বিজ্ঞপ্তি ব্লক করেন। এই সাইট থেকে বিজ্ঞপ্তি পেতে, এখানে ক্লিক করুন।</translation>

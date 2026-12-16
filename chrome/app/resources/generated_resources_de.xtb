@@ -97,6 +97,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1090126737595388931">Es werden keine Apps im Hintergrund ausgeführt.</translation>
 <translation id="109038914521989341">Gib einen Grund für das Kopieren dieser Daten an:</translation>
 <translation id="1092336815781089546">Deaktivieren, um die Seite in den Fokusmodus zu versetzen</translation>
+<translation id="1092750063697752984">Auf deinem Smartphone wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Wenn du dieses Konto auf diesem Computer verwenden möchtest, erstelle ein Profil in einem neuen Fenster. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="1094158807129647987">Nach Informationen zu „<ph name="SELECTION" />“ fragen</translation>
 <translation id="1095879482467973146">Google Passwortmanager im Web</translation>
 <translation id="1097016918605049747">Diese Seite konnte nicht übersetzt werden</translation>
@@ -112,6 +113,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1108938384783527433">Verlauf synchronisieren</translation>
 <translation id="1109482864356262001">Funktionen, die Bewegungs- oder Lichtsensoren benötigen, funktionieren dann nicht</translation>
 <translation id="1110155001042129815">Warten</translation>
+<translation id="1110313526420181175">Zum Konto auf einem anderen Gerät wechseln</translation>
 <translation id="111168944932507021">Tabgruppe fokussieren</translation>
 <translation id="1112227834592480032">Wähle den Google Lens-Button aus, klicke und ziehe den Mauszeiger über ein Problem</translation>
 <translation id="1112420131909513020">Tab im Hintergrund verwendet Bluetooth</translation>
@@ -161,7 +163,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1159879754517035595">Erweiterungseinstellungen verwalten</translation>
 <translation id="116173250649946226">Der Administrator hat ein Standarddesign festgelegt, das nicht geändert werden kann.</translation>
 <translation id="1162213688509394031">Titelleiste ausblenden</translation>
-<translation id="1162479191445552288">Bei Hangout-Anruf automatisch starten</translation>
+<translation id="1162479191445552288">Beim Systemstart ausführen</translation>
 <translation id="1163931534039071049">Frame-Quelltext &amp;anzeigen</translation>
 <translation id="1164891049599601209">Auf betrügerischer Website eingegeben</translation>
 <translation id="1165039591588034296">Fehler</translation>
@@ -390,6 +392,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{App entfernen}other{Apps entfernen}}</translation>
 <translation id="1419086691207546433">Füge Erweiterungen hinzu, um einen besseren Überblick zu behalten und Arbeitsschritte zu vereinfachen</translation>
 <translation id="1419274664315195766">Letzte Prüfung auf Update:</translation>
+<translation id="14201241782450007">Auf deinem Tablet wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Du kannst dieses Konto auch auf diesem Computer verwenden. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="1421334842435688311">Standortinformationen über Mobilfunk</translation>
 <translation id="1421514190500081936">Bitte gib einen Grund für das Herunterladen dieser Daten an:</translation>
 <translation id="1422159345171879700">Unsichere Skripts laden</translation>
@@ -2255,6 +2258,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3429174588714165399">Verknüpfung zu dieser Seite erstellen</translation>
 <translation id="343084100869297747">Für isolierte Web-Apps wird diese Einstellung automatisch übernommen</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> – <ph name="MEMORY_VALUE" /> freigegeben</translation>
+<translation id="3433226814703931041">Zum Konto auf deinem Smartphone wechseln</translation>
 <translation id="3434025015623587566">Der Google Passwortmanager benötigt einen umfassenderen Zugriff</translation>
 <translation id="3434512374684753970">Audio &amp; Video</translation>
 <translation id="3435738964857648380">Sicherheit</translation>
@@ -2358,6 +2362,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="354949590254473526">URL für benutzerdefinierte DNS-Abfrage eingeben</translation>
 <translation id="3549827561154008969">Download wird fortgesetzt</translation>
 <translation id="3551320343578183772">Tab schließen</translation>
+<translation id="3552587109852915854">Auf deinem Tablet wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Wenn du dieses Konto auf diesem Computer verwenden möchtest, erstelle ein Profil in einem neuen Fenster. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="3553442438687311630">Microsoft-Authentifizierung</translation>
 <translation id="3554493885489666172">Dein Gerät wird von <ph name="PROFILE_NAME" /> verwaltet. Administratoren können auf die Daten in jedem Profil auf diesem Gerät zugreifen.</translation>
 <translation id="3555812735919707620">Erweiterung entfernen</translation>
@@ -2813,6 +2818,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="3980708588513986958">Skills ansehen und verwalten</translation>
 <translation id="398095528354975981">Diese Tabs ausblenden</translation>
 <translation id="3981760180856053153">Eingegebener Speichertyp ist ungültig.</translation>
+<translation id="398335557938868146">Konto wechseln</translation>
 <translation id="3983586614702900908">Geräte von einem unbekannten Anbieter</translation>
 <translation id="3984135167056005094">E-Mail-Adresse nicht angeben</translation>
 <translation id="398477389655464998">Link zum markierten Text kopieren</translation>
@@ -3275,6 +3281,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4510195992002502722">Feedback wurde nicht gesendet. Neuer Versuch…</translation>
 <translation id="4511344327646819192">Wenn du verhindern möchtest, dass andere dein Passwort verwenden, ändere es auf <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">Feedback</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# Passwort}other{# Passwörter}}</translation>
 <translation id="4516395361210407049">Buttons auf Symbolleiste wurden zurückgesetzt</translation>
 <translation id="4519331665958994620">Websites dürfen nachfragen, wenn sie meine Kamera verwenden möchten</translation>
 <translation id="452039078290142656">unbekannte Geräte von <ph name="VENDOR_NAME" /></translation>
@@ -3332,6 +3339,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4580596421317071374">Passwörter werden auf diesem Gerät im <ph name="GOOGLE_PASSWORD_MANAGER" /> gespeichert.</translation>
 <translation id="4582297591746054421">Websites lesen normalerweise die Zwischenablage für Funktionen aus, um beispielsweise die Formatierung von kopierten Texten beizubehalten</translation>
 <translation id="4582563038311694664">Alle Einstellungen zurücksetzen</translation>
+<translation id="458270732699112320">Profil für das Konto auf einem anderen Gerät erstellen</translation>
 <translation id="4584094413232466841">Diese Informationen aus Chrome Autofill entfernen?</translation>
 <translation id="4584770411839426377">Fenster</translation>
 <translation id="4584836561445313300">Deine Organisation kann alle vorhandenen Browserdaten, wie Passwörter und mehr, sehen und verwalten</translation>
@@ -3456,6 +3464,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4710347732286177840">Wähle einen Bereich des Bildschirms aus, um eine weiterführende Frage dazu zu stellen</translation>
 <translation id="4711638718396952945">Einstellungen wiederherstellen</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">Zum Konto auf deinem Tablet wechseln</translation>
 <translation id="4713409221649555176">Löschen, wenn alle Fenster geschlossen werden</translation>
 <translation id="4714414859110184926">Passkeys verwenden</translation>
 <translation id="4715398813921022332">Erledigt viele Aufgaben, sodass ein Download mehrere Funktionen abdeckt</translation>
@@ -3728,6 +3737,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4992066212339426712">Stummschaltung aufheben</translation>
 <translation id="4994754230098574403">Wird eingerichtet</translation>
 <translation id="4995676741161760215">An, Erweiterung aktiviert</translation>
+<translation id="4996127101220660414">Auf deinem Smartphone wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Du kannst dieses Konto auch auf diesem Computer verwenden. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="4996607983523315798">Zurückwechseln</translation>
 <translation id="4997086284911172121">Keine Internetverbindung.</translation>
 <translation id="4999850761179946438">Gemini Fragen zu diesem Bild stellen</translation>
@@ -3874,6 +3884,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5163910114647549394">Tab wurde ans Ende der Tableiste verschoben</translation>
 <translation id="5166614864040402649">Wenn du wieder zur geteilten Ansicht wechseln möchtest, öffne die Einstellungen, dann „Ansicht“ und wähle „Seitenleiste“ aus.</translation>
 <translation id="5170568018924773124">In Ordner zeigen</translation>
+<translation id="5170728736029349208">Profil für das Konto auf deinem Tablet erstellen</translation>
 <translation id="5171045022955879922">Suchen oder URL eingeben</translation>
 <translation id="5171343362375269016">Swap-Speicher</translation>
 <translation id="5173668317844998239">Auf deinem Sicherheitsschlüssel gespeicherte Fingerabdrücke hinzufügen oder löschen</translation>
@@ -4255,6 +4266,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5587592231724900065">Diese Einstellung wird von einer Erweiterung gesteuert</translation>
 <translation id="5588712142463367677">Websites auf der Seite filtern</translation>
 <translation id="5591465468509111843">Sehr breit</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">Mikrofon wurde in den Mac-Systemeinstellungen deaktiviert</translation>
 <translation id="5594899180331219722">Datei auswählen</translation>
 <translation id="5595307023264033512">Von Websites belegter Speicherplatz insgesamt: <ph name="TOTAL_USAGE" /></translation>
@@ -6113,6 +6125,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7620616707541471029">Konto auswählen, um fortzufahren</translation>
 <translation id="762200934554267613">Websites können anfragen, ob sie auf andere Apps und Dienste auf diesem Gerät zugreifen dürfen</translation>
 <translation id="7622768823216805500">Websites installieren normalerweise Zahlungs-Handler für Einkaufsfunktionen wie eine schnellere Bezahlung</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# Autofill-Eintrag}other{# Autofill-Einträge}}</translation>
 <translation id="7625568159987162309">Nach Websites sortierte Berechtigungen und gespeicherte Daten aufrufen</translation>
 <translation id="7625823789272218216">Neuer Tab links</translation>
 <translation id="762730429396410864">CPU-Leistungsstufe, die Websites gemeldet wird, manuell festlegen</translation>
@@ -6199,6 +6212,7 @@ Dazu gehören beispielsweise installierte Software, Dateien, dein Browser, das B
 <translation id="7716648931428307506">Auswählen, wo du deine Passwörter speichern möchtest</translation>
 <translation id="7716781361494605745">URL für Richtlinien der Netscape-Zertifizierungsstellen</translation>
 <translation id="7719367874908701697">Seitenzoom</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# Leselisteneintrag}other{# Leselisteneinträge}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, Details anzeigen</translation>
 <translation id="7721258531237831532">Für deine Organisation ist ein Profil erforderlich</translation>
 <translation id="7724603315864178912">Ausschneiden</translation>
@@ -6279,6 +6293,7 @@ Dazu gehören beispielsweise installierte Software, Dateien, dein Browser, das B
 <translation id="7810202088502699111">Pop-ups wurden auf dieser Seite blockiert.</translation>
 <translation id="7810951505946824824">Chrome wird durch das Open-Source-Projekt Chromium und andere <ph name="BEGIN_HIGHLIGHT" />Open-Source-Software<ph name="END_HIGHLIGHT" /> ermöglicht.</translation>
 <translation id="7811263553491007091">Versuche es noch einmal oder wähle unten eines der zuvor generierten Designs aus.</translation>
+<translation id="7811562792995120469">Derzeit angemeldet als <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">Klicke mit der rechten Maustaste hier und wähle „Tabs vertikal anzeigen“ aus</translation>
 <translation id="7811986034759500329">In den Systemeinstellungen festlegen</translation>
 <translation id="7812170317334653156">Google Kalender ausgeblendet</translation>
@@ -7270,6 +7285,7 @@ Dazu gehören beispielsweise installierte Software, Dateien, dein Browser, das B
 <translation id="8871043459130124414">Wird erst ausgeführt, wenn du auf die Erweiterung klickst</translation>
 <translation id="8871696467337989339">Du verwendest ein nicht unterstütztes Befehlszeilen-Flag: <ph name="BAD_FLAG" />. Dadurch werden Stabilität und Sicherheit beeinträchtigt.</translation>
 <translation id="8871974300055371298">Inhaltseinstellungen</translation>
+<translation id="8872391180696784709">Auf einem anderen Gerät wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Du kannst dieses Konto auch auf diesem Computer verwenden. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="8872506776304248286">In App öffnen</translation>
 <translation id="887292602123626481">Weitere Informationen zu Standard-Suchmaschinen</translation>
 <translation id="8873075098103007382">Mit Tabgruppen den Überblick behalten</translation>
@@ -7349,6 +7365,7 @@ Dazu gehören beispielsweise installierte Software, Dateien, dein Browser, das B
 <translation id="8970887620466824814">Es gab ein Problem.</translation>
 <translation id="8972513834460200407">Bitte deinen Netzwerkadministrator, zu überprüfen, ob Downloads von Google-Servern von der Firewall blockiert werden.</translation>
 <translation id="8973263196882835828">Automatische Untertitel aktivi&amp;eren</translation>
+<translation id="8973364424200579960">Profil für das Konto auf deinem Smartphone erstellen</translation>
 <translation id="8973557916016709913">Zoomstufe entfernen</translation>
 <translation id="897414447285476047">Die Zieldatei wurde aufgrund eines Verbindungsproblems nicht vollständig herunterladen.</translation>
 <translation id="8974261761101622391">Alternative für „<ph name="EXTENSION_NAME" />“ finden</translation>
@@ -7512,6 +7529,7 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
 <translation id="9133568201369135151">Die Erfassung der Diagnosedaten ist abgeschlossen. Einige deiner personenbezogenen Daten sind in diesen Daten enthalten.</translation>
 <translation id="9133985615769429248">Wenn du dieses Gerät gemeinsam mit anderen nutzt, kannst du die Displaysperre verwenden, um deine Identität zu bestätigen, wenn du ein gespeichertes Passwort verwendest</translation>
 <translation id="9134066738478820307">Websites dürfen Kennungen verwenden, um geschützte Inhalte wiederzugeben</translation>
+<translation id="9137727811098628699">Auf einem anderen Gerät wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Wenn du dieses Konto auf diesem Computer verwenden möchtest, erstelle ein Profil in einem neuen Fenster. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="9137916601698928395">Link als <ph name="USER" /> öffnen</translation>
 <translation id="9138978632494473300">Füge zu den folgenden Orten Verknüpfungen hinzu:</translation>
 <translation id="9140050311673642960">Tief in etwas Neues eintauchen</translation>

@@ -2613,6 +2613,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3786224729726357296">Suprimeix les dades i els permisos del lloc web <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Línia estàtica</translation>
 <translation id="3787434344076711519">S'està esperant la traducció</translation>
+<translation id="378881628763859478">La teva pròxima reunió és demà a les <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Fitxers de SharePoint i OneDrive</translation>
 <translation id="3789493399245366422">pantalla completa, maximitza, immersiu, amagar la barra d'eines, presentació, F11</translation>
 <translation id="3789841737615482174">Instal·la</translation>
@@ -2893,6 +2894,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">La configuració s'ha desat i ha començat la sincronització.</translation>
+<translation id="4090539374356483788">No hi ha cap reunió avui</translation>
 <translation id="4091346685368677743">Comparteix amb l'àudio del sistema. Aquest dispositiu se silenciarà per evitar l'acoblament acústic.</translation>
 <translation id="4092709865241032354">Per ajudar el gestor de contrasenyes de Google a desar la teva informació d'inici de sessió, afegeix el teu nom d'usuari per a aquest lloc web</translation>
 <translation id="4093955363990068916">Fitxer local:</translation>
@@ -4027,6 +4029,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5357010010552553606">Sense permís per entrar automàticament en pantalla completa</translation>
 <translation id="5359910752122114278">1 resultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> pestanya</translation>
+<translation id="5361178654165527562">Les reunions dels 7 pròxims dies es mostren aquí</translation>
 <translation id="5362741141255528695">Seleccioneu el fitxer de clau privada.</translation>
 <translation id="536278396489099088">Estat i informes del sistema de ChromeOS</translation>
 <translation id="5362916924854054326">No mostris els fitxers de SharePoint i OneDrive</translation>
@@ -5635,6 +5638,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="71200494435060621">Uneix-me com a <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Guions intel·ligents</translation>
 <translation id="7123030151043029868">Amb permís per baixar automàticament diversos fitxers</translation>
+<translation id="7123552243137865079">Les reunions d'avui i demà es mostren aquí</translation>
 <translation id="7124712201233930202">No es compleixen les polítiques de la teva organització</translation>
 <translation id="7125576351373654452">Inicia la sessió per obtenir les extensions i altres dades en tots els teus dispositius</translation>
 <translation id="7127980134843952133">Historial de baixades</translation>
@@ -6589,6 +6593,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8160775796528709999">Activa Subtítols instantanis a la configuració per subtitular els teus àudios i vídeos</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Reprèn la navegació</translation>
+<translation id="8162119658466024976">La pròxima reunió és el dia <ph name="DAY" /> a les <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Mou la pestanya a una finestra nova}other{Mou les pestanyes a una finestra nova}}</translation>
 <translation id="8163152278172770963">No permetis que els llocs web entrin automàticament al mode d'imatge sobre imatge</translation>
 <translation id="8163708146810922598">la més antiga</translation>

@@ -417,6 +417,7 @@
 <translation id="5152381187352661267">Chromeত দক্ষতা</translation>
 <translation id="5163087008893166964">Chromeলৈ স্বাগতম; নতুন ব্ৰাউজাৰৰ ৱিণ্ড’ খোলা হৈছে</translation>
 <translation id="5166439563123238795">আপোনাৰ হাত ট্ৰেক কৰিবলৈ Chromeক অনুমতিৰ প্ৰয়োজন</translation>
+<translation id="5168954962162525521">এই পৃষ্ঠাখনৰ বিষয়ে সোধক</translation>
 <translation id="5169778651486082413">আপোনাৰ ফ’নত Chromeৰ জৰিয়তে আপোনাৰ পাছৱৰ্ড ব্যৱহাৰ কৰক</translation>
 <translation id="5170938038195470297">আপোনাৰ প্ৰ’ফাইল ব্যৱহাৰ কৰিব নোৱাৰি কাৰণ এয়া Google Chromeৰ এক নতুন সংস্কৰণ।
 
@@ -867,6 +868,7 @@ Google Chromeএ আপোনাৰ ছেটিংসমূহ পুনৰু�
 <translation id="93760716455950538">ChromeOS Flex ৰিষ্টাৰ্ট কৰক</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google Searchৰ সৈতে টেব শ্বেয়াৰ কৰাটো বন্ধ কৰক}one{Google Searchৰ সৈতে # টা টেব শ্বেয়াৰ কৰাটো বন্ধ কৰক}other{Google Searchৰ সৈতে # টা টেব শ্বেয়াৰ কৰাটো বন্ধ কৰক}}</translation>
 <translation id="945522503751344254">মতামত পঠিয়াওক</translation>
+<translation id="977913350136942227">Google Lens বন্ধ কৰক</translation>
 <translation id="983803489796659991">এপ্লিকেশ্বনটোৰ বাবে আপডে’ট ছাৰ্ভাৰৰ কোনো হেশ্ব ডেটা নথকাৰ বাবে ইনষ্টলেশ্বন কৰিব পৰা নগ’ল।</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> টিপি Chromeৰ প্ৰ’ফাইলসমূহৰ মাজত সালসলনি কৰিব পাৰি</translation>
 </translationbundle>

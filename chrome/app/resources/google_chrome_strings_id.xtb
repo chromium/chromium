@@ -413,6 +413,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="5152381187352661267">Keahlian di Chrome</translation>
 <translation id="5163087008893166964">Selamat datang di Chrome; jendela browser baru terbuka</translation>
 <translation id="5166439563123238795">Chrome memerlukan izin untuk melacak tangan Anda</translation>
+<translation id="5168954962162525521">Tanyakan info tentang halaman ini</translation>
 <translation id="5169778651486082413">Gunakan sandi dengan Chrome di ponsel</translation>
 <translation id="5170938038195470297">Profil Anda tidak dapat digunakan karena berasal dari versi terbaru Google Chrome. Beberapa fitur mungkin tidak tersedia. Tentukan direktori profil yang berbeda atau gunakan versi Chrome yang lebih anyar.</translation>
 <translation id="5174969993834422967">Anda biasanya memblokir notifikasi. Untuk mengizinkan situs ini memberi Anda notifikasi, klik ikon notifikasi di sudut kanan kolom lokasi.</translation>
@@ -857,6 +858,7 @@ Bookmark baru tidak dapat disimpan di akun hingga Anda menghapus beberapa bookma
 <translation id="93760716455950538">Mulai ulang ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Berhenti Berbagi Tab dengan Google Penelusuran}other{Berhenti Berbagi # Tab dengan Google Penelusuran}}</translation>
 <translation id="945522503751344254">Kirim masukan</translation>
+<translation id="977913350136942227">Tutup Google Lens</translation>
 <translation id="983803489796659991">Penginstalan gagal karena server update tidak memiliki data hash apa pun untuk aplikasi.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> dapat membuat berpindah-pindah profil Chrome</translation>
 </translationbundle>

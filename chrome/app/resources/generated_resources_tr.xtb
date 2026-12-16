@@ -2608,6 +2608,7 @@
 <translation id="3786224729726357296"><ph name="SITE" /> sitesinin verileri ve izinleri silinsin mi?</translation>
 <translation id="3786890785076278600">Sabit satır</translation>
 <translation id="3787434344076711519">Çeviri bekleniyor</translation>
+<translation id="378881628763859478">Sonraki toplantınız yarın saat <ph name="START_TIME" /> için planlanmış</translation>
 <translation id="3789432704615470433">SharePoint ve OneDrive dosyaları</translation>
 <translation id="3789493399245366422">tam ekran, ekranın tamamı, ekranı kapla, ekran kaplama, sürükleyici, araç çubuğunu gizle, sunu, F11</translation>
 <translation id="3789841737615482174">Yükle</translation>
@@ -2889,6 +2890,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Ayarlar kaydedildi. Senkronizasyon başladı.</translation>
+<translation id="4090539374356483788">Bugün toplantı yok</translation>
 <translation id="4091346685368677743">Sistem sesiyle paylaş. Geri bildirim gönderilmemesi için bu cihazın sesi kapatılacak.</translation>
 <translation id="4092709865241032354">Google Şifre Yöneticisi'nin oturum açma bilgilerinizi kaydetmesini sağlamak için bu sitedeki kullanıcı adınızı ekleyin</translation>
 <translation id="4093955363990068916">Yerel dosya:</translation>
@@ -4022,6 +4024,7 @@
 <translation id="5357010010552553606">Otomatik olarak tam ekrana geçilmesine izin verilmeyenler</translation>
 <translation id="5359910752122114278">1 sonuç</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> Sekme</translation>
+<translation id="5361178654165527562">Önümüzdeki 7 günün toplantıları burada gösterilir</translation>
 <translation id="5362741141255528695">Özel anahtar dosyası seçin.</translation>
 <translation id="536278396489099088">ChromeOS Sistem Durumu ve Raporları</translation>
 <translation id="5362916924854054326">SharePoint ve OneDrive dosyalarını gösterme</translation>
@@ -5628,6 +5631,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> olarak katılın</translation>
 <translation id="7121728544325372695">Akıllı Kısa Çizgiler</translation>
 <translation id="7123030151043029868">Birden fazla dosyayı otomatik olarak indirmesine izin verilenler</translation>
+<translation id="7123552243137865079">Bugün ve yarın yapılacak toplantılar burada gösterilir</translation>
 <translation id="7124712201233930202">Kuruluşunuzun politikalarına uyulmadı.</translation>
 <translation id="7125576351373654452">Uzantılarınıza ve daha fazlasına tüm cihazlarınızdan ulaşmak için oturum açın</translation>
 <translation id="7127980134843952133">İndirme geçmişi</translation>
@@ -6577,6 +6581,7 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="8160775796528709999">Ayarlarda Canlı Altyazı özelliğini etkinleştirerek ses ve videolarınıza altyazı ekleyin</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Göz atmaya devam et</translation>
+<translation id="8162119658466024976">Sonraki toplantınız <ph name="DAY" /> saat <ph name="START_TIME" /> için planlanmış</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Sekmeyi Yeni Pencereye Taşı}other{Sekmeleri Yeni Pencereye Taşı}}</translation>
 <translation id="8163152278172770963">Sitelerin otomatik olarak pencere içinde pencere moduna girmesine izin verme</translation>
 <translation id="8163708146810922598">en eski</translation>

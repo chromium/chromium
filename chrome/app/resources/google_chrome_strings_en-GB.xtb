@@ -417,6 +417,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="5152381187352661267">Skills in Chrome</translation>
 <translation id="5163087008893166964">Welcome to Chrome; new browser window opened</translation>
 <translation id="5166439563123238795">Chrome needs permission to track your hands</translation>
+<translation id="5168954962162525521">Ask about this page</translation>
 <translation id="5169778651486082413">Use your passwords with Chrome on your phone</translation>
 <translation id="5170938038195470297">Your profile cannot be used because it is from a newer version of Google Chrome.
 
@@ -867,6 +868,7 @@ New bookmarks can't be saved in your account until you delete some. If you sign 
 <translation id="93760716455950538">Restart Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Unshare tab with Google Search}other{Unshare # tabs with Google Search}}</translation>
 <translation id="945522503751344254">Send feedback</translation>
+<translation id="977913350136942227">Close Google Lens</translation>
 <translation id="983803489796659991">Installation failed because the update server does not have any hash data for the application.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> can switch between Chrome profiles</translation>
 </translationbundle>

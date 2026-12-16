@@ -417,6 +417,7 @@ Ako ova stranica ne funkcionira kako se očekuje, pokušajte dozvoliti optimizac
 <translation id="5152381187352661267">Vještine u Chromeu</translation>
 <translation id="5163087008893166964">Dobro došli u Chrome. Otvoren je novi prozor preglednika</translation>
 <translation id="5166439563123238795">Chrome treba odobrenje da prati vaše ruke</translation>
+<translation id="5168954962162525521">Postavite pitanje o ovoj stranici</translation>
 <translation id="5169778651486082413">Koristite lozinke putem Chromea na telefonu</translation>
 <translation id="5170938038195470297">Ne možete koristiti profil jer je s novije verzije Google Chromea.
 
@@ -867,6 +868,7 @@ Nove oznake se ne mogu sačuvati na vaš račun dok ne izbrišete neke. Ako se s
 <translation id="93760716455950538">Ponovo pokrenite ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Prekini dijeljenje kartice s Google Pretraživanjem}one{Prekini dijeljenje # kartice s Google Pretraživanjem}few{Prekini dijeljenje # kartice s Google Pretraživanjem}other{Prekini dijeljenje # kartica s Google Pretraživanjem}}</translation>
 <translation id="945522503751344254">Pošaljite povratne informacije</translation>
+<translation id="977913350136942227">Zatvori Google objektiv</translation>
 <translation id="983803489796659991">Instalacija nije uspjela jer server za ažuriranje nema podatke o raspršivanju za aplikaciju.</translation>
 <translation id="989816563149873169">Prečicom <ph name="SHORTCUT" /> možete prebacivati između Chrome profila</translation>
 </translationbundle>

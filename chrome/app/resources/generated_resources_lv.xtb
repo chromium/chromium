@@ -2608,6 +2608,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="3786224729726357296">Dzēst vietnes <ph name="SITE" /> datus un atļaujas</translation>
 <translation id="3786890785076278600">Statiska rindiņa</translation>
 <translation id="3787434344076711519">Tiek gaidīts tulkojums</translation>
+<translation id="378881628763859478">Jūsu nākamā sapulce būs rīt plkst. <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint un OneDrive faili</translation>
 <translation id="3789493399245366422">pilnekrāna režīms, pilnekrāns, maksimizēt, visaptverošs, paslēpt rīkjoslu, prezentācija, F11</translation>
 <translation id="3789841737615482174">Instalēt</translation>
@@ -2889,6 +2890,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Iestatījumi saglabāti. Sākta sinhronizācija.</translation>
+<translation id="4090539374356483788">Šodien nav nevienas sapulces</translation>
 <translation id="4091346685368677743">Kopīgot ar sistēmas audio. Lai izvairītos no akustiskiem traucējumiem, šīs ierīces skaņa būs izslēgta.</translation>
 <translation id="4092709865241032354">Lai palīdzētu Google paroļu pārvaldniekā saglabāt pierakstīšanās informāciju, pievienojiet savu lietotājvārdu šajā vietnē.</translation>
 <translation id="4093955363990068916">Lokālais fails:</translation>
@@ -4022,6 +4024,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5357010010552553606">Nav atļauts automātiski pāriet pilnekrāna režīmā</translation>
 <translation id="5359910752122114278">1 rezultāts</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> cilne</translation>
+<translation id="5361178654165527562">Šeit tiek rādītas nākamo septiņu dienu laikā paredzētās sapulces</translation>
 <translation id="5362741141255528695">Atlasiet privātās atslēgas failu.</translation>
 <translation id="536278396489099088">ChromeOS sistēmas statuss un pārskati</translation>
 <translation id="5362916924854054326">Nerādīt SharePoint un OneDrive failus</translation>
@@ -5628,6 +5631,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="71200494435060621">Pievienoties ar profilu <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Viedās defises</translation>
 <translation id="7123030151043029868">Drīkst automātiski lejupielādēt vairākus failus</translation>
+<translation id="7123552243137865079">Šeit tiek rādītas šodien un rīt paredzētās sapulces</translation>
 <translation id="7124712201233930202">Nav ievērotas jūsu organizācijas politikas.</translation>
 <translation id="7125576351373654452">Pierakstieties, lai piekļūtu paplašinājumiem un citiem datiem visās savās ierīcēs.</translation>
 <translation id="7127980134843952133">Lejupielādes vēsture</translation>
@@ -6577,6 +6581,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8160775796528709999">Iegūstiet subtitrus audio un video saturam, iestatījumos iespējojot funkciju Subtitri reāllaikā</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Atsākt pārlūkošanu</translation>
+<translation id="8162119658466024976">Jūsu nākamā sapulce būs šajā dienā: <ph name="DAY" /> plkst. <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Cilnes pārvietošana uz jaunu logu}zero{Ciļņu pārvietošana uz jaunu logu}one{Ciļņu pārvietošana uz jaunu logu}other{Ciļņu pārvietošana uz jaunu logu}}</translation>
 <translation id="8163152278172770963">Neļaut vietnēm automātiski aktivizēt režīmu “Attēls attēlā”</translation>
 <translation id="8163708146810922598">vecākajām</translation>

@@ -2606,6 +2606,7 @@
 <translation id="3786224729726357296">Հեռացնել <ph name="SITE" /> կայքի տվյալներն ու թույլտվությունները</translation>
 <translation id="3786890785076278600">Ստատիկ տող</translation>
 <translation id="3787434344076711519">Թարգմանությունն ընթացքի մեջ է</translation>
+<translation id="378881628763859478">Ձեր հաջորդ հանդիպումը վաղն է՝ <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint և OneDrive ֆայլեր</translation>
 <translation id="3789493399245366422">լիաէկրան, լիաէկրան ռեժիմ, առավելագույնի հասցնել, մեծացնել, ընկղմվող, թաքցնել գործիքագոտին, ներկայացում, F11</translation>
 <translation id="3789841737615482174">Տեղադրել</translation>
@@ -2887,6 +2888,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Կարգավորումները պահվեցին: Համաժամացումը սկսվեց:</translation>
+<translation id="4090539374356483788">Այսօր հանդիպումներ չկան</translation>
 <translation id="4091346685368677743">Կիսվել համակարգի աուդիոյով։ Արձագանքը կանխելու համար այս սարքի ձայնը կանջատվի։</translation>
 <translation id="4092709865241032354">Ավելացրեք ձեր օգտանունն այս կայքի համար, որպեսզի Google գաղտնաբառերի կառավարիչը կարողանա պահել ձեր մուտքի տվյալները</translation>
 <translation id="4093955363990068916">Տեղային ֆայլ՝</translation>
@@ -4020,6 +4022,7 @@
 <translation id="5357010010552553606">Չի թույլատրվում ավտոմատ անցնել լիաէկրան ռեժիմին</translation>
 <translation id="5359910752122114278">1 արդյունք</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> ներդիր</translation>
+<translation id="5361178654165527562">Հաջորդ 7 օրվա հանդիպումները կցուցադրվեն այստեղ</translation>
 <translation id="5362741141255528695">Ընտրեք մասնավոր բանալու ֆայլը:</translation>
 <translation id="536278396489099088">ChromeOS համակարգի վիճակը և հաշվետվությունները</translation>
 <translation id="5362916924854054326">Ցույց չտալ SharePoint և OneDrive ֆայլերը</translation>
@@ -5623,6 +5626,7 @@
 <translation id="71200494435060621">Միանալ որպես <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Խելացի գծիկներ</translation>
 <translation id="7123030151043029868">Թույլատրվում է ավտոմատ ներբեռնել մի քանի ֆայլ</translation>
+<translation id="7123552243137865079">Այսօրվա և վաղվա հանդիպումները կցուցադրվեն այստեղ</translation>
 <translation id="7124712201233930202">Այս բովանդակությունը խախտում է ձեր կազմակերպության կանոնները</translation>
 <translation id="7125576351373654452">Մուտք գործեք՝ ձեր ընդլայնումները և մյուս տվյալները ձեր բոլոր սարքերում օգտագործելու համար</translation>
 <translation id="7127980134843952133">Ներբեռնումների պատմությունը</translation>
@@ -6572,6 +6576,7 @@
 <translation id="8160775796528709999">Միացրեք «Կենդանի ենթագրերը» կարգավորումներում և ստացեք ենթագրեր մեդիա բովանդակության համար</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Շարունակել դիտարկումը</translation>
+<translation id="8162119658466024976">Ձեր հաջորդ հանդիպումը <ph name="DAY" /> օրն է՝ <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Բացել ներդիրը նոր պատուհանում}one{Բացել ներդիրները նոր պատուհանում}other{Բացել ներդիրները նոր պատուհանում}}</translation>
 <translation id="8163152278172770963">Չթույլատրել կայքերին ավտոմատ բացել «Նկար նկարի մեջ» պատուհանները</translation>
 <translation id="8163708146810922598">ամենահինը</translation>

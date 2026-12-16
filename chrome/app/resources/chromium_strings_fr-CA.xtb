@@ -370,6 +370,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="5088350632679445418">Commencer un nouveau fil avec Recherche</translation>
 <translation id="5123973130450702873">Chromium a besoin de l'autorisation de suivre vos mains</translation>
 <translation id="5141988424377517949">Vous n'avez pas effectué de visite récemment. Chromium a retiré <ph name="PERMISSION_1" />,<ph name="PERMISSION_2" /> et <ph name="PERMISSION_3" />.</translation>
+<translation id="5168954962162525521">Poser une question à propos de cette page</translation>
 <translation id="5171868502429358653">Connectez-vous à Chromium</translation>
 <translation id="5174969993834422967">Vous bloquez généralement les notifications. Pour permettre à ce site de vous envoyer des notifications, cliquez sur l'icône de notification dans le coin droit de votre barre d'adresse.</translation>
 <translation id="5174983315706567306">Espace disque insuffisant.</translation>
@@ -704,6 +705,7 @@ Chromium est incapable de récupérer vos paramètres.</translation>
 <translation id="81770708095080097">Chromium a bloqué ce fichier, car il est dangereux.</translation>
 <translation id="8177354974561647890">Pour utiliser ce profil avec Recherche avec Chromium, ouvrez Chromium et connectez-vous</translation>
 <translation id="8177472873527554730">Impossible de trouver du contenu sur la page</translation>
+<translation id="8177569936387833594">Fermer la recherche d'images</translation>
 <translation id="8200109504272824693">Entrez votre phrase de passe pour utiliser et enregistrer les données Chromium dans votre compte, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Rechercher cette image avec la recherche d'images</translation>
 <translation id="8221491193165283816">Vous bloquez habituellement les notifications. Pour autoriser ce site à vous envoyer des notifications, cliquez ici.</translation>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Stäng kortet.</translation>
 <translation id="4861953997778766866">Alla kan göra ändringar i dina delade flikgrupper</translation>
 <translation id="4871719318659334896">Stäng grupp</translation>
+<translation id="4873349390401707819">Lägg till flikar i sökningen</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Återställ och öppna flikgruppen <ph name="TITLE_OF_GROUP" /> med <ph name="TABS_COUNT_ONE" /> flik, färgen <ph name="COLOR_NAME" />.}other{Återställ och öppna flikgruppen <ph name="TITLE_OF_GROUP" /> med <ph name="TABS_COUNT_MANY" /> flikar, färgen <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Öppna</translation>
 <translation id="4894777338623123366">Delar flikskärmen</translation>

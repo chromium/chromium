@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">ປິດບັດໄວ້.</translation>
 <translation id="4861953997778766866">ທຸກຄົນສາມາດປ່ຽນແປງກຸ່ມແຖບທີ່ແບ່ງປັນຂອງທ່ານໄດ້</translation>
 <translation id="4871719318659334896">ປິດກຸ່ມ</translation>
+<translation id="4873349390401707819">ເພີ່ມແຖບໃສ່ການຊອກຫາຂອງທ່ານ</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{ກູ້ຄືນ ແລະ ເປີດກຸ່ມແຖບ <ph name="TITLE_OF_GROUP" /> ດ້ວຍ <ph name="TABS_COUNT_ONE" /> ແຖບ, ສີ <ph name="COLOR_NAME" />.}other{ກູ້ຄືນ ແລະ ເປີດກຸ່ມແຖບ <ph name="TITLE_OF_GROUP" /> ດ້ວຍ <ph name="TABS_COUNT_MANY" /> ແຖບ, ສີ <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">ເປີດ</translation>
 <translation id="4894777338623123366">ກຳລັງແບ່ງປັນໜ້າຈໍແຖບ</translation>

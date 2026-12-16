@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">ปิดการ์ด</translation>
 <translation id="4861953997778766866">ทุกคนจะเปลี่ยนแปลงกลุ่มแท็บที่แชร์ของคุณได้</translation>
 <translation id="4871719318659334896">ปิดกลุ่ม</translation>
+<translation id="4873349390401707819">เพิ่มแท็บในการค้นหา</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{คืนค่าและเปิดกลุ่มแท็บ <ph name="TITLE_OF_GROUP" /> ที่มี <ph name="TABS_COUNT_ONE" /> แท็บ สี<ph name="COLOR_NAME" />}other{คืนค่าและเปิดกลุ่มแท็บ <ph name="TITLE_OF_GROUP" /> ที่มี <ph name="TABS_COUNT_MANY" /> แท็บ สี<ph name="COLOR_NAME" />}}</translation>
 <translation id="4881695831933465202">เปิด</translation>
 <translation id="4894777338623123366">กำลังแชร์หน้าจอแท็บ</translation>

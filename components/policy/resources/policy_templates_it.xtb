@@ -3450,6 +3450,15 @@ Se il valore è impostato su <ph name="DEFAULT_ENUM_VALUE" />, viene applicato i
 Se il valore è impostato su <ph name="ENABLED_ENUM_VALUE" />, le entità vengono rilevate, sottolineate e attivate con un tocco o una pressione prolungata.
 Se il valore viene impostato su <ph name="DISABLED_ENUM_VALUE" />, le entità non vengono rilevate e non sono utilizzabili.
 Se il valore è impostato su <ph name="LONGPRESSONLY_ENUM_VALUE" />, le entità vengono rilevate e sono utilizzabili solo mediante la pressione prolungata.</translation>
+<translation id="3007580483324589978">Questa policy è stata ritirata nella versione M150 e non ha più alcun effetto a partire dalla versione M161, poiché il supporto del profilo di roaming è stato rimosso.
+
+      Prima della versione M161, questa policy configurava la directory utilizzata da <ph name="PRODUCT_NAME" /> per archiviare la copia di roaming dei profili se la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> era attivata. Se la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> era disattivata o non era configurata, il valore memorizzato in questa policy non veniva utilizzato.
+
+      Visita la pagina https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables per un elenco di variabili che potevano essere utilizzate.
+
+      Sulle piattaforme non Windows, questa policy doveva essere configurata per consentire il funzionamento dei profili di roaming.
+
+      Su Windows, se questa policy non era configurata, veniva utilizzato il percorso predefinito del profilo di roaming.</translation>
 <translation id="3010907817113180883">Frequenza del rilevamento dell'heartbeat dell'attività del dispositivo in millisecondi.</translation>
 <translation id="3015732569734756809">Quando i controlli con il volto sono attivi, puoi usare la testa per controllare il cursore del mouse e usare
 le espressioni facciali per eseguire azioni di sistema. In questo modo puoi controllare il dispositivo
@@ -8854,6 +8863,11 @@ Nota: questa policy si applica solo alle piattaforme che supportano le estension
 <translation id="6362589180545896213">Disattiva decodifica video hardware GPU</translation>
 <translation id="6362805033373293870">Consenti Organizza schede senza migliorare i modelli di AI.</translation>
 <translation id="6363485842496031347">L'impostazione della scorciatoia Elimina usa la scorciatoia che contiene il tasto di modifica Alt</translation>
+<translation id="6364012476388926576">Questa policy è stata ritirata nella versione M150 e non ha più alcun effetto a partire dalla versione M161, poiché il supporto del profilo di roaming è stato rimosso. Gli amministratori devono fare la migrazione da questa configurazione; <ph name="PRODUCT_NAME" /> non leggerà né aggiornerà più i dati del profilo di roaming.
+
+      Prima della versione M161, l'attivazione di questa impostazione comportava la scrittura delle impostazioni memorizzate nei profili <ph name="PRODUCT_NAME" />, come preferiti, dati di compilazione automatica, password e così via, anche in un file memorizzato nella cartella del profilo utente di roaming o in una posizione specificata dall'amministratore tramite la policy <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. L'attivazione di questa policy disattivava la sincronizzazione sul cloud.
+
+      Se questa policy era disattivata o se non era configurata, venivano usati solo i profili locali normali.</translation>
 <translation id="6364336078281746235">Forza la priorità in primo piano per URL specifici</translation>
 <translation id="6366574325767783825">Se la policy viene impostata su True o non viene impostata, <ph name="PRODUCT_NAME" /> accetterà i contenuti web pubblicati con la tecnologia Signed HTTP Exchange.
 

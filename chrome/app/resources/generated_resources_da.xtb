@@ -2634,6 +2634,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3786224729726357296">Slet websitedata og tilladelser for <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statisk linje</translation>
 <translation id="3787434344076711519">Venter på oversættelse</translation>
+<translation id="378881628763859478">Dit næste møde er i morgen kl. <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint- og OneDrive-filer</translation>
 <translation id="3789493399245366422">fuld skærm, maksimér, medrivende, skjul værktøjslinje, præsentation, F11</translation>
 <translation id="3789841737615482174">Installer</translation>
@@ -2916,6 +2917,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Indstillingerne blev gemt, og synkroniseringen er nu startet.</translation>
+<translation id="4090539374356483788">Der er ingen møder i dag</translation>
 <translation id="4091346685368677743">Del med systemlyd. Lyden slås fra på denne enhed for at forhindre lydfeedback.</translation>
 <translation id="4092709865241032354">Tilføj dit brugernavn for dette website for at hjælpe Google Adgangs­kode­admin­istrator med at gemme dine loginoplysninger</translation>
 <translation id="4093955363990068916">Lokal fil:</translation>
@@ -4056,6 +4058,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5357010010552553606">Har ikke tilladelse til automatisk at åbne i fuld skærm</translation>
 <translation id="5359910752122114278">1 resultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> fane</translation>
+<translation id="5361178654165527562">Møder for de næste 7 dage vises her</translation>
 <translation id="5362741141255528695">Vælg privat nøglefil.</translation>
 <translation id="536278396489099088">Systemtilstand og rapporter for ChromeOS</translation>
 <translation id="5362916924854054326">Vis ikke SharePoint- og OneDrive-filer</translation>
@@ -5669,6 +5672,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="71200494435060621">Deltag som <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Smarte bindestreger</translation>
 <translation id="7123030151043029868">Har tilladelse til at downloade flere filer automatisk</translation>
+<translation id="7123552243137865079">Møder i dag og i morgen vises her</translation>
 <translation id="7124712201233930202">Din organisations politikker overholdes ikke</translation>
 <translation id="7125576351373654452">Log ind for at få adgang til dine udvidelser og meget mere på alle dine enheder</translation>
 <translation id="7127980134843952133">Downloadhistorik</translation>
@@ -6626,6 +6630,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8160775796528709999">Få undertekster til dit lyd- og videoindhold ved at aktivere Livetekstning i indstillingerne</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Genoptag søgning</translation>
+<translation id="8162119658466024976">Dit næste møde er <ph name="DAY" /> kl. <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Flyt fanen til et nyt vindue}one{Flyt fanen til et nyt vindue}other{Flyt fanerne til et nyt vindue}}</translation>
 <translation id="8163152278172770963">Tillad ikke, at websites automatisk åbner integreret billede</translation>
 <translation id="8163708146810922598">ældste</translation>

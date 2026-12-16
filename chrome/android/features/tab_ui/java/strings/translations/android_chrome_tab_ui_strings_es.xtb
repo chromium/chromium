@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Descarta la tarjeta.</translation>
 <translation id="4861953997778766866">Todos los usuarios pueden hacer cambios en tus grupos de pestañas compartidos</translation>
 <translation id="4871719318659334896">Cerrar grupo</translation>
+<translation id="4873349390401707819">Añade pestañas a tu búsqueda</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restaurar y abrir el grupo de pestañas <ph name="TITLE_OF_GROUP" /> con <ph name="TABS_COUNT_ONE" /> pestaña de color <ph name="COLOR_NAME" />.}other{Restaurar y abrir el grupo de pestañas <ph name="TITLE_OF_GROUP" /> con <ph name="TABS_COUNT_MANY" /> pestañas de color <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Abrir</translation>
 <translation id="4894777338623123366">Compartiendo pantalla de la pestaña</translation>

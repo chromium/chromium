@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">কার্ড বাতিল করুন।</translation>
 <translation id="4861953997778766866">আপনার শেয়ার করা ট্যাব গ্রুপে প্রত্যেকে পরিবর্তন করতে পারবেন</translation>
 <translation id="4871719318659334896">গ্রুপ বন্ধ করুন</translation>
+<translation id="4873349390401707819">আপনার সার্চে ট্যাব যোগ করুন</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{<ph name="TITLE_OF_GROUP" /> ট্যাব গ্রুপ রিস্টোর করে <ph name="TABS_COUNT_ONE" />টি ট্যাব, <ph name="COLOR_NAME" /> রঙ সহ আবার খুলুন।}one{<ph name="TITLE_OF_GROUP" /> ট্যাব গ্রুপ রিস্টোর করে <ph name="TABS_COUNT_MANY" />টি ট্যাব, <ph name="COLOR_NAME" /> রঙ সহ আবার খুলুন।}other{<ph name="TITLE_OF_GROUP" /> ট্যাব গ্রুপ রিস্টোর করে <ph name="TABS_COUNT_MANY" />টি ট্যাব, <ph name="COLOR_NAME" /> রঙ সহ আবার খুলুন।}}</translation>
 <translation id="4881695831933465202">খুলুন</translation>
 <translation id="4894777338623123366">ট্যাবের স্ক্রিন শেয়ার করা হচ্ছে</translation>

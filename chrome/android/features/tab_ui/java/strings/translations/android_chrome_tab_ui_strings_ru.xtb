@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Закрыть карточку.</translation>
 <translation id="4861953997778766866">Любой может изменять ваши группы вкладок с общим доступом</translation>
 <translation id="4871719318659334896">Закрыть группу</translation>
+<translation id="4873349390401707819">Добавьте вкладки к запросу</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Восстановить и открыть группу "<ph name="TITLE_OF_GROUP" />", которая содержит <ph name="TABS_COUNT_ONE" /> вкладку и отмечена следующим цветом: <ph name="COLOR_NAME" />.}one{Восстановить и открыть группу "<ph name="TITLE_OF_GROUP" />", которая содержит <ph name="TABS_COUNT_MANY" /> вкладку и отмечена следующим цветом: <ph name="COLOR_NAME" />.}few{Восстановить и открыть группу "<ph name="TITLE_OF_GROUP" />", которая содержит <ph name="TABS_COUNT_MANY" /> вкладки и отмечена следующим цветом: <ph name="COLOR_NAME" />.}many{Восстановить и открыть группу "<ph name="TITLE_OF_GROUP" />", которая содержит <ph name="TABS_COUNT_MANY" /> вкладок и отмечена следующим цветом: <ph name="COLOR_NAME" />.}other{Восстановить и открыть группу "<ph name="TITLE_OF_GROUP" />", которая содержит <ph name="TABS_COUNT_MANY" /> вкладки и отмечена следующим цветом: <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Открыть</translation>
 <translation id="4894777338623123366">Демонстрируется вкладка</translation>
