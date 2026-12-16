@@ -441,7 +441,6 @@ void DataTypeManagerImpl::GetAllNodesForDebugging(
       continue;
     }
 
-    CHECK(controllers_.contains(type));
     const std::unique_ptr<DataTypeController>& controller =
         controllers_.at(type);
 
@@ -463,7 +462,6 @@ void DataTypeManagerImpl::GetEntityCountsForDebugging(
 }
 
 DataTypeController* DataTypeManagerImpl::GetControllerForTest(DataType type) {
-  CHECK(controllers_.contains(type));
   return controllers_.at(type).get();
 }
 
@@ -1019,7 +1017,6 @@ void DataTypeManagerImpl::RecordMemoryUsageAndCountsHistograms() {
       continue;
     }
 
-    CHECK(controllers_.contains(type));
     controllers_.at(type)->RecordMemoryUsageAndCountsHistograms();
   }
 }
