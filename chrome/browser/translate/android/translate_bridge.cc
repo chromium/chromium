@@ -4,6 +4,7 @@
 
 #include "chrome/browser/translate/android/translate_bridge.h"
 
+#include <memory>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -72,6 +73,16 @@ class TranslationObserver
   raw_ptr<JNIEnv> env_;
   ScopedJavaGlobalRef<jobject> j_observer_;
 };
+
+std::vector<std::string> LanguageTagsToStrings(
+    const std::vector<base::i18n::LanguageTag>& languages) {
+  std::vector<std::string> language_strings;
+  language_strings.reserve(languages.size());
+  for (const auto& tag : languages) {
+    language_strings.emplace_back(tag.tag_string());
+  }
+  return language_strings;
+}
 
 }  // namespace
 
@@ -313,15 +324,14 @@ static std::vector<std::string> JNI_TranslateBridge_GetUserAcceptLanguages(
     Profile* profile) {
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
+  return LanguageTagsToStrings(translate_prefs->GetLanguageList());
+}
 
-  std::vector<base::i18n::LanguageTag> languages =
-      translate_prefs->GetLanguageList();
-  std::vector<std::string> language_strings;
-  language_strings.reserve(languages.size());
-  for (const auto& tag : languages) {
-    language_strings.push_back(std::string(tag.tag_string()));
-  }
-  return language_strings;
+static std::vector<std::string> JNI_TranslateBridge_GetForcedLanguages(
+    Profile* profile) {
+  std::unique_ptr<translate::TranslatePrefs> translate_prefs =
+      ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
+  return LanguageTagsToStrings(translate_prefs->GetForcedLanguageList());
 }
 
 static void JNI_TranslateBridge_SetLanguageOrder(
@@ -357,13 +367,8 @@ static void JNI_TranslateBridge_MoveAcceptLanguage(
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
 
-  std::vector<base::i18n::LanguageTag> languages =
-      translate_prefs->GetLanguageList();
-  std::vector<std::string> language_strings;
-  language_strings.reserve(languages.size());
-  for (const auto& tag : languages) {
-    language_strings.push_back(std::string(tag.tag_string()));
-  }
+  std::vector<std::string> language_strings =
+      LanguageTagsToStrings(translate_prefs->GetLanguageList());
 
   translate::TranslatePrefs::RearrangeSpecifier where =
       translate::TranslatePrefs::kNone;

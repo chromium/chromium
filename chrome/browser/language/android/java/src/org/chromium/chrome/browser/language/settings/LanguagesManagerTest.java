@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.language.settings;
 
 import android.text.TextUtils;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -29,7 +30,9 @@ import org.chromium.chrome.browser.translate.TranslateBridgeJni;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Tests for {@link LanguagesManager} which gets language lists from native. */
@@ -60,6 +63,11 @@ public class LanguagesManagerTest {
                         alwaysLanguages,
                         targetLanguage);
         TranslateBridgeJni.setInstanceForTesting(mFakeTranslateBridge);
+    }
+
+    @After
+    public void tearDown() {
+        LanguagesManager.recycle();
     }
 
     /** Tests for getting the potential accept languages. */
@@ -232,6 +240,31 @@ public class LanguagesManagerTest {
         Assert.assertFalse(containsLanguage(items, "fil"));
         Assert.assertFalse(containsLanguage(items, "sw"));
         Assert.assertEquals(itemsCount - 2, items.size());
+    }
+
+    @Test
+    public void testForcedLanguagesGettersAndGuards() {
+        mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en", "en-US"));
+        LanguagesManager manager = LanguagesManager.getForProfile(mProfile);
+
+        Assert.assertEquals(Set.of("en", "en-US"), manager.getForcedLanguageCodes());
+        Assert.assertTrue(manager.isForcedLanguage("en"));
+        Assert.assertTrue(manager.isForcedLanguage("en-US"));
+        Assert.assertFalse(manager.isForcedLanguage("sw"));
+
+        // Removing a forced language is a no-op, while removing a user language works.
+        manager.removeFromAcceptLanguages("en");
+        manager.removeFromAcceptLanguages("sw");
+        // Clear forced languages before inspecting user-selected entries because
+        // FakeTranslateBridgeJni.getUserAcceptLanguages() always merges forced languages.
+        mFakeTranslateBridge.setForcedLanguages(Collections.emptyList());
+        Assert.assertTrue(containsLanguage(manager.getUserAcceptLanguageItems(), "en"));
+        Assert.assertFalse(containsLanguage(manager.getUserAcceptLanguageItems(), "sw"));
+
+        // Restore forced languages to verify moving a forced language short-circuits before
+        // calling native moveAcceptLanguage (which throws UnsupportedOperationException).
+        mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en", "en-US"));
+        manager.moveLanguagePosition("en", 1, /* reload= */ true);
     }
 
     /**

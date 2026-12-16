@@ -320,6 +320,9 @@ class TranslatePrefs {
   // Gets the user selected language list from language settings.
   std::vector<base::i18n::LanguageTag> GetUserSelectedLanguageList() const;
 
+  // Gets the policy-forced language list from language settings.
+  std::vector<base::i18n::LanguageTag> GetForcedLanguageList() const;
+
   // Returns true if translate should trigger the UI on English
   // pages, even when the UI language is English. This function also records
   // whether the backoff threshold was reached in UMA.

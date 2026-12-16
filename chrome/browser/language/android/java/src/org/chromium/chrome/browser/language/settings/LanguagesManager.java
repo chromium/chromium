@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -372,24 +373,42 @@ public class LanguagesManager {
     }
 
     /**
+     * @return A set of language codes forced through enterprise policy.
+     */
+    public Set<String> getForcedLanguageCodes() {
+        return new HashSet<>(TranslateBridge.getForcedLanguages(mProfile));
+    }
+
+    /**
+     * @param code The language code to check.
+     * @return Whether the language code is forced through enterprise policy.
+     */
+    public boolean isForcedLanguage(String code) {
+        return getForcedLanguageCodes().contains(code);
+    }
+
+    /**
      * Remove a language from the current user's accept languages.
      *
      * @param code The language code to remove.
      */
     public void removeFromAcceptLanguages(String code) {
+        if (isForcedLanguage(code)) return;
+
         TranslateBridge.updateUserAcceptLanguages(mProfile, code, /* add= */ false);
         notifyAcceptLanguageObserver();
     }
 
     /**
      * Move a language's position in the user's accept languages list.
+     *
      * @param code The language code to move.
-     * @param offset The offset from the original position.
-     *               Negative value means up and positive value means down.
-     * @param reload  Whether to reload the language list.
+     * @param offset The offset from the original position. Negative value means up and positive
+     *     value means down.
+     * @param reload Whether to reload the language list.
      */
     public void moveLanguagePosition(String code, int offset, boolean reload) {
-        if (offset == 0) return;
+        if (offset == 0 || isForcedLanguage(code)) return;
 
         TranslateBridge.moveAcceptLanguage(mProfile, code, offset);
         recordAction(LanguageSettingsActionType.LANGUAGE_LIST_REORDERED);

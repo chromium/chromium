@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser.language.settings;
 
-
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -62,8 +62,10 @@ public class LanguageListBaseAdapter extends DragReorderableListAdapter<Language
 
         /**
          * Update the current {@link LanguageRowViewHolder} with basic language info.
+         *
          * @param item A {@link LanguageItem} with the language details.
          */
+        @SuppressLint("ClickableViewAccessibility")
         protected void updateLanguageInfo(LanguageItem item) {
             mTitle.setText(item.getDisplayName());
 
@@ -83,6 +85,7 @@ public class LanguageListBaseAdapter extends DragReorderableListAdapter<Language
 
             // The more button will become visible if setMenuButtonDelegate is called.
             mStartIcon.setVisibility(View.GONE);
+            mStartIcon.setOnTouchListener(null);
             mMoreButton.setVisibility(View.GONE);
         }
 
@@ -161,13 +164,35 @@ public class LanguageListBaseAdapter extends DragReorderableListAdapter<Language
     }
 
     /**
+     * Returns whether the given language item is forced through enterprise policy.
+     *
+     * @param item The {@link LanguageItem} to check.
+     */
+    protected boolean isForcedLanguage(LanguageItem item) {
+        return false;
+    }
+
+    /** Returns the number of policy-forced items displayed at the top of the list. */
+    protected int getForcedItemCount() {
+        return 0;
+    }
+
+    /** Returns the number of user-modifiable (non-forced) items displayed in the list. */
+    protected int getUnforcedItemCount() {
+        return getItemCount() - getForcedItemCount();
+    }
+
+    /**
      * Show a drag indicator at the start of the row if applicable.
      *
      * @param holder The LanguageRowViewHolder of the row.
+     * @param isForced Whether the row's language is forced through enterprise policy.
      */
-    void showDragIndicatorInRow(LanguageRowViewHolder holder) {
+    void showDragIndicatorInRow(LanguageRowViewHolder holder, boolean isForced) {
         // Quit if it's not applicable.
-        if (getItemCount() <= 1 || !mDragStateDelegate.getDragEnabled()) return;
+        if (isForced || getUnforcedItemCount() <= 1 || !mDragStateDelegate.getDragEnabled()) {
+            return;
+        }
 
         assert mItemTouchHelper != null;
         holder.setStartIcon(R.drawable.ic_drag_handle_24dp);
@@ -215,11 +240,15 @@ public class LanguageListBaseAdapter extends DragReorderableListAdapter<Language
 
     @Override
     protected boolean isActivelyDraggable(ViewHolder viewHolder) {
-        return isPassivelyDraggable(viewHolder);
+        return getUnforcedItemCount() > 1 && isPassivelyDraggable(viewHolder);
     }
 
     @Override
     protected boolean isPassivelyDraggable(ViewHolder viewHolder) {
-        return viewHolder instanceof LanguageRowViewHolder;
+        if (!(viewHolder instanceof LanguageRowViewHolder)) return false;
+        int position = viewHolder.getBindingAdapterPosition();
+        return position >= 0
+                && position < getItemCount()
+                && !isForcedLanguage(getItemByPosition(position));
     }
 }

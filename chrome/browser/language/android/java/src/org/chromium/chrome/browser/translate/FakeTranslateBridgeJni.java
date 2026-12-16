@@ -29,6 +29,7 @@ import java.util.TreeMap;
 public class FakeTranslateBridgeJni implements TranslateBridge.Natives {
     private String mTargetLanguage;
     private ArrayList<String> mUserAcceptLanguages;
+    private final LinkedHashSet<String> mForcedLanguages = new LinkedHashSet<>();
     private final LinkedHashSet<String> mDefaultUserAcceptLanguages;
     private final HashSet<String> mNeverLanguages;
     private final HashSet<String> mAlwaysLanguages;
@@ -37,6 +38,7 @@ public class FakeTranslateBridgeJni implements TranslateBridge.Natives {
     private String mCurrentLanguage;
     private String mHtmlLanguage;
     private boolean mIsPageTranslated;
+    private int mGetForcedLanguagesCallCount;
     private final Map<WebContents, Map<Long, TranslationObserver>> mObservers = new HashMap<>();
     private static long sObserverPtr;
 
@@ -74,7 +76,31 @@ public class FakeTranslateBridgeJni implements TranslateBridge.Natives {
 
     @Override
     public List<String> getUserAcceptLanguages(Profile profile) {
-        return mUserAcceptLanguages;
+        if (mForcedLanguages.isEmpty()) {
+            return mUserAcceptLanguages;
+        }
+        LinkedHashSet<String> merged = new LinkedHashSet<>(mForcedLanguages);
+        merged.addAll(mUserAcceptLanguages);
+        return new ArrayList<>(merged);
+    }
+
+    @Override
+    public List<String> getForcedLanguages(Profile profile) {
+        mGetForcedLanguagesCallCount++;
+        return new ArrayList<>(mForcedLanguages);
+    }
+
+    public void setForcedLanguages(Collection<String> forcedLanguages) {
+        mForcedLanguages.clear();
+        mForcedLanguages.addAll(forcedLanguages);
+    }
+
+    public int getGetForcedLanguagesCallCount() {
+        return mGetForcedLanguagesCallCount;
+    }
+
+    public void resetGetForcedLanguagesCallCount() {
+        mGetForcedLanguagesCallCount = 0;
     }
 
     /**

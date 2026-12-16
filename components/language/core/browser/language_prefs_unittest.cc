@@ -222,6 +222,125 @@ TEST_F(LanguagePrefsTest, IsForcedLanguage) {
   EXPECT_FALSE(language_prefs_->IsForcedLanguage(GetKnownLanguageTag("ja")));
 }
 
+TEST_F(LanguagePrefsTest, GetForcedLanguagesList) {
+  EXPECT_THAT(language_prefs_->GetForcedLanguagesList(), IsEmpty());
+
+  // Preserves order, canonicalizes BCP-47 tags, deduplicates, and skips
+  // invalid tags.
+  language::test::LanguagePrefTester(prefs_.get())
+      .SetForcedLanguagePrefs({"en_US", "iw", "invalid---tag", "EN-us", "fr"});
+  EXPECT_THAT(
+      language_prefs_->GetForcedLanguagesList(),
+      ElementsAre(GetKnownLanguageTag("en-US"), GetKnownLanguageTag("he"),
+                  GetKnownLanguageTag("fr")));
+}
+
+TEST_F(LanguagePrefsTest, NonStringListPrefValuesAreSkipped) {
+  language_prefs_->SetUserSelectedLanguagesList({});
+
+  base::ListValue forced_list;
+  forced_list.Append(123);
+  forced_list.Append("fr");
+  forced_list.Append(true);
+  forced_list.Append("en_US");
+  prefs_->SetList(language::prefs::kForcedLanguages, std::move(forced_list));
+
+  EXPECT_THAT(
+      language_prefs_->GetForcedLanguagesList(),
+      ElementsAre(GetKnownLanguageTag("fr"), GetKnownLanguageTag("en-US")));
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(
+      language_prefs_->GetAcceptLanguagesList(),
+      ElementsAre(GetKnownLanguageTag("fr"), GetKnownLanguageTag("en-US")));
+#else
+  EXPECT_EQ(prefs_->GetString(language::prefs::kAcceptLanguages), "fr,en-US");
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+  base::ListValue ulp_list;
+  ulp_list.Append(42);
+  ulp_list.Append("de");
+  ulp_list.Append(false);
+  ulp_list.Append("es");
+  prefs_->SetList(language::prefs::kULPLanguages, std::move(ulp_list));
+
+  EXPECT_THAT(
+      language_prefs_->GetULPLanguages(),
+      ElementsAre(GetKnownLanguageTag("de"), GetKnownLanguageTag("es")));
+#endif
+}
+
+TEST_F(LanguagePrefsTest,
+       InitializeSelectedLanguagesPrefRespectsExplicitEmptyUserSelection) {
+  language::test::LanguagePrefTester content_languages_tester(prefs_.get());
+  content_languages_tester.SetForcedLanguagePrefs({"fr", "de"});
+  language_prefs_->SetUserSelectedLanguagesList({GetKnownLanguageTag("en")});
+#if !BUILDFLAG(IS_CHROMEOS)
+  content_languages_tester.ExpectAcceptLanguagePrefs("fr,de,en");
+#else
+  EXPECT_EQ(prefs_->GetString(language::prefs::kAcceptLanguages), "fr,de,en");
+#endif
+
+  // Removing the last user-selected language leaves kSelectedLanguages as an
+  // explicit empty string in the user pref store.
+  language_prefs_->SetUserSelectedLanguagesList({});
+  EXPECT_TRUE(prefs_->HasPrefPath(language::prefs::kSelectedLanguages));
+  content_languages_tester.ExpectSelectedLanguagePrefs("");
+#if !BUILDFLAG(IS_CHROMEOS)
+  content_languages_tester.ExpectAcceptLanguagePrefs("fr,de");
+#else
+  EXPECT_EQ(prefs_->GetString(language::prefs::kAcceptLanguages), "fr,de");
+#endif
+
+  // Constructing a new LanguagePrefs must not copy forced languages into
+  // kSelectedLanguages.
+  auto recreated = std::make_unique<language::LanguagePrefs>(prefs_.get());
+  content_languages_tester.ExpectSelectedLanguagePrefs("");
+  EXPECT_THAT(recreated->GetUserSelectedLanguagesList(), IsEmpty());
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(
+      recreated->GetAcceptLanguagesList(),
+      ElementsAre(GetKnownLanguageTag("fr"), GetKnownLanguageTag("de")));
+#else
+  EXPECT_EQ(prefs_->GetString(language::prefs::kAcceptLanguages), "fr,de");
+#endif
+
+  // Clearing forced languages leaves accept languages empty too.
+  content_languages_tester.SetForcedLanguagePrefs({});
+#if !BUILDFLAG(IS_CHROMEOS)
+  content_languages_tester.ExpectAcceptLanguagePrefs("");
+#else
+  EXPECT_EQ(prefs_->GetString(language::prefs::kAcceptLanguages), "");
+#endif
+}
+
+TEST_F(LanguagePrefsTest, InitializeSelectedLanguagesPrefFreshAndResetProfile) {
+  auto fresh_prefs =
+      std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  LanguagePrefs::RegisterProfilePrefs(fresh_prefs->registry());
+  language::test::LanguagePrefTester(fresh_prefs.get())
+      .SetForcedLanguagePrefs({"fr"});
+
+  // On a fresh profile where kSelectedLanguages has never been set,
+  // initialization seeds it from the default kAcceptLanguages value.
+  EXPECT_FALSE(fresh_prefs->HasPrefPath(language::prefs::kSelectedLanguages));
+  auto fresh_language_prefs =
+      std::make_unique<language::LanguagePrefs>(fresh_prefs.get());
+  EXPECT_TRUE(fresh_prefs->HasPrefPath(language::prefs::kSelectedLanguages));
+  EXPECT_FALSE(fresh_language_prefs->GetUserSelectedLanguagesList().empty());
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(GetKnownLanguageTag("fr"),
+            fresh_language_prefs->GetAcceptLanguagesList().front());
+#else
+  EXPECT_THAT(fresh_prefs->GetString(language::prefs::kAcceptLanguages),
+              testing::StartsWith("fr"));
+#endif
+
+  // ResetLanguagePrefs clears kSelectedLanguages back to unset.
+  ResetLanguagePrefs(fresh_prefs.get());
+  EXPECT_FALSE(fresh_prefs->HasPrefPath(language::prefs::kSelectedLanguages));
+}
+
 TEST_F(LanguagePrefsTest, ResetLanguagePrefs) {
   language::test::LanguagePrefTester content_languages_tester =
       language::test::LanguagePrefTester(prefs_.get());

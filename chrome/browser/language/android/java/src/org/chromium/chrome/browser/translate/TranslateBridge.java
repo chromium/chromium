@@ -143,6 +143,14 @@ public class TranslateBridge {
 
     /**
      * @param profile The current {@link Profile} for this session.
+     * @return List of policy-forced language codes in policy order.
+     */
+    public static List<String> getForcedLanguages(Profile profile) {
+        return new ArrayList<>(TranslateBridgeJni.get().getForcedLanguages(profile));
+    }
+
+    /**
+     * @param profile The current {@link Profile} for this session.
      * @return List of languages to always translate.
      */
     public static List<String> getAlwaysTranslateLanguages(Profile profile) {
@@ -337,6 +345,9 @@ public class TranslateBridge {
 
         @JniType("std::vector<std::string>")
         List<String> getUserAcceptLanguages(@JniType("Profile*") Profile profile);
+
+        @JniType("std::vector<std::string>")
+        List<String> getForcedLanguages(@JniType("Profile*") Profile profile);
 
         @JniType("std::vector<std::string>")
         List<String> getAlwaysTranslateLanguages(@JniType("Profile*") Profile profile);

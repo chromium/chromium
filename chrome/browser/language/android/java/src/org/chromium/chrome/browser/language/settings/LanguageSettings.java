@@ -157,6 +157,7 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
         ContentLanguagesPreference languageListPref =
                 (ContentLanguagesPreference) findPreference(PREFERRED_LANGUAGES_KEY);
         languageListPref.initialize(this, getProfile(), getPrefService());
+        observeContentLanguages(languageListPref);
 
         ChromeSwitchPreference translateSwitch =
                 (ChromeSwitchPreference) findPreference(TRANSLATE_SWITCH_KEY);
@@ -205,8 +206,16 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
         ContentLanguagesPreference languageListPref =
                 (ContentLanguagesPreference) findPreference(CONTENT_LANGUAGES_KEY);
         languageListPref.initialize(this, getProfile(), getPrefService());
+        observeContentLanguages(languageListPref);
 
         setupTranslateSection(languageListPref);
+    }
+
+    private void observeContentLanguages(ContentLanguagesPreference languageListPref) {
+        mPrefChangeRegistrar.addObserver(
+                Pref.ACCEPT_LANGUAGES, languageListPref::notifyPrefChanged);
+        mPrefChangeRegistrar.addObserver(
+                Pref.FORCED_LANGUAGES, languageListPref::notifyPrefChanged);
     }
 
     /** Setup the App Language section with a title and preference to choose the app language. */

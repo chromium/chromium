@@ -12,6 +12,7 @@ import android.util.AttributeSet;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.VisibleForTesting;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 import androidx.recyclerview.widget.DividerItemDecoration;
@@ -37,10 +38,15 @@ import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
 /** A preference that displays the current accept language list. */
 @NullMarked
 public class ContentLanguagesPreference extends Preference {
-    private static class LanguageListAdapter extends LanguageListBaseAdapter
+    @VisibleForTesting
+    static class LanguageListAdapter extends LanguageListBaseAdapter
             implements LanguagesManager.AcceptLanguageObserver {
         private final Context mContext;
         private final PrefService mPrefService;
@@ -52,6 +58,9 @@ public class ContentLanguagesPreference extends Preference {
          * new one would not notify this adapter.
          */
         private final LanguagesManager mLanguagesManager;
+
+        private Set<String> mForcedLanguages = Collections.emptySet();
+        private int mForcedItemCount;
 
         LanguageListAdapter(
                 Context context,
@@ -65,13 +74,19 @@ public class ContentLanguagesPreference extends Preference {
         }
 
         @Override
-        public void onBindViewHolder(ViewHolder holder, int position) {
-            super.onBindViewHolder(holder, position);
+        protected boolean isForcedLanguage(LanguageItem item) {
+            return mForcedLanguages.contains(item.getCode());
+        }
 
-            final LanguageItem info = getItemByPosition(position);
+        @Override
+        protected int getForcedItemCount() {
+            return mForcedItemCount;
+        }
 
-            showDragIndicatorInRow((LanguageRowViewHolder) holder);
+        @VisibleForTesting
+        ModelList buildMenuItems(LanguageItem info, int position) {
             ModelList menuItems = new ModelList();
+            boolean isForced = isForcedLanguage(info);
 
             // Show "Offer to translate" option if "Chrome Translate" is enabled and
             // the detailed languages settings page is not active.
@@ -99,24 +114,41 @@ public class ContentLanguagesPreference extends Preference {
             }
 
             int languageCount = getItemCount();
-            // Enable "Remove" option if there are multiple accept languages.
+            // Enable "Remove" option if there are multiple accept languages and the language is
+            // not policy-forced.
             menuItems.add(
                     new ListItemBuilder()
                             .withTitleRes(R.string.remove)
-                            .withEnabled(languageCount > 1)
+                            .withEnabled(!isForced && languageCount > 1)
                             .build());
 
             // Add movement options even if not in accessibility mode https://crbug.com/40909332.
-            // Add "Move to top" and "Move up" menu when it's not the first one.
-            if (position > 0) {
-                menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_to_top));
-                menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_up));
+            // Forced languages cannot be reordered, and unforced languages cannot be moved above
+            // forced languages.
+            if (!isForced) {
+                // Add "Move to top" and "Move up" menu when it's not the first unforced one.
+                if (position > getForcedItemCount()) {
+                    menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_to_top));
+                    menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_up));
+                }
+
+                // Add "Move down" menu when it's not the last one.
+                if (position < (languageCount - 1)) {
+                    menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_down));
+                }
             }
 
-            // Add "Move down" menu when it's not the last one.
-            if (position < (languageCount - 1)) {
-                menuItems.add(buildSimpleMenuItem(R.string.menu_item_move_down));
-            }
+            return menuItems;
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            super.onBindViewHolder(holder, position);
+
+            final LanguageItem info = getItemByPosition(position);
+
+            showDragIndicatorInRow((LanguageRowViewHolder) holder, isForcedLanguage(info));
+            ModelList menuItems = buildMenuItems(info, position);
 
             ListMenu.Delegate delegate =
                     (model, view) -> {
@@ -161,12 +193,27 @@ public class ContentLanguagesPreference extends Preference {
 
         @Override
         public void onDataUpdated() {
-            if (mDragStateDelegate.getDragActive()) {
-                enableDrag();
-            } else {
-                disableDrag();
+            // Read items before forced codes so any synchronous ACCEPT_LANGUAGES update during
+            // native initialization cannot leave cached state stale.
+            List<LanguageItem> languages = mLanguagesManager.getUserAcceptLanguageItems();
+            Set<String> forcedLanguages = mLanguagesManager.getForcedLanguageCodes();
+            int forcedCount = 0;
+            for (LanguageItem item : languages) {
+                if (forcedLanguages.contains(item.getCode())) {
+                    forcedCount++;
+                }
             }
-            setDisplayedLanguages(mLanguagesManager.getUserAcceptLanguageItems());
+            mForcedLanguages = forcedLanguages;
+            mForcedItemCount = forcedCount;
+
+            if (mRecyclerView != null) {
+                if (mDragStateDelegate.getDragActive()) {
+                    enableDrag();
+                } else {
+                    disableDrag();
+                }
+            }
+            setDisplayedLanguages(languages);
         }
     }
 

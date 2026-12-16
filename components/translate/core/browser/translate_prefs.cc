@@ -475,8 +475,14 @@ void TranslatePrefs::RearrangeLanguage(
 
 void TranslatePrefs::SetLanguageOrder(
     const std::vector<std::string>& new_order) {
+  std::vector<base::i18n::LanguageTag> user_selected =
+      GetUserSelectedLanguageList();
   language_prefs_->SetUserSelectedLanguagesList(
-      base::i18n::GetLanguageTagListFromStringList(new_order));
+      base::i18n::GetLanguageTagListFromStringList(
+          new_order, [&](const base::i18n::LanguageTag& tag) {
+            return !language_prefs_->IsForcedLanguage(tag) ||
+                   std::ranges::contains(user_selected, tag);
+          }));
 }
 
 // static
@@ -822,6 +828,11 @@ std::vector<base::i18n::LanguageTag> TranslatePrefs::GetLanguageList() const {
 std::vector<base::i18n::LanguageTag>
 TranslatePrefs::GetUserSelectedLanguageList() const {
   return language_prefs_->GetUserSelectedLanguagesList();
+}
+
+std::vector<base::i18n::LanguageTag> TranslatePrefs::GetForcedLanguageList()
+    const {
+  return language_prefs_->GetForcedLanguagesList();
 }
 
 bool TranslatePrefs::ShouldForceTriggerTranslateOnEnglishPages() {

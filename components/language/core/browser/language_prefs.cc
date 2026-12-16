@@ -5,13 +5,14 @@
 #include "components/language/core/browser/language_prefs.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/containers/extend.h"
-#include "base/containers/to_vector.h"
+#include "base/containers/flat_set.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/language_tag_list_helper.h"
 #include "base/metrics/histogram_functions.h"
@@ -42,9 +43,13 @@ namespace {
 // Returns the strings stored in the list pref `pref_name`.
 std::vector<std::string> GetListPrefStrings(const PrefService& prefs,
                                             std::string_view pref_name) {
-  return base::ToVector(prefs.GetList(pref_name), [](const base::Value& value) {
-    return value.GetString();
-  });
+  std::vector<std::string> result;
+  for (const base::Value& value : prefs.GetList(pref_name)) {
+    if (std::optional<std::string_view> str = value.GetIfStr()) {
+      result.emplace_back(*str);
+    }
+  }
+  return result;
 }
 
 }  // namespace
@@ -115,16 +120,20 @@ void LanguagePrefs::SetUserSelectedLanguagesList(
 #endif
 }
 
-std::vector<LanguageTag> LanguagePrefs::GetDeduplicatedUserLanguages() {
-  forced_languages_set_.clear();
+std::vector<LanguageTag> LanguagePrefs::GetForcedLanguagesList() const {
+  base::flat_set<LanguageTag> seen;
+  return GetLanguageTagListFromStringList(
+      GetListPrefStrings(*prefs_, language::prefs::kForcedLanguages),
+      [&seen](const LanguageTag& language) {
+        return seen.insert(language).second;
+      });
+}
 
+std::vector<LanguageTag> LanguagePrefs::GetDeduplicatedUserLanguages() {
   // Add policy languages, skipping duplicates.
-  std::vector<LanguageTag> deduplicated_languages =
-      GetLanguageTagListFromStringList(
-          GetListPrefStrings(*prefs_, language::prefs::kForcedLanguages),
-          [this](const LanguageTag& language) {
-            return forced_languages_set_.insert(language).second;
-          });
+  std::vector<LanguageTag> deduplicated_languages = GetForcedLanguagesList();
+  forced_languages_set_ = base::flat_set<LanguageTag>(
+      deduplicated_languages.begin(), deduplicated_languages.end());
 
   // Add non-duplicate user-selected languages.
   base::Extend(deduplicated_languages,
@@ -167,9 +176,12 @@ bool LanguagePrefs::IsForcedLanguage(const LanguageTag& language) const {
 }
 
 void LanguagePrefs::InitializeSelectedLanguagesPref() {
-  // Initializes user-selected languages if they're empty.
-  // This is important so that previously saved languages aren't overwritten.
-  if (prefs_->GetString(language::prefs::kSelectedLanguages).empty()) {
+  // Initializes user-selected languages if they're empty and have never been
+  // explicitly set. This avoids repopulating `kSelectedLanguages` from
+  // `kAcceptLanguages` when the user removes their last user-selected language
+  // while policy-forced languages are active.
+  if (prefs_->GetString(language::prefs::kSelectedLanguages).empty() &&
+      !prefs_->HasPrefPath(language::prefs::kSelectedLanguages)) {
     prefs_->SetString(language::prefs::kSelectedLanguages,
                       prefs_->GetString(language::prefs::kAcceptLanguages));
   }

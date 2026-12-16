@@ -57,6 +57,9 @@ class LanguagePrefs {
   // used as accept languages are dropped.
   void SetUserSelectedLanguagesList(
       base::span<const base::i18n::LanguageTag> languages);
+  // Gets the deduplicated policy-forced language list in policy order. Invalid
+  // language tags are skipped.
+  std::vector<base::i18n::LanguageTag> GetForcedLanguagesList() const;
   // Returns true if the target language is forced through policy.
   bool IsForcedLanguage(const base::i18n::LanguageTag& language) const;
 

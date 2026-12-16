@@ -1411,4 +1411,52 @@ TEST_F(TranslatePrefsMigrationTest,
             expected_always_translate_map);
 }
 
+TEST_F(TranslatePrefsTest, GetForcedLanguageList) {
+  EXPECT_THAT(translate_prefs_->GetForcedLanguageList(), IsEmpty());
+
+  accept_languages_tester_->SetForcedLanguagePrefs({"fr", "en_US", "fr"});
+  EXPECT_THAT(translate_prefs_->GetForcedLanguageList(),
+              ElementsAre(ParseTag("fr"), ParseTag("en-US")));
+}
+
+TEST_F(TranslatePrefsTest, SetLanguageOrderWithForcedLanguages) {
+  // Forced-only languages are stripped when reordering the combined display
+  // list, while user-selected languages (and forced tags also present in user
+  // selection) are preserved.
+  accept_languages_tester_->SetLanguagePrefs({"en", "es"});
+  accept_languages_tester_->SetForcedLanguagePrefs({"fr", "de"});
+  translate_prefs_->SetLanguageOrder({"fr", "de", "es", "en"});
+  EXPECT_THAT(translate_prefs_->GetUserSelectedLanguageList(),
+              ElementsAre(ParseTag("es"), ParseTag("en")));
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(translate_prefs_->GetLanguageList(),
+              ElementsAre(ParseTag("fr"), ParseTag("de"), ParseTag("es"),
+                          ParseTag("en")));
+#endif
+
+  // If a language was already user-selected before being forced, keep it in
+  // kSelectedLanguages.
+  accept_languages_tester_->SetLanguagePrefs({"fr", "en", "es"});
+  accept_languages_tester_->SetForcedLanguagePrefs({"fr"});
+  translate_prefs_->SetLanguageOrder({"fr", "es", "en"});
+  EXPECT_THAT(translate_prefs_->GetUserSelectedLanguageList(),
+              ElementsAre(ParseTag("fr"), ParseTag("es"), ParseTag("en")));
+
+  // Non-canonical forced tags in new_order still match canonicalized forced
+  // state.
+  accept_languages_tester_->SetLanguagePrefs({"ja"});
+  accept_languages_tester_->SetForcedLanguagePrefs({"en-US"});
+  translate_prefs_->SetLanguageOrder({"en_US", "ja"});
+  EXPECT_THAT(translate_prefs_->GetUserSelectedLanguageList(),
+              ElementsAre(ParseTag("ja")));
+
+  // When no user-selected languages exist, SetLanguageOrder leaves
+  // kSelectedLanguages empty.
+  accept_languages_tester_->SetLanguagePrefs({});
+  accept_languages_tester_->SetForcedLanguagePrefs({"fr", "de"});
+  translate_prefs_->SetLanguageOrder({"fr", "de"});
+  EXPECT_EQ(prefs_.GetString(language::prefs::kSelectedLanguages), "");
+  EXPECT_THAT(translate_prefs_->GetUserSelectedLanguageList(), IsEmpty());
+}
+
 }  // namespace translate
