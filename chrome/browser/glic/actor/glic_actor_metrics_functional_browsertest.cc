@@ -4,11 +4,12 @@
 
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
-#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 #include "chrome/browser/glic/actor/glic_actor_metrics.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -27,7 +28,7 @@ using ::optimization_guide::proto::TabObservation;
 using ::page_content_annotations::FetchPageContextResult;
 
 class GlicActorMetricsFunctionalBrowserTest
-    : public GlicActorFunctionalBrowserTestBase {
+    : public GlicActorTestClientFunctionalBrowserTestBase {
  public:
   GlicActorMetricsFunctionalBrowserTest() = default;
   ~GlicActorMetricsFunctionalBrowserTest() override = default;
@@ -191,7 +192,7 @@ class GlicActorMetricsFunctionalBrowserTestWithDisabledPolicy
   }
 
   void SetUpOnMainThread() override {
-    policy::ManagementServiceFactory::GetForProfile(browser()->GetProfile())
+    policy::ManagementServiceFactory::GetForProfile(GetProfile())
         ->SetManagementAuthoritiesForTesting(
             policy::EnterpriseManagementAuthority::CLOUD);
     GlicActorMetricsFunctionalBrowserTestWithoutPolicyExemption::
@@ -204,7 +205,8 @@ class GlicActorMetricsFunctionalBrowserTestWithDisabledPolicy
                  nullptr);
     policy_provider_.UpdateChromePolicy(policies);
 
-    glic_test_service().SetModelExecutionCapability(true);
+    GlicTestEnvironment::GetService(GetProfile())
+        ->SetModelExecutionCapability(true);
   }
 
  private:
@@ -225,7 +227,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorMetricsFunctionalBrowserTestWithDisabledPolicy,
 }
 
 class GlicActorPageContextMetricsFunctionalBrowserTest
-    : public GlicActorFunctionalBrowserTestBase {
+    : public GlicActorTestClientFunctionalBrowserTestBase {
  public:
   GlicActorPageContextMetricsFunctionalBrowserTest() = default;
   ~GlicActorPageContextMetricsFunctionalBrowserTest() override = default;

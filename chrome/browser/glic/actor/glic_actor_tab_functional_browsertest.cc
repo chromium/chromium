@@ -2,10 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/test/browser_test.h"
@@ -14,7 +12,7 @@ namespace glic::actor {
 namespace {
 
 class GlicActorTabFunctionalBrowserTest
-    : public GlicActorFunctionalBrowserTestBase,
+    : public GlicActorTestClientFunctionalBrowserTestBase,
       public ::testing::WithParamInterface<GURL> {
  public:
   GlicActorTabFunctionalBrowserTest() = default;
@@ -26,8 +24,8 @@ class GlicActorTabFunctionalBrowserTest
 IN_PROC_BROWSER_TEST_P(GlicActorTabFunctionalBrowserTest, CreateActorTab) {
   // Navigate the current tab to the initiator URL.
   ASSERT_TRUE(content::NavigateToURL(web_contents(), GetInitiatorTabUrl()));
-  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
-  SessionID initiator_window_id = browser()->GetSessionID();
+  ASSERT_EQ(GetTabListInterface()->GetTabCount(), 1);
+  SessionID initiator_window_id = GetBrowser()->GetSessionID();
   tabs::TabHandle initiator_tab = active_tab()->GetHandle();
 
   base::expected<TaskId, std::string> task_id = CreateTask();
@@ -52,8 +50,8 @@ IN_PROC_BROWSER_TEST_P(GlicActorTabFunctionalBrowserTest,
                        CreateActorTabWithInvalidTask) {
   // Navigate the current tab to the initiator URL.
   ASSERT_TRUE(content::NavigateToURL(web_contents(), GetInitiatorTabUrl()));
-  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
-  SessionID initiator_window_id = browser()->GetSessionID();
+  ASSERT_EQ(GetTabListInterface()->GetTabCount(), 1);
+  SessionID initiator_window_id = GetBrowser()->GetSessionID();
   tabs::TabHandle initiator_tab = active_tab()->GetHandle();
 
   base::expected<TaskId, std::string> task_id = CreateTask();

@@ -11,18 +11,14 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
-#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 #include "chrome/browser/glic/actor/glic_actor_metrics.h"
 #include "chrome/browser/glic/actor/glic_actor_test_util.h"
-#include "chrome/browser/ui/tabs/tab_enums.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/test/browser_test.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
 
 namespace glic::actor {
 namespace {
@@ -39,7 +35,7 @@ using ::optimization_guide::proto::TabObservation;
 using ::testing::ElementsAre;
 
 class GlicActorActionExecutionFunctionalBrowserTest
-    : public GlicActorFunctionalBrowserTestBase {
+    : public GlicActorTestClientFunctionalBrowserTestBase {
  public:
   GlicActorActionExecutionFunctionalBrowserTest() = default;
   ~GlicActorActionExecutionFunctionalBrowserTest() override = default;
@@ -169,7 +165,7 @@ ScrollAction MakeMissingDistanceScrollAction(tabs::TabHandle handle) {
 }
 
 class GlicActorClickActionExecutionErrorBrowserTest
-    : public GlicActorFunctionalBrowserTestBase,
+    : public GlicActorTestClientFunctionalBrowserTestBase,
       public ::testing::WithParamInterface<
           std::pair<ClickActionFactory, ::actor::mojom::ActionResultCode>> {
  public:
@@ -225,7 +221,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::actor::mojom::ActionResultCode::kClickInvalidCount)));
 
 class GlicActorScrollActionExecutionErrorBrowserTest
-    : public GlicActorFunctionalBrowserTestBase,
+    : public GlicActorTestClientFunctionalBrowserTestBase,
       public ::testing::WithParamInterface<
           std::pair<ScrollActionFactory, ::actor::mojom::ActionResultCode>> {
  public:
@@ -279,12 +275,12 @@ IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
       tabs::TabHandle tab_1,
       CreateActorTab(task_id, /*open_in_background=*/false,
                      base::ToString(active_tab()->GetHandle().raw_value()),
-                     base::ToString(browser()->GetSessionID().id())));
+                     base::ToString(GetBrowser()->GetSessionID().id())));
   ASSERT_OK_AND_ASSIGN(
       tabs::TabHandle tab_2,
       CreateActorTab(task_id, /*open_in_background=*/false,
                      base::ToString(active_tab()->GetHandle().raw_value()),
-                     base::ToString(browser()->GetSessionID().id())));
+                     base::ToString(GetBrowser()->GetSessionID().id())));
 
   // Perform two WaitActions
   Actions action_1 = ::actor::MakeWait(kShortWaitTime, tab_1, task_id);
@@ -333,14 +329,10 @@ IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
   WaitForTaskState(task_id, ActorTask::State::kActing);
 
   // Add a new background tab to prevent the browser from closing.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(url::kAboutBlankURL),
-      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  CreateBackgroundTab(GURL(url::kAboutBlankURL));
 
   // Close the active web contents.
-  browser()->tab_strip_model()->CloseWebContents(web_contents(),
-                                                 TabCloseTypes::CLOSE_NONE);
+  GetTabListInterface()->CloseTab(active_tab()->GetHandle());
 
   // After an acting tab is closed, the task should be cancelled and the
   // corresponding action have a result code of kTaskWentAway.
@@ -517,7 +509,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
 }
 
 class GlicActorCursorChipFunctionalBrowserTest
-    : public GlicActorFunctionalBrowserTestBase {
+    : public GlicActorTestClientFunctionalBrowserTestBase {
  public:
   GlicActorCursorChipFunctionalBrowserTest() {
     scoped_feature_list_.InitAndEnableFeature(

@@ -2,20 +2,35 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
+#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 
 #include "base/base64.h"
 #include "base/json/json_reader.h"
-#include "base/json/json_writer.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
-#include "chrome/browser/glic/public/features.h"
-#include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "net/dns/mock_host_resolver.h"
 
 namespace glic::actor {
+
+using ::optimization_guide::proto::Actions;
+using ::optimization_guide::proto::ActionsResult;
+
+namespace {
+
+base::expected<base::Value, std::string> ToExpected(
+    content::EvalJsResult result) {
+  if (!result.is_ok()) {
+    return base::unexpected(result.ExtractError());
+  }
+  return base::ok(std::move(result).TakeValue());
+}
+
+}  // namespace
 
 AsyncActionWaiter::AsyncActionWaiter(content::RenderFrameHost* rfh,
                                      std::string request_id)
@@ -40,7 +55,7 @@ base::expected<ActionsResult, std::string> AsyncActionWaiter::Wait() {
       return base::unexpected("Expected a JSON object from JS.");
     }
 
-    const std::string* id = dict->FindString("requestId");
+    std::optional<std::string_view> id = dict->FindStr("requestId");
     if (!id) {
       return base::unexpected(
           "Expected a string value for `requestId` key in JSON object from "
@@ -52,7 +67,7 @@ base::expected<ActionsResult, std::string> AsyncActionWaiter::Wait() {
       continue;
     }
 
-    const std::string* result_base64 = dict->FindString("result");
+    std::optional<std::string_view> result_base64 = dict->FindStr("result");
     if (!result_base64) {
       return base::unexpected("JSON result missing 'result' field.");
     }
@@ -61,33 +76,19 @@ base::expected<ActionsResult, std::string> AsyncActionWaiter::Wait() {
   }
 }
 
-GlicActorFunctionalBrowserTestBase::GlicActorFunctionalBrowserTestBase() {
-  scoped_feature_list_.InitWithFeaturesAndParameters(
-      /*enabled_features=*/{{::actor::kActorBindCreatedTabToTask, {}},
-                            {features::kGlicActor, {}},
-                            {features::kGlicActorPolicyControlExemption, {}}},
-      /*disabled_features=*/{});
+GlicActorTestClientFunctionalBrowserTestBase::
+    GlicActorTestClientFunctionalBrowserTestBase() {
+  SetGlicPagePath("/glic/test_client/index.html");
 }
 
-GlicActorFunctionalBrowserTestBase::~GlicActorFunctionalBrowserTestBase() =
-    default;
+GlicActorTestClientFunctionalBrowserTestBase::
+    ~GlicActorTestClientFunctionalBrowserTestBase() = default;
 
-::actor::ActorKeyedService*
-GlicActorFunctionalBrowserTestBase::actor_keyed_service() {
-  return ::actor::ActorKeyedService::Get(browser()->GetProfile());
-}
-
-void GlicActorFunctionalBrowserTestBase::SetUpOnMainThread() {
-  embedded_test_server()->ServeFilesFromSourceDirectory(
-      "components/test/data");
-  embedded_https_test_server().ServeFilesFromSourceDirectory(
-      "components/test/data");
-  GlicFunctionalBrowserTestBase::SetUpOnMainThread();
+void GlicActorTestClientFunctionalBrowserTestBase::SetUpOnMainThread() {
+  GlicActorFunctionalBrowserTestMixin<GlicBrowserTest>::SetUpOnMainThread();
   host_resolver()->AddRule("*", "127.0.0.1");
-  if (!embedded_https_test_server().Started()) {
-    ASSERT_TRUE(embedded_https_test_server().Start());
-  }
-  RunTestSequence(OpenGlic());
+  ASSERT_OK(WaitForGlicClient(glic_instance()));
+  RegisterConversation(glic_instance(), "conversation_id_default");
 
   // Mock the request handler for NavigationConfirmationRequest to fail-open.
   ASSERT_TRUE(content::ExecJs(FindGlicGuestMainFrame(), R"js(
@@ -101,33 +102,41 @@ void GlicActorFunctionalBrowserTestBase::SetUpOnMainThread() {
   )js"));
 }
 
-base::CallbackListSubscription
-GlicActorFunctionalBrowserTestBase::CreateTaskCompletionSubscription(
-    TaskId for_task_id,
-    TestFuture<ActorTask::State>& future) {
-  ActorTask* existing_task = actor_keyed_service()->GetTask(for_task_id);
-  if (existing_task && ActorTask::IsCompletedState(existing_task->GetState())) {
-    future.SetValue(existing_task->GetState());
-    return base::CallbackListSubscription();
-  }
-  return actor_keyed_service()->AddTaskStateChangedCallback(
-      base::BindLambdaForTesting([&future, for_task_id](ActorTask& task) {
-        if (task.id() == for_task_id &&
-            ActorTask::IsCompletedState(task.GetState())) {
-          future.SetValue(task.GetState());
-        }
-      }));
+content::RenderFrameHost*
+GlicActorTestClientFunctionalBrowserTestBase::FindGlicGuestMainFrame() {
+  GlicInstanceImpl* instance = glic_instance();
+  CHECK(instance);
+  return instance->host().GetGuestMainFrame();
 }
 
-ActorTask::State GlicActorFunctionalBrowserTestBase::GetActorTaskState(
-    TaskId task_id) {
-  ActorTask* task = actor_keyed_service()->GetTask(task_id);
-  CHECK_NE(task, nullptr) << "ActorTask " << task_id << " not found.";
-  return task->GetState();
+base::expected<base::Value, std::string>
+GlicActorTestClientFunctionalBrowserTestBase::EvalJsInGlic(
+    std::string_view script) {
+  return ToExpected(content::EvalJs(FindGlicGuestMainFrame(), script));
+}
+
+base::expected<int, std::string>
+GlicActorTestClientFunctionalBrowserTestBase::EvalJsInGlicForInt(
+    std::string_view script) {
+  ASSIGN_OR_RETURN(base::Value js_result, EvalJsInGlic(script));
+  if (std::optional<int> result = js_result.GetIfInt()) {
+    return *result;
+  }
+  return base::unexpected("Expected an integer value from JavaScript.");
+}
+
+base::expected<std::string, std::string>
+GlicActorTestClientFunctionalBrowserTestBase::EvalJsInGlicForString(
+    std::string_view script) {
+  ASSIGN_OR_RETURN(base::Value js_result, EvalJsInGlic(script));
+  if (std::optional<std::string_view> result = js_result.GetIfStr()) {
+    return base::ok(std::string(*result));
+  }
+  return base::unexpected("Expected a string value from JavaScript.");
 }
 
 base::expected<glic::mojom::CancelActionsResult, std::string>
-GlicActorFunctionalBrowserTestBase::CancelActions(TaskId task_id) {
+GlicActorTestClientFunctionalBrowserTestBase::CancelActions(TaskId task_id) {
   std::string script = "window.client.browser.cancelActions($1)";
   ASSIGN_OR_RETURN(int result_int, EvalJsInGlicForInt(content::JsReplace(
                                        script, task_id.value())));
@@ -135,7 +144,7 @@ GlicActorFunctionalBrowserTestBase::CancelActions(TaskId task_id) {
 }
 
 base::expected<TaskId, std::string>
-GlicActorFunctionalBrowserTestBase::CreateTask(
+GlicActorTestClientFunctionalBrowserTestBase::CreateTask(
     ::actor::webui::mojom::TaskOptionsPtr options) {
   std::string title;
   if (options && options->title) {
@@ -149,12 +158,13 @@ GlicActorFunctionalBrowserTestBase::CreateTask(
 }
 
 base::expected<ActionsResult, std::string>
-GlicActorFunctionalBrowserTestBase::PerformActions(const Actions& actions) {
+GlicActorTestClientFunctionalBrowserTestBase::PerformActions(
+    const Actions& actions) {
   return PerformActionsAsync(actions)->Wait();
 }
 
 std::unique_ptr<AsyncActionWaiter>
-GlicActorFunctionalBrowserTestBase::PerformActionsAsync(
+GlicActorTestClientFunctionalBrowserTestBase::PerformActionsAsync(
     const Actions& actions) {
   // TODO(crbug.com/471254787): Revise PerformActionsAsync to handle async JS
   // calls in a blocking manner in C++.
@@ -187,7 +197,7 @@ GlicActorFunctionalBrowserTestBase::PerformActionsAsync(
   return waiter;
 }
 
-void GlicActorFunctionalBrowserTestBase::StopActorTask(
+void GlicActorTestClientFunctionalBrowserTestBase::StopActorTask(
     TaskId task_id,
     glic::mojom::ActorTaskStopReason stop_reason) {
   std::string script = R"js(
@@ -202,69 +212,7 @@ void GlicActorFunctionalBrowserTestBase::StopActorTask(
   EXPECT_OK(EvalJsInGlic(full_script));
 }
 
-void GlicActorFunctionalBrowserTestBase::PauseActorTask(
-    TaskId task_id,
-    glic::mojom::ActorTaskPauseReason pause_reason,
-    tabs::TabHandle tab_handle) {
-  base::expected<base::Value, std::string> pause_task_js_result = [&]() {
-    if (tab_handle == tabs::TabHandle::Null()) {
-      std::string script = "window.client.browser.pauseActorTask($1, $2);";
-      return EvalJsInGlic(content::JsReplace(script, task_id.value(),
-                                             static_cast<int>(pause_reason)));
-    } else {
-      std::string script = "window.client.browser.pauseActorTask($1, $2, $3);";
-      return EvalJsInGlic(content::JsReplace(
-          script, task_id.value(), static_cast<int>(pause_reason),
-          base::NumberToString(tab_handle.raw_value())));
-    }
-  }();
-
-  EXPECT_TRUE(pause_task_js_result.has_value())
-      << "pauseActorTask() failed: " << pause_task_js_result.error();
-}
-
-base::expected<::actor::mojom::ActionResultCode, std::string>
-GlicActorFunctionalBrowserTestBase::ResumeActorTask(
-    TaskId task_id,
-    base::Value context_options) {
-  ASSIGN_OR_RETURN(
-      std::string context_options_json,
-      base::WriteJson(context_options.GetDict()), [&]() {
-        return std::string("Failed to serialize context options to JSON.");
-      });
-
-  std::string script = base::StringPrintf(
-      R"js(
-        (async () => {
-          const result = await window.client.browser.resumeActorTask(%d, %s);
-          return result.actionResult;
-        })()
-      )js",
-      task_id.value(), context_options_json.c_str());
-  ASSIGN_OR_RETURN(int action_result_int, EvalJsInGlicForInt(script));
-  return base::ok(
-      static_cast<::actor::mojom::ActionResultCode>(action_result_int));
-}
-
-void GlicActorFunctionalBrowserTestBase::InterruptActorTask(
-    TaskId task_id,
-    std::optional<glic::mojom::ActorTaskInterruptReason> reason) {
-  if (reason.has_value()) {
-    EXPECT_OK(EvalJsInGlic(
-        content::JsReplace("window.client.browser.interruptActorTask($1, $2);",
-                           task_id.value(), static_cast<int>(*reason))));
-  } else {
-    EXPECT_OK(EvalJsInGlic(content::JsReplace(
-        "window.client.browser.interruptActorTask($1);", task_id.value())));
-  }
-}
-
-void GlicActorFunctionalBrowserTestBase::UninterruptActorTask(TaskId task_id) {
-  std::string script = "window.client.browser.uninterruptActorTask($1);";
-  EXPECT_OK(EvalJsInGlic(content::JsReplace(script, task_id.value())));
-}
-
-void GlicActorFunctionalBrowserTestBase::UpdateActorTaskStepProgress(
+void GlicActorTestClientFunctionalBrowserTestBase::UpdateActorTaskStepProgress(
     TaskId task_id,
     const std::string& step_progress) {
   std::string script =
@@ -273,7 +221,7 @@ void GlicActorFunctionalBrowserTestBase::UpdateActorTaskStepProgress(
       EvalJsInGlic(content::JsReplace(script, task_id.value(), step_progress)));
 }
 
-void GlicActorFunctionalBrowserTestBase::WaitForTaskState(
+void GlicActorTestClientFunctionalBrowserTestBase::WaitForTaskState(
     TaskId task_id,
     ActorTask::State expected_state) {
   if (actor_keyed_service()->GetTask(task_id)->GetState() == expected_state) {
@@ -291,7 +239,7 @@ void GlicActorFunctionalBrowserTestBase::WaitForTaskState(
 }
 
 base::expected<tabs::TabHandle, std::string>
-GlicActorFunctionalBrowserTestBase::CreateActorTab(
+GlicActorTestClientFunctionalBrowserTestBase::CreateActorTab(
     TaskId task_id,
     std::optional<bool> open_in_background,
     std::optional<std::string> initiator_tab_id,

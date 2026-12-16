@@ -26,8 +26,8 @@
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_task_unload_handler.h"
-#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -35,7 +35,6 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -62,7 +61,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-test-utils.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
 
@@ -79,7 +77,7 @@ using ::optimization_guide::proto::TabObservation;
 using ::page_content_annotations::FetchPageContextResult;
 
 using GlicActorContextFetchFunctionalBrowserTest =
-    GlicActorFunctionalBrowserTestBase;
+    GlicActorTestClientFunctionalBrowserTestBase;
 
 IN_PROC_BROWSER_TEST_F(GlicActorContextFetchFunctionalBrowserTest,
                        RetryFailedContextFetchAfterPerformActions) {
@@ -223,7 +221,7 @@ class GlicActorEnterpriseContextFetchBrowserTest
   }
 
   GlicSharingManagerInternal& sharing_manager() {
-    auto* instance = ::glic::GetOnlyGlicInstance(GetProfile());
+    auto* instance = glic_instance();
     CHECK(instance);
     return *static_cast<GlicSharingManagerInternal*>(
         instance->GetSharingManager());
@@ -592,10 +590,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
 
   // Use a fresh tab/`RenderFrameHost` for the second interceptor on
   // `RequestActorSurfaceObservation()`.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), allowed_url,
-      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  CreateAndActivateTab(allowed_url);
   content::WaitForCopyableViewInWebContents(web_contents());
   ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
 
@@ -668,10 +663,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
 
   // A mid-fetch `pushState()` to another unblocked path fails fast with
   // `kWebContentsChanged` when an enterprise URL policy is configured.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), allowed_url,
-      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  CreateAndActivateTab(allowed_url);
   content::WaitForCopyableViewInWebContents(web_contents());
   ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
 
@@ -782,10 +774,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NO_FATAL_FAILURE(ExpectTabContextHasScreenshotAndApc(actor_result));
 
   // Use a fresh tab/`RenderFrameHost` for `RequestActorSurfaceObservation()`.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), initial_url,
-      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  CreateAndActivateTab(initial_url);
   content::WaitForCopyableViewInWebContents(web_contents());
   ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
 
@@ -870,12 +859,8 @@ IN_PROC_BROWSER_TEST_F(
   // 3. Tab closed while `RequestActorSurfaceObservation()` is in flight (which
   // also stops the attached task). Attach the tab via `PerformActions()` before
   // observing so only the refused observation is checked.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), allowed_url,
-      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  tabs::TabInterface* second_tab = CreateAndActivateTab(allowed_url);
   content::WaitForCopyableViewInWebContents(web_contents());
-  tabs::TabInterface* second_tab = active_tab();
   ASSERT_OK_AND_ASSIGN(TaskId close_tab_task_id, CreateTask());
   ASSERT_OK(PerformActions(::actor::MakeClick(
       second_tab->GetHandle(), gfx::Point(1, 1), ClickAction::LEFT,
@@ -932,15 +917,12 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
 
   const GURL blocked_url =
       embedded_https_test_server().GetURL("bar.com", "/actor/link.html");
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), blocked_url,
-      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  CreateAndActivateTab(blocked_url);
   content::WaitForCopyableViewInWebContents(web_contents());
   tabs::TabHandle blocked_tab = active_tab()->GetHandle();
   ASSERT_NE(allowed_tab, blocked_tab);
 
-  browser()->tab_strip_model()->ActivateTabAt(0);
+  GetTabListInterface()->ActivateTab(allowed_tab);
   content::WaitForCopyableViewInWebContents(web_contents());
 
   ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
