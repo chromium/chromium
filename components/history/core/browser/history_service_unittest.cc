@@ -26,6 +26,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
@@ -45,6 +46,8 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "components/favicon_base/favicon_types.h"
+#include "components/favicon_base/favicon_usage_data.h"
 #include "components/history/core/browser/download_row.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_backend.h"
@@ -57,6 +60,7 @@
 #include "components/history/core/browser/keyword_search_term.h"
 #include "components/history/core/browser/visit_delegate.h"
 #include "components/history/core/test/database_test_utils.h"
+#include "components/history/core/test/history_client_fake_bookmarks.h"
 #include "components/history/core/test/test_history_database.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync_device_info/device_info_tracker.h"
@@ -264,6 +268,11 @@ class HistoryServiceTest : public testing::Test {
         }),
         &tracker_);
     run_loop.Run();  // Will be exited in callback on query complete.
+  }
+
+  void SetImportedFavicons(
+      const favicon_base::FaviconUsageDataList& favicon_usage) {
+    history_service_->SetImportedFavicons(favicon_usage);
   }
 
   void SetFaviconsOutOfDateForPage(const GURL& page_url) {
@@ -1750,37 +1759,30 @@ TEST_F(HistoryServiceTest, GetUnresolvableJourneysCountForFishfood) {
 
 namespace {
 
-class NonAddableChromeUrlHistoryClient : public HistoryClient {
+class NonAddableUrlHistoryClient : public HistoryClientFakeBookmarks {
  public:
-  void OnHistoryServiceCreated(HistoryService* history_service) override {}
   bool CanDeferBackendInit() const override {
     return base::FeatureList::IsEnabled(kDeferHistoryBackendInit);
   }
-  void Shutdown() override {}
   CanAddURLCallback GetThreadSafeCanAddURLCallback() const override {
     return base::BindRepeating([](const GURL& url) {
       return url.is_valid() && !url.SchemeIs("chrome") &&
-             !url.SchemeIs(url::kAboutScheme);
+             !url.SchemeIs(url::kAboutScheme) &&
+             !url.SchemeIs(url::kJavaScriptScheme);
     });
   }
-  void NotifyProfileError(sql::InitStatus init_status,
-                          const std::string& diagnostics) override {}
-  std::unique_ptr<HistoryBackendClient> CreateBackendClient() override {
-    return nullptr;
-  }
-  void UpdateBookmarkLastUsedTime(int64_t bookmark_node_id,
-                                  base::Time time) override {}
 };
 
 }  // namespace
 
-TEST_F(HistoryServiceTest, NonAddableUrlsShortCircuitedInVisitAndFaviconApis) {
+TEST_F(HistoryServiceTest,
+       NonAddableUrlsShortCircuitedInVisitAndFaviconWriteApis) {
   CleanupHistoryService();
 
   base::test::ScopedFeatureList feature_list(kDeferHistoryBackendInit);
 
   history_service_ = std::make_unique<history::HistoryService>(
-      std::make_unique<NonAddableChromeUrlHistoryClient>(), nullptr, nullptr,
+      std::make_unique<NonAddableUrlHistoryClient>(), nullptr, nullptr,
       nullptr);
   history_service_->Init(TestHistoryDatabaseParamsForPath(history_dir_));
   ASSERT_FALSE(history_service_->is_backend_init_scheduled_for_testing());
@@ -1814,21 +1816,6 @@ TEST_F(HistoryServiceTest, NonAddableUrlsShortCircuitedInVisitAndFaviconApis) {
     history_service_->GetMostRecentVisitsForGurl(
         url, 5, VisitQuery404sPolicy::kInclude404s,
         recent_visits_future.GetCallback(), &tracker_);
-    base::test::TestFuture<std::vector<favicon_base::FaviconRawBitmapResult>>
-        favicons_future;
-    GetFaviconsForURL(
-        url, {favicon_base::IconType::kFavicon}, {16},
-        /*fallback_to_host=*/true,
-        favicons_future.GetCallback<
-            const std::vector<favicon_base::FaviconRawBitmapResult>&>());
-    base::test::TestFuture<favicon_base::FaviconRawBitmapResult>
-        largest_favicon_future;
-    const std::vector<favicon_base::IconTypeSet> icon_types = {
-        {favicon_base::IconType::kFavicon}};
-    GetLargestFaviconForURL(
-        url, icon_types, 16,
-        largest_favicon_future
-            .GetCallback<const favicon_base::FaviconRawBitmapResult&>());
 
     // None of the calls for non-addable URLs should schedule backend tasks or
     // trigger deferred `HistoryBackend` initialization.
@@ -1842,8 +1829,6 @@ TEST_F(HistoryServiceTest, NonAddableUrlsShortCircuitedInVisitAndFaviconApis) {
     EXPECT_FALSE(recent_visits_future.Get().success);
     EXPECT_EQ(0, recent_visits_future.Get().row.id());
     EXPECT_TRUE(recent_visits_future.Get().visits.empty());
-    EXPECT_TRUE(favicons_future.Get().empty());
-    EXPECT_FALSE(largest_favicon_future.Get().is_valid());
   }
 
   // Verify `CloneFaviconMappingsForPages()` filters out non-addable destination
@@ -1877,6 +1862,69 @@ TEST_F(HistoryServiceTest, NonAddableUrlsShortCircuitedInVisitAndFaviconApis) {
   EXPECT_FALSE(addable_dest_future.Get().empty());
   EXPECT_THAT(changed_page_urls,
               testing::UnorderedElementsAre(source_url, addable_dest));
+}
+
+TEST_F(HistoryServiceTest,
+       ImportedFaviconForNonAddableBookmarkedUrlCanBeRetrieved) {
+  CleanupHistoryService();
+
+  base::test::ScopedFeatureList feature_list(kDeferHistoryBackendInit);
+
+  auto client = std::make_unique<NonAddableUrlHistoryClient>();
+  const GURL bookmarklet_url("javascript:void(0);");
+  client->AddBookmark(bookmarklet_url);
+
+  history_service_ = std::make_unique<history::HistoryService>(
+      std::move(client), nullptr, nullptr, nullptr);
+  history_service_->Init(TestHistoryDatabaseParamsForPath(history_dir_));
+  ASSERT_FALSE(history_service_->is_backend_init_scheduled_for_testing());
+
+  const GURL icon_url("https://example.com/favicon.ico");
+  const std::vector<uint8_t> png_data = {1, 2, 3, 4};
+  favicon_base::FaviconUsageData usage_data;
+  usage_data.favicon_url = icon_url;
+  usage_data.png_data = png_data;
+  usage_data.urls.insert(bookmarklet_url);
+  SetImportedFavicons({usage_data});
+
+  base::test::TestFuture<std::vector<favicon_base::FaviconRawBitmapResult>>
+      favicons_future;
+  GetFaviconsForURL(
+      bookmarklet_url, {favicon_base::IconType::kFavicon},
+      /*desired_sizes=*/{0}, /*fallback_to_host=*/false,
+      favicons_future.GetCallback<
+          const std::vector<favicon_base::FaviconRawBitmapResult>&>());
+
+  base::test::TestFuture<favicon_base::FaviconRawBitmapResult>
+      largest_favicon_future;
+  const std::vector<favicon_base::IconTypeSet> icon_types = {
+      {favicon_base::IconType::kFavicon}};
+  GetLargestFaviconForURL(
+      bookmarklet_url, icon_types, /*minimum_size_in_pixels=*/0,
+      largest_favicon_future
+          .GetCallback<const favicon_base::FaviconRawBitmapResult&>());
+
+  // Favicon reads for non-addable URLs should queue behind deferred
+  // `HistoryBackend` initialization without triggering it early.
+  EXPECT_FALSE(history_service_->is_backend_init_scheduled_for_testing());
+  EXPECT_FALSE(favicons_future.IsReady());
+  EXPECT_FALSE(largest_favicon_future.IsReady());
+
+  history_service_->EnsureBackendInitScheduled();
+  EXPECT_TRUE(history_service_->is_backend_init_scheduled_for_testing());
+
+  const auto& favicons = favicons_future.Get();
+  ASSERT_THAT(favicons, testing::SizeIs(1));
+  ASSERT_TRUE(favicons[0].is_valid());
+  EXPECT_EQ(favicons[0].icon_url, icon_url);
+  EXPECT_THAT(base::span(*favicons[0].bitmap_data),
+              testing::ElementsAreArray(png_data));
+
+  const auto& largest_favicon = largest_favicon_future.Get();
+  ASSERT_TRUE(largest_favicon.is_valid());
+  EXPECT_EQ(largest_favicon.icon_url, icon_url);
+  EXPECT_THAT(base::span(*largest_favicon.bitmap_data),
+              testing::ElementsAreArray(png_data));
 }
 
 // This class mocks the VisitDelegate in HistoryService to ensure that

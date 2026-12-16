@@ -971,12 +971,8 @@ base::CancelableTaskTracker::TaskId HistoryService::GetFaviconsForURL(
   TRACE_EVENT0("browser", "HistoryService::GetFaviconsForURL");
   DCHECK(backend_runner_) << "History service being called after cleanup";
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!CanAddURL(page_url)) {
-    return tracker->PostTask(
-        base::SequencedTaskRunner::GetCurrentDefault().get(), FROM_HERE,
-        base::BindOnce(std::move(callback),
-                       std::vector<favicon_base::FaviconRawBitmapResult>()));
-  }
+  // Do not gate on `CanAddURL()`: favicons can be stored for URLs that
+  // browsing history excludes (e.g. imported `javascript:` bookmarks).
   return tracker->PostTaskAndReplyWithResult(
       GetBackendTaskRunner(), FROM_HERE,
       base::BindOnce(&HistoryBackend::GetFaviconsForURL, history_backend_,
@@ -992,12 +988,7 @@ base::CancelableTaskTracker::TaskId HistoryService::GetLargestFaviconForURL(
     base::CancelableTaskTracker* tracker) {
   DCHECK(backend_runner_) << "History service being called after cleanup";
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!CanAddURL(page_url)) {
-    return tracker->PostTask(
-        base::SequencedTaskRunner::GetCurrentDefault().get(), FROM_HERE,
-        base::BindOnce(std::move(callback),
-                       favicon_base::FaviconRawBitmapResult()));
-  }
+  // Do not gate on `CanAddURL()`; see `GetFaviconsForURL()`.
   return tracker->PostTaskAndReplyWithResult(
       GetBackendTaskRunner(), FROM_HERE,
       base::BindOnce(&HistoryBackend::GetLargestFaviconForURL, history_backend_,
