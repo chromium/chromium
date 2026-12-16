@@ -41,7 +41,6 @@ class GlicWebClientConnection;
 class GlicGuestContentsManager;
 class GlicWebContentsManager;
 class GlicInstanceMetrics;
-class GlicInstanceMetricsBackwardsCompatibility;
 
 class GlicActuationLocalityTracker;
 class GlicPinCandidateProvider;
@@ -150,8 +149,6 @@ class Host : public GlicSharingManagerProvider {
 
     virtual void OnInteractionModeChange(mojom::WebClientMode new_mode) = 0;
     virtual GlicInstanceMetrics& instance_metrics() = 0;
-    virtual GlicInstanceMetricsBackwardsCompatibility&
-    instance_metrics_backwards_compatibility() = 0;
 
     virtual GlicSkillsManager& skills_manager() = 0;
 
@@ -319,11 +316,6 @@ class Host : public GlicSharingManagerProvider {
 
   GlicInstanceMetrics& instance_metrics() {
     return instance_delegate().instance_metrics();
-  }
-
-  GlicInstanceMetricsBackwardsCompatibility&
-  instance_metrics_backwards_compatibility() {
-    return instance_delegate().instance_metrics_backwards_compatibility();
   }
 
   InstanceId GetInstanceId() const;

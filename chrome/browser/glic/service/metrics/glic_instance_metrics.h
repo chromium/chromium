@@ -23,7 +23,6 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
-#include "chrome/browser/glic/public/glic_instance_metrics_backwards_compatibility.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/service/glic_state_tracker.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
@@ -61,7 +60,7 @@ struct ShowOptions;
 using SafeEmbedderKey = std::variant<tabs::TabHandle, FloatingEmbedderKey>;
 
 // Tracks and logs lifecycle events for a single GlicInstance.
-class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
+class GlicInstanceMetrics {
  public:
   explicit GlicInstanceMetrics(
       const metrics::ProfileMetricsService* profile_metrics_service,
@@ -72,14 +71,13 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
       enterprise_reporting::SaasUsageReportingController*
           saas_usage_reporting_controller,
       Profile* profile);
-  ~GlicInstanceMetrics() override;
+  ~GlicInstanceMetrics();
 
   GlicInstanceMetrics(const GlicInstanceMetrics&) = delete;
   GlicInstanceMetrics& operator=(const GlicInstanceMetrics&) = delete;
 
-  // `GlicInstanceMetricsBackwardsCompatibility`:
   void OnUserInputSubmitted(mojom::WebClientMode mode,
-                            mojom::PromptType prompt_type) override;
+                            mojom::PromptType prompt_type);
 
   void OnResponseStarted();
   void OnResponseStopped(mojom::ResponseStopCause cause);

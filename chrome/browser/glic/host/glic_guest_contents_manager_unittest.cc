@@ -366,10 +366,6 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   void OnResponseStopped(mojom::ResponseStopCause cause) override {}
   void OnInteractionModeChange(mojom::WebClientMode new_mode) override {}
   GlicInstanceMetrics& instance_metrics() override { return instance_metrics_; }
-  GlicInstanceMetricsBackwardsCompatibility&
-  instance_metrics_backwards_compatibility() override {
-    return instance_metrics_;
-  }
   GlicSkillsManager& skills_manager() override { return skills_manager_; }
   std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override {
     if (!guest_contents_) {

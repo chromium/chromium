@@ -472,11 +472,6 @@ glic::GlicInstanceMetrics& GlicInstanceImpl::instance_metrics() {
   return instance_metrics_;
 }
 
-glic::GlicInstanceMetricsBackwardsCompatibility&
-GlicInstanceImpl::instance_metrics_backwards_compatibility() {
-  return instance_metrics_;
-}
-
 GlicSkillsManager& GlicInstanceImpl::skills_manager() {
   if (!skills_manager_) {
     // Safe because `instance_metrics_` is declared before `skills_manager_`

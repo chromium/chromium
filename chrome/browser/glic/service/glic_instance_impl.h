@@ -387,8 +387,6 @@ class GlicInstanceImpl : public GlicInstance,
   void OnResponseStopped(mojom::ResponseStopCause cause) override;
   void OnInteractionModeChange(mojom::WebClientMode new_mode) override;
   glic::GlicInstanceMetrics& instance_metrics() override;
-  glic::GlicInstanceMetricsBackwardsCompatibility&
-  instance_metrics_backwards_compatibility() override;
   GlicSkillsManager& skills_manager() override;
 
   std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override;
