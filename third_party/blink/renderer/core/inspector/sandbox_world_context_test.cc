@@ -349,6 +349,10 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeDomAndLayoutPrimitives) {
         document.closest('div') === null &&
         document.matches('div') === false &&
         document.getBoundingClientRect() === null &&
+        document.dataset === null &&
+        document.body === document.querySelector('body') &&
+        document.body.tagName === 'BODY' &&
+        document.body.body === null &&
         text.nodeType === 3 &&
         text.tagName === null &&
         text.id === '' &&
@@ -359,10 +363,88 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeDomAndLayoutPrimitives) {
         text.checked === null &&
         text.closest('div') === null &&
         text.matches('div') === false &&
-        text.getBoundingClientRect() === null
+        text.getBoundingClientRect() === null &&
+        text.body === null &&
+        text.dataset === null
       );
     })();
   )JS"));
+}
+
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeBodyAndDatasetReadOnly) {
+  SetBodyInnerHTML(R"HTML(
+    <div id='item' data-foo='bar' data-foo-bar='baz' data-a-1='num'
+         data-a--b='dash' data-empty='' data-__proto__='safe'></div>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    document.body.setAttribute('data-theme', 'dark');
+    document.body.setAttribute('data-page-id', 'checkout');
+    const item = document.getElementById('item');
+    item.setAttributeNS('https://example.com/ns', 'data-ns-key', 'ignored');
+    item.setAttributeNS(null, 'data-BadUpper', 'ignored');
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsTypeError = fn => {
+        try { fn(); return false; } catch (e) { return e.name === 'TypeError'; }
+      };
+      const body = document.body;
+      const bodyDs = body.dataset;
+      const item = document.querySelector('#item');
+      const ds = item.dataset;
+      return String(
+        body === document.querySelector('body') &&
+        body.tagName === 'BODY' &&
+        body.body === null &&
+        bodyDs.theme === 'dark' &&
+        bodyDs.pageId === 'checkout' &&
+        Object.isFrozen(bodyDs) &&
+        Object.getPrototypeOf(bodyDs) === Object.prototype &&
+        Object.isFrozen(ds) &&
+        Object.getPrototypeOf(ds) === Object.prototype &&
+        ds.foo === 'bar' &&
+        ds.fooBar === 'baz' &&
+        ds['a-1'] === 'num' &&
+        ds['a-B'] === 'dash' &&
+        ds.empty === '' &&
+        ds['__proto__'] === 'safe' &&
+        !('nsKey' in ds) &&
+        !('BadUpper' in ds) &&
+        !('badUpper' in ds) &&
+        Object.keys(ds).sort().join(',') ===
+            '__proto__,a-1,a-B,empty,foo,fooBar' &&
+        JSON.parse(JSON.stringify(bodyDs)).pageId === 'checkout' &&
+        throwsTypeError(() => { bodyDs.theme = 'light'; }) &&
+        throwsTypeError(() => { delete bodyDs.theme; }) &&
+        throwsTypeError(() => { ds.added = 'x'; }) &&
+        document.dataset === null
+      );
+    })();
+  )JS"));
+
+  // Main-world data-* attributes remain untouched.
+  EXPECT_EQ("dark:bar", Run(main_context, R"JS(
+        document.body.getAttribute('data-theme') + ':' +
+            document.getElementById('item').getAttribute('data-foo')
+      )JS"));
+
+  // Removing <body> makes document.body return null.
+  EXPECT_EQ("removed", Run(main_context, "document.body.remove(); 'removed';"));
+  EXPECT_EQ("true", Run(context, "String(document.body === null)"));
 }
 
 }  // namespace blink

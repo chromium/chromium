@@ -40,6 +40,7 @@ class SandboxWorldNode final : public ScriptWrappable {
   String id(ExceptionState&) const;
   String className(ExceptionState&) const;
 
+  SandboxWorldNode* body(ExceptionState&);
   SandboxWorldNode* parentNode(ExceptionState&) const;
   SandboxWorldNode* firstChild(ExceptionState&) const;
   SandboxWorldNode* lastChild(ExceptionState&) const;
@@ -55,6 +56,7 @@ class SandboxWorldNode final : public ScriptWrappable {
   bool hasAttribute(const String& name, ExceptionState&) const;
   String getAttribute(const String& name, ExceptionState&) const;
   Vector<String> getAttributeNames(ExceptionState&) const;
+  ScriptValue dataset(ScriptState*, ExceptionState&) const;
 
   SandboxWorldNode* querySelector(const String& selectors,
                                   ExceptionState&) const;

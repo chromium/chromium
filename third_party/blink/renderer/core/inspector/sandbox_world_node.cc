@@ -4,7 +4,10 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 
+#include "base/check.h"
+#include "base/containers/span.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
+#include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -15,17 +18,59 @@
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 
 namespace blink {
+
+namespace {
+
+bool IsDatasetAttribute(const Attribute& attr) {
+  if (!attr.NamespaceURI().IsNull()) {
+    return false;
+  }
+  const AtomicString& local_name = attr.LocalName();
+  // "data-" contains no ASCII uppercase characters, so checking the full name
+  // matches the HTML dataset rule for the suffix after the prefix.
+  return local_name.starts_with("data-") && local_name.ContainsNoAsciiUpper();
+}
+
+template <typename CharType>
+String ConvertDataAttributeToDatasetKey(base::span<const CharType> chars) {
+  static constexpr size_t kDataAttributePrefixLength = 5;
+  StringBuilder builder;
+  for (size_t i = kDataAttributePrefixLength; i < chars.size(); ++i) {
+    CharType character = chars[i];
+    if (character == '-' && i + 1 < chars.size() &&
+        IsAsciiLower(chars[i + 1])) {
+      builder.Append(ToAsciiUpper(chars[i + 1]));
+      ++i;
+    } else {
+      builder.Append(character);
+    }
+  }
+  return builder.ReleaseString();
+}
+
+String ConvertDataAttributeToDatasetKey(const StringView& attr_name) {
+  return VisitCharacters(attr_name, [](auto chars) {
+    return ConvertDataAttributeToDatasetKey(chars);
+  });
+}
+
+}  // namespace
 
 SandboxWorldNode::SandboxWorldNode(SandboxWorldContext* context, Node* node)
     : context_(context), node_(node) {
@@ -100,6 +145,14 @@ String SandboxWorldNode::className(ExceptionState& exception_state) const {
   }
   const AtomicString& value = element->GetClassAttribute();
   return value.IsNull() ? g_empty_string : String(value);
+}
+
+SandboxWorldNode* SandboxWorldNode::body(ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? context_->Wrap(doc->body()) : nullptr;
 }
 
 SandboxWorldNode* SandboxWorldNode::parentNode(
@@ -256,6 +309,44 @@ Vector<String> SandboxWorldNode::getAttributeNames(
     }
   }
   return result;
+}
+
+ScriptValue SandboxWorldNode::dataset(ScriptState* script_state,
+                                      ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return ScriptValue();
+  }
+  v8::Isolate* isolate = script_state->GetIsolate();
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return ScriptValue::CreateNull(isolate);
+  }
+  v8::Local<v8::Context> v8_context = script_state->GetContext();
+  v8::Local<v8::Object> dataset_object = v8::Object::New(isolate);
+  TryRethrowScope rethrow_scope(isolate, exception_state);
+  // Read Element::Attributes() directly instead of element->dataset() so we
+  // never allocate NodeRareData in the main world or create a DOMStringMap
+  // wrapper (SetSoleWrapperTypeForSandboxWorld allows only SandboxWorldNode).
+  for (const Attribute& attr : element->Attributes()) {
+    if (!IsDatasetAttribute(attr)) {
+      continue;
+    }
+    String key = ConvertDataAttributeToDatasetKey(attr.LocalName());
+    if (!dataset_object
+             ->CreateDataProperty(v8_context, V8String(isolate, key),
+                                  V8String(isolate, attr.Value()))
+             .FromMaybe(false)) {
+      CHECK(rethrow_scope.HasCaught());
+      return ScriptValue();
+    }
+  }
+  if (!dataset_object
+           ->SetIntegrityLevel(v8_context, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    CHECK(rethrow_scope.HasCaught());
+    return ScriptValue();
+  }
+  return ScriptValue(isolate, dataset_object);
 }
 
 SandboxWorldNode* SandboxWorldNode::querySelector(

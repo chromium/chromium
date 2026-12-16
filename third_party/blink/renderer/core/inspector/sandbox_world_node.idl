@@ -22,6 +22,9 @@
     [RaisesException] readonly attribute DOMString id;
     [RaisesException] readonly attribute DOMString className;
 
+    // Returns the document's body element, or null for non-Document nodes and
+    // when Document::body() is null.
+    [RaisesException] readonly attribute SandboxWorldNode? body;
     [RaisesException] readonly attribute SandboxWorldNode? parentNode;
     [RaisesException] readonly attribute SandboxWorldNode? firstChild;
     [RaisesException] readonly attribute SandboxWorldNode? lastChild;
@@ -37,6 +40,9 @@
     [RaisesException] boolean hasAttribute(DOMString name);
     [RaisesException] DOMString? getAttribute(DOMString name);
     [RaisesException] sequence<DOMString> getAttributeNames();
+    // Returns a frozen plain object of camelCased data-* attributes for Element
+    // nodes, or null for non-Element nodes.
+    [RaisesException, CallWith=ScriptState] readonly attribute any dataset;
 
     [RaisesException] SandboxWorldNode? querySelector(DOMString selectors);
     [RaisesException] sequence<SandboxWorldNode> querySelectorAll(DOMString selectors);

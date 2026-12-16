@@ -227,7 +227,7 @@
         ['string', 'number', 'boolean'].includes(typeof value) || isNode(value) ||
         (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok)) ||
         (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
-         Object.isFrozen(value) && Object.values(value).every(v => typeof v === 'number'));
+         Object.isFrozen(value) && Object.values(value).every(v => typeof v === 'number' || typeof v === 'string'));
     const nodes = [document, ...document.querySelectorAll('*')];
     for (const node of [...nodes]) {
       nodes.push(...node.getChildNodes().filter(child => !nodes.includes(child)));
