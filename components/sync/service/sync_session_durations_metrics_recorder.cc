@@ -6,13 +6,19 @@
 
 #include <string>
 
+#include "base/check.h"
 #include "base/check_deref.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/sync/base/features.h"
+#include "components/sync/service/sync_service.h"
 
 namespace syncer {
 
@@ -89,11 +95,11 @@ SyncSessionDurationsMetricsRecorder::~SyncSessionDurationsMetricsRecorder() {
 
 SyncSessionDurationsMetricsRecorder::SigninStatus
 SyncSessionDurationsMetricsRecorder::GetSigninStatus() const {
-  return signin_status_;
+  return ToSigninStatus(signin_status_);
 }
 
 bool SyncSessionDurationsMetricsRecorder::IsSyncing() const {
-  return signin_status_ == SigninStatus::kSignedIn &&
+  return signin_status_ == InternalSigninStatus::kSignedIn &&
          sync_status_ == FeatureState::ON;
 }
 
@@ -220,23 +226,25 @@ void SyncSessionDurationsMetricsRecorder::
 
 bool SyncSessionDurationsMetricsRecorder::ShouldLogUpdate(
     FeatureState new_sync_status,
-    SigninStatus new_signin_status) {
+    InternalSigninStatus new_signin_status) const {
   bool sync_status_changed = new_sync_status != sync_status_;
   bool signin_status_changed = new_signin_status != signin_status_;
   bool status_changed = sync_status_changed || signin_status_changed;
-  bool was_unknown = sync_status_ == FeatureState::UNKNOWN;
+  // Do not log transitions out of an unknown state, so startup time while the
+  // sync engine or refresh tokens load is attributed to the resolved state
+  // (rather than resetting `sync_account_session_timer_`).
+  bool was_unknown = sync_status_ == FeatureState::UNKNOWN ||
+                     signin_status_ == InternalSigninStatus::kTokensNotLoaded;
   return sync_account_session_timer_ && status_changed && !was_unknown;
 }
 
 void SyncSessionDurationsMetricsRecorder::UpdateSyncAndAccountStatus(
     FeatureState new_sync_status,
-    SigninStatus new_signin_status) {
+    InternalSigninStatus new_signin_status) {
   DVLOG(1) << "UpdateSyncAndAccountStatus:" << " new_sync_status: "
            << static_cast<int>(new_sync_status)
            << " new_signin_status: " << static_cast<int>(new_signin_status);
 
-  // `new_sync_status` may be unknown when there is a primary account, but
-  // the sync engine has not yet started.
   if (ShouldLogUpdate(new_sync_status, new_signin_status)) {
     LogSyncAndAccountDuration(sync_account_session_timer_->Elapsed());
     sync_account_session_timer_.emplace();
@@ -248,6 +256,24 @@ void SyncSessionDurationsMetricsRecorder::UpdateSyncAndAccountStatus(
 void SyncSessionDurationsMetricsRecorder::HandleSyncAndAccountChange() {
   UpdateSyncAndAccountStatus(DetermineSyncStatus(),
                              DetermineBrowserSigninStatus());
+}
+
+// static
+SyncSessionDurationsMetricsRecorder::SigninStatus
+SyncSessionDurationsMetricsRecorder::ToSigninStatus(
+    InternalSigninStatus status) {
+  switch (status) {
+    case InternalSigninStatus::kSignedIn:
+      return SigninStatus::kSignedIn;
+    case InternalSigninStatus::kSignedInWithError:
+      return SigninStatus::kSignedInWithError;
+    case InternalSigninStatus::kSignedOut:
+      return SigninStatus::kSignedOut;
+    case InternalSigninStatus::kTokensNotLoaded:
+      CHECK(base::FeatureList::IsEnabled(
+          kSyncSessionDurationsWaitForRefreshTokens));
+      return SigninStatus::kSignedIn;
+  }
 }
 
 // static
@@ -286,7 +312,8 @@ void SyncSessionDurationsMetricsRecorder::LogSigninDuration(
 
 void SyncSessionDurationsMetricsRecorder::LogSyncAndAccountDuration(
     base::TimeDelta session_length) {
-  switch (GetFeatureStates(signin_status_, sync_status_)) {
+  const SigninStatus signin_status_to_log = ToSigninStatus(signin_status_);
+  switch (GetFeatureStates(signin_status_to_log, sync_status_)) {
     case GetFeatureStates(SigninStatus::kSignedIn, FeatureState::ON):
       LogDuration("OptedInToSyncWithAccount", session_length,
                   profile_metrics_service_.get());
@@ -320,7 +347,7 @@ void SyncSessionDurationsMetricsRecorder::LogSyncAndAccountDuration(
       break;
     default:
       NOTREACHED() << "Unexpected feature states: "
-                   << GetFeatureStates(signin_status_, sync_status_);
+                   << GetFeatureStates(signin_status_to_log, sync_status_);
   }
 }
 
@@ -333,10 +360,15 @@ SyncSessionDurationsMetricsRecorder::DetermineCookieSigninStatus(
              : FeatureState::ON;
 }
 
-SyncSessionDurationsMetricsRecorder::SigninStatus
+SyncSessionDurationsMetricsRecorder::InternalSigninStatus
 SyncSessionDurationsMetricsRecorder::DetermineBrowserSigninStatus() const {
   if (!identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    return SigninStatus::kSignedOut;
+    return InternalSigninStatus::kSignedOut;
+  }
+
+  if (!identity_manager_->AreRefreshTokensLoaded() &&
+      base::FeatureList::IsEnabled(kSyncSessionDurationsWaitForRefreshTokens)) {
+    return InternalSigninStatus::kTokensNotLoaded;
   }
 
   CoreAccountId primary_account_id =
@@ -344,8 +376,8 @@ SyncSessionDurationsMetricsRecorder::DetermineBrowserSigninStatus() const {
   return (identity_manager_->HasAccountWithRefreshToken(primary_account_id) &&
           !identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
               primary_account_id))
-             ? SigninStatus::kSignedIn
-             : SigninStatus::kSignedInWithError;
+             ? InternalSigninStatus::kSignedIn
+             : InternalSigninStatus::kSignedInWithError;
 }
 
 SyncSessionDurationsMetricsRecorder::FeatureState

@@ -209,6 +209,11 @@ BASE_DECLARE_FEATURE(kSyncCrossDevice14DayExpiry);
 // --enable-local-sync-backend command-line switch to be ignored.
 BASE_DECLARE_FEATURE(kSyncDisableLocalSyncBackend);
 
+// If enabled, `SyncSessionDurationsMetricsRecorder` treats browser sign-in
+// status as unknown until refresh tokens finish loading when a primary account
+// exists, avoiding premature auth-error session duration samples at startup.
+BASE_DECLARE_FEATURE(kSyncSessionDurationsWaitForRefreshTokens);
+
 }  // namespace syncer
 
 #endif  // COMPONENTS_SYNC_BASE_FEATURES_H_

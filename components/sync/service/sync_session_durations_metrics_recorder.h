@@ -43,7 +43,10 @@ class SyncSessionDurationsMetricsRecorder
 
   ~SyncSessionDurationsMetricsRecorder() override;
 
-  // Returns whether the user is signed in.
+  // Returns whether the user is signed in. When
+  // `kSyncSessionDurationsWaitForRefreshTokens` is enabled and a primary
+  // account exists whose refresh tokens have not finished loading yet, defaults
+  // to `SigninStatus::kSignedIn`.
   SigninStatus GetSigninStatus() const;
 
   // Returns whether the user is syncing.
@@ -85,6 +88,19 @@ class SyncSessionDurationsMetricsRecorder
   // out of UNKNOWN, it can alternate between OFF and ON.
   enum class FeatureState { UNKNOWN, OFF, ON };
 
+  // Internal browser sign-in state. Same as `SigninStatus` with an extra state
+  // `kTokensNotLoaded` for a primary account whose refresh tokens have not
+  // finished loading yet.
+  enum class InternalSigninStatus {
+    kTokensNotLoaded,
+    kSignedIn,
+    kSignedInWithError,
+    kSignedOut,
+  };
+
+  // Translates `InternalSigninStatus` to `SigninStatus`.
+  static SigninStatus ToSigninStatus(InternalSigninStatus status);
+
   // Helper function for pattern matching on the product of two enums.
   static constexpr int GetFeatureStates(SigninStatus signin_status,
                                         FeatureState sync_status);
@@ -94,10 +110,10 @@ class SyncSessionDurationsMetricsRecorder
   void LogSyncAndAccountDuration(base::TimeDelta session_length);
 
   bool ShouldLogUpdate(FeatureState new_sync_status,
-                       SigninStatus new_signin_status);
+                       InternalSigninStatus new_signin_status) const;
 
   void UpdateSyncAndAccountStatus(FeatureState new_sync_status,
-                                  SigninStatus new_signin_status);
+                                  InternalSigninStatus new_signin_status);
 
   void HandleSyncAndAccountChange();
 
@@ -105,8 +121,8 @@ class SyncSessionDurationsMetricsRecorder
   FeatureState DetermineCookieSigninStatus(
       const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info) const;
 
-  // Determines the browser signin status.
-  SigninStatus DetermineBrowserSigninStatus() const;
+  // Determines the internal browser signin status.
+  InternalSigninStatus DetermineBrowserSigninStatus() const;
 
   // Determines the sync status.
   FeatureState DetermineSyncStatus() const;
@@ -132,9 +148,9 @@ class SyncSessionDurationsMetricsRecorder
   // timer is absent if there's no active session.
   std::optional<base::ElapsedTimer> signin_session_timer_;
 
-  // Whether Chrome currently has a primary account and whether its token is
-  // valid.
-  SigninStatus signin_status_ = SigninStatus::kSignedOut;
+  // Whether Chrome currently has a primary account and whether its refresh
+  // token is loaded and valid.
+  InternalSigninStatus signin_status_ = InternalSigninStatus::kTokensNotLoaded;
   // Whether or not sync is currently active. Sync is considered to be ON even
   // when paused.
   FeatureState sync_status_ = FeatureState::UNKNOWN;

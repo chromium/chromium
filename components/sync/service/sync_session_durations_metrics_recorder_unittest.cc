@@ -8,15 +8,28 @@
 #include <string>
 #include <vector>
 
+#include "base/check.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/with_feature_override.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync/base/features.h"
 #include "components/sync/test/test_sync_service.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_CHROMEOS)
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/accounts_mutator.h"
+#endif
 
 namespace syncer {
 namespace {
@@ -120,7 +133,8 @@ class SyncSessionDurationsMetricsRecorderTest : public testing::Test {
   }
 
  protected:
-  base::test::SingleThreadTaskEnvironment task_environment_;
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
   signin::IdentityTestEnvironment identity_test_env_;
   TestSyncService sync_service_;
@@ -467,6 +481,222 @@ TEST_F(SyncSessionDurationsMetricsRecorderTest, FixedAuthError) {
              "OptedInToSyncWithoutAccount"});
   }
 }
+
+class SyncSessionDurationsMetricsRecorderRefreshTokensTest
+    : public base::test::WithFeatureOverride,
+      public SyncSessionDurationsMetricsRecorderTest {
+ public:
+  SyncSessionDurationsMetricsRecorderRefreshTokensTest()
+      : base::test::WithFeatureOverride(
+            kSyncSessionDurationsWaitForRefreshTokens) {}
+
+  CoreAccountInfo SignInWithUnloadedRefreshTokens(
+      signin::ConsentLevel consent_level = signin::ConsentLevel::kSignin) {
+    // Drain the initial token load from `IdentityTestEnvironment` construction
+    // so it cannot complete mid-test after resetting to the unloaded state.
+    identity_test_env_.WaitForRefreshTokensLoaded();
+    CoreAccountInfo account_info =
+        identity_test_env_.SetPrimaryAccount("foo@gmail.com", consent_level);
+    sync_service_.SetSignedIn(consent_level, account_info);
+    identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+    CHECK(!identity_test_env_.identity_manager()->HasAccountWithRefreshToken(
+        account_info.account_id));
+    CHECK(!identity_test_env_.identity_manager()->AreRefreshTokensLoaded());
+    return account_info;
+  }
+
+  void ExpectNoSyncAndAccountSession(const base::HistogramTester& ht) {
+    ExpectNoSession(
+        ht, {"NotOptedInToSyncWithAccount",
+             "NotOptedInToSyncWithAccountInAuthError",
+             "NotOptedInToSyncWithoutAccount", "OptedInToSyncWithoutAccount",
+             "OptedInToSyncWithAccount"});
+  }
+
+  void ExpectOnlySyncAndAccountSessionWithDuration(
+      const base::HistogramTester& ht,
+      const std::string& expected_suffix,
+      base::TimeDelta expected_duration) {
+    for (const char* suffix :
+         {"NotOptedInToSyncWithAccount",
+          "NotOptedInToSyncWithAccountInAuthError",
+          "NotOptedInToSyncWithoutAccount", "OptedInToSyncWithoutAccount",
+          "OptedInToSyncWithAccount"}) {
+      if (expected_suffix == suffix) {
+        ExpectOneSessionWithDuration(ht, {suffix}, expected_duration);
+      } else {
+        ExpectNoSession(ht, {suffix});
+      }
+    }
+  }
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_CHROMEOS)
+  // `IdentityTestEnvironment::Set*RefreshToken*()` helpers block until refresh
+  // tokens are loaded, so simulating `OnRefreshTokenUpdatedForAccount()` before
+  // `OnRefreshTokensLoaded()` uses `AccountsMutator::AddOrUpdateAccount()`
+  // (desktop-only).
+  void LoadPrimaryRefreshTokenFromDisk(const CoreAccountInfo& account_info) {
+    signin::AccountsMutator* accounts_mutator =
+        identity_test_env_.identity_manager()->GetAccountsMutator();
+    CHECK(accounts_mutator);
+    accounts_mutator->AddOrUpdateAccount(
+        account_info.gaia, account_info.email, "primary_token",
+        /*is_under_advanced_protection=*/false,
+        signin_metrics::AccessPoint::kStartPage,
+        signin_metrics::SourceForRefreshTokenOperation::
+            kTokenService_LoadCredentials);
+    identity_test_env_.ReloadAccountsFromDisk();
+    identity_test_env_.WaitForRefreshTokensLoaded();
+  }
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
+        // !BUILDFLAG(IS_CHROMEOS)
+};
+
+TEST_P(SyncSessionDurationsMetricsRecorderRefreshTokensTest,
+       SignedOutBeforeRefreshTokensLoaded) {
+  identity_test_env_.WaitForRefreshTokensLoaded();
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  SyncSessionDurationsMetricsRecorder metrics_recorder(
+      &sync_service_, identity_test_env_.identity_manager(),
+      &profile_metrics_service_);
+  EXPECT_EQ(metrics_recorder.GetSigninStatus(),
+            SyncSessionDurationsMetricsRecorder::SigninStatus::kSignedOut);
+
+  base::HistogramTester ht;
+  metrics_recorder.OnSessionStarted(base::TimeTicks::Now());
+  task_environment_.FastForwardBy(base::Seconds(8));
+  identity_test_env_.ReloadAccountsFromDisk();
+  identity_test_env_.WaitForRefreshTokensLoaded();
+  ExpectNoSyncAndAccountSession(ht);
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  metrics_recorder.OnSessionEnded(kSessionTime);
+  ExpectOnlySyncAndAccountSessionWithDuration(
+      ht, "NotOptedInToSyncWithoutAccount", kSessionTime);
+}
+
+TEST_P(SyncSessionDurationsMetricsRecorderRefreshTokensTest,
+       SignedInBeforeRefreshTokensLoaded_SessionEndsBeforeTokensLoad) {
+  SignInWithUnloadedRefreshTokens();
+
+  SyncSessionDurationsMetricsRecorder metrics_recorder(
+      &sync_service_, identity_test_env_.identity_manager(),
+      &profile_metrics_service_);
+  EXPECT_EQ(metrics_recorder.GetSigninStatus(),
+            IsParamFeatureEnabled()
+                ? SyncSessionDurationsMetricsRecorder::SigninStatus::kSignedIn
+                : SyncSessionDurationsMetricsRecorder::SigninStatus::
+                      kSignedInWithError);
+  EXPECT_FALSE(metrics_recorder.IsSyncing());
+
+  base::HistogramTester ht;
+  metrics_recorder.OnSessionStarted(base::TimeTicks::Now());
+  task_environment_.FastForwardBy(kSessionTime);
+  metrics_recorder.OnSessionEnded(kSessionTime);
+  ExpectOnlySyncAndAccountSessionWithDuration(
+      ht,
+      IsParamFeatureEnabled() ? "NotOptedInToSyncWithAccount"
+                              : "NotOptedInToSyncWithAccountInAuthError",
+      kSessionTime);
+}
+
+TEST_P(SyncSessionDurationsMetricsRecorderRefreshTokensTest,
+       SignedInBeforeRefreshTokensLoaded_NoTokenLoaded) {
+  SignInWithUnloadedRefreshTokens();
+
+  SyncSessionDurationsMetricsRecorder metrics_recorder(
+      &sync_service_, identity_test_env_.identity_manager(),
+      &profile_metrics_service_);
+
+  base::HistogramTester ht;
+  metrics_recorder.OnSessionStarted(base::TimeTicks::Now());
+  task_environment_.FastForwardBy(base::Seconds(8));
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  identity_test_env_.WaitForRefreshTokensLoaded();
+  EXPECT_EQ(
+      metrics_recorder.GetSigninStatus(),
+      SyncSessionDurationsMetricsRecorder::SigninStatus::kSignedInWithError);
+  ExpectNoSyncAndAccountSession(ht);
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  metrics_recorder.OnSessionEnded(kSessionTime);
+  ExpectOnlySyncAndAccountSessionWithDuration(
+      ht, "NotOptedInToSyncWithAccountInAuthError", kSessionTime);
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_CHROMEOS)
+TEST_P(SyncSessionDurationsMetricsRecorderRefreshTokensTest,
+       SignedInBeforeRefreshTokensLoaded_ValidTokenLoaded) {
+  CoreAccountInfo account_info = SignInWithUnloadedRefreshTokens();
+
+  SyncSessionDurationsMetricsRecorder metrics_recorder(
+      &sync_service_, identity_test_env_.identity_manager(),
+      &profile_metrics_service_);
+
+  base::HistogramTester ht_load;
+  metrics_recorder.OnSessionStarted(base::TimeTicks::Now());
+  task_environment_.FastForwardBy(base::Seconds(8));
+
+  LoadPrimaryRefreshTokenFromDisk(account_info);
+  EXPECT_EQ(metrics_recorder.GetSigninStatus(),
+            SyncSessionDurationsMetricsRecorder::SigninStatus::kSignedIn);
+  if (IsParamFeatureEnabled()) {
+    ExpectNoSyncAndAccountSession(ht_load);
+  } else {
+    ExpectOnlySyncAndAccountSessionWithDuration(
+        ht_load, "NotOptedInToSyncWithAccountInAuthError", base::Seconds(8));
+  }
+
+  base::HistogramTester ht_end;
+  task_environment_.FastForwardBy(base::Seconds(2));
+  metrics_recorder.OnSessionEnded(kSessionTime);
+  ExpectOnlySyncAndAccountSessionWithDuration(
+      ht_end, "NotOptedInToSyncWithAccount",
+      IsParamFeatureEnabled() ? kSessionTime : base::Seconds(2));
+}
+
+// TODO(crbug.com/40066949): Remove once `kSync` becomes unreachable or is
+// deleted from the codebase. See `ConsentLevel::kSync` documentation for
+// details.
+TEST_P(SyncSessionDurationsMetricsRecorderRefreshTokensTest,
+       SignedInWithSyncBeforeRefreshTokensLoaded) {
+  CoreAccountInfo account_info =
+      SignInWithUnloadedRefreshTokens(signin::ConsentLevel::kSync);
+  sync_service_.SetEmptyLastCycleSnapshot();
+
+  SyncSessionDurationsMetricsRecorder metrics_recorder(
+      &sync_service_, identity_test_env_.identity_manager(),
+      &profile_metrics_service_);
+  EXPECT_FALSE(metrics_recorder.IsSyncing());
+
+  base::HistogramTester ht;
+  metrics_recorder.OnSessionStarted(base::TimeTicks::Now());
+  task_environment_.FastForwardBy(base::Seconds(4));
+
+  // Refresh tokens finish loading while Sync is still initializing.
+  LoadPrimaryRefreshTokenFromDisk(account_info);
+  EXPECT_FALSE(metrics_recorder.IsSyncing());
+  ExpectNoSyncAndAccountSession(ht);
+
+  // Sync completes its first cycle and becomes active.
+  task_environment_.FastForwardBy(base::Seconds(3));
+  sync_service_.SetNonEmptyLastCycleSnapshot();
+  metrics_recorder.OnStateChanged(&sync_service_);
+  EXPECT_TRUE(metrics_recorder.IsSyncing());
+  ExpectNoSyncAndAccountSession(ht);
+
+  task_environment_.FastForwardBy(base::Seconds(3));
+  metrics_recorder.OnSessionEnded(kSessionTime);
+  ExpectOnlySyncAndAccountSessionWithDuration(ht, "OptedInToSyncWithAccount",
+                                              kSessionTime);
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
+        // !BUILDFLAG(IS_CHROMEOS)
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    SyncSessionDurationsMetricsRecorderRefreshTokensTest);
 
 }  // namespace
 }  // namespace syncer
