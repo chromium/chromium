@@ -34,9 +34,15 @@
 #include "crypto/hash.h"
 #include "crypto/keypair.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/structured_headers.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
 #include "ui/gfx/image/image.h"
+#include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace content::webid {
 
@@ -50,11 +56,12 @@ using blink::mojom::EmailVerificationRequestResult;
 
 // Browser preference order when negotiating a signing algorithm across the
 // browser, the issuer (`signing_alg_values_supported`), and optionally the
-// relying party (`relying_party_accepted_algs`): prefer post-quantum ML-DSA
-// over classical schemes (with ML-DSA-44 preferred first per //crypto/README.md
-// to balance security margin and HTTP header size), and among classical schemes
-// prefer RS256 over 256-bit elliptic curves (ES256, Ed25519) as the interim
-// fallback while issuers migrate to post-quantum algorithms
+// relying party (`Email-Verification-Accepted-Alg-Values` HTTP response header
+// or `<meta>` tag): prefer post-quantum ML-DSA over classical schemes
+// (with ML-DSA-44 preferred first per //crypto/README.md to balance security
+// margin and HTTP header size), and among classical schemes prefer RS256 over
+// 256-bit elliptic curves (ES256, Ed25519) as the interim fallback while
+// issuers migrate to post-quantum algorithms
 // (ML-DSA-44 > ML-DSA-65 > ML-DSA-87 > RS256 > ES256 > Ed25519), regardless of
 // the order listed by the issuer or relying party. Unsupported identifiers
 // advertised alongside supported ones are ignored.
@@ -131,6 +138,79 @@ std::optional<crypto::keypair::PrivateKey> GenerateSigningKey(
     std::string_view signing_alg) {
   const AlgorithmPreference* pref = FindAlgorithm(signing_alg);
   return pref ? std::make_optional(pref->generate()) : std::nullopt;
+}
+
+// Parses `header_value` as an RFC 8941 Structured Field List of tokens,
+// preserving first-seen order and deduplicating. Returns an empty vector when
+// `header_value` is empty, whitespace-only, or unparsable (failing closed).
+std::vector<std::string> ParseAcceptedAlgsHeader(
+    std::string_view header_value) {
+  std::optional<net::structured_headers::List> list =
+      net::structured_headers::ParseList(header_value);
+  if (!list) {
+    return {};
+  }
+
+  std::vector<std::string> algs;
+  algs.reserve(list->size());
+  absl::flat_hash_set<std::string_view> seen;
+  seen.reserve(list->size());
+  for (const net::structured_headers::ParameterizedMember& member : *list) {
+    const net::structured_headers::ParameterizedItem* item = member.GetIfItem();
+    if (!item) {
+      continue;
+    }
+    const std::string* token = item->item.GetIfToken();
+    if (!token) {
+      continue;
+    }
+    if (seen.insert(*token).second) {
+      algs.push_back(*token);
+    }
+  }
+  return algs;
+}
+
+std::optional<std::vector<std::string>> GetAcceptedAlgsFromResponseHeader(
+    const RenderFrameHostImpl& render_frame_host) {
+  if (!render_frame_host.GetLastCommittedURL().SchemeIs(url::kHttpsScheme)) {
+    return std::nullopt;
+  }
+  const network::mojom::URLResponseHeadPtr& response_head =
+      render_frame_host.last_response_head();
+  if (!response_head || !response_head->headers) {
+    return std::nullopt;
+  }
+
+  // HTTP response header declaring the relying party's accepted signing
+  // algorithms as an RFC 8941 Structured Field List of tokens (e.g.
+  // `Email-Verification-Accepted-Alg-Values: ML-DSA-44, ML-DSA-65`).
+  //
+  // https://github.com/WICG/email-verification/issues/67
+  static constexpr char kAcceptedAlgsHeaderName[] =
+      "Email-Verification-Accepted-Alg-Values";
+  std::optional<std::string> header_value =
+      response_head->headers->GetNormalizedHeader(kAcceptedAlgsHeaderName);
+  if (!header_value) {
+    return std::nullopt;
+  }
+  return ParseAcceptedAlgsHeader(*header_value);
+}
+
+// Resolves the relying party's accepted signing algorithms from caller-supplied
+// `relying_party_accepted_algs` (e.g. from
+// `<meta http-equiv="Email-Verification-Accepted-Alg-Values">`) and the frame's
+// `Email-Verification-Accepted-Alg-Values` HTTP response header.
+//
+// Caller-supplied `relying_party_accepted_algs` takes precedence over the HTTP
+// response header when present.
+std::optional<std::vector<std::string>> ResolveRelyingPartyAcceptedAlgs(
+    const RenderFrameHostImpl& render_frame_host,
+    std::optional<std::vector<std::string>> relying_party_accepted_algs) {
+  if (relying_party_accepted_algs) {
+    return relying_party_accepted_algs;
+  }
+  return GetAcceptedAlgsFromResponseHeader(render_frame_host);
 }
 
 }  // namespace
@@ -218,8 +298,11 @@ void EmailVerificationRequest::CheckIfVerifiable(
     return;
   }
 
-  if (relying_party_accepted_algs &&
-      !HasBrowserSupportedAlgorithm(*relying_party_accepted_algs)) {
+  std::optional<std::vector<std::string>> effective_accepted_algs =
+      ResolveRelyingPartyAcceptedAlgs(*render_frame_host_,
+                                      std::move(relying_party_accepted_algs));
+  if (effective_accepted_algs &&
+      !HasBrowserSupportedAlgorithm(*effective_accepted_algs)) {
     // TODO(crbug.com/596085308): Introduce a dedicated
     // EmailVerificationRequestResult / UMA / DevTools issue for RP-side
     // unsupported or empty accepted algorithms instead of overloading
@@ -247,7 +330,7 @@ void EmailVerificationRequest::CheckIfVerifiable(
       hostname,
       base::BindOnce(&EmailVerificationRequest::OnDnsRequestComplete,
                      weak_ptr_factory_.GetWeakPtr(), email,
-                     std::move(relying_party_accepted_algs),
+                     std::move(effective_accepted_algs),
                      std::move(on_dns_resolved_callback), std::move(callback)));
 }
 

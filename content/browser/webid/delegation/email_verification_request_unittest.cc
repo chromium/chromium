@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
@@ -43,6 +46,7 @@
 #include "crypto/ecdsa_utils.h"
 #include "crypto/hash.h"
 #include "crypto/sign.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/structured_headers.h"
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "services/network/test/test_network_context.h"
@@ -445,6 +449,34 @@ class EmailVerificationRequestTest : public RenderViewHostTestHarness {
         &mock_permission_delegate_);
   }
 
+  struct VerificationOptions {
+    std::optional<std::vector<std::string>> accepted_algs;
+    std::vector<std::string> accepted_algs_response_headers;
+    raw_ptr<RenderFrameHost> target_rfh = nullptr;
+  };
+
+  // Navigates and commits `url` (on `target_rfh`, or the main frame if null)
+  // with the given `Email-Verification-Accepted-Alg-Values` HTTP response
+  // header values.
+  RenderFrameHost* NavigateAndCommitWithAcceptedAlgsHeaders(
+      const GURL& url,
+      const std::vector<std::string>& header_values,
+      RenderFrameHost* target_rfh = nullptr) {
+    std::unique_ptr<NavigationSimulator> simulator =
+        target_rfh
+            ? NavigationSimulator::CreateRendererInitiated(url, target_rfh)
+            : NavigationSimulator::CreateBrowserInitiated(url, web_contents());
+    if (!header_values.empty()) {
+      auto headers = base::MakeRefCounted<net::HttpResponseHeaders>("");
+      for (const std::string& value : header_values) {
+        headers->AddHeader("Email-Verification-Accepted-Alg-Values", value);
+      }
+      simulator->SetResponseHeaders(std::move(headers));
+    }
+    simulator->Commit();
+    return simulator->GetFinalRenderFrameHost();
+  }
+
   // Drives a full CheckIfVerifiable() + Verify() against an issuer that
   // advertises `signing_alg_values_supported` and signs the EVT with
   // `issuer_key` under the header `alg` `evt_alg`, verifying that the browser
@@ -459,6 +491,18 @@ class EmailVerificationRequestTest : public RenderViewHostTestHarness {
       blink::mojom::EmailVerificationRequestResult* out_status,
       std::string* out_kb_jwt_alg,
       std::optional<std::vector<std::string>> accepted_algs = std::nullopt);
+
+  // Like `RunVerificationWithKey`, but configures optional RP accepted
+  // algorithm inputs (response headers, `<meta>` values, and target frame) via
+  // `options` before the output parameters.
+  void RunVerificationWithOptions(
+      crypto::keypair::PrivateKey issuer_key,
+      const std::vector<std::string>& signing_alg_values_supported,
+      const std::string& expected_signature_key_alg,
+      const std::string& evt_alg,
+      const VerificationOptions& options,
+      blink::mojom::EmailVerificationRequestResult* out_status,
+      std::string* out_kb_jwt_alg);
 
   void RunEd25519Verification(
       const std::vector<std::string>& signing_alg_values_supported,
@@ -490,7 +534,27 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
     blink::mojom::EmailVerificationRequestResult* out_status,
     std::string* out_kb_jwt_alg,
     std::optional<std::vector<std::string>> accepted_algs) {
-  NavigateAndCommit(GURL("https://rp.example.com"));
+  RunVerificationWithOptions(
+      std::move(issuer_key), signing_alg_values_supported,
+      expected_signature_key_alg, evt_alg,
+      VerificationOptions{.accepted_algs = std::move(accepted_algs)},
+      out_status, out_kb_jwt_alg);
+}
+
+void EmailVerificationRequestTest::RunVerificationWithOptions(
+    crypto::keypair::PrivateKey issuer_key,
+    const std::vector<std::string>& signing_alg_values_supported,
+    const std::string& expected_signature_key_alg,
+    const std::string& evt_alg,
+    const VerificationOptions& options,
+    blink::mojom::EmailVerificationRequestResult* out_status,
+    std::string* out_kb_jwt_alg) {
+  RenderFrameHost* rfh = options.target_rfh;
+  if (!rfh) {
+    rfh = NavigateAndCommitWithAcceptedAlgsHeaders(
+        GURL("https://rp.example.com"), options.accepted_algs_response_headers);
+  }
+  std::optional<std::vector<std::string>> accepted_algs = options.accepted_algs;
 
   auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
   NiceMock<MockDnsRequest>* mock_dns_request = mock_dns_request_ptr.get();
@@ -505,7 +569,7 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
   EmailVerificationRequest email_verification_request(
       std::move(mock_network_manager_ptr),
       std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
-      static_cast<RenderFrameHostImpl&>(*main_rfh()));
+      static_cast<RenderFrameHostImpl&>(*rfh));
 
   const std::string kEmail = "test@example.com";
   const std::string kNonce = "test_nonce";
@@ -1138,6 +1202,208 @@ TEST_F(EmailVerificationRequestTest, AcceptedAlgsRejectedPrePrompt) {
     EXPECT_EQ(
         is_verifiable.Get<1>(),
         EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+  }
+}
+
+// Verifies that the `Email-Verification-Accepted-Alg-Values` HTTP response
+// header restricts algorithm negotiation on its own, supports repeated headers,
+// and is overridden by caller-supplied `relying_party_accepted_algs` (e.g.
+// `<meta>`) when present.
+TEST_F(EmailVerificationRequestTest, AcceptedAlgsResponseHeaderNegotiation) {
+  const struct {
+    const char* name;
+    std::vector<std::string> issuer_algs;
+    std::vector<std::string> response_headers;
+    std::optional<std::vector<std::string>> meta_algs;
+    const char* expected_alg;
+    crypto::keypair::PrivateKey (*generate_issuer_key)();
+  } kCases[] = {
+      {"HTTP header restricts issuer away from ML-DSA to RS256",
+       {"ML-DSA-44", "ML-DSA-65", "RS256", "ES256"},
+       {"RS256"},
+       std::nullopt,
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"HTTP header selects ML-DSA-65 over RS256 regardless of listing order",
+       {"ML-DSA-44", "ML-DSA-65", "RS256"},
+       {"RS256, ML-DSA-65"},
+       std::nullopt,
+       "ML-DSA-65",
+       &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"repeated HTTP header lines are combined as a structured list",
+       {"ML-DSA-44", "ML-DSA-65", "RS256"},
+       {"RS256", "ML-DSA-65"},
+       std::nullopt,
+       "ML-DSA-65",
+       &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"HTTP header ignores unsupported tokens alongside valid ones",
+       {"RS256", "Ed25519"},
+       {"HS256, none, RS256"},
+       std::nullopt,
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"meta overrides HTTP response header with narrower list",
+       {"ML-DSA-44", "RS256", "ES256"},
+       {"ML-DSA-44, RS256"},
+       std::vector<std::string>{"RS256"},
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"meta overrides HTTP response header with disjoint list",
+       {"ML-DSA-44", "RS256"},
+       {"RS256"},
+       std::vector<std::string>{"ML-DSA-44"},
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"meta overrides empty HTTP response header",
+       {"ML-DSA-44", "RS256"},
+       {""},
+       std::vector<std::string>{"ML-DSA-44"},
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    auto status =
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+    std::string kb_jwt_alg;
+    ASSERT_NO_FATAL_FAILURE(RunVerificationWithOptions(
+        test_case.generate_issuer_key(), test_case.issuer_algs,
+        test_case.expected_alg, test_case.expected_alg,
+        VerificationOptions{
+            .accepted_algs = test_case.meta_algs,
+            .accepted_algs_response_headers = test_case.response_headers,
+        },
+        &status, &kb_jwt_alg));
+    EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+    EXPECT_EQ(kb_jwt_alg, test_case.expected_alg);
+  }
+}
+
+// Verifies that empty, whitespace-only, unparsable, deprecated ("EdDSA"), or
+// browser-unsupported `Email-Verification-Accepted-Alg-Values` HTTP response
+// headers (and empty `<meta>` overriding a valid HTTP header) fail closed
+// pre-prompt before DNS/network requests.
+TEST_F(EmailVerificationRequestTest,
+       AcceptedAlgsResponseHeaderRejectedPrePrompt) {
+  const std::string kEmail = "test@example.com";
+
+  const struct {
+    const char* name;
+    std::string header_value;
+    std::optional<std::vector<std::string>> meta_algs;
+  } kFastFailCases[] = {
+      {"empty HTTP header fails closed", "", std::nullopt},
+      {"whitespace-only HTTP header fails closed", "   ", std::nullopt},
+      {"unparsable HTTP header fails closed", "invalid@@syntax", std::nullopt},
+      {"deprecated EdDSA HTTP header fails fast", "EdDSA", std::nullopt},
+      {"browser-unsupported HTTP header fails fast", "HS256, none",
+       std::nullopt},
+      {"empty meta overrides valid HTTP header and fails closed", "ML-DSA-44",
+       std::vector<std::string>{}},
+  };
+
+  for (const auto& test_case : kFastFailCases) {
+    SCOPED_TRACE(test_case.name);
+    NavigateAndCommitWithAcceptedAlgsHeaders(GURL("https://rp.example.com"),
+                                             {test_case.header_value});
+
+    auto mock_dns = std::make_unique<NiceMock<MockDnsRequest>>();
+    auto mock_net =
+        std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+    auto mock_idp = std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+
+    EXPECT_CALL(*mock_dns, SendRequest).Times(0);
+    EXPECT_CALL(*mock_net, FetchWellKnown).Times(0);
+    EXPECT_CALL(*mock_net, SendTokenRequest).Times(0);
+
+    EmailVerificationRequest request(
+        std::move(mock_net), std::move(mock_idp), std::move(mock_dns),
+        static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+    base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                           EmailVerificationRequestResult, base::TimeDelta>
+        is_verifiable;
+    request.CheckIfVerifiable(kEmail, test_case.meta_algs, base::DoNothing(),
+                              is_verifiable.GetCallback());
+    EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+    EXPECT_EQ(
+        is_verifiable.Get<1>(),
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+  }
+}
+
+// Verifies that a same-origin iframe uses its own committed HTTP response
+// header rather than the top-level document's header.
+TEST_F(EmailVerificationRequestTest,
+       AcceptedAlgsResponseHeaderInSameOriginIframe) {
+  NavigateAndCommitWithAcceptedAlgsHeaders(GURL("https://rp.example.com"),
+                                           {"ES256"});
+
+  RenderFrameHost* child_rfh =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("same_origin_iframe");
+  RenderFrameHost* committed_iframe = NavigateAndCommitWithAcceptedAlgsHeaders(
+      GURL("https://rp.example.com/iframe.html"), {"RS256"}, child_rfh);
+  ASSERT_TRUE(committed_iframe);
+
+  auto status =
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+  std::string kb_jwt_alg;
+  ASSERT_NO_FATAL_FAILURE(RunVerificationWithOptions(
+      crypto::keypair::PrivateKey::GenerateRsa2048(),
+      {"ML-DSA-44", "RS256", "ES256"}, "RS256", "RS256",
+      VerificationOptions{.target_rfh = committed_iframe}, &status,
+      &kb_jwt_alg));
+  EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+  EXPECT_EQ(kb_jwt_alg, "RS256");
+}
+
+// Verifies that `Email-Verification-Accepted-Alg-Values` HTTP response headers
+// are only read from frames served over HTTPS: non-HTTPS frames (`http:`) and
+// local-scheme iframes (`about:blank`, `about:srcdoc`) do not apply or inherit
+// an HTTP response header policy.
+TEST_F(EmailVerificationRequestTest,
+       AcceptedAlgsResponseHeaderRequiresHttpsFrame) {
+  // Non-HTTPS top-level frame ignores its HTTP response header.
+  {
+    SCOPED_TRACE("http://rp.example.com");
+    RenderFrameHost* http_rfh = NavigateAndCommitWithAcceptedAlgsHeaders(
+        GURL("http://rp.example.com"), {"RS256"});
+    ASSERT_TRUE(http_rfh);
+
+    auto status =
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+    std::string kb_jwt_alg;
+    ASSERT_NO_FATAL_FAILURE(RunVerificationWithOptions(
+        crypto::keypair::PrivateKey::GenerateMldsa44(), {"ML-DSA-44", "RS256"},
+        "ML-DSA-44", "ML-DSA-44", VerificationOptions{.target_rfh = http_rfh},
+        &status, &kb_jwt_alg));
+    EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+    EXPECT_EQ(kb_jwt_alg, "ML-DSA-44");
+  }
+
+  // Local-scheme iframes do not walk up to inherit their HTTPS parent's header.
+  NavigateAndCommitWithAcceptedAlgsHeaders(GURL("https://rp.example.com"),
+                                           {"RS256"});
+  for (const char* local_url : {"about:blank", "about:srcdoc"}) {
+    SCOPED_TRACE(local_url);
+    RenderFrameHost* child_rfh =
+        RenderFrameHostTester::For(main_rfh())->AppendChild("local_iframe");
+    RenderFrameHost* committed_iframe =
+        NavigationSimulator::NavigateAndCommitFromDocument(GURL(local_url),
+                                                           child_rfh);
+    ASSERT_TRUE(committed_iframe);
+
+    auto status =
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+    std::string kb_jwt_alg;
+    ASSERT_NO_FATAL_FAILURE(RunVerificationWithOptions(
+        crypto::keypair::PrivateKey::GenerateMldsa44(), {"ML-DSA-44", "RS256"},
+        "ML-DSA-44", "ML-DSA-44",
+        VerificationOptions{.target_rfh = committed_iframe}, &status,
+        &kb_jwt_alg));
+    EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+    EXPECT_EQ(kb_jwt_alg, "ML-DSA-44");
   }
 }
 
