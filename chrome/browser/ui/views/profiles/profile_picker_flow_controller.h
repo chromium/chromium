@@ -41,7 +41,6 @@ class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl,
 
   // ProfileManagementFlowControllerImpl:
   void Init() override;
-  void CancelSigninFlow() override;
   std::u16string GetFallbackAccessibleWindowTitle() const override;
   void OnWindowClosing() override;
   void ShowSigninError(Profile* profile, const SigninUIError& error) override;

@@ -31,6 +31,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/profiles/profile_ui_test_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/signin/login_ui_test_utils.h"
@@ -431,7 +432,11 @@ IN_PROC_BROWSER_TEST_F(LiveSignInTest, MANUAL_CreateSignedInProfile) {
 
   // Simulate a click on the signin button.
   base::test::TestFuture<bool> proceed_future;
-  ProfilePicker::SwitchToSignIn(SK_ColorRED, proceed_future.GetCallback());
+  ProfilePickerFlowDelegate* flow_delegate =
+      ProfilePickerFlowDelegate::FromWebContents(
+          ProfilePicker::GetWebViewForTesting()->GetWebContents());
+  ASSERT_NE(flow_delegate, nullptr);
+  flow_delegate->SwitchToSignIn(SK_ColorRED, proceed_future.GetCallback());
   EXPECT_TRUE(proceed_future.Get());
 
   // Signin on Gaia.

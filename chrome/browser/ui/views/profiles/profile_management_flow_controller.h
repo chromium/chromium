@@ -112,11 +112,6 @@ class ProfileManagementFlowController
 
   void OnReloadRequested();
 
-  // Cancel the signed-in profile setup or sign-in (because of an error) and
-  // returns back to the main picker screen (if the original EntryPoint was to
-  // open the picker).
-  virtual void CancelSigninFlow() = 0;
-
   // Creates and configures the native toolbar builder with flow-specific
   // buttons. Overrides in subclasses should retrieve the builder from the base
   // class first to inherit common configurations (e.g. the back button).

@@ -17,6 +17,7 @@ class Widget;
 }  // namespace views
 
 class GURL;
+class ProfilePickerFlowDelegate;
 class ProfilePickerView;
 
 // Mixin adding getters and helper methods to interact with `ProfilePickerView`.
@@ -57,6 +58,9 @@ class WithProfilePickerTestHelpers {
 
   // Gets the picker's web contents.
   content::WebContents* web_contents();
+
+  // Gets the flow delegate bound to the picker's WebContents.
+  ProfilePickerFlowDelegate* flow_delegate();
 
   // Gets signin_chrome_sync_dice with appropriate parameters appended:
   // if in dark mode, "color_scheme=dark", and always "flow=promo".

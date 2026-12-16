@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/views/profiles/profile_picker_glic_flow_controller.h"
 
 #include "base/functional/bind.h"
-#include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -92,11 +91,6 @@ void ProfilePickerGlicFlowController::OnPickedProfileLoaded(
 void ProfilePickerGlicFlowController::Clear() {
   std::move(picked_profile_callback_).Run(nullptr);
   ExitFlow();
-}
-
-void ProfilePickerGlicFlowController::CancelSigninFlow() {
-  NOTREACHED() << "The glic flow controller is not expected to support this "
-                  "part of the flow as it does not support signing in.";
 }
 
 void ProfilePickerGlicFlowController::ExitFlowWithLoadedProfile() {

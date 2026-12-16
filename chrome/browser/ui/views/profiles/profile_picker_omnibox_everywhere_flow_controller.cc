@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/views/profiles/profile_picker_omnibox_everywhere_flow_controller.h"
 
 #include "base/functional/bind.h"
-#include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/views/profiles/profile_management_step_controller.h"
@@ -82,9 +81,4 @@ void ProfilePickerOmniboxEverywhereFlowController::Clear() {
     std::move(picked_profile_callback_).Run(nullptr);
   }
   ExitFlow();
-}
-
-void ProfilePickerOmniboxEverywhereFlowController::CancelSigninFlow() {
-  NOTREACHED() << "The Omnibox Everywhere flow controller is not expected to "
-                  "support signin flow.";
 }

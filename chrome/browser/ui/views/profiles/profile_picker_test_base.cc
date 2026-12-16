@@ -8,6 +8,7 @@
 #include "chrome/browser/signin/signin_promo.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
+#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/profiles/profile_ui_test_utils.h"
 #include "chrome/browser/ui/views/profiles/profile_picker_sign_in_provider.h"
 #include "chrome/browser/ui/views/profiles/profile_picker_view.h"
@@ -81,6 +82,12 @@ content::WebContents* WithProfilePickerTestHelpers::web_contents() {
     return nullptr;
   }
   return web_view()->GetWebContents();
+}
+
+ProfilePickerFlowDelegate* WithProfilePickerTestHelpers::flow_delegate() {
+  return view() ? ProfilePickerFlowDelegate::FromWebContents(
+                      view()->GetPickerContents())
+                : nullptr;
 }
 
 GURL WithProfilePickerTestHelpers::GetSigninChromeSyncDiceUrl(

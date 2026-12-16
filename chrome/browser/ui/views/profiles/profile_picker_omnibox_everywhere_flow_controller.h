@@ -34,9 +34,6 @@ class ProfilePickerOmniboxEverywhereFlowController
       base::OnceCallback<void(bool)> pick_profile_complete_callback) override;
 
  private:
-  // ProfileManagementFlowController:
-  void CancelSigninFlow() override;
-
   void OnPickedProfileLoaded(
       base::OnceCallback<void(bool)> pick_profile_complete_callback,
       Profile* profile);

@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/accelerator_table.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 #include "chrome/browser/ui/views/profiles/first_run_flow_controller.h"
 #include "chrome/browser/ui/views/profiles/profile_management_flow_controller.h"
 #include "chrome/browser/ui/views/profiles/profile_management_flow_controller_impl.h"
@@ -197,99 +196,6 @@ void ProfilePicker::Show(Params&& params) {
     g_profile_picker_view = new ProfilePickerView(std::move(params));
   }
   g_profile_picker_view->Display();
-}
-
-// static
-void ProfilePicker::SwitchToSignIn(
-    ProfilePicker::ProfileInfo profile_info,
-    base::OnceCallback<void(bool)> switch_finished_callback) {
-  if (!g_profile_picker_view) {
-    return;
-  }
-  if (auto* delegate = ProfilePickerFlowDelegate::FromWebContents(
-          g_profile_picker_view->GetPickerContents())) {
-    delegate->SwitchToSignIn(std::move(profile_info),
-                             std::move(switch_finished_callback));
-    return;
-  }
-  // TODO(crbug.com/40237338): Remove once all callers are migrated.
-  NOTREACHED(base::NotFatalUntil::M165);
-  if (switch_finished_callback) {
-    std::move(switch_finished_callback).Run(false);
-  }
-}
-
-// static
-void ProfilePicker::SwitchToReauth(
-    Profile* profile,
-    base::OnceCallback<void(bool)> switch_finished_callback,
-    base::OnceCallback<void(const ForceSigninUIError&)> on_error_callback) {
-  if (!g_profile_picker_view) {
-    return;
-  }
-  if (auto* delegate = ProfilePickerFlowDelegate::FromWebContents(
-          g_profile_picker_view->GetPickerContents())) {
-    delegate->SwitchToReauth(profile, std::move(switch_finished_callback),
-                             std::move(on_error_callback));
-    return;
-  }
-  // TODO(crbug.com/40237338): Remove once all callers are migrated.
-  NOTREACHED(base::NotFatalUntil::M165);
-  if (switch_finished_callback) {
-    std::move(switch_finished_callback).Run(false);
-  }
-}
-
-// static
-void ProfilePicker::SwitchToSignedOutPostIdentityFlow(
-    std::optional<SkColor> profile_color) {
-  if (!g_profile_picker_view) {
-    return;
-  }
-  if (auto* delegate = ProfilePickerFlowDelegate::FromWebContents(
-          g_profile_picker_view->GetPickerContents())) {
-    delegate->SwitchToSignedOutPostIdentityFlow(profile_color);
-    return;
-  }
-  // TODO(crbug.com/40237338): Remove once all callers are migrated.
-  NOTREACHED(base::NotFatalUntil::M165);
-}
-
-// static
-void ProfilePicker::PickProfile(
-    const base::FilePath& profile_path,
-    ProfilePickingArgs args,
-    base::OnceCallback<void(bool)> pick_profile_complete_callback) {
-  if (!g_profile_picker_view) {
-    return;
-  }
-  if (auto* delegate = ProfilePickerFlowDelegate::FromWebContents(
-          g_profile_picker_view->GetPickerContents())) {
-    delegate->PickProfile(profile_path, args,
-                          std::move(pick_profile_complete_callback));
-  }
-}
-
-// static
-void ProfilePicker::CancelSignInFlow() {
-  if (g_profile_picker_view && g_profile_picker_view->flow_controller_) {
-    g_profile_picker_view->flow_controller_->CancelSigninFlow();
-  }
-}
-
-// static
-void ProfilePicker::ConfirmProfileSwitchToLockedProfile(
-    const base::FilePath& profile_path) {
-  if (!g_profile_picker_view) {
-    return;
-  }
-  if (auto* delegate = ProfilePickerFlowDelegate::FromWebContents(
-          g_profile_picker_view->GetPickerContents())) {
-    delegate->ConfirmProfileSwitchToLockedProfile(profile_path);
-    return;
-  }
-  // TODO(crbug.com/40237338): Remove once all callers are migrated.
-  NOTREACHED(base::NotFatalUntil::M165);
 }
 
 // static

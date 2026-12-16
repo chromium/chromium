@@ -1070,7 +1070,7 @@ void FirstRunFlowController::Init() {
   PlaySound(kAmbientSoundKey);
 }
 
-void FirstRunFlowController::CancelSigninFlow() {
+void FirstRunFlowController::OnAccountManagementDeclined() {
   // Called when the user declines enterprise management. Unfortunately, for
   // some technical and historical reasons, management is already marked as
   // accepted before we show the prompt. So here we need to revert it.
@@ -1133,7 +1133,7 @@ FirstRunFlowController::CreatePostSignInAdapter(
   CHECK_EQ(profile_, signed_in_profile, base::NotFatalUntil::M162);
   return std::make_unique<FirstRunPostSignInAdapter>(
       host(), signed_in_profile, account_info, std::move(contents),
-      base::BindOnce(&FirstRunFlowController::CancelSigninFlow,
+      base::BindOnce(&FirstRunFlowController::OnAccountManagementDeclined,
                      weak_ptr_factory_.GetWeakPtr()),
       base::BindOnce(&FirstRunFlowController::HandleIdentityStepsCompleted,
                      // Unretained ok: the callback is passed to a step that

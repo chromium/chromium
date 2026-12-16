@@ -920,17 +920,16 @@ class ProfilePickerCreationFlowBrowserTest
     // Simulate a click on the signin button.
     base::MockCallback<base::OnceCallback<void(bool)>> switch_finished_callback;
     EXPECT_CALL(switch_finished_callback, Run(true));
-    ProfilePicker::SwitchToSignIn(kProfileColor,
-                                  switch_finished_callback.Get());
+    CHECK_DEREF(flow_delegate())
+        .SwitchToSignIn(kProfileColor, switch_finished_callback.Get());
 
     // The DICE navigation happens in a new web contents (for the profile being
     // created), wait for it.
     WaitForLoadStop(GetSigninChromeSyncDiceUrl());
 
     // Check that the `DiceTabHelper` was created.
-    DiceTabHelper* tab_helper = DiceTabHelper::FromWebContents(web_contents());
-    CHECK(tab_helper);
-    EXPECT_EQ(tab_helper->signin_access_point(),
+    EXPECT_EQ(CHECK_DEREF(DiceTabHelper::FromWebContents(web_contents()))
+                  .signin_access_point(),
               signin_metrics::AccessPoint::kUserManager);
 
     return static_cast<Profile*>(web_contents()->GetBrowserContext());
@@ -2193,8 +2192,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   ShowPickerAndWait(/*start_on_management_page=*/true);
   ASSERT_TRUE(ProfilePicker::IsOpen());
 
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
+
   // Cancelling sign-in while on the main picker step is ignored.
-  ProfilePicker::CancelSignInFlow();
+  delegate->CancelSignInFlow();
   EXPECT_TRUE(ProfilePicker::IsOpen());
   EXPECT_EQ(GURL(chrome::kChromeUIProfilePickerUrl),
             web_contents()->GetLastCommittedURL());
@@ -2212,12 +2214,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   EXPECT_CALL(duplicate_during_load_callback, Run).Times(0);
   EXPECT_CALL(duplicate_during_load_error_callback, Run).Times(0);
 
-  ProfilePicker::SwitchToReauth(locked_profile, first_callback.Get(),
-                                first_error_callback.Get());
+  delegate->SwitchToReauth(locked_profile, first_callback.Get(),
+                           first_error_callback.Get());
   // A duplicate call while the first reauth switch is in progress is ignored.
-  ProfilePicker::SwitchToReauth(locked_profile,
-                                duplicate_during_load_callback.Get(),
-                                duplicate_during_load_error_callback.Get());
+  delegate->SwitchToReauth(locked_profile, duplicate_during_load_callback.Get(),
+                           duplicate_during_load_error_callback.Get());
 
   WaitForLoadStop(GetChromeReauthURL(kEmail));
 
@@ -2228,12 +2229,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
       duplicate_after_load_error_callback;
   EXPECT_CALL(duplicate_after_load_callback, Run).Times(0);
   EXPECT_CALL(duplicate_after_load_error_callback, Run).Times(0);
-  ProfilePicker::SwitchToReauth(locked_profile,
-                                duplicate_after_load_callback.Get(),
-                                duplicate_after_load_error_callback.Get());
+  delegate->SwitchToReauth(locked_profile, duplicate_after_load_callback.Get(),
+                           duplicate_after_load_error_callback.Get());
 
   // Cancelling sign-in while on the reauth step is also ignored.
-  ProfilePicker::CancelSignInFlow();
+  delegate->CancelSignInFlow();
   EXPECT_TRUE(ProfilePicker::IsOpen());
   EXPECT_EQ(GetChromeReauthURL(kEmail), web_contents()->GetLastCommittedURL());
 }
@@ -2250,7 +2250,9 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
 
   // Triggering signed-out creation while on the account selection step should
   // be ignored without creating a temporary ephemeral profile.
-  ProfilePicker::SwitchToSignedOutPostIdentityFlow(std::nullopt);
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
+  delegate->SwitchToSignedOutPostIdentityFlow(std::nullopt);
 
   EXPECT_TRUE(ProfilePicker::IsOpen());
   EXPECT_EQ(GetSigninChromeSyncDiceUrl(),
@@ -2395,9 +2397,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   WaitForLoadStop(GURL("chrome://profile-picker/new-profile"));
 
   // Simulate a click on the signin button.
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
   base::MockCallback<base::OnceCallback<void(bool)>> switch_finished_callback;
   EXPECT_CALL(switch_finished_callback, Run).Times(0);
-  ProfilePicker::SwitchToSignIn(kProfileColor, switch_finished_callback.Get());
+  delegate->SwitchToSignIn(kProfileColor, switch_finished_callback.Get());
 
   // Close the flow immediately with the [X] button before
   // `switch_finished_callback` gets called (and before the respective profile
@@ -2414,18 +2418,21 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   ASSERT_EQ(1u, g_browser_process->profile_manager()->GetNumberOfProfiles());
   ShowPickerAndWait();
 
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
+
   base::MockCallback<base::OnceCallback<void(bool)>> first_callback;
   EXPECT_CALL(first_callback, Run(true));
-  ProfilePicker::SwitchToSignIn(kProfileColor, first_callback.Get());
+  delegate->SwitchToSignIn(kProfileColor, first_callback.Get());
 
   // Duplicate requests while `Step::kAccountSelection` is initializing the new
   // profile or after the sign-in screen has loaded are ignored.
   base::MockCallback<base::OnceCallback<void(bool)>> duplicate_callback;
   EXPECT_CALL(duplicate_callback, Run).Times(0);
-  ProfilePicker::SwitchToSignIn(kProfileColor, duplicate_callback.Get());
+  delegate->SwitchToSignIn(kProfileColor, duplicate_callback.Get());
 
   WaitForLoadStop(GetSigninChromeSyncDiceUrl());
-  ProfilePicker::SwitchToSignIn(kProfileColor, duplicate_callback.Get());
+  delegate->SwitchToSignIn(kProfileColor, duplicate_callback.Get());
 
   EXPECT_EQ(2u, g_browser_process->profile_manager()->GetNumberOfProfiles());
   EXPECT_EQ(GetSigninChromeSyncDiceUrl(),
@@ -2589,10 +2596,12 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   // Simulate the sign-in screen get re-entered with a different color
   // (configured on the local profile screen).
   const SkColor kDifferentProfileColor = SK_ColorBLUE;
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
   base::MockCallback<base::OnceCallback<void(bool)>> switch_finished_callback;
   EXPECT_CALL(switch_finished_callback, Run(true));
-  ProfilePicker::SwitchToSignIn(kDifferentProfileColor,
-                                switch_finished_callback.Get());
+  delegate->SwitchToSignIn(kDifferentProfileColor,
+                           switch_finished_callback.Get());
 
   // Simulate a successful Gaia sign-in.
   FinishDiceSignIn(profile_being_created, "joe.consumer@gmail.com", "Joe");
@@ -5169,10 +5178,12 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
 
   // Picking the managed profile again while the device signals disclaimer is
   // already shown should fail cleanly without replacing the active step.
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
   base::test::TestFuture<bool> duplicate_pick_future;
-  ProfilePicker::PickProfile(managed_profile_path(),
-                             ProfilePicker::ProfilePickingArgs(),
-                             duplicate_pick_future.GetCallback());
+  delegate->PickProfile(managed_profile_path(),
+                        ProfilePicker::ProfilePickingArgs(),
+                        duplicate_pick_future.GetCallback());
   EXPECT_FALSE(duplicate_pick_future.Get());
   EXPECT_TRUE(ProfilePicker::IsOpen());
   EXPECT_EQ(GetDisclaimerUrl(), web_contents()->GetLastCommittedURL());
@@ -5279,10 +5290,12 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
       ->GetProfileAttributesStorage()
       .RemoveProfile(managed_profile_path());
 
+  ProfilePickerFlowDelegate* delegate = flow_delegate();
+  ASSERT_NE(delegate, nullptr);
   base::test::TestFuture<bool> pick_future;
-  ProfilePicker::PickProfile(managed_profile_path(),
-                             ProfilePicker::ProfilePickingArgs(),
-                             pick_future.GetCallback());
+  delegate->PickProfile(managed_profile_path(),
+                        ProfilePicker::ProfilePickingArgs(),
+                        pick_future.GetCallback());
   EXPECT_FALSE(pick_future.Get());
 
   EXPECT_TRUE(ProfilePicker::IsOpen());

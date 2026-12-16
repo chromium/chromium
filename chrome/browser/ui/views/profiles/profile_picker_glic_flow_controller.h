@@ -47,9 +47,6 @@ class ProfilePickerGlicFlowController
       base::OnceCallback<void(bool)> pick_profile_complete_callback) override;
 
  private:
-  // ProfileManagementFlowController:
-  void CancelSigninFlow() override;
-
   // signin::IdentityManager::Observer:
   void OnRefreshTokensLoaded() override;
 

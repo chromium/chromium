@@ -80,7 +80,6 @@ class FirstRunFlowController : public ProfileManagementFlowControllerImpl {
 
   // ProfileManagementFlowControllerImpl:
   void Init() override;
-  void CancelSigninFlow() override;
   void ShowSigninError(Profile* profile, const SigninUIError& error) override;
   ProfilePickerToolbar::Builder CreateToolbarBuilder() override;
 
@@ -111,6 +110,8 @@ class FirstRunFlowController : public ProfileManagementFlowControllerImpl {
   void OnWelcomeCompleted();
 
   void HandleIntroSigninChoice(IntroChoice choice);
+
+  void OnAccountManagementDeclined();
 
   void StartBrowsing();
 

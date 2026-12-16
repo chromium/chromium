@@ -648,7 +648,7 @@ void ProfilePickerFlowController::OnProfilePickerStepShownReauthError(
   std::move(on_error_callback).Run(error);
 }
 
-void ProfilePickerFlowController::CancelSigninFlow() {
+void ProfilePickerFlowController::CancelSignInFlow() {
   // Triggered from either enterprise welcome or profile switch screens.
   if ((current_step() != Step::kPostSignInFlow &&
        current_step() != Step::kAccountSelection) ||
@@ -683,13 +683,9 @@ void ProfilePickerFlowController::CancelSigninFlow() {
     case ProfilePicker::EntryPoint::kFirstRun:
     case ProfilePicker::EntryPoint::kGlicManager:
     case ProfilePicker::EntryPoint::kOmniboxEverywhere:
-      NOTREACHED() << "CancelSigninFlow() is not reachable from "
+      NOTREACHED() << "CancelSignInFlow() is not reachable from "
                       "this entry point";
   }
-}
-
-void ProfilePickerFlowController::CancelSignInFlow() {
-  CancelSigninFlow();
 }
 
 void ProfilePickerFlowController::ConfirmProfileSwitchToLockedProfile(
@@ -763,7 +759,7 @@ ProfilePickerFlowController::CreatePostSignInAdapter(
   auto signed_in_flow = std::make_unique<ProfileCreationPostSignInAdapter>(
       host(), signed_in_profile, account_info, std::move(contents),
       suggested_profile_color_,
-      base::BindOnce(&ProfilePickerFlowController::CancelSigninFlow,
+      base::BindOnce(&ProfilePickerFlowController::CancelSignInFlow,
                      weak_ptr_factory_.GetWeakPtr()),
       std::move(step_completed_callback));
   weak_post_sign_in_adapter_ = signed_in_flow->GetWeakPtr();
