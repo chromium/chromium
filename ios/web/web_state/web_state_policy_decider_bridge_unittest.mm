@@ -4,10 +4,14 @@
 
 #import "ios/web/public/navigation/web_state_policy_decider_bridge.h"
 
+#import <optional>
+
 #import "base/functional/callback_helpers.h"
 #import "ios/web/public/test/fakes/crw_fake_web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 namespace web {
 
@@ -36,9 +40,12 @@ TEST_F(WebStatePolicyDeciderBridgeTest, ShouldAllowRequest) {
   const bool target_window_is_cross_origin = false;
   const bool is_user_initiated = false;
   const bool user_tapped_recently = false;
+  const std::optional<url::Origin> source_frame_origin =
+      url::Origin::Create(GURL("https://example.test/"));
   const WebStatePolicyDecider::RequestInfo request_info(
       transition_type, target_frame_is_main, target_frame_is_cross_origin,
-      target_window_is_cross_origin, is_user_initiated, user_tapped_recently);
+      target_window_is_cross_origin, is_user_initiated, user_tapped_recently,
+      source_frame_origin);
   decider_bridge_.ShouldAllowRequest(request, request_info, base::DoNothing());
   const FakeShouldAllowRequestInfo* should_allow_request_info =
       [decider_ shouldAllowRequestInfo];
@@ -50,6 +57,8 @@ TEST_F(WebStatePolicyDeciderBridgeTest, ShouldAllowRequest) {
             should_allow_request_info->request_info.is_user_initiated);
   EXPECT_EQ(user_tapped_recently,
             should_allow_request_info->request_info.user_tapped_recently);
+  EXPECT_EQ(source_frame_origin,
+            should_allow_request_info->request_info.source_frame_origin);
   EXPECT_TRUE(ui::PageTransitionTypeIncludingQualifiersIs(
       transition_type,
       should_allow_request_info->request_info.transition_type));

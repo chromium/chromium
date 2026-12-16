@@ -7,6 +7,7 @@
 #import <WebKit/WebKit.h>
 
 #import <memory>
+#import <optional>
 #import <string_view>
 #import <utility>
 
@@ -39,6 +40,8 @@
 #import "ios/web/public/download/download_controller.h"
 #import "ios/web/public/download/download_task.h"
 #import "ios/web/public/navigation/referrer.h"
+#import "ios/web/public/navigation/web_state_policy_decider_bridge.h"
+#import "ios/web/public/test/fakes/crw_fake_web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_download_controller_delegate.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
@@ -100,6 +103,7 @@
 @interface FakeWKFrameInfo : NSObject <NSCopying>
 @property(nonatomic, assign, getter=isMainFrame) BOOL mainFrame;
 @property(nonatomic, weak) WKWebView* webView;
+@property(nonatomic, strong) WKSecurityOrigin* securityOrigin;
 @end
 
 @implementation FakeWKFrameInfo
@@ -109,6 +113,7 @@
   FakeWKFrameInfo* copy = [[[self class] allocWithZone:zone] init];
   copy.mainFrame = self.mainFrame;
   copy.webView = self.webView;
+  copy.securityOrigin = self.securityOrigin;
   return copy;
 }
 @end
@@ -1518,7 +1523,17 @@ class CRWWebControllerPolicyDeciderTest : public CRWWebControllerTest {
     frame_info.mainFrame = target_frame_is_main_frame;
     frame_info.webView = mock_web_view_;
     navigation_action.targetFrame = (WKFrameInfo*)frame_info;
+    return VerifyDecidePolicyForNavigationAction(navigation_action,
+                                                 expected_policy);
+  }
 
+  // Calls webView:decidePolicyForNavigationAction:preferences:decisionHandler:
+  // with `navigation_action` and waits for the decision handler call. Returns
+  // false if the policy didn't match `expected_policy` or if the call timed
+  // out.
+  [[nodiscard]] bool VerifyDecidePolicyForNavigationAction(
+      WKNavigationAction* navigation_action,
+      WKNavigationActionPolicy expected_policy) {
     WKWebpagePreferences* preferences = [[WKWebpagePreferences alloc] init];
 
     // Call webView:decidePolicyForNavigationAction:preferences:decisionHandler:
@@ -1864,6 +1879,50 @@ TEST_F(CRWWebControllerPolicyDeciderTest, AllowRequest) {
   NSMutableURLRequest* url_request = [NSMutableURLRequest requestWithURL:url];
   EXPECT_TRUE(VerifyDecidePolicyForNavigationAction(
       url_request, WKNavigationActionPolicyAllow));
+}
+
+// Tests that a `WKNavigationAction` with a nil `sourceFrame` leaves
+// `RequestInfo::source_frame_origin` as `std::nullopt`.
+TEST_F(CRWWebControllerPolicyDeciderTest,
+       NilSourceFrameSetsNulloptSourceFrameOrigin) {
+  CRWFakeWebStatePolicyDecider* decider =
+      [[CRWFakeWebStatePolicyDecider alloc] init];
+  WebStatePolicyDeciderBridge decider_bridge(web_state(), decider);
+
+  NSURL* url = [NSURL URLWithString:@(kTestURLString)];
+  NSMutableURLRequest* url_request = [NSMutableURLRequest requestWithURL:url];
+  ASSERT_TRUE(VerifyDecidePolicyForNavigationAction(
+      url_request, WKNavigationActionPolicyAllow));
+  const FakeShouldAllowRequestInfo* should_allow_request_info =
+      decider.shouldAllowRequestInfo;
+  ASSERT_TRUE(should_allow_request_info);
+  EXPECT_EQ(should_allow_request_info->request_info.source_frame_origin,
+            std::nullopt);
+}
+
+// Tests that a `WKNavigationAction` with a non-nil `sourceFrame` and a nil
+// `securityOrigin` sets `RequestInfo::source_frame_origin` to an engaged opaque
+// `url::Origin` rather than `std::nullopt`.
+TEST_F(CRWWebControllerPolicyDeciderTest,
+       NilSourceSecurityOriginSetsOpaqueSourceFrameOrigin) {
+  CRWFakeWebStatePolicyDecider* decider =
+      [[CRWFakeWebStatePolicyDecider alloc] init];
+  WebStatePolicyDeciderBridge decider_bridge(web_state(), decider);
+
+  CRWFakeWKNavigationAction* action = [[CRWFakeWKNavigationAction alloc] init];
+  action.request =
+      [NSURLRequest requestWithURL:[NSURL URLWithString:@(kTestURLString)]];
+  action.sourceFrame = (WKFrameInfo*)[[FakeWKFrameInfo alloc] init];
+  ASSERT_TRUE(VerifyDecidePolicyForNavigationAction(
+      action, WKNavigationActionPolicyAllow));
+
+  const FakeShouldAllowRequestInfo* should_allow_request_info =
+      decider.shouldAllowRequestInfo;
+  ASSERT_TRUE(should_allow_request_info);
+  const std::optional<url::Origin>& source_frame_origin =
+      should_allow_request_info->request_info.source_frame_origin;
+  ASSERT_TRUE(source_frame_origin.has_value());
+  EXPECT_TRUE(source_frame_origin->opaque());
 }
 
 // Tests that navigations are cancelled if `ShouldAllowRequest` returns a

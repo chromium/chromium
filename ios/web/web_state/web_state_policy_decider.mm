@@ -4,6 +4,8 @@
 
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 
+#import <utility>
+
 #import "ios/web/public/web_state.h"
 #import "ios/web/web_state/web_state_impl.h"
 
@@ -47,6 +49,37 @@ bool WebStatePolicyDecider::PolicyDecision::ShouldDisplayError() const {
 NSError* WebStatePolicyDecider::PolicyDecision::GetDisplayError() const {
   return error;
 }
+
+WebStatePolicyDecider::RequestInfo::RequestInfo(
+    ui::PageTransition transition_type,
+    bool target_frame_is_main,
+    bool target_frame_is_cross_origin,
+    bool target_window_is_cross_origin,
+    bool is_user_initiated,
+    bool user_tapped_recently,
+    std::optional<url::Origin> source_frame_origin)
+    : transition_type(transition_type),
+      target_frame_is_main(target_frame_is_main),
+      target_frame_is_cross_origin(target_frame_is_cross_origin),
+      target_window_is_cross_origin(target_window_is_cross_origin),
+      is_user_initiated(is_user_initiated),
+      user_tapped_recently(user_tapped_recently),
+      source_frame_origin(std::move(source_frame_origin)) {}
+
+WebStatePolicyDecider::RequestInfo::RequestInfo(const RequestInfo& other) =
+    default;
+
+WebStatePolicyDecider::RequestInfo&
+WebStatePolicyDecider::RequestInfo::operator=(const RequestInfo& other) =
+    default;
+
+WebStatePolicyDecider::RequestInfo::RequestInfo(RequestInfo&& other) noexcept =
+    default;
+
+WebStatePolicyDecider::RequestInfo&
+WebStatePolicyDecider::RequestInfo::operator=(RequestInfo&& other) = default;
+
+WebStatePolicyDecider::RequestInfo::~RequestInfo() = default;
 
 WebStatePolicyDecider::WebStatePolicyDecider(WebState* web_state)
     : web_state_(web_state) {

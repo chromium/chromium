@@ -4,11 +4,14 @@
 
 #import <atomic>
 #import <memory>
+#import <optional>
+#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/scoped_observation.h"
 #import "base/strings/stringprintf.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -18,8 +21,10 @@
 #import "ios/web/public/navigation/https_upgrade_type.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/navigation_test_util.h"
+#import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_view_content_test_util.h"
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/security/wk_web_view_security_util.h"
@@ -30,6 +35,7 @@
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/http_request.h"
 #import "net/test/embedded_test_server/http_response.h"
+#import "url/origin.h"
 #import "url/url_constants.h"
 
 using base::test::ios::kWaitForPageLoadTimeout;
@@ -38,6 +44,7 @@ using web::HttpsUpgradeType;
 namespace {
 
 constexpr char kEchoURL[] = "/echo";
+constexpr char kIframeURLPrefix[] = "/iframe?";
 constexpr char kServerRedirectToJavaScriptURL[] =
     "/server-redirect?javascript:window.testExecuted=true;";
 constexpr char kServerRedirectToDataURL[] =
@@ -142,6 +149,46 @@ class RedirectVisibleItemObserver : public web::WebStateObserver {
   GURL visible_url_during_redirect_;
 };
 
+// A WebStatePolicyDecider that records the RequestInfo for navigations to
+// `target_url`.
+class RequestInfoRecorder : public web::WebStatePolicyDecider {
+ public:
+  RequestInfoRecorder(web::WebState* web_state, GURL target_url)
+      : web::WebStatePolicyDecider(web_state),
+        target_url_(std::move(target_url)) {}
+
+  void SetOnRequestRecorded(
+      base::OnceCallback<void(web::WebStatePolicyDecider::RequestInfo)>
+          callback) {
+    on_request_recorded_ = std::move(callback);
+  }
+
+  void ShouldAllowRequest(
+      NSURLRequest* request,
+      web::WebStatePolicyDecider::RequestInfo request_info,
+      web::WebStatePolicyDecider::PolicyDecisionCallback callback) override {
+    if (net::GURLWithNSURL(request.URL) == target_url_) {
+      if (on_request_recorded_) {
+        std::move(on_request_recorded_).Run(request_info);
+      }
+      recorded_request_info_ = std::move(request_info);
+    }
+    std::move(callback).Run(
+        web::WebStatePolicyDecider::PolicyDecision::Allow());
+  }
+
+  const std::optional<web::WebStatePolicyDecider::RequestInfo>&
+  recorded_request_info() const {
+    return recorded_request_info_;
+  }
+
+ private:
+  GURL target_url_;
+  base::OnceCallback<void(web::WebStatePolicyDecider::RequestInfo)>
+      on_request_recorded_;
+  std::optional<web::WebStatePolicyDecider::RequestInfo> recorded_request_info_;
+};
+
 }  // namespace
 
 namespace web {
@@ -151,6 +198,7 @@ class CRWKNavigationHandlerIntTest : public WebIntTest {
   CRWKNavigationHandlerIntTest()
       : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
     net::test_server::RegisterDefaultHandlers(&server_);
+    net::test_server::RegisterDefaultHandlers(&destination_server_);
     net::test_server::RegisterDefaultHandlers(&https_server_);
   }
 
@@ -192,8 +240,43 @@ class CRWKNavigationHandlerIntTest : public WebIntTest {
     EXPECT_EQ(expected_error_type, observer.error_type());
   }
 
+  // Starts `server_` and `destination_server_`, verifies they have distinct
+  // origins, and populates `start_url` and `destination_url` with their
+  // respective echo endpoints.
+  void StartCrossOriginServers(GURL* start_url, GURL* destination_url) {
+    ASSERT_TRUE(server_.Start());
+    ASSERT_TRUE(destination_server_.Start());
+
+    *start_url = server_.GetURL(kEchoURL);
+    *destination_url = destination_server_.GetURL(kEchoURL);
+
+    ASSERT_NE(url::Origin::Create(*start_url),
+              url::Origin::Create(*destination_url));
+  }
+
+  // Loads `start_url`, navigates via JavaScript to `script_url`, waits for
+  // `expected_destination_url` to load, and populates `recorded_info` from the
+  // policy request for `expected_destination_url`.
+  void RecordRequestInfoForJavaScriptNavigation(
+      const GURL& start_url,
+      const GURL& script_url,
+      const GURL& expected_destination_url,
+      std::optional<WebStatePolicyDecider::RequestInfo>* recorded_info) {
+    ASSERT_TRUE(LoadUrl(start_url));
+
+    RequestInfoRecorder recorder(web_state(), expected_destination_url);
+    NSString* script =
+        [NSString stringWithFormat:@"window.location.href = '%@';",
+                                   base::SysUTF8ToNSString(script_url.spec())];
+    ASSERT_TRUE(ExecuteBlockAndWaitForLoad(expected_destination_url, ^{
+      test::ExecuteJavaScript(script, web_state());
+    }));
+    *recorded_info = recorder.recorded_request_info();
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
   net::test_server::EmbeddedTestServer server_;
+  net::EmbeddedTestServer destination_server_;
   net::EmbeddedTestServer https_server_;
 };
 
@@ -469,6 +552,114 @@ TEST_F(CRWKNavigationHandlerIntTest,
   ASSERT_TRUE(committed_item);
   EXPECT_EQ(original_url, committed_item->GetURL());
   EXPECT_EQ(original_url, committed_item->GetVirtualURL());
+}
+
+// Tests that a cross-origin JavaScript navigation populates `RequestInfo` with
+// the originating page's `source_frame_origin`.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RequestInfoSourceFrameOriginForJavaScriptNavigation) {
+  GURL start_url;
+  GURL destination_url;
+  ASSERT_NO_FATAL_FAILURE(
+      StartCrossOriginServers(&start_url, &destination_url));
+
+  std::optional<WebStatePolicyDecider::RequestInfo> recorded_info;
+  ASSERT_NO_FATAL_FAILURE(RecordRequestInfoForJavaScriptNavigation(
+      start_url, destination_url, destination_url, &recorded_info));
+  ASSERT_TRUE(recorded_info.has_value());
+  EXPECT_EQ(recorded_info->source_frame_origin, url::Origin::Create(start_url));
+}
+
+// Tests that a browser-initiated navigation after another page is committed
+// still populates `source_frame_origin` with the previously committed page's
+// origin.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RequestInfoSourceFrameOriginForBrowserInitiatedNavigation) {
+  GURL start_url;
+  GURL destination_url;
+  ASSERT_NO_FATAL_FAILURE(
+      StartCrossOriginServers(&start_url, &destination_url));
+  ASSERT_TRUE(LoadUrl(start_url));
+
+  RequestInfoRecorder recorder(web_state(), destination_url);
+  ASSERT_TRUE(LoadUrl(destination_url));
+  ASSERT_TRUE(recorder.recorded_request_info().has_value());
+  EXPECT_EQ(recorder.recorded_request_info()->source_frame_origin,
+            url::Origin::Create(start_url));
+}
+
+// Tests that a cross-origin HTTP 302 server redirect initiated from JavaScript
+// preserves the originating page's `source_frame_origin` in `RequestInfo`.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RequestInfoSourceFrameOriginAcrossServerRedirect) {
+  GURL start_url;
+  GURL destination_url;
+  ASSERT_NO_FATAL_FAILURE(
+      StartCrossOriginServers(&start_url, &destination_url));
+  const GURL redirect_url = destination_server_.GetURL("/server-redirect-302?" +
+                                                       destination_url.spec());
+
+  std::optional<WebStatePolicyDecider::RequestInfo> recorded_info;
+  ASSERT_NO_FATAL_FAILURE(RecordRequestInfoForJavaScriptNavigation(
+      start_url, redirect_url, destination_url, &recorded_info));
+  ASSERT_TRUE(recorded_info.has_value());
+  EXPECT_EQ(recorded_info->source_frame_origin, url::Origin::Create(start_url));
+}
+
+// Tests that a cross-origin subframe navigation initiated by the main frame
+// populates `RequestInfo` with the main frame's `source_frame_origin` and marks
+// the target frame as cross-origin.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RequestInfoForCrossOriginSubframeNavigation) {
+  GURL start_url;
+  GURL destination_url;
+  ASSERT_NO_FATAL_FAILURE(
+      StartCrossOriginServers(&start_url, &destination_url));
+  const GURL iframe_host_url =
+      server_.GetURL(kIframeURLPrefix + destination_url.spec());
+  ASSERT_TRUE(LoadUrl(iframe_host_url));
+
+  RequestInfoRecorder recorder(web_state(), start_url);
+  base::test::TestFuture<WebStatePolicyDecider::RequestInfo> future;
+  recorder.SetOnRequestRecorded(future.GetCallback());
+
+  NSString* script =
+      [NSString stringWithFormat:@"window.frames[0].location.href = '%@';",
+                                 base::SysUTF8ToNSString(start_url.spec())];
+  test::ExecuteJavaScript(script, web_state());
+
+  ASSERT_TRUE(future.Wait());
+  const WebStatePolicyDecider::RequestInfo recorded_info = future.Take();
+  EXPECT_EQ(recorded_info.source_frame_origin, url::Origin::Create(start_url));
+  EXPECT_FALSE(recorded_info.target_frame_is_main);
+  EXPECT_TRUE(recorded_info.target_frame_is_cross_origin);
+}
+
+// Tests that a navigation initiated by a cross-origin subframe populates
+// `RequestInfo` with the subframe's `source_frame_origin` rather than the main
+// frame's or target URL's origin.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RequestInfoForCrossOriginSubframeInitiatedNavigation) {
+  GURL start_url;
+  GURL destination_url;
+  ASSERT_NO_FATAL_FAILURE(
+      StartCrossOriginServers(&start_url, &destination_url));
+  const GURL iframe_redirect_url =
+      destination_server_.GetURL("/client-redirect?" + start_url.spec());
+  const GURL iframe_host_url =
+      server_.GetURL(kIframeURLPrefix + iframe_redirect_url.spec());
+
+  RequestInfoRecorder recorder(web_state(), start_url);
+  base::test::TestFuture<WebStatePolicyDecider::RequestInfo> future;
+  recorder.SetOnRequestRecorded(future.GetCallback());
+
+  ASSERT_TRUE(LoadUrl(iframe_host_url));
+  ASSERT_TRUE(future.Wait());
+  const WebStatePolicyDecider::RequestInfo recorded_info = future.Take();
+  EXPECT_EQ(recorded_info.source_frame_origin,
+            url::Origin::Create(iframe_redirect_url));
+  EXPECT_FALSE(recorded_info.target_frame_is_main);
+  EXPECT_FALSE(recorded_info.target_frame_is_cross_origin);
 }
 
 }  // namespace web

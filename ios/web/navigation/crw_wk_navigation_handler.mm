@@ -5,6 +5,7 @@
 #import "ios/web/navigation/crw_wk_navigation_handler.h"
 
 #import <optional>
+#import <utility>
 
 #import "base/apple/foundation_util.h"
 #import "base/feature_list.h"
@@ -625,11 +626,18 @@ NSError* SanitizeNavigationError(
     return;
   }
 
-  const web::WebStatePolicyDecider::RequestInfo requestInfo(
-      transition, isMainFrameNavigationAction, isCrossOriginTargetFrame,
-      isCrossOriginCrossWindow, isUserInitiated, hasTappedRecently);
+  std::optional<url::Origin> sourceFrameOrigin;
+  if (WKFrameInfo* sourceFrame = action.sourceFrame) {
+    sourceFrameOrigin =
+        web::OriginWithWKSecurityOrigin(sourceFrame.securityOrigin);
+  }
 
-  self.webStateImpl->ShouldAllowRequest(action.request, requestInfo,
+  web::WebStatePolicyDecider::RequestInfo requestInfo(
+      transition, isMainFrameNavigationAction, isCrossOriginTargetFrame,
+      isCrossOriginCrossWindow, isUserInitiated, hasTappedRecently,
+      std::move(sourceFrameOrigin));
+
+  self.webStateImpl->ShouldAllowRequest(action.request, std::move(requestInfo),
                                         std::move(callback));
 }
 

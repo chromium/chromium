@@ -7,10 +7,13 @@
 
 #import <Foundation/Foundation.h>
 
+#include <optional>
+
 #include "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #include "base/observer_list_types.h"
 #include "ui/base/page_transition_types.h"
+#include "url/origin.h"
 
 namespace web {
 
@@ -87,13 +90,14 @@ class WebStatePolicyDecider : public base::CheckedObserver {
                 bool target_frame_is_cross_origin,
                 bool target_window_is_cross_origin,
                 bool is_user_initiated,
-                bool user_tapped_recently)
-        : transition_type(transition_type),
-          target_frame_is_main(target_frame_is_main),
-          target_frame_is_cross_origin(target_frame_is_cross_origin),
-          target_window_is_cross_origin(target_window_is_cross_origin),
-          is_user_initiated(is_user_initiated),
-          user_tapped_recently(user_tapped_recently) {}
+                bool user_tapped_recently,
+                std::optional<url::Origin> source_frame_origin = std::nullopt);
+    RequestInfo(const RequestInfo& other);
+    RequestInfo& operator=(const RequestInfo& other);
+    RequestInfo(RequestInfo&& other) noexcept;
+    RequestInfo& operator=(RequestInfo&& other);
+    ~RequestInfo();
+
     // The navigation page transition type.
     ui::PageTransition transition_type =
         ui::PageTransition::PAGE_TRANSITION_FIRST;
@@ -111,6 +115,14 @@ class WebStatePolicyDecider : public base::CheckedObserver {
     // Indicates if there was a recent user interaction with the web view (not
     // necessarily on the page).
     bool user_tapped_recently = false;
+    // The origin of the navigation's source frame, or `std::nullopt` if no
+    // source frame was reported. A present source frame with an opaque,
+    // invalid, or missing security origin produces an opaque `url::Origin`
+    // rather than `std::nullopt`. On browser-initiated navigations and server
+    // redirects, this may still be populated with the previously committed
+    // frame's origin rather than being unset or reflecting the redirecting
+    // origin.
+    std::optional<url::Origin> source_frame_origin;
   };
 
   // Data Transfer Object for the additional information about response

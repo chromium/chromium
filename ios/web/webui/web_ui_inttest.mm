@@ -36,11 +36,13 @@ using base::test::ios::WaitUntilConditionOrTimeout;
 using web::test::TapWebViewElementWithId;
 using web::test::WaitForWebViewContainingText;
 
-// Fake `WKFrameInfo` whose main frame status can be set. It does not implement
-// `webView` or `securityOrigin`, so it must not be passed as both the source
-// and target frame of a navigation action.
+// Fake `WKFrameInfo` whose main frame status and security origin can be set.
+// Policy decisions access `securityOrigin` for non-nil source frames. It does
+// not implement `webView`, so it must not be passed as both the source and
+// target frame of a navigation action.
 @interface WebUITestFakeWKFrameInfo : NSObject <NSCopying>
 @property(nonatomic, assign, getter=isMainFrame) BOOL mainFrame;
+@property(nonatomic, strong) WKSecurityOrigin* securityOrigin;
 @end
 
 @implementation WebUITestFakeWKFrameInfo
@@ -48,6 +50,7 @@ using web::test::WaitForWebViewContainingText;
 - (id)copyWithZone:(NSZone*)zone {
   WebUITestFakeWKFrameInfo* copy = [[[self class] allocWithZone:zone] init];
   copy.mainFrame = self.mainFrame;
+  copy.securityOrigin = self.securityOrigin;
   return copy;
 }
 
