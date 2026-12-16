@@ -164,14 +164,17 @@ using ::ui::mojom::DragOperation;
 }  // namespace
 
 // OmniboxState ---------------------------------------------------------------
-OmniboxState::OmniboxState(const OmniboxEditModel::State& model_state,
-                           const gfx::Range& selection,
-                           const gfx::Range& saved_selection_for_focus_change,
-                           const bool show_full_url)
-    : model_state(model_state),
+OmniboxState::OmniboxState(
+    scoped_refptr<const OmniboxEditModel::State> model_state,
+    const gfx::Range& selection,
+    const gfx::Range& saved_selection_for_focus_change,
+    const bool show_full_url)
+    : model_state(std::move(model_state)),
       selection(selection),
       saved_selection_for_focus_change(saved_selection_for_focus_change),
-      show_full_url(show_full_url) {}
+      show_full_url(show_full_url) {
+  CHECK(this->model_state);
+}
 
 OmniboxState::~OmniboxState() = default;
 
@@ -285,11 +288,11 @@ void OmniboxViewViews::SaveStateToTab(content::WebContents* tab) {
 
   // NOTE: GetStateForTabSwitch() may affect GetSelectedRange(), so order is
   // important.
-  const OmniboxEditModel::State state =
+  scoped_refptr<const OmniboxEditModel::State> state =
       controller()->edit_model()->GetStateForTabSwitch();
   tab->SetUserData(
       OmniboxTabHelper::kOmniboxStateKey,
-      std::make_unique<OmniboxState>(state, GetSelectedRange(),
+      std::make_unique<OmniboxState>(std::move(state), GetSelectedRange(),
                                      saved_selection_for_focus_change_));
   UpdateAccessibleTextSelection();
 }
@@ -302,24 +305,31 @@ void OmniboxViewViews::OnTabChanged(content::WebContents* web_contents) {
   if (!IsFullWebUIOmnibox()) {
     const OmniboxState* state = static_cast<OmniboxState*>(
         web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
-    controller()->edit_model()->RestoreState(state ? &state->model_state
+    // Snapshot fields needed after `RestoreState()`, as observer notifications
+    // during `RestoreState()` may re-entrantly replace or destroy `state`.
+    const bool has_state = state != nullptr;
+    const bool should_select_all = has_state &&
+                                   state->model_state->user_input_in_progress &&
+                                   state->model_state->user_text.empty() &&
+                                   state->model_state->keyword.empty();
+    const gfx::Range selection = has_state ? state->selection : gfx::Range();
+    const gfx::Range saved_selection_for_focus_change =
+        has_state ? state->saved_selection_for_focus_change : gfx::Range();
+    controller()->edit_model()->RestoreState(state ? state->model_state
                                                    : nullptr);
-    if (state) {
+    if (has_state) {
       // This assumes that the omnibox has already been focused or blurred as
       // appropriate; otherwise, a subsequent OnFocus() or OnBlur() call could
       // goof up the selection.  See comments on OnActiveTabChanged() call in
       // Browser::ActiveTabChanged().
-      if (state->model_state.user_input_in_progress &&
-          state->model_state.user_text.empty() &&
-          state->model_state.keyword.empty()) {
+      if (should_select_all) {
         // See comment in OmniboxEditModel::GetStateForTabSwitch() for details
         // on this.
         SelectAll(true);
         saved_selection_for_focus_change_ = gfx::Range();
       } else {
-        SetSelectedRange(state->selection);
-        saved_selection_for_focus_change_ =
-            state->saved_selection_for_focus_change;
+        SetSelectedRange(selection);
+        saved_selection_for_focus_change_ = saved_selection_for_focus_change;
       }
     }
   }
@@ -344,7 +354,7 @@ void OmniboxViewViews::SetUserTextForTab(content::WebContents* web_contents,
                       ? std::min(cursor_position, text.length())
                       : text.length();
   const bool text_unchanged =
-      existing_state && existing_state->model_state.user_text == text;
+      existing_state && existing_state->model_state->user_text == text;
   // Preserve existing selection if text is unchanged and
   // no custom cursor position was explicitly provided. Otherwise, set the
   // cursor to the specified position.
@@ -357,7 +367,7 @@ void OmniboxViewViews::SetUserTextForTab(content::WebContents* web_contents,
   // Otherwise, start with a clean `AutocompleteInput` so it does not retain
   // stale parsed URL components or types that mismatch the new draft text.
   AutocompleteInput autocomplete_input =
-      text_unchanged ? existing_state->model_state.autocomplete_input
+      text_unchanged ? existing_state->model_state->autocomplete_input
                      : AutocompleteInput();
   if (!text_unchanged) {
     autocomplete_input.UpdateText(text, cursor, /*parts=*/url::Parsed());
@@ -365,30 +375,31 @@ void OmniboxViewViews::SetUserTextForTab(content::WebContents* web_contents,
 
   // Restore any existing state from the tab, setting defaults if none exists.
   std::u16string keyword =
-      existing_state ? existing_state->model_state.keyword : std::u16string();
+      existing_state ? existing_state->model_state->keyword : std::u16string();
   std::u16string keyword_placeholder =
-      existing_state ? existing_state->model_state.keyword_placeholder
+      existing_state ? existing_state->model_state->keyword_placeholder
                      : std::u16string();
   KeywordState keyword_state = existing_state
-                                   ? existing_state->model_state.keyword_state
+                                   ? existing_state->model_state->keyword_state
                                    : KeywordState::kNone;
   metrics::OmniboxEventProto::KeywordModeEntryMethod keyword_mode_entry_method =
       existing_state
-          ? existing_state->model_state.keyword_mode_entry_method
+          ? existing_state->model_state->keyword_mode_entry_method
           : metrics::OmniboxEventProto_KeywordModeEntryMethod_INVALID;
   OmniboxFocusState focus_state = existing_state
-                                      ? existing_state->model_state.focus_state
+                                      ? existing_state->model_state->focus_state
                                       : OmniboxFocusState::OMNIBOX_FOCUS_NONE;
 
-  OmniboxEditModel::State model_state(
+  auto model_state = base::MakeRefCounted<OmniboxEditModel::State>(
       /*user_input_in_progress=*/true,
-      /*user_text=*/text, keyword, keyword_placeholder, keyword_state,
-      keyword_mode_entry_method, focus_state, autocomplete_input);
+      /*user_text=*/text, std::move(keyword), std::move(keyword_placeholder),
+      keyword_state, keyword_mode_entry_method, focus_state,
+      std::move(autocomplete_input));
 
   web_contents->SetUserData(
       OmniboxTabHelper::kOmniboxStateKey,
       std::make_unique<OmniboxState>(
-          model_state, selection,
+          std::move(model_state), selection,
           existing_state ? existing_state->saved_selection_for_focus_change
                          : gfx::Range::InvalidRange(),
           existing_state ? existing_state->show_full_url : false));

@@ -1017,6 +1017,71 @@ TEST_F(OmniboxViewViewsTest, SelectAllOnReactivateTabAfterDeleteAll) {
   EXPECT_TRUE(omnibox_view()->IsSelectAll());
 }
 
+// Regression test for b/592737697: verifies that OnTabChanged() does not UAF
+// when an OmniboxTabHelper::Observer re-entrantly calls SaveStateToTab() during
+// RestoreState() -> SetUserText() -> OnInputInProgress().
+TEST_F(OmniboxViewViewsTest, OnTabChangedReentrantSaveStateToTab) {
+  location_bar()->set_omnibox_view(omnibox_view());
+
+  auto web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  OmniboxTabHelper::CreateForWebContents(web_contents.get(), profile());
+  location_bar()->set_web_contents(web_contents.get());
+
+  // Save a state with user input in progress and a non-trivial selection.
+  const std::u16string kUserText =
+      u"reentrant user text long enough to avoid SSO";
+  omnibox_view()->SetUserText(kUserText);
+  omnibox_view()->SetSelectedRange(gfx::Range(2, 10));
+  omnibox_view()->SaveStateToTab(web_contents.get());
+
+  // Clear the omnibox so OnTabChanged() transitions `user_input_in_progress_`
+  // from false to true and notifies `OmniboxTabHelper::Observer`.
+  omnibox_view()->RevertAll();
+  ASSERT_FALSE(omnibox_controller()->edit_model()->user_input_in_progress());
+
+  class ReentrantObserver : public OmniboxTabHelper::Observer {
+   public:
+    ReentrantObserver(OmniboxViewViews* view, content::WebContents* contents)
+        : view_(view), contents_(contents) {}
+
+    void OnOmniboxInputStateChanged() override {}
+    void OnOmniboxInputInProgress(bool in_progress) override {
+      if (in_progress && !triggered_) {
+        triggered_ = true;
+        // Re-entrantly replace the tab's saved OmniboxState while
+        // OnTabChanged() -> RestoreState() -> SetUserText() is on the stack.
+        view_->SaveStateToTab(contents_);
+      }
+    }
+    void OnOmniboxFocusChanged(OmniboxFocusState state,
+                               OmniboxFocusChangeReason reason) override {}
+    void OnOmniboxPopupVisibilityChanged(bool popup_is_open) override {}
+
+    bool triggered() const { return triggered_; }
+
+   private:
+    raw_ptr<OmniboxViewViews> view_;
+    raw_ptr<content::WebContents> contents_;
+    bool triggered_ = false;
+  };
+
+  auto* helper = OmniboxTabHelper::FromWebContents(web_contents.get());
+  ASSERT_TRUE(helper);
+  ReentrantObserver observer(omnibox_view(), web_contents.get());
+  helper->AddObserver(&observer);
+
+  omnibox_view()->OnTabChanged(web_contents.get());
+
+  helper->RemoveObserver(&observer);
+  location_bar()->set_web_contents(nullptr);
+
+  EXPECT_TRUE(observer.triggered());
+  EXPECT_EQ(kUserText, omnibox_view()->GetText());
+  EXPECT_EQ(kUserText, omnibox_controller()->edit_model()->user_text());
+  EXPECT_EQ(gfx::Range(2, 10), omnibox_view()->GetSelectedRange());
+}
+
 TEST_F(OmniboxViewViewsTest, SelectAllDuringMouseDown) {
   omnibox_textfield()->OnMousePressed(
       CreateMouseEvent(ui::EventType::kMousePressed, {0, 0}));
@@ -2148,8 +2213,8 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab) {
   auto* state1 = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state1);
-  EXPECT_EQ(initial_text, state1->model_state.user_text);
-  EXPECT_TRUE(state1->model_state.user_input_in_progress);
+  EXPECT_EQ(initial_text, state1->model_state->user_text);
+  EXPECT_TRUE(state1->model_state->user_input_in_progress);
 
   // 2. Act: Call the static helper to inject new text into this tab's state.
   const std::u16string injected_text = u"typed in background";
@@ -2159,8 +2224,8 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab) {
   auto* state2 = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state2);
-  EXPECT_EQ(injected_text, state2->model_state.user_text);
-  EXPECT_TRUE(state2->model_state.user_input_in_progress);
+  EXPECT_EQ(injected_text, state2->model_state->user_text);
+  EXPECT_TRUE(state2->model_state->user_input_in_progress);
 }
 
 TEST_F(OmniboxViewViewsTest, SetUserTextForTab_NoExistingState) {
@@ -2175,18 +2240,18 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_NoExistingState) {
   auto* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(text, state->model_state.user_text);
-  EXPECT_TRUE(state->model_state.user_input_in_progress);
-  EXPECT_EQ(text, state->model_state.autocomplete_input.text());
+  EXPECT_EQ(text, state->model_state->user_text);
+  EXPECT_TRUE(state->model_state->user_input_in_progress);
+  EXPECT_EQ(text, state->model_state->autocomplete_input.text());
   EXPECT_EQ(text.length(),
-            state->model_state.autocomplete_input.cursor_position());
+            state->model_state->autocomplete_input.cursor_position());
   EXPECT_EQ(gfx::Range(text.length(), text.length()), state->selection);
   EXPECT_EQ(gfx::Range::InvalidRange(),
             state->saved_selection_for_focus_change);
   EXPECT_FALSE(state->show_full_url);
   EXPECT_EQ(OmniboxFocusState::OMNIBOX_FOCUS_NONE,
-            state->model_state.focus_state);
-  EXPECT_EQ(KeywordState::kNone, state->model_state.keyword_state);
+            state->model_state->focus_state);
+  EXPECT_EQ(KeywordState::kNone, state->model_state->keyword_state);
 }
 
 TEST_F(OmniboxViewViewsTest, SetUserTextForTab_CustomCursorPosition) {
@@ -2200,9 +2265,9 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_CustomCursorPosition) {
   auto* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(text, state->model_state.user_text);
+  EXPECT_EQ(text, state->model_state->user_text);
   EXPECT_EQ(custom_cursor,
-            state->model_state.autocomplete_input.cursor_position());
+            state->model_state->autocomplete_input.cursor_position());
   EXPECT_EQ(gfx::Range(custom_cursor, custom_cursor), state->selection);
 }
 
@@ -2218,9 +2283,9 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_ClampsCursorPosition) {
   auto* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(text, state->model_state.user_text);
+  EXPECT_EQ(text, state->model_state->user_text);
   EXPECT_EQ(text.length(),
-            state->model_state.autocomplete_input.cursor_position());
+            state->model_state->autocomplete_input.cursor_position());
   EXPECT_EQ(gfx::Range(text.length(), text.length()), state->selection);
 }
 
@@ -2232,7 +2297,7 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_PreservesExistingStateMetadata) {
   AutocompleteInput initial_input;
   url::Parsed parts;
   initial_input.UpdateText(u"initial", 7, parts);
-  OmniboxEditModel::State initial_model_state(
+  auto initial_model_state = base::MakeRefCounted<OmniboxEditModel::State>(
       /*user_input_in_progress=*/true,
       /*user_text=*/u"initial",
       /*keyword=*/u"google.com",
@@ -2245,8 +2310,8 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_PreservesExistingStateMetadata) {
   const gfx::Range saved_selection(1, 3);
   web_contents->SetUserData(
       OmniboxTabHelper::kOmniboxStateKey,
-      std::make_unique<OmniboxState>(initial_model_state, gfx::Range(2, 2),
-                                     saved_selection,
+      std::make_unique<OmniboxState>(std::move(initial_model_state),
+                                     gfx::Range(2, 2), saved_selection,
                                      /*show_full_url=*/true));
 
   // Act: Update user text in the background tab.
@@ -2258,18 +2323,18 @@ TEST_F(OmniboxViewViewsTest, SetUserTextForTab_PreservesExistingStateMetadata) {
   auto* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(new_text, state->model_state.user_text);
-  EXPECT_TRUE(state->model_state.user_input_in_progress);
-  EXPECT_EQ(u"google.com", state->model_state.keyword);
-  EXPECT_EQ(u"Search Google", state->model_state.keyword_placeholder);
-  EXPECT_EQ(KeywordState::kKeyword, state->model_state.keyword_state);
+  EXPECT_EQ(new_text, state->model_state->user_text);
+  EXPECT_TRUE(state->model_state->user_input_in_progress);
+  EXPECT_EQ(u"google.com", state->model_state->keyword);
+  EXPECT_EQ(u"Search Google", state->model_state->keyword_placeholder);
+  EXPECT_EQ(KeywordState::kKeyword, state->model_state->keyword_state);
   EXPECT_EQ(metrics::OmniboxEventProto::KEYBOARD_SHORTCUT,
-            state->model_state.keyword_mode_entry_method);
+            state->model_state->keyword_mode_entry_method);
   EXPECT_EQ(OmniboxFocusState::OMNIBOX_FOCUS_VISIBLE,
-            state->model_state.focus_state);
+            state->model_state->focus_state);
   EXPECT_TRUE(state->show_full_url);
   EXPECT_EQ(metrics::OmniboxInputType::EMPTY,
-            state->model_state.autocomplete_input.type());
+            state->model_state->autocomplete_input.type());
   EXPECT_EQ(saved_selection, state->saved_selection_for_focus_change);
 }
 
@@ -2287,7 +2352,7 @@ TEST_F(OmniboxViewViewsTest,
   AutocompleteInput initial_input;
   initial_input.UpdateText(text, text.length(), parts);
 
-  OmniboxEditModel::State initial_model_state(
+  auto initial_model_state = base::MakeRefCounted<OmniboxEditModel::State>(
       /*user_input_in_progress=*/true, text, /*keyword=*/u"",
       /*keyword_placeholder=*/u"", KeywordState::kNone,
       metrics::OmniboxEventProto_KeywordModeEntryMethod_INVALID,
@@ -2297,7 +2362,7 @@ TEST_F(OmniboxViewViewsTest,
   web_contents->SetUserData(
       OmniboxTabHelper::kOmniboxStateKey,
       std::make_unique<OmniboxState>(
-          initial_model_state, initial_selection,
+          std::move(initial_model_state), initial_selection,
           /*saved_selection_for_focus_change=*/gfx::Range::InvalidRange()));
 
   // Call SetUserTextForTab with the identical text and no cursor specified.
@@ -2308,12 +2373,12 @@ TEST_F(OmniboxViewViewsTest,
   auto* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(text, state->model_state.user_text);
+  EXPECT_EQ(text, state->model_state->user_text);
   EXPECT_EQ(initial_selection, state->selection);
   EXPECT_EQ(parts.host.begin,
-            state->model_state.autocomplete_input.parts().host.begin);
+            state->model_state->autocomplete_input.parts().host.begin);
   EXPECT_EQ(parts.host.len,
-            state->model_state.autocomplete_input.parts().host.len);
+            state->model_state->autocomplete_input.parts().host.len);
 }
 
 TEST_F(OmniboxViewViewsTest, DragAndDropTextWithinOmnibox) {

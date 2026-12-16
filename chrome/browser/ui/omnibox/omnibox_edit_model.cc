@@ -240,23 +240,21 @@ class OmniboxEditModelActionClient : public OmniboxActionClientDelegator {
 
 OmniboxEditModel::State::State(
     bool user_input_in_progress,
-    const std::u16string& user_text,
-    const std::u16string& keyword,
-    const std::u16string& keyword_placeholder,
+    std::u16string user_text,
+    std::u16string keyword,
+    std::u16string keyword_placeholder,
     KeywordState keyword_state,
     OmniboxEventProto::KeywordModeEntryMethod keyword_mode_entry_method,
     OmniboxFocusState focus_state,
-    const AutocompleteInput& autocomplete_input)
+    AutocompleteInput autocomplete_input)
     : user_input_in_progress(user_input_in_progress),
-      user_text(user_text),
-      keyword(keyword),
-      keyword_placeholder(keyword_placeholder),
+      user_text(std::move(user_text)),
+      keyword(std::move(keyword)),
+      keyword_placeholder(std::move(keyword_placeholder)),
       keyword_state(keyword_state),
       keyword_mode_entry_method(keyword_mode_entry_method),
       focus_state(focus_state),
-      autocomplete_input(autocomplete_input) {}
-
-OmniboxEditModel::State::State(const State& other) = default;
+      autocomplete_input(std::move(autocomplete_input)) {}
 
 OmniboxEditModel::State::~State() = default;
 
@@ -302,7 +300,8 @@ OmniboxEditModel::GetPageClassification() const {
   return controller_->client()->GetPageClassification(/*is_prefetch=*/false);
 }
 
-OmniboxEditModel::State OmniboxEditModel::GetStateForTabSwitch() const {
+scoped_refptr<OmniboxEditModel::State> OmniboxEditModel::GetStateForTabSwitch()
+    const {
   // NOTE: it's important this doesn't attempt to access any state that
   // may come from the active WebContents. At the time this is called, the
   // active WebContents has already changed.
@@ -326,12 +325,16 @@ OmniboxEditModel::State OmniboxEditModel::GetStateForTabSwitch() const {
   } else {
     user_text = user_text_;
   }
-  return State(user_input_in_progress_, user_text, keyword_,
-               keyword_placeholder_, keyword_state_, keyword_mode_entry_method_,
-               focus_state_, input_);
+  return base::MakeRefCounted<State>(
+      user_input_in_progress_, std::move(user_text), keyword_,
+      keyword_placeholder_, keyword_state_, keyword_mode_entry_method_,
+      focus_state_, input_);
 }
 
-void OmniboxEditModel::RestoreState(const State* state) {
+void OmniboxEditModel::RestoreState(scoped_refptr<const State> state) {
+  // Holding `state` by `scoped_refptr` keeps it alive without copying across
+  // `RevertAll()`, `SetFocusState()`, and `SetUserText()`, whose observer
+  // notifications may re-entrantly replace or destroy the tab's saved state.
   TRACE_EVENT2("omnibox", "OmniboxEditModel::RestoreState",
                "user_input_in_progress",
                state ? state->user_input_in_progress : false, "is_focused",
@@ -442,7 +445,12 @@ std::u16string OmniboxEditModel::GetPermanentDisplayText() const {
 }
 
 void OmniboxEditModel::SetUserText(const std::u16string& text) {
-  SetInputInProgress(true);
+  // Defer observer notification until `user_text_` and the rest of the model
+  // state are updated, both so observers see consistent state and so a
+  // re-entrant observer cannot invalidate `text` before it is copied into
+  // `user_text_`.
+  const bool changed_to_user_input_in_progress =
+      SetInputInProgressNoNotify(true);
   SetKeywordInfo(KeywordState::kNone, u"", u"", OmniboxEventProto::INVALID);
   if (view_) {
     view_->OnKeywordPlaceholderTextChange();
@@ -451,6 +459,9 @@ void OmniboxEditModel::SetUserText(const std::u16string& text) {
   GetInfoForCurrentText(&current_match_, nullptr);
   paste_state_ = PasteState::kNone;
   has_temporary_text_ = false;
+  if (changed_to_user_input_in_progress) {
+    NotifyObserversInputInProgress(true);
+  }
 }
 
 bool OmniboxEditModel::Unelide() {
@@ -1965,8 +1976,8 @@ void OmniboxEditModel::SetAccessibilityLabel(const AutocompleteMatch& match) {
   }
 }
 
-void OmniboxEditModel::InternalSetUserText(const std::u16string& text) {
-  user_text_ = text;
+void OmniboxEditModel::InternalSetUserText(std::u16string text) {
+  user_text_ = std::move(text);
   original_user_text_with_keyword_.clear();
   just_deleted_text_ = false;
   inline_autocompletion_.clear();

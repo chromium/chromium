@@ -724,7 +724,7 @@ TEST_F(WebUIReadOnlyOmniboxTest, SaveStateToTabFocusState) {
   const OmniboxState* state1 = static_cast<OmniboxState*>(
       wc1_->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state1);
-  EXPECT_EQ(OMNIBOX_FOCUS_INVISIBLE, state1->model_state.focus_state);
+  EXPECT_EQ(OMNIBOX_FOCUS_INVISIBLE, state1->model_state->focus_state);
 
   // If focus state is OMNIBOX_FOCUS_VISIBLE, saving state should preserve it.
   omnibox_controller_->edit_model()->SetCaretVisibility(true);
@@ -736,7 +736,7 @@ TEST_F(WebUIReadOnlyOmniboxTest, SaveStateToTabFocusState) {
   const OmniboxState* state2 = static_cast<OmniboxState*>(
       wc2_->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state2);
-  EXPECT_EQ(OMNIBOX_FOCUS_VISIBLE, state2->model_state.focus_state);
+  EXPECT_EQ(OMNIBOX_FOCUS_VISIBLE, state2->model_state->focus_state);
 }
 
 TEST_F(WebUIReadOnlyOmniboxTest, SetFocusUpdatesEditModelSynchronously) {

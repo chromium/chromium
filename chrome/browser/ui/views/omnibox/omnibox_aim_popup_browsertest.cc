@@ -270,8 +270,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupBrowserTest,
   auto* state = static_cast<OmniboxState*>(
       original_tab->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(state);
-  EXPECT_EQ(base::UTF8ToUTF16(draft_text), state->model_state.user_text);
-  EXPECT_TRUE(state->model_state.user_input_in_progress);
+  EXPECT_EQ(base::UTF8ToUTF16(draft_text), state->model_state->user_text);
+  EXPECT_TRUE(state->model_state->user_input_in_progress);
 
   // 5. Verify the NEW tab's Omnibox DOES NOT contain the draft text.
   EXPECT_NE(base::UTF8ToUTF16(draft_text),
