@@ -19,6 +19,7 @@ class SkBitmap;
 namespace gfx {
 class PointF;
 class Rect;
+class RectF;
 }  // namespace gfx
 
 namespace actor {
@@ -40,6 +41,20 @@ std::optional<std::vector<uint8_t>> AnnotatePointerImage(
     base::span<const gfx::PointF> points,
     float scale_factor);
 
+// Same as AnnotatePointerImage, but highlights an area gesture around
+// `area_bounds_dip` with a rounded red/white bounding box instead of a
+// crosshair. Thin edge-hugging areas overlapping the crop are expanded inward
+// slightly so the border remains visible inside the halo padding, and very tall
+// crops are proportionally downscaled so stacked multi-snapshot results stay
+// within the height bound. Returns nullopt if `area_bounds_dip` is empty,
+// non-finite, outside the crop, or the crop image is smaller than the halo
+// padding.
+std::optional<std::vector<uint8_t>> AnnotatePointerAreaImage(
+    const SkBitmap& viewport,
+    const gfx::Rect& crop_dip,
+    const gfx::RectF& area_bounds_dip,
+    float scale_factor);
+
 // One pre-encoded crop JPEG and the header label to draw above it when
 // stacking multiple pointer snapshots into a single image.
 struct LabeledPointerImage {
@@ -50,10 +65,10 @@ struct LabeledPointerImage {
 
 // Decodes each JPEG in `images`, draws a header bar above each with its
 // `label` (e.g. "1. this"), stacks them top-to-bottom into one image, and
-// encodes it as a JPEG. Returns nullopt if `images` is empty, has more than
-// `kMaxPointerSnapshotsPerResult` images, exceeds the pixel-height limit, any
-// JPEG cannot be decoded, any `scale_factor` is invalid, or
-// compositing/encoding fails. Safe to run on a worker thread.
+// encodes it as a JPEG. Returns nullopt if `images` is empty, exceeds the
+// stack count or pixel-height limit, any JPEG cannot be decoded, any
+// `scale_factor` is invalid, or compositing/encoding fails. Safe to run on a
+// worker thread.
 std::optional<std::vector<uint8_t>> StackLabeledPointerImages(
     base::span<const LabeledPointerImage> images);
 

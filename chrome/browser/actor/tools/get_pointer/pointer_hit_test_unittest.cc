@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/get_pointer/pointer_hit_test.h"
 
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -435,6 +437,279 @@ TEST(PointerHitTestTest, SameSecurityOriginAgreesWithUrlOrigin) {
   EXPECT_FALSE(IsSameSecurityOrigin(SecurityOrigin(), SecurityOrigin()));
   EXPECT_FALSE(IsSameSecurityOrigin(SecurityOrigin(), Serialize(site)));
   EXPECT_FALSE(IsSameSecurityOrigin(Serialize(site), SecurityOrigin()));
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaPicksSmallestCoveringContainerAndSkipsBackground) {
+  AnnotatedPageContent page = MakePage();
+  // Background wrapper > 50% of 800x600 viewport should be skipped.
+  ContentNode* bg = page.mutable_root_node()->add_children_nodes();
+  InitNode(bg, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 2,
+           gfx::Rect(0, 0, 700, 500), 1);
+
+  ContentNode* section = bg->add_children_nodes();
+  InitNode(section, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 3,
+           gfx::Rect(40, 40, 300, 200), 2);
+
+  ContentNode* card = section->add_children_nodes();
+  InitNode(card, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 12,
+           gfx::Rect(60, 60, 180, 140), 3);
+  ContentNode* btn = card->add_children_nodes();
+  InitNode(btn, optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL, 13,
+           gfx::Rect(70, 70, 40, 20), 4);
+  card->add_children_nodes()
+      ->mutable_content_attributes()
+      ->mutable_text_data()
+      ->set_text_content("Card summary");
+
+  // Area covering (70, 70, 160, 120) px sits wholly inside `card`, while `btn`
+  // overlaps < 5%. Should return `card` (smallest covering non-background).
+  std::optional<base::DictValue> hit =
+      DescribeNodeForArea(page, gfx::RectF(35, 35, 80, 60), kScaleFactor);
+  ASSERT_TRUE(hit);
+  EXPECT_EQ(hit->FindInt("dom_node_id"), 12);
+  EXPECT_EQ(hit->FindStr("document_id"), "main-document");
+  EXPECT_EQ(hit->FindStr("text"), "Card summary");
+
+  // Overlap under 70% falls back to nothing if no outer non-background covers.
+  EXPECT_FALSE(
+      DescribeNodeForArea(page, gfx::RectF(170, 120, 100, 80), kScaleFactor));
+}
+
+TEST(PointerHitTestTest, DescribeNodeForAreaRespectsCrossOriginIframeBoundary) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* iframe =
+      AddIframeWithLink(page.mutable_root_node(),
+                        url::Origin::Create(GURL("https://other.test")));
+
+  EXPECT_FALSE(
+      DescribeNodeForArea(page, gfx::RectF(60, 60, 50, 20), kScaleFactor));
+
+  *iframe->mutable_content_attributes()
+       ->mutable_iframe_data()
+       ->mutable_frame_data()
+       ->mutable_security_origin() = Serialize(PageOrigin());
+  std::optional<base::DictValue> same_origin =
+      DescribeNodeForArea(page, gfx::RectF(60, 60, 50, 20), kScaleFactor);
+  ASSERT_TRUE(same_origin);
+  EXPECT_EQ(same_origin->FindStr("document_id"), "iframe-document");
+  EXPECT_EQ(same_origin->FindStr("text"), "In the frame");
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaPrefersHigherZOrderAndBlocksCrossOriginOcclusion) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* card = page.mutable_root_node()->add_children_nodes();
+  InitNode(card, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 12,
+           gfx::Rect(60, 60, 180, 140), /*z_order=*/3);
+  card->mutable_content_attributes()->set_label("Behind card");
+
+  // Larger modal container at higher z_order beats the smaller card behind it.
+  ContentNode* modal = page.mutable_root_node()->add_children_nodes();
+  InitNode(modal, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 30,
+           gfx::Rect(40, 40, 260, 200), /*z_order=*/10);
+  modal->mutable_content_attributes()->set_label("Confirm modal");
+
+  const gfx::RectF area_dip(35, 35, 80, 60);
+  std::optional<base::DictValue> hit =
+      DescribeNodeForArea(page, area_dip, kScaleFactor);
+  ASSERT_TRUE(hit);
+  EXPECT_EQ(hit->FindInt("dom_node_id"), 30);
+  EXPECT_EQ(hit->FindStr("label"), "Confirm modal");
+
+  // A cross-origin iframe at an even higher z_order covering the area occludes
+  // same-origin nodes behind it.
+  ContentNode* xorigin = page.mutable_root_node()->add_children_nodes();
+  InitNode(xorigin, optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME, 40,
+           gfx::Rect(40, 40, 300, 220), /*z_order=*/20);
+  *xorigin->mutable_content_attributes()
+       ->mutable_iframe_data()
+       ->mutable_frame_data()
+       ->mutable_security_origin() =
+      Serialize(url::Origin::Create(GURL("https://other.test")));
+  EXPECT_FALSE(DescribeNodeForArea(page, area_dip, kScaleFactor));
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaResolvesClickableCardThroughFindControlOrSelf) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* link = page.mutable_root_node()->add_children_nodes();
+  InitNode(link, optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR, 40,
+           gfx::Rect(60, 60, 200, 160), /*z_order=*/2);
+  ContentNode* inner_div = link->add_children_nodes();
+  InitNode(inner_div, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+           41, gfx::Rect(60, 60, 200, 160), /*z_order=*/3);
+  inner_div->add_children_nodes()
+      ->mutable_content_attributes()
+      ->mutable_text_data()
+      ->set_text_content("Clickable card");
+
+  std::optional<base::DictValue> hit =
+      DescribeNodeForArea(page, gfx::RectF(35, 35, 90, 70), kScaleFactor);
+  ASSERT_TRUE(hit);
+  EXPECT_EQ(hit->FindInt("dom_node_id"), 40);
+  EXPECT_EQ(hit->FindStr("type"), "anchor");
+  EXPECT_EQ(hit->FindStr("text"), "Clickable card");
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaKeepsEnclosingCardInsteadOfInnerButton) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* card = page.mutable_root_node()->add_children_nodes();
+  InitNode(card, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 10,
+           gfx::Rect(60, 60, 240, 180), /*z_order=*/2);
+  card->mutable_content_attributes()->set_label("Summary card");
+  ContentNode* inner_button = card->add_children_nodes();
+  InitNode(inner_button,
+           optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL, 11,
+           gfx::Rect(160, 130, 40, 40), /*z_order=*/5);
+
+  std::optional<base::DictValue> hit =
+      DescribeNodeForArea(page, gfx::RectF(40, 40, 100, 70), kScaleFactor);
+  ASSERT_TRUE(hit);
+  EXPECT_EQ(hit->FindInt("dom_node_id"), 10);
+  EXPECT_EQ(hit->FindStr("type"), "container");
+  EXPECT_EQ(hit->FindStr("label"), "Summary card");
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaHandlesPopupOpenerMalformedIframeAndBadScale) {
+  AnnotatedPageContent page = MakePage();
+  const gfx::RectF area_dip(35, 35, 80, 60);
+  EXPECT_FALSE(DescribeNodeForArea(page, area_dip,
+                                   std::numeric_limits<float>::quiet_NaN()));
+  EXPECT_FALSE(DescribeNodeForArea(page, area_dip,
+                                   std::numeric_limits<float>::infinity()));
+
+  // Empty opener_document_id must not match an empty main document id.
+  page.mutable_main_frame_data()->clear_document_identifier();
+  auto* popup = page.mutable_popup_window();
+  InitNode(popup->mutable_root_node(),
+           optimization_guide::proto::CONTENT_ATTRIBUTE_ROOT, 1,
+           gfx::Rect(0, 0, 400, 400), /*z_order=*/1);
+  ContentNode* popup_item = popup->mutable_root_node()->add_children_nodes();
+  InitNode(popup_item, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+           77, gfx::Rect(60, 60, 180, 140), /*z_order=*/2);
+  popup_item->mutable_content_attributes()->set_label("Popup menu");
+  EXPECT_FALSE(DescribeNodeForArea(page, area_dip, kScaleFactor));
+
+  // Same-origin iframe missing document_identifier must not recurse using the
+  // parent document's id.
+  AnnotatedPageContent iframe_page = MakePage();
+  ContentNode* iframe =
+      AddIframeWithLink(iframe_page.mutable_root_node(), PageOrigin());
+  iframe->mutable_content_attributes()
+      ->mutable_iframe_data()
+      ->mutable_frame_data()
+      ->clear_document_identifier();
+  EXPECT_FALSE(DescribeNodeForArea(iframe_page, gfx::RectF(60, 60, 50, 20),
+                                   kScaleFactor));
+}
+
+TEST(PointerHitTestTest, DescribeNodeForAreaRespectsWrappedLinkFragments) {
+  AnnotatedPageContent page = MakePage();
+  // Paragraph spanning 2 lines (40 device px each): plain text on line 1, and
+  // a link that wraps from line 1 onto line 2 at higher z_order=6.
+  ContentNode* paragraph = page.mutable_root_node()->add_children_nodes();
+  InitNode(paragraph, optimization_guide::proto::CONTENT_ATTRIBUTE_PARAGRAPH,
+           10, gfx::Rect(0, 0, 400, 80), /*z_order=*/5);
+  ContentNode* plain_text = paragraph->add_children_nodes();
+  InitNode(plain_text, optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT, 11,
+           gfx::Rect(0, 0, 300, 40), /*z_order=*/2);
+  plain_text->mutable_content_attributes()
+      ->mutable_text_data()
+      ->set_text_content("Plain intro");
+  ContentNode* link = paragraph->add_children_nodes();
+  InitNode(link, optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR, 20,
+           gfx::Rect(0, 0, 400, 80), /*z_order=*/6);
+  AddFragment(link, gfx::Rect(300, 0, 100, 40));
+  AddFragment(link, gfx::Rect(0, 40, 120, 40));
+
+  // Scrubbing over plain text on line 1 (covered by link's bounding box, but
+  // outside link's fragment boxes) must not match the wrapped link.
+  std::optional<base::DictValue> plain_hit =
+      DescribeNodeForArea(page, gfx::RectF(10, 0, 80, 20), kScaleFactor);
+  ASSERT_TRUE(plain_hit);
+  EXPECT_NE(plain_hit->FindInt("dom_node_id"), 20);
+  EXPECT_EQ(plain_hit->FindInt("dom_node_id"), 10);
+
+  // Scrubbing over either fragment of the wrapped link matches the link.
+  for (const gfx::RectF& link_area :
+       {gfx::RectF(150, 0, 50, 20), gfx::RectF(0, 20, 60, 20)}) {
+    std::optional<base::DictValue> link_hit =
+        DescribeNodeForArea(page, link_area, kScaleFactor);
+    ASSERT_TRUE(link_hit);
+    EXPECT_EQ(link_hit->FindInt("dom_node_id"), 20);
+  }
+}
+
+TEST(PointerHitTestTest,
+     DescribeNodeForAreaHandlesPopupOcclusionAndMainDocPopup) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* behind_card = page.mutable_root_node()->add_children_nodes();
+  InitNode(behind_card, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+           12, gfx::Rect(80, 80, 240, 240), /*z_order=*/2);
+  behind_card->mutable_content_attributes()->set_label("Behind card");
+
+  ContentNode* side_card = page.mutable_root_node()->add_children_nodes();
+  InitNode(side_card, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+           15, gfx::Rect(420, 80, 160, 120), /*z_order=*/2);
+  side_card->mutable_content_attributes()->set_label("Side card");
+
+  auto* popup = page.mutable_popup_window();
+  popup->mutable_opener_document_id()->set_serialized_token("main-document");
+  InitNode(popup->mutable_root_node(),
+           optimization_guide::proto::CONTENT_ATTRIBUTE_ROOT, 1,
+           gfx::Rect(100, 100, 200, 200), /*z_order=*/1);
+  ContentNode* option = popup->mutable_root_node()->add_children_nodes();
+  InitNode(option, optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER, 77,
+           gfx::Rect(100, 100, 200, 80), /*z_order=*/2);
+  option->mutable_content_attributes()->set_label("Popup option");
+
+  // Main-document popup node covering the area wins over the card behind it.
+  std::optional<base::DictValue> popup_hit =
+      DescribeNodeForArea(page, gfx::RectF(55, 55, 80, 30), kScaleFactor);
+  ASSERT_TRUE(popup_hit);
+  EXPECT_EQ(popup_hit->FindInt("dom_node_id"), 77);
+  EXPECT_EQ(popup_hit->FindStr("label"), "Popup option");
+
+  // Area inside the popup where no option covers >= 70% must bail out instead
+  // of falling through to the obscured card behind the popup.
+  EXPECT_FALSE(
+      DescribeNodeForArea(page, gfx::RectF(55, 105, 80, 40), kScaleFactor));
+
+  // Subframe-opened popup overlapping the area also blocks falling through to
+  // the obscured main-document card behind it.
+  popup->mutable_opener_document_id()->set_serialized_token("iframe-document");
+  EXPECT_FALSE(
+      DescribeNodeForArea(page, gfx::RectF(55, 55, 80, 30), kScaleFactor));
+
+  // Area completely outside the popup still hits unobstructed main-doc nodes.
+  std::optional<base::DictValue> side_hit =
+      DescribeNodeForArea(page, gfx::RectF(215, 45, 70, 50), kScaleFactor);
+  ASSERT_TRUE(side_hit);
+  EXPECT_EQ(side_hit->FindInt("dom_node_id"), 15);
+}
+
+TEST(PointerHitTestTest, DescribeNodeForAreaHandlesOverlappingFragments) {
+  AnnotatedPageContent page = MakePage();
+  ContentNode* link = page.mutable_root_node()->add_children_nodes();
+  InitNode(link, optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR, 20,
+           gfx::Rect(0, 0, 100, 100), /*z_order=*/5);
+  // Two overlapping fragments whose intersection areas sum to 11,000 px^2
+  // (6,000 + 5,000) within a 100x100 px area, while their union is 6,000 px^2.
+  AddFragment(link, gfx::Rect(0, 0, 60, 100));
+  AddFragment(link, gfx::Rect(10, 0, 50, 100));
+
+  // Naive summation would see 110% >= 70%, but union coverage is only 60%.
+  EXPECT_FALSE(
+      DescribeNodeForArea(page, gfx::RectF(0, 0, 50, 50), kScaleFactor));
+
+  // When true union coverage exceeds 70% (6,000 / 8,000 = 75%), the node hits.
+  std::optional<base::DictValue> hit =
+      DescribeNodeForArea(page, gfx::RectF(0, 0, 40, 50), kScaleFactor);
+  ASSERT_TRUE(hit);
+  EXPECT_EQ(hit->FindInt("dom_node_id"), 20);
 }
 
 }  // namespace

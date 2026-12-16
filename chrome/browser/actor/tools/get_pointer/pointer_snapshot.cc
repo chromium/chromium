@@ -41,6 +41,7 @@ PointerSnapshot::PointerSnapshot() = default;
 PointerSnapshot::PointerSnapshot(const PointerSnapshot& other)
     : word(other.word),
       point(other.point),
+      area_bounds(other.area_bounds),
       viewport(other.viewport),
       crop_region(other.crop_region),
       scale_factor(other.scale_factor),

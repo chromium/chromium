@@ -11,6 +11,7 @@
 
 namespace gfx {
 class PointF;
+class RectF;
 }  // namespace gfx
 
 namespace optimization_guide::proto {
@@ -44,6 +45,18 @@ namespace actor {
 std::optional<base::DictValue> DescribeNodeAtPoint(
     const optimization_guide::proto::AnnotatedPageContent& page_content,
     const gfx::PointF& point,
+    float scale_factor);
+
+// Describes the foreground non-background, same-origin node whose visible
+// bounding box overlaps at least 70% of `area_bounds_dip` (preferring higher
+// `document_scoped_z_order`, breaking ties by smallest area, and resolving
+// through FindControlOrSelf() so clickable card wrappers report their anchor or
+// control). Used for area gestures before falling back to centroid hit-testing,
+// respecting popup ownership and cross-origin iframe occlusion. Same keys as
+// DescribeNodeAtPoint().
+std::optional<base::DictValue> DescribeNodeForArea(
+    const optimization_guide::proto::AnnotatedPageContent& page_content,
+    const gfx::RectF& area_bounds_dip,
     float scale_factor);
 
 // Describes `node` of `page_content` for the model. The description has the

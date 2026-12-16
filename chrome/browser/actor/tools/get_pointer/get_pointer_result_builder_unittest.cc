@@ -27,6 +27,7 @@
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 namespace actor {
 namespace {
@@ -619,6 +620,192 @@ TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromMultipleSnapshots) {
   ASSERT_FALSE(failed.Ok());
   EXPECT_EQ(failed.error()->code,
             actor::mojom::ActionResultCode::kScreenshotCaptureFailed);
+}
+
+TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromAreaSnapshot) {
+  PointerContext context = MakeContext();
+  // Enclosing container covering the circled area, with a smaller interactive
+  // child centered at the circle's centroid. DescribeNodeForArea() runs first
+  // and selects the container rather than the inner button under the centroid.
+  auto* card = context.page_content.mutable_root_node()->add_children_nodes();
+  InitAttributes(card->mutable_content_attributes(),
+                 optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER,
+                 gfx::Rect(100, 100, 300, 220), /*z_order=*/2);
+  card->mutable_content_attributes()->set_common_ancestor_dom_node_id(88);
+  card->mutable_content_attributes()->set_label("Metrics card");
+
+  auto* inner_button = card->add_children_nodes()->mutable_content_attributes();
+  InitAttributes(inner_button,
+                 optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL,
+                 gfx::Rect(210, 184, 40, 40), /*z_order=*/3);
+  inner_button->set_common_ancestor_dom_node_id(89);
+  inner_button->set_label("Info");
+
+  const gfx::RectF area_dip(55.0f, 52.0f, 120.0f, 100.0f);
+  std::vector<std::optional<PointerSnapshot>> built =
+      BuildPointerSnapshots(context, {{.word = "this",
+                                       .point = gfx::PointF(115.0f, 102.0f),
+                                       .area_bounds = area_dip}});
+  ASSERT_EQ(built.size(), 1u);
+  ASSERT_TRUE(built[0].has_value());
+  ASSERT_TRUE(built[0]->area_bounds.has_value());
+
+  std::vector<PointerSnapshot> snapshots = {*built[0]};
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::DictValue& dict = Dict(result);
+  const base::ListValue* points = dict.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindInt("index"), 1);
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "area");
+  EXPECT_THAT(*point.FindDict("area_bounds"),
+              IsJson(R"({"x": 55, "y": 52, "width": 120, "height": 100})"));
+  const base::DictValue* node = point.FindDict("node");
+  ASSERT_TRUE(node);
+  EXPECT_EQ(node->FindStr("type"), "container");
+  EXPECT_EQ(node->FindStr("label"), "Metrics card");
+  EXPECT_EQ(node->FindInt("dom_node_id"), 88);
+  EXPECT_TRUE(node->contains("document_id"));
+  EXPECT_EQ(ImageData(result), snapshots[0].crop_jpeg);
+}
+
+TEST(GetPointerResultBuilderTest,
+     BuildGetPointerResultFromAreaSnapshotFallsBackToCentroid) {
+  // Circle centered on the 200x200 image at (500, 300), but large enough
+  // (360x300 DIP) that the image covers < 70% and root is skipped as
+  // background. DescribeNodeForArea() returns nullopt and falls back to
+  // DescribeNodeAtPoint() at the centroid.
+  const gfx::RectF area_dip(320.0f, 150.0f, 360.0f, 300.0f);
+  std::vector<std::optional<PointerSnapshot>> built = BuildPointerSnapshots(
+      MakeContext(), {{.word = "this",
+                       .point = gfx::PointF(500.0f, 300.0f),
+                       .area_bounds = area_dip}});
+  ASSERT_EQ(built.size(), 1u);
+  ASSERT_TRUE(built[0].has_value());
+  ASSERT_TRUE(built[0]->area_bounds.has_value());
+
+  std::vector<PointerSnapshot> snapshots = {*built[0]};
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+  const base::DictValue& point =
+      Dict(result).FindList("points")->front().GetDict();
+  EXPECT_EQ(point.FindStr("kind"), "area");
+  const base::DictValue* node = point.FindDict("node");
+  ASSERT_TRUE(node);
+  EXPECT_EQ(node->FindStr("type"), "image");
+  EXPECT_EQ(node->FindStr("label"), "Book cover");
+  EXPECT_EQ(node->FindInt("dom_node_id"), 57);
+  EXPECT_TRUE(node->contains("document_id"));
+}
+
+TEST(GetPointerResultBuilderTest,
+     BuildGetPointerResultFromMixedAreaAndPointSnapshots) {
+  std::vector<std::optional<PointerSnapshot>> built = BuildPointerSnapshots(
+      MakeContext(),
+      {{.word = "this",
+        .point = gfx::PointF(500.0f, 300.0f),
+        .area_bounds = gfx::RectF(420.0f, 220.0f, 160.0f, 160.0f)},
+       {.word = "that", .point = gfx::PointF(500.0f, 300.0f)}});
+  ASSERT_EQ(built.size(), 2u);
+  ASSERT_TRUE(built[0].has_value());
+  ASSERT_TRUE(built[1].has_value());
+
+  std::vector<PointerSnapshot> snapshots = {*built[0], *built[1]};
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::ListValue* points = Dict(result).FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 2u);
+  EXPECT_EQ((*points)[0].GetDict().FindStr("kind"), "area");
+  EXPECT_TRUE((*points)[0].GetDict().FindDict("area_bounds"));
+  EXPECT_EQ((*points)[1].GetDict().FindStr("kind"), "word");
+  EXPECT_FALSE((*points)[1].GetDict().contains("area_bounds"));
+
+  const SkBitmap first = gfx::JPEGCodec::Decode(snapshots[0].crop_jpeg);
+  const SkBitmap second = gfx::JPEGCodec::Decode(snapshots[1].crop_jpeg);
+  const SkBitmap stacked = gfx::JPEGCodec::Decode(ImageData(result));
+  ASSERT_FALSE(stacked.drawsNothing());
+  EXPECT_GT(stacked.height(), first.height() + second.height());
+}
+
+TEST(GetPointerResultBuilderTest,
+     BuildGetPointerResultFromAreaSnapshotHandlesLargeAndPartiallyClippedArea) {
+  // Area partially outside viewport and larger than the 500x300 minimum crop
+  // (clamps to [0, 0, 600, 400] DIP on a 1000x600 viewport).
+  const gfx::RectF area_dip(-40.0f, -20.0f, 640.0f, 420.0f);
+  std::vector<std::optional<PointerSnapshot>> built = BuildPointerSnapshots(
+      MakeContext(), {{.word = "this",
+                       .point = gfx::PointF(280.0f, 190.0f),
+                       .area_bounds = area_dip}});
+  ASSERT_EQ(built.size(), 1u);
+  ASSERT_TRUE(built[0].has_value());
+  ASSERT_TRUE(built[0]->area_bounds.has_value());
+  EXPECT_EQ(*built[0]->area_bounds, gfx::RectF(0.0f, 0.0f, 600.0f, 400.0f));
+
+  std::vector<PointerSnapshot> snapshots = {*built[0]};
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::DictValue& dict = Dict(result);
+  const base::DictValue& point = dict.FindList("points")->front().GetDict();
+  EXPECT_EQ(point.FindStr("kind"), "area");
+  EXPECT_THAT(*point.FindDict("area_bounds"),
+              IsJson(R"({"x": 0, "y": 0, "width": 600, "height": 400})"));
+  EXPECT_THAT(*dict.FindDict("crop_region"),
+              IsJson(R"({"x": 0, "y": 0, "width": 900, "height": 600})"));
+
+  const SkBitmap image = gfx::JPEGCodec::Decode(ImageData(result));
+  EXPECT_EQ(image.width(), 1800);
+  EXPECT_EQ(image.height(), 1200);
+}
+
+TEST(GetPointerResultBuilderTest,
+     BuildGetPointerResultFromSnapshotsDropsOldestWhenStackedTooTall) {
+  SkBitmap tall_bmp;
+  tall_bmp.allocN32Pixels(100, 2200, /*isOpaque=*/true);
+  tall_bmp.eraseColor(SK_ColorWHITE);
+  const std::vector<uint8_t> tall_jpeg = *gfx::JPEGCodec::Encode(tall_bmp, 90);
+
+  auto make_snapshot = [&](std::string word, float x) {
+    PointerSnapshot s;
+    s.word = std::move(word);
+    s.point = gfx::PointF(x, 100.0f);
+    s.viewport = gfx::Size(1000, 2200);
+    s.crop_region = gfx::Rect(0, 0, 100, 2200);
+    s.scale_factor = 1.0f;
+    s.crop_jpeg = tall_jpeg;
+    return s;
+  };
+
+  // 4 x 2200 px > 8192 px, while dropping the oldest leaves 3 x 2200 px + headers
+  // <= 8192 px.
+  const std::vector<PointerSnapshot> snapshots = {
+      make_snapshot("one", 10.0f),
+      make_snapshot("two", 20.0f),
+      make_snapshot("three", 30.0f),
+      make_snapshot("four", 40.0f),
+  };
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::ListValue* points = Dict(result).FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 3u);
+  EXPECT_EQ((*points)[0].GetDict().FindInt("index"), 1);
+  EXPECT_EQ((*points)[0].GetDict().FindStr("word"), "two");
+  EXPECT_EQ((*points)[1].GetDict().FindInt("index"), 2);
+  EXPECT_EQ((*points)[1].GetDict().FindStr("word"), "three");
+  EXPECT_EQ((*points)[2].GetDict().FindInt("index"), 3);
+  EXPECT_EQ((*points)[2].GetDict().FindStr("word"), "four");
+
+  const SkBitmap stacked = gfx::JPEGCodec::Decode(ImageData(result));
+  ASSERT_FALSE(stacked.drawsNothing());
+  EXPECT_LE(stacked.height(), 8192);
 }
 
 }  // namespace

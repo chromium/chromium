@@ -24,6 +24,7 @@
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 namespace actor {
 namespace {
@@ -261,6 +262,78 @@ TEST(PointerImageAnnotatorTest, StackLabeledPointerImagesRejectsInvalidInput) {
       {.label = "4. there", .jpeg = tall_jpeg, .scale_factor = 1.0f},
   };
   EXPECT_FALSE(StackLabeledPointerImages(too_tall));
+}
+
+TEST(PointerImageAnnotatorTest,
+     AnnotatePointerAreaImageDrawsRoundedBoxAndRejectsInvalidArea) {
+  const gfx::Rect crop_dip(50, 40, 200, 100);
+  const gfx::RectF area_dip(100, 60, 100, 60);
+  std::optional<std::vector<uint8_t>> jpeg = AnnotatePointerAreaImage(
+      MakeViewport(), crop_dip, area_dip, kScaleFactor);
+  ASSERT_TRUE(jpeg);
+
+  const SkBitmap image = Decode(*jpeg);
+  EXPECT_EQ(image.width(), 400);
+  EXPECT_EQ(image.height(), 200);
+  // Center stays untouched page color (no crosshair at the centroid).
+  EXPECT_TRUE(IsPageColor(image.getColor(200, 100)));
+  // Box edges at x=[100,300], y=[40,160] px are drawn in red with white halo.
+  EXPECT_GT(CountReddish(image, gfx::Rect(195, 36, 10, 8)), 0);
+  EXPECT_GT(CountReddish(image, gfx::Rect(195, 156, 10, 8)), 0);
+  EXPECT_GT(CountReddish(image, gfx::Rect(96, 95, 8, 10)), 0);
+  EXPECT_GT(CountReddish(image, gfx::Rect(296, 95, 8, 10)), 0);
+  EXPECT_TRUE(IsLightened(image.getColor(200, 43)));
+  EXPECT_TRUE(IsLightened(image.getColor(200, 37)));
+
+  EXPECT_FALSE(AnnotatePointerAreaImage(MakeViewport(), crop_dip, gfx::RectF(),
+                                        kScaleFactor));
+  EXPECT_FALSE(AnnotatePointerAreaImage(MakeViewport(), crop_dip,
+                                        gfx::RectF(100, 60, std::nanf(""), 60),
+                                        kScaleFactor));
+  // Area outside the crop returns nullopt instead of clamping to an edge.
+  EXPECT_FALSE(AnnotatePointerAreaImage(
+      MakeViewport(), crop_dip, gfx::RectF(10, 10, 20, 20), kScaleFactor));
+  // Crop smaller than twice the halo padding returns nullopt.
+  EXPECT_FALSE(AnnotatePointerAreaImage(MakeViewport(), gfx::Rect(0, 0, 3, 3),
+                                        gfx::RectF(0, 0, 3, 3), kScaleFactor));
+}
+
+TEST(PointerImageAnnotatorTest,
+     AnnotatePointerAreaImageRendersEdgeClippedThinScrub) {
+  const gfx::Rect crop_dip(50, 0, 200, 100);
+  // 1-DIP horizontal scrub hugging the top edge inside the 2-DIP halo pad.
+  const gfx::RectF thin_edge_scrub(100, 0.5f, 80, 1.0f);
+  std::optional<std::vector<uint8_t>> jpeg = AnnotatePointerAreaImage(
+      MakeViewport(), crop_dip, thin_edge_scrub, kScaleFactor);
+  ASSERT_TRUE(jpeg);
+
+  const SkBitmap image = Decode(*jpeg);
+  EXPECT_EQ(image.width(), 400);
+  EXPECT_EQ(image.height(), 200);
+  EXPECT_GT(CountReddish(image, gfx::Rect(100, 0, 160, 16)), 0);
+  EXPECT_TRUE(IsPageColor(image.getColor(200, 100)));
+}
+
+TEST(PointerImageAnnotatorTest,
+     AnnotatePointerAreaImageDownscalesTallAreaCropsProportionally) {
+  // 800x800 DIP viewport at 3x scale = 2400x2400 px, exceeding 1440 px height.
+  constexpr float kHiDpiScale = 3.0f;
+  SkBitmap viewport;
+  viewport.allocN32Pixels(2400, 2400, /*isOpaque=*/true);
+  viewport.eraseColor(kPageColor);
+
+  const gfx::Rect crop_dip(0, 0, 400, 800);
+  const gfx::RectF area_dip(100, 100, 200, 600);
+  std::optional<std::vector<uint8_t>> jpeg =
+      AnnotatePointerAreaImage(viewport, crop_dip, area_dip, kHiDpiScale);
+  ASSERT_TRUE(jpeg);
+
+  const SkBitmap image = Decode(*jpeg);
+  EXPECT_EQ(image.height(), 1440);
+  // Aspect ratio 1:2 (1200x2400 -> 720x1440).
+  EXPECT_EQ(image.width(), 720);
+  EXPECT_GT(CountReddish(image, gfx::Rect(150, 150, 420, 40)), 0);
+  EXPECT_TRUE(IsPageColor(image.getColor(360, 720)));
 }
 
 }  // namespace

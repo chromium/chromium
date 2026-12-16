@@ -682,6 +682,8 @@ TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
     ASSERT_TRUE(with_speech_capture.has_value());
     EXPECT_THAT(with_speech_capture->declaration.description,
                 testing::HasSubstr("numbered word headers"));
+    EXPECT_THAT(with_speech_capture->declaration.description,
+                testing::HasSubstr("area_bounds"));
   }
 }
 

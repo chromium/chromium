@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -38,6 +39,7 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_conversions.h"
@@ -352,52 +354,163 @@ std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
   const gfx::RectF viewport_rect{gfx::SizeF(viewport)};
   for (size_t i = 0; i < targets.size(); ++i) {
     PointerSnapshotTarget& target = targets[i];
-    if (!viewport_rect.Contains(target.point)) {
-      continue;
-    }
-    const base::span<const gfx::PointF> single_point =
-        base::span_from_ref(target.point);
-    const gfx::Rect crop = ComputePointerCropRect(single_point, viewport);
-    std::optional<std::vector<uint8_t>> jpeg = AnnotatePointerImage(
-        screenshot, crop, single_point, context.scale_factor);
-    if (!jpeg) {
-      continue;
-    }
     PointerSnapshot snapshot;
     snapshot.word = std::move(target.word);
-    snapshot.point = target.point;
     snapshot.viewport = viewport;
-    snapshot.crop_region = crop;
     snapshot.scale_factor = context.scale_factor;
-    snapshot.crop_jpeg = std::move(*jpeg);
-    snapshot.node = DescribeNodeAtPoint(context.page_content, target.point,
-                                        context.scale_factor);
+
+    if (target.area_bounds) {
+      const gfx::RectF& bounds = *target.area_bounds;
+      if (!std::isfinite(bounds.x()) || !std::isfinite(bounds.y()) ||
+          !std::isfinite(bounds.width()) || !std::isfinite(bounds.height()) ||
+          bounds.IsEmpty() || !bounds.Intersects(viewport_rect)) {
+        continue;
+      }
+      const gfx::RectF clamped_area =
+          gfx::IntersectRects(bounds, viewport_rect);
+      if (clamped_area.IsEmpty()) {
+        continue;
+      }
+      const gfx::PointF resolved_point = viewport_rect.Contains(target.point)
+                                             ? target.point
+                                             : clamped_area.CenterPoint();
+      const gfx::PointF corners[] = {clamped_area.origin(),
+                                     clamped_area.bottom_right()};
+      const gfx::Rect crop = ComputePointerCropRect(corners, viewport);
+      std::optional<std::vector<uint8_t>> jpeg = AnnotatePointerAreaImage(
+          screenshot, crop, clamped_area, context.scale_factor);
+      if (!jpeg) {
+        continue;
+      }
+      std::optional<base::DictValue> node = DescribeNodeForArea(
+          context.page_content, clamped_area, context.scale_factor);
+      if (!node) {
+        node = DescribeNodeAtPoint(context.page_content, resolved_point,
+                                   context.scale_factor);
+      }
+      snapshot.point = resolved_point;
+      snapshot.area_bounds = clamped_area;
+      snapshot.crop_region = crop;
+      snapshot.crop_jpeg = std::move(*jpeg);
+      snapshot.node = std::move(node);
+    } else {
+      if (!viewport_rect.Contains(target.point)) {
+        continue;
+      }
+      const base::span<const gfx::PointF> single_point =
+          base::span_from_ref(target.point);
+      const gfx::Rect crop = ComputePointerCropRect(single_point, viewport);
+      std::optional<std::vector<uint8_t>> jpeg = AnnotatePointerImage(
+          screenshot, crop, single_point, context.scale_factor);
+      if (!jpeg) {
+        continue;
+      }
+      snapshot.point = target.point;
+      snapshot.crop_region = crop;
+      snapshot.crop_jpeg = std::move(*jpeg);
+      snapshot.node = DescribeNodeAtPoint(context.page_content, target.point,
+                                          context.scale_factor);
+    }
     results[i] = std::move(snapshot);
   }
   return results;
 }
 
+namespace {
+
+// Encodes the combined image for `snapshots`, trimming oldest snapshots if
+// stacking exceeds height limits, and updates `active` to match what was kept.
+std::optional<std::vector<uint8_t>> BuildSnapshotImage(
+    base::span<const PointerSnapshot> snapshots,
+    base::span<const PointerSnapshot>* active) {
+  *active = snapshots;
+  if (snapshots.size() == 1u) {
+    if (snapshots[0].crop_jpeg.empty()) {
+      return std::nullopt;
+    }
+    return snapshots[0].crop_jpeg;
+  }
+  auto try_stack = [](base::span<const PointerSnapshot> batch) {
+    std::vector<LabeledPointerImage> labeled;
+    labeled.reserve(batch.size());
+    for (size_t i = 0; i < batch.size(); ++i) {
+      labeled.push_back({.label = base::StrCat({base::NumberToString(i + 1),
+                                                ". ", batch[i].word}),
+                         .jpeg = batch[i].crop_jpeg,
+                         .scale_factor = batch[i].scale_factor});
+    }
+    return StackLabeledPointerImages(labeled);
+  };
+
+  if (std::optional<std::vector<uint8_t>> stacked = try_stack(*active)) {
+    return stacked;
+  }
+  // Only drop oldest snapshots if every snapshot has a valid JPEG/scale (so
+  // corrupt or invalid inputs still fail fast instead of being hidden).
+  for (const PointerSnapshot& snapshot : snapshots) {
+    if (!(snapshot.scale_factor > 0.0f) ||
+        gfx::JPEGCodec::Decode(snapshot.crop_jpeg).drawsNothing()) {
+      return std::nullopt;
+    }
+  }
+  for (size_t start = 1; start < snapshots.size(); ++start) {
+    base::span<const PointerSnapshot> trimmed = snapshots.subspan(start);
+    if (trimmed.size() == 1u) {
+      *active = trimmed;
+      if ((*active)[0].crop_jpeg.empty()) {
+        return std::nullopt;
+      }
+      return (*active)[0].crop_jpeg;
+    }
+    if (std::optional<std::vector<uint8_t>> trimmed_stacked =
+            try_stack(trimmed)) {
+      *active = trimmed;
+      return trimmed_stacked;
+    }
+  }
+  return std::nullopt;
+}
+
+base::DictValue BuildPointDict(const PointerSnapshot& snapshot, size_t index) {
+  const gfx::Point position = gfx::ToRoundedPoint(snapshot.point);
+  base::DictValue point =
+      base::DictValue()
+          .Set("index", base::checked_cast<int>(index))
+          .Set("word", snapshot.word)
+          .Set("x", position.x())
+          .Set("y", position.y())
+          .Set("kind", snapshot.area_bounds ? "area" : "word");
+  if (snapshot.area_bounds) {
+    point.Set("area_bounds",
+              RectToDict(gfx::ToEnclosingRect(*snapshot.area_bounds)));
+  }
+  if (snapshot.node) {
+    point.Set("node", snapshot.node->Clone());
+  }
+  return point;
+}
+
+}  // namespace
+
 ToolResult BuildGetPointerResultFromSnapshots(
     base::span<const PointerSnapshot> snapshots) {
   CHECK(!snapshots.empty());
 
-  base::ListValue point_list;
-  for (size_t i = 0; i < snapshots.size(); ++i) {
-    const PointerSnapshot& snapshot = snapshots[i];
-    const gfx::Point position = gfx::ToRoundedPoint(snapshot.point);
-    base::DictValue point = base::DictValue()
-                                .Set("index", base::checked_cast<int>(i + 1))
-                                .Set("word", snapshot.word)
-                                .Set("x", position.x())
-                                .Set("y", position.y())
-                                .Set("kind", "word");
-    if (snapshot.node) {
-      point.Set("node", snapshot.node->Clone());
-    }
-    point_list.Append(std::move(point));
+  base::span<const PointerSnapshot> active = snapshots;
+  std::optional<std::vector<uint8_t>> image =
+      BuildSnapshotImage(snapshots, &active);
+  if (!image || image->empty()) {
+    return ToolResult(
+        ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
+                  "The image of the pointer could not be made"));
   }
 
-  const gfx::Size& viewport = snapshots.back().viewport;
+  base::ListValue point_list;
+  for (size_t i = 0; i < active.size(); ++i) {
+    point_list.Append(BuildPointDict(active[i], i + 1));
+  }
+
+  const gfx::Size& viewport = active.back().viewport;
   base::DictValue dict =
       base::DictValue()
           .Set("status", "ok")
@@ -405,32 +518,10 @@ ToolResult BuildGetPointerResultFromSnapshots(
           .Set("viewport", base::DictValue()
                                .Set("width", viewport.width())
                                .Set("height", viewport.height()));
-
-  std::vector<uint8_t> image;
-  if (snapshots.size() == 1u) {
-    dict.Set("crop_region", RectToDict(snapshots[0].crop_region));
-    image = snapshots[0].crop_jpeg;
-  } else {
-    std::vector<LabeledPointerImage> labeled;
-    labeled.reserve(snapshots.size());
-    for (size_t i = 0; i < snapshots.size(); ++i) {
-      labeled.push_back({.label = base::StrCat({base::NumberToString(i + 1),
-                                                ". ", snapshots[i].word}),
-                         .jpeg = snapshots[i].crop_jpeg,
-                         .scale_factor = snapshots[i].scale_factor});
-    }
-    std::optional<std::vector<uint8_t>> stacked =
-        StackLabeledPointerImages(labeled);
-    if (stacked) {
-      image = std::move(*stacked);
-    }
+  if (active.size() == 1u) {
+    dict.Set("crop_region", RectToDict(active[0].crop_region));
   }
-  if (image.empty()) {
-    return ToolResult(
-        ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
-                  "The image of the pointer could not be made"));
-  }
-  return ToolResult(GetPointerToolResult(std::move(dict), std::move(image)));
+  return ToolResult(GetPointerToolResult(std::move(dict), std::move(*image)));
 }
 
 }  // namespace actor

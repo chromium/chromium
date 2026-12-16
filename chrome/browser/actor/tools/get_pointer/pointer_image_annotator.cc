@@ -11,6 +11,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -23,13 +24,16 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkFont.h"
 #include "third_party/skia/include/core/SkFontTypes.h"
+#include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkPaint.h"
 #include "third_party/skia/include/core/SkPoint.h"
 #include "third_party/skia/include/core/SkRect.h"
+#include "third_party/skia/include/core/SkSamplingOptions.h"
 #include "third_party/skia/include/core/SkSize.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 namespace actor {
 
@@ -41,6 +45,7 @@ constexpr float kRingRadius = 14;
 constexpr float kArmLength = 24;
 constexpr float kLineWidth = 2;
 constexpr float kHaloWidth = 4;
+constexpr float kAreaCornerRadius = 4;
 constexpr float kBadgeFontSize = 14;
 constexpr float kBadgeHeight = 22;
 constexpr float kBadgePadding = 12;
@@ -61,6 +66,10 @@ constexpr int kJpegQuality = 85;
 constexpr float kMaxScaleFactor = 100;
 
 constexpr int kMaxStackedHeightPx = 8192;
+// Area crops can span a full viewport height; capping each annotated area crop
+// keeps up to `kMaxPointerSnapshotsPerResult` (5) areas at 3x scale within
+// `kMaxStackedHeightPx` when stacked vertically.
+constexpr int kMaxAreaCropHeightPx = 1440;
 
 SkPaint Stroke(SkColor color, float width) {
   SkPaint paint;
@@ -118,6 +127,27 @@ void DrawBadge(SkCanvas& canvas,
                     Fill(kMarkColor));
 }
 
+bool PrepareAnnotatedCrop(const SkBitmap& viewport,
+                          const gfx::Rect& crop_dip,
+                          float scale_factor,
+                          SkBitmap& out_image,
+                          gfx::Rect& out_crop_px) {
+  // Written so that a scale factor that is not a number is rejected too.
+  if (viewport.drawsNothing() ||
+      !(scale_factor > 0 && scale_factor <= kMaxScaleFactor)) {
+    return false;
+  }
+  out_crop_px = gfx::ScaleToEnclosingRect(crop_dip, scale_factor);
+  out_crop_px.Intersect(gfx::Rect(viewport.width(), viewport.height()));
+  if (out_crop_px.IsEmpty()) {
+    return false;
+  }
+  return out_image.tryAllocN32Pixels(out_crop_px.width(), out_crop_px.height(),
+                                     /*isOpaque=*/true) &&
+         viewport.readPixels(out_image.pixmap(), out_crop_px.x(),
+                             out_crop_px.y());
+}
+
 }  // namespace
 
 std::optional<std::vector<uint8_t>> AnnotatePointerImage(
@@ -125,23 +155,9 @@ std::optional<std::vector<uint8_t>> AnnotatePointerImage(
     const gfx::Rect& crop_dip,
     base::span<const gfx::PointF> points,
     float scale_factor) {
-  // Written so that a scale factor that is not a number is rejected too.
-  if (viewport.drawsNothing() ||
-      !(scale_factor > 0 && scale_factor <= kMaxScaleFactor)) {
-    return std::nullopt;
-  }
-  gfx::Rect crop = gfx::ScaleToEnclosingRect(crop_dip, scale_factor);
-  crop.Intersect(gfx::Rect(viewport.width(), viewport.height()));
-  if (crop.IsEmpty()) {
-    return std::nullopt;
-  }
-
-  // Copy the crop out of the viewport, then draw on the copy, in device
-  // pixels throughout.
   SkBitmap image;
-  if (!image.tryAllocN32Pixels(crop.width(), crop.height(),
-                               /*isOpaque=*/true) ||
-      !viewport.readPixels(image.pixmap(), crop.x(), crop.y())) {
+  gfx::Rect crop;
+  if (!PrepareAnnotatedCrop(viewport, crop_dip, scale_factor, image, crop)) {
     return std::nullopt;
   }
   SkCanvas canvas(image);
@@ -168,6 +184,87 @@ std::optional<std::vector<uint8_t>> AnnotatePointerImage(
   }
 
   return gfx::JPEGCodec::Encode(image, kJpegQuality);
+}
+
+// Encodes `image` as JPEG, downscaling proportionally if its height exceeds
+// `kMaxAreaCropHeightPx` so stacked multi-area results remain bounded.
+std::optional<std::vector<uint8_t>> EncodePossiblyDownscaledAreaBitmap(
+    const SkBitmap& image) {
+  if (image.height() <= kMaxAreaCropHeightPx) {
+    return gfx::JPEGCodec::Encode(image, kJpegQuality);
+  }
+  const int scaled_width = std::max(
+      1, static_cast<int>(std::lround(static_cast<double>(image.width()) *
+                                      kMaxAreaCropHeightPx / image.height())));
+  SkBitmap scaled;
+  if (!scaled.tryAllocN32Pixels(scaled_width, kMaxAreaCropHeightPx,
+                                /*isOpaque=*/true)) {
+    return std::nullopt;
+  }
+  SkCanvas scaled_canvas(scaled);
+  scaled_canvas.drawImageRect(
+      image.asImage(), SkRect::MakeIWH(scaled_width, kMaxAreaCropHeightPx),
+      SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear));
+  return gfx::JPEGCodec::Encode(scaled, kJpegQuality);
+}
+
+std::optional<std::vector<uint8_t>> AnnotatePointerAreaImage(
+    const SkBitmap& viewport,
+    const gfx::Rect& crop_dip,
+    const gfx::RectF& area_bounds_dip,
+    float scale_factor) {
+  if (area_bounds_dip.IsEmpty() || !std::isfinite(area_bounds_dip.x()) ||
+      !std::isfinite(area_bounds_dip.y()) ||
+      !std::isfinite(area_bounds_dip.width()) ||
+      !std::isfinite(area_bounds_dip.height())) {
+    return std::nullopt;
+  }
+  SkBitmap image;
+  gfx::Rect crop;
+  if (!PrepareAnnotatedCrop(viewport, crop_dip, scale_factor, image, crop)) {
+    return std::nullopt;
+  }
+  const float raw_left = area_bounds_dip.x() * scale_factor - crop.x();
+  const float raw_top = area_bounds_dip.y() * scale_factor - crop.y();
+  const float raw_right = area_bounds_dip.right() * scale_factor - crop.x();
+  const float raw_bottom = area_bounds_dip.bottom() * scale_factor - crop.y();
+  if (raw_right <= 0.0f || raw_left >= image.width() || raw_bottom <= 0.0f ||
+      raw_top >= image.height()) {
+    return std::nullopt;
+  }
+
+  const float pad = kHaloWidth * scale_factor / 2;
+  if (image.width() <= 2 * pad || image.height() <= 2 * pad) {
+    return std::nullopt;
+  }
+  const float max_x = image.width() - pad;
+  const float max_y = image.height() - pad;
+  const float min_extent = 1.0f * scale_factor;
+  auto clamp_span = [&](float raw_start, float raw_end, float max_coord) {
+    float start = std::clamp(raw_start, pad, max_coord);
+    float end = std::clamp(raw_end, pad, max_coord);
+    if (end <= start) {
+      if (start + min_extent <= max_coord) {
+        end = start + min_extent;
+      } else {
+        start = std::max(pad, end - min_extent);
+      }
+    }
+    return std::pair(start, end);
+  };
+  const auto [left, right] = clamp_span(raw_left, raw_right, max_x);
+  const auto [top, bottom] = clamp_span(raw_top, raw_bottom, max_y);
+  if (right <= left || bottom <= top) {
+    return std::nullopt;
+  }
+  SkCanvas canvas(image);
+  const SkRect area_rect = SkRect::MakeLTRB(left, top, right, bottom);
+  const float corner = kAreaCornerRadius * scale_factor;
+  canvas.drawRoundRect(area_rect, corner, corner,
+                       Stroke(kHaloColor, kHaloWidth * scale_factor));
+  canvas.drawRoundRect(area_rect, corner, corner,
+                       Stroke(kMarkColor, kLineWidth * scale_factor));
+  return EncodePossiblyDownscaledAreaBitmap(image);
 }
 
 std::optional<std::vector<uint8_t>> StackLabeledPointerImages(

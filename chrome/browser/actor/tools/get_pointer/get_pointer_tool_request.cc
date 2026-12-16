@@ -67,10 +67,11 @@ std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition() {
       "image without a crosshair.";
   if (kActorGetPointerToolSpeechCapture.Get()) {
     description +=
-        " Each point may include the spoken word that triggered its capture; "
-        "when multiple spots are captured in one request, the image stacks "
-        "them vertically with numbered word headers matching each point's "
-        "index.";
+        " Each point may include the spoken word that triggered its capture, "
+        "or report \"kind\": \"area\" with \"area_bounds\" highlighted by a "
+        "box when the user circled or scrubbed over a region; when multiple "
+        "spots are captured in one request, the image stacks them vertically "
+        "with numbered word headers matching each point's index.";
   }
   // The tool takes no arguments: where the user pointed comes from the caller.
   return ToolDefinitionBuilder(ToolId::kGetPointer, kModelFacingName,

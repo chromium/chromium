@@ -84,11 +84,12 @@ std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
 
 // Builds a `GetPointerToolResult` from pre-captured word `snapshots`, in spoken
 // order. There must be at least one. Each point has "index", "word", "x", "y",
-// "kind": "word", and optional "node", as in BuildGetPointerResult(). With a
-// single snapshot, its crop JPEG and "crop_region" are returned directly. With
+// "kind" ("word", or "area" with "area_bounds" when an area gesture was
+// detected), and optional "node", as in BuildGetPointerResult(). With a single
+// snapshot, its crop JPEG and "crop_region" are returned directly. With
 // multiple snapshots, they are stacked vertically into one JPEG with numbered
-// word headers ("1. this", "2. that") and "crop_region" is omitted. Safe to
-// run on a worker thread.
+// word headers ("1. this", "2. that") and "crop_region" is omitted. Safe to run
+// on a worker thread.
 ToolResult BuildGetPointerResultFromSnapshots(
     base::span<const PointerSnapshot> snapshots);
 

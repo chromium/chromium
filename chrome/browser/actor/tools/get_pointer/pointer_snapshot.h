@@ -26,6 +26,7 @@
 #include "base/values.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -49,6 +50,9 @@ struct PointerSnapshotTarget {
   std::string word;
   // Where the user pointed, in the viewport's DIP space.
   gfx::PointF point;
+  // When set, captures an area gesture highlight (`area_bounds`) instead of a
+  // single crosshair at `point`.
+  std::optional<gfx::RectF> area_bounds;
 };
 
 // A snapshot of one spot the user pointed at when they spoke a deictic word.
@@ -67,15 +71,19 @@ struct PointerSnapshot {
   std::string word;
   // Where the user pointed, in the viewport's DIP space.
   gfx::PointF point;
+  // Non-empty in the viewport's DIP space when the gesture covered an area
+  // (e.g. circling or scrubbing) rather than a single point.
+  std::optional<gfx::RectF> area_bounds;
   // Viewport size in DIPs when captured.
   gfx::Size viewport;
   // Cropped region of the viewport in DIPs.
   gfx::Rect crop_region;
   // Device pixels per DIP of `crop_jpeg`.
   float scale_factor = 1.0f;
-  // Cropped, redacted, crosshair-annotated JPEG in device pixels.
+  // Cropped, redacted, crosshair- or area-annotated JPEG in device pixels.
   std::vector<uint8_t> crop_jpeg;
-  // Element at `point` as described by `DescribeNodeAtPoint()`, if any.
+  // Element covering `area_bounds` (via `DescribeNodeForArea()`) or at `point`
+  // (via `DescribeNodeAtPoint()`), if any.
   std::optional<base::DictValue> node;
   // The primary page this snapshot was captured on, stamped on the UI thread
   // by `PointerSnapshotCapturer`.
