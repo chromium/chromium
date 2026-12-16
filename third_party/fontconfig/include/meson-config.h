@@ -28,9 +28,9 @@
 
 #define FC_VERSION_MAJOR 2
 
-#define FC_VERSION_MICRO 3
+#define FC_VERSION_MICRO 0
 
-#define FC_VERSION_MINOR 18
+#define FC_VERSION_MINOR 19
 
 #define FLEXIBLE_ARRAY_MEMBER /**/
 
@@ -91,8 +91,6 @@
 #define HAVE_MKSTEMP 1
 
 #define HAVE_MMAP 1
-
-#define HAVE_POSIX_MEMALIGN 1
 
 #define HAVE_PTHREAD 1
 
@@ -162,13 +160,13 @@
 
 #define PACKAGE_NAME "fontconfig"
 
-#define PACKAGE_STRING "fontconfig 2.18.3"
+#define PACKAGE_STRING "fontconfig 2.19.0"
 
 #define PACKAGE_TARNAME "fontconfig"
 
 #define PACKAGE_URL ""
 
-#define PACKAGE_VERSION "2.18.3"
+#define PACKAGE_VERSION "2.19.0"
 
 #define SIZEOF_VOID_P 8
 
