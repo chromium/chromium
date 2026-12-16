@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "mojo/public/cpp/bindings/clone_traits.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/script_tools/tool_source.h"
@@ -74,12 +75,14 @@ void ToolSourceManager::OnObservedFrameToolsChanged(
   if (!observed_frame_tokens_.Contains(frame_token)) {
     return;
   }
-  // `last_received_tools_` only changes here and in the posted
-  // `UpdateObservedFrameTokens()`, so `frame_tools` stays valid while the
-  // `change` event handlers run below.
-  const Vector<mojom::blink::ExposedScriptToolPtr>& frame_tools =
-      last_received_tools_.Set(frame_token, std::move(tools))
-          .stored_value->value;
+  // Keep a copy in `last_received_tools_` and pass the local `tools` to the
+  // `ToolSource`s: their `change` handlers run script below, which could
+  // reenter this method (e.g. from a nested run loop) and rehash the map,
+  // invalidating a reference into it.
+  // TODO(crbug.com/581478899): The browser sends all the tools of the frame
+  // on each change, and each `ToolSource` creates `Tool`s for all of them, so
+  // N registrations cost O(N^2). Consider sending only the changes.
+  last_received_tools_.Set(frame_token, mojo::Clone(tools));
   LocalDOMWindow* window = GetSupplementable();
   if (!window || window->IsContextDestroyed()) {
     return;
@@ -94,13 +97,13 @@ void ToolSourceManager::OnObservedFrameToolsChanged(
   }
   std::ranges::sort(current_tool_sources, {}, &ToolSource::CreationIndex);
   for (ToolSource* tool_source : current_tool_sources) {
-    // Script callbacks could remove tracking for a `tool_source`.
+    // Script callbacks could stop the tracking of a `tool_source`, or swap its
+    // frame.
     auto it = tool_source_to_frame_token_.find(tool_source);
-    if (it == tool_source_to_frame_token_.end()) {
+    if (it == tool_source_to_frame_token_.end() || it->value != frame_token) {
       continue;
     }
-    CHECK(it->value == frame_token);
-    tool_source->MaybeUpdateTools(frame_tools);
+    tool_source->MaybeUpdateTools(tools);
   }
 }
 

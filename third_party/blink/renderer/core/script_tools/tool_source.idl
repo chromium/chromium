@@ -18,7 +18,7 @@ dictionary GetToolsOptions {
   [CallWith=ScriptState, RaisesException, MeasureAs=ToolSourceCreated]
   constructor(Window source, optional GetToolsOptions options = {});
 
-  readonly attribute Window? source;
+  readonly attribute Window source;
   readonly attribute FrozenArray<Tool> tools;
   attribute EventHandler onchange;
 };

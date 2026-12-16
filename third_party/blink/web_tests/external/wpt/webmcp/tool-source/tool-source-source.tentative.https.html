@@ -110,5 +110,29 @@ promise_test(async t => {
   assert_equals(toolSource.source, source,
                 'source after abort and the removal of the iframe');
 }, 'source keeps returning the WindowProxy after signal is aborted');
+
+promise_test(async t => {
+  // A ToolSource created by another document, which is then destroyed.
+  const creator = await addFrame(t, toolsFrameUrl());
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const source = iframe.contentWindow;
+  const toolSource = new creator.contentWindow.ToolSource(source);
+  creator.remove();
+  assert_equals(toolSource.source, source,
+                'source after the creating document is destroyed');
+
+  await navigateFrame(iframe, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  assert_equals(toolSource.source, source,
+                'source after a cross-site navigation');
+  await navigateFrame(iframe, toolsFrameUrl());
+  assert_equals(toolSource.source, source,
+                'source after a navigation back to this site');
+
+  iframe.remove();
+  assert_equals(toolSource.source, source,
+                'source after the removal of the iframe');
+  assert_array_equals(toolSource.tools, [], 'tools');
+}, 'source keeps returning the WindowProxy after the document that created ' +
+   'the ToolSource is destroyed');
 </script>
 </body>

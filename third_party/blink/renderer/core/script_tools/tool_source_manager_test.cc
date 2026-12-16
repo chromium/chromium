@@ -248,6 +248,178 @@ TEST_F(ToolSourceManagerTest, GetCurrentTools) {
   EXPECT_TRUE(GetManager().GetCurrentTools(MainToken()).empty());
 }
 
+// Creates a ToolSource of the main window at window.a, with the given options,
+// that records the names of its tools in `window.updates` on each `change`.
+std::string CreateObserverA(const char* options = "{}") {
+  return std::string(R"(
+    window.updates = [];
+    window.a = new ToolSource(window, )") +
+         options + R"();
+    a.onchange = () => updates.push(a.tools.map(tool => tool.name).join());
+  )";
+}
+
+// Test that `tools` always starts empty, also when the manager already has the
+// tools of the frame, in which case they're set from a task, with `change`.
+TEST_F(ToolSourceManagerTest, StartsEmptyThenGetsKnownTools) {
+  // `a` makes the manager track the main frame, and the manager receives the
+  // frame's tools, which `a` gets synchronously.
+  Run(CreateObserverA().c_str());
+  ASSERT_EQ(1, SentCount());
+  SendTools(MainToken(), {"https://example.com"});
+  ASSERT_EQ("example.com", EvalString("updates.join(';')"));
+
+  // `b` tracks the same frame, which the manager already has the tools of.
+  // Its `tools` start empty regardless, and are set from a task.
+  MainFrame().ExecuteScript(WebScriptSource(R"(
+    window.b_updates = [];
+    window.b = new ToolSource(window);
+    b.onchange = () => b_updates.push(b.tools.map(tool => tool.name).join());
+  )"));
+  EXPECT_EQ(0, EvalInt("b.tools.length"));
+  EXPECT_EQ(0, EvalInt("b_updates.length"));
+
+  test::RunPendingTasks();
+  EXPECT_EQ("example.com", EvalString("b_updates.join(';')"));
+  // The frame was already tracked, so nothing more was sent to the browser.
+  EXPECT_EQ(1, SentCount());
+}
+
+// Test that `change` doesn't fire when the tools of the frame are received but
+// none is visible, since `tools` doesn't change.
+TEST_F(ToolSourceManagerTest, NoChangeForNoTools) {
+  Run(CreateObserverA().c_str());
+  SendTools(MainToken(), {});
+  EXPECT_EQ(0, EvalInt("updates.length"));
+
+  // Also from the manager's known tools, for a new ToolSource.
+  Run(R"(
+    window.b_updates = 0;
+    window.b = new ToolSource(window);
+    b.onchange = () => ++b_updates;
+  )");
+  EXPECT_EQ(0, EvalInt("b_updates"));
+  EXPECT_EQ(0, EvalInt("b.tools.length"));
+}
+
+// Test that only the tools of the document's origin and of `fromOrigins` are
+// visible, and that `change` only fires when the visible tools change.
+TEST_F(ToolSourceManagerTest, FromOriginsFilter) {
+  Run(CreateObserverA("{fromOrigins: ['https://b.test']}").c_str());
+  Run(R"(
+    window.c_updates = [];
+    window.c = new ToolSource(window);
+    c.onchange = () => c_updates.push(c.tools.map(tool => tool.name).join());
+  )");
+  SendTools(MainToken(),
+            {"https://example.com", "https://b.test", "https://c.test"});
+  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("example.com", EvalString("c_updates.join(';')"));
+
+  // A new tool that neither can see doesn't fire `change`.
+  SendTools(MainToken(), {"https://example.com", "https://b.test",
+                          "https://c.test", "https://d.test"});
+  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("example.com", EvalString("c_updates.join(';')"));
+
+  // The same tools again don't fire `change`.
+  SendTools(MainToken(), {"https://example.com", "https://b.test",
+                          "https://c.test", "https://d.test"});
+  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+
+  SendTools(MainToken(), {"https://b.test"});
+  EXPECT_EQ("example.com,b.test;b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("example.com;", EvalString("c_updates.join(';')"));
+}
+
+// Test that a tool that can't be created doesn't make every update of the
+// frame's tools fire `change`.
+TEST_F(ToolSourceManagerTest, UncreatableToolDoesNotCauseRepeatedChange) {
+  Run(CreateObserverA().c_str());
+  SendTools(MainToken(), {"https://example.com", "bad:https://example.com/b"});
+  EXPECT_EQ("example.com", EvalString("updates.join(';')"));
+
+  SendTools(MainToken(), {"https://example.com", "bad:https://example.com/b"});
+  EXPECT_EQ("example.com", EvalString("updates.join(';')"));
+
+  // A tool that can't be created only matters for the visible tools: `tools`
+  // doesn't change when it goes away.
+  SendTools(MainToken(), {"https://example.com"});
+  EXPECT_EQ("example.com", EvalString("updates.join(';')"));
+
+  SendTools(MainToken(), {"bad:https://example.com/b"});
+  EXPECT_EQ("example.com;", EvalString("updates.join(';')"));
+}
+
+// Test that aborting `signal` empties `tools` synchronously and fires `change`
+// from a task, after the signal's `abort` event, and only if `tools` wasn't
+// empty.
+TEST_F(ToolSourceManagerTest, AbortEmptiesToolsAndQueuesChange) {
+  Run(R"(
+    window.events = [];
+    window.ca = new AbortController();
+    window.a = new ToolSource(window, {signal: ca.signal});
+    a.onchange = () => events.push(`change:${a.tools.length}`);
+    ca.signal.onabort = () => events.push(`abort:${a.tools.length}`);
+  )");
+  SendTools(MainToken(), {"https://example.com"});
+  ASSERT_EQ("change:1", EvalString("events.join()"));
+
+  MainFrame().ExecuteScript(WebScriptSource("ca.abort();"));
+  EXPECT_EQ(0, EvalInt("a.tools.length"));
+  EXPECT_EQ("change:1,abort:0", EvalString("events.join()"));
+  test::RunPendingTasks();
+  EXPECT_EQ("change:1,abort:0,change:0", EvalString("events.join()"));
+
+  // No `change` when aborted with no tools.
+  Run(R"(
+    window.b_updates = 0;
+    window.cb = new AbortController();
+    window.b = new ToolSource(window, {signal: cb.signal});
+    b.onchange = () => ++b_updates;
+    cb.abort();
+  )");
+  EXPECT_EQ(0, EvalInt("b_updates"));
+}
+
+// Test that the discard of the source browsing context empties `tools`
+// synchronously and fires `change` from a task.
+TEST_F(ToolSourceManagerTest, DiscardEmptiesToolsAndQueuesChange) {
+  AddChild();
+  Run(R"(
+    window.updates = [];
+    window.a = new ToolSource(child.contentWindow);
+    a.onchange = () => updates.push(a.tools.length);
+  )");
+  SendTools(ChildToken(), {"https://example.com"});
+  ASSERT_EQ("1", EvalString("updates.join()"));
+
+  MainFrame().ExecuteScript(WebScriptSource("child.remove();"));
+  EXPECT_EQ(0, EvalInt("a.tools.length"));
+  EXPECT_EQ("1", EvalString("updates.join()"));
+  test::RunPendingTasks();
+  EXPECT_EQ("1,0", EvalString("updates.join()"));
+}
+
+// Test that a ToolSource that stopped tracking its source more than once (here
+// aborted, then its source browsing context is discarded) only fires `change`
+// once.
+TEST_F(ToolSourceManagerTest, StopsOnce) {
+  AddChild();
+  Run(R"(
+    window.updates = 0;
+    window.ca = new AbortController();
+    window.a = new ToolSource(child.contentWindow, {signal: ca.signal});
+    a.onchange = () => ++updates;
+  )");
+  SendTools(ChildToken(), {"https://example.com"});
+  ASSERT_EQ(1, EvalInt("updates"));
+
+  MainFrame().ExecuteScript(WebScriptSource("ca.abort(); child.remove();"));
+  test::RunPendingTasks();
+  EXPECT_EQ(2, EvalInt("updates"));
+}
+
 // Test that ToolSources in different worlds share the observed frame, and that
 // each gets `Tool`s created in its own world and the window of its own world as
 // `source`, including in the final empty update once the frame is removed.

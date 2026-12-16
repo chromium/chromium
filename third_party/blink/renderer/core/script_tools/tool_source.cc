@@ -33,7 +33,7 @@ namespace {
 // Whether a `ToolSource` in a document with `document_origin` that wants the
 // tools of `from_origins` sees the tools of a document with
 // `tool_owner_origin`. Matches the browser's filtering for
-// `ModelContextHost.GetScriptTools()`.
+// `ModelContextHost::GetScriptTools()`.
 bool IsToolOwnerRequested(const SecurityOrigin& tool_owner_origin,
                           const SecurityOrigin& document_origin,
                           const OriginList& from_origins) {
@@ -62,22 +62,14 @@ Vector<const mojom::blink::ExposedScriptTool*> GetVisibleTools(
   return visible_tools;
 }
 
-// Whether `visible_tools` and `tools` have the same tools, compared by tool ID.
-bool HaveSameTools(
-    const Vector<const mojom::blink::ExposedScriptTool*>& visible_tools,
-    const FrozenArray<Tool>& tools) {
-  if (visible_tools.size() != tools.size()) {
-    return false;
-  }
+// Returns the IDs of the tools in `tools`.
+HashSet<ScriptToolToken> GetToolIds(const FrozenArray<Tool>& tools) {
   HashSet<ScriptToolToken> tool_ids;
   tool_ids.ReserveCapacityForSize(tools.size());
   for (const Tool* tool : tools) {
     tool_ids.insert(tool->ToolId());
   }
-  return std::ranges::all_of(
-      visible_tools, [&](const mojom::blink::ExposedScriptTool* exposed_tool) {
-        return tool_ids.Contains(exposed_tool->tool->tool_id.value());
-      });
+  return tool_ids;
 }
 
 // Creates the `Tool`s for `visible_tools` in the realm of `script_state`.
@@ -103,16 +95,22 @@ ToolSource* ToolSource::Create(ScriptState* script_state,
                                DOMWindow* source,
                                const GetToolsOptions* options,
                                ExceptionState& exception_state) {
+  // The two checks below are about two different documents: the document of
+  // the realm that constructs the `ToolSource` must be active, and `source`,
+  // which can be any window, must still have a browsing context.
   LocalDOMWindow& window = *LocalDOMWindow::From(script_state);
   Document* document = window.document();
-  if (!document || !document->IsActive() || !document->GetFrame()) {
+  if (!document || !document->IsActive()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The document is not active.");
     return nullptr;
   }
+  CHECK(document->GetFrame());
 
+  // A `DOMWindow` loses its frame as soon as the frame starts detaching, so
+  // this also rejects a frame in the middle of being detached.
   Frame* frame = source->GetFrame();
-  if (!frame || !frame->GetPage()) {
+  if (!frame) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The source has no browsing context.");
     return nullptr;
@@ -146,10 +144,12 @@ ToolSource::ToolSource(PassKey,
       script_state_(script_state),
       from_origins_(std::move(from_origins)),
       manager_(manager),
+      tools_(MakeGarbageCollected<FrozenArray<Tool>>()),
       frame_token_(frame.GetFrameToken()) {
+  // Follow the source browsing context across frame swaps, so that `source`
+  // keeps returning its WindowProxy, whether or not tools are tracked.
   frame.AddLifecycleObserver(this);
   if (!manager_) {
-    tools_ = MakeGarbageCollected<FrozenArray<Tool>>();
     return;
   }
   if (signal) {
@@ -157,43 +157,63 @@ ToolSource::ToolSource(PassKey,
         BindOnce(&ToolSource::StopObserving, WrapWeakPersistent(this)));
   }
   manager_->Observe(*this, *frame_token_);
-  // The tools of the frame may already be known, e.g. if another `ToolSource`
-  // tracks it.
-  // TODO(crbug.com/581478899): Check if GC timing exposure can be avoided
-  // here. Whether a `ToolSource` finds cached tools depends on when a
-  // previous `ToolSource` is garbage-collected.
-  Vector<const mojom::blink::ExposedScriptTool*> visible_tools =
-      GetVisibleTools(manager_->GetCurrentTools(*frame_token_),
-                      *GetExecutionContext()->GetSecurityOrigin(),
-                      from_origins_);
-  tools_ = CreateTools(*script_state_, visible_tools);
+  // The manager may already have the tools of the frame, e.g. if another
+  // `ToolSource` tracks it. `tools` always starts empty; they're applied from
+  // a task, with `change`.
+  // TODO(crbug.com/581478899): Pick the task source once the spec defines one.
+  GetExecutionContext()
+      ->GetTaskRunner(TaskType::kMiscPlatformAPI)
+      ->PostTask(FROM_HERE, BindOnce(&ToolSource::UpdateToolsFromManager,
+                                     WrapWeakPersistent(this)));
 }
 
 ToolSource::~ToolSource() = default;
 
 DOMWindow* ToolSource::source() const {
+  // Like `MessageEvent::source()`, this keeps returning the WindowProxy of the
+  // source browsing context, including once it's discarded. (`Tool::source()`
+  // deliberately differs: it's null once the registering document is no
+  // longer active.)
   if (!frame_token_) {
     return discarded_source_.Get();
   }
+  // The token is updated synchronously on swaps and reset synchronously on
+  // detach, so it always resolves in between.
   Frame* frame = Frame::ResolveFrame(*frame_token_);
-  return frame ? frame->DomWindow() : nullptr;
+  CHECK(frame);
+  return frame->DomWindow();
 }
 
 void ToolSource::MaybeUpdateTools(
     base::span<const mojom::blink::ExposedScriptToolPtr> exposed_tools) {
   CHECK(IsObserving());
-  if (!frame_token_ || !script_state_->ContextIsValid()) {
+  // Stopping is synchronous, so a tracking `ToolSource` has a frame.
+  CHECK(frame_token_);
+  if (!script_state_->ContextIsValid()) {
     return;
   }
   Vector<const mojom::blink::ExposedScriptTool*> visible_tools =
       GetVisibleTools(exposed_tools,
                       *GetExecutionContext()->GetSecurityOrigin(),
                       from_origins_);
-  if (HaveSameTools(visible_tools, *tools_)) {
+  FrozenArray<Tool>* tools = CreateTools(*script_state_, visible_tools);
+  // Compare the created tools, not `visible_tools`: a tool that can't be
+  // created (e.g. whose schema doesn't parse) isn't in `tools_`, and must not
+  // make every update look like a change.
+  if (GetToolIds(*tools) == GetToolIds(*tools_)) {
     return;
   }
-  tools_ = CreateTools(*script_state_, visible_tools);
+  tools_ = tools;
   DispatchEvent(*Event::Create(event_type_names::kChange));
+}
+
+void ToolSource::UpdateToolsFromManager() {
+  if (!IsObserving()) {
+    return;
+  }
+  // Nothing to do if the manager doesn't have the frame's tools yet: the
+  // browser sends them once it tracks the frame, which updates `tools`.
+  MaybeUpdateTools(manager_->GetCurrentTools(*frame_token_));
 }
 
 const AtomicString& ToolSource::InterfaceName() const {
@@ -205,7 +225,11 @@ ExecutionContext* ToolSource::GetExecutionContext() const {
 }
 
 bool ToolSource::HasPendingActivity() const {
-  return IsObserving() && HasEventListeners(event_type_names::kChange);
+  // A `ToolSource` with a `change` listener must stay alive as long as the
+  // event can still fire: while it tracks its source, and once it stopped,
+  // until the `change` queued by `StopObserving()` is dispatched.
+  return (IsObserving() || change_dispatch_scheduled_) &&
+         HasEventListeners(event_type_names::kChange);
 }
 
 void ToolSource::ContextDestroyed() {
@@ -213,6 +237,9 @@ void ToolSource::ContextDestroyed() {
 }
 
 void ToolSource::DidSwapFrame(Frame& old_frame, Frame& new_frame) {
+  // This object follows exactly one browsing context, so `old_frame` can only
+  // be the frame whose token it holds.
+  CHECK_EQ(old_frame.GetFrameToken(), *frame_token_);
   frame_token_ = new_frame.GetFrameToken();
   if (IsObserving()) {
     manager_->Observe(*this, *frame_token_);
@@ -220,22 +247,18 @@ void ToolSource::DidSwapFrame(Frame& old_frame, Frame& new_frame) {
 }
 
 void ToolSource::FrameDetached(Frame& frame) {
+  CHECK_EQ(frame.GetFrameToken(), *frame_token_);
   frame_token_.reset();
+  // Keep the last window of the discarded browsing context, so that `source`
+  // can still return its WindowProxy. `Tool::source()` deliberately behaves
+  // differently; see the comment there.
   discarded_source_ = frame.DomWindow();
-  // Already stopped observing, so there's nothing to clean up.
-  if (!IsObserving()) {
-    return;
-  }
-  // `Frame::LifecycleObserver` callbacks run under a `ScriptForbiddenScope`,
-  // and firing `change` can run script, so `StopObserving()` runs in a task.
-  ExecutionContext* execution_context = GetExecutionContext();
-  if (!execution_context) {
-    return;
-  }
-  // TODO(crbug.com/581478899): Pick the task source once the spec defines one.
-  execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)
-      ->PostTask(FROM_HERE, BindOnce(&ToolSource::StopObserving,
-                                     WrapWeakPersistent(this)));
+  // `frame` is normally the source, in another browsing context. If it's this
+  // document's own frame, `ContextDestroyed()` already ran earlier in this
+  // same `Frame::Detach()` and stopped observing, so this does nothing.
+  // Either way, `Frame::LifecycleObserver` callbacks can't run script;
+  // `StopObserving()` queues the `change` event.
+  StopObserving();
 }
 
 // static
@@ -246,20 +269,41 @@ uint64_t ToolSource::NextCreationIndex() {
 }
 
 void ToolSource::StopObserving() {
+  // Stopping can be triggered more than once: by `signal`, by the discard of
+  // the source browsing context, and by the destruction of this document's
+  // context, in any order. Only the first one does anything.
   if (!IsObserving()) {
     return;
   }
   abort_handle_.Clear();
   // This object stays a `Frame::LifecycleObserver`, so that `source` keeps
-  // following the source reference.
+  // following the source browsing context. So `DidSwapFrame()` and
+  // `FrameDetached()` keep running, even once this document's context is
+  // gone (for a `ToolSource` that another realm still references); all they
+  // do then is keep `frame_token_` and `discarded_source_` current.
   manager_->Unobserve(*this);
   manager_ = nullptr;
   if (tools_->empty()) {
     return;
   }
   tools_ = MakeGarbageCollected<FrozenArray<Tool>>();
-  // Do not dispatch events while the ExecutionContext is destroyed (which runs
-  // under `ScriptForbiddenScope` and possibly `EventDispatchForbiddenScope`).
+  // `tools` changes synchronously, but `change` is dispatched from a task:
+  // this can run where script can't (`Frame::LifecycleObserver` callbacks,
+  // `ContextDestroyed()`), and inside `signal`'s abort algorithms, which
+  // shouldn't run script either.
+  ExecutionContext* execution_context = GetExecutionContext();
+  if (!execution_context || execution_context->IsContextDestroyed()) {
+    return;
+  }
+  change_dispatch_scheduled_ = true;
+  // TODO(crbug.com/581478899): Pick the task source once the spec defines one.
+  execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)
+      ->PostTask(FROM_HERE, BindOnce(&ToolSource::DispatchChangeEvent,
+                                     WrapPersistent(this)));
+}
+
+void ToolSource::DispatchChangeEvent() {
+  change_dispatch_scheduled_ = false;
   ExecutionContext* execution_context = GetExecutionContext();
   if (!execution_context || execution_context->IsContextDestroyed()) {
     return;

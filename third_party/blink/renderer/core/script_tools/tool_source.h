@@ -44,12 +44,17 @@ class ToolSourceManager;
 // The object stops tracking the source browsing context in the following
 // cases: the options `signal` is aborted, the source browsing context is
 // discarded, or the execution context the `ToolSource` object is associated
-// with is destroyed. In each case `tools_` becomes empty and a `change` event
-// is dispatched if `tools_` wasn't empty (unless the execution context is
-// destroyed, or `signal` was already aborted when constructed). Each
-// `ToolSource` has a `ToolSourceManager` associated with the `LocalDOMWindow`
-// of its relevant realm. The `ToolSourceManager` observes the tools of the
-// source frame's token to update `tools_`.
+// with is destroyed. In each case `tools_` becomes empty synchronously, and a
+// `change` event is queued if `tools_` wasn't empty, unless the execution
+// context is destroyed. (A `ToolSource` constructed with an already aborted
+// `signal` never tracks its source, so its `tools_` stays empty.) Each
+// `ToolSource` has a `ToolSourceManager` associated with the
+// `LocalDOMWindow` of its relevant realm. The manager keeps the browser
+// tracking the source frame and passes its tools to this object, which filters
+// them and updates `tools_`.
+//
+// `tools_` always starts empty, and `change` only fires when `tools_` changes:
+// a `ToolSource` whose source has no tools never fires `change`.
 class CORE_EXPORT ToolSource final : public EventTarget,
                                      public ActiveScriptWrappable<ToolSource>,
                                      public ExecutionContextLifecycleObserver,
@@ -109,7 +114,13 @@ class CORE_EXPORT ToolSource final : public EventTarget,
   void FrameDetached(Frame& frame) override;
 
   bool IsObserving() const { return manager_ != nullptr; }
+  // Updates `tools_` from the tools the manager already has for the source
+  // frame, if any. Runs from a task posted by the constructor.
+  void UpdateToolsFromManager();
+  // Stops tracking the source browsing context, empties `tools_` and queues
+  // `change` if they weren't empty. Idempotent.
   void StopObserving();
+  void DispatchChangeEvent();
 
   const uint64_t creation_index_;
   // The realm this object was created in, in which its `Tool`s are created.
@@ -120,11 +131,14 @@ class CORE_EXPORT ToolSource final : public EventTarget,
   Member<ToolSourceManager> manager_;
   Member<AbortSignal::AlgorithmHandle> abort_handle_;
   Member<FrozenArray<Tool>> tools_;
+  // Whether a task to dispatch `change` is pending.
+  bool change_dispatch_scheduled_ = false;
   // The token of the source browsing context's current Frame, or nullopt once
   // the browsing context is discarded.
   std::optional<FrameToken> frame_token_;
-  // The window of the source browsing context once it was discarded, when it
-  // can no longer be resolved from a token.
+  // The last window of the source browsing context, set when it's discarded,
+  // so that `source` can still return its WindowProxy. Strong, like
+  // `MessageEvent::source_`.
   Member<DOMWindow> discarded_source_;
 };
 
