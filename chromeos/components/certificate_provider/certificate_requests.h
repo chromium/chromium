@@ -7,11 +7,13 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/component_export.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
+#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "net/ssl/client_cert_identity.h"
 
 namespace chromeos {
@@ -19,6 +21,21 @@ namespace certificate_provider {
 
 class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) CertificateRequests {
  public:
+  // Metadata and completion callback extracted when removing a pending request.
+  struct COMPONENT_EXPORT(CERTIFICATE_PROVIDER) RemovedRequest {
+    RemovedRequest(
+        CertificateRequestType request_type,
+        base::OnceCallback<void(net::ClientCertIdentityList)> callback);
+    RemovedRequest(const RemovedRequest&) = delete;
+    RemovedRequest& operator=(const RemovedRequest&) = delete;
+    RemovedRequest(RemovedRequest&&) noexcept;
+    RemovedRequest& operator=(RemovedRequest&&);
+    ~RemovedRequest();
+
+    CertificateRequestType request_type = CertificateRequestType::kNonTls;
+    base::OnceCallback<void(net::ClientCertIdentityList)> callback;
+  };
+
   CertificateRequests();
   CertificateRequests(const CertificateRequests&) = delete;
   CertificateRequests& operator=(const CertificateRequests&) = delete;
@@ -30,6 +47,7 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) CertificateRequests {
   // SetExtensionReplyReceived() was called for all extensions in
   // |extension_ids|.
   int AddRequest(const std::vector<std::string>& extension_ids,
+                 CertificateRequestType request_type,
                  base::OnceCallback<void(net::ClientCertIdentityList)> callback,
                  base::OnceCallback<void(int)> timeout_callback);
 
@@ -41,11 +59,9 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) CertificateRequests {
                                  int request_id,
                                  bool* completed);
 
-  // If this request is pending, sets |callback|, drops the request, and returns
-  // true. Otherwise returns false.
-  bool RemoveRequest(
-      int request_id,
-      base::OnceCallback<void(net::ClientCertIdentityList)>* callback);
+  // If this request is pending, removes it and returns its metadata and
+  // callback. Otherwise returns `std::nullopt`.
+  std::optional<RemovedRequest> RemoveRequest(int request_id);
 
   // Removes this extension from all pending requests and returns the ids of
   // all completed requests.

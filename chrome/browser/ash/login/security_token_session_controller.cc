@@ -384,7 +384,9 @@ void SecurityTokenSessionController::UpdateBehavior() {
   } else if (previous_behavior == Behavior::kIgnore) {
     // Request all available certificates to ensure that all required
     // certificates are still present.
-    certificate_provider_->GetCertificates(base::DoNothing());
+    certificate_provider_->GetCertificates(
+        chromeos::certificate_provider::CertificateRequestType::kNonTls,
+        base::DoNothing());
   }
 }
 

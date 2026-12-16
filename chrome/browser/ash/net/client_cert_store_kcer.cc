@@ -88,12 +88,16 @@ ClientCertStoreKcer::~ClientCertStoreKcer() = default;
 void ClientCertStoreKcer::GetClientCerts(
     scoped_refptr<const net::SSLCertRequestInfo> cert_request_info,
     ClientCertListCallback callback) {
+  const auto request_type =
+      cert_request_info->is_proxy
+          ? chromeos::certificate_provider::CertificateRequestType::kTlsProxy
+          : chromeos::certificate_provider::CertificateRequestType::kTlsServer;
   auto get_kcer_certs = base::BindOnce(
       &ClientCertStoreKcer::GetKcerCerts, weak_factory_.GetWeakPtr(),
       std::move(cert_request_info), std::move(callback));
 
   if (cert_provider_) {
-    cert_provider_->GetCertificates(std::move(get_kcer_certs));
+    cert_provider_->GetCertificates(request_type, std::move(get_kcer_certs));
   } else {
     std::move(get_kcer_certs).Run(net::ClientCertIdentityList());
   }

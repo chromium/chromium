@@ -14,6 +14,7 @@
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "components/account_id/account_id.h"
 #include "net/cert/x509_certificate.h"
 #include "net/ssl/ssl_private_key.h"
@@ -25,6 +26,25 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) SignRequests {
  public:
   using ExtensionNameRequestIdPair = std::pair<std::string, int>;
 
+  // Holds state for a single pending sign request.
+  struct COMPONENT_EXPORT(CERTIFICATE_PROVIDER) Request {
+    Request(const scoped_refptr<net::X509Certificate>& certificate,
+            const std::optional<AccountId>& authenticating_user_account_id,
+            CertificateRequestType request_type,
+            net::SSLPrivateKey::SignCallback callback);
+    Request(const Request&) = delete;
+    Request& operator=(const Request&) = delete;
+    Request(Request&& other) noexcept;
+    Request& operator=(Request&&);
+    ~Request();
+
+    scoped_refptr<net::X509Certificate> certificate;
+    std::optional<AccountId> authenticating_user_account_id;
+    // Caller context forwarded to service observers when the sign completes.
+    CertificateRequestType request_type = CertificateRequestType::kNonTls;
+    net::SSLPrivateKey::SignCallback callback;
+  };
+
   SignRequests();
   ~SignRequests();
 
@@ -33,6 +53,7 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) SignRequests {
   int AddRequest(const std::string& extension_id,
                  const scoped_refptr<net::X509Certificate>& certificate,
                  const std::optional<AccountId>& authenticating_user_account_id,
+                 CertificateRequestType request_type,
                  net::SSLPrivateKey::SignCallback callback);
 
   // Returns the list of requests that correspond to the authentication of the
@@ -40,13 +61,10 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) SignRequests {
   std::vector<ExtensionNameRequestIdPair> FindRequestsForAuthenticatingUser(
       const AccountId& authenticating_user_account_id) const;
 
-  // Returns false if no request with the given id for |extension_id|
-  // could be found. Otherwise removes the request and sets |certificate| and
-  // |callback| to the values that were provided with AddRequest().
-  bool RemoveRequest(const std::string& extension_id,
-                     int request_id,
-                     scoped_refptr<net::X509Certificate>* certificate,
-                     net::SSLPrivateKey::SignCallback* callback);
+  // If a pending request with the given id exists for `extension_id`, removes
+  // and returns it. Otherwise returns `std::nullopt`.
+  std::optional<Request> RemoveRequest(const std::string& extension_id,
+                                       int request_id);
 
   // Remove all pending requests for this extension and return their
   // callbacks.
@@ -54,19 +72,6 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) SignRequests {
       const std::string& extension_id);
 
  private:
-  struct Request {
-    Request(const scoped_refptr<net::X509Certificate>& certificate,
-            const std::optional<AccountId>& authenticating_user_account_id,
-            net::SSLPrivateKey::SignCallback callback);
-    Request(Request&& other);
-    Request& operator=(Request&&);
-    ~Request();
-
-    scoped_refptr<net::X509Certificate> certificate;
-    std::optional<AccountId> authenticating_user_account_id;
-    net::SSLPrivateKey::SignCallback callback;
-  };
-
   // Holds state of all sign requests to a single extension.
   struct RequestsState {
     RequestsState();

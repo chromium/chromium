@@ -20,6 +20,7 @@
 #include "base/sequence_checker.h"
 #include "chrome/browser/ash/certificate_provider/pin_dialog_manager.h"
 #include "chromeos/components/certificate_provider/certificate_info.h"
+#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "chromeos/components/certificate_provider/certificate_requests.h"
 #include "chromeos/components/certificate_provider/sign_requests.h"
 #include "chromeos/components/certificate_provider/thread_safe_certificate_map.h"
@@ -30,10 +31,6 @@
 #include "net/ssl/ssl_private_key.h"
 
 namespace chromeos {
-
-namespace certificate_provider {
-class CertificateProvider;
-}
 
 // A keyed service that manages registrations of extensions as certificate
 // providers. It exposes all certificates that are provided by extensions
@@ -106,10 +103,14 @@ class CertificateProviderService : public KeyedService {
         const std::string& extension_id,
         const CertificateInfoList& certificate_infos) {}
 
-    // Called when a sign request gets successfully completed.
+    // Called when a sign request completes successfully. `request_type`
+    // indicates whether the key came from a direct TLS server handshake,
+    // proxy TLS handshake, or non-TLS caller (including
+    // `RequestSignatureBySpki()`).
     virtual void OnSignCompleted(
         const scoped_refptr<net::X509Certificate>& certificate,
-        const std::string& extension_id) {}
+        const std::string& extension_id,
+        certificate_provider::CertificateRequestType request_type) {}
   };
 
   // |SetDelegate| must be called exactly once directly after construction.
@@ -225,11 +226,13 @@ class CertificateProviderService : public KeyedService {
   // |extension_to_certificates_| is updated and |callback| is run with the
   // retrieved list of certificates.
   void GetCertificatesFromExtensions(
+      certificate_provider::CertificateRequestType request_type,
       base::OnceCallback<void(net::ClientCertIdentityList)> callback);
 
   // Collects all currently available certificates and passes them to
   // |callback|.
   void CollectCertificatesAndRun(
+      certificate_provider::CertificateRequestType request_type,
       base::OnceCallback<void(net::ClientCertIdentityList)> callback);
 
   // Terminates the certificate request with id |cert_request_id| by ignoring
@@ -247,6 +250,7 @@ class CertificateProviderService : public KeyedService {
       uint16_t algorithm,
       base::span<const uint8_t> input,
       const std::optional<AccountId>& authenticating_user_account_id,
+      certificate_provider::CertificateRequestType request_type,
       net::SSLPrivateKey::SignCallback callback);
 
   std::unique_ptr<Delegate> delegate_;

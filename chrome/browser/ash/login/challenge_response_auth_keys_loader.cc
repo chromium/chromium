@@ -445,10 +445,12 @@ void ChallengeResponseAuthKeysLoader::ContinueLoadAvailableKeysExtensionsLoaded(
   std::unique_ptr<chromeos::certificate_provider::CertificateProvider>
       cert_provider =
           GetCertificateProviderService()->CreateCertificateProvider();
-  cert_provider->GetCertificates(base::BindOnce(
-      &ChallengeResponseAuthKeysLoader::ContinueLoadAvailableKeysWithCerts,
-      weak_ptr_factory_.GetWeakPtr(), account_id,
-      std::move(suitable_public_key_spki_items), std::move(callback)));
+  cert_provider->GetCertificates(
+      chromeos::certificate_provider::CertificateRequestType::kNonTls,
+      base::BindOnce(
+          &ChallengeResponseAuthKeysLoader::ContinueLoadAvailableKeysWithCerts,
+          weak_ptr_factory_.GetWeakPtr(), account_id,
+          std::move(suitable_public_key_spki_items), std::move(callback)));
 }
 
 void ChallengeResponseAuthKeysLoader::ContinueLoadAvailableKeysWithCerts(

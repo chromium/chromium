@@ -6,10 +6,23 @@
 #define CHROMEOS_COMPONENTS_CERTIFICATE_PROVIDER_CERTIFICATE_PROVIDER_H_
 
 #include "base/component_export.h"
+#include "base/functional/callback_forward.h"
 #include "net/ssl/client_cert_identity.h"
 
 namespace chromeos {
 namespace certificate_provider {
+
+// Describes the caller context of a `CertificateProvider::GetCertificates()`
+// query and is forwarded to
+// `CertificateProviderService::Observer::OnSignCompleted()`.
+enum class CertificateRequestType {
+  // Direct TLS server client-certificate handshake (`!is_proxy`).
+  kTlsServer,
+  // HTTPS proxy TLS client-certificate handshake (`is_proxy`).
+  kTlsProxy,
+  // Non-TLS certificate enumeration, refresh, or SPKI signing.
+  kNonTls,
+};
 
 class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) CertificateProvider {
  public:
@@ -18,7 +31,9 @@ class COMPONENT_EXPORT(CERTIFICATE_PROVIDER) CertificateProvider {
   CertificateProvider& operator=(const CertificateProvider&) = delete;
   virtual ~CertificateProvider() = default;
 
+  // Queries extensions for certificates for the given `request_type`.
   virtual void GetCertificates(
+      CertificateRequestType request_type,
       base::OnceCallback<void(net::ClientCertIdentityList)> callback) = 0;
 };
 

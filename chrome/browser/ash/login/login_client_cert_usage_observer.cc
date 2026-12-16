@@ -14,6 +14,7 @@
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service_factory.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/login/auth/challenge_response/cert_utils.h"
+#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "content/public/browser/browser_context.h"
 #include "net/cert/asn1_util.h"
 #include "net/cert/x509_util.h"
@@ -91,7 +92,17 @@ bool LoginClientCertUsageObserver::GetOnlyUsedClientCert(
 
 void LoginClientCertUsageObserver::OnSignCompleted(
     const scoped_refptr<net::X509Certificate>& certificate,
-    const std::string& extension_id) {
+    const std::string& extension_id,
+    chromeos::certificate_provider::CertificateRequestType request_type) {
+  // Only record certificates used for direct TLS server client authentication
+  // (such as SAML IdP handshakes). Proxy handshakes (`kTlsProxy`) and non-TLS
+  // signing calls (`kNonTls`, e.g. `RequestSignatureBySpki()`) do not
+  // authenticate the user to the login IdP and must not be bound as the
+  // user's offline challenge-response key.
+  if (request_type !=
+      chromeos::certificate_provider::CertificateRequestType::kTlsServer) {
+    return;
+  }
   if (!used_cert_ || !used_cert_->EqualsExcludingChain(certificate.get()))
     ++used_cert_count_;
   used_cert_ = certificate;

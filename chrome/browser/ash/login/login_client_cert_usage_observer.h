@@ -11,12 +11,13 @@
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service.h"
 #include "chromeos/ash/components/login/auth/public/challenge_response_key.h"
+#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "net/cert/x509_certificate.h"
 
 namespace ash {
 
 // Observes and remembers the extension-provided client certificates that were
-// used to successfully sign data on the login screen.
+// used for direct (non-proxy) TLS client authentication on the login screen.
 class LoginClientCertUsageObserver final
     : public chromeos::CertificateProviderService::Observer {
  public:
@@ -43,7 +44,9 @@ class LoginClientCertUsageObserver final
  private:
   // CertificateProviderService::Observer:
   void OnSignCompleted(const scoped_refptr<net::X509Certificate>& certificate,
-                       const std::string& extension_id) override;
+                       const std::string& extension_id,
+                       chromeos::certificate_provider::CertificateRequestType
+                           request_type) override;
 
   // How many times the client certificate, used on the login screen, has
   // changed.

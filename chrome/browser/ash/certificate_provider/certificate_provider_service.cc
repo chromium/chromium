@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,7 +57,9 @@ class CertificateProviderService::CertificateProviderImpl
 
   ~CertificateProviderImpl() override;
 
+  // certificate_provider::CertificateProvider:
   void GetCertificates(
+      certificate_provider::CertificateRequestType request_type,
       base::OnceCallback<void(net::ClientCertIdentityList)> callback) override;
 
  private:
@@ -71,6 +74,7 @@ class CertificateProviderService::SSLPrivateKey : public net::SSLPrivateKey {
  public:
   SSLPrivateKey(const std::string& extension_id,
                 const CertificateInfo& cert_info,
+                certificate_provider::CertificateRequestType request_type,
                 const base::WeakPtr<CertificateProviderService>& service);
 
   SSLPrivateKey(const SSLPrivateKey&) = delete;
@@ -88,6 +92,7 @@ class CertificateProviderService::SSLPrivateKey : public net::SSLPrivateKey {
 
   const extensions::ExtensionId extension_id_;
   const CertificateInfo cert_info_;
+  const certificate_provider::CertificateRequestType request_type_;
   const base::WeakPtr<CertificateProviderService> service_;
   SEQUENCE_CHECKER(sequence_checker_);
 };
@@ -96,8 +101,11 @@ class CertificateProviderService::ClientCertIdentity
     : public net::ClientCertIdentity {
  public:
   ClientCertIdentity(scoped_refptr<net::X509Certificate> cert,
+                     certificate_provider::CertificateRequestType request_type,
                      base::WeakPtr<CertificateProviderService> service)
-      : net::ClientCertIdentity(std::move(cert)), service_(service) {}
+      : net::ClientCertIdentity(std::move(cert)),
+        request_type_(request_type),
+        service_(service) {}
 
   ClientCertIdentity(const ClientCertIdentity&) = delete;
   ClientCertIdentity& operator=(const ClientCertIdentity&) = delete;
@@ -110,6 +118,7 @@ class CertificateProviderService::ClientCertIdentity
 
  private:
   SEQUENCE_CHECKER(sequence_checker_);
+  const certificate_provider::CertificateRequestType request_type_;
   const base::WeakPtr<CertificateProviderService> service_;
 };
 
@@ -140,7 +149,8 @@ void CertificateProviderService::ClientCertIdentity::AcquirePrivateKey(
   }
 
   std::move(private_key_callback)
-      .Run(base::MakeRefCounted<SSLPrivateKey>(extension_id, info, service_));
+      .Run(base::MakeRefCounted<SSLPrivateKey>(extension_id, info,
+                                               request_type_, service_));
 }
 
 CertificateProviderService::CertificateProviderImpl::CertificateProviderImpl(
@@ -153,6 +163,7 @@ CertificateProviderService::CertificateProviderImpl::
 }
 
 void CertificateProviderService::CertificateProviderImpl::GetCertificates(
+    certificate_provider::CertificateRequestType request_type,
     base::OnceCallback<void(net::ClientCertIdentityList)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -163,14 +174,18 @@ void CertificateProviderService::CertificateProviderImpl::GetCertificates(
     std::move(callback).Run(net::ClientCertIdentityList());
     return;
   }
-  service_->GetCertificatesFromExtensions(std::move(callback));
+  service_->GetCertificatesFromExtensions(request_type, std::move(callback));
 }
 
 CertificateProviderService::SSLPrivateKey::SSLPrivateKey(
     const std::string& extension_id,
     const CertificateInfo& cert_info,
+    certificate_provider::CertificateRequestType request_type,
     const base::WeakPtr<CertificateProviderService>& service)
-    : extension_id_(extension_id), cert_info_(cert_info), service_(service) {}
+    : extension_id_(extension_id),
+      cert_info_(cert_info),
+      request_type_(request_type),
+      service_(service) {}
 
 std::string CertificateProviderService::SSLPrivateKey::GetProviderName() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -198,9 +213,10 @@ void CertificateProviderService::SSLPrivateKey::Sign(
     return;
   }
 
-  service_->RequestSignatureFromExtension(
-      extension_id_, cert_info_.certificate, algorithm, input,
-      /*authenticating_user_account_id=*/{}, std::move(callback));
+  service_->RequestSignatureFromExtension(extension_id_, cert_info_.certificate,
+                                          algorithm, input,
+                                          /*authenticating_user_account_id=*/{},
+                                          request_type_, std::move(callback));
 }
 
 CertificateProviderService::SSLPrivateKey::~SSLPrivateKey() {
@@ -255,9 +271,11 @@ bool CertificateProviderService::SetExtensionCertificateReplyReceived(
     return false;
   }
   if (completed) {
-    base::OnceCallback<void(net::ClientCertIdentityList)> callback;
-    certificate_requests_.RemoveRequest(cert_request_id, &callback);
-    CollectCertificatesAndRun(std::move(callback));
+    if (std::optional<certificate_provider::CertificateRequests::RemovedRequest>
+            removed = certificate_requests_.RemoveRequest(cert_request_id)) {
+      CollectCertificatesAndRun(removed->request_type,
+                                std::move(removed->callback));
+    }
   }
   return true;
 }
@@ -273,20 +291,21 @@ bool CertificateProviderService::ReplyToSignRequest(
                << " replied to signature request " << sign_request_id
                << ", size " << signature.size();
 
-  scoped_refptr<net::X509Certificate> certificate;
-  net::SSLPrivateKey::SignCallback callback;
-  if (!sign_requests_.RemoveRequest(extension_id, sign_request_id, &certificate,
-                                    &callback)) {
+  std::optional<certificate_provider::SignRequests::Request> request =
+      sign_requests_.RemoveRequest(extension_id, sign_request_id);
+  if (!request) {
     return false;
   }
   pin_dialog_manager_.RemoveSignRequest(extension_id, sign_request_id);
 
   const net::Error error_code = signature.empty() ? net::ERR_FAILED : net::OK;
-  std::move(callback).Run(error_code, signature);
+  std::move(request->callback).Run(error_code, signature);
 
   if (!signature.empty()) {
-    for (auto& observer : observers_)
-      observer.OnSignCompleted(certificate, extension_id);
+    for (auto& observer : observers_) {
+      observer.OnSignCompleted(request->certificate, extension_id,
+                               request->request_type);
+    }
   }
   return true;
 }
@@ -322,9 +341,12 @@ void CertificateProviderService::OnExtensionUnloaded(
 
   for (const int completed_cert_request_id :
        certificate_requests_.DropExtension(extension_id)) {
-    base::OnceCallback<void(net::ClientCertIdentityList)> callback;
-    certificate_requests_.RemoveRequest(completed_cert_request_id, &callback);
-    CollectCertificatesAndRun(std::move(callback));
+    if (std::optional<certificate_provider::CertificateRequests::RemovedRequest>
+            removed = certificate_requests_.RemoveRequest(
+                completed_cert_request_id)) {
+      CollectCertificatesAndRun(removed->request_type,
+                                std::move(removed->callback));
+    }
   }
 
   for (auto& callback : sign_requests_.RemoveAllRequests(extension_id))
@@ -351,9 +373,11 @@ void CertificateProviderService::RequestSignatureBySpki(
     return;
   }
 
-  RequestSignatureFromExtension(extension_id, info.certificate, algorithm,
-                                input, authenticating_user_account_id,
-                                std::move(callback));
+  RequestSignatureFromExtension(
+      extension_id, info.certificate, algorithm, input,
+      authenticating_user_account_id,
+      certificate_provider::CertificateRequestType::kNonTls,
+      std::move(callback));
 }
 
 bool CertificateProviderService::LookUpSpki(
@@ -395,16 +419,15 @@ void CertificateProviderService::AbortSignatureRequestsForAuthenticatingUser(
 
     pin_dialog_manager_.RemoveSignRequest(extension_id, sign_request_id);
 
-    scoped_refptr<net::X509Certificate> certificate;
-    net::SSLPrivateKey::SignCallback sign_callback;
-    if (sign_requests_.RemoveRequest(extension_id, sign_request_id,
-                                     &certificate, &sign_callback)) {
-      std::move(sign_callback).Run(net::ERR_FAILED, std::vector<uint8_t>());
+    if (std::optional<certificate_provider::SignRequests::Request> request =
+            sign_requests_.RemoveRequest(extension_id, sign_request_id)) {
+      std::move(request->callback).Run(net::ERR_FAILED, std::vector<uint8_t>());
     }
   }
 }
 
 void CertificateProviderService::GetCertificatesFromExtensions(
+    certificate_provider::CertificateRequestType request_type,
     base::OnceCallback<void(net::ClientCertIdentityList)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -415,12 +438,12 @@ void CertificateProviderService::GetCertificatesFromExtensions(
     DVLOG(2) << "No provider extensions left.";
     // Note that there could still be unfinished requests to extensions that
     // were previously registered.
-    CollectCertificatesAndRun(std::move(callback));
+    CollectCertificatesAndRun(request_type, std::move(callback));
     return;
   }
 
   const int cert_request_id = certificate_requests_.AddRequest(
-      provider_extensions, std::move(callback),
+      provider_extensions, request_type, std::move(callback),
       base::BindOnce(&CertificateProviderService::TerminateCertificateRequest,
                      base::Unretained(this)));
 
@@ -429,6 +452,7 @@ void CertificateProviderService::GetCertificatesFromExtensions(
 }
 
 void CertificateProviderService::CollectCertificatesAndRun(
+    certificate_provider::CertificateRequestType request_type,
     base::OnceCallback<void(net::ClientCertIdentityList)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -437,7 +461,7 @@ void CertificateProviderService::CollectCertificatesAndRun(
       certificate_map_.GetCertificates();
   for (const scoped_refptr<net::X509Certificate>& certificate : certificates) {
     client_cert_identity_list.push_back(std::make_unique<ClientCertIdentity>(
-        certificate, weak_factory_.GetWeakPtr()));
+        certificate, request_type, weak_factory_.GetWeakPtr()));
   }
 
   std::move(callback).Run(std::move(client_cert_identity_list));
@@ -447,14 +471,16 @@ void CertificateProviderService::TerminateCertificateRequest(
     int cert_request_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  base::OnceCallback<void(net::ClientCertIdentityList)> callback;
-  if (!certificate_requests_.RemoveRequest(cert_request_id, &callback)) {
+  std::optional<certificate_provider::CertificateRequests::RemovedRequest>
+      removed = certificate_requests_.RemoveRequest(cert_request_id);
+  if (!removed) {
     DLOG(WARNING) << "Request id " << cert_request_id << " unknown.";
     return;
   }
 
   DVLOG(1) << "Time out certificate request " << cert_request_id;
-  CollectCertificatesAndRun(std::move(callback));
+  CollectCertificatesAndRun(removed->request_type,
+                            std::move(removed->callback));
 }
 
 void CertificateProviderService::RequestSignatureFromExtension(
@@ -463,11 +489,12 @@ void CertificateProviderService::RequestSignatureFromExtension(
     uint16_t algorithm,
     base::span<const uint8_t> input,
     const std::optional<AccountId>& authenticating_user_account_id,
+    certificate_provider::CertificateRequestType request_type,
     net::SSLPrivateKey::SignCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   const int sign_request_id = sign_requests_.AddRequest(
-      extension_id, certificate, authenticating_user_account_id,
+      extension_id, certificate, authenticating_user_account_id, request_type,
       std::move(callback));
 
   // TODO(crbug.com/40671053): Remove logging after stabilizing the feature.
@@ -481,11 +508,12 @@ void CertificateProviderService::RequestSignatureFromExtension(
     // TODO(crbug.com/40671053): Remove logging after stabilizing the feature.
     LOG(WARNING) << "Failed to dispatch signature request to extension "
                  << extension_id << " id " << sign_request_id;
-    scoped_refptr<net::X509Certificate> local_certificate;
-    sign_requests_.RemoveRequest(extension_id, sign_request_id,
-                                 &local_certificate, &callback);
+    std::optional<certificate_provider::SignRequests::Request> request =
+        sign_requests_.RemoveRequest(extension_id, sign_request_id);
     pin_dialog_manager_.RemoveSignRequest(extension_id, sign_request_id);
-    std::move(callback).Run(net::ERR_FAILED, std::vector<uint8_t>());
+    if (request) {
+      std::move(request->callback).Run(net::ERR_FAILED, std::vector<uint8_t>());
+    }
   }
 }
 

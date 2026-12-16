@@ -992,6 +992,7 @@ class ExtensionsClientCertSource
     }
 
     provider_->GetCertificates(
+        chromeos::certificate_provider::CertificateRequestType::kNonTls,
         base::BindOnce(&ExtensionsClientCertSource::SaveCertsAndRespond,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
   }

@@ -5,6 +5,7 @@
 #include "chromeos/components/certificate_provider/certificate_requests.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -34,9 +35,25 @@ struct CertificateRequests::CertificateRequestState {
   // Extensions that this request is still waiting for.
   std::set<std::string> pending_extensions;
 
+  // Caller context for the certificate request.
+  CertificateRequestType request_type = CertificateRequestType::kNonTls;
+
   // The callback that must be run with the final list of certificates.
   base::OnceCallback<void(net::ClientCertIdentityList)> callback;
 };
+
+CertificateRequests::RemovedRequest::RemovedRequest(
+    CertificateRequestType request_type,
+    base::OnceCallback<void(net::ClientCertIdentityList)> callback)
+    : request_type(request_type), callback(std::move(callback)) {}
+
+CertificateRequests::RemovedRequest::RemovedRequest(RemovedRequest&&) noexcept =
+    default;
+
+CertificateRequests::RemovedRequest&
+CertificateRequests::RemovedRequest::operator=(RemovedRequest&&) = default;
+
+CertificateRequests::RemovedRequest::~RemovedRequest() = default;
 
 CertificateRequests::CertificateRequests() = default;
 
@@ -44,9 +61,11 @@ CertificateRequests::~CertificateRequests() = default;
 
 int CertificateRequests::AddRequest(
     const std::vector<std::string>& extension_ids,
+    CertificateRequestType request_type,
     base::OnceCallback<void(net::ClientCertIdentityList)> callback,
     base::OnceCallback<void(int)> timeout_callback) {
   auto state = std::make_unique<CertificateRequestState>();
+  state->request_type = request_type;
   state->callback = std::move(callback);
   state->pending_extensions.insert(extension_ids.begin(), extension_ids.end());
 
@@ -78,18 +97,18 @@ bool CertificateRequests::SetExtensionReplyReceived(
   return true;
 }
 
-bool CertificateRequests::RemoveRequest(
-    int request_id,
-    base::OnceCallback<void(net::ClientCertIdentityList)>* callback) {
+std::optional<CertificateRequests::RemovedRequest>
+CertificateRequests::RemoveRequest(int request_id) {
   const auto it = requests_.find(request_id);
-  if (it == requests_.end())
-    return false;
+  if (it == requests_.end()) {
+    return std::nullopt;
+  }
 
   CertificateRequestState& state = *it->second;
-  *callback = std::move(state.callback);
+  RemovedRequest removed(state.request_type, std::move(state.callback));
   requests_.erase(it);
   DVLOG(2) << "Completed certificate request " << request_id;
-  return true;
+  return removed;
 }
 
 std::vector<int> CertificateRequests::DropExtension(

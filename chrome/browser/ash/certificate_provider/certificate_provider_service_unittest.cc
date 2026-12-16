@@ -17,6 +17,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_mock_time_task_runner.h"
+#include "base/time/time.h"
 #include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "net/base/net_errors.h"
 #include "net/cert/asn1_util.h"
@@ -139,13 +140,18 @@ class TestDelegate : public CertificateProviderService::Delegate {
 
 class MockObserver : public CertificateProviderService::Observer {
  public:
-  MOCK_METHOD2(
+  MOCK_METHOD(
+      void,
       OnCertificatesUpdated,
-      void(const std::string& extension_id,
-           const certificate_provider::CertificateInfoList& certificate_infos));
-  MOCK_METHOD2(OnSignCompleted,
-               void(const scoped_refptr<net::X509Certificate>& certificate,
-                    const std::string& extension_id));
+      (const std::string& extension_id,
+       const certificate_provider::CertificateInfoList& certificate_infos),
+      (override));
+  MOCK_METHOD(void,
+              OnSignCompleted,
+              (const scoped_refptr<net::X509Certificate>& certificate,
+               const std::string& extension_id,
+               certificate_provider::CertificateRequestType request_type),
+              (override));
 };
 
 }  // namespace
@@ -177,12 +183,15 @@ class CertificateProviderServiceTest : public testing::Test {
 
   // Triggers a GetCertificates request and returns the request id. Assumes that
   // at least one extension is registered as a certificate provider.
-  int RequestCertificatesFromExtensions(net::ClientCertIdentityList* certs) {
+  int RequestCertificatesFromExtensions(
+      net::ClientCertIdentityList* certs,
+      certificate_provider::CertificateRequestType request_type =
+          certificate_provider::CertificateRequestType::kTlsServer) {
     test_delegate_->ClearAndExpectRequest(
         TestDelegate::RequestType::GET_CERTIFICATES);
 
     certificate_provider_->GetCertificates(
-        base::BindOnce(&StoreCertificates, certs));
+        request_type, base::BindOnce(&StoreCertificates, certs));
 
     task_runner_->RunUntilIdle();
     EXPECT_EQ(TestDelegate::RequestType::NONE,
@@ -199,16 +208,47 @@ class CertificateProviderServiceTest : public testing::Test {
     return ssl_private_key;
   }
 
-  // Provides |cert_info1_| through kExtension1.
-  std::unique_ptr<net::ClientCertIdentity> ProvideDefaultCert() {
+  // Provides `cert_info1_` through `kExtension1`.
+  std::unique_ptr<net::ClientCertIdentity> ProvideDefaultCert(
+      certificate_provider::CertificateRequestType request_type =
+          certificate_provider::CertificateRequestType::kTlsServer) {
     net::ClientCertIdentityList certs;
-    const int cert_request_id = RequestCertificatesFromExtensions(&certs);
+    const int cert_request_id =
+        RequestCertificatesFromExtensions(&certs, request_type);
     SetCertificateProvidedByExtension(kExtension1, cert_request_id,
                                       cert_info1_);
     task_runner_->RunUntilIdle();
     if (certs.empty())
       return nullptr;
     return std::move(certs[0]);
+  }
+
+  // Signs with `cert` and verifies `observer_` receives `expected_request_type`
+  // when the signature completes.
+  void SignAndExpectRequestType(
+      net::ClientCertIdentity* cert,
+      certificate_provider::CertificateRequestType expected_request_type) {
+    scoped_refptr<net::SSLPrivateKey> private_key(
+        FetchIdentityPrivateKey(cert));
+    ASSERT_TRUE(private_key);
+
+    test_delegate_->ClearAndExpectRequest(TestDelegate::RequestType::SIGN);
+    std::string input = "any input data";
+    std::vector<uint8_t> received_signature;
+    private_key->Sign(
+        SSL_SIGN_RSA_PKCS1_SHA256,
+        std::vector<uint8_t>(input.begin(), input.end()),
+        base::BindOnce(&ExpectOKAndStoreSignature, &received_signature));
+    task_runner_->FastForwardBy(base::TimeDelta());
+
+    EXPECT_CALL(observer_, OnSignCompleted(cert_info1_.certificate, kExtension1,
+                                           expected_request_type));
+
+    const std::vector<uint8_t> signature_reply = {5, 7, 8};
+    service_->ReplyToSignRequest(
+        kExtension1, test_delegate_->last_sign_request_id_, signature_reply);
+    task_runner_->FastForwardBy(base::TimeDelta());
+    EXPECT_EQ(signature_reply, received_signature);
   }
 
   // Like service_->SetCertificatesProvidedByExtension but taking a single
@@ -297,6 +337,7 @@ TEST_F(CertificateProviderServiceTest, GetCertificates) {
   test_delegate_->ClearAndExpectRequest(TestDelegate::RequestType::NONE);
 
   certificate_provider_->GetCertificates(
+      certificate_provider::CertificateRequestType::kNonTls,
       base::BindOnce(&StoreCertificates, &certs));
 
   task_runner_->RunUntilIdle();
@@ -522,7 +563,10 @@ TEST_F(CertificateProviderServiceTest, SignRequest) {
   // No signature received until the extension replied to the service.
   EXPECT_TRUE(received_signature.empty());
 
-  EXPECT_CALL(observer_, OnSignCompleted(cert_info1_.certificate, kExtension1));
+  EXPECT_CALL(observer_,
+              OnSignCompleted(
+                  cert_info1_.certificate, kExtension1,
+                  certificate_provider::CertificateRequestType::kTlsServer));
 
   std::vector<uint8_t> signature_reply;
   signature_reply.push_back(5);
@@ -532,6 +576,76 @@ TEST_F(CertificateProviderServiceTest, SignRequest) {
 
   task_runner_->RunUntilIdle();
   EXPECT_EQ(signature_reply, received_signature);
+}
+
+TEST_F(CertificateProviderServiceTest, SignRequestForProxyForwardsRequestType) {
+  std::unique_ptr<net::ClientCertIdentity> cert(ProvideDefaultCert(
+      certificate_provider::CertificateRequestType::kTlsProxy));
+  ASSERT_TRUE(cert);
+  SignAndExpectRequestType(
+      cert.get(), certificate_provider::CertificateRequestType::kTlsProxy);
+}
+
+TEST_F(CertificateProviderServiceTest,
+       SignRequestForNonTlsForwardsRequestType) {
+  std::unique_ptr<net::ClientCertIdentity> cert(ProvideDefaultCert(
+      certificate_provider::CertificateRequestType::kNonTls));
+  ASSERT_TRUE(cert);
+  SignAndExpectRequestType(
+      cert.get(), certificate_provider::CertificateRequestType::kNonTls);
+}
+
+TEST_F(CertificateProviderServiceTest,
+       SignRequestForProxyAfterTimeoutForwardsRequestType) {
+  test_delegate_->provider_extensions_.insert(kExtension2);
+
+  net::ClientCertIdentityList certs;
+  const int cert_request_id = RequestCertificatesFromExtensions(
+      &certs, certificate_provider::CertificateRequestType::kTlsProxy);
+  SetCertificateProvidedByExtension(kExtension1, cert_request_id, cert_info1_);
+
+  task_runner_->FastForwardUntilNoTasksRemain();
+  ASSERT_EQ(1u, certs.size());
+  SignAndExpectRequestType(
+      certs[0].get(), certificate_provider::CertificateRequestType::kTlsProxy);
+}
+
+TEST_F(CertificateProviderServiceTest,
+       SignRequestForProxyAfterExtensionUnloadForwardsRequestType) {
+  test_delegate_->provider_extensions_.insert(kExtension2);
+
+  net::ClientCertIdentityList certs;
+  const int cert_request_id = RequestCertificatesFromExtensions(
+      &certs, certificate_provider::CertificateRequestType::kTlsProxy);
+  SetCertificateProvidedByExtension(kExtension1, cert_request_id, cert_info1_);
+
+  service_->OnExtensionUnloaded(kExtension2);
+  task_runner_->FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, certs.size());
+  SignAndExpectRequestType(
+      certs[0].get(), certificate_provider::CertificateRequestType::kTlsProxy);
+}
+
+TEST_F(CertificateProviderServiceTest,
+       SignRequestForProxyWithCachedCertsForwardsRequestType) {
+  certificate_provider::CertificateInfoList infos;
+  infos.push_back(cert_info1_);
+  EXPECT_CALL(observer_, OnCertificatesUpdated(kExtension1, infos));
+  service_->SetCertificatesProvidedByExtension(kExtension1, infos);
+
+  // No extensions listen for certificate requests, so `GetCertificates()`
+  // returns immediately with the cached certificates.
+  test_delegate_->provider_extensions_.clear();
+  test_delegate_->ClearAndExpectRequest(TestDelegate::RequestType::NONE);
+
+  net::ClientCertIdentityList certs;
+  certificate_provider_->GetCertificates(
+      certificate_provider::CertificateRequestType::kTlsProxy,
+      base::BindOnce(&StoreCertificates, &certs));
+  task_runner_->FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, certs.size());
+  SignAndExpectRequestType(
+      certs[0].get(), certificate_provider::CertificateRequestType::kTlsProxy);
 }
 
 TEST_F(CertificateProviderServiceTest, UnloadExtensionDuringSign) {
@@ -605,7 +719,10 @@ TEST_F(CertificateProviderServiceTest, SignUsingSpkiAsIdentification) {
   // No signature received until the extension replied to the service.
   EXPECT_TRUE(received_signature.empty());
 
-  EXPECT_CALL(observer_, OnSignCompleted(cert_info1_.certificate, kExtension1));
+  EXPECT_CALL(
+      observer_,
+      OnSignCompleted(cert_info1_.certificate, kExtension1,
+                      certificate_provider::CertificateRequestType::kNonTls));
 
   std::vector<uint8_t> signature_reply;
   signature_reply.push_back(5);

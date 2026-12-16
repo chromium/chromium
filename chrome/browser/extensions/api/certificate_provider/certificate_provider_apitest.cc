@@ -282,7 +282,9 @@ class CertificateProviderApiTest : public extensions::ExtensionApiTest {
         cert_provider = cert_provider_service_->CreateCertificateProvider();
 
     base::test::TestFuture<net::ClientCertIdentityList> get_certificates_future;
-    cert_provider->GetCertificates(get_certificates_future.GetCallback());
+    cert_provider->GetCertificates(
+        chromeos::certificate_provider::CertificateRequestType::kNonTls,
+        get_certificates_future.GetCallback());
 
     std::vector<scoped_refptr<net::X509Certificate>> all_provided_certificates;
     for (const auto& cert_identity : get_certificates_future.Get()) {

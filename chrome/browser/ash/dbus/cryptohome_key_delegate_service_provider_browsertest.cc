@@ -120,8 +120,10 @@ class CryptohomeKeyDelegateServiceProviderTest
     std::unique_ptr<chromeos::certificate_provider::CertificateProvider>
         cert_provider = cert_provider_service->CreateCertificateProvider();
     base::RunLoop run_loop;
-    cert_provider->GetCertificates(base::BindLambdaForTesting(
-        [&](net::ClientCertIdentityList) { run_loop.Quit(); }));
+    cert_provider->GetCertificates(
+        chromeos::certificate_provider::CertificateRequestType::kNonTls,
+        base::BindLambdaForTesting(
+            [&](net::ClientCertIdentityList) { run_loop.Quit(); }));
     run_loop.Run();
   }
 

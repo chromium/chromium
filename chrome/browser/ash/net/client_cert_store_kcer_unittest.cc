@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -88,6 +89,22 @@ net::ClientCertIssuerSourceGetter IssuerSourceGetter(
     net::CertificateList certs) {
   return base::BindOnce(&GetClientCertIssuerSourceForCerts, std::move(certs));
 }
+
+struct FakeCertificateProvider
+    : public chromeos::certificate_provider::CertificateProvider {
+  // chromeos::certificate_provider::CertificateProvider:
+  void GetCertificates(
+      chromeos::certificate_provider::CertificateRequestType request_type,
+      base::OnceCallback<void(net::ClientCertIdentityList)> callback) override {
+    ++get_certificates_calls;
+    last_request_type = request_type;
+    std::move(callback).Run({});
+  }
+
+  int get_certificates_calls = 0;
+  std::optional<chromeos::certificate_provider::CertificateRequestType>
+      last_request_type;
+};
 
 }  // namespace
 
@@ -412,6 +429,52 @@ TEST_F(ClientCertStoreKcerTest, BuildsCertificateChain) {
     ASSERT_TRUE(ssl_private_key);
     EXPECT_EQ(expected, ssl_private_key->GetAlgorithmPreferences());
     TestSSLPrivateKeyMatches(ssl_private_key.get(), pkcs8_key);
+  }
+}
+
+TEST_F(ClientCertStoreKcerTest, PassesRequestTypeBasedOnIsProxy) {
+  user1_.FinishInit();
+
+  {
+    auto provider = std::make_unique<FakeCertificateProvider>();
+    FakeCertificateProvider* raw_provider = provider.get();
+    ClientCertStoreKcer store(std::move(provider), kcer_holder_->GetKcer(),
+                              IssuerSourceGetter({}));
+    auto tls_request = base::MakeRefCounted<net::SSLCertRequestInfo>();
+    tls_request->is_proxy = false;
+
+    net::ClientCertIdentityList selected_identities;
+    base::RunLoop loop;
+    store.GetClientCerts(
+        tls_request, base::BindOnce(SaveIdentitiesAndQuitCallback,
+                                    &selected_identities, loop.QuitClosure()));
+    loop.Run();
+
+    EXPECT_EQ(1, raw_provider->get_certificates_calls);
+    EXPECT_EQ(
+        chromeos::certificate_provider::CertificateRequestType::kTlsServer,
+        raw_provider->last_request_type);
+  }
+
+  {
+    auto provider = std::make_unique<FakeCertificateProvider>();
+    FakeCertificateProvider* raw_provider = provider.get();
+    ClientCertStoreKcer store(std::move(provider), kcer_holder_->GetKcer(),
+                              IssuerSourceGetter({}));
+    auto proxy_request = base::MakeRefCounted<net::SSLCertRequestInfo>();
+    proxy_request->is_proxy = true;
+
+    net::ClientCertIdentityList selected_identities;
+    base::RunLoop loop;
+    store.GetClientCerts(
+        proxy_request,
+        base::BindOnce(SaveIdentitiesAndQuitCallback, &selected_identities,
+                       loop.QuitClosure()));
+    loop.Run();
+
+    EXPECT_EQ(1, raw_provider->get_certificates_calls);
+    EXPECT_EQ(chromeos::certificate_provider::CertificateRequestType::kTlsProxy,
+              raw_provider->last_request_type);
   }
 }
 
