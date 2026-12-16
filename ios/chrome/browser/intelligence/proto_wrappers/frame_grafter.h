@@ -74,14 +74,21 @@ class FrameGrafter {
       const optimization_guide::proto::ContentNode& placeholder);
 
   // Populates `gemini_in_chrome_page_metadata.screenshot_info` on `apc` with
-  // the screenshot size and recorded cross-site iframe information. Writes
-  // `screenshot_info` only if at least one recorded iframe is still visible.
-  // Expects `apc` to already be in main frame coordinates (see
-  // `TranslateIframeNodeGeometries()`) and copies iframe boxes verbatim. Always
-  // clears the records, so it must run before the nodes they point to are
-  // destroyed.
+  // the screenshot size and `iframe_info` entries. If `all_frames` is true,
+  // adds one entry per visible iframe node: redacted placeholders take
+  // url/origin from their record; other iframes take them from their
+  // `frame_data`, or leave them unset (fail closed). In both cases, the url is
+  // kept only if it is same-origin with the entry's origin. If `all_frames` is
+  // false, lists only the recorded cross-site iframe placeholders. Writes
+  // `screenshot_info` only if it has at least one entry. Expects `apc` to
+  // already be in main frame coordinates (see
+  // `TranslateIframeNodeGeometries()`) and copies iframe boxes verbatim.
+  // Passing `nullptr` for `apc` skips the listing and only clears the records.
+  // Always clears the records, so it must run before the nodes they point to
+  // are destroyed.
   void PopulateScreenshotInfo(
-      optimization_guide::proto::AnnotatedPageContent* apc);
+      optimization_guide::proto::AnnotatedPageContent* apc,
+      bool all_frames);
 
   // Traverses the fully assembled ContentNode tree and populates
   // `universal_bounding_boxes_for_redaction_` with the visible boxes of form
@@ -141,12 +148,14 @@ class FrameGrafter {
   };
 
   // Recursively traverses the grafted tree starting from `node`, which is
-  // already in main frame coordinates, and records iframe info for any
-  // encountered cross-site iframe placeholders.
-  static void TraverseAndCollectCrossSiteIframes(
+  // already in main frame coordinates, and adds an `iframe_info` entry to
+  // `screenshot_info` for each visible iframe that has a record in
+  // `records_by_node`, or for each visible iframe if `all_frames` is true.
+  static void TraverseAndCollectIframeInfo(
       const optimization_guide::proto::ContentNode& node,
       const std::map<const optimization_guide::proto::ContentNode*,
                      const CrossSiteIframeRecord*>& records_by_node,
+      bool all_frames,
       optimization_guide::proto::ScreenshotInfo* screenshot_info);
 
   // Removes the placeholders and cross-site iframe records that point into

@@ -11,7 +11,6 @@ source_set("eg_app_support+eg2") {
   ]
   deps = [
     "//base",
-    "//base/test:test_support",
     "//components/actor/core",
     "//components/autofill/core/browser",
     "//components/autofill/core/common",

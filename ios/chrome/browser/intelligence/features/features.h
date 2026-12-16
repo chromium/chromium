@@ -624,6 +624,21 @@ BASE_DECLARE_FEATURE(kPageContextScreenshotPasswordRedaction);
 // Returns true if `kPageContextScreenshotPasswordRedaction` is enabled.
 bool IsPageContextScreenshotPasswordRedactionEnabled();
 
+// Kill switch. When enabled, `ScreenshotInfo.iframe_info` in `PageContext`
+// lists every iframe node with a visible box, not only redacted cross-site
+// iframe placeholders. Aligns with desktop's `PageContextFetcher`, which lists
+// every visible iframe. When disabled, extractions that take a tab screenshot
+// list only the redacted placeholders again. In both states, `screenshot_info`
+// is sent only with a tab screenshot, like desktop.
+// Non-actionable callers (Gemini tab helper, Composebox, non-actionable AI
+// prototyping) get IFRAME boxes from the JS extractor only while a screenshot
+// redaction is on (`shouldExtractGeometryForRedaction()`). Of those flags, only
+// `kPageContextScreenshotPasswordRedaction` is enabled by default.
+BASE_DECLARE_FEATURE(kPageContextScreenshotIframeInfoForAllFrames);
+
+// Returns true if `kPageContextScreenshotIframeInfoForAllFrames` is enabled.
+bool IsPageContextScreenshotIframeInfoForAllFramesEnabled();
+
 // When enabled, the "Get insights with Gemini chip" is disabled.
 BASE_DECLARE_FEATURE(kGeminiInsightsChipAblation);
 

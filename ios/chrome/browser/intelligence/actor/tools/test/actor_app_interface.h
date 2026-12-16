@@ -41,9 +41,10 @@ typedef void (^TabScreenshotCompletion)(NSData* screenshot);
 + (void)executeActionsWithProto:(NSData*)actionsProto
                      completion:(void (^)(NSError* error))completion;
 
-// Fetches the latest Annotated Page Content (APC) via the PageContextWrapper
-// and returns the serialized optimization_guide::proto::PageContext.
-+ (NSData*)fetchLatestAPC;
+// Fetches the latest Annotated Page Content (APC) and a tab screenshot via the
+// PageContextWrapper, then calls `completion` with the serialized
+// optimization_guide::proto::PageContext, or nil on failure.
++ (void)fetchLatestAPCWithCompletion:(void (^)(NSData* apcData))completion;
 
 // Observes the current tab like an actor task does and calls `completion` with
 // the decoded screenshot bytes of the observation, or nil on failure. Only one

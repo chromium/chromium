@@ -188,7 +188,7 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:iframeHTML]];
   [ChromeEarlGrey waitForWebStateFrameContainingText:"Click Me"];
 
-  NSData* apc_data = [ActorAppInterface fetchLatestAPC];
+  NSData* apc_data = [self fetchLatestAPC];
   optimization_guide::proto::PageContext page_context;
   GREYAssertTrue(
       page_context.ParseFromArray([apc_data bytes], [apc_data length]),
@@ -232,7 +232,7 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:iframeHTML]];
   [ChromeEarlGrey waitForWebStateFrameContainingText:"Click Me"];
 
-  NSData* apc_data = [ActorAppInterface fetchLatestAPC];
+  NSData* apc_data = [self fetchLatestAPC];
   optimization_guide::proto::PageContext page_context;
   GREYAssertTrue(
       page_context.ParseFromArray([apc_data bytes], [apc_data length]),
@@ -403,7 +403,7 @@ void AssertKeyboardStaysHidden() {
       waitForWebStateContainingElement:[ElementSelector
                                            selectorWithCSSSelector:"iframe"]];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -559,7 +559,7 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:scrollableHTML]];
   [ChromeEarlGrey waitForWebStateContainingText:"Target"];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -616,7 +616,7 @@ void AssertKeyboardStaysHidden() {
       waitForWebStateContainingElement:[ElementSelector
                                            selectorWithCSSSelector:"#big-div"]];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -711,7 +711,7 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:scrollableHTML]];
   [ChromeEarlGrey waitForWebStateContainingText:"Target"];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -808,7 +808,7 @@ void AssertKeyboardStaysHidden() {
       waitForWebStateContainingElement:[ElementSelector
                                            selectorWithCSSSelector:"select"]];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -902,7 +902,7 @@ void AssertKeyboardStaysHidden() {
       waitForWebStateContainingElement:[ElementSelector
                                            selectorWithCSSSelector:"#slider"]];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -1028,7 +1028,7 @@ void AssertKeyboardStaysHidden() {
   GREYAssertTrue([AutofillAppInterface waitForFormToBeCachedInMainFrame],
                  @"Address form was not cached by Autofill.");
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   GREYAssertNotNil(apcData, @"Failed to fetch APC.");
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),

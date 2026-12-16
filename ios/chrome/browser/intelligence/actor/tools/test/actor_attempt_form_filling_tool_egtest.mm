@@ -11,7 +11,6 @@
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "ios/chrome/browser/autofill/test/autofill_app_interface.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
-#import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_tools_base_test_case.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
@@ -231,7 +230,7 @@ void SetTargetFromNodeResult(optimization_guide::proto::ActionTarget* target,
   [ChromeEarlGrey waitForWebStateContainingText:"Profile form."];
   [ChromeEarlGrey waitForWebStateContainingText:"Credit Card form."];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -339,7 +338,7 @@ void SetTargetFromNodeResult(optimization_guide::proto::ActionTarget* target,
   [ChromeEarlGrey waitForWebStateContainingText:"Profile form."];
   [ChromeEarlGrey waitForWebStateFrameContainingText:"Profile form"];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");
@@ -382,7 +381,7 @@ void SetTargetFromNodeResult(optimization_guide::proto::ActionTarget* target,
   [ChromeEarlGrey waitForWebStateContainingText:"Profile form."];
   [ChromeEarlGrey waitForWebStateFrameContainingText:"Profile form"];
 
-  NSData* apcData = [ActorAppInterface fetchLatestAPC];
+  NSData* apcData = [self fetchLatestAPC];
   optimization_guide::proto::PageContext pageContext;
   GREYAssertTrue(pageContext.ParseFromArray([apcData bytes], [apcData length]),
                  @"Failed to parse PageContext");

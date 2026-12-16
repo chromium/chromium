@@ -38,6 +38,7 @@
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/optimization_guide/core/page_content_proto_serializer.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
@@ -894,9 +895,19 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
     }
     // Always runs after `ResolveCrossSiteFrameContent()`: it releases the
     // grafter's raw pointers into `_pageContext` before `_pageContext` moves.
-    if (shouldGraft) {
+    if (shouldGraft && _shouldGetAnnotatedPageContent && _rawScreenshotImage) {
+      // `screenshot_info` describes the tab screenshot, so it is written only
+      // when a screenshot was captured, like desktop's
+      // `screenshot_result.has_value()` gate. `_rawScreenshotImage` is set
+      // only when `_shouldGetSnapshot` is YES, and if encoding then fails,
+      // the result is `kScreenshotError`. So `screenshot_info` is never sent
+      // without a tab screenshot.
       _grafter.PopulateScreenshotInfo(
-          _pageContext->mutable_annotated_page_content());
+          _pageContext->mutable_annotated_page_content(),
+          IsPageContextScreenshotIframeInfoForAllFramesEnabled());
+    } else if (shouldGraft) {
+      // A null APC skips the tree walk and only releases the records.
+      _grafter.PopulateScreenshotInfo(nullptr, /*all_frames=*/false);
     }
     if (_rawScreenshotImage) {
       [self applyRedactionsAndEncodeScreenshot:_rawScreenshotImage];

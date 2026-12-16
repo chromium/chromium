@@ -15,6 +15,7 @@
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
@@ -63,6 +64,11 @@ std::unique_ptr<net::test_server::HttpResponse> EchoResponse(
       content.c_str()));
   return response;
 }
+
+// Test-side wait for `-fetchLatestAPC`. It must exceed the app-side APC fetch
+// timeout (10 s, `kApcFetchingTimeout` in `actor_app_interface.mm`), so that
+// the app reports its own result first.
+constexpr base::TimeDelta kFetchLatestAPCWaitTimeout = base::Seconds(15);
 
 }  // namespace
 
@@ -266,6 +272,24 @@ FindNodeResult FindNodeWithText(
 
   GREYAssertTrue(success, @"Actions timed out.");
   GREYAssertNil(executionError, @"Actions failed: %@", executionError);
+}
+
+- (NSData*)fetchLatestAPC {
+  __block NSData* apcData = nil;
+  __block BOOL fetchCompleted = NO;
+  [ActorAppInterface fetchLatestAPCWithCompletion:^(NSData* data) {
+    apcData = data;
+    fetchCompleted = YES;
+  }];
+
+  BOOL success = [[GREYCondition conditionWithName:@"Wait for APC fetch"
+                                             block:^BOOL {
+                                               return fetchCompleted;
+                                             }]
+      waitWithTimeout:kFetchLatestAPCWaitTimeout.InSecondsF()];
+  GREYAssertTrue(success, @"APC fetch timed out.");
+  GREYAssertNotNil(apcData, @"Failed to fetch APC.");
+  return apcData;
 }
 
 @end

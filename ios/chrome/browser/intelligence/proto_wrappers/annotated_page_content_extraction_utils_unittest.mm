@@ -367,7 +367,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       grafter, registrar, /*include_same_site_only=*/true, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   // Releases any record so no `raw_ptr` into `apc` outlives it.
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   // Same-origin placeholder should not be redacted.
   EXPECT_TRUE(same_origin_placeholder->content_attributes()
@@ -433,7 +433,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
   optimization_guide::proto::AnnotatedPageContent apc;
   apc.mutable_main_frame_data()->set_url("https://example.com");
 
-  // A visible box lets the placeholder be recorded for `screenshot_info`.
+  // A visible box lets the placeholder be listed in `screenshot_info`.
   optimization_guide::proto::ContentNode* cross_site_placeholder =
       AddChildWithGeometry(apc.mutable_root_node(),
                            optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME,
@@ -456,7 +456,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       grafter, registrar, /*include_same_site_only=*/false, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   // Cross-site placeholder should NOT be redacted when same-site gating is off.
   ASSERT_TRUE(cross_site_placeholder->content_attributes()
@@ -469,7 +469,12 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       cross_site_placeholder->content_attributes().iframe_data().frame_data();
   EXPECT_FALSE(frame_data.has_url());
   EXPECT_FALSE(frame_data.has_security_origin());
-  EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+  // The iframe is listed without the stale DOM `url` or `security_origin`.
+  const optimization_guide::proto::ScreenshotInfo& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
+  EXPECT_FALSE(screenshot_info.iframe_info(0).has_url());
+  EXPECT_FALSE(screenshot_info.iframe_info(0).has_security_origin());
 }
 
 // Tests that when `include_same_site_only` is false, an unresolved placeholder
@@ -495,7 +500,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
   optimization_guide::proto::AnnotatedPageContent apc;
   apc.mutable_main_frame_data()->set_url("https://example.com");
 
-  // A visible box lets the placeholder be recorded for `screenshot_info`.
+  // A visible box lets the placeholder be listed in `screenshot_info`.
   optimization_guide::proto::ContentNode* placeholder = AddChildWithGeometry(
       apc.mutable_root_node(),
       optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME,
@@ -513,7 +518,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       grafter, registrar, /*include_same_site_only=*/false, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   const optimization_guide::proto::IframeData& iframe_data =
       placeholder->content_attributes().iframe_data();
@@ -524,7 +529,14 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
   EXPECT_FALSE(iframe_data.frame_data().security_origin().opaque());
   EXPECT_EQ(iframe_data.frame_data().security_origin().value(),
             "https://different-domain.com");
-  EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+  // The iframe is listed with the committed `url` and `security_origin`.
+  const optimization_guide::proto::ScreenshotInfo& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
+  EXPECT_EQ(screenshot_info.iframe_info(0).url(),
+            "https://different-domain.com/navigated");
+  EXPECT_EQ(screenshot_info.iframe_info(0).security_origin().value(),
+            "https://different-domain.com");
 }
 
 // Tests that `PopulateAPCNodeFromContentTree` registers a remote iframe
@@ -807,7 +819,7 @@ TEST_F(
       grafter, registrar, /*include_same_site_only=*/true, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   EXPECT_EQ(apc.root_node().children_nodes_size(), 0);
   EXPECT_FALSE(apc.has_gemini_in_chrome_page_metadata());
@@ -999,7 +1011,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       /*include_same_site_only=*/true, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   // 1. The cross-site iframe node in `root_node` must be redacted with
   // REASON_CROSS_SITE and have its `frame_data` stripped.
@@ -1178,7 +1190,7 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
         /*include_same_site_only=*/true, &apc,
         web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
     TranslateIframeNodeGeometries(&apc);
-    grafter.PopulateScreenshotInfo(&apc);
+    grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
     ASSERT_EQ(apc.root_node().children_nodes_size(), 1);
     const auto& iframe_node = apc.root_node().children_nodes(0);
@@ -1607,19 +1619,22 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       grafter, registrar, /*include_same_site_only=*/true, &apc,
       web_state.GetWebFramesManager(web::ContentWorld::kPageContentWorld));
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
   grafter.set_has_sensitive_fields_to_redact(true);
   grafter.CollectFormControlRedactionBoxesFromTree(apc.root_node());
 
-  // Boxes are offset by A's outer box origin (30, -100). B stays inside A's
-  // visible area (30, 0, 300, 200); C at (180, -40) is clipped to it. D at
-  // (180, -90, 100, 60) is fully clipped, so it has no entry.
+  // A is listed first. B and C are offset by A's outer box origin (30, -100).
+  // B stays inside A's visible area (30, 0, 300, 200); C at (180, -40) is
+  // clipped to it. D at (180, -90, 100, 60) is fully clipped, so it has no
+  // entry.
   const optimization_guide::proto::ScreenshotInfo& screenshot_info =
       apc.gemini_in_chrome_page_metadata().screenshot_info();
-  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 3);
   EXPECT_EQ(ToGfxRect(screenshot_info.iframe_info(0).bounding_box()),
-            gfx::Rect(50, 50, 100, 80));
+            gfx::Rect(30, 0, 300, 200));
   EXPECT_EQ(ToGfxRect(screenshot_info.iframe_info(1).bounding_box()),
+            gfx::Rect(50, 50, 100, 80));
+  EXPECT_EQ(ToGfxRect(screenshot_info.iframe_info(2).bounding_box()),
             gfx::Rect(180, 0, 100, 40));
 
   // The second field at (130, -10) is clipped; the third field at (130, -80)

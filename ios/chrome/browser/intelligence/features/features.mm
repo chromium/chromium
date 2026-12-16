@@ -1264,6 +1264,14 @@ bool IsPageContextScreenshotPasswordRedactionEnabled() {
   return base::FeatureList::IsEnabled(kPageContextScreenshotPasswordRedaction);
 }
 
+BASE_FEATURE(kPageContextScreenshotIframeInfoForAllFrames,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsPageContextScreenshotIframeInfoForAllFramesEnabled() {
+  return base::FeatureList::IsEnabled(
+      kPageContextScreenshotIframeInfoForAllFrames);
+}
+
 BASE_FEATURE(kGeminiInsightsChipAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsGeminiInsightsChipAblationEnabled() {

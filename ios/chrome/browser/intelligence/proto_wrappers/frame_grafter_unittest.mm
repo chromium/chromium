@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
 
 #import <map>
+#import <string>
 #import <vector>
 
 #import "base/functional/bind.h"
@@ -46,6 +47,17 @@ optimization_guide::proto::ContentNode* AddIframePlaceholder(
   // A fully visible iframe has equal outer and visible boxes.
   *geometry->mutable_outer_bounding_box() = *box;
   return placeholder;
+}
+
+void SetFrameData(optimization_guide::proto::ContentNode* iframe_node,
+                  const std::string& url,
+                  const std::string& origin) {
+  auto* frame_data = iframe_node->mutable_content_attributes()
+                         ->mutable_iframe_data()
+                         ->mutable_frame_data();
+  frame_data->set_url(url);
+  frame_data->mutable_security_origin()->set_opaque(false);
+  frame_data->mutable_security_origin()->set_value(origin);
 }
 
 }  // namespace
@@ -385,7 +397,7 @@ TEST_F(FrameGrafterTest,
 
   grafter.ResolveUnregisteredContent(mapping_lookup, base::DoNothing(),
                                      unresolved_handler);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   EXPECT_TRUE(unresolved_tokens.empty());
   EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
@@ -587,7 +599,7 @@ TEST_F(FrameGrafterTest, NestedCrossSitePlaceholdersInUnresolvedContent) {
                                      unresolved_handler);
 
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   EXPECT_EQ(placed_count, 1);
   EXPECT_EQ(unresolved_count, 2);
@@ -596,8 +608,18 @@ TEST_F(FrameGrafterTest, NestedCrossSitePlaceholdersInUnresolvedContent) {
   ASSERT_TRUE(apc.has_gemini_in_chrome_page_metadata());
   const auto& screenshot_info =
       apc.gemini_in_chrome_page_metadata().screenshot_info();
-  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
-  const auto& info = screenshot_info.iframe_info(0);
+  // The grafted parent iframe is listed first (DFS order), without url/origin
+  // because its declared content has no frame data.
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+  const auto& parent_info = screenshot_info.iframe_info(0);
+  EXPECT_FALSE(parent_info.has_url());
+  EXPECT_FALSE(parent_info.has_security_origin());
+  EXPECT_EQ(parent_info.bounding_box().x(), 50);
+  EXPECT_EQ(parent_info.bounding_box().y(), 100);
+  EXPECT_EQ(parent_info.bounding_box().width(), 300);
+  EXPECT_EQ(parent_info.bounding_box().height(), 200);
+
+  const auto& info = screenshot_info.iframe_info(1);
   EXPECT_EQ(info.url(), "https://cross-site.example/frame");
   EXPECT_FALSE(info.security_origin().opaque());
   EXPECT_EQ(info.security_origin().value(), "https://cross-site.example");
@@ -1098,7 +1120,7 @@ TEST_F(FrameGrafterTest,
   apc.mutable_viewport_geometry()->set_width(390);
   apc.mutable_viewport_geometry()->set_height(844);
 
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   ASSERT_TRUE(apc.has_gemini_in_chrome_page_metadata());
   ASSERT_TRUE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
@@ -1146,9 +1168,231 @@ TEST_F(FrameGrafterTest,
   ASSERT_FALSE(nested_placeholder->content_attributes()
                    .geometry()
                    .has_visible_bounding_box());
-  grafter.PopulateScreenshotInfo(&apc);
+  // With `all_frames`, the visible parent iframe would be listed.
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/false);
 
   EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+}
+
+// Tests that `PopulateScreenshotInfo` lists every visible iframe in DFS order
+// with the url and origin of its `frame_data`, even without any record.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_AddsEntryForEveryVisibleIframe) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  apc.mutable_viewport_geometry()->set_width(390);
+  apc.mutable_viewport_geometry()->set_height(844);
+  optimization_guide::proto::ContentNode* same_site_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 10, 20, 300, 200);
+  SetFrameData(same_site_iframe, "https://sub.example.com/frame",
+               "https://sub.example.com");
+  optimization_guide::proto::ContentNode* cross_site_iframe =
+      AddIframePlaceholder(same_site_iframe, 30, 40, 100, 80);
+  SetFrameData(cross_site_iframe, "https://cross-site.example/frame",
+               "https://cross-site.example");
+  FrameGrafter grafter;
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
+
+  ASSERT_TRUE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+  const auto& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  EXPECT_EQ(screenshot_info.screenshot_size().width(), 390);
+  EXPECT_EQ(screenshot_info.screenshot_size().height(), 844);
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+
+  const auto& same_site_info = screenshot_info.iframe_info(0);
+  EXPECT_EQ(same_site_info.url(), "https://sub.example.com/frame");
+  EXPECT_EQ(same_site_info.security_origin().value(),
+            "https://sub.example.com");
+  EXPECT_EQ(same_site_info.bounding_box().x(), 10);
+  EXPECT_EQ(same_site_info.bounding_box().y(), 20);
+  EXPECT_EQ(same_site_info.bounding_box().width(), 300);
+  EXPECT_EQ(same_site_info.bounding_box().height(), 200);
+  EXPECT_TRUE(same_site_info.bounding_box().is_screenshot_relative());
+
+  const auto& cross_site_info = screenshot_info.iframe_info(1);
+  EXPECT_EQ(cross_site_info.url(), "https://cross-site.example/frame");
+  EXPECT_EQ(cross_site_info.security_origin().value(),
+            "https://cross-site.example");
+  EXPECT_EQ(cross_site_info.bounding_box().x(), 30);
+  EXPECT_EQ(cross_site_info.bounding_box().y(), 40);
+  EXPECT_EQ(cross_site_info.bounding_box().width(), 100);
+  EXPECT_EQ(cross_site_info.bounding_box().height(), 80);
+  EXPECT_TRUE(cross_site_info.bounding_box().is_screenshot_relative());
+}
+
+// Tests that a redacted placeholder, which lost its `frame_data`, takes its url
+// and origin from its record, while other iframes are still listed.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_UsesRecordForRedactedPlaceholder) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode* redacted_placeholder =
+      AddIframePlaceholder(apc.mutable_root_node(), 5, 10, 50, 60);
+  SetFrameData(redacted_placeholder, "https://cross-site.example/redacted",
+               "https://cross-site.example");
+  optimization_guide::proto::ContentNode* grafted_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 100, 120, 70, 80);
+  SetFrameData(grafted_iframe, "https://example.com/grafted",
+               "https://example.com");
+  FrameGrafter grafter;
+  grafter.RecordCrossSiteIframePlaceholder(*redacted_placeholder);
+  // Redaction replaces `frame_data` through the `IframeData.data` oneof.
+  redacted_placeholder->mutable_content_attributes()
+      ->mutable_iframe_data()
+      ->mutable_redacted_frame_metadata()
+      ->set_reason(
+          optimization_guide::proto::
+              IframeData_RedactedFrameMetadata_Reason_REASON_CROSS_SITE);
+  ASSERT_FALSE(redacted_placeholder->content_attributes()
+                   .iframe_data()
+                   .has_frame_data());
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
+
+  const auto& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+
+  const auto& redacted_info = screenshot_info.iframe_info(0);
+  EXPECT_EQ(redacted_info.url(), "https://cross-site.example/redacted");
+  EXPECT_EQ(redacted_info.security_origin().value(),
+            "https://cross-site.example");
+  EXPECT_EQ(redacted_info.bounding_box().x(), 5);
+  EXPECT_EQ(redacted_info.bounding_box().y(), 10);
+
+  const auto& grafted_info = screenshot_info.iframe_info(1);
+  EXPECT_EQ(grafted_info.url(), "https://example.com/grafted");
+  EXPECT_EQ(grafted_info.security_origin().value(), "https://example.com");
+  EXPECT_EQ(grafted_info.bounding_box().x(), 100);
+  EXPECT_EQ(grafted_info.bounding_box().y(), 120);
+}
+
+// Tests that a visible iframe without `frame_data` or a record is listed
+// without url or origin, so the server treats it as cross-site.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_IframeWithoutFrameDataFailsClosed) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  AddIframePlaceholder(apc.mutable_root_node(), 15, 25, 120, 90);
+  FrameGrafter grafter;
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
+
+  const auto& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
+  const auto& info = screenshot_info.iframe_info(0);
+  EXPECT_FALSE(info.has_url());
+  EXPECT_FALSE(info.has_security_origin());
+  EXPECT_EQ(info.bounding_box().x(), 15);
+  EXPECT_EQ(info.bounding_box().y(), 25);
+  EXPECT_EQ(info.bounding_box().width(), 120);
+  EXPECT_EQ(info.bounding_box().height(), 90);
+  EXPECT_TRUE(info.bounding_box().is_screenshot_relative());
+}
+
+// Tests that an iframe url is kept only if it is same-origin with the entry's
+// origin. A mismatched url from `frame_data` or from a record is dropped, and
+// so is an `about:blank` url. The origin is always kept.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_KeepsUrlOnlyIfSameOriginWithOrigin) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode* matching_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 0, 0, 10, 10);
+  SetFrameData(matching_iframe, "https://example.com/frame",
+               "https://example.com");
+  optimization_guide::proto::ContentNode* spoofed_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 20, 0, 10, 10);
+  SetFrameData(spoofed_iframe, "https://www.google.com/recaptcha/api",
+               "https://evil.example");
+  optimization_guide::proto::ContentNode* spoofed_placeholder =
+      AddIframePlaceholder(apc.mutable_root_node(), 40, 0, 10, 10);
+  SetFrameData(spoofed_placeholder, "https://www.google.com/recaptcha/api",
+               "https://evil.example");
+  optimization_guide::proto::ContentNode* about_blank_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 60, 0, 10, 10);
+  SetFrameData(about_blank_iframe, "about:blank", "https://example.com");
+  FrameGrafter grafter;
+  grafter.RecordCrossSiteIframePlaceholder(*spoofed_placeholder);
+  spoofed_placeholder->mutable_content_attributes()
+      ->mutable_iframe_data()
+      ->mutable_redacted_frame_metadata()
+      ->set_reason(
+          optimization_guide::proto::
+              IframeData_RedactedFrameMetadata_Reason_REASON_CROSS_SITE);
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
+
+  const auto& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 4);
+
+  const auto& matching_info = screenshot_info.iframe_info(0);
+  EXPECT_EQ(matching_info.url(), "https://example.com/frame");
+  EXPECT_EQ(matching_info.security_origin().value(), "https://example.com");
+
+  const auto& spoofed_info = screenshot_info.iframe_info(1);
+  EXPECT_FALSE(spoofed_info.has_url());
+  EXPECT_EQ(spoofed_info.security_origin().value(), "https://evil.example");
+  EXPECT_EQ(spoofed_info.bounding_box().x(), 20);
+
+  const auto& spoofed_record_info = screenshot_info.iframe_info(2);
+  EXPECT_FALSE(spoofed_record_info.has_url());
+  EXPECT_EQ(spoofed_record_info.security_origin().value(),
+            "https://evil.example");
+  EXPECT_EQ(spoofed_record_info.bounding_box().x(), 40);
+
+  const auto& about_blank_info = screenshot_info.iframe_info(3);
+  EXPECT_FALSE(about_blank_info.has_url());
+  EXPECT_EQ(about_blank_info.security_origin().value(), "https://example.com");
+}
+
+// Tests that `screenshot_info` is not written when no iframe has a visible box.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_OmitsScreenshotInfoWithoutVisibleIframes) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  apc.mutable_viewport_geometry()->set_width(390);
+  apc.mutable_viewport_geometry()->set_height(844);
+  apc.mutable_root_node()
+      ->add_children_nodes()
+      ->mutable_content_attributes()
+      ->set_attribute_type(optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT);
+  optimization_guide::proto::ContentNode* hidden_iframe =
+      apc.mutable_root_node()->add_children_nodes();
+  hidden_iframe->mutable_content_attributes()->set_attribute_type(
+      optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
+  SetFrameData(hidden_iframe, "https://example.com/hidden",
+               "https://example.com");
+  FrameGrafter grafter;
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
+
+  EXPECT_FALSE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
+}
+
+// Tests that `PopulateScreenshotInfo` lists only the recorded cross-site iframe
+// placeholders when `all_frames` is false.
+TEST_F(FrameGrafterTest,
+       PopulateScreenshotInfo_OnlyRecordsWhenAllFramesDisabled) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode* recorded_placeholder =
+      AddIframePlaceholder(apc.mutable_root_node(), 5, 10, 50, 60);
+  SetFrameData(recorded_placeholder, "https://cross-site.example/recorded",
+               "https://cross-site.example");
+  optimization_guide::proto::ContentNode* grafted_iframe =
+      AddIframePlaceholder(apc.mutable_root_node(), 100, 120, 70, 80);
+  SetFrameData(grafted_iframe, "https://example.com/grafted",
+               "https://example.com");
+  FrameGrafter grafter;
+  grafter.RecordCrossSiteIframePlaceholder(*recorded_placeholder);
+
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/false);
+
+  const auto& screenshot_info =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
+  EXPECT_EQ(screenshot_info.iframe_info(0).url(),
+            "https://cross-site.example/recorded");
+  EXPECT_EQ(screenshot_info.iframe_info(0).bounding_box().x(), 5);
 }
 
 // Tests that a cross-site iframe nested inside an ancestor iframe includes the
@@ -1233,15 +1477,22 @@ TEST_F(FrameGrafterTest, NestedCrossSiteIframeUsesTranslatedBox) {
   apc.mutable_viewport_geometry()->set_height(844);
 
   TranslateIframeNodeGeometries(&apc);
-  grafter.PopulateScreenshotInfo(&apc);
+  grafter.PopulateScreenshotInfo(&apc, /*all_frames=*/true);
 
   ASSERT_TRUE(apc.has_gemini_in_chrome_page_metadata());
   ASSERT_TRUE(apc.gemini_in_chrome_page_metadata().has_screenshot_info());
   const auto& screenshot_info =
       apc.gemini_in_chrome_page_metadata().screenshot_info();
-  ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
+  // The grafted parent iframe is listed first (DFS order), without url/origin
+  // because its declared content has no frame data.
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+  const auto& parent_info = screenshot_info.iframe_info(0);
+  EXPECT_FALSE(parent_info.has_url());
+  EXPECT_FALSE(parent_info.has_security_origin());
+  EXPECT_EQ(parent_info.bounding_box().x(), 50);
+  EXPECT_EQ(parent_info.bounding_box().y(), 100);
 
-  const auto& info = screenshot_info.iframe_info(0);
+  const auto& info = screenshot_info.iframe_info(1);
   EXPECT_EQ(info.url(), "https://nested.example/frame");
   EXPECT_FALSE(info.security_origin().opaque());
   EXPECT_EQ(info.security_origin().value(), "https://nested.example");

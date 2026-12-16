@@ -76,6 +76,11 @@ FindNodeResult FindNodeWithText(
 // Executes the given `actions` and waits for completion.
 - (void)executeActions:(const optimization_guide::proto::Actions&)actions;
 
+// Fetches the latest serialized optimization_guide::proto::PageContext, with
+// the tab observation config and a tab screenshot. Fails the test if the fetch
+// times out or returns nil.
+- (NSData*)fetchLatestAPC;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_TOOLS_TEST_ACTOR_TOOLS_BASE_TEST_CASE_H_

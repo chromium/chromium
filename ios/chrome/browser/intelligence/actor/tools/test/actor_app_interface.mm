@@ -13,7 +13,7 @@
 #import "base/memory/weak_ptr.h"
 #import "base/no_destructor.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/test/ios/wait_util.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/time/time.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/autofill/core/browser/foundations/autofill_manager.h"
@@ -295,10 +295,11 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
   completion(nil);
 }
 
-+ (NSData*)fetchLatestAPC {
++ (void)fetchLatestAPCWithCompletion:(void (^)(NSData* apcData))completion {
   web::WebState* web_state = chrome_test_util::GetCurrentWebState();
   if (!web_state) {
-    return nil;
+    completion(nil);
+    return;
   }
 
   PageContextWrapperConfig config =
@@ -307,35 +308,36 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
           .SetUseRichExtractionWithActionable(true)
           .SetIncludeSameSiteOnly(true)
           .SetExtractAutofill(true)
+          .SetSnapshotCachePolicy(
+              PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache)
           .Build();
 
-  __block NSData* resultData = nil;
-  __block BOOL completed = NO;
-
-  PageContextWrapper* wrapper = [[PageContextWrapper alloc]
+  // The completion callback keeps `wrapper` alive until extraction ends, then
+  // releases it in a posted task, after the callback has returned.
+  __block PageContextWrapper* wrapper = [[PageContextWrapper alloc]
         initWithWebState:web_state
                   config:config
       completionCallback:base::BindOnce(^(
                              PageContextWrapperCallbackResponse response) {
+        NSData* resultData = nil;
         if (response.has_value()) {
           std::string serialized;
           response.value()->SerializeToString(&serialized);
           resultData = [NSData dataWithBytes:serialized.data()
                                       length:serialized.length()];
         }
-        completed = YES;
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(^{
+              wrapper = nil;
+            }));
+        completion(resultData);
       })];
+  // Like the tab observation, takes a snapshot: `screenshot_info` is sent only
+  // with one. The snapshot completes asynchronously, so this method must not
+  // block the main thread while it waits.
   wrapper.shouldGetAnnotatedPageContent = YES;
+  wrapper.shouldGetSnapshot = YES;
   [wrapper populatePageContextFieldsAsyncWithTimeout:kApcFetchingTimeout];
-
-  bool success =
-      base::test::ios::WaitUntilConditionOrTimeout(kApcFetchingTimeout, ^bool {
-        return completed;
-      });
-  if (!success) {
-    return nil;
-  }
-  return resultData;
 }
 
 + (void)observeCurrentTabScreenshotWithCompletion:

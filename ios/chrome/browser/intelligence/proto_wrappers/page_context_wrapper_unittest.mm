@@ -21,6 +21,7 @@
 #import "base/files/scoped_temp_dir.h"
 #import "base/functional/callback_helpers.h"
 #import "base/no_destructor.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/run_loop.h"
 #import "base/strings/strcat.h"
 #import "base/strings/string_number_conversions.h"
@@ -818,6 +819,40 @@ class PageContextWrapperTest : public PlatformTest {
     EXPECT_EQ(redaction_box.origin.y, expected_y);
     EXPECT_EQ(redaction_box.size.width, 40);
     EXPECT_EQ(redaction_box.size.height, 20);
+  }
+
+  // Loads a 70x60 same-origin iframe at (20, `iframe_top`) that holds a 40x20
+  // sandboxed iframe at local (5, 30), and waits for both frames to register.
+  // The sandboxed frame has an opaque origin, so it is never same-site and its
+  // placeholder is recorded for `screenshot_info`.
+  void LoadPageWithNestedSandboxedIframe(int iframe_top) {
+    auto child_page = HtmlPage(
+        "Sandboxed Child",
+        RawHtml("<style>html, body { margin: 0; padding: 0; }</style>"
+                "<iframe sandbox srcdoc='Cross-site text' style='position: "
+                "absolute; left: 5px; top: 30px; width: 40px; height: 20px; "
+                "margin: 0; padding: 0; border: none;'></iframe>"));
+    auto page_structure = HtmlPage(
+        "Main Frame",
+        RawHtml(base::StringPrintf(
+            "<style>"
+            "html, body { margin: 0; padding: 0; }"
+            "iframe { position: absolute; left: 20px; top: %dpx; width: "
+            "70px; height: 60px; border: none; margin: 0; padding: 0; }"
+            "</style>",
+            iframe_top)),
+        Iframe(TestOrigin::kMain, std::move(child_page), "iframe_same"));
+
+    std::string main_html = page_helper_->Build(page_structure);
+    web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                        test_server_.GetURL(kMainPagePath), web_state());
+
+    auto* frames_manager = web_state()->GetWebFramesManager(
+        extractor_feature()->GetSupportedContentWorld());
+    ASSERT_TRUE(
+        base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(5), ^{
+          return frames_manager->GetAllWebFrames().size() >= 2;
+        }));
   }
 
   web::FakeWebClient* GetWebClient() {
@@ -10395,12 +10430,12 @@ TEST_F(PageContextWrapperTest,
                 .text_content(),
             "Staying same-site text");
 
-  // 3. `screenshot_info` must record both cross-site iframes (and not the
-  // same-site sibling), scrubbing `url` and `security_origin` on the unmapped
-  // navigated iframe while preserving committed metadata on the mapped one.
+  // 3. `screenshot_info` must list every visible iframe, scrubbing `url` and
+  // `security_origin` on the unmapped navigated iframe while carrying committed
+  // metadata on the grafted same-site sibling and the mapped cross-site iframe.
   const auto& screenshot_info =
       annotated_page_content.gemini_in_chrome_page_metadata().screenshot_info();
-  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 3);
 
   const auto& navigated_info = screenshot_info.iframe_info(0);
   EXPECT_GT(navigated_info.bounding_box().width(), 0);
@@ -10409,7 +10444,16 @@ TEST_F(PageContextWrapperTest,
   EXPECT_FALSE(navigated_info.has_url());
   EXPECT_FALSE(navigated_info.has_security_origin());
 
-  const auto& mapped_cross_site_info = screenshot_info.iframe_info(1);
+  GURL staying_url = page_helper_->GetUrlForId("staying_frame");
+  const auto& staying_info = screenshot_info.iframe_info(1);
+  EXPECT_GT(staying_info.bounding_box().width(), 0);
+  EXPECT_GT(staying_info.bounding_box().height(), 0);
+  EXPECT_TRUE(staying_info.bounding_box().is_screenshot_relative());
+  EXPECT_EQ(staying_info.url(), staying_url.spec());
+  EXPECT_EQ(staying_info.security_origin().value(),
+            url::Origin::Create(staying_url).Serialize());
+
+  const auto& mapped_cross_site_info = screenshot_info.iframe_info(2);
   EXPECT_EQ(mapped_cross_site_info.url(), resolved_cross_site_url.spec());
   EXPECT_FALSE(mapped_cross_site_info.security_origin().opaque());
   EXPECT_EQ(mapped_cross_site_info.security_origin().value(),
@@ -10520,7 +10564,17 @@ TEST_F(PageContextWrapperTest,
 // Tests that when `include_same_site_only` is disabled.
 // 1. Same-site cross-origin subdomain iframes are extracted and grafted.
 // 2. Cross-site iframes are ALSO extracted and grafted (not skipped/redacted).
+// 3. `screenshot_info` of the tab screenshot lists both iframes with their
+//    committed metadata.
 TEST_F(PageContextWrapperTest, ExtractPageContext_SameSiteOnlyDisabled) {
+  // Password redaction makes the extractor emit iframe geometry in
+  // non-actionable mode.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kPageContextScreenshotIframeInfoForAllFrames,
+                            kPageContextScreenshotPasswordRedaction},
+      /*disabled_features=*/{});
+
   auto page_structure = HtmlPage(
       "Main", Paragraph("Main frame text"),
       Iframe(TestOrigin::kCrossA,
@@ -10557,6 +10611,7 @@ TEST_F(PageContextWrapperTest, ExtractPageContext_SameSiteOnlyDisabled) {
   PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
       web_state(), config, ^(PageContextWrapper* wrapper) {
         wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetSnapshot = YES;
       });
 
   ASSERT_TRUE(response.has_value());
@@ -10604,6 +10659,23 @@ TEST_F(PageContextWrapperTest, ExtractPageContext_SameSiteOnlyDisabled) {
                 .text_data()
                 .text_content(),
             "Cross-site iframe text");
+
+  const auto& screenshot_info =
+      annotated_page_content.gemini_in_chrome_page_metadata().screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+  const auto& subdomain_info = screenshot_info.iframe_info(0);
+  EXPECT_EQ(subdomain_info.url(), resolved_subdomain_url.spec());
+  EXPECT_EQ(subdomain_info.security_origin().value(),
+            url::Origin::Create(resolved_subdomain_url).Serialize());
+  const auto& cross_site_info = screenshot_info.iframe_info(1);
+  EXPECT_EQ(cross_site_info.url(), resolved_cross_site_url.spec());
+  EXPECT_EQ(cross_site_info.security_origin().value(),
+            url::Origin::Create(resolved_cross_site_url).Serialize());
+  for (const auto& info : screenshot_info.iframe_info()) {
+    EXPECT_GT(info.bounding_box().width(), 0);
+    EXPECT_GT(info.bounding_box().height(), 0);
+    EXPECT_TRUE(info.bounding_box().is_screenshot_relative());
+  }
 }
 
 UIImage* CreateTestImage(CGSize size, CGFloat scale) {
@@ -11753,32 +11825,8 @@ TEST_F(
 TEST_F(
     PageContextWrapperTest,
     PopulatePageContext_PartiallyScrolledIframeNestedCrossSiteIframeInfoUsesOuterOrigin) {
-  // The sandboxed frame has an opaque origin, so it is never same-site and its
-  // placeholder is recorded for `screenshot_info`.
-  auto child_page = HtmlPage(
-      "Sandboxed Child",
-      RawHtml("<style>html, body { margin: 0; padding: 0; }</style>"
-              "<iframe sandbox srcdoc='Cross-site text' style='position: "
-              "absolute; left: 5px; top: 30px; width: 40px; height: 20px; "
-              "margin: 0; padding: 0; border: none;'></iframe>"));
-  auto page_structure = HtmlPage(
-      "Main Frame",
-      RawHtml("<style>"
-              "html, body { margin: 0; padding: 0; }"
-              "iframe { position: absolute; left: 20px; top: -20px; width: "
-              "70px; height: 60px; border: none; margin: 0; padding: 0; }"
-              "</style>"),
-      Iframe(TestOrigin::kMain, std::move(child_page), "iframe_same"));
-
-  std::string main_html = page_helper_->Build(page_structure);
-  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
-                      test_server_.GetURL(kMainPagePath), web_state());
-
-  auto* frames_manager = web_state()->GetWebFramesManager(
-      extractor_feature()->GetSupportedContentWorld());
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(5), ^{
-    return frames_manager->GetAllWebFrames().size() >= 2;
-  }));
+  ASSERT_NO_FATAL_FAILURE(
+      LoadPageWithNestedSandboxedIframe(/*iframe_top=*/-20));
 
   PageContextWrapperConfigBuilder config_builder;
   config_builder.SetGraftCrossOriginFrameContent(true);
@@ -11792,9 +11840,83 @@ TEST_F(
   PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
       web_state(), config, ^(PageContextWrapper* wrapper) {
         wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetSnapshot = YES;
       });
 
   ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value()->has_tab_screenshot());
+  const optimization_guide::proto::ScreenshotInfo& screenshot_info =
+      response.value()
+          ->annotated_page_content()
+          .gemini_in_chrome_page_metadata()
+          .screenshot_info();
+  ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
+
+  // `PageContextWrapper` scales `iframe_info` boxes by the web view zoom scale
+  // to match the tab screenshot. This page has no viewport tag, so it renders
+  // below 1x in the 100x100 web view.
+  const CGFloat zoom_scale =
+      web_state()->GetWebViewProxy().scrollViewProxy.zoomScale;
+  auto scaled = [zoom_scale](int value) {
+    return base::saturated_cast<int32_t>(value * zoom_scale);
+  };
+
+  // The inline same-origin iframe is listed first. It takes its url from its
+  // own document and its origin from the main frame. Its visible box is its
+  // outer box (20, -20, 70, 60) clipped to the top of the viewport.
+  const optimization_guide::proto::IframeInfo& same_origin_info =
+      screenshot_info.iframe_info(0);
+  EXPECT_EQ(same_origin_info.url(),
+            page_helper_->GetUrlForId("iframe_same").spec());
+  EXPECT_FALSE(same_origin_info.security_origin().opaque());
+  EXPECT_EQ(
+      same_origin_info.security_origin().value(),
+      url::Origin::Create(test_server_.GetURL(kMainPagePath)).Serialize());
+  const optimization_guide::proto::BoundingRect& same_origin_box =
+      same_origin_info.bounding_box();
+  EXPECT_TRUE(same_origin_box.is_screenshot_relative());
+  EXPECT_EQ(same_origin_box.x(), scaled(20));
+  EXPECT_EQ(same_origin_box.y(), 0);
+  EXPECT_EQ(same_origin_box.width(), scaled(70));
+  EXPECT_EQ(same_origin_box.height(), scaled(40));
+
+  // The same-origin iframe's outer box origin (20, -20) offsets the nested
+  // frame at local (5, 30).
+  const optimization_guide::proto::BoundingRect& box =
+      screenshot_info.iframe_info(1).bounding_box();
+  EXPECT_EQ(box.x(), scaled(25));
+  EXPECT_EQ(box.y(), scaled(10));
+  EXPECT_EQ(box.width(), scaled(40));
+  EXPECT_EQ(box.height(), scaled(20));
+}
+
+// Tests that disabling `kPageContextScreenshotIframeInfoForAllFrames` lists
+// only the recorded cross-site iframe placeholder, not its same-origin parent.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_IframeInfoListsOnlyRecordsWhenAllFramesDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kPageContextScreenshotIframeInfoForAllFrames);
+
+  ASSERT_NO_FATAL_FAILURE(LoadPageWithNestedSandboxedIframe(/*iframe_top=*/10));
+
+  PageContextWrapperConfigBuilder config_builder;
+  config_builder.SetGraftCrossOriginFrameContent(true);
+  config_builder.SetIncludeSameSiteOnly(true);
+  // Actionable mode extracts IFRAME geometry regardless of the screenshot
+  // redaction flags, so both iframes have a visible box and the kill switch
+  // alone decides that the same-origin parent is not listed.
+  config_builder.SetUseRichExtractionWithActionable(true);
+  PageContextWrapperConfig config = config_builder.Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value()->has_tab_screenshot());
   const optimization_guide::proto::ScreenshotInfo& screenshot_info =
       response.value()
           ->annotated_page_content()
@@ -11802,15 +11924,133 @@ TEST_F(
           .screenshot_info();
   ASSERT_EQ(screenshot_info.iframe_info_size(), 1);
 
-  // The same-origin iframe's outer box origin (20, -20) offsets the nested
-  // frame at local (5, 30).
+  // The same-origin iframe's outer box origin (20, 10) offsets the nested frame
+  // at local (5, 30).
+  // `PageContextWrapper` scales `iframe_info` boxes by the web view zoom scale
+  // to match the tab screenshot. This page has no viewport tag, so it renders
+  // below 1x in the 100x100 web view.
+  const CGFloat zoom_scale =
+      web_state()->GetWebViewProxy().scrollViewProxy.zoomScale;
+  auto scaled = [zoom_scale](int value) {
+    return base::saturated_cast<int32_t>(value * zoom_scale);
+  };
   const optimization_guide::proto::BoundingRect& box =
       screenshot_info.iframe_info(0).bounding_box();
-  EXPECT_EQ(box.x(), 25);
-  EXPECT_EQ(box.y(), 10);
-  EXPECT_EQ(box.width(), 40);
-  EXPECT_EQ(box.height(), 20);
+  EXPECT_EQ(box.x(), scaled(25));
+  EXPECT_EQ(box.y(), scaled(40));
+  EXPECT_EQ(box.width(), scaled(40));
+  EXPECT_EQ(box.height(), scaled(20));
 }
+
+// Tests that, like desktop, `screenshot_info` is sent only with a tab
+// screenshot: the same page with visible iframes gets no `screenshot_info`
+// without a snapshot, and gets its `iframe_info` with one.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_ScreenshotInfoOnlyWithTabScreenshot) {
+  ASSERT_NO_FATAL_FAILURE(LoadPageWithNestedSandboxedIframe(/*iframe_top=*/10));
+
+  PageContextWrapperConfigBuilder config_builder;
+  config_builder.SetGraftCrossOriginFrameContent(true);
+  config_builder.SetIncludeSameSiteOnly(true);
+  // Actionable mode extracts IFRAME geometry regardless of the screenshot
+  // redaction flags.
+  config_builder.SetUseRichExtractionWithActionable(true);
+  PageContextWrapperConfig config = config_builder.Build();
+
+  PageContextWrapperCallbackResponse no_snapshot_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(no_snapshot_response.has_value());
+  EXPECT_FALSE(no_snapshot_response.value()->has_tab_screenshot());
+  EXPECT_FALSE(no_snapshot_response.value()
+                   ->annotated_page_content()
+                   .has_gemini_in_chrome_page_metadata());
+
+  PageContextWrapperCallbackResponse snapshot_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+            wrapper.shouldGetSnapshot = YES;
+          });
+  ASSERT_TRUE(snapshot_response.has_value());
+  EXPECT_TRUE(snapshot_response.value()->has_tab_screenshot());
+  const optimization_guide::proto::GeminiInChromePageMetadata& metadata =
+      snapshot_response.value()
+          ->annotated_page_content()
+          .gemini_in_chrome_page_metadata();
+  ASSERT_TRUE(metadata.has_screenshot_info());
+  EXPECT_EQ(metadata.screenshot_info().iframe_info_size(), 2);
+}
+
+// Tests that with `kPageContextScreenshotIframeInfoForAllFrames` and
+// `include_same_site_only` both off, a grafted cross-site iframe gets no
+// `iframe_info`, even with a tab screenshot: no placeholder is recorded, so
+// `screenshot_info` is not written.
+TEST_F(PageContextWrapperTest,
+       ExtractPageContext_AllFramesAndSameSiteOnlyDisabled_NoIframeInfo) {
+  // Password redaction makes the extractor emit iframe geometry in
+  // non-actionable mode.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kPageContextScreenshotPasswordRedaction},
+      /*disabled_features=*/{kPageContextScreenshotIframeInfoForAllFrames});
+
+  auto page_structure = HtmlPage(
+      "Main", Paragraph("Main frame text"),
+      Iframe(TestOrigin::kCrossB,
+             HtmlPage("CrossSite", Paragraph("Cross-site iframe text")),
+             "cross_site_frame"));
+
+  std::string main_html = page_helper_->Build(page_structure);
+  GURL cross_site_url = page_helper_->GetUrlForId("cross_site_frame");
+  GURL resolved_cross_site_url =
+      xorigin_test_server_b_.GetURL("localhost", cross_site_url.path());
+  base::ReplaceSubstringsAfterOffset(&main_html, 0, cross_site_url.spec(),
+                                     resolved_cross_site_url.spec());
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfigBuilder config_builder;
+  config_builder.SetGraftCrossOriginFrameContent(true);
+  config_builder.SetIncludeSameSiteOnly(false);
+  config_builder.SetUseRichExtraction(true);
+  PageContextWrapperConfig config = config_builder.Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  const optimization_guide::proto::PageContext& page_context =
+      *response.value();
+  EXPECT_TRUE(page_context.has_tab_screenshot());
+
+  const auto& annotated_page_content = page_context.annotated_page_content();
+  const auto& root_node = annotated_page_content.root_node();
+  ASSERT_EQ(root_node.children_nodes_size(), 2);
+
+  // The cross-site iframe is grafted, unredacted, and has a visible box, so
+  // `kPageContextScreenshotIframeInfoForAllFrames` would list it.
+  const auto& cross_site_node = root_node.children_nodes(1);
+  const auto& cross_site_attributes = cross_site_node.content_attributes();
+  EXPECT_EQ(cross_site_attributes.attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
+  EXPECT_EQ(cross_site_attributes.iframe_data().frame_data().url(),
+            resolved_cross_site_url.spec());
+  EXPECT_FALSE(
+      cross_site_attributes.iframe_data().has_redacted_frame_metadata());
+  EXPECT_EQ(cross_site_node.children_nodes_size(), 1);
+  EXPECT_TRUE(cross_site_attributes.geometry().has_visible_bounding_box());
+
+  EXPECT_FALSE(annotated_page_content.gemini_in_chrome_page_metadata()
+                   .has_screenshot_info());
+}
+
 // Tests that the main frame `DocumentIdentifier` stays the same across
 // extractions of the same document, like on desktop, and changes when a new
 // document loads. Consumers key element IDs on this token across turns.
