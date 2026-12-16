@@ -303,13 +303,9 @@ BASE_FEATURE(kGeicAllowAssistantSwitch, base::FEATURE_DISABLED_BY_DEFAULT);
 // active).
 BASE_FEATURE(kGeicFre, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicHotkeyLocalScope,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+// Default-enabled platforms: all (launched on desktop; already enabled by
+// default on Android).
+BASE_FEATURE(kGlicHotkeyLocalScope, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Default-enabled platforms: desktop only (print shortcut not enabled on
 // Android). Enables printing Glic (both Floaty and Side Panel) via the print
