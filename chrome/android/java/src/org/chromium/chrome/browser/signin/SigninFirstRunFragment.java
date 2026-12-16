@@ -390,14 +390,11 @@ public class SigninFirstRunFragment extends Fragment
                     () -> {
                         mDelayedExitFirstRunCalledForTesting = true;
 
-                        // If the fragment is no longer added or the host activity is finishing,
-                        // someone else has handled the flow and we should not exit the FRE.
-                        var pageDelegate = getPageDelegate();
-                        if (!isAdded() || pageDelegate == null || requireActivity().isFinishing()) {
-                            return;
-                        }
+                        // If we've been detached, someone else has handled something, and it's no
+                        // longer clear that we should still be exiting the FRE.
+                        if (isDetached()) return;
 
-                        pageDelegate.exitFirstRun();
+                        assumeNonNull(getPageDelegate()).exitFirstRun();
                     },
                     FirstRunUtils.getSkipTosExitDelayMs());
         }
