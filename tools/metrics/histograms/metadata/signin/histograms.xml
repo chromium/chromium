@@ -57,6 +57,17 @@ chromium-metrics-reviews@google.com.
   <variant name="_Periodic" summary="Emitted once per 24 hours."/>
 </variants>
 
+<!-- LINT.IfChange(AccountSwitchingPromoAction) -->
+
+<variants name="AccountSwitchingPromoAction">
+  <variant name="Accepted" summary="accepted"/>
+  <variant name="Declined" summary="explicitly declined (Not now)"/>
+  <variant name="Dismissed"
+      summary="dismissed (close button, Escape key, or avatar pill)"/>
+</variants>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.cc:AccountSwitchingPromoAction) -->
+
 <!-- LINT.IfChange(AccountSwitchingSwitchBackSource) -->
 
 <variants name="AccountSwitchingSwitchBackSource">
@@ -1061,6 +1072,19 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitchingPromo.BubbleDismissReason"
+    enum="AccountSwitchingPromoBubbleDismissReason" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records why a displayed Desktop Smart Account Switching prompt bubble closed
+    without the user clicking accept or decline (Windows, macOS, and Linux).
+    Recorded once per non-accept, non-decline bubble closure, covering both
+    Dismissed and Ignored outcomes in Signin.AccountSwitchingPromo.Result.
+    Shared across the in-profile switch and new-profile experiment arms.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.Events"
     enum="AccountSwitchingPromoEvent" expires_after="2027-04-01">
   <owner>arthurmilchior@chromium.org</owner>
@@ -1089,6 +1113,33 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitchingPromo.Result"
+    enum="AccountSwitchingPromoResult" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the outcome of attempting to present the Desktop Smart Account
+    Switching prompt bubble after a profile is found eligible on cold startup
+    (Windows, macOS, and Linux). Recorded once per attempt when the bubble
+    resolves, fails to display, or is aborted during shutdown. Shared across the
+    in-profile switch and new-profile experiment arms.
+  </summary>
+</histogram>
+
+<histogram name="Signin.AccountSwitchingPromo.ShownCount" units="count"
+    expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the 1-based cumulative number of times the Desktop Smart Account
+    Switching prompt bubble has been shown in the profile, including the current
+    impression (Windows, macOS, and Linux). Recorded when the bubble is shown,
+    so attempts aborted before display do not increment the count. Values of 21
+    or more land in the overflow bucket. Shared across the in-profile switch and
+    new-profile experiment arms.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours"
     enum="Boolean" expires_after="2027-04-01">
   <owner>arthurmilchior@chromium.org</owner>
@@ -1109,6 +1160,37 @@ to monitor/debug fetching OAuth2 Token issues. -->
     removed from the device before the outcome is evaluated, or if the system
     clock moves backwards before the acceptance timestamp.
   </summary>
+</histogram>
+
+<histogram name="Signin.AccountSwitchingPromo.SwitchSucceeded"
+    enum="BooleanSuccess" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records whether an account switch started by accepting the Desktop Smart
+    Account Switching prompt bubble succeeded (Windows, macOS, and Linux).
+    Recorded when the switch finishes, or immediately as false if the account
+    pair is no longer eligible on accept. In the new-profile arm, recorded once
+    profile creation and its post-creation first run experience complete (true
+    if the new profile was created, even if its window closed mid-flow); not
+    recorded if the source profile shuts down before completion.
+  </summary>
+</histogram>
+
+<histogram
+    name="Signin.AccountSwitchingPromo.{AccountSwitchingPromoAction}AtShownCount"
+    units="count" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the 1-based cumulative number of times the Desktop Smart Account
+    Switching prompt bubble has been shown in the profile (including the current
+    impression) when the promo is {AccountSwitchingPromoAction} (Windows, macOS,
+    and Linux). Values of 21 or more land in the overflow bucket. Shared across
+    the in-profile switch and new-profile experiment arms.
+  </summary>
+  <token key="AccountSwitchingPromoAction"
+      variants="AccountSwitchingPromoAction"/>
 </histogram>
 
 <histogram name="Signin.AccountTracker.CountOfLoadedAccounts" units="Accounts"

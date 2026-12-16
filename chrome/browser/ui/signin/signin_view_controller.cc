@@ -931,16 +931,25 @@ base::ScopedClosureRunner SigninViewController::ShowAccountSwitchingBubble(
       base::BindOnce(&SigninViewController::CloseBubbleSignin,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
 
+  // Cancel the pending promo and report `kNotDisplayedOther` if the avatar
+  // button drops the `RunWhenVisible()` callback without running it (e.g.,
+  // WebUI toolbar teardown while `SigninViewController` stays alive).
+  base::ScopedClosureRunner reset_pending(
+      base::BindOnce(&SigninViewController::CloseBubbleSignin,
+                     account_switching_bubble_weak_factory_.GetWeakPtr()));
   avatar_button->RunWhenVisible(base::BindOnce(
       &SigninViewController::OnAccountSwitchingBubbleAnchorResolved,
-      account_switching_bubble_weak_factory_.GetWeakPtr(), bubble_data));
+      account_switching_bubble_weak_factory_.GetWeakPtr(), bubble_data,
+      std::move(reset_pending)));
   return close_handle;
 }
 
 void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
     const AccountSwitchingBubbleData& bubble_data,
+    base::ScopedClosureRunner reset_pending,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
+  reset_pending.ReplaceClosure(base::NullCallback());
   auto abort_with_result = [&](signin::AccountSwitchingPromoResult result) {
     keep_visible.RunAndReset();
     account_switching_bubble_weak_factory_.InvalidateWeakPtrs();
@@ -987,7 +996,7 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
       !HasValidRefreshToken(identity_manager, target_account.GetAccountId())) {
     DVLOG(1) << "Not showing account switching bubble: account state changed "
                 "while anchor was resolving.";
-    abort_with_result(signin::AccountSwitchingPromoResult::kNotDisplayed);
+    abort_with_result(signin::AccountSwitchingPromoResult::kNotDisplayedOther);
     return;
   }
 
@@ -997,6 +1006,7 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
       base::BindOnce(&SigninViewController::OnAccountSwitchingBubbleClosed,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
   bubble_widget_->Show();
+  signin::AccountSwitchingManager::RecordPromoShown(*GetProfile()->GetPrefs());
 }
 
 void SigninViewController::OnAccountSwitchingBubbleClosed(
@@ -1367,7 +1377,7 @@ void SigninViewController::CloseBubbleSignin() {
   }
   if (account_switching_callback) {
     std::move(account_switching_callback)
-        .Run(signin::AccountSwitchingPromoResult::kNotDisplayed);
+        .Run(signin::AccountSwitchingPromoResult::kNotDisplayedOther);
   }
 #endif
 }

@@ -19,6 +19,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
+#include "base/notreached.h"
 #include "base/numerics/clamped_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -88,6 +89,8 @@ std::optional<int> GetMaxSwitchBackCount() {
 // `prefs::kAccountSwitchingPromoState`:
 //
 // {
+//   // Total number of times the promo bubble was shown in this profile.
+//   "shown_count": 3,
 //   // Total number of times the promo was ignored without explicit action.
 //   "ignore_count": 2,
 //   // Timestamp of the last ignore.
@@ -97,6 +100,7 @@ std::optional<int> GetMaxSwitchBackCount() {
 //   // Timestamp of the last completed switch.
 //   "last_switch_time": "<base::Time>"
 // }
+constexpr char kGlobalShownCountKey[] = "shown_count";
 constexpr char kGlobalIgnoreCountKey[] = "ignore_count";
 constexpr char kLastIgnoredTimeKey[] = "last_ignored_time";
 constexpr char kLastExplicitDismissalTimeKey[] = "last_explicit_dismissal_time";
@@ -125,11 +129,28 @@ bool IsUsableNormalBrowserWindow(BrowserWindowInterface* browser) {
          !browser->IsDeleteScheduled();
 }
 
-bool IsEligibleBrowserWindow(BrowserWindowInterface* browser) {
-  return IsUsableNormalBrowserWindow(browser) &&
-         !signin_ui_util::IsShowingSigninAvatarUi(browser) &&
-         (g_show_bubble_callback_for_testing ||
-          SigninViewController::From(browser));
+enum class BrowserWindowEligibility {
+  kEligible,
+  kNoBrowserWindow,
+  kCompetingUi,
+};
+
+struct BrowserWindowLookupResult {
+  raw_ptr<BrowserWindowInterface> browser = nullptr;
+  bool blocked_by_competing_ui = false;
+};
+
+BrowserWindowEligibility GetBrowserWindowEligibility(
+    BrowserWindowInterface* browser) {
+  if (!IsUsableNormalBrowserWindow(browser) ||
+      (!g_show_bubble_callback_for_testing &&
+       !SigninViewController::From(browser))) {
+    return BrowserWindowEligibility::kNoBrowserWindow;
+  }
+  if (signin_ui_util::IsShowingSigninAvatarUi(browser)) {
+    return BrowserWindowEligibility::kCompetingUi;
+  }
+  return BrowserWindowEligibility::kEligible;
 }
 
 bool IsEligibleConfirmationBrowserWindow(BrowserWindowInterface* browser) {
@@ -138,23 +159,28 @@ bool IsEligibleConfirmationBrowserWindow(BrowserWindowInterface* browser) {
           SigninViewController::From(browser));
 }
 
-BrowserWindowInterface* FindEligibleBrowserWindow(
+BrowserWindowLookupResult FindEligibleBrowserWindow(
     ProfileBrowserCollection* browser_collection) {
+  BrowserWindowLookupResult result;
   if (!browser_collection) {
-    return nullptr;
+    return result;
   }
 
-  BrowserWindowInterface* eligible_browser = nullptr;
   browser_collection->ForEach(
-      [&eligible_browser](BrowserWindowInterface* browser) {
-        if (IsEligibleBrowserWindow(browser)) {
-          eligible_browser = browser;
-          return false;
+      [&result](BrowserWindowInterface* browser) {
+        switch (GetBrowserWindowEligibility(browser)) {
+          case BrowserWindowEligibility::kEligible:
+            result.browser = browser;
+            return false;
+          case BrowserWindowEligibility::kCompetingUi:
+            result.blocked_by_competing_ui = true;
+            return true;
+          case BrowserWindowEligibility::kNoBrowserWindow:
+            return true;
         }
-        return true;
       },
       BrowserCollection::Order::kActivation);
-  return eligible_browser;
+  return result;
 }
 
 BrowserWindowInterface* FindEligibleConfirmationBrowserWindow(
@@ -216,6 +242,15 @@ void AccountSwitchingManager::RegisterProfilePrefs(
   registry->RegisterDictionaryPref(prefs::kAccountSwitchingPromoState);
 }
 
+// static
+void AccountSwitchingManager::RecordPromoShown(PrefService& prefs) {
+  ScopedDictPrefUpdate update(prefs, prefs::kAccountSwitchingPromoState);
+  const int new_shown_count = base::ClampAdd(
+      std::max(0, update->FindInt(kGlobalShownCountKey).value_or(0)), 1);
+  update->Set(kGlobalShownCountKey, new_shown_count);
+  RecordAccountSwitchingPromoShownCount(new_shown_count);
+}
+
 AccountSwitchingManager::AccountSwitchingManager(
     PrefService* prefs,
     const PrefService* local_state,
@@ -248,6 +283,22 @@ AccountSwitchingManager::AccountSwitchingManager(
 AccountSwitchingManager::~AccountSwitchingManager() = default;
 
 void AccountSwitchingManager::Shutdown() {
+  // Record the terminal promo result without writing throttling prefs, since
+  // `weak_ptr_factory_.InvalidateWeakPtrs()` below suppresses `OnPromoResult()`
+  // when `close_promo_bubble_` closes an open bubble.
+  if (startup_delay_timer_.IsRunning() ||
+      preview_data_fetch_timeout_timer_.IsRunning()) {
+    RecordAccountSwitchingPromoResult(
+        AccountSwitchingPromoResult::kNotDisplayedShutdown);
+  } else if (active_promo_.has_value()) {
+    RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult::kIgnored);
+  }
+  // Intentionally do not record `SwitchSucceeded(false)` for an in-flight
+  // `active_switch_` here: in-profile switches complete synchronously, and in
+  // the new-profile arm `AccountSwitchingProfileCreationFlow` stops observing
+  // the source profile once the new profile is created (while still waiting for
+  // its FRE), so `Shutdown()` cannot tell whether profile creation already
+  // succeeded.
   weak_ptr_factory_.InvalidateWeakPtrs();
   identity_manager_observation_.Reset();
   is_waiting_for_startup_candidate_ = false;
@@ -384,6 +435,9 @@ void AccountSwitchingManager::TriggerStartupEvaluationForTesting() {
   has_evaluated_startup_ = true;
   is_waiting_for_startup_candidate_ = false;
   startup_delay_timer_.Stop();
+  if (!GetEligiblePromoPair().has_value()) {
+    return;
+  }
   TryShowStartupPromo();
 }
 
@@ -395,20 +449,37 @@ void AccountSwitchingManager::OnPromoResult(
   active_promo_.reset();
   close_promo_bubble_.ReplaceClosure(base::NullCallback());
 
+  RecordAccountSwitchingPromoResult(result);
+  const int shown_count = prefs_->GetDict(prefs::kAccountSwitchingPromoState)
+                              .FindInt(kGlobalShownCountKey)
+                              .value_or(0);
   switch (result) {
     case AccountSwitchingPromoResult::kAccepted:
+      RecordAccountSwitchingPromoActionAtShownCount(result, shown_count);
       StartSwitching(std::move(promo), std::move(promo_browser));
       break;
     case AccountSwitchingPromoResult::kDeclined:
+      RecordAccountSwitchingPromoActionAtShownCount(result, shown_count);
       RecordPromoExplicitlyDismissed(promo);
       break;
     case AccountSwitchingPromoResult::kDismissed:
+      RecordAccountSwitchingPromoActionAtShownCount(result, shown_count);
+      RecordPromoIgnored();
+      break;
     case AccountSwitchingPromoResult::kIgnored:
       RecordPromoIgnored();
       break;
-    case AccountSwitchingPromoResult::kNotDisplayed:
+    case AccountSwitchingPromoResult::kNotDisplayedOther:
     case AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton:
       break;
+    case AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow:
+    case AccountSwitchingPromoResult::kNotDisplayedCompetingUi:
+    case AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchFailed:
+    case AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchTimeout:
+    case AccountSwitchingPromoResult::kNotDisplayedEligibilityChanged:
+    case AccountSwitchingPromoResult::kNotDisplayedShutdown:
+      // Recorded before showing the bubble; never returned by the UI.
+      NOTREACHED();
   }
 }
 
@@ -778,6 +849,7 @@ bool AccountSwitchingManager::StartSwitching(
   std::optional<AccountPair> eligible_pair =
       GetEligiblePromoPair(/*check_promo_eligibility=*/false);
   if (!eligible_pair.has_value() || *eligible_pair != pair) {
+    RecordAccountSwitchingPromoSwitchSucceeded(false);
     return false;
   }
 
@@ -905,6 +977,7 @@ void AccountSwitchingManager::OnSwitchFinished(bool success) {
   CHECK(active_switch_.has_value());
   AccountPair completed_switch = std::move(*active_switch_);
   active_switch_.reset();
+  RecordAccountSwitchingPromoSwitchSucceeded(success);
 
   if (!success) {
     return;
@@ -990,16 +1063,22 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
 void AccountSwitchingManager::TryShowStartupPromo() {
   std::optional<AccountPair> promo_pair = GetEligiblePromoPair();
   if (!promo_pair.has_value()) {
+    RecordAccountSwitchingPromoResult(
+        AccountSwitchingPromoResult::kNotDisplayedEligibilityChanged);
     return;
   }
 
-  BrowserWindowInterface* browser_window =
+  const BrowserWindowLookupResult lookup =
       FindEligibleBrowserWindow(browser_collection_);
-  if (!browser_window) {
+  if (!lookup.browser) {
+    RecordAccountSwitchingPromoResult(
+        lookup.blocked_by_competing_ui
+            ? AccountSwitchingPromoResult::kNotDisplayedCompetingUi
+            : AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow);
     return;
   }
 
-  FetchPreviewDataForPromo(browser_window, *promo_pair);
+  FetchPreviewDataForPromo(lookup.browser, *promo_pair);
 }
 
 void AccountSwitchingManager::FetchPreviewDataForPromo(
@@ -1033,7 +1112,7 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
 
   preview_data_fetch_timeout_timer_.Start(
       FROM_HERE, kPreviewDataFetchTimeout,
-      base::BindOnce(&AccountSwitchingManager::CancelPendingPromoFetch,
+      base::BindOnce(&AccountSwitchingManager::OnPreviewDataFetchTimeout,
                      base::Unretained(this)));
 
   account_preview_data_service_->GetPreviewDataForAccount(
@@ -1048,6 +1127,8 @@ void AccountSwitchingManager::OnTargetPreviewDataFetched(
     std::optional<AccountPreviewData> data) {
   if (!data.has_value()) {
     CancelPendingPromoFetch();
+    RecordAccountSwitchingPromoResult(
+        AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchFailed);
     return;
   }
 
@@ -1057,14 +1138,25 @@ void AccountSwitchingManager::OnTargetPreviewDataFetched(
       std::move(pending_promo_bubble_data_);
   CancelPendingPromoFetch();
 
-  if (!IsEligibleBrowserWindow(browser_window.get())) {
-    return;
+  switch (GetBrowserWindowEligibility(browser_window.get())) {
+    case BrowserWindowEligibility::kEligible:
+      break;
+    case BrowserWindowEligibility::kNoBrowserWindow:
+      RecordAccountSwitchingPromoResult(
+          AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow);
+      return;
+    case BrowserWindowEligibility::kCompetingUi:
+      RecordAccountSwitchingPromoResult(
+          AccountSwitchingPromoResult::kNotDisplayedCompetingUi);
+      return;
   }
 
   const AccountPair expected_pair{bubble_data->primary_account.GetGaiaId(),
                                   bubble_data->target_account.GetGaiaId()};
   std::optional<AccountPair> current_pair = GetEligiblePromoPair();
   if (!current_pair.has_value() || *current_pair != expected_pair) {
+    RecordAccountSwitchingPromoResult(
+        AccountSwitchingPromoResult::kNotDisplayedEligibilityChanged);
     return;
   }
 
@@ -1082,10 +1174,17 @@ void AccountSwitchingManager::OnTargetPreviewDataFetched(
                 ->ShowAccountSwitchingBubble(*bubble_data,
                                              std::move(result_callback));
   if (!active_promo_.has_value()) {
-    // The promo resolved synchronously before returning (e.g. `kNotDisplayed`).
+    // The promo resolved synchronously before returning (e.g.
+    // `kNotDisplayedOther`).
     return;
   }
   close_promo_bubble_ = std::move(close_bubble);
+}
+
+void AccountSwitchingManager::OnPreviewDataFetchTimeout() {
+  CancelPendingPromoFetch();
+  RecordAccountSwitchingPromoResult(
+      AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchTimeout);
 }
 
 void AccountSwitchingManager::CancelPendingPromoFetch() {

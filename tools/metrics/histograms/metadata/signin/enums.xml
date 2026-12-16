@@ -329,6 +329,18 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Account is uknown with an invalid token"/>
 </enum>
 
+<!-- LINT.IfChange(AccountSwitchingPromoBubbleDismissReason) -->
+
+<enum name="AccountSwitchingPromoBubbleDismissReason">
+  <int value="0" label="Other"/>
+  <int value="1" label="Close button"/>
+  <int value="2" label="Escape key"/>
+  <int value="3" label="Avatar pill"/>
+  <int value="4" label="Account invalidated"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingPromoBubbleDismissReason) -->
+
 <!-- LINT.IfChange(AccountSwitchingPromoEvent) -->
 
 <enum name="AccountSwitchingPromoEvent">
@@ -340,6 +352,25 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//components/signin/public/browser/account_switching_promo_metrics.h:AccountSwitchingPromoEvent) -->
+
+<!-- LINT.IfChange(AccountSwitchingPromoResult) -->
+
+<enum name="AccountSwitchingPromoResult">
+  <int value="0" label="Accepted"/>
+  <int value="1" label="Declined"/>
+  <int value="2" label="Dismissed"/>
+  <int value="3" label="Ignored"/>
+  <int value="4" label="Not displayed: other"/>
+  <int value="5" label="Not displayed: no avatar button"/>
+  <int value="6" label="Not displayed: no browser window"/>
+  <int value="7" label="Not displayed: competing UI"/>
+  <int value="8" label="Not displayed: preview data fetch failed"/>
+  <int value="9" label="Not displayed: preview data fetch timeout"/>
+  <int value="10" label="Not displayed: eligibility changed"/>
+  <int value="11" label="Not displayed: shutdown"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_manager.h:AccountSwitchingPromoResult) -->
 
 <!-- LINT.IfChange(AccountSwitchingSelectionOutcome) -->
 

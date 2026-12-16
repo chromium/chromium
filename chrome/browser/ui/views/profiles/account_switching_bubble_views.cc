@@ -12,11 +12,13 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/notreached.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/ui/signin/account_preview_utils.h"
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
@@ -215,6 +217,7 @@ class AccountSwitchingBubbleDelegate
       dialog_model()->host()->Close();
       return;
     }
+    RecordDismissReasonIfNeeded(views::Widget::ClosedReason::kUnspecified);
     NotifyResult(signin::AccountSwitchingPromoResult::kDismissed);
   }
 
@@ -224,8 +227,9 @@ class AccountSwitchingBubbleDelegate
     clear_avatar_button_effects_.RunAndReset();
     keep_visible_.RunAndReset();
     ResultCallback callback = std::move(result_callback_);
-    // Compute the result before invoking `on_close`, which may synchronously
-    // destroy the widget and this delegate.
+    // Record the dismiss reason and compute the result before invoking
+    // `on_close`, which may synchronously destroy the widget and this delegate.
+    RecordDismissReasonIfNeeded(reason);
     const signin::AccountSwitchingPromoResult result =
         (dismissed_by_pill_ ||
          reason == views::Widget::ClosedReason::kCloseButtonClicked ||
@@ -244,6 +248,7 @@ class AccountSwitchingBubbleDelegate
     identity_manager_observation_.Reset();
     clear_avatar_button_effects_.RunAndReset();
     keep_visible_.RunAndReset();
+    RecordDismissReasonIfNeeded(views::Widget::ClosedReason::kUnspecified);
     NotifyResult(signin::AccountSwitchingPromoResult::kIgnored);
   }
 
@@ -291,7 +296,42 @@ class AccountSwitchingBubbleDelegate
            account_id == target_account_id_;
   }
 
+  signin::AccountSwitchingPromoBubbleDismissReason GetDismissReason(
+      views::Widget::ClosedReason reason) const {
+    using DismissReason = signin::AccountSwitchingPromoBubbleDismissReason;
+    if (dismissed_by_pill_) {
+      return DismissReason::kAvatarPill;
+    }
+    if (closed_for_invalidation_) {
+      return DismissReason::kAccountInvalidated;
+    }
+    switch (reason) {
+      case views::Widget::ClosedReason::kCloseButtonClicked:
+        return DismissReason::kCloseButton;
+      case views::Widget::ClosedReason::kEscKeyPressed:
+        return DismissReason::kEscapeKey;
+      case views::Widget::ClosedReason::kUnspecified:
+        return DismissReason::kOther;
+      case views::Widget::ClosedReason::kCancelButtonClicked:
+      case views::Widget::ClosedReason::kAcceptButtonClicked:
+      case views::Widget::ClosedReason::kLostFocus:
+        // Accept and cancel set `outcome_recorded_` before closing, and
+        // `DisableCloseOnDeactivate()` prevents focus-loss closure.
+        NOTREACHED();
+    }
+  }
+
+  void RecordDismissReasonIfNeeded(views::Widget::ClosedReason reason) {
+    if (outcome_recorded_) {
+      return;
+    }
+    outcome_recorded_ = true;
+    signin::RecordAccountSwitchingPromoBubbleDismissReason(
+        GetDismissReason(reason));
+  }
+
   void CloseForInvalidation() {
+    closed_for_invalidation_ = true;
     identity_manager_observation_.Reset();
     if (dialog_model() && dialog_model()->host()) {
       // `Close()` synchronously invokes `OnWidgetClosed()`, which clears state,
@@ -307,6 +347,7 @@ class AccountSwitchingBubbleDelegate
     // bubbles triggered by accepting the switch do not re-entrantly close the
     // dialog or observe stale pill state while the button callback is still
     // executing.
+    outcome_recorded_ = true;
     identity_manager_observation_.Reset();
     clear_avatar_button_effects_.RunAndReset();
     if (result_callback_) {
@@ -317,6 +358,8 @@ class AccountSwitchingBubbleDelegate
   const CoreAccountId primary_account_id_;
   const CoreAccountId target_account_id_;
   bool dismissed_by_pill_ = false;
+  bool closed_for_invalidation_ = false;
+  bool outcome_recorded_ = false;
   base::ScopedClosureRunner keep_visible_;
   base::ScopedClosureRunner clear_avatar_button_effects_;
   ResultCallback result_callback_;

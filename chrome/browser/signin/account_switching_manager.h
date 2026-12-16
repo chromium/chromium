@@ -49,26 +49,55 @@ class SyncService;
 
 namespace signin {
 
-// Outcome of presenting the Desktop Smart Account Switching prompt bubble.
+// Outcome of attempting to present the Desktop Smart Account Switching prompt
+// bubble.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingPromoResult)
 enum class AccountSwitchingPromoResult {
   // The user clicked the accept button to proceed with account switching.
-  kAccepted,
+  kAccepted = 0,
   // The user explicitly declined the promo ("Not now").
-  kDeclined,
+  kDeclined = 1,
   // The user closed the promo without an explicit accept/decline choice (e.g.
   // close button, Escape key, or clicking the avatar pill).
-  kDismissed,
+  kDismissed = 2,
   // The promo was closed or destroyed without any user interaction (e.g.
-  // browser window close, preemption by another bubble, or account
-  // invalidation while visible).
-  kIgnored,
-  // The promo bubble was never displayed (e.g. controller unavailable, or
-  // aborted before display while waiting for the avatar anchor).
-  kNotDisplayed,
+  // browser window close, preemption by another bubble, account invalidation
+  // while visible, or manager shutdown while active).
+  kIgnored = 3,
+  // The promo bubble was never displayed for another reason (e.g. aborted
+  // before display while waiting for the avatar anchor).
+  kNotDisplayedOther = 4,
   // The promo bubble was not displayed because the browser window has no
   // visible profile avatar button to anchor to.
-  kNotDisplayedNoAvatarButton,
+  kNotDisplayedNoAvatarButton = 5,
+  // The promo bubble was not displayed because no usable normal browser window
+  // (with a `SigninViewController`) was available, or the chosen window closed
+  // while fetching preview data.
+  kNotDisplayedNoBrowserWindow = 6,
+  // The promo bubble was not displayed because competing sign-in/avatar UI or
+  // another promo/toast was active on every otherwise usable browser window (or
+  // appeared on the chosen window while fetching preview data).
+  kNotDisplayedCompetingUi = 7,
+  // The promo bubble was not displayed because fetching the target account's
+  // preview data failed or returned no data.
+  kNotDisplayedPreviewDataFetchFailed = 8,
+  // The promo bubble was not displayed because fetching the target account's
+  // preview data timed out.
+  kNotDisplayedPreviewDataFetchTimeout = 9,
+  // The promo bubble was not displayed because promo eligibility or the
+  // preferred account pair changed during the startup delay or preview-data
+  // fetch.
+  kNotDisplayedEligibilityChanged = 10,
+  // The promo bubble was not displayed because `AccountSwitchingManager` shut
+  // down during the startup delay or preview-data fetch.
+  kNotDisplayedShutdown = 11,
+  kMaxValue = kNotDisplayedShutdown,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingPromoResult)
 
 // Manages Desktop Smart Account Switching promo eligibility, cold-startup
 // triggering, presentation, throttling, and account-switching execution for a
@@ -106,6 +135,9 @@ class AccountSwitchingManager : public KeyedService,
 
   static bool IsFeatureEnabled();
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
+  // Increments the persisted promo shown count and records
+  // `Signin.AccountSwitchingPromo.ShownCount` when the promo bubble is shown.
+  static void RecordPromoShown(PrefService& prefs);
   static base::AutoReset<ShowBubbleCallback*> SetShowBubbleCallbackForTesting(
       ShowBubbleCallback* callback);
   static base::AutoReset<ShowConfirmationBubbleCallback*>
@@ -257,6 +289,7 @@ class AccountSwitchingManager : public KeyedService,
   void OnTargetPreviewDataFetched(
       base::WeakPtr<BrowserWindowInterface> browser_window,
       std::optional<AccountPreviewData> data);
+  void OnPreviewDataFetchTimeout();
   void CancelPendingPromoFetch();
 
   const raw_ref<PrefService> prefs_;

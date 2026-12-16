@@ -3035,9 +3035,10 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
       identity_test_env()->MakeAccountAvailable("target@gmail.com");
   ASSERT_NO_FATAL_FAILURE(OverflowWebUIToolbar());
 
-  // Closing the bubble while RunWhenVisible is pending reports kNotDisplayed
-  // immediately and prevents the bubble from showing.
+  // Closing the bubble while RunWhenVisible is pending reports
+  // kNotDisplayedOther immediately and prevents the bubble from showing.
   {
+    base::HistogramTester histogram_tester;
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
@@ -3047,9 +3048,11 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     SigninViewController::From(browser())->CloseBubbleSignin();
     EXPECT_TRUE(result_future.IsReady());
     EXPECT_EQ(result_future.Get(),
-              signin::AccountSwitchingPromoResult::kNotDisplayed);
+              signin::AccountSwitchingPromoResult::kNotDisplayedOther);
     ASSERT_NO_FATAL_FAILURE(DrainPendingAvatarPopOutAndExpectNoBubble(
         "AccountSwitchingBubbleViews"));
+    histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.ShownCount",
+                                      0);
   }
 
   // Showing the bubble pops out the overflowed WebUI avatar button, expands it
@@ -3062,6 +3065,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     ASSERT_TRUE(avatar_button);
     EXPECT_FALSE(avatar_button->HasExplicitButtonState());
 
+    base::HistogramTester histogram_tester;
     views::NamedWidgetShownWaiter widget_waiter(
         views::test::AnyWidgetTestPasskey{}, "AccountSwitchingBubbleViews");
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
@@ -3072,6 +3076,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
 
     views::Widget* bubble_widget = widget_waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.ShownCount", 1, 1);
     ASSERT_TRUE(WaitForAvatarElementVisible(true));
     EXPECT_TRUE(avatar_button->HasExplicitButtonState());
     AvatarToolbarButtonTestAccessor avatar_accessor(browser());
@@ -3098,7 +3104,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
 
   // Preempting a pending ShowAccountSwitchingBubble with
   // ShowSigninInterceptionBubble cancels the pending switch bubble with
-  // kNotDisplayed and shows only the interception bubble.
+  // kNotDisplayedOther and shows only the interception bubble.
   {
     bool switch_bubble_created = false;
     views::AnyWidgetObserver widget_observer(
@@ -3130,7 +3136,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
             intercept_params, intercept_future.GetCallback());
     EXPECT_TRUE(switch_future.IsReady());
     EXPECT_EQ(switch_future.Get(),
-              signin::AccountSwitchingPromoResult::kNotDisplayed);
+              signin::AccountSwitchingPromoResult::kNotDisplayedOther);
 
     views::Widget* intercept_widget = intercept_waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(intercept_widget);
@@ -3144,7 +3150,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     EXPECT_TRUE(WaitForAvatarElementVisible(false));
   }
 
-  // Closing a browser while RunWhenVisible is pending reports kNotDisplayed.
+  // Closing a browser while RunWhenVisible is pending reports
+  // kNotDisplayedOther.
   {
     BrowserWindowInterface* other_browser =
         CreateBrowser(browser()->GetProfile());
@@ -3159,7 +3166,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     CloseBrowserSynchronously(other_browser);
     EXPECT_TRUE(result_future.IsReady());
     EXPECT_EQ(result_future.Get(),
-              signin::AccountSwitchingPromoResult::kNotDisplayed);
+              signin::AccountSwitchingPromoResult::kNotDisplayedOther);
   }
 }
 
@@ -3189,7 +3196,7 @@ IN_PROC_BROWSER_TEST_F(
             "AccountSwitchingBubbleViews"));
         EXPECT_TRUE(result_future.IsReady());
         EXPECT_EQ(result_future.Get(),
-                  signin::AccountSwitchingPromoResult::kNotDisplayed);
+                  signin::AccountSwitchingPromoResult::kNotDisplayedOther);
         EXPECT_FALSE(ToolbarButtonProvider::From(browser())
                          ->GetAvatarToolbarButtonInterface()
                          ->HasExplicitButtonState());

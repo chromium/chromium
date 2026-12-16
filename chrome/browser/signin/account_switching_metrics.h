@@ -9,6 +9,7 @@
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
+#include "components/signin/public/base/signin_buildflags.h"
 
 class GaiaId;
 class PrefService;
@@ -23,13 +24,59 @@ namespace signin_metrics {
 enum class AccessPoint;
 }  // namespace signin_metrics
 
-// Smart Account Switching metrics, sliced by the
+// Smart Account Switching metrics: profile metrics sliced by the
 // `SigninPrefs::AccountSwitchingTag` carried by the primary account of a
-// profile (see `SigninPrefs`). The profile-taking `MaybeRecord*()` functions
-// are no-ops unless `profile` is a regular profile whose primary account
-// carries a tag. All functions are no-ops when
-// !BUILDFLAG(ENABLE_DICE_SUPPORT).
+// profile (see `SigninPrefs`), and Desktop promo/UI interaction metrics. The
+// profile-taking `MaybeRecord*()` functions are no-ops unless `profile` is a
+// regular profile whose primary account carries a tag. All cross-platform
+// functions are no-ops when !BUILDFLAG(ENABLE_DICE_SUPPORT).
 namespace signin {
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+enum class AccountSwitchingPromoResult;
+
+// Reason a displayed Desktop Smart Account Switching prompt bubble closed
+// without the user clicking the accept or decline button.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingPromoBubbleDismissReason)
+enum class AccountSwitchingPromoBubbleDismissReason {
+  kOther = 0,
+  kCloseButton = 1,
+  kEscapeKey = 2,
+  kAvatarPill = 3,
+  kAccountInvalidated = 4,
+  kMaxValue = kAccountInvalidated,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingPromoBubbleDismissReason)
+
+// Records the outcome of attempting to present the Desktop Smart Account
+// Switching prompt bubble.
+void RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult result);
+
+// Records why a displayed Desktop Smart Account Switching prompt bubble closed
+// without an accept or decline action.
+void RecordAccountSwitchingPromoBubbleDismissReason(
+    AccountSwitchingPromoBubbleDismissReason reason);
+
+// Records the 1-based cumulative number of times the Desktop Smart Account
+// Switching prompt bubble has been shown in the profile, including the current
+// impression.
+void RecordAccountSwitchingPromoShownCount(int shown_count);
+
+// Records the 1-based profile `shown_count` (including the current impression)
+// when the user acts on the prompt bubble. `result` must be `kAccepted`,
+// `kDeclined`, or `kDismissed`.
+void RecordAccountSwitchingPromoActionAtShownCount(
+    AccountSwitchingPromoResult result,
+    int shown_count);
+
+// Records whether a switch started by accepting the Desktop Smart Account
+// Switching prompt bubble succeeded.
+void RecordAccountSwitchingPromoSwitchSucceeded(bool success);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Records the `SigninPrefs::AccountSwitchingTag` (`kSwitchedFrom`,
 // `kSwitchedTo`, `kSwitchedBack`) for each active tagged profile in `entries`

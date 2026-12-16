@@ -395,6 +395,14 @@ class AccountSwitchingManagerTest : public testing::Test {
 
   void ResolvePendingPromo(AccountSwitchingPromoResult result) {
     ASSERT_TRUE(last_promo_result_callback_);
+    if (result == AccountSwitchingPromoResult::kAccepted ||
+        result == AccountSwitchingPromoResult::kDeclined ||
+        result == AccountSwitchingPromoResult::kDismissed ||
+        result == AccountSwitchingPromoResult::kIgnored) {
+      // `mock_show_bubble_callback_` bypasses `SigninViewController`, which
+      // records the impression when showing the bubble widget.
+      AccountSwitchingManager::RecordPromoShown(*profile_->GetPrefs());
+    }
     std::move(last_promo_result_callback_).Run(result);
   }
 
@@ -530,14 +538,15 @@ TEST_F(AccountSwitchingManagerTest, InitiallyEligibleAndShowPromo) {
 }
 
 TEST_F(AccountSwitchingManagerTest, PromoNotDisplayedDoesNotThrottle) {
-  ShowAndResolvePromo(AccountSwitchingPromoResult::kNotDisplayed);
+  base::HistogramTester histogram_tester;
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kNotDisplayedOther);
   EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 
-  // Synchronous `kNotDisplayed` / `kNotDisplayedNoAvatarButton` results return
-  // false from `ShowPromo()` and leave the promo eligible.
+  // Synchronous `kNotDisplayedOther` / `kNotDisplayedNoAvatarButton` results
+  // return false from `ShowPromo()` and leave the promo eligible.
   for (AccountSwitchingPromoResult result :
-       {AccountSwitchingPromoResult::kNotDisplayed,
+       {AccountSwitchingPromoResult::kNotDisplayedOther,
         AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton}) {
     EXPECT_CALL(mock_show_bubble_callback_, Run)
         .WillOnce([result](BrowserWindowInterface*,
@@ -551,6 +560,19 @@ TEST_F(AccountSwitchingManagerTest, PromoNotDisplayedDoesNotThrottle) {
     EXPECT_FALSE(manager_->IsPromoActiveForTesting());
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
   }
+
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedOther, 2);
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton, 1);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.Result", 3);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.ShownCount",
+                                    0);
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
 }
 
 TEST_F(AccountSwitchingManagerTest, PrimaryAccountSigninGracePeriod) {
@@ -590,6 +612,7 @@ TEST_F(AccountSwitchingManagerTest, PrimaryAccountSigninGracePeriod) {
 }
 
 TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
+  base::HistogramTester histogram_tester;
   // Dismissals and ignores 1 through 4 enforce a 7-day global cooldown and
   // then recover.
   for (int i = 0; i < AccountSwitchingManager::kMaxGlobalIgnores - 1; ++i) {
@@ -625,6 +648,24 @@ TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   SetCandidate(secondary_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+
+  // `ShownCount` increments for every shown promo, while `kIgnored`
+  // (impressions 2 and 4) does not emit `DismissedAtShownCount`.
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Signin.AccountSwitchingPromo.ShownCount"),
+      testing::ElementsAre(base::Bucket(1, 1), base::Bucket(2, 1),
+                           base::Bucket(3, 1), base::Bucket(4, 1),
+                           base::Bucket(5, 1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Signin.AccountSwitchingPromo.DismissedAtShownCount"),
+              testing::ElementsAre(base::Bucket(1, 1), base::Bucket(3, 1),
+                                   base::Bucket(5, 1)));
+  histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.Result",
+                                     AccountSwitchingPromoResult::kDismissed,
+                                     3);
+  histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.Result",
+                                     AccountSwitchingPromoResult::kIgnored, 2);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.Result", 5);
 }
 
 TEST_F(AccountSwitchingManagerTest, GlobalExplicitDismissalCooldown) {
@@ -651,6 +692,7 @@ TEST_F(AccountSwitchingManagerTest, GlobalExplicitDismissalCooldown) {
 }
 
 TEST_F(AccountSwitchingManagerTest, PairExplicitDismissalCapOfTwo) {
+  base::HistogramTester histogram_tester;
   // First dismissal of `(A, B)`.
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDeclined);
   task_environment_.AdvanceClock(
@@ -683,6 +725,13 @@ TEST_F(AccountSwitchingManagerTest, PairExplicitDismissalCapOfTwo) {
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
   SwitchPrimaryAccountInProfile(primary_account_);
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.Result",
+                                      AccountSwitchingPromoResult::kDeclined,
+                                      2);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Signin.AccountSwitchingPromo.DeclinedAtShownCount"),
+              testing::ElementsAre(base::Bucket(1, 1), base::Bucket(2, 1)));
 }
 
 TEST_F(AccountSwitchingManagerTest, SymmetricPairSuppression) {
@@ -847,6 +896,7 @@ TEST_F(AccountSwitchingManagerTest,
   // callback without recording ignores, dismissals, or suppression.
   EnsureTestBrowser();
   {
+    base::HistogramTester histogram_tester;
     const int initial_close_count = promo_close_handle_count_;
     auto standalone_manager = CreateStandaloneManager();
     ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
@@ -858,6 +908,13 @@ TEST_F(AccountSwitchingManagerTest,
     EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
     std::move(late_callback).Run(AccountSwitchingPromoResult::kDeclined);
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
+    histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.Result",
+                                        AccountSwitchingPromoResult::kIgnored,
+                                        1);
+    EXPECT_EQ(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .Find("ignore_count"),
+              nullptr);
   }
 
   // Verify `Shutdown()` cancels an in-progress switch without suppressing the
@@ -936,12 +993,20 @@ TEST_F(AccountSwitchingManagerTest,
   SwitchPrimaryAccountInProfile(primary_account_);
   task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
   SetCandidate(third_account_.GetGaiaId());
+  base::HistogramTester histogram_tester;
   ASSERT_TRUE(TriggerPromo());
   SetCandidate(fourth_account_.GetGaiaId());
   ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
   EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
   EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
       primary_account_.GetGaiaId(), third_account_.GetGaiaId()));
+  histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.Result",
+                                      AccountSwitchingPromoResult::kAccepted,
+                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.AcceptedAtShownCount", 2, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
   SetCandidate(third_account_.GetGaiaId());
 
   // Target account signed in on another profile while promo is open.
@@ -2362,10 +2427,14 @@ TEST_F(AccountSwitchingManagerTest,
       AccountSwitchingManager::SetShowBubbleCallbackForTesting(nullptr);
 
   // `MockBrowserWindowInterface` does not attach a `SigninViewController`.
+  base::HistogramTester histogram_tester;
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -2409,6 +2478,13 @@ TEST_F(AccountSwitchingManagerTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.SignIn.Completed",
       signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
+  histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.Result",
+                                      AccountSwitchingPromoResult::kAccepted,
+                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.AcceptedAtShownCount", 1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", true, 1);
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "Signin_Signin_FromAccountSwitchingPromo"),
             1);
@@ -2491,6 +2567,8 @@ TEST_F(AccountSwitchingManagerTest,
                   .Find("last_switch_time"),
               nullptr);
     histogram_tester.ExpectTotalCount("Signin.SignIn.Completed", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
   }
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 
@@ -2529,6 +2607,8 @@ TEST_F(AccountSwitchingManagerTest,
                   .Find("last_switch_time"),
               nullptr);
     histogram_tester.ExpectTotalCount("Signin.SignIn.Completed", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
   }
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 }
@@ -2823,11 +2903,15 @@ TEST_F(AccountSwitchingManagerTest,
     transient_browser.Close();
   }
 
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
   EnsureStartupEvaluationFlushed();
   EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow, 1);
 
   // Opening a normal browser after the startup delay already elapsed does not
   // trigger the promo during this session.
@@ -2887,11 +2971,15 @@ TEST_F(AccountSwitchingManagerTest, StartupBlockedWhenSigninAvatarUiIsShowing) {
   EXPECT_CALL(user_education, IsAnyFeaturePromoActive())
       .WillOnce(testing::Return(true));
 
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
   EnsureStartupEvaluationFlushed();
   ASSERT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedCompetingUi, 1);
 
   // Even after the blocking UI clears and another browser opens, cold-startup
   // evaluation has completed and does not trigger later in the session.
@@ -2927,13 +3015,33 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest, StartupShutdownCancelsPendingEvaluation) {
   ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
+  FlushPostedTasks();
   ASSERT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   standalone_manager->Shutdown();
   EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EnsureStartupEvaluationFlushed();
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedShutdown, 1);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupSkipsWhenEligibilityLostDuringDelay) {
+  ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
+  auto standalone_manager = CreateStandaloneManager();
+  FlushPostedTasks();
+  ClearCandidate();
+  EnsureStartupEvaluationFlushed();
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedEligibilityChanged, 1);
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -3282,11 +3390,14 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
         creation_callback = std::move(callback);
       }));
 
+  base::HistogramTester histogram_tester;
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
   EXPECT_EQ(captured_account_id, secondary_account_.GetAccountId());
   ASSERT_TRUE(creation_callback);
   EXPECT_TRUE(manager_->IsSwitchInProgressForTesting());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", 0);
 
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
@@ -3297,6 +3408,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       .Run(AccountSwitchingProfileCreationResult(
           other_profile_->GetWeakPtr(), mock_new_browser_.GetWeakPtr()));
   EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", true, 1);
   EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
       primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
   EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
@@ -3403,6 +3516,7 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       }));
 
   // 1. Creation fails with null `new_profile` and null `new_browser`.
+  base::HistogramTester histogram_tester;
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
   ASSERT_TRUE(creation_callback);
   std::exchange(creation_callback, {})
@@ -3415,6 +3529,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
                 .Find("last_switch_time"),
             nullptr);
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
 
   // 2. Null `Profile*` (without testing override) fails closed without wedging
   // state.
@@ -3425,6 +3541,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
   EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
       primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
   EXPECT_TRUE(standalone_manager->CanShowPromoForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 2);
 
   // 3. Profile created, but `new_browser` is null (e.g. window closed mid-FRE):
   // still records cooldown and pair suppression because the profile was created
@@ -3442,6 +3560,10 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
                 .Find("last_switch_time"),
             nullptr);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", true, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", 3);
 }
 
 TEST_F(AccountSwitchingManagerNewProfileArmTest,
@@ -3468,6 +3590,7 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
             late_callback = std::move(callback);
           }));
 
+  base::HistogramTester histogram_tester;
   ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
   ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
   ASSERT_TRUE(standalone_manager->IsSwitchInProgressForTesting());
@@ -3475,11 +3598,15 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
 
   standalone_manager->Shutdown();
   EXPECT_FALSE(standalone_manager->IsSwitchInProgressForTesting());
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", 0);
 
   // Late completion after `Shutdown()` must be ignored safely.
   std::move(late_callback)
       .Run(AccountSwitchingProfileCreationResult(
           other_profile_->GetWeakPtr(), mock_new_browser_.GetWeakPtr()));
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.SwitchSucceeded", 0);
   EXPECT_FALSE(
       SigninPrefs(*profile_->GetPrefs())
           .IsAccountSwitchingPromoSuppressedBySwitch(
@@ -3660,10 +3787,11 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(TriggerPromo());
   EXPECT_TRUE(manager_->IsPromoActiveForTesting());
   EXPECT_EQ(promo_show_count_, 1);
-  ResolvePendingPromo(AccountSwitchingPromoResult::kNotDisplayed);
+  ResolvePendingPromo(AccountSwitchingPromoResult::kNotDisplayedOther);
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
 
   // Synchronous failure for target skips showing the promo without throttling.
+  base::HistogramTester histogram_tester;
   SetDefaultPreviewData();
   preview_service_->SetPreviewDataForAccount(secondary_account_.GetGaiaId(),
                                              std::nullopt);
@@ -3675,6 +3803,9 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchFailed, 1);
 
   // Asynchronous failure for target cancels the pending fetch immediately
   // without showing or throttling.
@@ -3693,10 +3824,16 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchFailed, 2);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.ShownCount",
+                                    0);
 }
 
 TEST_F(AccountSwitchingManagerTest,
        PreviewDataFetchTimeoutCancelsWithoutThrottling) {
+  base::HistogramTester histogram_tester;
   preview_service_->set_defer_preview_data_callbacks(true);
   EnsureTestBrowser();
 
@@ -3722,10 +3859,14 @@ TEST_F(AccountSwitchingManagerTest,
                                                 MakePreviewData(36, 124, 15));
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
   EXPECT_EQ(promo_show_count_, 0);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedPreviewDataFetchTimeout, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
        BrowserClosedDuringPendingPreviewDataFetchSkipsPromo) {
+  base::HistogramTester histogram_tester;
   preview_service_->set_defer_preview_data_callbacks(true);
   ScopedTestBrowser test_browser(profile_);
 
@@ -3746,10 +3887,14 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedNoBrowserWindow, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
        CandidateChangedDuringPendingPreviewDataFetchSkipsPromo) {
+  base::HistogramTester histogram_tester;
   preview_service_->set_defer_preview_data_callbacks(true);
   EnsureTestBrowser();
 
@@ -3764,10 +3909,14 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
   EXPECT_EQ(promo_show_count_, 0);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedEligibilityChanged, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
        ShutdownDuringPendingPreviewDataFetchCancelsCleanly) {
+  base::HistogramTester histogram_tester;
   preview_service_->set_defer_preview_data_callbacks(true);
   EnsureTestBrowser();
 
@@ -3785,10 +3934,14 @@ TEST_F(AccountSwitchingManagerTest,
                                                 MakePreviewData(36, 124, 15));
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
   EXPECT_EQ(promo_show_count_, 0);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedShutdown, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
        CompetingUiAppearingDuringPendingPreviewDataFetchSkipsPromo) {
+  base::HistogramTester histogram_tester;
   preview_service_->set_defer_preview_data_callbacks(true);
   BrowserWindowInterface* browser = EnsureTestBrowser();
   testing::NiceMock<MockBrowserUserEducationInterface> user_education(browser);
@@ -3810,6 +3963,9 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.Result",
+      AccountSwitchingPromoResult::kNotDisplayedCompetingUi, 1);
 }
 
 TEST_F(AccountSwitchingManagerTest,
