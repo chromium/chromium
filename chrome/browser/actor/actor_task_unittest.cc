@@ -861,37 +861,6 @@ TEST_F(ActorTaskTest, TakeOverSkipsFlowDelegateIfObserverResumesTask) {
   EXPECT_EQ(flow_delegate.takeover_count(), 0);
 }
 
-TEST_F(ActorTaskTest, TakeOverSkipsFlowDelegateIfObserverDestroysTask) {
-  TakeOverFlowDelegate flow_delegate;
-  ActorTask& task = CreateReflectingTaskWithFlowDelegate(flow_delegate);
-  const TaskId task_id = task.id();
-  base::WeakPtr<ActorTask> weak_task = task.GetWeakPtr();
-  auto* service = ActorKeyedService::Get(profile_.get());
-
-  // Stop and drop fixture pointers to the default task before `Shutdown()`
-  // destroys all tasks synchronously.
-  EXPECT_CALL(*mock_ui_event_dispatcher_, OnActorTaskSyncChange(_))
-      .Times(testing::AnyNumber());
-  service->StopTask(task_->id(), ActorTask::StoppedReason::kTaskComplete);
-  task_ = nullptr;
-  mock_ui_event_dispatcher_ = nullptr;
-
-  bool destroyed_by_observer = false;
-  base::CallbackListSubscription subscription =
-      service->AddTaskStateChangedCallback(
-          base::BindLambdaForTesting([&](ActorTask& changed_task) {
-            if (changed_task.id() == task_id && !destroyed_by_observer) {
-              destroyed_by_observer = true;
-              service->Shutdown();
-            }
-          }));
-
-  task.TakeOver(tabs::TabHandle());
-  EXPECT_TRUE(destroyed_by_observer);
-  EXPECT_FALSE(weak_task);
-  EXPECT_EQ(flow_delegate.takeover_count(), 0);
-}
-
 TEST_F(ActorTaskTest, TakeOverIsVisibleInStateChangeCallback) {
   task_->SetState(ActorTask::State::kReflecting);
 

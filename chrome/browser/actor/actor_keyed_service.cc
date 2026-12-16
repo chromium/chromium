@@ -858,14 +858,11 @@ base::CallbackListSubscription ActorKeyedService::AddTaskStateChangedCallback(
 }
 
 void ActorKeyedService::NotifyTaskStateChanged(ActorTask& task) {
-  const TaskId task_id = task.id();
-  base::WeakPtr<ActorTask> weak_task = task.GetWeakPtr();
-  const bool was_completed = task.IsCompleted();
-  if (was_completed) {
+  if (task.IsCompleted()) {
     // Remove a stopped task from the active_tasks_ list. Post this since this
     // call comes from the ActorTask so we don't want to delete it while it's on
     // the stack.
-    auto node = active_tasks_.extract(task_id);
+    auto node = active_tasks_.extract(task.id());
     if (!node.empty()) {
       pending_delete_tasks_.insert(std::move(node));
 
@@ -876,21 +873,19 @@ void ActorKeyedService::NotifyTaskStateChanged(ActorTask& task) {
             }
             self->pending_delete_tasks_.erase(task_id);
           },
-          GetWeakPtr(), task_id));
+          GetWeakPtr(), task.id()));
     }
   }
 
   task_state_change_callback_list_.Notify(task);
 
-  // Observers may synchronously destroy `task` (for example via `Shutdown()`),
-  // so check `weak_task` before reading it again.
-  if (was_completed || (weak_task && weak_task->IsCompleted())) {
+  if (task.IsCompleted()) {
     // ActorTask::Stop() has already detached the task from its surfaces, so its
     // headless surface is safe to destroy. Destroying it can stop another task
     // that acts on the same surface, and stopping that task calls this method
     // again from inside erase(). This is safe because libc++ removes the entry
     // from the map before it destroys the ScopedHeadlessActorSurface.
-    task_headless_surfaces_.erase(task_id);
+    task_headless_surfaces_.erase(task.id());
   }
 }
 
