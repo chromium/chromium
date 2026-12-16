@@ -1580,7 +1580,7 @@ BASE_FEATURE(kMacAVFoundationPlayback, base::FEATURE_DISABLED_BY_DEFAULT);
 // captures via `content::desktop_capture::RetainNativeScreenCaptureSession()`.
 // Tracked under crbug.com/575410002; remove once caching has launched.
 BASE_FEATURE(kMacNativeScreenCapturePickerSessionCache,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Upper bound on the idle timeout that `NativeScreenCapturePickerMac` grants
 // to a retained capture session. Longer requests are clamped to this value;
