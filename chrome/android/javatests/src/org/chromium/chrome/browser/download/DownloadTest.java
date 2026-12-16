@@ -4,11 +4,15 @@
 
 package org.chromium.chrome.browser.download;
 
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
 import android.app.Notification;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Build.VERSION_CODES;
 import android.view.View;
 
 import androidx.test.filters.LargeTest;
@@ -28,12 +32,21 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.R;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.MultiProfileCleanupRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.download.DownloadState;
 import org.chromium.components.offline_items_collection.ContentId;
 import org.chromium.components.offline_items_collection.FailState;
@@ -60,8 +73,11 @@ public class DownloadTest {
 
     @Rule
     public final RuleChain mRuleChain =
-            RuleChain.outerRule(mActivityTestRule).around(mDownloadTestRule);
+            RuleChain.outerRule(mActivityTestRule)
+                    .around(mDownloadTestRule)
+                    .around(new MultiProfileCleanupRule());
 
+    private WebPageStation mFirstWindow;
     private EmbeddedTestServer mTestServer;
 
     private static final String SUPERBO_CONTENTS = "plain text response from a POST";
@@ -209,7 +225,7 @@ public class DownloadTest {
                         DownloadNotificationService.setInstanceForTests(
                                 new MockNotificationService()));
 
-        mActivityTestRule.startOnBlankPage();
+        mFirstWindow = mActivityTestRule.startOnBlankPage();
         mDownloadTestRule.attach(mActivityTestRule.getActivity());
         mTestServer = mActivityTestRule.getTestServer();
         mDownloadTestRule.resetCallbackHelper();
@@ -297,6 +313,49 @@ public class DownloadTest {
                             mActivityTestRule.getActivity().getCurrentTabModel().getCount(),
                             Matchers.is(initialTabCount));
                 });
+    }
+
+    @Test
+    @LargeTest
+    @Feature({"Downloads"})
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Downloads leak across profiles in Download Home.")
+    public void testDownloadHomeDoesNotShowOtherProfileDownloads() {
+        loadUrl(mTestServer.getURL(TEST_DOWNLOAD_DIRECTORY + "get.html"));
+        waitForFocus();
+
+        int callCount = mDownloadTestRule.getChromeDownloadCallCount();
+        TouchCommon.singleClickView(mActivityTestRule.getActivityTab().getView());
+        Assert.assertTrue(mDownloadTestRule.waitForChromeDownloadToFinish(callCount));
+
+        RegularNewTabPageStation secondWindow =
+                mFirstWindow.openNewWindowInNewProfileFast("Secondary");
+        CriteriaHelper.pollUiThread(
+                () ->
+                        secondWindow.getActivity().getWindow().getDecorView().hasWindowFocus()
+                                && !mFirstWindow
+                                        .getActivity()
+                                        .getWindow()
+                                        .getDecorView()
+                                        .hasWindowFocus());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    // Activate the secondary profile so DownloadActivity's missing ProfileToken
+                    // (crbug.com/40254448) does not confound this test on phones.
+                    ProfileManager.onProfileActivated(secondWindow.getOriginalProfile());
+                    Assert.assertTrue(
+                            DownloadUtils.showDownloadManager(
+                                    secondWindow.getActivity(),
+                                    secondWindow.getTab(),
+                                    /* otrProfileId= */ null,
+                                    DownloadOpenSource.MENU));
+                });
+
+        waitForView(withText(R.string.download_manager_no_downloads_empty_state));
     }
 
     private void loadUrl(String url) {
