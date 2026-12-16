@@ -21,26 +21,39 @@
 #include "net/base/isolation_info.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 
 namespace content {
 
 namespace {
 static network::SharedURLLoaderFactory* g_url_loader_factory_for_testing =
     nullptr;
-}  // namespace
 
+// `PrefetchService` is the single gate that enforces the initiator's
+// Connection-Allowlist for renderer-initiated prefetches, for the initial
+// request and redirects (see
+// `PrefetchService::CheckEligibilityOfPrefetch()`), as `NavigationRequest` is
+// for navigations (see `NavigationURLLoaderImpl`).
+// Browser-initiated prefetches and pre-prefetches have no referring frame
+// restrictions. Passing the initiator's `network_restrictions_id` here would
+// make the Network Service check same-site prefetches again (reporting the
+// initial URL twice for report-only violations) and URL-match/report redirect
+// targets as new requests after an isolated-to-default `NetworkContext` switch,
+// although only the `redirects` directive applies to redirects.
 network::mojom::URLLoaderFactoryParamsPtr CreatePrefetchURLLoaderFactoryParams(
-    const base::UnguessableToken& network_restrictions_id,
-    std::optional<base::UnguessableToken> devtools_throttling_profile_id) {
+    std::optional<base::UnguessableToken> devtools_throttling_profile_id =
+        std::nullopt) {
   auto factory_params = network::mojom::URLLoaderFactoryParams::New();
   factory_params->process_id = network::OriginatingProcessId::browser();
   factory_params->is_trusted = true;
   factory_params->is_orb_enabled = false;
-  factory_params->network_restrictions_id = network_restrictions_id;
+  factory_params->network_restrictions_id =
+      network::GetNoOpNetworkRestrictionsId();
   factory_params->devtools_throttling_profile_id =
       std::move(devtools_throttling_profile_id);
   return factory_params;
 }
+}  // namespace
 
 void SetTerminalPrefetchURLLoaderFactoryForTesting(  // IN-TEST
     network::SharedURLLoaderFactory* url_loader_factory) {
@@ -75,13 +88,10 @@ FactoryType CreatePrefetchURLLoaderFactory(
     ukm_source_id = ukm::kInvalidSourceIdObj;
   }
 
-  base::UnguessableToken network_restrictions_id =
-      network::GetNoOpNetworkRestrictionsId();
   std::optional<base::UnguessableToken> devtools_throttling_profile_id;
   if (referring_render_frame_host) {
     auto* rfh_impl =
         static_cast<RenderFrameHostImpl*>(referring_render_frame_host);
-    network_restrictions_id = rfh_impl->GetNetworkRestrictionsID();
     // DevTools throttling profiles are only associated with local frame roots,
     // not each individual frame.
     devtools_throttling_profile_id =
@@ -113,7 +123,7 @@ FactoryType CreatePrefetchURLLoaderFactory(
     return url_loader_factory::TerminalParams::ForNetworkContext(
         network_context,
         CreatePrefetchURLLoaderFactoryParams(
-            network_restrictions_id, std::move(devtools_throttling_profile_id)),
+            std::move(devtools_throttling_profile_id)),
         url_loader_factory::HeaderClientOption::kAllow);
   }();
 
@@ -181,11 +191,7 @@ CreatePrePrefetchURLLoaderFactoryOnUIThread(BrowserContext* browser_context) {
     pending_factory = url_loader_factory::CreatePendingRemote(
         ContentBrowserClient::URLLoaderFactoryType::kPrefetch,
         url_loader_factory::TerminalParams::ForNetworkContext(
-            network_context,
-            CreatePrefetchURLLoaderFactoryParams(
-                // Pre-prefetches are browser-initiated without a referring
-                // frame/context, so no creator restrictions apply.
-                network::GetNoOpNetworkRestrictionsId()),
+            network_context, CreatePrefetchURLLoaderFactoryParams(),
             url_loader_factory::HeaderClientOption::kDisallow),
         /*content_client_params=*/std::nullopt);
   }

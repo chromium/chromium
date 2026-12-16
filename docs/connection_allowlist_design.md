@@ -55,9 +55,10 @@ The network service is the primary layer where network requests are handled and
 dispatched. The majority of Connection Allowlist enforcement occurs here.
 * **Responsibilities:**
   * Intercept and filter outgoing network requests.
-  * Apply allowlist rules at the URLLoader level (including document-initiated
-    prefetches which are associated with the document's
-    `network_restrictions_id`).
+  * Apply allowlist rules at the URLLoader level for subresources (including
+    `<link rel="prefetch">`) and workers associated with a context's
+    `network_restrictions_id` (navigations and Speculation Rules prefetches are
+    enforced in the browser process).
   * Enforce allowlists for other networking APIs like WebSockets, DNS Prefetch,
     and WebTransport.
 * **Benefits:**
@@ -68,7 +69,7 @@ dispatched. The majority of Connection Allowlist enforcement occurs here.
   * **Semantic Consistency:** Once registered, allowlist matching happens
     within the Network Service process. This ensures that the same set of
     rules is applied to all requests regardless of where they originated
-    (e.g. fetch, fetch redirects, prefetch, worker, etc.).
+    (e.g. fetch, fetch redirects, worker, etc.).
   * **Extensibility:** The token-based mapping (`network_restrictions_id`) is
     highly extensible. Other future security features or JS-based network
     restriction APIs (similar to the dynamic
@@ -141,11 +142,12 @@ the `network_restrictions_id` (a `base::UnguessableToken`).
     * **The context's ID**: If the request/connection is associated with a
       specific context (document, dedicated worker, shared worker, or service
       worker), use that context's `network_restrictions_id`.
-    * **`network::GetNoOpNetworkRestrictionsId()`**: When no network
-      restrictions should be applied, bypassing restrictions entirely. This
-      should be used carefully as it bypasses the Connection Allowlist (e.g.,
-      for browser-initiated requests that do not have an associated
-      frame/context).
+    * **`network::GetNoOpNetworkRestrictionsId()`**: When no Network Service
+      restrictions should be applied, bypassing Network Service enforcement.
+      This should be used carefully—either for requests that do not have an
+      associated frame/context (e.g., browser-initiated requests) or when the
+      browser process enforces the Connection Allowlist itself (navigations and
+      Speculation Rules prefetches; see "Browser process checks" below).
     * **`network::GetTestNetworkRestrictionsId()`**: In tests that require a
       valid network restrictions ID but do not test Connection Allowlist
       behavior.
@@ -157,11 +159,12 @@ policies.
 * **Responsibilities:**
   * Store and manage Connection Allowlists as part of the `PolicyContainerHost`
     associated with each document.
-  * Intercept and validate navigations in the browser process before they are
-    sent to the network service using the
-    `NavigationRequest::IsAllowedByConnectionAllowlist` function. This function
-    enforces allowlist policies during key phases of navigation (such as
-    initial request start and handling redirects).
+  * Intercept and validate navigations and document-initiated Speculation Rules
+    prefetches in the browser process before they are sent to the network
+    service using `NavigationRequest::IsAllowedByConnectionAllowlist` and
+    `PrefetchService::CheckEligibilityOfPrefetch` (respectively). These enforce
+    allowlist policies during initial request start and redirect handling, while
+    their `URLLoaderFactory`s pass `network::GetNoOpNetworkRestrictionsId()`.
   * Enforce WebRTC blocking when disallowed by a document's Connection
     Allowlist by binding no-op Mojo implementations (`NoOpP2PSocketManager` in
     `BindSocketManager` and `NoOpMdnsResponder` in
