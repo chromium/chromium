@@ -42,12 +42,9 @@ source_set("availability") {
     "composebox_availability.h",
     "composebox_availability.mm",
   ]
-  public_deps = [ "//ios/chrome/browser/composebox/public:entrypoint" ]
   deps = [
-    "//base",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/public/commands",
-    "//ios/chrome/browser/shared/public/features",
   ]
 }
 

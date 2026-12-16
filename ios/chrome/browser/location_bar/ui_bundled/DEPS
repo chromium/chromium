@@ -6,7 +6,6 @@ include_rules = [
   "+ios/chrome/browser/autocomplete/model/autocomplete_scheme_classifier_impl.h",
   "+ios/chrome/browser/badges/ui_bundled",
   "+ios/chrome/browser/cobrowse/model/cobrowse_context.h",
-  "+ios/chrome/browser/composebox/coordinator",
   "+ios/chrome/browser/composebox/menu/coordinator",
   "+ios/chrome/browser/composebox/public",
   "+ios/chrome/browser/content_suggestions/ui/content_suggestions_collection_utils.h",

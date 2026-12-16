@@ -1205,7 +1205,11 @@
   TriggerHapticFeedbackForSelectionChange();
   [self dismissCustomizationMenu];
   _fakeboxTapped = YES;
-  MaybeShowComposebox(self.browser, ComposeboxEntrypoint::kNTPFakebox);
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [browserCoordinatorHandler
+      showComposeboxFromEntrypoint:ComposeboxEntrypoint::kNTPFakebox
+                         withQuery:nil];
 }
 
 - (void)fakeTapViewTapped {

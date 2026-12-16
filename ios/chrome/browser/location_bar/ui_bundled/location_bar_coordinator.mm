@@ -36,7 +36,6 @@
 #import "ios/chrome/browser/badges/ui_bundled/incognito_badge_mediator.h"
 #import "ios/chrome/browser/badges/ui_bundled/incognito_badge_view_controller.h"
 #import "ios/chrome/browser/badges/ui_bundled/incognito_badge_view_visibility_delegate.h"
-#import "ios/chrome/browser/composebox/coordinator/composebox_availability.h"
 #import "ios/chrome/browser/composebox/menu/coordinator/composebox_menu_coordinator.h"
 #import "ios/chrome/browser/composebox/public/composebox_entrypoint.h"
 #import "ios/chrome/browser/contextual_panel/entrypoint/coordinator/contextual_panel_entrypoint_coordinator.h"
@@ -489,7 +488,11 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 #pragma mark - OmniboxCommands
 
 - (void)focusOmniboxFromFakebox {
-  MaybeShowComposebox(self.browser, ComposeboxEntrypoint::kNTPFakebox);
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [browserCoordinatorHandler
+      showComposeboxFromEntrypoint:ComposeboxEntrypoint::kNTPFakebox
+                         withQuery:nil];
 }
 
 - (void)insertTextToOmnibox:(NSString*)string {

@@ -19,7 +19,7 @@ source_set("ui") {
     "//base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_bar/ui",
-    "//ios/chrome/browser/composebox/coordinator",
+    "//ios/chrome/browser/composebox/public:entrypoint",
     "//ios/chrome/browser/fullscreen/ui_bundled:ui",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/location_bar/ui_bundled:content_size_delegate",

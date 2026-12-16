@@ -26,7 +26,7 @@ source_set("ui_bundled") {
     "//base",
     "//components/version_info",
     "//ios/chrome/app/strings",
-    "//ios/chrome/browser/composebox/coordinator",
+    "//ios/chrome/browser/composebox/public:entrypoint",
     "//ios/chrome/browser/scanner/ui_bundled/resources",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/symbols",
