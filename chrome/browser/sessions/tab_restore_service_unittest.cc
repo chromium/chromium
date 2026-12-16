@@ -2203,6 +2203,74 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
   EXPECT_EQ(2u, split.tabs.size());
 }
 
+TEST_F(TabRestoreServiceImplWithMockClientTest,
+       PartialWindowRestoreBeforeFirstSavePreservesPendingWindow) {
+  ON_CALL(*mock_tab_restore_service_client_, ShouldTrackURLForRestore(_))
+      .WillByDefault(Return(true));
+
+  // Flush the initial full rewrite while the history is empty. The window's
+  // first save must depend on the pending entry count, not a full rewrite.
+  auto* storage = service_->command_storage_manager_for_testing();
+  service_->ClearEntries();
+  storage->Save();
+
+  testing::NiceMock<MockLiveTabContext> closing_context;
+  testing::NiceMock<MockLiveTab> tab1, tab2;
+  ON_CALL(closing_context, GetSessionID())
+      .WillByDefault(Return(SessionID::NewUnique()));
+  ON_CALL(closing_context, GetTabCount()).WillByDefault(Return(2));
+  ON_CALL(closing_context, GetLiveTabAt(0)).WillByDefault(Return(&tab1));
+  ON_CALL(closing_context, GetLiveTabAt(1)).WillByDefault(Return(&tab2));
+  ON_CALL(tab1, GetEntryCount()).WillByDefault(Return(1));
+  ON_CALL(tab2, GetEntryCount()).WillByDefault(Return(1));
+  ON_CALL(tab1, GetEntryAtIndex(0))
+      .WillByDefault(
+          Return(ContentTestHelper::CreateNavigation(url1_.spec(), "first")));
+  ON_CALL(tab2, GetEntryAtIndex(0))
+      .WillByDefault(
+          Return(ContentTestHelper::CreateNavigation(url2_.spec(), "second")));
+
+  const std::optional<SessionID> parent_id =
+      service_->BrowserClosing(&closing_context);
+  ASSERT_TRUE(parent_id.has_value());
+  service_->BrowserClosed(&closing_context);
+  ASSERT_EQ(1u, service_->entries().size());
+  const Entry& entry = *service_->entries().front();
+  ASSERT_EQ(sessions::tab_restore::WINDOW, entry.type);
+  const auto& window = static_cast<const Window&>(entry);
+  ASSERT_EQ(2u, window.tabs.size());
+  const SessionID remaining_id = window.tabs[1]->id;
+
+  testing::NiceMock<MockLiveTabContext> context;
+  ON_CALL(context, GetSessionID())
+      .WillByDefault(Return(SessionID::NewUnique()));
+  EXPECT_CALL(context,
+              AddRestoredTab(testing::Ref(*window.tabs[0]), _, _, _, _))
+      .WillOnce(Return(&tab1));
+  ASSERT_THAT(
+      service_->RestoreEntryById(&context, window.tabs[0]->id,
+                                 WindowOpenDisposition::kNewForegroundTab),
+      FieldsAre(RestoreStatus::kRestored, ElementsAre(&tab1)));
+
+  // The child was removed, but the same top-level window is still pending.
+  ASSERT_EQ(1u, service_->entries().size());
+  ASSERT_EQ(*parent_id, service_->entries().front()->id);
+  ASSERT_FALSE(storage->pending_reset());
+  storage->Save();
+  RecreateService();
+
+  ASSERT_EQ(1u, service_->entries().size());
+  const Entry& reloaded = *service_->entries().front();
+  ASSERT_EQ(sessions::tab_restore::WINDOW, reloaded.type);
+  EXPECT_EQ(*parent_id, reloaded.original_id);
+  const auto& reloaded_window = static_cast<const Window&>(reloaded);
+  ASSERT_EQ(1u, reloaded_window.tabs.size());
+  const Tab& tab = *reloaded_window.tabs[0];
+  EXPECT_EQ(remaining_id, tab.original_id);
+  ASSERT_EQ(1u, tab.navigations.size());
+  EXPECT_EQ(url2_, tab.navigations[0].virtual_url());
+}
+
 TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreOneTabFromSplit) {
   testing::NiceMock<MockLiveTabContext> mock_live_tab_context;
   testing::NiceMock<MockLiveTab> mock_tab1, mock_tab2;

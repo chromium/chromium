@@ -367,7 +367,7 @@ void TabRestoreServiceHelper::Observer::OnEntriesModified() {}
 
 void TabRestoreServiceHelper::Observer::OnRestoreEntryById(
     SessionID id,
-    Entries::const_iterator entry_iterator) {}
+    Entries::const_iterator removed_entry) {}
 
 void TabRestoreServiceHelper::Observer::OnAddEntry() {}
 
@@ -1404,13 +1404,14 @@ TabRestoreService::RestoreResult TabRestoreServiceHelper::RestoreEntryById(
 
     // Applying group state or showing the window can re-enter the service.
     // Remove consumed entries first so readers never see an empty container.
-    auto restored_entry = GetEntryIteratorById(entry_id);
+    auto removed_entry =
+        remove_entry ? GetEntryIteratorById(entry_id) : entries_.end();
     if (observer_) {
-      observer_->OnRestoreEntryById(id, restored_entry);
+      observer_->OnRestoreEntryById(id, removed_entry);
     }
-    const bool entry_removed = remove_entry && restored_entry != entries_.end();
+    const bool entry_removed = removed_entry != entries_.end();
     if (entry_removed) {
-      entries_.erase(restored_entry);
+      entries_.erase(removed_entry);
     }
 
     for (const auto& [saved_id, visual_data] : group_visual_data) {

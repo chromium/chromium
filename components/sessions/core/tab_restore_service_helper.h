@@ -59,10 +59,10 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
     // the persisted entries need to be rewritten.
     virtual void OnEntriesModified();
 
-    // Invoked after a successful restore. `entry_iterator` identifies the
-    // matching entry if it still exists.
+    // Invoked on successful restore of |id|. |removed_entry| points to the
+    // top-level entry about to be erased, or end() if none will be erased.
     virtual void OnRestoreEntryById(SessionID id,
-                                    Entries::const_iterator entry_iterator);
+                                    Entries::const_iterator removed_entry);
 
     // Invoked after an entry was added.
     virtual void OnAddEntry();
