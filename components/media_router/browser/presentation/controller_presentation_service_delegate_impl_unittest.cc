@@ -5,9 +5,11 @@
 #include "components/media_router/browser/presentation/controller_presentation_service_delegate_impl.h"
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/media_router/browser/media_router_factory.h"
 #include "components/media_router/browser/presentation/local_presentation_manager.h"
@@ -865,6 +867,189 @@ TEST_F(ControllerPresentationServiceDelegateImplTest,
   MediaRoute route("route_id", source1_, "mediaSinkId", "description", true);
   context->HandleRouteResponse(
       nullptr, *RouteRequestResult::FromSuccess(route, kPresentationId));
+}
+
+class ControllerPresentationServiceDelegateImplInitTestBase
+    : public content::RenderViewHostTestHarness {
+ public:
+  void SetUp() override {
+    content::RenderViewHostTestHarness::SetUp();
+    media_router_factory_.SetTestingFactory(
+        browser_context(),
+        base::BindRepeating(
+            &ControllerPresentationServiceDelegateImplInitTestBase::
+                BuildCountingMediaRouter,
+            base::Unretained(this)));
+    TestLocalPresentationManagerFactory::GetInstance()->SetTestingFactory(
+        browser_context(),
+        base::BindRepeating(&BuildMockLocalPresentationManager));
+    mock_local_manager_ = static_cast<MockLocalPresentationManager*>(
+        LocalPresentationManagerFactory::GetOrCreateForBrowserContext(
+            browser_context()));
+    content::RenderFrameHost* main_frame =
+        web_contents()->GetPrimaryMainFrame();
+    ASSERT_TRUE(main_frame);
+    main_frame_process_id_ = main_frame->GetProcess()->GetDeprecatedID();
+    main_frame_routing_id_ = main_frame->GetRoutingID();
+  }
+
+  void TearDown() override {
+    if (auto* delegate =
+            ControllerPresentationServiceDelegateImpl::FromWebContents(
+                web_contents())) {
+      delegate->Reset(main_frame_process_id_, main_frame_routing_id_);
+    }
+    DeleteContents();
+    router_ = nullptr;
+    mock_local_manager_ = nullptr;
+    TestLocalPresentationManagerFactory::GetInstance()->SetTestingFactory(
+        browser_context(), {});
+    media_router_factory_.SetTestingFactory(browser_context(), {});
+    content::RenderViewHostTestHarness::TearDown();
+  }
+
+ protected:
+  std::unique_ptr<KeyedService> BuildCountingMediaRouter(
+      content::BrowserContext* context) {
+    ++router_build_count_;
+    auto router = std::make_unique<NiceMock<MockMediaRouter>>();
+    ON_CALL(*router, RegisterMediaSinksObserver(_)).WillByDefault(Return(true));
+    router_ = router.get();
+    return router;
+  }
+
+  ControllerPresentationServiceDelegateImplTestMediaRouterFactory
+      media_router_factory_;
+  raw_ptr<MockMediaRouter> router_ = nullptr;
+  raw_ptr<MockLocalPresentationManager> mock_local_manager_ = nullptr;
+  int router_build_count_ = 0;
+  int main_frame_process_id_ = 0;
+  int main_frame_routing_id_ = 0;
+};
+
+class ControllerPresentationServiceDelegateImplLazyInitTest
+    : public ControllerPresentationServiceDelegateImplInitTestBase {
+ public:
+  ControllerPresentationServiceDelegateImplLazyInitTest() {
+    scoped_feature_list_.InitAndEnableFeature(kLazyMediaRouterInit);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class ControllerPresentationServiceDelegateImplEagerInitTest
+    : public ControllerPresentationServiceDelegateImplInitTestBase {
+ public:
+  ControllerPresentationServiceDelegateImplEagerInitTest() {
+    scoped_feature_list_.InitAndDisableFeature(kLazyMediaRouterInit);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(ControllerPresentationServiceDelegateImplEagerInitTest,
+       EagerInitWhenFeatureDisabled) {
+  ControllerPresentationServiceDelegateImpl::CreateForWebContents(
+      web_contents());
+  EXPECT_EQ(router_build_count_, 1);
+}
+
+TEST_F(ControllerPresentationServiceDelegateImplLazyInitTest,
+       DefersInitUntilValidScreenAvailabilityListener) {
+  // Registering a `PresentationObserver` (the `MediaSessionImpl` path) should
+  // not instantiate `MediaRouter`.
+  StrictMock<MockWebContentsPresentationObserver> presentation_observer(
+      web_contents());
+  auto* delegate = ControllerPresentationServiceDelegateImpl::FromWebContents(
+      web_contents());
+  ASSERT_TRUE(delegate);
+  EXPECT_EQ(router_build_count_, 0);
+
+  StrictMock<MockDelegateObserver> delegate_observer;
+  delegate->AddObserver(main_frame_process_id_, main_frame_routing_id_,
+                        &delegate_observer);
+  EXPECT_TRUE(delegate->GetMediaRoutes().empty());
+
+  MockScreenAvailabilityListener invalid_listener(GURL("unsupported-url://a"));
+  EXPECT_CALL(invalid_listener,
+              OnScreenAvailabilityChanged(
+                  blink::mojom::ScreenAvailability::SOURCE_NOT_SUPPORTED));
+  EXPECT_FALSE(delegate->AddScreenAvailabilityListener(
+      main_frame_process_id_, main_frame_routing_id_, &invalid_listener));
+  EXPECT_EQ(router_build_count_, 0);
+
+  MockScreenAvailabilityListener listener1{GURL(kPresentationUrl1)};
+  MockScreenAvailabilityListener listener2{GURL(kPresentationUrl2)};
+  EXPECT_TRUE(delegate->AddScreenAvailabilityListener(
+      main_frame_process_id_, main_frame_routing_id_, &listener1));
+  EXPECT_EQ(router_build_count_, 1);
+  EXPECT_TRUE(router_);
+
+  EXPECT_TRUE(delegate->AddScreenAvailabilityListener(
+      main_frame_process_id_, main_frame_routing_id_, &listener2));
+  EXPECT_EQ(router_build_count_, 1);
+
+  delegate->RemoveScreenAvailabilityListener(
+      main_frame_process_id_, main_frame_routing_id_, &listener1);
+  delegate->RemoveScreenAvailabilityListener(
+      main_frame_process_id_, main_frame_routing_id_, &listener2);
+  delegate->Reset(main_frame_process_id_, main_frame_routing_id_);
+  delegate->RemoveObserver(main_frame_process_id_, main_frame_routing_id_);
+}
+
+TEST_F(ControllerPresentationServiceDelegateImplLazyInitTest,
+       InitializesRouterOnReconnectPresentation) {
+  auto* delegate =
+      ControllerPresentationServiceDelegateImpl::GetOrCreateForWebContents(
+          web_contents());
+  EXPECT_EQ(router_build_count_, 0);
+
+  EXPECT_CALL(*mock_local_manager_, IsLocalPresentation(kPresentationId))
+      .WillOnce(Return(false));
+  content::PresentationRequest request(
+      content::GlobalRenderFrameHostId(main_frame_process_id_,
+                                       main_frame_routing_id_),
+      {GURL(kPresentationUrl1)}, url::Origin::Create(GURL(kFrameUrl)));
+  delegate->ReconnectPresentation(request, kPresentationId, base::DoNothing(),
+                                  base::DoNothing());
+  EXPECT_EQ(router_build_count_, 1);
+}
+
+TEST_F(ControllerPresentationServiceDelegateImplLazyInitTest,
+       InitializesRouterOnPresentationResponseAndTerminate) {
+  StrictMock<MockWebContentsPresentationObserver> observer(web_contents());
+  auto* delegate = ControllerPresentationServiceDelegateImpl::FromWebContents(
+      web_contents());
+  ASSERT_TRUE(delegate);
+  EXPECT_EQ(router_build_count_, 0);
+
+  const GURL presentation_url(kPresentationUrl3);
+  content::PresentationRequest request(
+      content::GlobalRenderFrameHostId(main_frame_process_id_,
+                                       main_frame_routing_id_),
+      {presentation_url}, url::Origin::Create(GURL(kFrameUrl)));
+  MediaRoute route("route_id",
+                   MediaSource::ForPresentationUrl(presentation_url), "sink_id",
+                   "", true);
+  auto result = RouteRequestResult::FromSuccess(route, kPresentationId);
+
+  EXPECT_CALL(observer, OnPresentationsChanged(true));
+  delegate->OnPresentationResponse(request, nullptr, *result);
+  EXPECT_EQ(router_build_count_, 0);
+
+  delegate->ListenForConnectionStateChange(
+      main_frame_process_id_, main_frame_routing_id_,
+      PresentationInfo(presentation_url, kPresentationId), base::DoNothing());
+  EXPECT_EQ(router_build_count_, 1);
+  ASSERT_TRUE(router_);
+
+  EXPECT_CALL(*router_, TerminateRoute("route_id")).Times(1);
+  EXPECT_CALL(observer, OnPresentationsChanged(false));
+  delegate->Terminate(main_frame_process_id_, main_frame_routing_id_,
+                      kPresentationId);
+  EXPECT_EQ(router_build_count_, 1);
 }
 
 }  // namespace media_router

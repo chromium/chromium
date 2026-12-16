@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -38,6 +39,8 @@ namespace media_router {
 class MediaRoute;
 class PresentationFrame;
 class RouteRequestResult;
+
+BASE_DECLARE_FEATURE(kLazyMediaRouterInit);
 
 // Implementation of PresentationServiceDelegate that interfaces an instance of
 // WebContents with the Chrome Media Router. It uses the Media Router to handle
@@ -134,6 +137,7 @@ class ControllerPresentationServiceDelegateImpl
  private:
   friend class content::WebContentsUserData<
       ControllerPresentationServiceDelegateImpl>;
+  friend class PresentationFrame;
   FRIEND_TEST_ALL_PREFIXES(ControllerPresentationServiceDelegateImplTest,
                            DelegateObservers);
   FRIEND_TEST_ALL_PREFIXES(ControllerPresentationServiceDelegateImplTest,
@@ -151,6 +155,9 @@ class ControllerPresentationServiceDelegateImpl
 
   explicit ControllerPresentationServiceDelegateImpl(
       content::WebContents* web_contents);
+
+  // Returns the profile's `MediaRouter`, lazily initializing it on first use.
+  MediaRouter& GetMediaRouter();
 
   PresentationFrame* GetOrAddPresentationFrame(
       const content::GlobalRenderFrameHostId& render_frame_host_id);
@@ -218,8 +225,10 @@ class ControllerPresentationServiceDelegateImpl
           state_changed_cb,
       const content::PresentationConnectionStateChangeInfo& info);
 
-  // Reference to the associated browser profile's MediaRouter instance.
-  raw_ptr<MediaRouter> router_;
+  // Reference to the associated browser profile's `MediaRouter` instance.
+  // Populated lazily by `GetMediaRouter()` when `kLazyMediaRouterInit` is
+  // enabled.
+  raw_ptr<MediaRouter> router_ = nullptr;
 
   // References to the observers listening for changes to the default
   // presentation and presentation MediaRoutes associated with the

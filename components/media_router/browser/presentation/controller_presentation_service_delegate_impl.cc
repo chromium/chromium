@@ -12,11 +12,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/containers/small_map.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/observer_list.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
@@ -104,6 +108,11 @@ void HandleStartPresentationResponse(
 
 }  // namespace
 
+// Defers initializing the profile's `MediaRouter` `KeyedService` until a
+// Presentation API call requires it, avoiding eager initialization when only a
+// `PresentationObserver` is registered.
+BASE_FEATURE(kLazyMediaRouterInit, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // PresentationFrame interfaces with MediaRouter to maintain the current state
 // of Presentation API within a single render frame, such as the set of
 // PresentationAvailability listeners and PresentationConnections.
@@ -113,15 +122,18 @@ void HandleStartPresentationResponse(
 // is destroyed.
 class PresentationFrame {
  public:
+  // `web_contents` and `delegate` must be non-null and outlive this
+  // `PresentationFrame`.
   PresentationFrame(
       const content::GlobalRenderFrameHostId& render_frame_host_id,
       content::WebContents* web_contents,
-      MediaRouter* router);
+      ControllerPresentationServiceDelegateImpl* delegate);
   ~PresentationFrame();
 
   // Mirror corresponding APIs in ControllerPresentationServiceDelegateImpl.
   bool SetScreenAvailabilityListener(
-      content::PresentationScreenAvailabilityListener* listener);
+      content::PresentationScreenAvailabilityListener* listener,
+      const GURL& url);
   void RemoveScreenAvailabilityListener(
       content::PresentationScreenAvailabilityListener* listener);
   bool HasScreenAvailabilityListenerForTest(
@@ -162,20 +174,19 @@ class PresentationFrame {
 
   content::GlobalRenderFrameHostId render_frame_host_id_;
 
-  // References to the owning WebContents, and the corresponding MediaRouter.
+  // References to the owning `WebContents` and delegate.
   raw_ptr<content::WebContents> web_contents_;
-  raw_ptr<MediaRouter> router_;
+  const raw_ref<ControllerPresentationServiceDelegateImpl> delegate_;
 };
 
 PresentationFrame::PresentationFrame(
     const content::GlobalRenderFrameHostId& render_frame_host_id,
     content::WebContents* web_contents,
-    MediaRouter* router)
+    ControllerPresentationServiceDelegateImpl* delegate)
     : render_frame_host_id_(render_frame_host_id),
       web_contents_(web_contents),
-      router_(router) {
+      delegate_(CHECK_DEREF(delegate)) {
   DCHECK(web_contents_);
-  DCHECK(router_);
 }
 
 PresentationFrame::~PresentationFrame() = default;
@@ -188,13 +199,9 @@ MediaRoute::Id PresentationFrame::GetRouteId(
 }
 
 bool PresentationFrame::SetScreenAvailabilityListener(
-    content::PresentationScreenAvailabilityListener* listener) {
-  GURL url = listener->GetAvailabilityUrl();
-  if (!IsValidPresentationUrl(url)) {
-    listener->OnScreenAvailabilityChanged(
-        ScreenAvailability::SOURCE_NOT_SUPPORTED);
-    return false;
-  }
+    content::PresentationScreenAvailabilityListener* listener,
+    const GURL& url) {
+  CHECK(IsValidPresentationUrl(url));
 
   MediaRouterMetrics::RecordPresentationUrlType(url);
 
@@ -205,7 +212,7 @@ bool PresentationFrame::SetScreenAvailabilityListener(
   }
 
   sinks_observer = std::make_unique<PresentationMediaSinksObserver>(
-      router_, listener, source,
+      &delegate_->GetMediaRouter(), listener, source,
       GetLastCommittedURLForFrame(render_frame_host_id_));
 
   if (!sinks_observer->Init()) {
@@ -246,9 +253,9 @@ void PresentationFrame::Reset() {
       local_presentation_manager->UnregisterLocalPresentationController(
           pid_route.first, render_frame_host_id_);
     } else {
-      // We avoid using `router_` here because it may have been invalidated if
-      // this method is called during profile shutdown. This is a speculative
-      // fix for crbug.com/1219904.
+      // Avoid `delegate_->GetMediaRouter()` here because the cached router may
+      // have been invalidated if this runs during profile shutdown
+      // (crbug.com/1219904), and Reset() should not instantiate a new router.
       MediaRouter* router = MediaRouterFactory::GetApiForBrowserContextIfExists(
           web_contents_->GetBrowserContext());
       if (router) {
@@ -296,7 +303,8 @@ void PresentationFrame::ConnectToPresentation(
     }
 
     auto* proxy = new BrowserPresentationConnectionProxy(
-        router_, route_id, std::move(receiver_connection_receiver),
+        &delegate_->GetMediaRouter(), route_id,
+        std::move(receiver_connection_receiver),
         std::move(controller_connection_remote));
     browser_connection_proxies_.emplace(route_id, base::WrapUnique(proxy));
   }
@@ -332,18 +340,25 @@ void PresentationFrame::ListenForConnectionStateChange(
   }
 
   connection_state_subscriptions_.emplace(
-      route_id, router_->AddPresentationConnectionStateChangedCallback(
-                    route_id, state_changed_cb));
+      route_id,
+      delegate_->GetMediaRouter().AddPresentationConnectionStateChangedCallback(
+          route_id, state_changed_cb));
 }
 
 ControllerPresentationServiceDelegateImpl::
     ControllerPresentationServiceDelegateImpl(
         content::WebContents* web_contents)
     : content::WebContentsUserData<ControllerPresentationServiceDelegateImpl>(
-          *web_contents),
-      router_(MediaRouterFactory::GetApiForBrowserContext(
-          web_contents->GetBrowserContext())) {
-  DCHECK(router_);
+          *web_contents) {
+  // Check the feature at delegate creation so experiment enrollment stays
+  // symmetric; when enabled, `MediaRouter` is initialized lazily on first use.
+  if (!base::FeatureList::IsEnabled(kLazyMediaRouterInit)) {
+    // Assign directly instead of calling `GetMediaRouter()`, which enforces a
+    // fatal `CHECK` for callers that need a router; `GetApiForBrowserContext()`
+    // can return null on System profiles.
+    router_ = MediaRouterFactory::GetApiForBrowserContext(
+        web_contents->GetBrowserContext());
+  }
 }
 
 ControllerPresentationServiceDelegateImpl::
@@ -368,10 +383,16 @@ bool ControllerPresentationServiceDelegateImpl::AddScreenAvailabilityListener(
     int render_frame_id,
     content::PresentationScreenAvailabilityListener* listener) {
   DCHECK(listener);
+  const GURL url = listener->GetAvailabilityUrl();
+  if (!IsValidPresentationUrl(url)) {
+    listener->OnScreenAvailabilityChanged(
+        ScreenAvailability::SOURCE_NOT_SUPPORTED);
+    return false;
+  }
   content::GlobalRenderFrameHostId render_frame_host_id(render_process_id,
                                                         render_frame_id);
   auto* presentation_frame = GetOrAddPresentationFrame(render_frame_host_id);
-  return presentation_frame->SetScreenAvailabilityListener(listener);
+  return presentation_frame->SetScreenAvailabilityListener(listener, url);
 }
 
 void ControllerPresentationServiceDelegateImpl::
@@ -405,13 +426,22 @@ void ControllerPresentationServiceDelegateImpl::Reset(int render_process_id,
   }
 }
 
+MediaRouter& ControllerPresentationServiceDelegateImpl::GetMediaRouter() {
+  if (!router_) {
+    router_ = MediaRouterFactory::GetApiForBrowserContext(
+        GetWebContents().GetBrowserContext());
+  }
+  CHECK(router_);
+  return *router_;
+}
+
 PresentationFrame*
 ControllerPresentationServiceDelegateImpl::GetOrAddPresentationFrame(
     const content::GlobalRenderFrameHostId& render_frame_host_id) {
   auto& presentation_frame = presentation_frames_[render_frame_host_id];
   if (!presentation_frame) {
     presentation_frame = std::make_unique<PresentationFrame>(
-        render_frame_host_id, &GetWebContents(), router_);
+        render_frame_host_id, &GetWebContents(), this);
   }
   return presentation_frame.get();
 }
@@ -574,7 +604,7 @@ void ControllerPresentationServiceDelegateImpl::ReconnectPresentation(
   } else {
     // TODO(crbug.com/1418744): Handle multiple URLs.
     const GURL& presentation_url = presentation_urls[0];
-    router_->JoinRoute(
+    GetMediaRouter().JoinRoute(
         MediaSource::ForPresentationUrl(presentation_url).id(), presentation_id,
         request.frame_origin, &GetWebContents(),
         base::BindOnce(
@@ -604,7 +634,7 @@ void ControllerPresentationServiceDelegateImpl::CloseConnection(
     local_presentation_manager->UnregisterLocalPresentationController(
         presentation_id, rfh_id);
   } else {
-    router_->DetachRoute(route_id);
+    GetMediaRouter().DetachRoute(route_id);
   }
   RemovePresentation(rfh_id, presentation_id);
   // TODO(mfoltz): close() should always succeed so there is no need to keep the
@@ -622,7 +652,7 @@ void ControllerPresentationServiceDelegateImpl::Terminate(
   if (route_id.empty()) {
     return;
   }
-  router_->TerminateRoute(route_id);
+  GetMediaRouter().TerminateRoute(route_id);
   RemovePresentation(rfh_id, presentation_id);
 }
 
@@ -747,7 +777,7 @@ ControllerPresentationServiceDelegateImpl::GetFlingingController(
     return nullptr;
   }
 
-  return router_->GetFlingingController(route_id);
+  return GetMediaRouter().GetFlingingController(route_id);
 }
 
 MediaRoute::Id ControllerPresentationServiceDelegateImpl::GetRouteId(
