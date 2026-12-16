@@ -17,6 +17,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -181,6 +182,9 @@ struct GlobalRenderFrameHostId;
 typedef base::Thread* (*RendererMainThreadFactoryFunction)(
     const InProcessChildThreadParams& params,
     int32_t renderer_client_id);
+
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kPostFastShutdownForNonLiveRenderFrameHosts);
 
 // Implements a concrete RenderProcessHost for the browser process for talking
 // to actual renderer processes (as opposed to mocks).
@@ -1234,6 +1238,10 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // before initiating fast shutdown.
   void FastShutdown();
 
+  // Re-checks cleanup preconditions and calls `FastShutdown()`. Posted from
+  // `Cleanup()` when only non-live `RenderFrameHost`s remain.
+  void MaybeFastShutdownForNonLiveRenderFrameHosts();
+
   // Destroy all objects that can cause methods to be invoked on this object or
   // any other that hang off it.
   void ResetIPC();
@@ -1523,6 +1531,10 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // Indicates whether RenderProcessHostImpl::ProcessDied is currently iterating
   // and calling through RenderProcessHostObserver::RenderProcessExited.
   bool within_process_died_observer_ = false;
+
+  // True while a `MaybeFastShutdownForNonLiveRenderFrameHosts()` task is
+  // queued.
+  bool pending_fast_shutdown_for_non_live_rfhs_ = false;
 
   // Indicates whether OnRendererProcessLockedStateUpdated() has been called for
   // the renderer process.
