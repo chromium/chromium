@@ -4,155 +4,95 @@
 
 ## Overview
 
-Content Settings are settings pages that live under chrome://settings/content.
-They are intended to provide the user with information about the status of
-sites' capabilities as well as to allow them to tweak these settings as they see
-fit.
+Content Settings are settings pages that live under `chrome://settings/content`.
+They provide the user with information about the status of sites' capabilities
+and allow configuring defaults and site exceptions.
 
-Behind the scenes, these are simple "html" pages using the
-[polymer](https://www.polymer-project.org/) JavaScript library.
+Behind the scenes, these pages are implemented as [Lit](https://lit.dev/)
+(`CrLitElement`) web components.
 
-All content settings pages live under this folder and under the
-[../site_settings_page](https://cs.chromium.org/chromium/src/chrome/browser/resources/settings/site_settings_page/)
-folder. Arguably, the most important pages are:
+All content settings pages live in this folder. Key entry points include:
 
-*   [site_settings_page.html](https://cs.chromium.org/chromium/src/chrome/browser/resources/settings/site_settings_page/site_settings_page.html?type=cs&g=0)
-    is the main settings page (`chrome://settings/content`).
-*   [all_sites.html](https://cs.chromium.org/chromium/src/chrome/browser/resources/settings/site_settings/all_sites.html)
-    lists all sites that have any relevant information to the users
+*   [site_settings_page.ts](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/resources/settings/site_settings/site_settings_page.ts)
+    is the main Content Settings landing page (`chrome://settings/content`).
+*   [all_sites.ts](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/resources/settings/site_settings/all_sites.ts)
+    lists all sites that have stored data or permissions
     (`chrome://settings/content/all`).
-*   [site_details.html](https://cs.chromium.org/chromium/src/chrome/browser/resources/settings/site_settings/site_details.html?type=cs&g=0)
-    displays a detailed page for a particular origin.
-
-Here are some common patterns/coding practices/tips that you might find useful:
+*   [site_details.ts](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/resources/settings/site_settings/site_details.ts)
+    displays detailed permissions and storage usage for a particular origin.
 
 ## Strings
 
-Any and all strings that are displayed to the user need to go through
-internationalization (`i18n`) functions to ensure the string is correctly
-localized to the language settings of the user. Examples:
+User-visible strings must go through internationalization (`i18n`) helpers so
+they are localized properly:
 
-```
+```html
 <site-details-permission
-  category="{{ContentSettingsTypes.SITE_SETTINGS_SOUND}}"
-  icon="settings:volume-up" id="siteSettingsSound"
-  label="$i18n{siteSettingsSound}">
+    .category="${ContentSettingsTypes.SOUND}"
+    icon="settings:volume-up" id="sound"
+    label="$i18n{siteSettingsSound}">
 </site-details-permission>
 ```
 
-```
-<option value="[[sortMethods_.STORAGE]]">
-  $i18n{siteSettingsAllSitesSortMethodStorage}
-</option>
-```
-
-```
-<cr-button class="action-button" on-click="onResetSettings_">
+```html
+<cr-button class="action-button" @click="${this.onResetSettingsClick_}">
   $i18n{siteSettingsSiteResetAll}
 </cr-button>
 ```
 
-```
+```html
 <div slot="body">
-  [[i18n('siteSettingsSiteResetConfirmation', pageTitle)]]
+  ${this.i18n('siteSettingsSiteResetConfirmation', this.pageTitle)}
 </div>
 ```
 
-The string ids are mapped in
-[settings_localized_strings_provider.cc](https://cs.chromium.org/chromium/src/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc)
-to `IDS_` chrome resource strings ids.
+The string IDs are mapped in
+[settings_localized_strings_provider.cc](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc)
+to `IDS_` Chrome resource string IDs.
 
 ## Updating prefs
 
-If a toggle simply controls a pref there is a built-in control that allows you
-to do this easily: `settings-toggle-button`.
+If a control directly backs a Chrome preference, bind `pref-key` so the control
+automatically observes and updates the preference through `PrefService`:
 
-Examples:
-
-```
+```html
 <settings-toggle-button id="toggle" class="two-line"
-  label="$i18n{siteSettingsPdfDownloadPdfs}"
-  pref-key="plugins.always_open_pdf_externally">
+    label="$i18n{siteSettingsPdfDownloadPdfs}"
+    pref-key="plugins.always_open_pdf_externally">
 </settings-toggle-button>
 ```
 
-or with a dynamically selected pref:
+If an element needs to observe a preference in TypeScript, inherit from
+`PrefServiceObserverMixinLit` and register observers via `addPrefObserver()` or
+`mirrorPref()` inside `connectedCallback()`.
 
-```
-<settings-toggle-button id="toggle"
-  pref="{{controlParams_}}"
-  label="[[optionLabel_]]" sub-label="[[optionDescription_]]"
-  disabled$="[[isToggleDisabled_(category)]]">
-</settings-toggle-button>
-```
+For site-specific exceptions and content-setting defaults managed by the
+browser backend, use `this.browserProxy` (from `SiteSettingsMixinLit`), declared
+in [site_settings_browser_proxy.ts](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/resources/settings/site_settings/site_settings_browser_proxy.ts)
+and handled in [site_settings_handler.h](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/webui/settings/site_settings_handler.h).
 
-If you need something more complicated than a simple true/false pref you can
-make use of the `this.browserProxy` object which allows you to communicate with
-the browser.
+## Conditional & platform-specific rendering
 
-The class is declared in
-[site_settings_prefs_browser_proxy.js](https://cs.chromium.org/chromium/src/chrome/browser/resources/settings/site_settings/site_settings_prefs_browser_proxy.js)
-and the browser implementation resides in
-[site_settings_handler.h](https://cs.chromium.org/chromium/src/chrome/browser/ui/webui/settings/site_settings_handler.h?type=cs&g=0).
-Make sure to
-[register](https://cs.chromium.org/chromium/src/chrome/browser/ui/webui/settings/site_settings_handler.cc?type=cs&g=0&l=341)
-your message so that everything is properly bound.
+Use Lit conditional expressions in `.html.ts` templates to conditionally render
+sections at runtime:
 
-## Hide specific sections
-
-Often a particular section of a page only needs to be displayed only under
-specific circumstances. In this case make liberal use of the
-[dom-if template](https://polymer-library.polymer-project.org/1.0/api/elements/dom-if).
-
-Examples:
-
-```
-// html:
-
-<template is="dom-if" if="[[enableInsecureContentContentSetting_]]">
-  <site-details-permission category="{{ContentSettingsTypes.MIXEDSCRIPT}}"
-    icon="settings:insecure-content" id="mixed-script"
-    label="$i18n{siteSettingsInsecureContent}">
+```ts
+${this.enableExperimentalFeature_ ? html`
+  <site-details-permission .category="${ContentSettingsTypes.MIXEDSCRIPT}"
+      icon="settings:insecure-content" id="mixed-script"
+      label="$i18n{siteSettingsInsecureContent}">
   </site-details-permission>
-</template>
+` : ''}
 ```
 
-```
-// js:
+To restrict code or markup to specific platforms at build time, use Grit
+`<if expr="...">` directives (`// <if expr="...">` in TypeScript and
+`<if expr="...">` inside HTML templates):
 
-Polymer({
-
-// ...
-
-properties: {
-  /** @private */ enableInsecureContentContentSetting_: {
-    type: Boolean,
-    value() {
-      return loadTimeData.getBoolean('enableInsecureContentContentSetting');
-    }
-  },
-
-  // ...
-```
-
-## Platform specific elements
-
-You can limit the visibility of an element to a certain platform, by using the
-available expressions.
-
-Examples:
-
-```
+```html
 <if expr="is_chromeos">
-  <link rel="import" href="android_info_browser_proxy.html">
-</if>
-```
-
-```
-<if expr="is_chromeos">
-  <template is="dom-if" if="[[settingsAppAvailable_]]">
-    <cr-link-row on-click="onManageAndroidAppsClick_"
-        label="$i18n{androidAppsManageAppLinks}" external></cr-link-row>
-  </template>
+  <cr-link-row @click="${this.onManageAndroidAppsClick_}"
+      label="$i18n{androidAppsManageAppLinks}" external>
+  </cr-link-row>
 </if>
 ```

@@ -34,9 +34,7 @@ const SKIP_SEARCH_CSS_ATTRIBUTE: string = 'no-search';
 const SEARCH_HINT_CSS_ATTRIBUTE: string = 'search-hint';
 
 /**
- * List of elements types that should not be searched at all.
- * The only DOM-MODULE node is in <body> which is not searched, therefore
- * DOM-MODULE is not needed in this set.
+ * List of element types that should not be searched at all.
  */
 const IGNORED_ELEMENTS: Set<string> = new Set([
   'CONTENT',
@@ -48,10 +46,6 @@ const IGNORED_ELEMENTS: Set<string> = new Set([
   'CR-SLIDER',
   'DIALOG',
   'IMG',
-  'IRON-ICON',
-  'IRON-LIST',
-  'PAPER-RIPPLE',
-  'PAPER-SPINNER-LITE',
   'RELATED-SETTINGS-SECTION',
   'SLOT',
   'STYLE',
@@ -225,11 +219,6 @@ class TaskQueue {
      * Whether a task is currently running.
      */
     this.running_ = false;
-  }
-
-  /** Drops all tasks. */
-  reset() {
-    this.queues_ = {high: [], low: []};
   }
 
   addTopLevelSearchTask(task: TopLevelSearchTask) {

@@ -18,7 +18,7 @@ ${!this.promoteUpdaterStatus_.hidden ? html`
       <a href="https://support.google.com/chrome?p=update_chrome"
           target="_blank" id="updaterLearnMore"
           @click="${this.onLearnMoreClick_}"
-          aria-label="$i18nPolymer{aboutLearnMoreUpdating}">
+          aria-label="$i18n{aboutLearnMoreUpdating}">
         $i18n{learnMore}
       </a>
     </div>

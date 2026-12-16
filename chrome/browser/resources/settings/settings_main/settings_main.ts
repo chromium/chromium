@@ -268,7 +268,7 @@ export class SettingsMainElement extends SettingsMainElementBase {
     // Issue a search requests for each plugin.
     const toSearch =
         Array.from(this.$.switcher.querySelectorAll<HTMLElement&SettingsPlugin>(
-            '[slot=view] > *:not(dom-if)'));
+            '[slot=view] > *'));
     const promises = toSearch.map(async element => {
       await customElements.whenDefined(element.tagName.toLowerCase());
       if (query !== this.currentQuery_) {

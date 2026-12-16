@@ -60,7 +60,7 @@ export function getHtml(this: SettingsAboutPageElement) {
         <a class="secondary settings-supporting-text"
             ?hidden="${!this.shouldShowLearnMoreLink_()}" target="_blank"
             href="https://support.google.com/chrome?p=update_error"
-            aria-label="$i18nPolymer{aboutLearnMoreUpdatingErrors}">
+            aria-label="$i18n{aboutLearnMoreUpdatingErrors}">
           $i18n{learnMore}
         </a>
       </div>
@@ -69,7 +69,7 @@ export function getHtml(this: SettingsAboutPageElement) {
         $i18n{aboutObsoleteSystem}
         <a class="secondary settings-supporting-text"
             href="$i18n{aboutObsoleteSystemURL}" target="_blank"
-            aria-label="$i18nPolymer{aboutLearnMoreSystemRequirements}">
+            aria-label="$i18n{aboutLearnMoreSystemRequirements}">
           $i18n{learnMore}
         </a>
       </span>

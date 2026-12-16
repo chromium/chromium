@@ -61,7 +61,7 @@ suite('SettingsMain', function() {
               `.active[slot=view] > ${pluginTag}`),
           `Element '${pluginTag}' was not active for route '${path}'`);
       assertFalse(!!settingsMain.shadowRoot.querySelector(
-          `.active[slot=view] > :not(${pluginTag}, dom-if)`));
+          `.active[slot=view] > :not(${pluginTag})`));
     }
 
     const routesToVisit: Array<{route: Route, pluginTag: string}> = [

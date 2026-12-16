@@ -84,7 +84,7 @@ involved.
    displayed.
 
 2. **Inner switching** (distributed): Plugins are responsible for listening to
-   route changes (by inheriting from the `RouteObserverMixin`) and updating
+   route changes (by inheriting from the `RouteObserverMixinLit`) and updating
    their contents according to the current route, to display either their
    top-level page (like `chrome://settings/search`), or a subpage (like
    `chrome://settings/searcrhEngines`) or a sub-subpage or a navigable
@@ -124,19 +124,19 @@ searching and finer lazy-rendering granularity.
 
 A plugin that has multiple views, should
 
-1. Inherit from the `SearchableViewContainerMixin` and `RouteObserverMixin`.
+1. Inherit from the `SearchableViewContainerMixinLit` and `RouteObserverMixinLit`.
 2. Host all views within a `<cr-view-manager>` instance and call
    `switchView(...)` or `switchViews(...)` on it accordingly when the
    `currentRouteChanged()` observer method fires.
 
 Each "view" should be implemented as its own dedicated web component which
-inherits from `SettingsViewMixin`. See comments within
-`settings_page/settings_view_mixin.ts` about which methods need to be overridden
+inherits from `SettingsViewMixinLit`. See comments within
+`settings_page/settings_view_mixin_lit.ts` about which methods need to be overridden
 and for what purpose.
 
 Moreover, each child view should have a `data-parent-view-id=...` HTML attribute
 pointing to the ID of its conceptual parent view (in most cases this is the
-plugin's main view). This is leveraged from `SearchableViewContainerMixin`
+plugin's main view). This is leveraged from `SearchableViewContainerMixinLit`
 during search.
 
 ### Multi-card views
@@ -190,7 +190,7 @@ highlighted the UI as needed to indicate search hits.
 Similarly to the view-switching responsibilities, plugins are free to implement
 searching and highlighting as they please, while the recommended
 `searchContents()` implementation is provided as part of the
-`SearchableViewContainerMixin`. Note that force-rendering lazy rendered views,
+`SearchableViewContainerMixinLit`. Note that force-rendering lazy rendered views,
 searching them, adding hit markers, highlighting entry points to child views is
 a bit involved and therefore re-implementing `searchContents()` in a custom way
 is not trivial and not recommended unless a solid rationale for it exists.
