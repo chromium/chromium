@@ -71,7 +71,7 @@ SyncReader::SyncReader(
   if (shared_memory_region_.IsValid() && shared_memory_mapping_.IsValid() &&
       base::CancelableSyncSocket::CreatePair(&socket_, foreign_socket)) {
     trace_flow_base_id_ =
-        media::GetAudioTraceFlowBaseId(shared_memory_region_.GetGUID());
+        media::GetAudioSharedMemoryTraceId(shared_memory_region_.GetGUID());
 
     auto buffer_span = shared_memory_mapping_.GetMemoryAsSpan<uint8_t>();
     auto audio_data =

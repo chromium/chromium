@@ -14,6 +14,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "media/audio/audio_trace_utils.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace audio {
@@ -205,7 +206,9 @@ OutputStream::OutputStream(
   const base::TimeTicks start_time = base::TimeTicks::Now();
   TRACE_EVENT_BEGIN("audio", "audio::OutputStream", trace_track_);
   TRACE_EVENT_BEGIN("audio", "OutputStream", trace_track_, "device id",
-                    output_device_id, "params", params.AsHumanReadableString());
+                    output_device_id, "params", params.AsHumanReadableString(),
+                    "controller", static_cast<void*>(&controller_),
+                    "sync_reader", static_cast<void*>(&reader_));
   SendLogMessage(GetCtorLogString(audio_manager, output_device_id, params));
 
   // |this| owns these objects, so unretained is safe.
@@ -333,18 +336,22 @@ void OutputStream::CreateAudioPipe(CreatedCallback created_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(owning_sequence_);
   const base::TimeTicks start_time = base::TimeTicks::Now();
   DCHECK(reader_.IsValid());
-  TRACE_EVENT_INSTANT("audio", "CreateAudioPipe", trace_track_);
   SendLogMessage(base::StringPrintf("%s()", __func__));
 
   base::UnsafeSharedMemoryRegion shared_memory_region =
       reader_.TakeSharedMemoryRegion();
   mojo::PlatformHandle socket_handle(foreign_socket_.Take());
   if (!shared_memory_region.IsValid() || !socket_handle.is_valid()) {
+    TRACE_EVENT_INSTANT("audio", "CreateAudioPipe", trace_track_, "success",
+                        false);
     std::move(created_callback).Run(nullptr);
     OnError();
     return;
   }
 
+  TRACE_EVENT_INSTANT(
+      "audio", "CreateAudioPipe", trace_track_, "shm_id",
+      media::GetAudioSharedMemoryTraceId(shared_memory_region.GetGUID()));
   std::move(created_callback)
       .Run({std::in_place, std::move(shared_memory_region),
             std::move(socket_handle)});

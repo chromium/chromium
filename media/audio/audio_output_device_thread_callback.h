@@ -62,7 +62,7 @@ class MEDIA_EXPORT AudioOutputDeviceThreadCallback
   uint64_t callback_num_ = 0;
 
   // Base of the trace flow IDs shared with the audio service. See
-  // `GetAudioTraceFlowBaseId()`.
+  // `GetAudioSharedMemoryTraceId()`.
   uint64_t trace_flow_base_id_ = 0;
 
   // Used to record a UMA stat for the audio output stream duration form the

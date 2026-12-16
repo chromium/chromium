@@ -258,8 +258,10 @@ double AudioRendererMixerInput::ProvideInput(
     media::AudioBus* audio_bus,
     uint32_t frames_delayed,
     const media::AudioGlitchInfo& glitch_info) {
-  TRACE_EVENT("audio", "AudioRendererMixerInput::ProvideInput",
-              "delay (frames)", frames_delayed);
+  TRACE_EVENT("audio", "AudioRendererMixerInput::ProvideInput", "this",
+              static_cast<void*>(this), "mixer",
+              static_cast<void*>(mixer_.get()), "delay (frames)",
+              frames_delayed);
   const base::TimeDelta delay = media::AudioTimestampHelper::FramesToTime(
       frames_delayed, params_.sample_rate());
 

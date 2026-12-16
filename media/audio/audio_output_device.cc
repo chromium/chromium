@@ -25,6 +25,7 @@
 #include "build/build_config.h"
 #include "media/audio/audio_device_description.h"
 #include "media/audio/audio_output_device_thread_callback.h"
+#include "media/audio/audio_trace_utils.h"
 #include "media/base/limits.h"
 
 namespace media {
@@ -396,8 +397,6 @@ void AudioOutputDevice::OnStreamCreated(
     base::UnsafeSharedMemoryRegion shared_memory_region,
     base::SyncSocket::ScopedHandle socket_handle,
     bool playing_automatically) {
-  TRACE_EVENT0("audio", "AudioOutputDevice::OnStreamCreated");
-
   DCHECK(io_task_runner_->BelongsToCurrentThread());
   DCHECK(shared_memory_region.IsValid());
 #if BUILDFLAG(IS_WIN)
@@ -406,6 +405,9 @@ void AudioOutputDevice::OnStreamCreated(
   DCHECK(socket_handle.is_valid());
 #endif
   DCHECK_GT(shared_memory_region.GetSize(), 0u);
+
+  TRACE_EVENT("audio", "AudioOutputDevice::OnStreamCreated", "shm_id",
+              GetAudioSharedMemoryTraceId(shared_memory_region.GetGUID()));
 
   if (state_ != STREAM_CREATION_REQUESTED)
     return;

@@ -102,7 +102,7 @@ class AudioInputDevice::AudioThreadCallback
   raw_ptr<CaptureCallback> capture_callback_;
 
   // Base of the trace flow IDs shared with the audio service. See
-  // `GetAudioTraceFlowBaseId()`.
+  // `GetAudioSharedMemoryTraceId()`.
   uint64_t trace_flow_base_id_ = 0;
 
   // Used for informing AudioInputDevice that we have gotten data, i.e. the
@@ -240,7 +240,6 @@ void AudioInputDevice::OnStreamCreated(
     base::SyncSocket::ScopedHandle socket_handle,
     bool initially_muted) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  TRACE_EVENT0("audio", "AudioInputDevice::OnStreamCreated");
   DCHECK(shared_memory_region.IsValid());
 #if BUILDFLAG(IS_WIN)
   DCHECK(socket_handle.is_valid());
@@ -248,6 +247,9 @@ void AudioInputDevice::OnStreamCreated(
   DCHECK(socket_handle.is_valid());
 #endif
   DCHECK_GT(shared_memory_region.GetSize(), 0u);
+
+  TRACE_EVENT("audio", "AudioInputDevice::OnStreamCreated", "shm_id",
+              GetAudioSharedMemoryTraceId(shared_memory_region.GetGUID()));
 
   if (state_ != CREATING_STREAM)
     return;
@@ -407,7 +409,7 @@ AudioInputDevice::AudioThreadCallback::AudioThreadCallback(
   CHECK_LE(memory_length_, shared_memory_region_.GetSize());
 
   trace_flow_base_id_ =
-      GetAudioTraceFlowBaseId(shared_memory_region_.GetGUID());
+      GetAudioSharedMemoryTraceId(shared_memory_region_.GetGUID());
 }
 
 AudioInputDevice::AudioThreadCallback::~AudioThreadCallback() {

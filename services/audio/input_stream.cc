@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "media/audio/audio_manager.h"
+#include "media/audio/audio_trace_utils.h"
 #include "media/base/audio_parameters.h"
 #include "media/mojo/mojom/audio_processing.mojom.h"
 #include "mojo/public/cpp/system/buffer.h"
@@ -122,7 +123,8 @@ InputStream::InputStream(
   const base::TimeTicks start_time = base::TimeTicks::Now();
   TRACE_EVENT_BEGIN("audio", "audio::InputStream", trace_track_);
   TRACE_EVENT_BEGIN("audio", "InputStream", trace_track_, "device id",
-                    device_id, "params", params.AsHumanReadableString());
+                    device_id, "params", params.AsHumanReadableString(),
+                    "sync_writer", static_cast<void*>(writer_.get()));
   SendLogMessage(GetCtorLogString(device_id, params, enable_agc));
 
   // |this| owns these objects, so unretained is safe.
@@ -154,6 +156,8 @@ InputStream::InputStream(
       audio_manager, this, writer_.get(), std::move(reference_signal_provider),
       aecdump_recording_manager, ml_model_manager, std::move(processing_config),
       std::move(maybe_create_loopback_mixin_cb), params, device_id, enable_agc);
+  TRACE_EVENT_INSTANT("audio", "ControllerCreated", trace_track_, "controller",
+                      static_cast<void*>(controller_.get()));
   SendLogMessage(base::StringPrintf(
       "Create => (duration=%" PRId64 " ms)",
       (base::TimeTicks::Now() - start_time).InMilliseconds()));
@@ -240,8 +244,6 @@ void InputStream::SetVolume(double volume) {
 }
 
 void InputStream::OnCreated(bool initially_muted) {
-  TRACE_EVENT_INSTANT("audio", "Created", trace_track_, "initially muted",
-                      initially_muted);
   DCHECK_CALLED_ON_VALID_SEQUENCE(owning_sequence_);
   const base::TimeTicks start_time = base::TimeTicks::Now();
   SendLogMessage(base::StringPrintf("%s({muted=%s})", __func__,
@@ -250,9 +252,16 @@ void InputStream::OnCreated(bool initially_muted) {
   base::UnsafeSharedMemoryRegion shared_memory_region =
       writer_->TakeSharedMemoryRegion();
   if (!shared_memory_region.IsValid()) {
+    TRACE_EVENT_INSTANT("audio", "Created", trace_track_, "initially muted",
+                        initially_muted, "success", false);
     OnStreamPlatformError();
     return;
   }
+
+  TRACE_EVENT_INSTANT(
+      "audio", "Created", trace_track_, "initially muted", initially_muted,
+      "shm_id",
+      media::GetAudioSharedMemoryTraceId(shared_memory_region.GetGUID()));
 
   mojo::PlatformHandle socket_handle(foreign_socket_.Take());
   DCHECK(socket_handle.is_valid());

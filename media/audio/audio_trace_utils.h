@@ -18,14 +18,15 @@ class UnguessableToken;
 
 namespace media {
 
+// Returns a trace ID for the shared memory region with `shared_memory_guid`.
+// Both processes compute the same value. It's a hash of the GUID, so traces
+// don't reveal the GUID itself. Used to correlate stream creation events across
+// processes and as the base ID for per-buffer Perfetto flows.
+MEDIA_EXPORT uint64_t
+GetAudioSharedMemoryTraceId(const base::UnguessableToken& shared_memory_guid);
+
 // Perfetto flows that link the audio service's and the renderer's trace events
 // for each audio buffer they exchange through shared memory.
-
-// Returns the base of the flow IDs for the shared memory region with
-// `shared_memory_guid`. Both processes compute the same value. It's a hash of
-// the GUID, so traces don't reveal the GUID itself.
-MEDIA_EXPORT uint64_t
-GetAudioTraceFlowBaseId(const base::UnguessableToken& shared_memory_guid);
 
 // Returns the flow ID for buffer `buffer_index`. The audio service counts
 // buffers with 32-bit indices that wrap, so callers with wider counters must

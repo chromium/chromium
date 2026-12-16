@@ -78,7 +78,7 @@ class SyncReader : public OutputController::SyncReader {
   base::WritableSharedMemoryMapping shared_memory_mapping_;
 
   // Base of the trace flow IDs shared with the renderer. See
-  // `media::GetAudioTraceFlowBaseId()`.
+  // `media::GetAudioSharedMemoryTraceId()`.
   uint64_t trace_flow_base_id_ = 0;
 
   const media::AudioLatency::Type latency_tag_;

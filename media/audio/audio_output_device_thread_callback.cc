@@ -43,7 +43,7 @@ AudioOutputDeviceThreadCallback::AudioOutputDeviceThreadCallback(
 #endif
 
   trace_flow_base_id_ =
-      GetAudioTraceFlowBaseId(shared_memory_region_.GetGUID());
+      GetAudioSharedMemoryTraceId(shared_memory_region_.GetGUID());
 }
 
 AudioOutputDeviceThreadCallback::~AudioOutputDeviceThreadCallback() {

@@ -10,7 +10,7 @@
 
 namespace media {
 
-uint64_t GetAudioTraceFlowBaseId(
+uint64_t GetAudioSharedMemoryTraceId(
     const base::UnguessableToken& shared_memory_guid) {
   // Reuse memory-infra's global ID for the region, which hashes its GUID.
   return base::SharedMemoryTracker::GetGlobalDumpIdForTracing(

@@ -154,7 +154,8 @@ int AudioRendererMixer::Render(base::TimeDelta delay,
                                base::TimeTicks delay_timestamp,
                                const media::AudioGlitchInfo& glitch_info,
                                media::AudioBus* audio_bus) {
-  TRACE_EVENT("audio", "AudioRendererMixer::Render", "playout_delay (ms)",
+  TRACE_EVENT("audio", "AudioRendererMixer::Render", "this",
+              static_cast<void*>(this), "playout_delay (ms)",
               delay.InMillisecondsF(), "delay_timestamp (ms)",
               (delay_timestamp - base::TimeTicks()).InMillisecondsF());
   base::AutoLock auto_lock(lock_);

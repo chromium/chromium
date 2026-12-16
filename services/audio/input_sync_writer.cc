@@ -97,7 +97,7 @@ InputSyncWriter::InputSyncWriter(
   DCHECK(glitch_counter_);
 
   trace_flow_base_id_ =
-      media::GetAudioTraceFlowBaseId(shared_memory_region_.GetGUID());
+      media::GetAudioSharedMemoryTraceId(shared_memory_region_.GetGUID());
 
   audio_buses_.resize(shared_memory_segment_count);
   input_buffers_.resize(shared_memory_segment_count);
@@ -168,7 +168,8 @@ void InputSyncWriter::Write(const media::AudioBus* data,
                             double volume,
                             base::TimeTicks capture_time,
                             const media::AudioGlitchInfo& glitch_info) {
-  TRACE_EVENT("audio", "InputSyncWriter::Write", "capture_time (ms)",
+  TRACE_EVENT("audio", "InputSyncWriter::Write", "this",
+              static_cast<void*>(this), "capture_time (ms)",
               (capture_time - base::TimeTicks()).InMillisecondsF(),
               "capture_delay (ms)",
               (base::TimeTicks::Now() - capture_time).InMillisecondsF());
