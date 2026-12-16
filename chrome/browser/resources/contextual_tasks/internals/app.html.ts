@@ -120,6 +120,24 @@ export function getHtml(this: ContextualTasksInternalsAppElement) {
       ${this.forcedHostError_ ? html`
         <div class="override-error">${this.forcedHostError_}</div>
       ` : ''}
+      <div class="host-presets-row" role="group"
+          aria-labelledby="hostPresetsLabel">
+        <span id="hostPresetsLabel" class="host-presets-label">
+          Quick toggles:
+        </span>
+        ${this.getForcedHostPresets_().map(item => html`
+          <cr-chip id="${item.id}"
+              ?selected="${this.isForcedHostPresetActive_(item.host)}"
+              chip-aria-label="${item.label} (${item.host})"
+              title="${item.host}" data-host="${item.host}"
+              @click="${this.onForcedHostPresetClick_}">
+            ${this.isForcedHostPresetActive_(item.host) ? html`
+              <cr-icon icon="cr:check" aria-hidden="true"></cr-icon>
+            ` : ''}
+            ${item.label}
+          </cr-chip>
+        `)}
+      </div>
       <div class="debug-row">
         <span class="debug-label">Forced Params:</span>
         <div class="param-inputs">

@@ -8,11 +8,14 @@ import {browserProxyFactory} from 'chrome://contextual-tasks/contextual_tasks_in
 import type {ContextualTasksInternalsPageHandlerInterface, EligibilityState, GetRelevantContextRequest, QueryParam} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
 import type {ContextualTasksInternalsAppElement} from 'chrome://contextual-tasks/internals/app.js';
 import {parseQueryParams} from 'chrome://contextual-tasks/internals/app.js';
+import type {CrChipElement} from 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
+// clang-format off
 // <if expr="not is_android">
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 // </if>
+// clang-format on
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -20,6 +23,7 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
     implements ContextualTasksInternalsPageHandlerInterface {
   private host_: string = '';
+  private ignoreHostWrites_: boolean = false;
   private params_: QueryParam[] = [];
   // <if expr="not is_android">
   private isRearchitectureEnabled_: boolean = true;
@@ -47,9 +51,19 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
     return Promise.resolve({response: {relevantTabs: []}});
   }
 
+  setInitialHost(host: string) {
+    this.host_ = host;
+  }
+
+  setIgnoreHostWrites(ignore: boolean) {
+    this.ignoreHostWrites_ = ignore;
+  }
+
   setForcedEmbeddedPageHost(host: string) {
     this.methodCalled('setForcedEmbeddedPageHost', host);
-    this.host_ = host;
+    if (!this.ignoreHostWrites_) {
+      this.host_ = host;
+    }
   }
 
   getForcedEmbeddedPageHost() {
@@ -357,6 +371,181 @@ suite('ContextualTasksInternalsAppTest', () => {
             'https://www.google.com/search?...',
             app.$.effectiveUrlDisplay.textContent?.trim());
       });
+
+  test(
+      'quick toggles switch between gws-prod, search-latest, and default',
+      async () => {
+        const gwsProdChip =
+            app.shadowRoot.querySelector<CrChipElement>('#gwsProdToggle');
+        const searchLatestChip =
+            app.shadowRoot.querySelector<CrChipElement>('#searchLatestToggle');
+        assertTrue(!!gwsProdChip);
+        assertTrue(!!searchLatestChip);
+        assertFalse(gwsProdChip.selected);
+        assertFalse(searchLatestChip.selected);
+        assertEquals(
+            'false', gwsProdChip.$.button.getAttribute('aria-pressed'));
+        assertEquals(
+            'false', searchLatestChip.$.button.getAttribute('aria-pressed'));
+        assertEquals(null, gwsProdChip.querySelector('cr-icon'));
+        assertEquals(null, searchLatestChip.querySelector('cr-icon'));
+
+        // Seed an invalid manual host input/error to ensure quick toggles
+        // clear stale input state.
+        await setInputValue(app.$.forcedHostInput, 'example.com');
+        app.$.setForcedHostButton.click();
+        await microtasksFinished();
+        assertTrue(!!app.shadowRoot.querySelector('.override-error')
+                         ?.textContent?.trim());
+
+        // Toggle gws-prod on.
+        handler.resetResolver('setForcedEmbeddedPageHost');
+        handler.resetResolver('getForcedEmbeddedPageHost');
+        gwsProdChip.click();
+        assertEquals(
+            'https://gws-prod.corp.google.com/',
+            await handler.whenCalled('setForcedEmbeddedPageHost'));
+        await handler.whenCalled('getForcedEmbeddedPageHost');
+        await microtasksFinished();
+        assertTrue(gwsProdChip.selected);
+        assertFalse(searchLatestChip.selected);
+        assertEquals('true', gwsProdChip.$.button.getAttribute('aria-pressed'));
+        assertTrue(!!gwsProdChip.querySelector('cr-icon[icon="cr:check"]'));
+        assertEquals(null, searchLatestChip.querySelector('cr-icon'));
+        assertEquals('', app.$.forcedHostInput.value);
+        assertEquals(null, app.shadowRoot.querySelector('.override-error'));
+        assertFalse(app.$.clearForcedHostButton.hidden);
+        assertEquals(
+            'https://gws-prod.corp.google.com/search?...',
+            app.$.effectiveUrlDisplay.textContent?.trim());
+
+        // Switch directly to search-latest.
+        handler.resetResolver('setForcedEmbeddedPageHost');
+        handler.resetResolver('getForcedEmbeddedPageHost');
+        searchLatestChip.click();
+        assertEquals(
+            'https://search-latest.corp.google.com/',
+            await handler.whenCalled('setForcedEmbeddedPageHost'));
+        await handler.whenCalled('getForcedEmbeddedPageHost');
+        await microtasksFinished();
+        assertFalse(gwsProdChip.selected);
+        assertTrue(searchLatestChip.selected);
+        assertEquals(null, gwsProdChip.querySelector('cr-icon'));
+        assertTrue(
+            !!searchLatestChip.querySelector('cr-icon[icon="cr:check"]'));
+        assertEquals(
+            'https://search-latest.corp.google.com/search?...',
+            app.$.effectiveUrlDisplay.textContent?.trim());
+
+        // Clicking the active quick toggle clears the host override.
+        handler.resetResolver('setForcedEmbeddedPageHost');
+        handler.resetResolver('getForcedEmbeddedPageHost');
+        searchLatestChip.click();
+        assertEquals('', await handler.whenCalled('setForcedEmbeddedPageHost'));
+        await handler.whenCalled('getForcedEmbeddedPageHost');
+        await microtasksFinished();
+        assertFalse(gwsProdChip.selected);
+        assertFalse(searchLatestChip.selected);
+        assertTrue(app.$.clearForcedHostButton.hidden);
+        assertEquals(
+            'https://www.google.com/search?...',
+            app.$.effectiveUrlDisplay.textContent?.trim());
+      });
+
+  test('quick toggles stay in sync with manual host overrides', async () => {
+    const gwsProdChip =
+        app.shadowRoot.querySelector<CrChipElement>('#gwsProdToggle')!;
+    const searchLatestChip =
+        app.shadowRoot.querySelector<CrChipElement>('#searchLatestToggle')!;
+
+    // Setting a matching host manually selects the corresponding quick toggle.
+    await setInputValue(app.$.forcedHostInput, 'gws-prod.corp.google.com');
+    app.$.setForcedHostButton.click();
+    await handler.whenCalled('setForcedEmbeddedPageHost');
+    await microtasksFinished();
+    assertTrue(gwsProdChip.selected);
+    assertFalse(searchLatestChip.selected);
+
+    // A matching hostname with a custom port does not select the preset.
+    handler.resetResolver('setForcedEmbeddedPageHost');
+    await setInputValue(app.$.forcedHostInput, 'gws-prod.corp.google.com:8080');
+    app.$.setForcedHostButton.click();
+    await handler.whenCalled('setForcedEmbeddedPageHost');
+    await microtasksFinished();
+    assertFalse(gwsProdChip.selected);
+    assertFalse(searchLatestChip.selected);
+  });
+
+  test(
+      'loads initial quick toggle state and reconciles ignored writes',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        handler = new TestContextualTasksInternalsPageHandler();
+        handler.setInitialHost('https://search-latest.corp.google.com/');
+        const {instance} = browserProxyFactory.createForTest(handler);
+        browserProxyFactory.setInstance(instance);
+
+        app = document.createElement('contextual-tasks-internals-app');
+        document.body.appendChild(app);
+        await handler.whenCalled('getForcedEmbeddedPageHost');
+        await microtasksFinished();
+
+        const gwsProdChip =
+            app.shadowRoot.querySelector<CrChipElement>('#gwsProdToggle')!;
+        const searchLatestChip =
+            app.shadowRoot.querySelector<CrChipElement>('#searchLatestToggle')!;
+        assertFalse(gwsProdChip.selected);
+        assertTrue(searchLatestChip.selected);
+
+        // When the browser ignores writes (e.g. off-the-record profiles),
+        // toggling reconciles back to the browser's current host.
+        handler.setIgnoreHostWrites(true);
+        handler.resetResolver('setForcedEmbeddedPageHost');
+        handler.resetResolver('getForcedEmbeddedPageHost');
+        gwsProdChip.click();
+        assertEquals(
+            'https://gws-prod.corp.google.com/',
+            await handler.whenCalled('setForcedEmbeddedPageHost'));
+        await handler.whenCalled('getForcedEmbeddedPageHost');
+        await microtasksFinished();
+        assertFalse(gwsProdChip.selected);
+        assertTrue(searchLatestChip.selected);
+      });
+
+  test('ignores stale host responses on rapid quick toggles', async () => {
+    const gwsProdChip =
+        app.shadowRoot.querySelector<CrChipElement>('#gwsProdToggle')!;
+    const searchLatestChip =
+        app.shadowRoot.querySelector<CrChipElement>('#searchLatestToggle')!;
+    const firstRead = new PromiseResolver<{host: string}>();
+    const secondRead = new PromiseResolver<{host: string}>();
+    const resolvers = [firstRead, secondRead];
+    let callIndex = 0;
+    const originalGet = handler.getForcedEmbeddedPageHost.bind(handler);
+    handler.getForcedEmbeddedPageHost = () => {
+      const resolver = resolvers[callIndex++];
+      return resolver ? resolver.promise : originalGet();
+    };
+
+    try {
+      gwsProdChip.click();
+      searchLatestChip.click();
+
+      // Resolve the newer response before the older one; the stale response
+      // must not revert the selection back to gws-prod.
+      secondRead.resolve({host: 'https://search-latest.corp.google.com/'});
+      await microtasksFinished();
+      assertFalse(gwsProdChip.selected);
+      assertTrue(searchLatestChip.selected);
+
+      firstRead.resolve({host: 'https://gws-prod.corp.google.com/'});
+      await microtasksFinished();
+      assertFalse(gwsProdChip.selected);
+      assertTrue(searchLatestChip.selected);
+    } finally {
+      handler.getForcedEmbeddedPageHost = originalGet;
+    }
+  });
 
   // <if expr="not is_android">
   test('toggles Chrome-rendered UI debug borders control', async () => {
