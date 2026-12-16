@@ -291,25 +291,6 @@ void ResolvePassphraseErrorFromOverflowMenu() {
   [ChromeEarlGrey waitForWebStateVisible];
 }
 
-- (void)testOverflowMenuCustomizationIPH {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"Customization IPH is disabled on NTP when Chrome Next IA is "
-        @"enabled.");
-  }
-
-  AppLaunchConfiguration config;
-  config.iph_feature_enabled =
-      feature_engagement::kIPHiOSOverflowMenuCustomizationFeature.name;
-  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
-
-  // Open tools menu and see IPH appears.
-  [ChromeEarlGreyUI openToolsMenu];
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:grey_accessibilityID(
-                                              @"BubbleViewLabelIdentifier")];
-}
-
 // Tests that tapping the identity button (when signed in) opens the Account
 // Menu and records the correct user action and access point UMA metric.
 - (void)testAccountMenuFromOverflowMenu {

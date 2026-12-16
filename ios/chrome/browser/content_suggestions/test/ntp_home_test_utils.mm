@@ -22,10 +22,6 @@
 
 namespace ntp_home {
 
-UIView* NTPView() {
-  return chrome_test_util::FindViewById(GetAnyKeyWindow(), kNTPViewIdentifier);
-}
-
 UICollectionView* CollectionView() {
   return chrome_test_util::FindViewById<UICollectionView>(
       GetAnyKeyWindow(), kNTPCollectionViewIdentifier);

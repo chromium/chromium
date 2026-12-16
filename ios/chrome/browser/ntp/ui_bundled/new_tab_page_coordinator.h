@@ -77,9 +77,6 @@ class WebState;
 // Checks if NTP is active for the current webState.
 - (BOOL)isNTPActiveForCurrentWebState;
 
-// Returns YES if the fakebox is pinned or scrolled to the top.
-- (BOOL)isFakeboxPinned;
-
 // Presents an IPH bubble to highlight the Lens icon in the NTP Fakebox.
 - (void)presentLensIconBubble;
 

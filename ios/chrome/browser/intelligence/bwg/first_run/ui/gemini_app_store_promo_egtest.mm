@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/first_run/public/first_run_constants.h"
 #import "ios/chrome/browser/first_run/test/first_run_test_case_base.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/test_constants.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_constants.h"
@@ -143,16 +142,10 @@ void SimulateGeminiPromoURLOpening() {
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];
 
-  // In Next IA, the Page Action Menu onboarding IPH is suppressed.
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                            kBubbleViewLabelIdentifier)]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    // Verify that the specialized IPH bubble is displayed.
-    [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
-                        grey_accessibilityID(kBubbleViewLabelIdentifier)];
-  }
+  // Verify that the Page Action Menu onboarding IPH is suppressed.
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(kBubbleViewLabelIdentifier)]
+      assertWithMatcher:grey_notVisible()];
 }
 
 // Tests that the sign-in sheet is presented on a fresh install after deep link,
@@ -209,16 +202,10 @@ void SimulateGeminiPromoURLOpening() {
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];
 
-  // In Next IA, the Page Action Menu onboarding IPH is suppressed.
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                            kBubbleViewLabelIdentifier)]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    // Verify that the specialized IPH bubble is displayed.
-    [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
-                        grey_accessibilityID(kBubbleViewLabelIdentifier)];
-  }
+  // Verify that the Page Action Menu onboarding IPH is suppressed.
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(kBubbleViewLabelIdentifier)]
+      assertWithMatcher:grey_notVisible()];
 }
 
 // Tests that the sign-in sheet is presented for an existing signed-out user

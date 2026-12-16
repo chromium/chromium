@@ -390,42 +390,11 @@ UIWindow* ShowLocationBarInFoldedWindow(LocationBarCoordinator* coordinator) {
   return window;
 }
 
-// Checks that `coordinator`'s omnibox shows the share button instead of voice
-// search in the iPhone Duo folded layout, also in compact height (folded
-// landscape), and voice search again when unfolded.
-void ExpectShareButtonWhenDuoFolded(LocationBarCoordinator* coordinator) {
-  UIWindow* window = ShowLocationBarInFoldedWindow(coordinator);
-  UIView* view = window.rootViewController.view;
-
-  EXPECT_TRUE(
-      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
-  EXPECT_FALSE(chrome_test_util::FindViewById(
-      view, kOmniboxVoiceSearchButtonIdentifier));
-
-  // Unfolded, voice search comes back.
-  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
-  [window layoutIfNeeded];
-  EXPECT_TRUE(chrome_test_util::FindViewById(
-      view, kOmniboxVoiceSearchButtonIdentifier));
-  window.hidden = YES;
-  window.rootViewController = nil;
-}
-
-// Tests the omnibox's share button in the iPhone Duo folded layout with the
-// Legacy toolbar, whose share button is hidden for the vertical sidebar.
-TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFolded) {
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-  ExpectShareButtonWhenDuoFolded(coordinator_);
-}
-
 // Tests that the omnibox never shows the share button in the iPhone Duo folded
-// layout with the Next IA, whose toolbar keeps its own, and keeps voice search
-// in folded landscape (compact height).
-TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedNextIa) {
+// layout, as the toolbar keeps its own, and keeps voice search in folded
+// landscape (compact height).
+TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFolded) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  base::test::ScopedFeatureList scoped_feature_list(kChromeNextIa);
   UIWindow* window = ShowLocationBarInFoldedWindow(coordinator_);
   UIView* view = window.rootViewController.view;
   EXPECT_TRUE(chrome_test_util::FindViewById(
@@ -442,33 +411,10 @@ TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedNextIa) {
   window.rootViewController = nil;
 }
 
-// Tests that `kLocationBarSteadyViewGuide` references a view inside the
-// location bar when `kChromeNextIa` is disabled.
-TEST_F(LocationBarCoordinatorTest, RegistersLocationBarSteadyViewGuideLegacy) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-
-  LayoutGuideCenter* layout_guide_center =
-      LayoutGuideCenterForBrowser(browser_.get());
-  ASSERT_EQ(nil, [layout_guide_center
-                     referencedViewUnderName:kLocationBarSteadyViewGuide]);
-
-  [coordinator_ start];
-  UIView* location_bar_view = coordinator_.locationBarViewController.view;
-  UIView* referenced_view =
-      [layout_guide_center referencedViewUnderName:kLocationBarSteadyViewGuide];
-  EXPECT_NE(nil, referenced_view);
-  EXPECT_NE(location_bar_view, referenced_view);
-  EXPECT_TRUE([referenced_view isDescendantOfView:location_bar_view]);
-}
-
-// Tests that `kLocationBarSteadyViewGuide` tracks the active location bar when
-// `kChromeNextIa` is enabled and ignores text-only instances.
+// Tests that `kLocationBarSteadyViewGuide` tracks the active location bar and
+// ignores text-only instances.
 TEST_F(LocationBarCoordinatorTest,
-       LocationBarSteadyViewGuideTracksActiveLocationBarNextIa) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
+       LocationBarSteadyViewGuideTracksActiveLocationBar) {
   LayoutGuideCenter* layout_guide_center =
       LayoutGuideCenterForBrowser(browser_.get());
 

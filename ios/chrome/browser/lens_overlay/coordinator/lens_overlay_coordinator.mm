@@ -74,7 +74,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/omnibox_util.h"
@@ -900,7 +899,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
     (LensOverlayContainerPresenter*)containerPresenter {
   [self refreshVisibleAreaBottomConstraint];
 
-  if (UseCustomLensOverlayBottomSheet() && IsChromeNextIaEnabled() &&
+  if (UseCustomLensOverlayBottomSheet() &&
       _resultsPagePresenter.isResultPageVisible) {
     // When the bottom sheet is embedded in the container, we need to collapse
     // the toolbar.
@@ -1609,7 +1608,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
 
 // Returns YES if the overlay is hosted in the browser with a bottom App Bar.
 - (BOOL)canSnapVisibleAreaToAppBar {
-  if (!IsChromeNextIaEnabled() || !self.browser) {
+  if (!self.browser) {
     return NO;
   }
   // Skip App Bar anchoring when hosted outside `self.baseViewController` (e.g.
@@ -1804,8 +1803,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   BOOL usesBottomSheet =
       lens::ResultPagePresentationFor(self.baseViewController) ==
       lens::ResultPagePresentationType::kEdgeAttachedBottomSheet;
-  if (UseCustomLensOverlayBottomSheet() && IsChromeNextIaEnabled() &&
-      usesBottomSheet) {
+  if (UseCustomLensOverlayBottomSheet() && usesBottomSheet) {
     [self enterFullscreen];
   }
 

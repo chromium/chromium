@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_help_coordinator.h"
 
 #import "base/i18n/test/scoped_rtl_for_testing.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
@@ -20,7 +19,6 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
@@ -174,12 +172,10 @@ bool IsToolsMenuAtLeading(PopupMenuHelpCoordinator* coordinator, CGRect frame) {
   return at_leading;
 }
 
-// Tests that, in the Next IA, the tools menu button is at the leading edge in
-// the left half of the base view in LTR, and in its right half in RTL, as
-// bubble alignments are expressed in leading and trailing terms.
-TEST_F(PopupMenuHelpCoordinatorTest,
-       NextIaToolsMenuAtLeadingFollowsLayoutDirection) {
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
+// Tests that the tools menu button is at the leading edge in the left half of
+// the base view in LTR, and in its right half in RTL, as bubble alignments are
+// expressed in leading and trailing terms.
+TEST_F(PopupMenuHelpCoordinatorTest, ToolsMenuAtLeadingFollowsLayoutDirection) {
   root_view_controller_.view.frame = CGRectMake(0, 0, 400, 800);
   const CGRect left_frame = CGRectMake(0, 50, 38, 38);
   const CGRect right_frame = CGRectMake(362, 50, 38, 38);
@@ -237,11 +233,11 @@ OCMockObject* SetUpVerticalSidebarToolsMenu(
   return mock;
 }
 
-// Expects that tools menu bubbles point down at the vertical sidebar's tools
-// menu button at the bottom of the column on the right, whatever the omnibox
-// position.
-void ExpectToolsMenuAtBottomOfRightSidebar(
-    PopupMenuHelpCoordinator* coordinator) {
+// Tests that, while the vertical bar column is active, tools menu bubbles
+// point down at the sidebar's tools menu button at the bottom of the column on
+// the right, whatever the omnibox position.
+TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtBottom) {
+  PopupMenuHelpCoordinator* coordinator = popup_menu_help_coordinator_;
   OCMockObject* mock =
       SetUpVerticalSidebarToolsMenu(coordinator, kRightSidebarToolsMenuFrame);
   EXPECT_TRUE([coordinator isToolsMenuAtBottom]);
@@ -258,21 +254,6 @@ void ExpectToolsMenuAtBottomOfRightSidebar(
             anchor_point.x);
   EXPECT_LT(anchor_point.x, CGRectGetMidX(kRightSidebarToolsMenuFrame));
   [mock stopMocking];
-}
-
-// Tests that, while the vertical bar column is active, tools menu bubbles
-// point down at the sidebar's tools menu button in the Legacy IA.
-TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtBottom) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kChromeNextIa);
-  ExpectToolsMenuAtBottomOfRightSidebar(popup_menu_help_coordinator_);
-}
-
-// Tests that, while the vertical bar column is active, tools menu bubbles
-// point down at the sidebar's tools menu button in the Next IA.
-TEST_F(PopupMenuHelpCoordinatorTest, VerticalSidebarToolsMenuAtBottomNextIa) {
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
-  ExpectToolsMenuAtBottomOfRightSidebar(popup_menu_help_coordinator_);
 }
 
 // Tests that, while the vertical bar column is active on the left edge, tools

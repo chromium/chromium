@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_content_delegate.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_view.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_image_background_trait.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_mutator.h"
@@ -70,19 +69,13 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 @property(nonatomic, strong)
     OverscrollActionsController* overscrollActionsController;
 
-@property(nonatomic, assign) BOOL isFakeboxPinned;
-
 // Layout guide for NTP modules.
 @property(nonatomic, readonly) UILayoutGuide* moduleLayoutGuide;
 
-// Array of constraints used to pin the fake Omnibox header into the top of the
-// view.
+// Array of constraints used to anchor the fake Omnibox header to the module
+// below it.
 @property(nonatomic, strong)
     NSArray<NSLayoutConstraint*>* fakeOmniboxConstraints;
-
-// Constraint that pins the fake Omnibox to the top of the view. A subset of
-// `fakeOmniboxConstraints`.
-@property(nonatomic, strong) NSLayoutConstraint* headerTopAnchor;
 
 // Array of constraints used to pin the feed header to the top of the NTP. Only
 // applicable with Web Channels enabled.
@@ -162,8 +155,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   NSArray<NSLayoutConstraint*>* _feedTopSectionConstraints;
   // Constraint connecting the top of the collection view to the view above it.
   NSLayoutConstraint* _collectionViewTopConstraint;
-  // The height of the feed top section before it was closed/removed.
-  CGFloat _lastClosedPromoHeight;
   // Animation used to hide the Magic Stack and Discover feed.
   RadialWipeAnimation* _radialWipeAnimation;
 }
@@ -330,11 +321,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       presentInProductHelpWithType:InProductHelpType::kDiscoverFeedMenu];
 
   [self updateFeedSigninPromoIsVisible];
-
-  // Since this VC is shared across web states, the stickiness might have
-  // changed in another tab. This ensures that the sticky elements are correct
-  // whenever an NTP reappears.
-  [self handleStickyElementsForScrollPosition:[self scrollPosition] force:YES];
 
   self.viewDidAppear = YES;
 
@@ -532,7 +518,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 
 - (void)updateHeightAboveFeed {
   if (self.viewDidFinishLoading) {
-    if (!self.isFakeboxPinned && self.fakeOmniboxConstraints.count == 1) {
+    if (self.fakeOmniboxConstraints.count == 1) {
       self.fakeOmniboxConstraints.firstObject.constant =
           [self headerBottomSpacing];
     }
@@ -614,10 +600,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   DCHECK(self.feedVisible);
   CGFloat minimumNTPHeight = self.collectionView.bounds.size.height;
   minimumNTPHeight -= [self feedHeaderHeight];
-  if ([self shouldPinFakeOmnibox]) {
-    minimumNTPHeight -= ([self.headerView headerHeight] +
-                         ntp_header::kScrolledToTopOmniboxBottomMargin);
-  }
 
   CGFloat bottomInset = _feedBottomInset;
   if (self.collectionView.contentSize.height <= minimumNTPHeight) {
@@ -629,22 +611,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   self.collectionView.verticalScrollIndicatorInsets =
       UIEdgeInsetsMake(self.collectionView.verticalScrollIndicatorInsets.top, 0,
                        _feedBottomInset, 0);
-}
-
-- (void)updateScrollPositionForFeedTopSectionClosed {
-  if (self.isFakeboxPinned) {
-    // Use the stored height or view's frame height directly since
-    // `feedTopSectionVisible` may already have been updated to NO when the
-    // promo was closed.
-    CGFloat promoHeight =
-        _lastClosedPromoHeight > 0
-            ? _lastClosedPromoHeight
-            : (self.feedTopSectionViewController
-                   ? self.feedTopSectionViewController.view.frame.size.height
-                   : 0);
-    [self setContentOffset:[self scrollPosition] + promoHeight];
-  }
-  _lastClosedPromoHeight = 0;
 }
 
 - (void)feedLayoutDidEndUpdatesWithType:(FeedLayoutUpdateType)type {
@@ -915,8 +881,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [self.overscrollActionsController scrollViewDidScroll:scrollView];
   [self updateFakeOmniboxForScrollPosition];
 
-  CGFloat scrollPosition = scrollView.contentOffset.y;
-  [self handleStickyElementsForScrollPosition:scrollPosition force:NO];
 
   if (self.viewDidAppear) {
     [self updateFeedSigninPromoIsVisible];
@@ -1159,7 +1123,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
             previousYOffset:(CGFloat)previousYOffset
     previousHeightAboveFeed:(CGFloat)previousHeightAboveFeed {
   [self updateModuleWidthWithWidth:size.width];
-  [self handleStickyElementsForScrollPosition:[self scrollPosition] force:YES];
 
   CGFloat heightAboveFeedDifference =
       [self heightAboveFeed] - previousHeightAboveFeed;
@@ -1190,48 +1153,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     [self updateFeedInsetsForMinimumHeight];
   }
   [self updateFeedContainerSizeAndPosition];
-}
-
-// Pins the fake omnibox to the top of the NTP.
-- (void)pinFakeOmniboxToTop {
-  self.isFakeboxPinned = YES;
-  [self stickFakeOmniboxToTop];
-}
-
-// Resets the fake omnibox to its original position.
-- (void)resetFakeOmniboxConstraints {
-  self.isFakeboxPinned = NO;
-  [self setInitialFakeOmniboxConstraints];
-}
-
-// Lets this view own the fake omnibox and sticks it to the top of the NTP.
-- (void)stickFakeOmniboxToTop {
-  // If `self.headerViewController` is nil after removing it from the view
-  // hierarchy it means its no longer owned by anyone (e.g. The coordinator
-  // might have been stopped.) and we shouldn't try to add it again.
-  if (!self.headerView) {
-    return;
-  }
-
-  [NSLayoutConstraint deactivateConstraints:self.fakeOmniboxConstraints];
-
-  self.headerTopAnchor = [self.headerView.bottomAnchor
-      constraintEqualToAnchor:self.feedWrapperViewController.view
-                                  .safeAreaLayoutGuide.topAnchor
-                     constant:[self stickyOmniboxHeight]];
-  // This issue fundamentally comes down to the topAnchor being set just once
-  // and if it is set in landscape mode, it never is updated upon rotation.
-  // And landscape is when it doesn't matter.
-  self.fakeOmniboxConstraints = @[
-    self.headerTopAnchor,
-    [self.headerView.leadingAnchor
-        constraintEqualToAnchor:self.feedWrapperViewController.view
-                                    .leadingAnchor],
-    [self.headerView.trailingAnchor
-        constraintEqualToAnchor:self.feedWrapperViewController.view
-                                    .trailingAnchor],
-  ];
-  [NSLayoutConstraint activateConstraints:self.fakeOmniboxConstraints];
 }
 
 // Gives content suggestions collection view ownership of the fake omnibox for
@@ -1323,28 +1244,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       signinPromoHasChangedVisibility:isFeedSigninPromoVisible];
 }
 
-// Handles the pinning of the sticky elements to the top of the NTP. This
-// includes the fake omnibox and if Web Channels is enabled, the feed header. If
-// `force` is YES, the sticky elements will always be set based on the scroll
-// position. If `force` is NO, the sticky elements will only based on
-// `isFakeboxPinned` to prevent pinning them multiple times.
-- (void)handleStickyElementsForScrollPosition:(CGFloat)scrollPosition
-                                        force:(BOOL)force {
-  // Handles the sticky omnibox. Does not stick for iPads.
-  CGFloat offsetToStickOmnibox = [self offsetToStickOmnibox];
-  if ([self shouldPinFakeOmnibox]) {
-    if (scrollPosition >= offsetToStickOmnibox &&
-        (!self.isFakeboxPinned || force)) {
-      [self pinFakeOmniboxToTop];
-    } else if (scrollPosition < offsetToStickOmnibox &&
-               (self.isFakeboxPinned || force)) {
-      [self resetFakeOmniboxConstraints];
-    }
-  } else if (self.isFakeboxPinned) {
-    [self resetFakeOmniboxConstraints];
-  }
-}
-
 // Registers notifications for certain actions on the NTP.
 - (void)registerNotifications {
   NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
@@ -1405,12 +1304,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       [NSLayoutConstraint activateConstraints:_feedTopSectionConstraints];
     }
   } else {
-    if (self.feedTopSectionViewController &&
-        [self.objectsAboveFeed
-            containsObject:self.feedTopSectionViewController]) {
-      _lastClosedPromoHeight =
-          self.feedTopSectionViewController.view.frame.size.height;
-    }
     [NSLayoutConstraint deactivateConstraints:_feedTopSectionConstraints];
     _feedTopSectionConstraints = nil;
     if (self.feedTopSectionViewController &&
@@ -1811,20 +1704,16 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   CGFloat minimumHeight = collectionViewHeight + headerHeight;
   if (!CanShowTabStrip(self.collectionView)) {
     minimumHeight -= self.collectionView.contentInset.bottom;
-    if ([self shouldPinFakeOmnibox]) {
+    // Adjust the minimumHeight when the top toolbar is visible and the
+    // Discover feed is turned off so Quick Actions remain visible.
+    if (!_isBottomOmnibox && !self.feedVisible) {
       minimumHeight -= [self stickyOmniboxHeight];
-    } else {
-      // Adjust the minimumHeight when the top toolbar is visible and the
-      // Discover feed is turned off so Quick Actions remain visible.
-      if (!_isBottomOmnibox && !self.feedVisible) {
-        minimumHeight -= [self stickyOmniboxHeight];
-      }
-      // Add in half of the margin between the fakebox and the rest of the
-      // content suggestions, to ensure there is enough height to fully
-      // finish the fakebox to omnibox transition.
-      minimumHeight +=
-          content_suggestions::HeaderBottomPadding(self.traitCollection) / 2;
     }
+    // Add in half of the margin between the fakebox and the rest of the
+    // content suggestions, to ensure there is enough height to fully
+    // finish the fakebox to omnibox transition.
+    minimumHeight +=
+        content_suggestions::HeaderBottomPadding(self.traitCollection) / 2;
   } else {
     // Ensure that the header can be scrolled off screen on iPad.
     minimumHeight +=
@@ -1854,19 +1743,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 // The y-position content offset for when the user has completely scrolled into
 // the Feed.
 - (CGFloat)offsetWhenScrolledIntoFeed {
-  CGFloat offset = -[self feedHeaderHeight];
-  if ([self shouldPinFakeOmnibox]) {
-    offset -= [self stickyOmniboxHeight];
-  }
-  return offset;
-}
-
-// The y-position content offset for when the fake omnibox
-// should stick to the top of the NTP.
-- (CGFloat)offsetToStickOmnibox {
-  return AlignValueToLowerPixel(-([self heightAboveFeed] -
-                                  [self.headerView headerHeight] +
-                                  [self stickyOmniboxHeight]));
+  return -[self feedHeaderHeight];
 }
 
 // Whether the collection view has attained its minimum height.
@@ -1999,16 +1876,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   }
 }
 
-// Whether the fake omnibox gets pinned to the top, or becomes the real primary
-// toolbar. The former is for narrower devices like portait iPhones, and the
-// latter is for wider devices like iPads and landscape iPhones.
-- (BOOL)shouldPinFakeOmnibox {
-  if (IsChromeNextIaEnabled()) {
-    return NO;
-  }
-  return !CanShowTabStrip(self) && IsSplitToolbarMode(self);
-}
-
 // Modifies the view controller depending on which UITrait was changed.
 - (void)updateUIOnTraitChange:(UITraitCollection*)previousTraitCollection {
   if (previousTraitCollection.userInterfaceStyle !=
@@ -2019,13 +1886,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 
   if (previousTraitCollection.horizontalSizeClass !=
       self.traitCollection.horizontalSizeClass) {
-    // Update header constant to cover rotation instances. When the omnibox is
-    // pinned to the top, the fake omnibox is the one shown only in portrait
-    // mode, so if the NTP is opened in landscape mode, a rotation to portrait
-    // mode needs to update the top anchor constant based on the correct header
-    // height.
-    self.headerTopAnchor.constant =
-        -([self stickyOmniboxHeight] + [self feedHeaderHeight]);
     [self.contentSuggestionsViewController.view setNeedsLayout];
     [self.contentSuggestionsViewController.view layoutIfNeeded];
     [self updateOverscrollActionsState];
@@ -2075,7 +1935,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     offset = MIN(maxOffset, offset);
   }
   collectionView.contentOffset = CGPointMake(0, offset);
-  [self handleStickyElementsForScrollPosition:offset force:YES];
   [self updateScrollPositionToSave];
 }
 

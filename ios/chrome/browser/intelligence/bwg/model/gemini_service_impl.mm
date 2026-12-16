@@ -28,7 +28,6 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/content_type_util.h"
@@ -79,9 +78,7 @@ GeminiServiceImpl::GeminiServiceImpl(
         {optimization_guide::proto::GLIC_ZERO_STATE_SUGGESTIONS});
   }
 
-  if (!IsPageActionMenuAuthFlowEnabled() || IsChromeNextIaEnabled()) {
-    CheckGeminiEnterpriseEligibilityIfNeeded();
-  }
+  CheckGeminiEnterpriseEligibilityIfNeeded();
 }
 
 GeminiServiceImpl::~GeminiServiceImpl() = default;

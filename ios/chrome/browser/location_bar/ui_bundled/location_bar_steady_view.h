@@ -82,9 +82,6 @@
 // display a label, momentarily using significant portion of the location bar.
 - (void)setLocationBarLabelCenteredBetweenContent:(BOOL)centered;
 
-// Sets the view displaying incognito badge in the leading corner of the view.
-- (void)setIncognitoBadgeView:(UIView*)incognitoBadgeView;
-
 // Sets the view displaying badges.
 - (void)setBadgeView:(UIView*)badgeView;
 

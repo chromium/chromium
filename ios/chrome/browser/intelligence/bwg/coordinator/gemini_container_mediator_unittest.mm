@@ -1281,14 +1281,12 @@ TEST_F(GeminiContainerMediatorTest,
                      gemini::EntryPoint::OverflowMenu]);
 }
 
-// Tests that changing detent to minimized when container is in zero state and
-// Chrome Next IA is enabled dismisses the Gemini flow, while changing detent
-// otherwise does not.
-TEST_F(GeminiContainerMediatorTest,
-       TestDidChangeDetentDismissesInZeroStateChromeNextIa) {
+// Tests that changing detent to minimized when container is in zero state
+// dismisses the Gemini flow, while changing detent otherwise does not.
+TEST_F(GeminiContainerMediatorTest, TestDidChangeDetentDismissesInZeroState) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration, kChromeNextIa}, {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   AppendActiveWebState();
   FakeGeminiContainerConsumer* consumer =
@@ -1313,25 +1311,6 @@ TEST_F(GeminiContainerMediatorTest,
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
-// Tests that changing detent to minimized when container is in zero state but
-// Chrome Next IA is disabled does not dismiss the Gemini flow.
-TEST_F(GeminiContainerMediatorTest, TestDidChangeDetentNextIaDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {kChromeNextIa});
-
-  AppendActiveWebState();
-  FakeGeminiContainerConsumer* consumer =
-      [[FakeGeminiContainerConsumer alloc] init];
-  mediator_.consumer = consumer;
-  [mediator_ didPresentContainer];
-
-  [[mock_gemini_handler_ reject] dismissGeminiFlowWithCompletion:nil];
-  [mediator_ assistantContainer:nil
-                didChangeDetent:AssistantContainerDetent::kMinimized];
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
 // Tests that accessibility escape request dismisses the Gemini flow.
 TEST_F(GeminiContainerMediatorTest, TestAssistantContainerDidRequestDismissal) {
   OCMExpect([mock_gemini_handler_ dismissGeminiFlowWithCompletion:nil]);
@@ -1346,7 +1325,7 @@ TEST_F(GeminiContainerMediatorTest,
        TestDidChangeDetentWhenSwitchingOutOfZeroStateDoesNotDismiss) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration, kChromeNextIa}, {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   AppendActiveWebState();
   FakeGeminiContainerConsumer* consumer =
@@ -3595,14 +3574,13 @@ TEST_F(GeminiContainerMediatorTest,
 }
 
 // Tests that an auto-submit flow starts directly in the minimized detent
-// without expanding to medium or prematurely dismissing under `kChromeNextIa`,
-// clears consumer padding, and expands to medium with accurate metrics once a
-// response arrives.
+// without expanding to medium or prematurely dismissing, clears consumer
+// padding, and expands to medium with accurate metrics once a response arrives.
 TEST_F(GeminiContainerMediatorTest,
        TestAutoSubmitStartsMinimizedAndExpandsOnResponse) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration, kChromeNextIa}, {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   base::HistogramTester histogram_tester;
   web::FakeWebState* web_state = AppendActiveWebState();

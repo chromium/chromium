@@ -26,8 +26,6 @@
               IncognitoBadgeViewVisibilityDelegate,
               ReaderModeChipVisibilityDelegate>
 
-// The injected view displaying the incognito badge.
-@property(nonatomic, strong) UIView* incognitoBadgeView;
 // The injected view displaying infobar badges.
 @property(nonatomic, strong) UIView* badgeView;
 // The injected view displaying the Contextual Panel's entrypoint.
@@ -46,8 +44,7 @@
 @property(nonatomic, weak) id<LocationBarContentSizeDelegate>
     contentSizeDelegate;
 
-// Updates the alpha applied to non-Incognito badge views during fullscreen
-// transitions, leaving `incognitoBadgeView` untouched.
+// Updates the alpha applied to the badge views during fullscreen transitions.
 - (void)updateForFullscreenAlpha:(CGFloat)alpha;
 
 @end

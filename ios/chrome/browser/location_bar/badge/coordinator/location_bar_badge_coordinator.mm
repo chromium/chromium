@@ -76,10 +76,6 @@
   } else {
     [self attachContextualPanelEntrypoint];
   }
-  if (!IsChromeNextIaEnabled()) {
-    [_dispatcher startDispatchingToTarget:_mediator
-                              forProtocol:@protocol(LocationBarBadgeCommands)];
-  }
 }
 
 - (void)stop {
@@ -201,11 +197,6 @@
 #pragma mark - Private
 
 - (void)attachContextualPanelEntrypoint {
-  if (!IsChromeNextIaEnabled()) {
-    [_dispatcher
-        startDispatchingToTarget:self
-                     forProtocol:@protocol(ContextualPanelEntrypointCommands)];
-  }
   _mediator.contextualSheetHandler =
       HandlerForProtocol(_dispatcher, ContextualSheetCommands);
   _mediator.entrypointHelpHandler =
@@ -217,12 +208,6 @@
 // Creates a Contextual Panel entry point mediator.
 - (void)createContextualPanelEntryPointMediator {
   WebStateList* webStateList = self.browser->GetWebStateList();
-
-  if (!IsChromeNextIaEnabled()) {
-    [_dispatcher
-        startDispatchingToTarget:self
-                     forProtocol:@protocol(ContextualPanelEntrypointCommands)];
-  }
 
   id<ContextualSheetCommands> contextualSheetHandler =
       HandlerForProtocol(_dispatcher, ContextualSheetCommands);

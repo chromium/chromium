@@ -886,7 +886,7 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
 // Checks if the page is eligible for Gemini, a user has consented, and checks
 // if two hours has passed since the last chip display.
 - (BOOL)shouldShowGeminiContextualBadge {
-  if (IsChromeNextIaEnabled() && !self.active) {
+  if (!self.active) {
     return NO;
   }
   if (_geminiBrowserAgent && _geminiBrowserAgent->is_floaty_invoked()) {

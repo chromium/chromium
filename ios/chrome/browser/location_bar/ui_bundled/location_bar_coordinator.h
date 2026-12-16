@@ -89,8 +89,7 @@
 // one, e.g. after the toolbars hid theirs, which released the guide.
 - (void)updateShareButtonGuide;
 
-// Sets whether the location bar is at the top or bottom position. Only set when
-// `kChromeNextIa` is enabled.
+// Sets whether the location bar is at the top or bottom position.
 - (void)setTopPosition:(BOOL)topPosition;
 
 // Highlights or un-highlights the entry point for page action menu.

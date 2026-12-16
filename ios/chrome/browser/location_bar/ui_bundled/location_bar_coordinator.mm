@@ -33,9 +33,6 @@
 #import "ios/chrome/browser/badges/ui_bundled/badge_mediator.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_view_controller.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_view_visibility_delegate.h"
-#import "ios/chrome/browser/badges/ui_bundled/incognito_badge_mediator.h"
-#import "ios/chrome/browser/badges/ui_bundled/incognito_badge_view_controller.h"
-#import "ios/chrome/browser/badges/ui_bundled/incognito_badge_view_visibility_delegate.h"
 #import "ios/chrome/browser/composebox/menu/coordinator/composebox_menu_coordinator.h"
 #import "ios/chrome/browser/composebox/public/composebox_entrypoint.h"
 #import "ios/chrome/browser/contextual_panel/entrypoint/coordinator/contextual_panel_entrypoint_coordinator.h"
@@ -74,7 +71,6 @@
 #import "ios/chrome/browser/send_tab_to_self/model/send_tab_to_self_util.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
-#import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
@@ -163,11 +159,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 @property(nonatomic, strong) BadgeMediator* badgeMediator;
 // ViewController for the badges displayed in the LocationBar.
 @property(nonatomic, strong) BadgeViewController* badgeViewController;
-// Mediator for the incognito badge displayed in the LocationBar.
-@property(nonatomic, strong) IncognitoBadgeMediator* incognitoBadgeMediator;
-// ViewController for the incognito badge displayed in the LocationBar.
-@property(nonatomic, strong)
-    IncognitoBadgeViewController* incognitoBadgeViewController;
 // Coordinator for the contextual panel entrypoint.
 @property(nonatomic, strong)
     ContextualPanelEntrypointCoordinator* contextualPanelEntrypointCoordinator;
@@ -249,12 +240,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     return;
   }
 
-  if (!IsChromeNextIaEnabled()) {
-    [self.browser->GetCommandDispatcher()
-        startDispatchingToTarget:self
-                     forProtocol:@protocol(OmniboxCommands)];
-  }
-
   BOOL isIncognito = self.isOffTheRecord;
 
   self.viewController =
@@ -332,16 +317,12 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.steadyViewMediator.consumer = self;
   self.steadyViewMediator.tracker = _tracker;
 
-  self.mediator.browserLayoutState = self.browser->GetBrowserLayoutState();
   _fullscreenBrowserAgentObserver =
       std::make_unique<FullscreenBrowserAgentObserverBridge>(
           self.mediator, FullscreenBrowserAgent::FromBrowser(self.browser));
   [self.mediator addFullscreenUIElement:self.viewController];
   if (self.badgeViewController) {
     [self.mediator addFullscreenUIElement:self.badgeViewController];
-  }
-  if (self.incognitoBadgeViewController) {
-    [self.mediator addFullscreenUIElement:self.incognitoBadgeViewController];
   }
 
   [self createMenuCoordinator];
@@ -371,10 +352,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     return;
   }
   [self decrementAIHubNewBadgeActiveWindowCount];
-  [self.browser->GetCommandDispatcher() stopDispatchingToTarget:self];
-  [self.browser->GetCommandDispatcher()
-      stopDispatchingToTarget:self.viewController
-                                  .pageActionMenuEntryPointHandler];
 
   [_composeboxMenuCoordinator stop];
   _composeboxMenuCoordinator = nil;
@@ -399,10 +376,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   }
   [self.badgeMediator disconnect];
   self.badgeMediator = nil;
-
-  [self.incognitoBadgeMediator disconnect];
-  self.incognitoBadgeMediator = nil;
-  self.incognitoBadgeViewController = nil;
 
   self.viewController.dispatcher = nil;
   self.viewController.geminiHandler = nil;
@@ -459,11 +432,10 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 }
 
 - (void)setPageActionMenuEntryPointDispatcher {
-  CHECK(!IsChromeNextIaEnabled());
-  [self.browser->GetCommandDispatcher()
-      startDispatchingToTarget:self.viewController
-                                   .pageActionMenuEntryPointHandler
-                   forProtocol:@protocol(PageActionMenuEntryPointCommands)];
+  // Only called by the legacy toolbar, which is never created now. The page
+  // action menu entry point commands are handled by the main toolbar
+  // coordinator.
+  NOTREACHED();
 }
 
 - (void)setLocationBarActive:(BOOL)active {
@@ -678,22 +650,18 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 #pragma mark - LocationBarBadgeCommands
 
 - (void)updateBadgeConfig:(LocationBarBadgeConfiguration*)config {
-  CHECK(IsChromeNextIaEnabled());
   [self.locationBarBadgeCoordinator updateBadgeConfig:config];
 }
 
 - (void)updateColorForIPH {
-  CHECK(IsChromeNextIaEnabled());
   [self.locationBarBadgeCoordinator updateColorForIPH];
 }
 
 - (void)markDisplayedBadgeAsUnread:(BOOL)read {
-  CHECK(IsChromeNextIaEnabled());
   [self.locationBarBadgeCoordinator markDisplayedBadgeAsUnread:read];
 }
 
 - (void)setBadgeCustomLeadingViewType:(CustomLeadingViewType)type {
-  CHECK(IsChromeNextIaEnabled());
   [self.viewController setCustomLeadingViewType:type];
 }
 
@@ -843,8 +811,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 
 // Sets up the badge and entrypoint coordinators and view controllers.
 - (void)setUpBadges {
-  BOOL isIncognito = self.isOffTheRecord;
-
   if (IsPageActionMenuEnabled() || IsLocationBarBadgeMigrationEnabled()) {
     self.locationBarBadgeCoordinator = [[LocationBarBadgeCoordinator alloc]
         initWithBaseViewController:self.viewController
@@ -934,30 +900,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.badgeMediator.pageInfoHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PageInfoCommands);
   buttonFactory.delegate = self.badgeMediator;
-
-  // Create incognito badge view controller and mediator for an incognito
-  // profile.
-  if (isIncognito && !IsChromeNextIaEnabled()) {
-    self.incognitoBadgeViewController = [[IncognitoBadgeViewController alloc]
-        initWithButtonFactory:buttonFactory];
-    if (!IsLocationBarBadgeMigrationEnabled()) {
-      self.incognitoBadgeViewController.visibilityDelegate =
-          [self.viewController incognitoBadgeViewVisibilityDelegate];
-      [self.viewController
-          addChildViewController:self.incognitoBadgeViewController];
-      [self.viewController
-          setIncognitoBadgeView:self.incognitoBadgeViewController.view];
-      [self.incognitoBadgeViewController
-          didMoveToParentViewController:self.viewController];
-    } else {
-      [self.locationBarBadgeCoordinator
-          addIncognitoBadgeViewController:self.incognitoBadgeViewController];
-    }
-
-    self.incognitoBadgeMediator =
-        [[IncognitoBadgeMediator alloc] initWithWebStateList:self.webStateList];
-    self.incognitoBadgeMediator.consumer = self.incognitoBadgeViewController;
-  }
 }
 
 - (void)setUpDragAndDrop {

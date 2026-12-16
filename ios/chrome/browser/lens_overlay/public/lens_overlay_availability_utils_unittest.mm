@@ -220,8 +220,6 @@ TEST_F(LensOverlayAvailabilityUtilsTest,
 // Tests that OverflowMenu entrypoint is unavailable on the NTP.
 TEST_F(LensOverlayAvailabilityUtilsTest,
        IsLensOverlayEntrypointAvailable_OverflowMenu_UnavailableOnNTP) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kChromeNextIa);
   auto ntp_web_state = CreateWebStateWithURL(GURL(kChromeUINewTabURL));
   EXPECT_FALSE(IsLensOverlayEntrypointAvailable(
       LensOverlayEntrypoint::kOverflowMenu, profile_->GetPrefs(),

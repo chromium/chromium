@@ -193,11 +193,6 @@ enum class CustomLeadingViewType;
 // view of this view controller is initialized. This must only be called once.
 - (void)setEditView:(UIView<TextFieldViewContaining>*)editView;
 
-// Sets the incognito badge view to display the incognito badge. This must
-// be called only once and set before the view of this view controller is
-// initialized.
-- (void)setIncognitoBadgeView:(UIView*)incognitoBadgeView;
-
 // Sets the badge view to display badges. This must be set before the
 // view of this view controller is initialized. This must only be called once.
 - (void)setBadgeView:(UIView*)badgeView;

@@ -78,7 +78,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -97,7 +96,6 @@ namespace {
 const CGFloat kFloatyIntrinsicPaddingCorrection = 34.0;
 
 // Bottom margin for floaty.
-const CGFloat kLegacyFloatingBottomMargin = 26;
 const CGFloat kFloatingBottomMargin = 10;
 
 // The vertical offset clearance required to position the dormant Live session
@@ -105,9 +103,8 @@ const CGFloat kFloatingBottomMargin = 10;
 // height.
 // TODO(crbug.com/512576285): Confirm offset value with UI.
 // TODO(crbug.com/513881624): Get the actual floaty height separately, if
-// possible, so these constants can just represent the offset.
-const CGFloat kDormantSnackbarOffsetFromFloatyLegacy = 105.0;
-const CGFloat kDormantSnackbarOffsetFromFloatyNext = 97.0;
+// possible, so this constant can just represent the offset.
+const CGFloat kDormantSnackbarOffsetFromFloaty = 97.0;
 
 // Used for the duration of the floaty animation when changing opacity.
 const CGFloat kFloatyAnimationDuration = 0.1;
@@ -363,11 +360,9 @@ GeminiBrowserAgent::GeminiBrowserAgent(
     scene_state_observer_ =
         [[GeminiSceneStateObserver alloc] initWithBrowserAgent:this
                                                     sceneState:scene_state];
-    if (IsChromeNextIaEnabled()) {
-      tab_grid_state_observer_bridge_ =
-          [[TabGridStateObserverBridge alloc] initWithObserver:this];
-      [scene_state.tabGridState addObserver:tab_grid_state_observer_bridge_];
-    }
+    tab_grid_state_observer_bridge_ =
+        [[TabGridStateObserverBridge alloc] initWithObserver:this];
+    [scene_state.tabGridState addObserver:tab_grid_state_observer_bridge_];
   }
 
   scroll_observer_ = [[GeminiScrollObserver alloc]
@@ -538,11 +533,6 @@ bool GeminiBrowserAgent::IsFloatyVisible() const {
     return false;
   }
 
-  bool is_web_state_visible = active_web_state->IsVisible();
-  if (!is_web_state_visible && !IsChromeNextIaEnabled()) {
-    return false;
-  }
-
   ProfileIOS* profile = browser_->GetProfile();
   return gemini::IsGeminiAvailable(gemini::EntryPoint::Unknown, profile,
                                    active_web_state)
@@ -700,10 +690,7 @@ void GeminiBrowserAgent::ShowLiveSessionDormantSnackbar(int message_id) {
   };
 
   CGFloat floaty_offset = GetFullyExpandedFloatyOffset();
-  CGFloat offset_from_floaty = IsChromeNextIaEnabled()
-                                   ? kDormantSnackbarOffsetFromFloatyNext
-                                   : kDormantSnackbarOffsetFromFloatyLegacy;
-  CGFloat snackbar_offset = floaty_offset + offset_from_floaty;
+  CGFloat snackbar_offset = floaty_offset + kDormantSnackbarOffsetFromFloaty;
 
   if (is_floaty_invoked_) {
     PrepareFloatyToBeShown();
@@ -747,12 +734,10 @@ void GeminiBrowserAgent::StartGeminiFlow(UIViewController* base_view_controller,
     entry_point_ = startup_state.entryPoint;
     CHECK(gemini_container_mediator_);
     [gemini_container_mediator_ updateWithStartupState:startup_state];
-    if (IsChromeNextIaEnabled()) {
-      [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
-          exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                        kUserInitiatedFinishedByCode
-                           animated:YES];
-    }
+    [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
+        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                      kUserInitiatedFinishedByCode
+                         animated:YES];
     ForceShowFloatyIfInvoked();
     ios::provider::UpdateGeminiViewState(
         ios::provider::GeminiViewState::kExpanded, /*animated=*/true);
@@ -920,7 +905,7 @@ CGFloat GeminiBrowserAgent::GetFloatyOffset() {
   CGFloat max_bottom_inset = 0;
 
   SceneState* scene_state = browser_->GetSceneState();
-  if (IsChromeNextIaEnabled() && IsTabGridVisible()) {
+  if (IsTabGridVisible()) {
     if (scene_state.layoutState.appBarPosition == AppBarPosition::kBottom) {
       max_bottom_inset = AppBarHeightPortrait();
     } else {
@@ -935,15 +920,8 @@ CGFloat GeminiBrowserAgent::GetFloatyOffset() {
     max_bottom_inset += scene_state.window.safeAreaInsets.bottom;
   }
 
-  CGFloat bottomMargin;
-  if (IsChromeNextIaEnabled()) {
-    CGFloat safeAreaBottom = scene_state.window.safeAreaInsets.bottom;
-    bottomMargin = safeAreaBottom - kFloatingBottomMargin;
-
-  } else {
-    bottomMargin =
-        kFloatyIntrinsicPaddingCorrection - kLegacyFloatingBottomMargin;
-  }
+  CGFloat safeAreaBottom = scene_state.window.safeAreaInsets.bottom;
+  CGFloat bottomMargin = safeAreaBottom - kFloatingBottomMargin;
 
   CGFloat offset = (max_bottom_inset * GetFloatyProgress()) - bottomMargin;
 
@@ -982,10 +960,8 @@ void GeminiBrowserAgent::InvokeFloaty(GeminiConfiguration* config) {
   is_floaty_invoked_ = true;
   CHECK(gemini_container_mediator_);
   [gemini_container_mediator_ onFloatyInvoked];
-  if (IsChromeNextIaEnabled()) {
-    ios::provider::UpdateOverlayOffsetWithOpacity(GetFloatyOffset(),
-                                                  GetFloatyProgress());
-  }
+  ios::provider::UpdateOverlayOffsetWithOpacity(GetFloatyOffset(),
+                                                GetFloatyProgress());
   for (auto& observer : observers_) {
     observer.OnFloatyInvokedChanged(is_floaty_invoked_);
   }

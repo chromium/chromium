@@ -45,7 +45,6 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
@@ -67,7 +66,6 @@ namespace {
 // Element ID for Fakebox scribble.
 NSString* const kScribbleFakeboxElementId = @"kScribbleFakeboxElementId";
 
-
 // The percentage the fakebox's height that should be allowed to overlap the top
 // toolbar area in split toolbar mode before the fakebox begins to resize and
 // toolbar begins to fade in. The toolbar begins to fade in at 25% of the
@@ -88,7 +86,6 @@ constexpr CGFloat kEndButtonFakeboxTrailingSpace = 13.0;
 constexpr CGFloat kEndButtonFakeboxTrailingSpaceUICleanup = 20.0;
 constexpr CGFloat kEndButtonFakeboxIPadTrailingSpace = 18.0;
 constexpr CGFloat kEndButtonNormalSizeFakeboxWithBadgeTrailingSpace = 7.0;
-constexpr CGFloat kEndButtonOmniboxTrailingSpace = 14.0;
 
 // Distance between the trailing fakebox icon and the placeholder text.
 constexpr CGFloat kHintLabelFakeboxTrailingSpace = 12.0f;
@@ -97,8 +94,6 @@ constexpr CGFloat kHintLabelFakeboxTrailingSpace = 12.0f;
 constexpr CGFloat kHintLabelFakeboxLeadingSpaceWithIcon = 42.0;
 constexpr CGFloat kHintLabelFakeboxLeadingSpaceWithPlus = 46.0;
 constexpr CGFloat kHintLabelFakeboxLeadingSpaceUICleanup = 52.0;
-constexpr CGFloat kHintLabelOmniboxLeadingSpaceWithIcon = 42.0;
-constexpr CGFloat kHintLabelOmniboxLeadingSpaceWithWithPlus = 52.0;
 
 // The constants for the search engine image.
 constexpr CGFloat kFakeboxIPadExtraLeadingSpace = 5.0;
@@ -132,10 +127,6 @@ constexpr CGFloat kIconDividerHeight = 13.0;
 // The offset from the center of the customization button for where to show the
 // new feature badge.
 constexpr CGFloat kCustomizationNewBadgeOffset = 14.0;
-
-// The distance extending below the header's bottom edge over which the blur
-// fades out to transparent.
-constexpr CGFloat kHeaderBlurBottomExtension = 30.0;
 
 // The name of the animation for the MIA button.
 NSString* const kMIACircleAnimationLightMode = @"mia_circle_animation_no_glow";
@@ -271,14 +262,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 @property(nonatomic, assign, readwrite) CGFloat scrollProgress;
 
-// The background blur effect view when kNewTabPageUICleanup is enabled.
-@property(nonatomic, strong) UIVisualEffectView* blurBackgroundView;
-
 @end
 
 @implementation NewTabPageHeaderView {
-  // Gradient mask layer used to fade the blur background at the bottom.
-  CAGradientLayer* _blurMaskLayer;
   CGFloat _lastAnimationPercent;
   BOOL _useNewBadgeForLensButton;
   BOOL _useNewBadgeForCustomizationMenu;
@@ -361,32 +347,8 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     [self registerForTraitChanges:customizationTraits
                        withAction:@selector(applyBackgroundTheme)];
     [self registerForTraitChanges:buttonTraits
-                       withAction:@selector
-                       (updateButtonsForCurrentTraitCollection)];
-
-    if (!IsChromeNextIaEnabled() && IsNewTabPageUICleanupEnabled()) {
-      UIBlurEffect* blurEffect =
-          [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial];
-      self.blurBackgroundView =
-          [[UIVisualEffectView alloc] initWithEffect:blurEffect];
-      self.blurBackgroundView.autoresizingMask =
-          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-      self.blurBackgroundView.frame = self.bounds;
-      self.blurBackgroundView.userInteractionEnabled = NO;
-      self.blurBackgroundView.alpha = 0.0;
-      [self insertSubview:self.blurBackgroundView atIndex:0];
-
-      _blurMaskLayer = [CAGradientLayer layer];
-      _blurMaskLayer.colors = @[
-        (id)UIColor.whiteColor.CGColor,
-        (id)UIColor.whiteColor.CGColor,
-        (id)UIColor.clearColor.CGColor,
-      ];
-      _blurMaskLayer.locations = @[ @0.0, @1.0, @1.0 ];
-      _blurMaskLayer.startPoint = CGPointMake(0.5, 0.0);
-      _blurMaskLayer.endPoint = CGPointMake(0.5, 1.0);
-      self.blurBackgroundView.layer.mask = _blurMaskLayer;
-    }
+                       withAction:@selector(
+                                      updateButtonsForCurrentTraitCollection)];
 
     // Create the identity disc button.
     _identityDiscButton = [[NTPIdentityDiscButton alloc] init];
@@ -456,10 +418,8 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   [self setupIdentityDisc];
   [self addSeparatorToSearchField:self.fakeOmniboxContainer];
   [self addCustomizationMenu];
-  if (IsChromeNextIaEnabled()) {
-    if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
-      [self addToolsMenu];
-    }
+  if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
+    [self addToolsMenu];
   }
 }
 
@@ -555,9 +515,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   UIView* toolbar = [[UIView alloc] init];
   toolbar.translatesAutoresizingMaskIntoConstraints = NO;
   self.fakeTapButton = [[UIButton alloc] init];
-  if (!IsChromeNextIaEnabled()) {
-    self.fakeTapButton.userInteractionEnabled = IsSplitToolbarMode(self);
-  }
   self.fakeTapButton.isAccessibilityElement = NO;
   self.fakeTapButton.translatesAutoresizingMaskIntoConstraints = NO;
   [toolbar addSubview:self.fakeTapButton];
@@ -782,10 +739,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 - (void)addSeparatorToSearchField:(UIView*)searchField {
   DCHECK(searchField.superview == self);
-  if (!IsChromeNextIaEnabled() && IsNewTabPageUICleanupEnabled()) {
-    return;
-  }
-
   self.separator = [[UIView alloc] init];
   self.separator.backgroundColor = [UIColor colorNamed:kToolbarShadowColor];
   self.separator.alpha = 0;
@@ -825,7 +778,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 // position linearly. When percent is 0, the fakebox is displayed in the
 // middle of the screen; when it's 1, the fakebox is fully scrolled up.
 - (void)updateLogoAnimationWithProgress:(CGFloat)progress {
-  if (IsChromeNextIaEnabled() && !CanShowTabStrip(self)) {
+  if (!CanShowTabStrip(self)) {
     return;
   }
 
@@ -838,12 +791,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   // Update the opacity of the header background color as the user scrolls so
   // that content does not appear beneath it. Since the NTP background might be
   // a gradient, the opacity must be 0 by default.
-  if (!IsChromeNextIaEnabled() && IsNewTabPageUICleanupEnabled()) {
-    self.backgroundColor = UIColor.clearColor;
-    self.blurBackgroundView.alpha = progress;
-  } else if (!IsChromeNextIaEnabled() ||
-             (!CanShowTabStrip(self) &&
-              ShouldApplyFakeboxBackgroundAndShadow())) {
+  if (!CanShowTabStrip(self) && ShouldApplyFakeboxBackgroundAndShadow()) {
     self.backgroundColor =
         [HeaderBackgroundColor(self) colorWithAlphaComponent:progress];
   }
@@ -854,7 +802,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 // Animates the hint label position and scale between fakebox and omnibox based
 // on progress.
 - (void)updateHintLabelAnimationWithProgress:(CGFloat)progress {
-  if (IsChromeNextIaEnabled() && !CanShowTabStrip(self)) {
+  if (!CanShowTabStrip(self)) {
     return;
   }
 
@@ -868,15 +816,8 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   self.hintLabelTrailingConstraint.constant =
       -hintLabelScalingExtraOffset - kHintLabelFakeboxTrailingSpace;
 
-  if (CanShowTabStrip(self) || !IsSplitToolbarMode(self)) {
-    self.hintLabelLeadingConstraint.constant =
-        self.hintLabelFakeboxLeadingSpace + hintLabelScalingExtraOffset;
-  } else {
-    self.hintLabelLeadingConstraint.constant =
-        hintLabelScalingExtraOffset +
-        Interpolate(self.hintLabelFakeboxLeadingSpace,
-                    self.hintLabelOmniboxLeadingSpace, progress);
-  }
+  self.hintLabelLeadingConstraint.constant =
+      self.hintLabelFakeboxLeadingSpace + hintLabelScalingExtraOffset;
 }
 
 // Updates constraints for the pinned layout where the search field is
@@ -892,7 +833,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   // prevent that, set the alpha to non-zero when the header is fully
   // offscreen. It will still not be seen, but it will be accessible to
   // Voiceover.
-    self.alpha = std::max(1 - progress, 0.01);
+  self.alpha = std::max(1 - progress, 0.01);
 
   widthConstraint.constant = searchFieldNormalWidth;
   CGFloat fakeLocationBarHeightMargin =
@@ -913,70 +854,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
       0, 0, 0, [self endButtonFakeboxTrailingSpace]);
 }
 
-// Updates constraints for the expanding layout where the search field grows to
-// fill the width.
-- (void)updateExpandingLayoutWithProgress:(CGFloat)progress
-                           safeAreaInsets:(UIEdgeInsets)safeAreaInsets
-                   searchFieldNormalWidth:(CGFloat)searchFieldNormalWidth
-                          widthConstraint:(NSLayoutConstraint*)widthConstraint
-                         heightConstraint:(NSLayoutConstraint*)heightConstraint
-                      topMarginConstraint:
-                          (NSLayoutConstraint*)topMarginConstraint {
-  CGFloat fakeOmniboxHeight = content_suggestions::FakeOmniboxHeight();
-  CGFloat locationBarHeight = content_suggestions::PinnedFakeOmniboxHeight();
-
-  self.alpha = 1;
-  if (IsChromeNextIaEnabled() || !IsNewTabPageUICleanupEnabled()) {
-    self.separator.alpha = progress;
-  }
-
-  CGFloat maxWidth = self.bounds.size.width;
-  widthConstraint.constant =
-      Interpolate(searchFieldNormalWidth, maxWidth, progress);
-  CGFloat maxTopMarginDiff = fakeOmniboxHeight - locationBarHeight -
-                             kAdaptiveLocationBarVerticalMargin;
-  topMarginConstraint.constant =
-      -content_suggestions::LogoToFakeboxPadding(self.searchEngineLogoState,
-                                                 self.traitCollection) -
-      maxTopMarginDiff * progress;
-  heightConstraint.constant =
-      ntp_header::kFakeLocationBarTopConstraint -
-      content_suggestions::HeaderSeparatorHeight() +
-      Interpolate(fakeOmniboxHeight,
-                  locationBarHeight + kAdaptiveLocationBarVerticalMargin,
-                  progress);
-
-  // Calculate the amount to shrink the width and height of background so that
-  // it's where the focused adapative toolbar focuses.
-  self.fakeLocationBarLeadingConstraint.constant = Interpolate(
-      0, safeAreaInsets.left + kExpandedLocationBarHorizontalMargin, progress);
-  self.fakeLocationBarTrailingConstraint.constant = -Interpolate(
-      0, safeAreaInsets.right + kExpandedLocationBarHorizontalMargin, progress);
-
-  self.fakeLocationBarTopConstraint.constant =
-      ntp_header::kFakeLocationBarTopConstraint * progress;
-  self.fakeLocationBarHeightConstraint.constant =
-      Interpolate(fakeOmniboxHeight, locationBarHeight, progress);
-  self.fakeLocationBar.layer.cornerRadius =
-      self.fakeLocationBarHeightConstraint.constant / 2;
-
-  // Adjust the position of the search field's subviews.
-  CGFloat endButtonInset =
-      Interpolate([self endButtonFakeboxTrailingSpace],
-                  kEndButtonOmniboxTrailingSpace, progress);
-  _buttonStack.directionalLayoutMargins =
-      NSDirectionalEdgeInsetsMake(0, 0, 0, endButtonInset);
-
-  // Fade in badge treatment when scrolled.
-  if (_useNewBadgeForLensButton && !_lensButtonWithNewBadgeTapped &&
-      self.lensButton) {
-    content_suggestions::ConfigureLensButtonWithNewBadgeAlpha(self.lensButton,
-                                                              1 - progress);
-    // Hide divider when N badge is shown.
-    self.voiceAndLensDivider.alpha = progress;
-  }
-}
-
 // Updates the fakebox layout in split toolbar mode (portrait iPhone) based on
 // NTP scroll progress. Progress goes from 0.0 (fully unscrolled) to 1.0 (fully
 // scrolled).
@@ -984,7 +861,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
                       searchFieldNormalWidth:(CGFloat)searchFieldNormalWidth
                              widthConstraint:
                                  (NSLayoutConstraint*)widthConstraint {
-  CHECK(IsChromeNextIaEnabled());
   CHECK(IsSplitToolbarMode(self));
   CHECK(self.layoutGuideCenter);
 
@@ -1037,15 +913,12 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     // bottom.
     self.fakeOmniboxContainer.transform = CGAffineTransformIdentity;
   }
-  CGFloat minAlpha = IsChromeNextIaEnabled() ? 0.0 : 0.01;
-  self.alpha = std::max<CGFloat>(1.0 - progress, minAlpha);
+  self.alpha = std::max<CGFloat>(1.0 - progress, 0.0);
 }
 
 // Calculates progress and calls appropriate helper methods to update the header
 // layout based on scroll offset.
 - (void)updateSearchFieldWidth:(NSLayoutConstraint*)widthConstraint
-                        height:(NSLayoutConstraint*)heightConstraint
-                     topMargin:(NSLayoutConstraint*)topMarginConstraint
                      forOffset:(CGFloat)offset
                    screenWidth:(CGFloat)screenWidth
                 safeAreaInsets:(UIEdgeInsets)safeAreaInsets {
@@ -1068,21 +941,14 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   [self updateLogoAnimationWithProgress:percent];
 
-  if (IsChromeNextIaEnabled() && IsSplitToolbarMode(self)) {
+  if (IsSplitToolbarMode(self)) {
     [self updateSplitToolbarLayoutWithProgress:percent
                         searchFieldNormalWidth:searchFieldNormalWidth
                                widthConstraint:widthConstraint];
-  } else if (CanShowTabStrip(self) || !IsSplitToolbarMode(self)) {
+  } else {
     [self updatePinnedLayoutWithProgress:percent
                   searchFieldNormalWidth:searchFieldNormalWidth
                          widthConstraint:widthConstraint];
-  } else {
-    [self updateExpandingLayoutWithProgress:percent
-                             safeAreaInsets:safeAreaInsets
-                     searchFieldNormalWidth:searchFieldNormalWidth
-                            widthConstraint:widthConstraint
-                           heightConstraint:heightConstraint
-                        topMarginConstraint:topMarginConstraint];
   }
 
   _lastAnimationPercent = percent;
@@ -1169,7 +1035,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 }
 
 - (void)setToolsMenuButton:(NTPToolsMenuButton*)toolsMenuButton {
-  CHECK(IsChromeNextIaEnabled());
   if (!toolsMenuButton) {
     [self releaseToolsMenuGuide];
     [_toolsMenuButton removeFromSuperview];
@@ -1235,7 +1100,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 }
 
 - (void)resetSplitToolbarResizing {
-  CHECK(IsChromeNextIaEnabled());
   [self updateFakeboxBackgroundWithProgress:0.0];
   self.alpha = 1.0;
   _lastAnimationPercent = 0.0;
@@ -1243,23 +1107,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   self.fakeOmniboxContainer.transform = CGAffineTransformIdentity;
 }
 
-#pragma mark - UIView
-
-- (void)layoutSubviews {
-  [super layoutSubviews];
-  if (self.blurBackgroundView) {
-    CGRect blurFrame = self.bounds;
-    blurFrame.size.height += kHeaderBlurBottomExtension;
-    self.blurBackgroundView.frame = blurFrame;
-  }
-  [self updateBlurMaskLayout];
-}
-
 #pragma mark - NewTabPageHeaderConsumer
 
 - (void)setOmniboxInBottomPosition:(BOOL)isBottomOmnibox {
   CHECK(IsBottomOmniboxAvailable());
-  CHECK(IsChromeNextIaEnabled());
   _isBottomOmnibox = isBottomOmnibox;
 
   if (IsSplitToolbarMode(self)) {
@@ -1419,7 +1270,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 // Creates the Tools menu and adds it to the header view.
 - (void)addToolsMenu {
-  CHECK(IsChromeNextIaEnabled());
   CHECK(!IsRegularXRegularSizeClass(self));
   CHECK(!CanShowTabStrip(self));
   if (self.toolsMenuButton.superview) {
@@ -1480,12 +1330,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 // palette, or defaults if neither are set.
 - (void)applyBackgroundTheme {
   // Fakebox coloring looks at image/color/default to determine correct colors.
-  if (!IsChromeNextIaEnabled() && IsNewTabPageUICleanupEnabled()) {
-    self.backgroundColor = UIColor.clearColor;
-    self.blurBackgroundView.alpha = _lastAnimationPercent;
-  } else if (!IsChromeNextIaEnabled() ||
-             (!CanShowTabStrip(self) &&
-              ShouldApplyFakeboxBackgroundAndShadow())) {
+  if (!CanShowTabStrip(self) && ShouldApplyFakeboxBackgroundAndShadow()) {
     self.backgroundColor = [HeaderBackgroundColor(self)
         colorWithAlphaComponent:_lastAnimationPercent];
   }
@@ -1589,12 +1434,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 // Gets the fonts for the pinned and unpinned fakebox hint label, and sets
 // the correct one.
 - (void)updateHintLabelFonts {
-  UIContentSizeCategory maxCategory =
-      IsChromeNextIaEnabled() ? LocationBarSteadyViewMaxSizeCategory()
-                              : LegacyLocationBarSteadyViewMaxSizeCategory();
   _hintLabelFontSmall = PreferredFontForTextStyleWithMaxCategory(
       LocationBarFontTextStyle(),
-      self.traitCollection.preferredContentSizeCategory, maxCategory);
+      self.traitCollection.preferredContentSizeCategory,
+      LocationBarSteadyViewMaxSizeCategory());
   CGFloat bigFontSize =
       _hintLabelFontSmall.pointSize / (1.0 - [self hintTextScale]);
   _hintLabelFontBig = [_hintLabelFontSmall fontWithSize:bigFontSize];
@@ -1660,18 +1503,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   BOOL canShowTabStrip = CanShowTabStrip(self);
   BOOL isSplitToolbarMode = IsSplitToolbarMode(self);
 
-  if (!IsChromeNextIaEnabled()) {
-    offset -= content_suggestions::FakeToolbarHeight();
-    if (canShowTabStrip || !isSplitToolbarMode) {
-      offset += content_suggestions::FakeOmniboxHeight();
-      if (canShowTabStrip) {
-        offset -= content_suggestions::LogoToFakeboxPadding(
-            self.searchEngineLogoState, self.traitCollection);
-      }
-    }
-    return offset;
-  }
-
   CGFloat topToolbarHeight = (_isBottomOmnibox || canShowTabStrip)
                                  ? 0.0
                                  : kTopToolbarIPhonePortraitHeight;
@@ -1705,8 +1536,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 // Returns the view that should mask the fake omnibox if the fake omnibox is
 // overlapping with it.
 - (UIView*)blockingViewForFakeOmnibox {
-  CHECK(IsChromeNextIaEnabled());
-
   if (!self.layoutGuideCenter) {
     return nil;
   }
@@ -1818,19 +1647,17 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     [self updateFakeboxDisplay];
   }
 
-  if (IsChromeNextIaEnabled()) {
-    if (horizontalSizeClassChanged || verticalSizeClassChanged) {
-      [self resetSplitToolbarResizing];
-      if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
-        [self addToolsMenu];
-        // The iPhone Duo folded layout only changes with the horizontal size
-        // class, so the Tools menu button's visibility is re-evaluated here.
-        [self updateToolsMenuButtonVisibility];
-      } else {
-        // If the Tools menu button is always visible in the toolbar (iPad), the
-        // Tools menu should not be in the header.
-        self.toolsMenuButton = nil;
-      }
+  if (horizontalSizeClassChanged || verticalSizeClassChanged) {
+    [self resetSplitToolbarResizing];
+    if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
+      [self addToolsMenu];
+      // The iPhone Duo folded layout only changes with the horizontal size
+      // class, so the Tools menu button's visibility is re-evaluated here.
+      [self updateToolsMenuButtonVisibility];
+    } else {
+      // If the Tools menu button is always visible in the toolbar (iPad), the
+      // Tools menu should not be in the header.
+      self.toolsMenuButton = nil;
     }
   }
 
@@ -1845,24 +1672,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     // manually updated here.
     [self setFakeboxColorsWithProgress:_lastAnimationPercent];
   }
-}
-
-// Updates the frame and gradient stop locations for the blur mask layer.
-- (void)updateBlurMaskLayout {
-  if (!_blurMaskLayer || !self.blurBackgroundView) {
-    return;
-  }
-  [CATransaction begin];
-  [CATransaction setDisableActions:YES];
-  _blurMaskLayer.frame = self.blurBackgroundView.bounds;
-  CGFloat totalHeight = self.blurBackgroundView.bounds.size.height;
-  if (totalHeight > 0) {
-    CGFloat headerHeight = self.bounds.size.height;
-    CGFloat fadeStartStop =
-        std::clamp<CGFloat>(headerHeight / totalHeight, 0.0, 1.0);
-    _blurMaskLayer.locations = @[ @0.0, @(fadeStartStop), @1.0 ];
-  }
-  [CATransaction commit];
 }
 
 #pragma mark - helpers
@@ -1881,20 +1690,11 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   }
 }
 
-- (CGFloat)hintLabelOmniboxLeadingSpace {
-  if ([self shouldShowPlusButton]) {
-    return kHintLabelOmniboxLeadingSpaceWithWithPlus;
-  } else {
-    return kHintLabelOmniboxLeadingSpaceWithIcon;
-  }
-}
-
 // Applies an inverted mask so that `viewToMask` is not visible where it is
 // being overlapped by `blockingView`. Helper for when the fakebox is being
 // scrolled behind the top toolbar which fades in.
 - (void)applyInvertedMaskToView:(UIView*)viewToMask
                   blockedByView:(UIView*)blockingView {
-  CHECK(IsChromeNextIaEnabled());
   if (!viewToMask) {
     return;
   }
@@ -1933,7 +1733,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 // Updates the mask over the fakebox or its elements based on omnibox position.
 - (void)updateFakeboxMask {
-  CHECK(IsChromeNextIaEnabled());
   if (!IsBottomOmniboxAvailable()) {
     // On iPad (bottom omnibox unavailable), the fakebox does not need to be
     // masked because it slides under the fully opaque top toolbar which is
@@ -2147,27 +1946,16 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
             // RxR with no logo hides the fakebox, so always show the omnibox.
             : 1;
     [self updateLogoForOffset:offset];
-
-    if (!IsChromeNextIaEnabled()) {
-      if (!CanShowTabStrip(self) && IsSplitToolbarMode(self)) {
-        // Ensure omnibox is reset when not a regular tablet.
-        progress = 1.0;
-      }
-    }
     self.scrollProgress = progress;
 
-    if (IsChromeNextIaEnabled()) {
-      NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
-      if (progress == 0.0 && toolsMenuButton && !toolsMenuButton.hidden) {
-        [self.layoutGuideCenter referenceView:toolsMenuButton
-                                    underName:kToolsMenuGuide];
-      }
+    NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
+    if (progress == 0.0 && toolsMenuButton && !toolsMenuButton.hidden) {
+      [self.layoutGuideCenter referenceView:toolsMenuButton
+                                  underName:kToolsMenuGuide];
     }
   }
 
   [self updateSearchFieldWidth:self.fakeOmniboxWidthConstraint
-                        height:self.fakeOmniboxHeightConstraint
-                     topMargin:self.fakeOmniboxTopMarginConstraint
                      forOffset:offset
                    screenWidth:screenWidth
                 safeAreaInsets:safeAreaInsets];

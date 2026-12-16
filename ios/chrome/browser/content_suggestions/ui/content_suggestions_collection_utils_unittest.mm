@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_state.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_constants.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "testing/platform_test.h"
@@ -256,8 +255,8 @@ TEST_F(ContentSuggestionsCollectionUtilsTest, fakeOmniboxHeight) {
   }
 }
 
-// Tests that HeaderSeparatorHeight returns 0 when kNewTabPageUICleanup is
-// enabled and kChromeNextIa is disabled, and a positive height otherwise.
+// Tests that HeaderSeparatorHeight returns a positive height regardless of
+// kNewTabPageUICleanup.
 TEST_F(ContentSuggestionsCollectionUtilsTest, HeaderSeparatorHeight) {
   // Control (Disabled).
   {
@@ -266,19 +265,10 @@ TEST_F(ContentSuggestionsCollectionUtilsTest, HeaderSeparatorHeight) {
     EXPECT_GT(HeaderSeparatorHeight(), 0);
   }
 
-  // Enabled with kChromeNextIa disabled.
+  // Enabled.
   {
     base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures({kNewTabPageUICleanup},
-                                         {kChromeNextIa});
-    EXPECT_EQ(0, HeaderSeparatorHeight());
-  }
-
-  // Enabled with kChromeNextIa enabled.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures({kNewTabPageUICleanup, kChromeNextIa},
-                                         {});
+    scoped_feature_list.InitAndEnableFeature(kNewTabPageUICleanup);
     EXPECT_GT(HeaderSeparatorHeight(), 0);
   }
 }

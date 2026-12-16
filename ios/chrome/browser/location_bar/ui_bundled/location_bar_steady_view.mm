@@ -17,7 +17,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_content_size_delegate.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -336,7 +335,7 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
   // Setup trailing button.
   _trailingButton =
       [ExtendedTouchTargetButton buttonWithType:UIButtonTypeSystem];
-  _trailingButton.hidden = IsChromeNextIaEnabled();
+  _trailingButton.hidden = YES;
   _trailingButton.translatesAutoresizingMaskIntoConstraints = NO;
   _trailingButton.pointerInteractionEnabled = YES;
   // Make the pointer shape fit the location bar's semi-circle end shape.
@@ -349,17 +348,11 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
   [_locationLabel
       setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
                                       forAxis:UILayoutConstraintAxisVertical];
-  if (IsChromeNextIaEnabled()) {
-    _locationLabel.font =
-        PreferredFontForTextStyle(UIFontTextStyleCallout, UIFontWeightMedium);
-  } else {
-    _locationLabel.font =
-        [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-  }
+  _locationLabel.font =
+      PreferredFontForTextStyle(UIFontTextStyleCallout, UIFontWeightMedium);
   _locationLabel.adjustsFontForContentSizeCategory = YES;
   _locationLabel.maximumContentSizeCategory =
-      IsChromeNextIaEnabled() ? LocationBarSteadyViewMaxSizeCategory()
-                              : LegacyLocationBarSteadyViewMaxSizeCategory();
+      LocationBarSteadyViewMaxSizeCategory();
 
   // Container for location label and icon.
   _locationContainerView = [[UIView alloc] init];
@@ -638,14 +631,6 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
   [self updateAccessibility];
 }
 
-- (void)setIncognitoBadgeView:(UIView*)incognitoBadgeView {
-  BOOL hadBadgeView = _badgesContainerView.incognitoBadgeView != nil;
-  if (!hadBadgeView && incognitoBadgeView) {
-    _badgesContainerView.incognitoBadgeView = incognitoBadgeView;
-  }
-  [self updateAccessibility];
-}
-
 - (void)setBadgeView:(UIView*)badgeView {
   BOOL hadBadgeView = _badgesContainerView.badgeView != nil;
   if (!hadBadgeView && badgeView) {
@@ -723,9 +708,7 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
 
 - (void)setTrailingButtonHidden:(BOOL)hidden {
   self.trailingButton.hidden = hidden;
-  if (IsChromeNextIaEnabled()) {
-    [self updateAccessibility];
-  }
+  [self updateAccessibility];
 }
 
 - (void)setCentered:(BOOL)centered {
@@ -865,10 +848,8 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
     self.locationButton.accessibilityValue = self.locationLabel.text;
   }
 
-  if (self.trailingButton && self.trailingButton.enabled) {
-    if (!IsChromeNextIaEnabled() || !self.trailingButton.hidden) {
-      [self.accessibleElements addObject:self.trailingButton];
-    }
+  if (self.trailingButton.enabled && !self.trailingButton.hidden) {
+    [self.accessibleElements addObject:self.trailingButton];
   }
 }
 
@@ -1005,7 +986,7 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
 
 // Whether the incognito badge should be visible or not.
 - (BOOL)shouldShowIncognitoBadge {
-  return self.isIncognito && IsChromeNextIaEnabled() && !_isShowingPlaceholder;
+  return self.isIncognito && !_isShowingPlaceholder;
 }
 
 @end

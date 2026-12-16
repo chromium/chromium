@@ -62,7 +62,6 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
-#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
@@ -132,9 +131,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
 // The injected text field.
 @property(nonatomic, weak) UIView* textField;
-
-// The injected incognito badge view.
-@property(nonatomic, strong) UIView* incognitoBadgeView;
 
 // The injected badge view.
 @property(nonatomic, strong) UIView* badgeView;
@@ -257,11 +253,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   _badgeView = badgeView;
 }
 
-- (void)setIncognitoBadgeView:(UIView*)incognitoBadgeView {
-  CHECK(!self.incognitoBadgeView);
-  _incognitoBadgeView = incognitoBadgeView;
-}
-
 - (void)setContextualPanelEntrypointView:
     (UIView*)contextualPanelEntrypointView {
   DCHECK(!self.contextualPanelEntrypointView);
@@ -324,36 +315,19 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 }
 
 - (void)updateTrailingButtonState {
-  // With Chrome Next IA, the share button is in the toolbar, never the omnibox.
-  if (IsChromeNextIaEnabled()) {
-    BOOL shouldShowVoiceSearch =
-        IsRegularXRegularSizeClass(self) || IsCompactHeight(self);
-    self.trailingButtonState =
-        shouldShowVoiceSearch ? kVoiceSearchButton : kNoButton;
-    return;
-  }
-
-  // In the iPhone Duo folded layout, the share button moves from the toolbar
-  // into the omnibox, also in landscape (compact height); the toolbar hides
-  // its own in the same layout, as only one of them may claim
-  // `kShareButtonGuide`. A width that isn't
-  // compact, including the unspecified one before the view is in a window,
-  // keeps voice search, so that Share isn't shown (and logged) spuriously.
+  // The share button is in the toolbar, never in the omnibox.
   BOOL shouldShowVoiceSearch =
-      !IsCompactWidth(self) ||
-      (IsCompactHeight(self) && !IsDuoFoldedLayout(self.traitCollection));
-
+      IsRegularXRegularSizeClass(self) || IsCompactHeight(self);
   self.trailingButtonState =
-      shouldShowVoiceSearch ? kVoiceSearchButton : kShareButton;
+      shouldShowVoiceSearch ? kVoiceSearchButton : kNoButton;
 }
 
 - (void)updateShareButtonGuide {
   if (!self.viewLoaded || _textOnly) {
     return;
   }
-  BOOL isActive = self.active || !IsChromeNextIaEnabled();
   BOOL isShareButtonActive =
-      isActive && self.trailingButtonState == kShareButton &&
+      self.active && self.trailingButtonState == kShareButton &&
       !self.hideShareButtonWhileOnIncognitoNTP && self.shareButtonEnabled;
   [self updateLayoutGuide:kShareButtonGuide
                   forView:self.locationBarSteadyView.trailingButton
@@ -415,10 +389,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   if (self.locationBarBadgeView) {
     [self.locationBarSteadyView
         setLocationBarBadgeView:self.locationBarBadgeView];
-  }
-
-  if (self.incognitoBadgeView) {
-    [self.locationBarSteadyView setIncognitoBadgeView:self.incognitoBadgeView];
   }
 
   if (!_textOnly) {
@@ -489,17 +459,11 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     UIImageView* iconView = [[UIImageView alloc] initWithImage:image];
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
 
-    if (IsChromeNextIaEnabled()) {
-      UIView* gradientView = CreateIPHGradientView();
-      gradientView.translatesAutoresizingMaskIntoConstraints = NO;
-      [geminiBadgeContainer addSubview:gradientView];
-      AddSameConstraints(gradientView, geminiBadgeContainer);
-      ConfigureIPHImageStyleForImageView(iconView);
-    } else {
-      geminiBadgeContainer.backgroundColor =
-          [UIColor colorNamed:kStaticBlueColor];
-      iconView.tintColor = [UIColor whiteColor];
-    }
+    UIView* gradientView = CreateIPHGradientView();
+    gradientView.translatesAutoresizingMaskIntoConstraints = NO;
+    [geminiBadgeContainer addSubview:gradientView];
+    AddSameConstraints(gradientView, geminiBadgeContainer);
+    ConfigureIPHImageStyleForImageView(iconView);
 
     [geminiBadgeContainer addSubview:iconView];
 
@@ -572,16 +536,9 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     [self.locationBarSteadyView.badgesContainerView
         updateForFullscreenAlpha:alphaValue];
   }
-  if (!IsChromeNextIaEnabled()) {
-    BOOL badgeViewShouldCollapse = progress <= kFullscreenProgressThreshold;
-    [self.locationBarSteadyView
-        setFullScreenCollapsedMode:badgeViewShouldCollapse];
-  }
   if (!IsGlassToolbarEnabled()) {
     CGFloat scaleValue =
-        IsChromeNextIaEnabled()
-            ? kFullscreenScaleFactor + (1 - kFullscreenScaleFactor) * progress
-            : (0.79 + 0.21 * progress);
+        kFullscreenScaleFactor + (1 - kFullscreenScaleFactor) * progress;
     self.locationBarSteadyView.transform =
         CGAffineTransformMakeScale(scaleValue, scaleValue);
   }
@@ -1045,22 +1002,19 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     return;
   }
   [self updateShareButtonGuide];
-  // The _active flag is only used when NextIA is enabled. When it is disabled,
-  // the location bar should always be treated as active for layout guides.
-  BOOL isActive = _active || !IsChromeNextIaEnabled();
   [self updateLayoutGuide:kLocationBarSteadyViewGuide
                   forView:self.locationBarSteadyView
-                   active:isActive];
+                   active:_active];
   [self updateLayoutGuide:kReaderModeOptionsEntrypointGuide
                   forView:self.readerModeChipView
-                   active:isActive];
+                   active:_active];
   [self updateLayoutGuide:kPageActionMenuEntrypointGuide
                   forView:_pageActionMenuEntrypointView
-                   active:isActive];
+                   active:_active];
   if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
     [self updateLayoutGuide:kLensOverlayEntrypointGuide
                     forView:_lensOverlayPlaceholderView
-                     active:isActive];
+                     active:_active];
   }
 }
 
@@ -1075,13 +1029,8 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     pasteImage = SymbolWithPointSize(SymbolPasteAction, kSymbolActionPointSize);
 
     // Copy link action.
-    BOOL canShowCopyLinkAction = NO;
-    if (IsChromeNextIaEnabled()) {
-      canShowCopyLinkAction =
-          !self.locationBarSteadyView.isHidden && !(_isNTP && self.incognito);
-    } else {
-      canShowCopyLinkAction = !self.locationBarSteadyView.isHidden;
-    }
+    BOOL canShowCopyLinkAction =
+        !self.locationBarSteadyView.isHidden && !(_isNTP && self.incognito);
 
     if (canShowCopyLinkAction) {
       UIAction* copyAction = [UIAction
@@ -1179,15 +1128,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   }
 
   // Show Top or Bottom Address Bar action.
-  BOOL canShowMoveAddressBarAction = NO;
-  if (IsChromeNextIaEnabled()) {
-    canShowMoveAddressBarAction = IsBottomOmniboxAvailable();
-  } else {
-    canShowMoveAddressBarAction =
-        IsBottomOmniboxAvailable() && IsSplitToolbarMode(self);
-  }
-
-  if (canShowMoveAddressBarAction) {
+  if (IsBottomOmniboxAvailable()) {
     NSString* title = nil;
     UIImage* image = nil;
     ToolbarType targetToolbarType;

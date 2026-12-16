@@ -1000,12 +1000,10 @@ BubbleAlignment OverflowMenuBubbleAlignment(CGFloat anchor_x,
 // Customization IPH can be displayed. If this returns YES, the IPH MUST be
 // shown and dismissed.
 - (BOOL)canShowOverflowMenuCustomizationIPH {
-  if (IsChromeNextIaEnabled()) {
-    // Edit button is not available on the NTP.
-    if (IsVisibleURLNewTabPage(
-            self.browser->GetWebStateList()->GetActiveWebState())) {
-      return NO;
-    }
+  // Edit button is not available on the NTP.
+  if (IsVisibleURLNewTabPage(
+          self.browser->GetWebStateList()->GetActiveWebState())) {
+    return NO;
   }
   feature_engagement::Tracker* tracker = self.featureEngagementTracker;
   const base::Feature& feature =
@@ -1062,17 +1060,14 @@ BubbleAlignment OverflowMenuBubbleAlignment(CGFloat anchor_x,
     return CGRectGetMidY([self toolsMenuFrameInBaseView]) >
            CGRectGetHeight(self.baseViewController.view.bounds) / 2.0;
   }
-  if (IsChromeNextIaEnabled()) {
-    // In split toolbar mode, on the NTP, the tools menu is at the top of the
-    // NTP, not in the toolbar.
-    if (IsSplitToolbarMode(self.baseViewController) &&
-        IsVisibleURLNewTabPage(
-            self.browser->GetWebStateList()->GetActiveWebState())) {
-      return NO;
-    }
-    return IsCurrentLayoutBottomOmnibox(self.browser);
+  // In split toolbar mode, on the NTP, the tools menu is at the top of the
+  // NTP, not in the toolbar.
+  if (IsSplitToolbarMode(self.baseViewController) &&
+      IsVisibleURLNewTabPage(
+          self.browser->GetWebStateList()->GetActiveWebState())) {
+    return NO;
   }
-  return IsSplitToolbarMode(self.baseViewController);
+  return IsCurrentLayoutBottomOmnibox(self.browser);
 }
 
 // Returns the frame of the tools menu button in the base view's coordinates.
@@ -1085,15 +1080,12 @@ BubbleAlignment OverflowMenuBubbleAlignment(CGFloat anchor_x,
 // Returns whether the tools menu button is displayed at the leading edge of the
 // screen
 - (BOOL)isToolsMenuAtLeading {
-  // While the vertical bar column is active, the sidebar's tools menu button
-  // follows the device's geometry rather than the layout direction, so it can
-  // be on either edge in either direction.
-  if ([self isVerticalBarColumnActive] || IsChromeNextIaEnabled()) {
-    return bubble_util::IsInLeadingHalf(
-        CGRectGetMidX([self toolsMenuFrameInBaseView]),
-        CGRectGetWidth(self.baseViewController.view.bounds));
-  }
-  return NO;
+  // The tools menu button can be on either edge (e.g. while the vertical bar
+  // column is active, the sidebar's button follows the device's geometry rather
+  // than the layout direction), so use where the button is.
+  return bubble_util::IsInLeadingHalf(
+      CGRectGetMidX([self toolsMenuFrameInBaseView]),
+      CGRectGetWidth(self.baseViewController.view.bounds));
 }
 
 // Returns the point of `toolsMenuFrame`, the tools menu button's frame in the

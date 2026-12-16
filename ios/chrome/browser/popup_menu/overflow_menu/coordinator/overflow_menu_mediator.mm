@@ -490,7 +490,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 #pragma mark - Property getters/setters
 
 - (OverflowMenuAction*)editActionsAction {
-  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
+  if ([self isCurrentWebPageNTP]) {
     // NTP does not support the edit actions button.
     return nil;
   }
@@ -1548,7 +1548,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
                                             handler:handlerWithMetrics];
 
   result.destination = static_cast<NSInteger>(destination);
-  if (!IsChromeNextIaEnabled() || ![self isCurrentWebPageNTP]) {
+  if (![self isCurrentWebPageNTP]) {
     NSMutableArray<OverflowMenuLongPressItem*>* longPressItems =
         [[NSMutableArray alloc] init];
 
@@ -1606,7 +1606,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
                                        handler:newHandler];
   action.actionType = static_cast<NSInteger>(actionType);
 
-  if (!IsChromeNextIaEnabled() || ![self isCurrentWebPageNTP]) {
+  if (![self isCurrentWebPageNTP]) {
     ActionRanking reorderableActions = [self basePageActions];
     // If this action is not reorderable, then don't add any longpress items.
     bool actionIsReorderable =
@@ -1950,16 +1950,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
   NSMutableArray<OverflowMenuAction*>* appActions =
       [[NSMutableArray alloc] init];
 
-  BOOL showReloadStopAction;
-  if (IsChromeNextIaEnabled()) {
-    showReloadStopAction = !CanShowTabStrip(self.baseViewController);
-  } else {
-    // The reload/stop action is only shown when the reload button is not in the
-    // toolbar. The reload button is shown in the toolbar when the toolbar is
-    // not split.
-    showReloadStopAction = IsSplitToolbarMode(self.baseViewController);
-  }
-  if (showReloadStopAction) {
+  if (!CanShowTabStrip(self.baseViewController)) {
     OverflowMenuAction* reloadStopAction =
         ([self isPageLoading]) ? self.stopLoadAction : self.reloadAction;
     [appActions addObject:reloadStopAction];
@@ -2164,7 +2155,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
     return NO;
   }
 
-  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
+  if ([self isCurrentWebPageNTP]) {
     return NO;
   }
 
@@ -2296,7 +2287,7 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
     return NO;
   }
 
-  if (IsChromeNextIaEnabled() && [self isCurrentWebPageNTP]) {
+  if ([self isCurrentWebPageNTP]) {
     return NO;
   }
 
@@ -2654,11 +2645,9 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 - (OverflowMenuAction*)actionForActionType:
     (overflow_menu::ActionType)actionType {
   OverflowMenuAction* action = [self baseActionForActionType:actionType];
-  if (IsChromeNextIaEnabled()) {
-    if (action && !action.enabled && [self isCurrentWebPageNTP]) {
-      // NTP does not support disabled actions.
-      return nil;
-    }
+  if (action && !action.enabled && [self isCurrentWebPageNTP]) {
+    // NTP does not support disabled actions.
+    return nil;
   }
   return action;
 }

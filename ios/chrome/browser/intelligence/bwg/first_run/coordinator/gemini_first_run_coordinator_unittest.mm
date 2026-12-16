@@ -45,7 +45,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -163,7 +162,6 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
 // Tests fullscreen mode not exiting when promo shows from the AI Hub entry
 // point.
 TEST_F(GeminiFirstRunCoordinatorTest, FullscreenNotExitedOnAIHubEntryPoint) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   auto* tracker = static_cast<feature_engagement::test::MockTracker*>(
       feature_engagement::TrackerFactory::GetForProfile(
           browser_->GetProfile()));
@@ -179,46 +177,6 @@ TEST_F(GeminiFirstRunCoordinatorTest, FullscreenNotExitedOnAIHubEntryPoint) {
   StartCoordinatorWithEntryPoint(gemini::EntryPoint::AIHub);
 
   EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler_);
-}
-
-// Tests AI Hub IPH starts when the user is shown the promo from initially
-// tapping a non AI Hub entry point.
-TEST_F(GeminiFirstRunCoordinatorTest, AIHubIPHWasTriggered) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  OCMExpect([mock_help_command_handler_
-      presentInProductHelpWithType:InProductHelpType::kPageActionMenu]);
-
-  StartCoordinatorWithEntryPoint(gemini::EntryPoint::OverflowMenu);
-  [coordinator_ stop];
-
-  EXPECT_OCMOCK_VERIFY(mock_help_command_handler_);
-}
-
-// Tests AI Hub IPH doesn't start when the user is shown the promo from
-// initially tapping the AI Hub entry point.
-TEST_F(GeminiFirstRunCoordinatorTest, AIHubIPHNotTriggered) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  OCMReject([mock_help_command_handler_
-      presentInProductHelpWithType:InProductHelpType::kPageActionMenu]);
-
-  StartCoordinatorWithEntryPoint(gemini::EntryPoint::AIHub);
-  [coordinator_ stop];
-
-  EXPECT_OCMOCK_VERIFY(mock_help_command_handler_);
-}
-
-// Tests that kGeminiExternalAppStoreEvent IPH triggers when the user is shown
-// the promo from an external App Store event.
-TEST_F(GeminiFirstRunCoordinatorTest, ExternalAppStoreEventIPHWasTriggered) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  OCMExpect([mock_help_command_handler_
-      presentInProductHelpWithType:InProductHelpType::
-                                       kGeminiExternalAppStoreEvent]);
-
-  StartCoordinatorWithEntryPoint(gemini::EntryPoint::ExternalAppStoreEvent);
-  [coordinator_ stop];
-
-  EXPECT_OCMOCK_VERIFY(mock_help_command_handler_);
 }
 
 // Tests that starting the coordinator with kLive starts the Live FRE, showing
@@ -284,9 +242,8 @@ TEST_F(GeminiFirstRunCoordinatorTest, SynchronousDeallocOnStopDoesNotCrash) {
   EXPECT_EQ(localCoordinator, nil);
 }
 
-// Tests that ChromeNextIa skips preparing and presenting AI Hub IPH.
-TEST_F(GeminiFirstRunCoordinatorTest, TestChromeNextIaSkipsIPH) {
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
+// Tests that the page action menu IPH is not presented after the first run.
+TEST_F(GeminiFirstRunCoordinatorTest, TestPageActionMenuIPHNotPresented) {
   OCMReject([mock_help_command_handler_
       presentInProductHelpWithType:InProductHelpType::kPageActionMenu]);
 

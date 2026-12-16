@@ -9,7 +9,6 @@
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_app_interface.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/intelligence/page_action_menu/utils/ai_hub_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -43,25 +42,19 @@ id<GREYMatcher> ConsentSecondaryButton() {
 
 // Matcher for the Gemini button.
 id<GREYMatcher> GeminiButton() {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    if ([ChromeEarlGrey isDuoFoldedLayout]) {
-      // The vertical sidebar has the assistant button, with the toolbar's
-      // identifier, while the toolbar's own is hidden.
-      return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
-                        grey_accessibilityTrait(UIAccessibilityTraitButton),
-                        grey_sufficientlyVisible(), nil);
-    }
-    if ([ChromeEarlGrey isIPadIdiom] && ![ChromeEarlGrey isCompactWidth]) {
-      return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
-                        grey_accessibilityTrait(UIAccessibilityTraitButton),
-                        nil);
-    }
-    return grey_allOf(grey_accessibilityID(kAppBarAssistantButtonId),
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // The vertical sidebar has the assistant button, with the toolbar's
+    // identifier, while the toolbar's own is hidden.
+    return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
+                      grey_accessibilityTrait(UIAccessibilityTraitButton),
+                      grey_sufficientlyVisible(), nil);
+  }
+  if ([ChromeEarlGrey isIPadIdiom] && ![ChromeEarlGrey isCompactWidth]) {
+    return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
                       grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
   }
-  return grey_allOf(
-      grey_accessibilityID(kAIHubAskGeminiButtonAccessibilityIdentifier),
-      grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
+  return grey_allOf(grey_accessibilityID(kAppBarAssistantButtonId),
+                    grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
 }
 
 // Matcher for the title in the lightweight FRE.
@@ -173,23 +166,8 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
 }
 
 - (void)invokeGeminiEntryPoint {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    // With ChromeNext, the entry point is directly the Gemini button in the
-    // AppBar.
-    [[EarlGrey selectElementWithMatcher:GeminiButton()]
-        performAction:grey_tap()];
-  } else {
-    id<GREYMatcher> entrypointMatcher = grey_allOf(
-        grey_accessibilityID(kAIHubEntrypointAccessibilityIdentifier),
-        grey_sufficientlyVisible(), nil);
-
-    [[EarlGrey selectElementWithMatcher:entrypointMatcher]
-        performAction:grey_tap()];
-
-    // Tap the Gemini button.
-    [[EarlGrey selectElementWithMatcher:GeminiButton()]
-        performAction:grey_tap()];
-  }
+  // The entry point is directly the Gemini button in the AppBar.
+  [[EarlGrey selectElementWithMatcher:GeminiButton()] performAction:grey_tap()];
 
   // Wait for the FRE screen to appear.
   [ChromeEarlGrey

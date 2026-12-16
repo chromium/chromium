@@ -594,14 +594,8 @@ TEST_F(OverflowMenuMediatorTest, TestMenuItemsCount) {
   }
   // New Tab, New Incognito Tab.
   NSUInteger number_of_tab_actions = 2;
-  BOOL showReloadStopAction;
-  if (IsChromeNextIaEnabled()) {
-    showReloadStopAction = !CanShowTabStrip(mediator_.baseViewController);
-  } else {
-    // Stop/Reload only shows in split toolbar mode.
-    showReloadStopAction = IsSplitToolbarMode(mediator_.baseViewController);
-  }
-  if (showReloadStopAction) {
+  // Stop/Reload only shows when the tab strip can't be shown.
+  if (!CanShowTabStrip(mediator_.baseViewController)) {
     number_of_tab_actions++;
   }
   if (scene_state_.multipleScenesAvailable) {
@@ -2087,9 +2081,6 @@ TEST_F(OverflowMenuMediatorTest, TestReloadHandlerAfterDisconnectDoesNotCrash) {
 // Tests that `-disconnect` clears C++ service pointers while preserving
 // `baseViewController` and command handlers read after `-dismissMenu`.
 TEST_F(OverflowMenuMediatorTest, TestDisconnectCleanup) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
   UIViewController* base_view_controller = [[UIViewController alloc] init];
   id mock_scene_handler = OCMProtocolMock(@protocol(SceneCommands));
 

@@ -87,9 +87,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 // The mutator to provide updates to the NTP mediator.
 @property(nonatomic, weak) id<NewTabPageMutator> mutator;
 
-// Whether or not the fake omnibox is pinned to the top of the NTP.
-@property(nonatomic, readonly) BOOL isFakeboxPinned;
-
 // Handles the actions for the NTP shortcuts, like Lens or voice search.
 @property(nonatomic, weak) id<NewTabPageShortcutsHandler> NTPShortcutsHandler;
 
@@ -128,9 +125,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 // Sets the feed collection contentOffset to the top of the page. Resets fake
 // omnibox back to initial state.
 - (void)setContentOffsetToTop;
-
-// Updates the scroll position to account for the feed promo being removed.
-- (void)updateScrollPositionForFeedTopSectionClosed;
 
 // Signals that the feed has completed its updates (i.e. loading cards).
 - (void)feedLayoutDidEndUpdatesWithType:(FeedLayoutUpdateType)type;

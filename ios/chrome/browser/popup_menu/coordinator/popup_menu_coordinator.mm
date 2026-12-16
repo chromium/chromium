@@ -74,7 +74,6 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/elements/invisible_arrow_popover_background_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -833,13 +832,11 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
 
   sheetPresentationController.prefersGrabberVisible = YES;
 
-  BOOL isChromeNextIaNTP =
-      IsChromeNextIaEnabled() &&
-      IsVisibleURLNewTabPage(
-          self.browser->GetWebStateList()->GetActiveWebState());
+  BOOL isNTP = IsVisibleURLNewTabPage(
+      self.browser->GetWebStateList()->GetActiveWebState());
 
   NSArray<UISheetPresentationControllerDetent*>* regularDetents;
-  if (isChromeNextIaNTP) {
+  if (isNTP) {
     __weak UIViewController* weakMenu = menu;
     __weak __typeof(self) weakSelf = self;
     UISheetPresentationControllerDetent* customLargeDetent =

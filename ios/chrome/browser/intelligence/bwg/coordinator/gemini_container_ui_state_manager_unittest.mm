@@ -611,11 +611,8 @@ TEST_F(GeminiContainerUIStateManagerTest, TestResetEndsActuation) {
 }
 
 // Tests that shouldBeDismissed returns YES only when Floaty is minimized in
-// zero state with Chrome Next IA enabled.
+// zero state.
 TEST_F(GeminiContainerUIStateManagerTest, TestShouldBeDismissed) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
   [state_manager_ setupInitialUIStateWithConversation:NO];
   // Floaty mode at medium detent should not be dismissed.
   EXPECT_FALSE([state_manager_ shouldBeDismissed]);
@@ -637,23 +634,9 @@ TEST_F(GeminiContainerUIStateManagerTest, TestShouldBeDismissed) {
   EXPECT_TRUE([state_manager_ shouldBeDismissed]);
 }
 
-// Tests that shouldBeDismissed returns NO at minimized detent when Chrome
-// Next IA is disabled even in zero state.
-TEST_F(GeminiContainerUIStateManagerTest, TestShouldBeDismissedNextIaDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-
-  [state_manager_ setupInitialUIStateWithConversation:NO];
-  [state_manager_ updateDetent:AssistantContainerDetent::kMinimized];
-  EXPECT_FALSE([state_manager_ shouldBeDismissed]);
-}
-
 // Tests that shouldBeDismissed returns NO when view mode is not Floaty even at
 // minimized detent in zero state.
 TEST_F(GeminiContainerUIStateManagerTest, TestShouldBeDismissedNonFloatyMode) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
   [state_manager_ setupInitialUIStateWithConversation:NO];
   [state_manager_ transitionToMode:ios::provider::GeminiViewMode::kLive];
   [state_manager_ updateDetent:AssistantContainerDetent::kMinimized];
@@ -709,9 +692,6 @@ TEST_F(GeminiContainerUIStateManagerTest,
 
 // Tests that shouldBeDismissed returns NO while actuating at minimized detent.
 TEST_F(GeminiContainerUIStateManagerTest, TestShouldBeDismissedWhileActuating) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
   [state_manager_ setupInitialUIStateWithConversation:NO];
   [state_manager_ updateDetent:AssistantContainerDetent::kMinimized];
   EXPECT_TRUE([state_manager_ shouldBeDismissed]);
@@ -870,13 +850,13 @@ TEST_F(GeminiContainerUIStateManagerTest, TestAutoSubmitLifecycle) {
 }
 
 // Tests that starting minimized for auto-submit does not trigger dismissal
-// under `kChromeNextIa` while awaiting thinking, and resumes dismissing in
-// zero state after starting a new chat.
+// while awaiting thinking, and resumes dismissing in zero state after starting
+// a new chat.
 TEST_F(GeminiContainerUIStateManagerTest,
-       TestAutoSubmitDoesNotDismissBeforeThinkingWithChromeNextIa) {
+       TestAutoSubmitDoesNotDismissBeforeThinking) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration, kChromeNextIa}, {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   [state_manager_ setupInitialUIStateForAutoSubmit];
   ASSERT_EQ(AssistantContainerDetent::kMinimized,

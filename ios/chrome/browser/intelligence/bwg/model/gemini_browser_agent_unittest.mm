@@ -914,29 +914,6 @@ TEST_F(GeminiBrowserAgentTest, TestSwitchToTextModeOnBackgroundingIfLive) {
   EXPECT_TRUE(IsFloatyInvoked());
 }
 
-// Tests that the floaty is dismissed on backgrounding if the current mode is
-// live but the page is ineligible.
-TEST_F(GeminiBrowserAgentTest, TestDismissOnBackgroundingIfLiveAndIneligible) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kGeminiLive}, {kChromeNextIa});
-
-  SetIsFloatyInvoked(true);
-  web_state_->SetCurrentURL(GURL("chrome://newtab/"));
-
-  // Set the current mode to Live.
-  ios::provider::SwitchToMode(ios::provider::GeminiViewMode::kLive,
-                              /*animated=*/false);
-  EXPECT_EQ(ios::provider::GetCurrentMode(),
-            ios::provider::GeminiViewMode::kLive);
-
-  // Simulate app backgrounding via SceneState activation level callback.
-  gemini_browser_agent_->OnSceneActivationLevelChanged(
-      SceneActivationLevelBackground);
-
-  // Verify it became dismissed instead of switching to Floaty.
-  EXPECT_FALSE(IsFloatyInvoked());
-}
-
 // Tests that the view mode does not change on backgrounding if it is not
 // currently in live mode.
 TEST_F(GeminiBrowserAgentTest, TestNoSwitchOnBackgroundingIfNotLive) {
@@ -958,49 +935,6 @@ TEST_F(GeminiBrowserAgentTest, TestNoSwitchOnBackgroundingIfNotLive) {
   // Verify it remained Floaty (text mode).
   EXPECT_EQ(ios::provider::GetCurrentMode(),
             ios::provider::GeminiViewMode::kFloaty);
-}
-
-// Tests that OnGeminiAvailabilityChanged is called when Gemini availability
-// changes.
-TEST_F(GeminiBrowserAgentTest, TestOnGeminiAvailabilityChanged) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-  // Refresh cached availability for the initial NTP `web_state_` now that
-  // `kChromeNextIa` is disabled so activating an eligible page triggers a
-  // false -> true transition.
-  gemini_browser_agent_->OnPageContextUpdated(web_state_);
-  TestGeminiObserver observer;
-  gemini_browser_agent_->AddObserver(&observer);
-
-  // Add active WebState with GeminiTabHelper.
-  auto web_state = std::make_unique<web::FakeWebState>();
-  web_state->SetBrowserState(personal_profile_);
-  GeminiTabHelper::CreateForWebState(web_state.get());
-  WebViewProxyTabHelper::CreateForWebState(web_state.get());
-  web_state->SetCurrentURL(GURL("https://example.com"));
-  web_state->SetContentsMimeType("text/html");
-  web_state->WasShown();
-
-  // Insert and activate the web state to trigger active web state change.
-  browser_->GetWebStateList()->InsertWebState(
-      std::move(web_state),
-      WebStateList::InsertionParams::Automatic().Activate(true));
-
-  // The observer should have been notified of availability.
-  EXPECT_TRUE(observer.available_);
-  EXPECT_GE(observer.availability_call_count_, 1);
-
-  // Navigate to an ineligible site.
-  web_state_ = static_cast<web::FakeWebState*>(
-      browser_->GetWebStateList()->GetActiveWebState());
-  web_state_->SetCurrentURL(GURL("chrome://newtab/"));
-
-  // Manually trigger page context updated to simulate navigation finishing.
-  gemini_browser_agent_->OnPageContextUpdated(web_state_);
-
-  EXPECT_FALSE(observer.available_);
-
-  gemini_browser_agent_->RemoveObserver(&observer);
 }
 
 // Tests that OnLiveButtonTapped triggers the feature engagement event.
@@ -1372,9 +1306,6 @@ TEST_F(GeminiBrowserAgentTest,
 // Tests that fullscreen is disabled when floaty is invoked, and re-enabled
 // once the UI appears.
 TEST_F(GeminiBrowserAgentTest, TestFloatyReenablesFullscreenWhenUIAppears) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
   InitFullscreenCoordinatorIfNeeded();
 
   EXPECT_TRUE(IsFullscreenEnabled());
@@ -1446,46 +1377,6 @@ TEST_F(GeminiBrowserAgentTest, TestSwitchFromLiveToChatEligible) {
 
   // The floaty should not be dismissed, meaning it is still invoked.
   EXPECT_TRUE(IsFloatyInvoked());
-  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler);
-}
-
-// Tests that switching from live to floaty mode on an ineligible page dismisses
-// the floaty.
-TEST_F(GeminiBrowserAgentTest, TestSwitchFromLiveToChatIneligible) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kGeminiLive, kGeminiLiveDormantReasons},
-                                       {kChromeNextIa});
-
-  id mock_snackbar_handler = OCMProtocolMock(@protocol(SnackbarCommands));
-  [browser_->GetCommandDispatcher()
-      startDispatchingToTarget:mock_snackbar_handler
-                   forProtocol:@protocol(SnackbarCommands)];
-
-  SetIsFloatyInvoked(true);
-  web_state_->SetCurrentURL(GURL("chrome://newtab/"));
-
-  // Switch to Live mode.
-  ios::provider::SwitchToMode(ios::provider::GeminiViewMode::kLive,
-                              /*animated=*/false);
-
-  // Expect snackbar.
-  OCMExpect([mock_snackbar_handler
-                showSnackbarMessage:[OCMArg checkWithBlock:^BOOL(id obj) {
-                  SnackbarMessage* message = (SnackbarMessage*)obj;
-                  NSString* expected_title = l10n_util::GetNSString(
-                      IDS_IOS_GEMINI_LIVE_CONTINUE_SESSION_SNACKBAR);
-                  return [message.title isEqualToString:expected_title];
-                }]
-                       bottomOffset:0.0])
-      .ignoringNonObjectArgs();
-
-  // Trigger switching to floaty (kDormant status).
-  gemini_browser_agent_->OnProcessingStatusChanged(
-      ios::provider::GeminiClientMode::kDormant,
-      ios::provider::GeminiDormantReason::kInactivityTimeout);
-
-  // The floaty should be dismissed, meaning it is no longer invoked.
-  EXPECT_FALSE(IsFloatyInvoked());
   EXPECT_OCMOCK_VERIFY(mock_snackbar_handler);
 }
 

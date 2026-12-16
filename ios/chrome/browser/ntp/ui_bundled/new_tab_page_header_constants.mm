@@ -7,7 +7,6 @@
 namespace ntp_header {
 
 const CGFloat kAnimationDistance = 42;
-const CGFloat kFakeLocationBarTopConstraint = 5;
 const CGFloat kScrolledToTopOmniboxBottomMargin = 4;
 const CGFloat kHintLabelHeightMargin = 2;
 

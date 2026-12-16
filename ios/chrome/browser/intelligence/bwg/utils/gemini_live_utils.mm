@@ -12,8 +12,6 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/custom_leading_view_type.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 
@@ -57,16 +55,9 @@ void UpdateGeminiLiveIconVisibility(ProfileIOS* profile, bool in_live_mode) {
 
   for (Browser* browser :
        browserList->BrowsersOfType(BrowserList::BrowserType::kRegular)) {
-    CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
-    if (IsChromeNextIaEnabled()) {
-      id<LocationBarBadgeCommands> locationBarBadgeHandler =
-          HandlerForProtocol(dispatcher, LocationBarBadgeCommands);
-      [locationBarBadgeHandler setBadgeCustomLeadingViewType:type];
-    } else {
-      id<OmniboxCommands> omniboxHandler =
-          HandlerForProtocol(dispatcher, OmniboxCommands);
-      [omniboxHandler setCustomLeadingViewType:type];
-    }
+    id<LocationBarBadgeCommands> locationBarBadgeHandler = HandlerForProtocol(
+        browser->GetCommandDispatcher(), LocationBarBadgeCommands);
+    [locationBarBadgeHandler setBadgeCustomLeadingViewType:type];
   }
 }
 

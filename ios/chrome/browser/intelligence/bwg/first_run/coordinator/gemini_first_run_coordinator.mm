@@ -10,7 +10,6 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
@@ -29,11 +28,8 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
-#import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -63,9 +59,6 @@
 
   // The completion block passed from Mediator when consent UI is dismissed.
   void (^_consentCompletion)(void);
-
-  // Handler for sending IPH commands.
-  id<HelpCommands> _helpCommandsHandler;
 
   // Pref service.
   raw_ptr<PrefService> _prefService;
@@ -118,7 +111,6 @@
 
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
   _geminiHandler = HandlerForProtocol(dispatcher, GeminiCommands);
-  _helpCommandsHandler = HandlerForProtocol(dispatcher, HelpCommands);
 
   _mediator = [[GeminiFirstRunMediator alloc]
         initWithPrefService:_prefService
@@ -135,8 +127,6 @@
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
 
   _mediator.delegate = self;
-
-  [self prepareAIHubIPH];
 
   GeminiConsentConfiguration* consentConfig =
       [_mediator consentConfigurationForFirstRunType:_firstRunType];
@@ -191,18 +181,15 @@
     if (geminiTabHelper) {
       geminiTabHelper->SetPreventContextualPanelEntryPoint(NO);
     }
-    [strongSelf presentPageActionMenuIPH];
   } else {
     GeminiTabHelper* geminiTabHelper = [self activeWebStateGeminiTabHelper];
     if (geminiTabHelper) {
       geminiTabHelper->SetPreventContextualPanelEntryPoint(NO);
     }
-    [self presentPageActionMenuIPH];
   }
 
   _viewController = nil;
   _geminiHandler = nil;
-  _helpCommandsHandler = nil;
   [_mediator disconnect];
   _mediator = nil;
   _prefService = nil;
@@ -415,40 +402,6 @@
   }
 
   return GeminiTabHelper::FromWebState(activeWebState);
-}
-
-// Attempts to present the entry point IPH if the user hasn't used the AI Hub
-// entry point yet.
-- (void)presentPageActionMenuIPH {
-  if (IsChromeNextIaEnabled()) {
-    return;
-  }
-
-  if (_entryPoint == gemini::EntryPoint::ExternalAppStoreEvent) {
-    [_helpCommandsHandler presentInProductHelpWithType:
-                              InProductHelpType::kGeminiExternalAppStoreEvent];
-  } else if (_entryPoint != gemini::EntryPoint::AIHub) {
-    [_helpCommandsHandler
-        presentInProductHelpWithType:InProductHelpType::kPageActionMenu];
-  }
-}
-
-// Prepares UI for AI Hub In-Product Help (IPH) bubble.
-- (void)prepareAIHubIPH {
-  if (IsChromeNextIaEnabled()) {
-    return;
-  }
-
-  if (_mediator.shouldShowAIHubIPH) {
-    // Ensures toolbar is expanded. If the toolbar is not fully expanded, the AI
-    // Hub In-Product Help (IPH) bubble will be misaligned from using anchor
-    // points relative to a partially expanded toolbar.
-    id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    [fullscreenHandler
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
-                         animated:YES];
-  }
 }
 
 // Logs the final outcome of the Live FRE flow.

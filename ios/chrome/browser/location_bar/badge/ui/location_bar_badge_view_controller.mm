@@ -1022,26 +1022,13 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   [self updateAccessibilityStatus];
 }
 
-// Returns the foreground color for the unified container elements (icon and
-// text).
-- (UIColor*)foregroundColorForUnifiedContainer {
-  CHECK(!IsChromeNextIaEnabled());
-  return [UIColor colorNamed:kSolidWhiteColor];
-}
-
 // Helper to refresh entrypoint visual elements for the unified container.
 - (void)refreshBadgeForUnifiedContainer {
   [self.visibilityDelegate setContextualPanelEntrypointState:
                                ContextualPanelEntrypointState::kActive];
 
-  if (IsChromeNextIaEnabled()) {
-    _label.textColor = [UIColor colorNamed:kSolidWhiteColor];
-    ConfigureIPHImageStyleForImageView(_badgeIcon);
-  } else {
-    UIColor* foregroundColor = [self foregroundColorForUnifiedContainer];
-    _badgeIcon.tintColor = foregroundColor;
-    _label.textColor = foregroundColor;
-  }
+  _label.textColor = [UIColor colorNamed:kSolidWhiteColor];
+  ConfigureIPHImageStyleForImageView(_badgeIcon);
 
   _buttonContainer.layer.shadowOpacity = 0;
   [self updateButtonContainerBackgroundColor:[UIColor clearColor]];
@@ -1068,16 +1055,10 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 
 // Helper to update badge highlight for the unified container.
 - (void)updateBadgeHighlightForUnifiedContainer:(BOOL)highlighted {
-  if (IsChromeNextIaEnabled()) {
-    if (highlighted) {
-      _badgeIcon.tintColor = [UIColor colorNamed:kBackgroundColor];
-    } else {
-      ConfigureIPHImageStyleForImageView(_badgeIcon);
-    }
+  if (highlighted) {
+    _badgeIcon.tintColor = [UIColor colorNamed:kBackgroundColor];
   } else {
-    _badgeIcon.tintColor = highlighted
-                               ? [UIColor colorNamed:kBackgroundColor]
-                               : [self foregroundColorForUnifiedContainer];
+    ConfigureIPHImageStyleForImageView(_badgeIcon);
   }
 
   // Update entrypoint container background.

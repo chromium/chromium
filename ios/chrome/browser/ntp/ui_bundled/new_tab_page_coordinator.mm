@@ -339,8 +339,6 @@
   HomeCustomizationCoordinator* _customizationCoordinator;
   // Coordinator for the tab group indicator.
   TabGroupIndicatorCoordinator* _tabGroupIndicatorCoordinator;
-  // Indicates whether the fakebox was tapped as part of an omnibox focus event.
-  BOOL _fakeboxTapped;
   // The account menu coordinator.
   AccountMenuCoordinator* _accountMenuCoordinator;
   // Service to check for AI mode eligibility.
@@ -689,16 +687,6 @@
   [self updateNTPIsVisible:NO];
   [self updateStartForVisibilityChange:NO];
   self.webState = nullptr;
-}
-
-- (BOOL)isFakeboxPinned {
-  if (self.isOffTheRecord) {
-    return YES;
-  }
-  if (IsNTPRedesignEnabled()) {
-    return NO;
-  }
-  return self.NTPViewController.isFakeboxPinned;
 }
 
 - (void)presentLensIconBubble {
@@ -1201,7 +1189,6 @@
   [self.NTPMetricsRecorder recordFakeOmniboxTapped];
   TriggerHapticFeedbackForSelectionChange();
   [self dismissCustomizationMenu];
-  _fakeboxTapped = YES;
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   [browserCoordinatorHandler
@@ -1279,7 +1266,6 @@
 }
 
 - (void)toolsMenuWasTapped:(UIView*)toolsMenu {
-  CHECK(IsChromeNextIaEnabled());
   base::RecordAction(base::UserMetricsAction("MobileToolbarShowMenuOnNTP"));
   base::RecordAction(
       base::UserMetricsAction("MobileToolbarNTPEntrypointShowMenu"));
@@ -1614,21 +1600,9 @@
 }
 
 - (void)focusOmnibox {
-  if (IsChromeNextIaEnabled()) {
-    id<BrowserCoordinatorCommands> browserCoordinatorHandler =
-        HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                           BrowserCoordinatorCommands);
-    [browserCoordinatorHandler showComposebox];
-  } else {
-    id<FakeboxFocuser> fakeboxFocuserHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FakeboxFocuser);
-    id<FakeboxButtonsSnapshotProvider> snapshotProvider =
-        IsNTPRedesignEnabled() ? self.NTPRedesignViewController
-                               : self.headerView;
-    [fakeboxFocuserHandler focusOmniboxFromFakebox:_fakeboxTapped
-                                            pinned:[self isFakeboxPinned]
-                    fakeboxButtonsSnapshotProvider:snapshotProvider];
-  }
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [browserCoordinatorHandler showComposebox];
 }
 
 - (void)refreshNTPContent {
@@ -1699,8 +1673,6 @@
 - (void)handleFeedTopSectionClosed {
   if (IsNTPRedesignEnabled()) {
     [self.NTPRedesignViewController handleFeedTopSectionClosed];
-  } else {
-    [self.NTPViewController updateScrollPositionForFeedTopSectionClosed];
   }
 }
 

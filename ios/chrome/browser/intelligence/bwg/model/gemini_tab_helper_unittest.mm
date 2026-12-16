@@ -54,7 +54,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
@@ -151,8 +150,6 @@ class GeminiTabHelperTest : public PlatformTest {
     web_state_->SetContentsMimeType("text/html");
     GeminiTabHelper::CreateForWebState(web_state_.get());
   }
-
-  bool IsInGeminiLiveMode() { return tab_helper()->IsInGeminiLiveMode(); }
 
   // Mock BWG handler.
   id mock_gemini_handler_;
@@ -640,35 +637,11 @@ TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_WhenUserIsEligible) {
   EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
 }
 
-// Tests that Gemini is not available for a web state when the user is not
-// eligible.
-TEST_F(GeminiTabHelperTest,
-       IsGeminiAvailableForWebState_WhenUserIsNotEligible) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  web_state_ = std::make_unique<web::FakeWebState>();
-  web_state_->SetBrowserState(profile_.get());
-  web_state_->WasShown();
-  GeminiTabHelper::CreateForWebState(web_state_.get());
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-}
-
-// Tests that Gemini is not available for a web state when the web state is off
-// the record, even on an extractable HTTPS page.
+// Tests that Gemini is not available for an off-the-record web state.
 TEST_F(GeminiTabHelperTest,
        IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  SetUpOffTheRecordWebState();
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-  EXPECT_FALSE(tab_helper()->IsGeminiChatAvailableForWebState());
-}
-
-// Tests that Gemini is not available for an off-the-record web state when
-// `kChromeNextIa` is enabled.
-TEST_F(
-    GeminiTabHelperTest,
-    IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord_ChromeNextIaEnabled) {
   feature_list_.InitWithFeatures(
-      /*enabled_features=*/{kChromeNextIa, kPageActionMenu},
+      /*enabled_features=*/{kPageActionMenu},
       /*disabled_features=*/{});
   SetUpOffTheRecordWebState();
   EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
@@ -685,7 +658,8 @@ TEST_F(GeminiTabHelperTest,
       /*disabled_features=*/{});
   ios::provider::SwitchToMode(ios::provider::GeminiViewMode::kLive,
                               /*animated=*/false);
-  ASSERT_TRUE(IsInGeminiLiveMode());
+  ASSERT_EQ(ios::provider::GetCurrentMode(),
+            ios::provider::GeminiViewMode::kLive);
 
   SetUpOffTheRecordWebState();
   EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
@@ -708,22 +682,6 @@ TEST_F(GeminiTabHelperTest, IsContextualEntryPointAllowed_ProtectedURL) {
   ios::provider::test::SetProtectedUrlForTesting(true);
   EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
   EXPECT_FALSE(tab_helper()->IsContextualEntryPointAllowed());
-}
-
-// Tests that Gemini is not available for a web state when the URL is an AIM
-// URL.
-TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_WhenUrlIsAimUrl) {
-  feature_list_.InitWithFeatures(
-      /*enabled_features=*/{kPageActionMenu},
-      /*disabled_features=*/{kChromeNextIa});
-  web_state_ = std::make_unique<web::FakeWebState>();
-  web_state_->SetBrowserState(profile_.get());
-  web_state_->WasShown();
-  web_state_->SetCurrentURL(
-      GURL("https://www.google.com/search?q=test&udm=50"));
-  web_state_->SetContentsMimeType("text/html");
-  GeminiTabHelper::CreateForWebState(web_state_.get());
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
 }
 
 // Tests that Gemini is available for a web state when the URL is the Google
@@ -800,90 +758,14 @@ TEST_F(GeminiTabHelperTest,
   EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
 }
 
-// Tests `IsGeminiAvailableForWebState` with `kChromeNextIa` disabled.
-TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_DefaultConfig) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  web_state_->SetContentsMimeType("text/html");
-
-  // Valid HTTPS URL should be available.
-  web_state_->SetCurrentURL(GURL("https://www.example.com"));
-  EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // Valid HTTP URL should be available.
-  web_state_->SetCurrentURL(GURL("http://www.example.com"));
-  EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // Invalid scheme (chrome) should not be available.
-  web_state_->SetCurrentURL(GURL("chrome://settings"));
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // Invalid scheme (about) should not be available.
-  web_state_->SetCurrentURL(GURL("about:blank"));
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // NTP should not be available.
-  web_state_->SetCurrentURL(GURL(kChromeUINewTabURL));
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-}
-
-// Tests `IsGeminiAvailableForWebState` under Copresence configuration with SRP
-// Check enabled.
-
-// Tests `IsGeminiAvailableForWebState` under Copresence configuration.
-TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_Copresence) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {kChromeNextIa});
-
-  web_state_->SetContentsMimeType("text/html");
-
-  // Valid HTTPS URL should be available.
-  web_state_->SetCurrentURL(GURL("https://www.example.com"));
-  EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // NTP should not be available.
-  web_state_->SetCurrentURL(GURL(kChromeUINewTabURL));
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // AIM URL should not be available.
-  web_state_->SetCurrentURL(
-      GURL("https://www.google.com/search?q=test&udm=50"));
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // SRP URL (Google Home Page) should be available.
-  web_state_->SetCurrentURL(GURL("https://www.google.com"));
-  EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-
-  // SRP URL (Google Search) should be available.
-  web_state_->SetCurrentURL(GURL("https://www.google.com/search?q=test"));
-  EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-}
-
-// Tests that Gemini is available for the NTP when the ChromeNextIa feature
-// is enabled.
-TEST_F(GeminiTabHelperTest,
-       IsGeminiAvailableForWebState_WhenUrlIsNtp_ChromeNextIaEnabled) {
-  feature_list_.InitWithFeatures(
-      /*enabled_features=*/{kChromeNextIa, kPageActionMenu},
-      /*disabled_features=*/{});
+// Tests that Gemini is available for the NTP.
+TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_WhenUrlIsNtp) {
+  feature_list_.InitAndEnableFeature(kPageActionMenu);
 
   web_state_->SetBrowserState(profile_.get());
   web_state_->SetCurrentURL(GURL(kChromeUINewTabURL));
   GeminiTabHelper::CreateForWebState(web_state_.get());
   EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
-}
-
-// Tests that Gemini is not available for the NTP when the ChromeNextIa feature
-// is disabled.
-TEST_F(GeminiTabHelperTest,
-       IsGeminiAvailableForWebState_WhenUrlIsNtp_ChromeNextIaDisabled) {
-  feature_list_.InitWithFeatures(
-      /*enabled_features=*/{kPageActionMenu},
-      /*disabled_features=*/{kChromeNextIa});
-
-  web_state_->SetBrowserState(profile_.get());
-  web_state_->SetCurrentURL(GURL(kChromeUINewTabURL));
-  GeminiTabHelper::CreateForWebState(web_state_.get());
-  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
 }
 
 // Tests that `GetCurrentPageType` correctly categorizes NTP URLs.

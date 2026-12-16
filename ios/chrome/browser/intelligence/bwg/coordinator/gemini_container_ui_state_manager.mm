@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 
 using ios::provider::GeminiClientMode;
 using ios::provider::GeminiViewMode;
@@ -299,7 +298,7 @@ GeminiContainerUIState::WorklogDisplayMode() const {
 - (BOOL)shouldBeDismissed {
   return !_currentUIState.actuating && _viewMode == GeminiViewMode::kFloaty &&
          _currentUIState.detent == AssistantContainerDetent::kMinimized &&
-         _currentUIState.zeroStateVisible && IsChromeNextIaEnabled();
+         _currentUIState.zeroStateVisible;
 }
 
 - (BOOL)shouldFocusInputPlateOnInitialInvocation {

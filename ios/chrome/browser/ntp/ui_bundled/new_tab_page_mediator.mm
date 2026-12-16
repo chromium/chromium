@@ -364,7 +364,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
                 [weakSelf updateAIMAvailability];
               }));
     }
-    if (IsChromeNextIaEnabled() && IsBottomOmniboxAvailable()) {
+    if (IsBottomOmniboxAvailable()) {
       _bottomOmniboxEnabled = [[PrefBackedBoolean alloc]
           initWithPrefService:GetApplicationContext()->GetLocalState()
                      prefName:omnibox::kIsOmniboxInBottomPosition];
@@ -382,10 +382,8 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 
 - (void)setConsumer:(id<NewTabPageConsumer>)consumer {
   _consumer = consumer;
-  if (IsChromeNextIaEnabled()) {
-    if (IsBottomOmniboxAvailable()) {
-      [self.consumer setOmniboxInBottomPosition:_bottomOmniboxEnabled.value];
-    }
+  if (IsBottomOmniboxAvailable()) {
+    [self.consumer setOmniboxInBottomPosition:_bottomOmniboxEnabled.value];
   }
   if (_consumer) {
     [self updateIncognitoAvailability];
@@ -394,15 +392,13 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 
 - (void)setScrollConsumer:(id<NewTabPageScrollConsumer>)scrollConsumer {
   _scrollConsumer = scrollConsumer;
-  if (IsChromeNextIaEnabled()) {
-    [self.scrollConsumer
-        setFeedBottomInset:_fullscreenBrowserAgent->max_insets().bottom];
-  }
+  [self.scrollConsumer
+      setFeedBottomInset:_fullscreenBrowserAgent->max_insets().bottom];
 }
 
 - (void)setHeaderConsumer:(id<NewTabPageHeaderConsumer>)headerConsumer {
   _headerConsumer = headerConsumer;
-  if (IsChromeNextIaEnabled() && IsBottomOmniboxAvailable()) {
+  if (IsBottomOmniboxAvailable()) {
     [self.headerConsumer
         setOmniboxInBottomPosition:_bottomOmniboxEnabled.value];
   }
@@ -619,7 +615,6 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 #pragma mark - BooleanObserver
 
 - (void)booleanDidChange:(id<ObservableBoolean>)observableBoolean {
-  CHECK(IsChromeNextIaEnabled());
   if (observableBoolean == _bottomOmniboxEnabled) {
     CHECK(IsBottomOmniboxAvailable());
     [self.consumer setOmniboxInBottomPosition:_bottomOmniboxEnabled.value];

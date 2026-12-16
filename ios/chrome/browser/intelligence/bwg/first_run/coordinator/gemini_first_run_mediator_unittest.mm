@@ -24,7 +24,6 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -173,13 +172,6 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Live) {
   EXPECT_TRUE(completion_success_);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
-}
-
-// Tests that shouldShowAIHubIPH returns NO when ChromeNextIa is enabled.
-TEST_F(GeminiFirstRunMediatorTest, TestShouldShowAIHubIPH_ChromeNextIaEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kChromeNextIa);
-  EXPECT_FALSE([mediator_ shouldShowAIHubIPH]);
 }
 
 // Tests that accepting consent for a new user records metrics, sets the

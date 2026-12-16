@@ -65,10 +65,6 @@ UIView* SubviewWithAccessibilityIdentifier(NSString* accessibilityID,
                                                traitCollection);
 }
 
-+ (UIView*)NTPView {
-  return ntp_home::NTPView();
-}
-
 + (UICollectionView*)collectionView {
   return ntp_home::CollectionView();
 }

@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_metrics.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_placeholder_type.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -138,10 +137,6 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
 - (NSArray*)accessibilityElements {
   NSMutableArray* accessibleElements = [[NSMutableArray alloc] init];
 
-  if (self.incognitoBadgeView && !self.incognitoBadgeView.hidden) {
-    [accessibleElements addObject:self.incognitoBadgeView];
-  }
-
   if (_tapOverlayButton && !_tapOverlayButton.hidden &&
       IsPageActionMenuEnabled()) {
     if (_tapOverlayButton.alpha > 0) {
@@ -228,23 +223,6 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
     _badgeBackgroundView.layer.cornerRadius =
         _badgeBackgroundView.bounds.size.height / 2.0;
   }
-}
-
-- (void)setIncognitoBadgeView:(UIView*)incognitoBadgeView {
-  if (_incognitoBadgeView) {
-    return;
-  }
-  CHECK(!IsChromeNextIaEnabled());
-  _incognitoBadgeView = incognitoBadgeView;
-  _incognitoBadgeView.translatesAutoresizingMaskIntoConstraints = NO;
-  _incognitoBadgeView.isAccessibilityElement = NO;
-  [_outerStackView insertArrangedSubview:_incognitoBadgeView atIndex:0];
-  SetViewHiddenIfNecessary(_incognitoBadgeView, YES);
-
-  [NSLayoutConstraint activateConstraints:@[
-    [_incognitoBadgeView.heightAnchor
-        constraintEqualToAnchor:_outerStackView.heightAnchor],
-  ]];
 }
 
 - (void)setBadgeView:(UIView*)badgeView {
@@ -349,14 +327,10 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
   // This is the location where the visibility of badges is decided, as a
   // function of whether each badge wants to be visible, and their types.
   BOOL contextualPanelEntrypointShouldBeVisibleFinal = NO;
-  BOOL incognitoBadgeViewShouldBeVisibleFinal = NO;
   BOOL badgeViewShouldBeVisibleFinal = NO;
   BOOL readerModeChipShouldBeVisibleFinal = NO;
   BOOL placeholderViewShouldBeVisibleFinal = NO;
 
-  // The Incognito badge should decide its visibility independently of the
-  // visibility of other badges.
-  incognitoBadgeViewShouldBeVisibleFinal = _incognitoBadgeViewShouldBeVisible;
   if (IsPageActionMenuEnabled()) {
     // When the Page Action Menu is enabled, Reader mode uses the badge view
     // instead of the standalone Reader mode chip.
@@ -412,8 +386,6 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
   BOOL visibilityChanged = NO;
   visibilityChanged |= SetViewHiddenIfNecessary(
       self.readerModeChipView, !readerModeChipShouldBeVisibleFinal);
-  visibilityChanged |= SetViewHiddenIfNecessary(
-      self.incognitoBadgeView, !incognitoBadgeViewShouldBeVisibleFinal);
   visibilityChanged |=
       SetViewHiddenIfNecessary(self.badgeView, !badgeViewShouldBeVisibleFinal);
   visibilityChanged |=
@@ -509,13 +481,7 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
 
 // Creates blue background container for unified badge state.
 - (void)setupUnifiedBadgeBackground {
-  if (IsChromeNextIaEnabled()) {
-    _badgeBackgroundView = CreateIPHGradientView();
-  } else {
-    _badgeBackgroundView = [[UIView alloc] init];
-    _badgeBackgroundView.backgroundColor = [UIColor colorNamed:kBlue600Color];
-    _badgeBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
-  }
+  _badgeBackgroundView = CreateIPHGradientView();
   _badgeBackgroundView.clipsToBounds = YES;
   _badgeBackgroundView.userInteractionEnabled = NO;
   _badgeBackgroundView.hidden = YES;
@@ -556,20 +522,9 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
 
   _badgeBackgroundView.hidden = !hasVisibleBadges;
 
-  if (IsChromeNextIaEnabled()) {
-    if (hasVisibleBadges) {
-      _badgeBackgroundView.layer.cornerRadius =
-          _badgeBackgroundView.bounds.size.height / 2.0;
-    }
-  } else {
-    if (hasVisibleBadges) {
-      _containerStackView.tintColor = [UIColor colorNamed:kSolidWhiteColor];
-
-      _badgeBackgroundView.layer.cornerRadius =
-          _badgeBackgroundView.bounds.size.height / 2.0;
-    } else {
-      _containerStackView.tintColor = nil;
-    }
+  if (hasVisibleBadges) {
+    _badgeBackgroundView.layer.cornerRadius =
+        _badgeBackgroundView.bounds.size.height / 2.0;
   }
 }
 

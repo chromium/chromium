@@ -691,9 +691,8 @@ TEST_F(NewTabPageMediatorTest, TestFetchCustomBackground_NewURL) {
 }
 
 // Tests that the scroll consumer receives feed bottom inset updates from
-// `FullscreenBrowserAgent` when ChromeNextIa is enabled.
-TEST_F(NewTabPageMediatorTest, TestFeedBottomInsetWithChromeNextIa) {
-  scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
+// `FullscreenBrowserAgent`.
+TEST_F(NewTabPageMediatorTest, TestFeedBottomInset) {
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* fullscreen_browser_agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());

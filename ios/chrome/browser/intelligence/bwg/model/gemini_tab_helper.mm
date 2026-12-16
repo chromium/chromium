@@ -32,14 +32,12 @@
 #import "components/optimization_guide/proto/features/zero_state_suggestions.pb.h"
 #import "components/prefs/pref_service.h"
 #import "components/prefs/scoped_user_pref_update.h"
-#import "components/search_engines/util.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_page_context.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_utils.h"
-#import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
@@ -61,7 +59,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -368,12 +365,6 @@ void GeminiTabHelper::SetLocationBarBadgeCommandsHandler(
 }
 
 bool GeminiTabHelper::IsGeminiAvailableForWebState() {
-  if (IsWebStateOffTheRecord(web_state_)) {
-    return false;
-  }
-  if (IsInGeminiLiveMode()) {
-    return true;
-  }
   return IsGeminiChatAvailableForWebState();
 }
 
@@ -391,33 +382,8 @@ bool GeminiTabHelper::IsGeminiChatAvailableForWebState() {
     return false;
   }
 
-  // With NextIA, all URLs are eligible, including when there's no web state.
-  if (IsChromeNextIaEnabled()) {
-    return true;
-  }
-
-  if (!web_state_) {
-    return false;
-  }
-
-  if (!web_state_->IsVisible()) {
-    return false;
-  }
-
-  const GURL& url = web_state_->GetVisibleURL();
-
-  bool is_ntp = IsUrlNtp(url);
-  bool is_aim_url = IsAimOrZeroStateURL(url);
-
-  // With Page Action Menu, AIM and NTP are ineligible, and SRP is conditionally
-  // enabled.
-  if (IsPageActionMenuEnabled()) {
-    return !is_aim_url && !is_ntp;
-  }
-
-  // By default, the NTP is ineligible, and only extractable pages are eligible.
-  return !is_ntp && CanExtractPageContextForWebState(web_state_,
-                                                     IsPageContextPDFEnabled());
+  // All URLs are eligible, including when there's no web state.
+  return true;
 }
 
 IOSGeminiInvocationPageType GeminiTabHelper::GetCurrentPageType() {
@@ -448,30 +414,16 @@ IOSGeminiInvocationPageType GeminiTabHelper::GetCurrentPageType() {
 #pragma mark - WebStateObserver
 
 void GeminiTabHelper::WasShown(web::WebState* web_state) {
-  // In NextIA or Live mode, the floaty remains persistently visible across tab
-  // switches, but the page context needs to be updated to match the newly
-  // visible tab.
-  if (IsNextIaOrLiveMode()) {
-    NotifyPageContextUpdated(web_state);
-  } else if (IsPageActionMenuEnabled()) {
-    [gemini_handler_
-        updateFloatyVisibilityIfEligibleAnimated:NO
-                                      fromSource:gemini::FloatyUpdateSource::
-                                                     WebNavigation];
-  }
+  // The floaty remains persistently visible across tab switches, but the page
+  // context needs to be updated to match the newly visible tab.
+  NotifyPageContextUpdated(web_state);
 }
 
 void GeminiTabHelper::WasHidden(web::WebState* web_state) {
-  // In NextIA or Live mode, the floaty remains persistently visible when a tab
-  // is hidden (e.g., during a tab switch), but we must update the page context
-  // immediately to ensure the hidden tab's content is detached and blocked.
-  if (IsNextIaOrLiveMode()) {
-    NotifyPageContextUpdated(web_state);
-  } else if (IsPageActionMenuEnabled()) {
-    [gemini_handler_
-        hideFloatyIfInvokedAnimated:NO
-                         fromSource:gemini::FloatyUpdateSource::WebNavigation];
-  }
+  // The floaty remains persistently visible when a tab is hidden (e.g., during
+  // a tab switch), but we must update the page context immediately to ensure
+  // the hidden tab's content is detached and blocked.
+  NotifyPageContextUpdated(web_state);
 }
 
 void GeminiTabHelper::DidStartNavigation(
@@ -722,17 +674,8 @@ void GeminiTabHelper::OnCanApplyContextualCueingDecision(
     return;
   }
 
-  UIImage* badge_image;
-  BOOL should_hide_badge_after_chip_collapse = NO;
-  if (IsChromeNextIaEnabled()) {
-    badge_image =
-        SymbolTemplateWithPointSize(SymbolTextSpark, kBadgeSymbolPointSize);
-    should_hide_badge_after_chip_collapse = NO;
-  } else {
-    badge_image =
-        [GeminiUIUtils brandedGeminiSymbolWithPointSize:kBadgeSymbolPointSize];
-    should_hide_badge_after_chip_collapse = YES;
-  }
+  UIImage* badge_image =
+      SymbolTemplateWithPointSize(SymbolTextSpark, kBadgeSymbolPointSize);
   NSString* cue_label =
       l10n_util::GetNSString(IDS_IOS_ASK_GEMINI_CHIP_CUE_LABEL);
   LocationBarBadgeConfiguration* badge_config =
@@ -742,8 +685,7 @@ void GeminiTabHelper::OnCanApplyContextualCueingDecision(
                   badgeImage:badge_image];
 
   badge_config.badgeText = cue_label;
-  badge_config.shouldHideBadgeAfterChipCollapse =
-      should_hide_badge_after_chip_collapse;
+  badge_config.shouldHideBadgeAfterChipCollapse = NO;
   bool success = false;
   if ([(id)location_bar_badge_commands_handler_
           respondsToSelector:@selector(updateBadgeConfig:)]) {
@@ -862,18 +804,5 @@ void GeminiTabHelper::OnGeminiEligibilityOnDemandDecision(
 bool GeminiTabHelper::CanExtractPageContextForGemini(bool is_background_tab) {
   return CanExtractPageContextForWebState(web_state_,
                                           IsPageContextPDFEnabled()) &&
-         (is_background_tab || !IsNextIaOrLiveMode() ||
-          web_state_->IsVisible());
-}
-
-bool GeminiTabHelper::IsInGeminiLiveMode() const {
-  ProfileIOS* profile =
-      ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
-  return gemini::IsFeatureAvailable(gemini::Feature::kLive, profile) &&
-         ios::provider::GetCurrentMode() ==
-             ios::provider::GeminiViewMode::kLive;
-}
-
-bool GeminiTabHelper::IsNextIaOrLiveMode() const {
-  return IsChromeNextIaEnabled() || IsInGeminiLiveMode();
+         (is_background_tab || web_state_->IsVisible());
 }

@@ -46,7 +46,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/settings_app_interface.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
 #import "ios/chrome/browser/signin/model/capabilities_types.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -109,25 +108,6 @@ id<GREYMatcher> OmniboxWidth(CGFloat width) {
                                               descriptionBlock:describe];
 }
 
-// Returns a matcher, which is true if the view has its width equals to `width`
-// plus or minus `margin`.
-id<GREYMatcher> OmniboxWidthBetween(CGFloat width, CGFloat margin) {
-  GREYMatchesBlock matches = ^BOOL(UIView* view) {
-    return view.bounds.size.width >= width - margin &&
-           view.bounds.size.width <= width + margin;
-  };
-  GREYDescribeToBlock describe = ^void(id<GREYDescription> description) {
-    [description
-        appendText:[NSString
-                       stringWithFormat:
-                           @"Omnibox has correct width: %g with margin: %g",
-                           width, margin]];
-  };
-
-  return [[GREYElementMatcherBlock alloc] initWithMatchesBlock:matches
-                                              descriptionBlock:describe];
-}
-
 // Returns a matcher which is true if the view is not practically visible.
 // Sometimes grey_notVisible() fails because the view is 0.0000XYZ percent
 // visible, but not actually zero, probably due to some sort of floating
@@ -181,7 +161,7 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
       @selector(testMinimumHeight),
       @selector(testInitialPositionAndOrientationChange),
       @selector(testMagicStack),
-      @selector(testMagicStackRotationWithChromeNextIA),
+      @selector(testMagicStackRotation),
       @selector(testSignInSignOutScrolledToTop_AccountMenu),
       @selector(testToggleModuleVisibilityInCustomizationMenu),
       @selector(testNavigateInCustomizationMenu),
@@ -202,9 +182,7 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
   config.additional_args.push_back(
       std::string("--") + switches::kSearchEngineChoiceCountry + "=US");
 
-  if ([self isRunningTest:@selector(testPositionRestoredWithShiftingOffset)] ||
-      [self
-          isRunningTest:@selector(testPositionRestoredWithoutShiftingOffset)]) {
+  if ([self isRunningTest:@selector(testPositionRestoredWithShiftingOffset)]) {
     // Disable doodle so that omnibox doesn't move and shift offset.
     config.additional_args.push_back(std::string(
         "-google-doodle-url=https://www.google.com/?deb=0nodoodle"));
@@ -214,10 +192,9 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
         "--disable-features=%s", omnibox::kAimServerEligibilityEnabled.name));
   } else {
     // Show doodle to make sure tests cover async callback logic updating logo.
-    // Note: This makes testPositionRestoredWithShiftingOffset and
-    // testPositionRestoredWithoutShiftingOffset flaky. Find a better way to
-    // hide the doodle for these tests, or wait for the doodle to display (which
-    // is the result of a real network request).
+    // Note: This makes testPositionRestoredWithShiftingOffset flaky. Find a
+    // better way to hide the doodle for these tests, or wait for the doodle to
+    // display (which is the result of a real network request).
     config.additional_args.push_back(
         std::string("-google-doodle-url=https://www.gstatic.com/chrome/ntp/"
                     "doodle_test/ddljson_android0.json"));
@@ -234,12 +211,8 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
     config.additional_args.push_back("--test-ios-module-ranker=safety_check");
   }
 
-  if ([self isRunningTest:@selector(testMagicStackRotationWithChromeNextIA)]) {
-    config.features_enabled.push_back(kChromeNextIa);
+  if ([self isRunningTest:@selector(testMagicStackRotation)]) {
     config.additional_args.push_back("--test-ios-module-ranker=safety_check");
-  }
-  if ([self isRunningTest:@selector(testMinimumHeight)]) {
-    config.features_enabled.push_back(kChromeNextIa);
   }
 
   return config;
@@ -562,119 +535,24 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
       assertWithMatcher:OmniboxWidth(fakeOmniboxWidth)];
 }
 
-// Tests that the fake omnibox width is correctly updated after a rotation done
-// while the fake omnibox is pinned to the top.
-- (void)testOmniboxPinnedWidthRotation {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(@"NTP Omnibox scroll scaling and rotation is "
-                           @"obsolete under Chrome Next");
-  }
-
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(@"Fake Omnibox is not pinned to the top on iPad");
-  }
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-      performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-
-  [ChromeEarlGreyUI waitForAppToIdle];
-  CGFloat NTPWidth = [NewTabPageAppInterface NTPView].bounds.size.width;
-  GREYAssertTrue(NTPWidth > 0, @"The NTP width is nil.");
-
-  // The fake omnibox might be slightly bigger than the screen in order to cover
-  // it for all screen scale.
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-      assertWithMatcher:OmniboxWidthBetween(NTPWidth + 1, 2)];
-
-  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
-                                   error:nil];
-
-  UICollectionView* collectionView = [NewTabPageAppInterface collectionView];
-  UIEdgeInsets safeArea = collectionView.safeAreaInsets;
-  CGFloat collectionWidthAfterRotation =
-      CGRectGetWidth(UIEdgeInsetsInsetRect(collectionView.bounds, safeArea));
-  CGFloat fakeOmniboxWidth = [NewTabPageAppInterface
-      searchFieldWidthForCollectionWidth:collectionWidthAfterRotation
-                         traitCollection:collectionView.traitCollection];
-
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-      assertWithMatcher:OmniboxWidth(fakeOmniboxWidth)];
-}
-
-// Tests that the fake omnibox remains visible when scrolling, by pinning itself
-// to the top of the NTP. Also ensures that NTP minimum height is respected.
+// Tests that the fake omnibox scrolls away when scrolling the NTP, and that the
+// real omnibox becomes visible in the toolbar.
 - (void)testOmniboxPinsToTop {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    // Under Chrome Next, the fake omnibox scrolls away, and the real omnibox
-    // fades in.
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-        assertWithMatcher:grey_sufficientlyVisible()];
-
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-        performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-
-    [ChromeEarlGreyUI waitForAppToIdle];
-
-    // Verify fakebox is no longer visible (it scrolled away).
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-        assertWithMatcher:mostlyNotVisible()];
-
-    // Verify real omnibox in the top toolbar is visible.
-    [[EarlGrey
-        selectElementWithMatcher:chrome_test_util::DefocusedLocationView()]
-        assertWithMatcher:grey_sufficientlyVisible()];
-    return;
-  }
-
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(
-        @"Disabled for iPad since it does not pin the omnibox.");
-  }
-
-  UIView* fakeOmnibox = [NewTabPageAppInterface fakeOmnibox];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
       assertWithMatcher:grey_sufficientlyVisible()];
-  GREYAssertTrue(fakeOmnibox.frame.origin.x > 1,
-                 @"The omnibox is pinned to top before scrolling down.");
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
       performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
 
   [ChromeEarlGreyUI waitForAppToIdle];
 
-  // After scrolling down, the omnibox should be pinned and visible.
+  // Verify fakebox is no longer visible (it scrolled away).
   [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
+      assertWithMatcher:mostlyNotVisible()];
+
+  // Verify real omnibox in the top toolbar is visible.
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::DefocusedLocationView()]
       assertWithMatcher:grey_sufficientlyVisible()];
-  GREYAssertTrue(fakeOmnibox.frame.origin.x < 1,
-                 @"The omnibox is not pinned to top when scrolling down, or "
-                 @"the NTP cannot scroll.");
-}
-
-// Tests that the fake omnibox animation works, increasing the width of the
-// omnibox.
-- (void)testOmniboxWidthChangesWithScroll {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"NTP Omnibox scroll scaling is obsolete under Chrome Next");
-  }
-
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(
-        @"Disabled for iPad since the width does not change for it.");
-  }
-
-  CGFloat omniboxWidthBeforeScrolling =
-      [NewTabPageAppInterface fakeOmnibox].frame.size.width;
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-      performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-
-  [ChromeEarlGreyUI waitForAppToIdle];
-
-  CGFloat omniboxWidthAfterScrolling =
-      [NewTabPageAppInterface fakeOmnibox].frame.size.width;
-
-  GREYAssertTrue(
-      omniboxWidthAfterScrolling > omniboxWidthBeforeScrolling,
-      @"Fake omnibox width did not animate properly when scrolling.");
 }
 
 // Tests that the tap gesture recognizer that dismisses the keyboard and
@@ -705,15 +583,9 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
   }
   NSString* expectedLabel =
       [NSString stringWithFormat:@"%@", @(numberOfTabs + 1)];
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey
-        selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(
-                                     expectedLabel)]
-        assertWithMatcher:grey_notNil()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ShowTabsButton()]
-        assertWithMatcher:grey_accessibilityValue(expectedLabel)];
-  }
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(
+                                          expectedLabel)]
+      assertWithMatcher:grey_notNil()];
 }
 
 // Tests that rotating to landscape and scrolling into the feed, opening another
@@ -847,53 +719,6 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
       previousPosition, collectionView.contentOffset.y);
 }
 
-// Tests that when navigating back to the NTP while having the omnibox focused
-// does not consider the shifting offset in the instance the omnibox was already
-// pinned to the top of the page before focusing.
-- (void)testPositionRestoredWithoutShiftingOffset {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"NTP Omnibox scroll pinning is obsolete under Chrome Next");
-  }
-
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"Pinning Fake Omnibox to top of surface is only on iphone");
-  }
-
-  // Scroll enough to naturally pin the omnibox to the top.
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-      performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-
-  // Save the position before navigating.
-  UICollectionView* collectionView = [NewTabPageAppInterface collectionView];
-  CGFloat previousPosition = collectionView.contentOffset.y;
-
-  // Tap the omnibox to focus it.
-  [self focusFakebox];
-
-  // Ensure that focusing the omnibox doesn't change the scroll position.
-  GREYAssertEqual(previousPosition, collectionView.contentOffset.y,
-                  @"Focusing the omnibox changed the scroll position.");
-
-  // Navigate and come back.
-  self.testServer->RegisterRequestHandler(
-      base::BindRepeating(&StandardResponse));
-  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
-  const GURL pageURL = self.testServer->GetURL(kPageURL);
-
-  [ChromeEarlGrey loadURL:pageURL];
-  [ChromeEarlGrey waitForWebStateContainingText:kPageLoadedString];
-  [ChromeEarlGrey goBack];
-
-  // Check that the new position is the same.
-  collectionView = [NewTabPageAppInterface collectionView];
-
-  GREYAssertTrue(
-      AreNumbersEqual(previousPosition, collectionView.contentOffset.y),
-      @"NTP is not at the same position");
-}
-
 // Tests that tapping the fake omnibox focuses the real omnibox.
 TAG_SMOKE_TEST(NTPHomeTestCase, testTapFakeOmnibox);
 - (void)testTapFakeOmnibox {
@@ -999,15 +824,9 @@ TAG_SMOKE_TEST(NTPHomeTestCase, testTapFakeOmnibox);
   // Check that the fake omnibox is here.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
       assertWithMatcher:grey_sufficientlyVisible()];
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey
-        selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(
-                                     @"2")] assertWithMatcher:grey_notNil()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ShowTabsButton()]
-        assertWithMatcher:grey_accessibilityValue(
-                              [NSString stringWithFormat:@"%i", 2])];
-  }
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(@"2")]
+      assertWithMatcher:grey_notNil()];
 
   // Test the same thing after opening a tab from the tab grid.
   [ChromeEarlGreyUI openTabGrid];
@@ -1016,15 +835,9 @@ TAG_SMOKE_TEST(NTPHomeTestCase, testTapFakeOmnibox);
       performAction:grey_tap()];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
       assertWithMatcher:grey_sufficientlyVisible()];
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey
-        selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(
-                                     @"3")] assertWithMatcher:grey_notNil()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ShowTabsButton()]
-        assertWithMatcher:grey_accessibilityValue(
-                              [NSString stringWithFormat:@"%i", 3])];
-  }
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::ShowTabsButtonWithCount(@"3")]
+      assertWithMatcher:grey_notNil()];
 }
 
 - (void)testFavicons {
@@ -1124,17 +937,10 @@ TAG_SMOKE_TEST(NTPHomeTestCase, testTapFakeOmnibox);
           grey_accessibilityID(kMagicStackScrollViewAccessibilityIdentifier)]
       assertWithMatcher:grey_sufficientlyVisible()];
 
-  // Ensures that fake omnibox visibility is correct.
-  // On iPads, fake omnibox disappears and becomes real omnibox. On other
-  // devices, fake omnibox persists and sticks to top.
-  // For Next, the fakebox always disappears.
-  if ([ChromeEarlGrey isIPadIdiom] || [ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-        assertWithMatcher:mostlyNotVisible()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
-        assertWithMatcher:grey_sufficientlyVisible()];
-  }
+  // Ensures that the fake omnibox scrolled away, as it is replaced by the real
+  // omnibox.
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::FakeOmnibox()]
+      assertWithMatcher:mostlyNotVisible()];
 
   // Ensures that logo/doodle is no longer visible when scrolled down.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPLogo()]
@@ -1268,9 +1074,8 @@ TAG_SMOKE_TEST(NTPHomeTestCase, testIncognitoMode);
 }
 
 // Tests that rotating to landscape and back to portrait does not cause the
-// Magic Stack collection view width to remain small when ChromeNextIA is
-// enabled.
-- (void)testMagicStackRotationWithChromeNextIA {
+// Magic Stack collection view width to remain small.
+- (void)testMagicStackRotation {
   if ([ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(@"Rotation test is for iPhone.");
   }

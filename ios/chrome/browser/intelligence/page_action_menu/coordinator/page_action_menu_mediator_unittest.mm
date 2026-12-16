@@ -229,9 +229,7 @@ class PageActionMenuMediatorTest : public PlatformTest {
 // Tests that isGeminiAvailable accurately reflects underlying service and
 // tab helper state.
 TEST_F(PageActionMenuMediatorTest, IsGeminiAvailable) {
-  // Enable `kPageActionMenu` and disable `kChromeNextIa` to verify URL
-  // eligibility gating (under `kChromeNextIa`, all URLs are eligible).
-  scoped_feature_list_.InitWithFeatures({kPageActionMenu}, {kChromeNextIa});
+  scoped_feature_list_.InitAndEnableFeature(kPageActionMenu);
 
   SignIn();
 
@@ -245,14 +243,9 @@ TEST_F(PageActionMenuMediatorTest, IsGeminiAvailable) {
   fake_gemini_service_->SetIsEligible(false);
   EXPECT_FALSE([mediator_ geminiEntryPoint].enabled);
 
-  // Failure state 2: Gemini is not available for the current WebState
-  // (e.g. invalid URL).
-  fake_gemini_service_->SetIsEligible(true);
-  web_state_->SetVisibleURL(GURL("chrome://newtab"));  // Ineligible URL
-  EXPECT_FALSE([mediator_ geminiEntryPoint].enabled);
-
-  // Failure state 3: Gemini is not available in Incognito and returns the
+  // Failure state 2: Gemini is not available in Incognito and returns the
   // Incognito footer item.
+  fake_gemini_service_->SetIsEligible(true);
   web_state_->SetVisibleURL(GURL("https://example.com"));
   web_state_->SetBrowserState(browser_state_->GetOffTheRecordProfile());
   PageActionMenuContentEntryPoint* incognito_entry_point =

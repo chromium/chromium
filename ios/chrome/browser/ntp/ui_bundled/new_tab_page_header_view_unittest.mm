@@ -38,7 +38,6 @@ namespace {
 
 constexpr CGFloat kHeaderWidth = 800.0;
 constexpr CGFloat kHeaderHeight = 300.0;
-constexpr CGFloat kPinnedScrollOffset = 9000.0;
 constexpr CGFloat kExpectedIconContainerSize = 24.0;
 constexpr CGFloat kExpectedLogoSize = 22.0;
 constexpr CGFloat kExpectedFakeboxHorizontalMargin = 20.0;
@@ -46,17 +45,17 @@ constexpr CGFloat kExpectedFakeboxVerticalMargin = 24.0;
 constexpr CGFloat kExpectedButtonTopContentInset = 2.0;
 constexpr CGFloat kExpectedLogoCenterX = 32.0;
 constexpr CGFloat kExpectedLogoCenterY = 36.0;
-constexpr CGFloat kExpectedOmniboxContainerLeadingMargin = 21.0;
-constexpr CGFloat kExpectedOmniboxLogoLeadingMargin = 22.0;
 
 class NewTabPageHeaderViewTest : public PlatformTest {
  protected:
   // Creates, configures, and lays out a `NewTabPageHeaderView` at scroll
   // offset 0.
   NewTabPageHeaderView* CreateHeaderView() {
+    layout_guide_center_ = [[LayoutGuideCenter alloc] init];
     NewTabPageHeaderView* header_view =
         [[NewTabPageHeaderView alloc] initWithUseNewBadgeForLensButton:NO
                                        useNewBadgeForCustomizationMenu:NO];
+    header_view.layoutGuideCenter = layout_guide_center_;
     command_handler_ = OCMProtocolMock(@protocol(NewTabPageHeaderCommands));
     header_view.commandHandler = command_handler_;
     [header_view setupSubviews];
@@ -75,20 +74,19 @@ class NewTabPageHeaderViewTest : public PlatformTest {
   }
 
  private:
+  LayoutGuideCenter* layout_guide_center_;
   id<NewTabPageHeaderCommands> command_handler_;
   UIView* search_engine_logo_view_;
 };
 
 // Tests that when `kNewTabPageUICleanup` is enabled, the fakebox leading logo
 // view (22x22) is centered inside a non-interactive 24x24 container at 20pt
-// from the leading edge (and 21pt when scrolled to the pinned omnibox so the
-// 22pt logo stays at 22pt), and the trailing voice search button is sized to
+// from the leading edge, and the trailing voice search button is sized to
 // 24x24 with 20pt trailing margin, 24pt vertical margins, and a 2pt top content
 // inset.
 TEST_F(NewTabPageHeaderViewTest, FakeboxIconSizingUICleanup) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({kNewTabPageUICleanup},
-                                {kChromeNextIa, kPlusButtonInFakebox});
+  feature_list.InitWithFeatures({kNewTabPageUICleanup}, {kPlusButtonInFakebox});
 
   NewTabPageHeaderView* header_view = CreateHeaderView();
 
@@ -141,20 +139,6 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxIconSizingUICleanup) {
   ASSERT_NE(nil, fake_location_bar);
   EXPECT_EQ(fake_location_bar, [fakebox hitTest:logo_center_in_fakebox
                                       withEvent:nil]);
-
-  // Verify that when scrolled to the pinned omnibox position, the 24x24 logo
-  // container is positioned at 21pt so the 22x22 logo sits at 22pt.
-  [header_view updateFakeOmniboxForOffset:kPinnedScrollOffset
-                              screenWidth:kHeaderWidth
-                           safeAreaInsets:UIEdgeInsetsZero];
-  [fakebox setNeedsLayout];
-  [fakebox layoutIfNeeded];
-  EXPECT_FLOAT_EQ(kExpectedOmniboxContainerLeadingMargin,
-                  logo_container.frame.origin.x);
-  CGRect logo_frame_in_fakebox = [fakebox convertRect:logo_image_view.bounds
-                                             fromView:logo_image_view];
-  EXPECT_FLOAT_EQ(kExpectedOmniboxLogoLeadingMargin,
-                  logo_frame_in_fakebox.origin.x);
 }
 
 // Tests that when `kNewTabPageUICleanup` and `kPlusButtonInFakebox` are
@@ -163,7 +147,7 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxIconSizingUICleanup) {
 TEST_F(NewTabPageHeaderViewTest, FakeboxPlusButtonSizingUICleanup) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({kNewTabPageUICleanup, kPlusButtonInFakebox},
-                                {kChromeNextIa});
+                                {});
 
   NewTabPageHeaderView* header_view = CreateHeaderView();
   [header_view setAIMAllowed:YES];
@@ -186,7 +170,6 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxPlusButtonSizingUICleanup) {
 class NewTabPageHeaderViewToolsMenuTest : public PlatformTest {
  protected:
   NewTabPageHeaderViewToolsMenuTest() {
-    feature_list_.InitAndEnableFeature(kChromeNextIa);
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
     header_ =
         [[NewTabPageHeaderView alloc] initWithUseNewBadgeForLensButton:NO
@@ -213,7 +196,6 @@ class NewTabPageHeaderViewToolsMenuTest : public PlatformTest {
     [header_ updateTraitsIfNeeded];
   }
 
-  base::test::ScopedFeatureList feature_list_;
   ScopedKeyWindow scoped_window_;
   LayoutGuideCenter* layout_guide_center_;
   NewTabPageHeaderView* header_;

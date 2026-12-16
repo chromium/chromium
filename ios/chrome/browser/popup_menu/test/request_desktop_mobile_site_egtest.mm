@@ -340,18 +340,6 @@ std::unique_ptr<net::test_server::HttpResponse> HandleUserAgentRequest(
   [ChromeEarlGrey waitForWebStateContainingText:kMobileSiteLabel];
 }
 
-// Tests that requesting desktop site button is not enabled on new tab pages.
-- (void)testRequestDesktopSiteNotEnabledOnNewTabPage {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"Request desktop site button is not visible on the NTP.")
-  }
-  // Verify tapping on request desktop button is no-op.
-  [ChromeEarlGreyUI openToolsMenu];
-  [[RequestDesktopButton() assertWithMatcher:grey_notNil()]
-      performAction:grey_tap()];
-}
-
 // Tests that requesting desktop site button is not enabled on WebUI pages.
 - (void)testRequestDesktopSiteNotEnabledOnWebUIPage {
   [ChromeEarlGrey loadURL:GURL("chrome://version")];

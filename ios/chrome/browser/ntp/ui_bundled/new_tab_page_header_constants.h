@@ -13,8 +13,6 @@ namespace ntp_header {
 // initial frame to its final full bleed frame.
 extern const CGFloat kAnimationDistance;
 
-extern const CGFloat kFakeLocationBarTopConstraint;
-
 extern const CGFloat kScrolledToTopOmniboxBottomMargin;
 
 extern const CGFloat kHintLabelHeightMargin;
