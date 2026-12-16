@@ -22,6 +22,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/solution_states.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/test_manifest_asset_manager_component_state.h"
@@ -1050,9 +1051,11 @@ TEST_F(ManifestSolutionFactoryTest, MeteredNetworkEligibilityReasonPrecedence) {
   OnDeviceModelAccessController access_controller(fake_.local_state());
   PerformanceClassifier performance_classifier(&fake_.local_state(),
                                                service_client.GetSafeRef());
-  ManifestSolutionFactory factory(
-      *manifest, broker_impl, usage_tracker, service_client, access_controller,
-      performance_classifier, base::DoNothing(), base::DoNothing());
+  SolutionStates solution_states(manifest->GetRecipes());
+  ManifestSolutionFactory factory(*manifest, solution_states, broker_impl,
+                                  usage_tracker, service_client,
+                                  access_controller, performance_classifier,
+                                  base::DoNothing(), base::DoNothing());
 
   auto get_eligibility = [&]() {
     return broker_impl.GetSolutionProvider(mojom::OnDeviceFeature::kTest)

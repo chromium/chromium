@@ -22,8 +22,10 @@ PerManifestState::PerManifestState(
     base::RepeatingClosure on_solutions_updated)
     : usage_tracker_(usage_tracker),
       manifest_(std::move(manifest)),
+      solution_states_(manifest_.GetRecipes()),
       asset_priorities_(manifest_, *usage_tracker_),
       solution_factory_(manifest_,
+                        solution_states_,
                         broker_impl,
                         *usage_tracker_,
                         service_client,

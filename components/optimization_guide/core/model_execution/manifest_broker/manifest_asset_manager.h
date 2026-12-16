@@ -386,8 +386,8 @@ class ManifestAssetManager : public UsageTracker::Observer,
       GUARDED_BY_CONTEXT(sequence_checker_) =
           MidSessionLowDiskRecoveryTime::kWithin10Minutes;
 
-  // Per-manifest state (manifest, priorities, and solution factory). Always
-  // non-null after construction.
+  // Per-manifest state (manifest, solutions, priorities, and solution
+  // factory). Always non-null after construction.
   std::unique_ptr<PerManifestState> manifest_state_
       GUARDED_BY_CONTEXT(sequence_checker_);
 

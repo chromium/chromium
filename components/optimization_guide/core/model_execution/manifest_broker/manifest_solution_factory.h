@@ -50,6 +50,7 @@ extern const base::FeatureParam<base::TimeDelta> kOnDeviceModelIdleTimeoutParam;
 const char* GetWeightCacheFingerprint(
     proto::BaseModelRecipe::BackendType backend_type);
 
+struct SolutionStates;
 class UsageTracker;
 
 class ManifestSolutionFactory {
@@ -103,31 +104,8 @@ class ManifestSolutionFactory {
     mojo::Remote<on_device_model::mojom::OnDeviceModel> remote_;
   };
 
-  struct SolutionState {
-    SolutionState();
-    ~SolutionState();
-    SolutionState(const SolutionState& other) = delete;
-    SolutionState& operator=(const SolutionState& other) = delete;
-    SolutionState(SolutionState&& other);
-    SolutionState& operator=(SolutionState&& other);
-
-    enum Status {
-      kNotLoaded,
-      kLoading,
-      kFailed,
-      kReady,
-    };
-    Status status_ = kNotLoaded;
-    proto::SolutionConfig config_;
-    // Fresh ID minted by `ModelBrokerImpl` on each config load so reloads
-    // issue a distinct solution identity.
-    ModelBrokerImpl::Solution::Id id_;
-    // Number of living `Solution` instances backed by this recipe (current or
-    // draining).
-    int active_count = 0;
-  };
-
   ManifestSolutionFactory(const Manifest& manifest,
+                          SolutionStates& solutions,
                           ModelBrokerImpl& broker_impl,
                           UsageTracker& usage_tracker,
                           on_device_model::ServiceClient& service_client,
@@ -160,6 +138,26 @@ class ManifestSolutionFactory {
   // Finishes handling an asset state update and notifies `on_asset_init_` if
   // this was the asset's initial state transition.
   void OnAssetStateUpdated(bool is_initial_state);
+
+  // Returns whether all required assets for `solution_id` are available.
+  bool AreAllAssetsAvailable(
+      const Manifest::SolutionRecipeId& solution_id) const;
+
+  // Returns true if `solution_id`'s config is ready and all required assets
+  // are available. Does not apply Quarantine checks.
+  bool IsSolutionReady(const Manifest::SolutionRecipeId& solution_id) const;
+
+  // Attempts to construct a Solution for `solution_id` implementing
+  // `use_case_name`.
+  ModelBrokerImpl::MaybeSolution TryCreateSolutionForRecipe(
+      const std::string& use_case_name,
+      const Manifest::SolutionRecipeId& solution_id);
+
+  // Checks asset readiness/errors for `solution_id`, returning the eligibility
+  // reason if any asset is unavailable or nullopt if all are ready.
+  std::optional<OnDeviceModelEligibilityReason> GetUnavailableAssetsReason(
+      const std::string& use_case_name,
+      const Manifest::SolutionRecipeId& solution_id) const;
 
   // Unloads models and resets state associated with the given asset.
   void UnloadAsset(const std::string& asset_id);
@@ -223,6 +221,7 @@ class ManifestSolutionFactory {
                             bool caches_exist);
 
   const raw_ref<const Manifest> manifest_;
+  const raw_ref<SolutionStates> solutions_;
   const raw_ref<ModelBrokerImpl> broker_impl_;
   const raw_ref<on_device_model::ServiceClient> service_client_;
   const raw_ref<UsageTracker> usage_tracker_;
@@ -233,7 +232,6 @@ class ManifestSolutionFactory {
   base::flat_map<std::string, BaseModelState> base_models_;
   base::flat_map<std::string, AdaptationState> adaptations_;
   base::flat_map<std::string, PostprocessedModelState> postprocessed_models_;
-  base::flat_map<std::string, SolutionState> solutions_;
 
   base::RepeatingClosure on_asset_init_;
   base::RepeatingClosure on_solutions_updated_;
