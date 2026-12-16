@@ -13,7 +13,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
 #include "third_party/blink/public/common/cache_storage/cache_storage_utils.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
@@ -144,11 +143,11 @@ CodeCachePolicy GetCodeCachePolicy(ExecutionContext* context,
     return CodeCachePolicy::kAuto;
   }
 
-  String header_name(
-      features::kCacheStorageCodeCacheHintHeaderName.Get().data());
   String header_value;
-  if (!response->InternalHeaderList()->Get(header_name, header_value))
+  if (!response->InternalHeaderList()->Get("x-CacheStorageCodeCacheHint",
+                                           header_value)) {
     return CodeCachePolicy::kAuto;
+  }
 
   // Count the hint usage regardless of its value.
   context->CountUse(mojom::WebFeature::kCacheStorageCodeCacheHint);

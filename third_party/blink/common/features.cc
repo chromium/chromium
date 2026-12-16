@@ -273,19 +273,6 @@ BASE_FEATURE(kBoostRenderBlockingStyleLoadingTaskPriority,
 BASE_FEATURE(kBoostNonRenderBlockingStyleLoadingTaskPriority,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When enabled allows the header name used in the blink
-// CacheStorageCodeCacheHint runtime feature to be modified.  This runtime
-// feature disables generating full code cache for responses stored in
-// cache_storage during a service worker install event.  The runtime feature
-// must be enabled via the blink runtime feature mechanism, however.
-BASE_FEATURE(kCacheStorageCodeCacheHintHeader,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(std::string,
-                   kCacheStorageCodeCacheHintHeaderName,
-                   &kCacheStorageCodeCacheHintHeader,
-                   "name",
-                   "x-CacheStorageCodeCacheHint");
-
 // Temporarily disabled due to issues:
 // - PDF blank previews
 // - Canvas corruption on ARM64 macOS
