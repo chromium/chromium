@@ -459,8 +459,20 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_ariaComplementary() {
         performAriaTest("aria-complementary.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
+    public void test_ariaComplementary_newClass() {
+        performAriaTest("aria-complementary.html", "aria-complementary-new-class-feature");
     }
 
     @Test
@@ -2172,14 +2184,41 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_aside_inside_other_section() {
         performHtmlTest("aside-inside-other-section.html");
     }
 
     @Test
     @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
+    public void test_aside_inside_other_section_newClass() {
+        performHtmlTest(
+                "aside-inside-other-section.html", "aside-inside-other-section-new-class-feature");
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_aside_inside_section_role_generic() {
         performHtmlTest("aside-inside-section-role-generic.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
+    public void test_aside_inside_section_role_generic_newClass() {
+        performHtmlTest(
+                "aside-inside-section-role-generic.html",
+                "aside-inside-section-role-generic-new-class-feature");
     }
 
     @Test

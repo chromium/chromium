@@ -14,6 +14,8 @@ const char kAXBannerClassname[] = "android.accessibility.role.Banner";
 const char kAXButtonClassname[] = "android.widget.Button";
 const char kAXCheckBoxClassname[] = "android.widget.CheckBox";
 const char kAXCheckedTextViewClassname[] = "android.widget.CheckedTextView";
+const char kAXComplementaryClassname[] =
+    "android.accessibility.role.Complementary";
 const char kAXCompoundButtonClassname[] = "android.widget.CompoundButton";
 const char kAXContentInfoClassname[] = "android.accessibility.role.ContentInfo";
 const char kAXDatePickerClassname[] = "android.widget.DatePicker";

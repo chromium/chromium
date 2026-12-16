@@ -1136,6 +1136,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunAriaTest(FILE_PATH_LITERAL("aria-complementary.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaComplementary) {
+  RunNewClassTest<kAria>(FILE_PATH_LITERAL("aria-complementary.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAriaContentInfo) {
   RunAriaTest(FILE_PATH_LITERAL("aria-contentinfo.html"));
@@ -2410,10 +2417,25 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("aside-inside-other-section.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAsideInsideOtherSection) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("aside-inside-other-section.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAsideInsideSectionRoleGeneric) {
   RunHtmlTest(FILE_PATH_LITERAL("aside-inside-section-role-generic.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAsideInsideSectionRoleGeneric) {
+  RunNewClassTest<kHtml>(
+      FILE_PATH_LITERAL("aside-inside-section-role-generic.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/40943250): Fix failure on android
 // TODO(crbug.com/372910798): Flaky on Linux with ASan and LSan and Debug

@@ -1504,6 +1504,8 @@ data/accessibility/aria/aria-complementary-expected-auralinux.txt
 data/accessibility/aria/aria-complementary-expected-blink.txt
 data/accessibility/aria/aria-complementary-expected-mac.txt
 data/accessibility/aria/aria-complementary-expected-win.txt
+data/accessibility/aria/aria-complementary-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-complementary-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-complementary.html
 data/accessibility/aria/aria-contentinfo-expected-android-assist-data.txt
 data/accessibility/aria/aria-contentinfo-expected-android-external.txt
@@ -4383,6 +4385,8 @@ data/accessibility/html/aside-inside-other-section-expected-blink.txt
 data/accessibility/html/aside-inside-other-section-expected-mac.txt
 data/accessibility/html/aside-inside-other-section-expected-uia-win.txt
 data/accessibility/html/aside-inside-other-section-expected-win.txt
+data/accessibility/html/aside-inside-other-section-new-class-feature-expected-android-external.txt
+data/accessibility/html/aside-inside-other-section-new-class-feature-expected-android.txt
 data/accessibility/html/aside-inside-other-section.html
 data/accessibility/html/aside-inside-section-role-generic-expected-android-assist-data.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-android-external.txt
@@ -4392,6 +4396,8 @@ data/accessibility/html/aside-inside-section-role-generic-expected-blink.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-mac.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-uia-win.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-win.txt
+data/accessibility/html/aside-inside-section-role-generic-new-class-feature-expected-android-external.txt
+data/accessibility/html/aside-inside-section-role-generic-new-class-feature-expected-android.txt
 data/accessibility/html/aside-inside-section-role-generic.html
 data/accessibility/html/aside-new-class-feature-expected-android-external.txt
 data/accessibility/html/aside-new-class-feature-expected-android.txt

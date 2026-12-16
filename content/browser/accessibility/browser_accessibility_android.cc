@@ -1827,6 +1827,7 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     // populated until the paired deprecation flag is enabled alongside the
     // className flag.
     case ax::mojom::Role::kBanner:
+    case ax::mojom::Role::kComplementary:
     case ax::mojom::Role::kContentInfo:
     case ax::mojom::Role::kFooter:
     case ax::mojom::Role::kMain:

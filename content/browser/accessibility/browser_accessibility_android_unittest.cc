@@ -178,6 +178,8 @@ class MockContentClient : public TestContentClient {
         return u"multiselectable, none selected.";
       case IDS_AX_ROLE_BANNER:
         return u"banner";
+      case IDS_AX_ROLE_COMPLEMENTARY:
+        return u"complementary";
       case IDS_AX_ROLE_CONTENT_INFO:
         return u"content information";
       case IDS_AX_ROLE_FOOTER:
@@ -4913,6 +4915,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
       features::kAccessibilityMapToNewLandmarkClassNames,
       features::kAccessibilityDeprecateLandmarkRoleDescriptions,
       ui::kAXContentInfoClassname, u"footer");
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkComplementaryClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kComplementary,
+      features::kAccessibilityMapToNewLandmarkClassNames,
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions,
+      ui::kAXComplementaryClassname, u"complementary");
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,
