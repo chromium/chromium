@@ -122,6 +122,7 @@ class DownloadTrayItemViewBinder {
                 row.requestFocus();
             }
             button.setVisibility(View.GONE);
+            button.setTooltipText(null);
             ViewCompat.replaceAccessibilityAction(
                     row,
                     new AccessibilityActionCompat(buttonId, /* label= */ null),
@@ -131,6 +132,9 @@ class DownloadTrayItemViewBinder {
             ContentId itemId = model.get(ITEM_ID);
             button.setVisibility(View.VISIBLE);
             button.setImageResource(action.mIconRes);
+            // As on desktop, the hover tooltip uses the short verb while contentDescription
+            // includes the file name.
+            button.setTooltipText(row.getContext().getString(action.mDescriptionRes));
             button.setOnClickListener(_ -> action.mOnClick.onResult(itemId));
             updateActionLabel(model, row, buttonId, action);
         }

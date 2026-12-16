@@ -175,7 +175,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         mRetryAction =
                 new ActionButton(
                         R.drawable.ic_refresh_24dp,
-                        R.string.download_notification_resume_button,
+                        R.string.try_again,
                         R.string.download_tray_item_retry_accessibility,
                         withActionMetric(Action.RETRY, mModel::resumeDownload));
         mCancelAction =

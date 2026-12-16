@@ -37,6 +37,7 @@ found in the LICENSE file.
             android:layout_height="@dimen/min_touch_target_size"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/close"
+            android:tooltipText="@string/close"
             android:scaleType="center"
             android:src="@drawable/material_ic_close_24dp"
             app:tint="@color/default_icon_color_tint_list" />

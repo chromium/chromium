@@ -921,7 +921,7 @@ public class DownloadTrayMediatorTest {
         assertButton(
                 retryButton,
                 R.drawable.ic_refresh_24dp,
-                resume,
+                R.string.try_again,
                 R.string.download_tray_item_retry_accessibility);
         retryButton.mOnClick.onResult(interrupted.get(DownloadTrayItemProperties.ITEM_ID));
         verify(mProvider).resumeDownload(id("interrupted"));

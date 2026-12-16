@@ -232,13 +232,18 @@ public class DownloadTrayItemViewBinderTest {
                 shadowOf(secondary.getDrawable()).getCreatedFromResId());
         assertEquals("Pause report.pdf", primary.getContentDescription().toString());
         assertEquals("Cancel report.pdf", secondary.getContentDescription().toString());
+        assertEquals(pause, primary.getTooltipText().toString());
+        assertEquals(cancel, secondary.getTooltipText().toString());
         assertEquals("Pause report.pdf", getAccessibilityActionLabel(primary.getId()));
         assertEquals("Cancel report.pdf", getAccessibilityActionLabel(secondary.getId()));
 
-        // The labels follow a rename; with no title, they are the verb alone.
+        // The labels follow a rename; tooltips stay the short verb. With no title, labels are the
+        // verb alone.
         model.set(DownloadTrayItemProperties.TITLE, "renamed.pdf");
         assertEquals("Pause renamed.pdf", primary.getContentDescription().toString());
+        assertEquals(pause, primary.getTooltipText().toString());
         assertEquals("Cancel renamed.pdf", getAccessibilityActionLabel(secondary.getId()));
+        assertEquals(cancel, secondary.getTooltipText().toString());
         model.set(DownloadTrayItemProperties.TITLE, "");
         assertEquals(pause, primary.getContentDescription().toString());
         assertEquals(cancel, getAccessibilityActionLabel(secondary.getId()));
@@ -258,10 +263,11 @@ public class DownloadTrayItemViewBinderTest {
         assertEquals(View.VISIBLE, actions.getVisibility());
         assertTrue(primary.requestFocus());
 
-        // An action that goes takes its button and accessibility action with it, and focus on
-        // the button moves to the row rather than jump to the first view.
+        // An action that goes takes its button, tooltip, and accessibility action with it, and
+        // focus on the button moves to the row rather than jump to the first view.
         model.set(DownloadTrayItemProperties.PRIMARY_ACTION, null);
         assertEquals(View.GONE, primary.getVisibility());
+        assertNull(primary.getTooltipText());
         assertNull(getAccessibilityActionLabel(primary.getId()));
         assertTrue(mView.isFocused());
         assertTrue(mView.isFocusable());
@@ -269,9 +275,11 @@ public class DownloadTrayItemViewBinderTest {
         // Without its last action the row no longer takes focus. Reused, it shows the button
         // again.
         model.set(DownloadTrayItemProperties.SECONDARY_ACTION, null);
+        assertNull(secondary.getTooltipText());
         assertFalse(mView.isFocusable());
         model.set(DownloadTrayItemProperties.PRIMARY_ACTION, pauseAction);
         assertEquals(View.VISIBLE, primary.getVisibility());
+        assertEquals(pause, primary.getTooltipText().toString());
         assertEquals(pause, getAccessibilityActionLabel(primary.getId()));
     }
 

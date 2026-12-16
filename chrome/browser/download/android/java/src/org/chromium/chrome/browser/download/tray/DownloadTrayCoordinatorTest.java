@@ -254,7 +254,11 @@ public class DownloadTrayCoordinatorTest {
         ShadowLooper.idleMainLooper(DownloadTrayCoordinator.AUTO_DISMISS_MS, TimeUnit.MILLISECONDS);
         shownPopup();
 
-        content.findViewById(R.id.download_tray_close).performClick();
+        View closeButton = content.findViewById(R.id.download_tray_close);
+        assertEquals(
+                content.getContext().getString(R.string.close),
+                closeButton.getTooltipText().toString());
+        closeButton.performClick();
         assertNull(mCoordinator.getPopupForTesting());
         assertFalse(mAnchor.isSelected());
         // Closing the full tray doesn't record a second completion-popup close reason.
