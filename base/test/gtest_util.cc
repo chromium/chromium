@@ -6,16 +6,13 @@
 
 #include <stddef.h>
 
-#include <memory>
-#include <optional>
 #include <string_view>
+#include <utility>
 
 #include "base/files/file_path.h"
-#include "base/json/json_file_value_serializer.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/values_test_util.h"
-#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -78,62 +75,6 @@ bool WriteCompiledInTestsToFile(const FilePath& path) {
   }
 
   return base::test::WriteJsonFile(path, storage).has_value();
-}
-
-bool ReadTestNamesFromFile(const FilePath& path,
-                           std::vector<TestIdentifier>* output) {
-  JSONFileValueDeserializer deserializer(path);
-  int error_code = 0;
-  std::string error_message;
-  std::unique_ptr<Value> value =
-      deserializer.Deserialize(&error_code, &error_message);
-  if (!value.get()) {
-    return false;
-  }
-
-  if (!value->is_list()) {
-    return false;
-  }
-
-  std::vector<TestIdentifier> result;
-  for (const Value& item : value->GetList()) {
-    if (!item.is_dict()) {
-      return false;
-    }
-
-    const DictValue& dict = item.GetDict();
-    ASSIGN_OR_RETURN(std::string_view test_case_name,
-                     dict.FindStr("test_case_name"), false);
-    if (!IsStringASCII(test_case_name)) {
-      return false;
-    }
-
-    ASSIGN_OR_RETURN(std::string_view test_name, dict.FindStr("test_name"),
-                     false);
-    if (!IsStringASCII(test_name)) {
-      return false;
-    }
-
-    ASSIGN_OR_RETURN(std::string_view file, dict.FindStr("file"), false);
-    if (!IsStringASCII(file)) {
-      return false;
-    }
-
-    std::optional<int> line = dict.FindInt("line");
-    if (!line.has_value()) {
-      return false;
-    }
-
-    TestIdentifier test_data;
-    test_data.test_case_name = test_case_name;
-    test_data.test_name = test_name;
-    test_data.file = file;
-    test_data.line = *line;
-    result.push_back(test_data);
-  }
-
-  output->swap(result);
-  return true;
 }
 
 }  // namespace base

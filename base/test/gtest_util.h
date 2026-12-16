@@ -240,11 +240,6 @@ std::vector<TestIdentifier> GetCompiledInTests();
 // current executable as a JSON file. Returns true on success.
 [[nodiscard]] bool WriteCompiledInTestsToFile(const FilePath& path);
 
-// Reads the list of gtest-based tests from |path| into |output|.
-// Returns true on success.
-[[nodiscard]] bool ReadTestNamesFromFile(const FilePath& path,
-                                         std::vector<TestIdentifier>* output);
-
 }  // namespace base
 
 #endif  // BASE_TEST_GTEST_UTIL_H_
