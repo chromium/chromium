@@ -37,6 +37,8 @@
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/page_action/action_ids.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
+#include "chrome/browser/ui/page_action/page_action_model.h"
+#include "chrome/browser/ui/page_action/page_action_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_page_action_controller.h"
@@ -69,12 +71,14 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "ui/actions/actions.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
@@ -164,6 +168,62 @@ class WebUILocationBarBrowserTest : public InProcessBrowserTest {
 
   content::WebContents* GetWebUIToolbarWebContents() {
     return GetWebUIToolbarWebView()->web_contents();
+  }
+
+  struct ShownPageAction {
+    raw_ptr<page_actions::PageActionController> controller = nullptr;
+    raw_ptr<const page_actions::PageActionModelInterface> model = nullptr;
+  };
+
+  ShownPageAction ShowPageActionWithChip(
+      actions::ActionId action_id,
+      const std::u16string& text,
+      page_actions::PageActionObserver* observer) {
+    WaitForInitialWebUIToolbar(browser());
+
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(web_contents);
+    auto* controller = page_actions::PageActionController::From(tab);
+    EXPECT_TRUE(controller);
+    if (!controller) {
+      return {};
+    }
+
+    actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
+        action_id, BrowserActions::From(browser())->root_action_item());
+    EXPECT_TRUE(action_item);
+    if (!action_item) {
+      return {};
+    }
+    action_item->SetVisible(true);
+    action_item->SetEnabled(true);
+    if (action_item->GetImage().IsEmpty()) {
+      action_item->SetImage(
+          ui::ImageModel::FromVectorIcon(vector_icons::kFeedbackIcon));
+    }
+    controller->OverrideText(action_id, text);
+
+    auto* location_bar = static_cast<WebUILocationBar*>(GetLocationBar());
+    const page_actions::PageActionModelInterface* model =
+        location_bar->page_action_control().GetObservedModel(action_id);
+    EXPECT_TRUE(model);
+    if (!model) {
+      return {};
+    }
+
+    observer->RegisterAsPageActionObserver(*controller);
+
+    controller->Show(action_id);
+    controller->ShowSuggestionChip(action_id, {.should_animate = false});
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return observer->GetCurrentPageActionState().chip_showing;
+    })) << "visible="
+        << model->GetVisible()
+        << " should_show_chip=" << model->ShouldShowSuggestionChip()
+        << " is_chip_showing=" << model->IsChipShowing();
+    EXPECT_TRUE(model->IsChipShowing());
+    return {controller, model};
   }
 
  private:
@@ -1390,6 +1450,125 @@ IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest,
 
   verify_icon_geometry(/*expected_width=*/24, /*expected_height=*/24,
                        /*expected_gap=*/8);
+}
+
+IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest,
+                       PageActionHideResetsChipShowingState) {
+  const actions::ActionId action_id = kActionShowTranslate;
+  page_actions::PageActionObserver observer(action_id);
+  ShownPageAction shown =
+      ShowPageActionWithChip(action_id, u"Translate", &observer);
+  ASSERT_TRUE(shown.controller && shown.model);
+
+  const int translate_mojom_id =
+      std::to_underlying(webui_toolbar::ActionIdToMojomPageActionId(action_id));
+  const std::string check_icon_mounted_script = content::JsReplace(
+      R"(
+      (() => {
+        const icons = Array.from(
+          document.querySelector('toolbar-app')?.
+            shadowRoot?.querySelector('location-bar')?.
+            shadowRoot?.querySelector('page-action-icons')?.
+            shadowRoot?.querySelectorAll('page-action-icon') || []
+        );
+        return icons.some(icon => icon.state && icon.state.pageActionId === $1);
+      })()
+      )",
+      translate_mojom_id);
+
+  // Hide the page action: `<page-action-icon>` unmounts without sending a false
+  // Mojo IPC, and `WebUIPageActionControl` clears `PageActionModel`'s chip
+  // state.
+  shown.controller->Hide(action_id);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !shown.model->IsChipShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !content::EvalJs(GetWebUIToolbarWebContents(),
+                            check_icon_mounted_script)
+                .ExtractBool();
+  }));
+
+  // Re-showing without a suggestion chip immediately reports `chip_showing ==
+  // false` to observers without waiting for a WebUI round-trip, and renders
+  // the icon collapsed in WebUI.
+  shown.controller->HideSuggestionChip(action_id);
+  shown.controller->Show(action_id);
+  EXPECT_TRUE(shown.model->GetVisible());
+  EXPECT_FALSE(shown.model->IsChipShowing());
+  EXPECT_TRUE(observer.GetCurrentPageActionState().showing);
+  EXPECT_FALSE(observer.GetCurrentPageActionState().chip_showing);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(GetWebUIToolbarWebContents(),
+                           check_icon_mounted_script)
+        .ExtractBool();
+  }));
+  const std::string check_chip_label_script = content::JsReplace(
+      R"(
+      (() => {
+        const icons = Array.from(
+          document.querySelector('toolbar-app')?.
+            shadowRoot?.querySelector('location-bar')?.
+            shadowRoot?.querySelector('page-action-icons')?.
+            shadowRoot?.querySelectorAll('page-action-icon') || []
+        );
+        const icon = icons.find(i => i.state && i.state.pageActionId === $1);
+        return Boolean(icon?.shadowRoot?.querySelector('#button')
+                           ?.hasAttribute('has-label'));
+      })()
+      )",
+      translate_mojom_id);
+  EXPECT_FALSE(
+      content::EvalJs(GetWebUIToolbarWebContents(), check_chip_label_script)
+          .ExtractBool());
+}
+
+IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest,
+                       PageActionHideThenReshowWithChipResyncsState) {
+  const actions::ActionId action_id = kActionShowTranslate;
+  page_actions::PageActionObserver observer(action_id);
+  ShownPageAction shown =
+      ShowPageActionWithChip(action_id, u"Translate", &observer);
+  ASSERT_TRUE(shown.controller && shown.model);
+
+  // Wait for the browser's deferred hide reset to clear `IsChipShowing()` (as
+  // soon as the browser UI thread idles, without waiting for renderer unmount),
+  // then immediately re-show with a suggestion chip. Even if the renderer
+  // coalesces the transient hide so `<page-action-icon>` stays mounted, the
+  // incremented `visibility_token` re-syncs `chip_showing`.
+  shown.controller->Hide(action_id);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !shown.model->IsChipShowing(); }));
+
+  shown.controller->Show(action_id);
+  shown.controller->ShowSuggestionChip(action_id);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return observer.GetCurrentPageActionState().chip_showing; }));
+  EXPECT_TRUE(shown.model->IsChipShowing());
+
+  const int translate_mojom_id =
+      std::to_underlying(webui_toolbar::ActionIdToMojomPageActionId(action_id));
+  const std::string check_reshown_dom_script = content::JsReplace(
+      R"(
+      (() => {
+        const icons = Array.from(
+          document.querySelector('toolbar-app')?.
+            shadowRoot?.querySelector('location-bar')?.
+            shadowRoot?.querySelector('page-action-icons')?.
+            shadowRoot?.querySelectorAll('page-action-icon') || []
+        );
+        const icon = icons.find(i => i.state && i.state.pageActionId === $1);
+        return Boolean(
+            icon && (icon.state.visibilityToken ?? 0) >= 1 &&
+            icon.shadowRoot?.
+              querySelector('#button')?.hasAttribute('has-label'));
+      })()
+      )",
+      translate_mojom_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(GetWebUIToolbarWebContents(),
+                           check_reshown_dom_script)
+        .ExtractBool();
+  }));
 }
 
 #if BUILDFLAG(IS_MAC)

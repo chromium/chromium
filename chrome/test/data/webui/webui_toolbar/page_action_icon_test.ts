@@ -9,6 +9,7 @@ import {hexColorToSkColor} from '//resources/js/color_utils.js';
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, PageActionAnimationStyle, PageActionId, PageActionTrigger, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {PageActionIconElement, PageActionState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -50,6 +51,7 @@ suite('PageActionIconTest', function() {
       },
       isActive: false,
       tabSwitchToken: 0,
+      visibilityToken: 0,
       animationStyle: PageActionAnimationStyle.kStandard,
       trailingIcon: null,
       showTrailingIcon: false,
@@ -988,6 +990,18 @@ suite('PageActionIconTest', function() {
         // Verify it remains on static icon and no animated icon is rendered
         assertTrue(!!icon.shadowRoot.querySelector('icon-from-table'));
         assertTrue(!icon.shadowRoot.querySelector('#animatedIcon'));
+
+        // Transition back to unstarred with an incremented visibilityToken
+        // (coalesced hide -> re-show) must also suppress glow up animation.
+        icon.state = {
+          ...icon.state,
+          icon: {handleId: 1n},
+          visibilityToken: 1,
+        };
+        await icon.updateComplete;
+        await nextFrame();
+        assertTrue(!!icon.shadowRoot.querySelector('icon-from-table'));
+        assertTrue(!icon.shadowRoot.querySelector('#animatedIcon'));
       });
 
   test(
@@ -1065,6 +1079,22 @@ suite('PageActionIconTest', function() {
         icon.state = {
           ...icon.state,
           tabSwitchToken: 3,
+        };
+        await icon.updateComplete;
+        await nextFrame();
+        assertTrue(!!icon.shadowRoot.querySelector('icon-from-table'));
+        assertFalse(!!icon.shadowRoot.querySelector('#animatedIcon'));
+
+        // Also verify cancellation mid-await when visibilityToken increments.
+        icon.state = {
+          ...icon.state,
+          icon: {handleId: 2n},
+        };
+        await icon.updateComplete;
+        assertTrue(!!icon.shadowRoot.querySelector('#animatedIcon'));
+        icon.state = {
+          ...icon.state,
+          visibilityToken: 1,
         };
         await icon.updateComplete;
         await nextFrame();
@@ -1369,6 +1399,357 @@ suite('PageActionIconTest', function() {
             await toolbarUiHandler.whenCalled('onPageActionChipShowingChanged');
         assertEquals(PageActionId.kActionShowTranslate, actionId);
         assertFalse(isShowing);
+      });
+
+  const CHIP_TRANSITION_FALLBACK_MS = 50;
+
+  // Verifies transitionend reports chip showing state, clears the fallback
+  // timer, and ignores duplicate transitionend events.
+  test(
+      'Reports chip showing state on animated transitionend', async function() {
+        if (!AnimationTracker.showAnimations) {
+          this.skip();
+        }
+        toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+
+        try {
+          icon.state = {
+            ...createBaseState(),
+            text: 'Chip text',
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          await icon.updateComplete;
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          icon.$.button.fire('transitionend');
+          const [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS * 2);
+          icon.$.button.fire('transitionend');
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+        } finally {
+          mockTimer.uninstall();
+        }
+      });
+
+  // Verifies the 50ms fallback timer reports chip showing state and aborts the
+  // pending transitionend listener when no transitionend fires.
+  test(
+      'Reports chip showing state on animated fallback timer',
+      async function() {
+        if (!AnimationTracker.showAnimations) {
+          this.skip();
+        }
+        toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+
+        try {
+          icon.state = {
+            ...createBaseState(),
+            text: 'Chip text',
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          await icon.updateComplete;
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS);
+          const [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          icon.$.button.fire('transitionend');
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+        } finally {
+          mockTimer.uninstall();
+        }
+      });
+
+  test(
+      'Cancels pending chip transition and timer on disconnect',
+      async function() {
+        if (!AnimationTracker.showAnimations) {
+          this.skip();
+        }
+        toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+
+        try {
+          icon.state = {
+            ...createBaseState(),
+            text: 'Chip text',
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          await icon.updateComplete;
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          // Unmount before transitionend fires.
+          const button = icon.$.button;
+          icon.remove();
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS * 2);
+
+          // A late transitionend on the detached button must not report stale
+          // chip state.
+          button.fire('transitionend');
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+        } finally {
+          mockTimer.uninstall();
+        }
+      });
+
+  test(
+      'Superseding animated chip transition cancels prior listener and timer',
+      async function() {
+        if (!AnimationTracker.showAnimations) {
+          this.skip();
+        }
+        toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+
+        try {
+          icon.state = {
+            ...createBaseState(),
+            text: 'Chip text',
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          await icon.updateComplete;
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS / 2);
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          // Supersede with an animated collapse before the expand finishes,
+          // then advance past the first timer's deadline to verify it was
+          // cancelled.
+          icon.state = {
+            ...icon.state,
+            shouldShowChip: false,
+            shouldAnimateChipOut: true,
+          };
+          await icon.updateComplete;
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS / 2 + 5);
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          icon.$.button.fire('transitionend');
+          let [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertFalse(isShowing);
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          // Also verify incrementing visibilityToken mid-animation cancels
+          // the pending timer and flushes immediately.
+          toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+          icon.state = {
+            ...icon.state,
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          await icon.updateComplete;
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          icon.state = {
+            ...icon.state,
+            visibilityToken: 1,
+          };
+          await icon.updateComplete;
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+          [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS * 2);
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+        } finally {
+          mockTimer.uninstall();
+        }
+      });
+
+  // Verifies a mid-animation icon moved by a DOM reorder flushes its final
+  // chip state upon reconnecting.
+  test(
+      'Reconnecting after DOM reorder flushes aborted chip notification',
+      async function() {
+        if (!AnimationTracker.showAnimations) {
+          this.skip();
+        }
+        const container = document.createElement('page-action-icons');
+        document.body.appendChild(container);
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+
+        try {
+          const translateIconState: PageActionState = {
+            ...createBaseState(),
+            pageActionId: PageActionId.kActionShowTranslate,
+            text: 'Chip text',
+            shouldShowChip: false,
+          };
+          const aiModeState: PageActionState = {
+            ...createBaseState(),
+            pageActionId: PageActionId.kActionAiMode,
+            text: 'AI Mode',
+            shouldShowChip: false,
+          };
+          container.pageActionStates = [translateIconState, aiModeState];
+          await container.updateComplete;
+          const mountedTranslate =
+              container.shadowRoot.querySelector('page-action-icon')!;
+          await mountedTranslate.updateComplete;
+
+          // Expand Translate with animation so its chip notification is
+          // pending.
+          toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+          const translateExpanding: PageActionState = {
+            ...translateIconState,
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+          };
+          container.pageActionStates = [translateExpanding, aiModeState];
+          await container.updateComplete;
+          await mountedTranslate.updateComplete;
+          assertEquals(
+              0,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+
+          // Promote AI Mode ahead of Translate in `repeat()`, which moves
+          // `mountedTranslate` via `insertBefore()` (disconnect + reconnect
+          // synchronously) while keeping its chip state unchanged.
+          container.pageActionStates = [aiModeState, translateExpanding];
+          await container.updateComplete;
+          await mountedTranslate.updateComplete;
+
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+          const [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+
+          // Subsequent fallback timeout or transitionend must not duplicate it.
+          mockTimer.tick(CHIP_TRANSITION_FALLBACK_MS * 2);
+          mountedTranslate.$.button.fire('transitionend');
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+        } finally {
+          mockTimer.uninstall();
+          container.remove();
+        }
+      });
+
+  test(
+      'Re-syncs chip showing when page-action-icons coalesces hide and re-show',
+      async function() {
+        const container = document.createElement('page-action-icons');
+        document.body.appendChild(container);
+        try {
+          const shownState: PageActionState = {
+            ...createBaseState(),
+            text: 'Chip text',
+            shouldShowChip: true,
+            shouldAnimateChipIn: true,
+            visibilityToken: 0,
+          };
+          toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+          container.pageActionStates = [shownState];
+          await container.updateComplete;
+          const mountedIcon =
+              container.shadowRoot.querySelector('page-action-icon');
+          assertTrue(!!mountedIcon);
+          await mountedIcon.updateComplete;
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+          let [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+
+          // Simulate two rapid updates coalescing in Lit before repeat()
+          // unmounts the element, keeping shouldShowChip: true.
+          toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+          container.pageActionStates = [];
+          container.pageActionStates = [{
+            ...shownState,
+            visibilityToken: 1,
+          }];
+          await container.updateComplete;
+          await mountedIcon.updateComplete;
+
+          assertEquals(
+              mountedIcon,
+              container.shadowRoot.querySelector('page-action-icon'));
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+          [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertTrue(isShowing);
+
+          // Coalesced hide -> re-show without chip (shouldAnimateChipOut: true)
+          // must suppress collapse animation and immediately report false.
+          toolbarUiHandler.resetResolver('onPageActionChipShowingChanged');
+          container.pageActionStates = [];
+          container.pageActionStates = [{
+            ...shownState,
+            shouldShowChip: false,
+            shouldAnimateChipOut: true,
+            visibilityToken: 2,
+          }];
+          await container.updateComplete;
+          await mountedIcon.updateComplete;
+
+          assertFalse(mountedIcon.$.button.hasAttribute('animates-label'));
+          assertEquals(
+              1,
+              toolbarUiHandler.getCallCount('onPageActionChipShowingChanged'));
+          [actionId, isShowing] = await toolbarUiHandler.whenCalled(
+              'onPageActionChipShowingChanged');
+          assertEquals(PageActionId.kActionShowTranslate, actionId);
+          assertFalse(isShowing);
+        } finally {
+          container.remove();
+        }
       });
 
   [false, true].forEach(glowUpEnabled => {
@@ -1742,6 +2123,7 @@ suite('PageActionIconsTest', function() {
       },
       isActive: false,
       tabSwitchToken: 0,
+      visibilityToken: 0,
       animationStyle: PageActionAnimationStyle.kStandard,
       trailingIcon: null,
       showTrailingIcon: false,

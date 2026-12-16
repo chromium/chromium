@@ -10,7 +10,6 @@ import './toolbar_chip_button.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {skColorToRgba} from '//resources/js/color_utils.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
-import {ensureTransitionEndEvent} from '//resources/js/util.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {MenuSourceType} from '//resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
@@ -51,6 +50,7 @@ const initialState: PageActionState = {
   },
   isActive: false,
   tabSwitchToken: 0,
+  visibilityToken: 0,
   animationStyle: PageActionAnimationStyle.kStandard,
   trailingIcon: null,
   showTrailingIcon: false,
@@ -119,9 +119,27 @@ export class PageActionIconElement extends PageActionIconElementBase {
   // Monotonically increasing token used to invalidate in-flight async
   // playIconAnimation_() continuations on tab switch, navigation, or detach.
   private animationGeneration_: number = 0;
+  // Aborts any pending chip 'transitionend' listener when a newer state
+  // supersedes it or the element disconnects.
+  private chipTransitionAbortController_: AbortController|null = null;
+  // Fallback timeout matching `ensureTransitionEndEvent()`, tracked explicitly
+  // so superseded or disconnected transitions cannot fire early into a newer
+  // state.
+  private chipTransitionTimeoutId_: number|null = null;
+  // Set when a pending chip notification is aborted on disconnect (for example,
+  // during a Lit `repeat()` DOM reorder via `insertBefore()`), so
+  // `connectedCallback()` flushes the final state if the element reconnects.
+  private hasPendingChipNotificationOnReconnect_: boolean = false;
 
   override focus() {
     this.$.button.focus();
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.hasPendingChipNotificationOnReconnect_) {
+      this.requestUpdate();
+    }
   }
 
   override disconnectedCallback() {
@@ -130,6 +148,15 @@ export class PageActionIconElement extends PageActionIconElementBase {
     // elements do not leak listeners or fire stale requestAnimationFrame
     // callbacks after <cr-icon id="animatedIcon"> unmounts.
     this.cancelIconAnimation_();
+    // Abort any pending chip transition notification so detached elements do
+    // not report stale state. If the element is merely reordered in the DOM
+    // (for example, Lit `repeat()` via `insertBefore()`), `connectedCallback()`
+    // schedules an update to flush the final chip state.
+    const hadPendingChipNotification = this.chipTransitionTimeoutId_ !== null;
+    this.cancelPendingChipShowingNotification_();
+    if (hadPendingChipNotification) {
+      this.hasPendingChipNotificationOnReconnect_ = true;
+    }
   }
 
   override willUpdate(changedProperties: PropertyValues<this>): void {
@@ -152,18 +179,14 @@ export class PageActionIconElement extends PageActionIconElementBase {
           'anchored-message-visible', this.state.isAnchoredMessageVisible);
 
       const oldState = changedProperties.get('state');
+      const isFreshPresentation = this.isFreshPresentation_(oldState);
       this.wasShowingChip_ =
-          oldState?.pageActionId === this.state.pageActionId &&
-          (oldState?.shouldShowChip ?? false);
-      // If the tab switch token changed, it indicates a tab switch or
-      // navigation. In this case, we suppress any transition icon animations
-      // and reset the animation state to avoid carrying over animations.
-      const isTabSwitch =
-          !oldState || this.state.tabSwitchToken !== oldState.tabSwitchToken;
-      const resetIconAnimation =
-          isTabSwitch || oldState.pageActionId !== this.state.pageActionId;
-
-      if (resetIconAnimation) {
+          !isFreshPresentation && (oldState?.shouldShowChip ?? false);
+      // If the action ID, tab switch token, or visibility token changed, it
+      // indicates a different action, a tab switch or navigation, or a
+      // re-appearance after being hidden. Reset animation state to avoid
+      // carrying over stale animations.
+      if (isFreshPresentation) {
         this.cancelIconAnimation_();
         this.currentIconName_ = '';
       }
@@ -215,6 +238,13 @@ export class PageActionIconElement extends PageActionIconElementBase {
       this.cancelIconAnimation_();
     }
   }
+
+  private isFreshPresentation_(oldState: PageActionState|undefined): boolean {
+    return !oldState || oldState.pageActionId !== this.state.pageActionId ||
+        this.state.tabSwitchToken !== oldState.tabSwitchToken ||
+        this.state.visibilityToken !== oldState.visibilityToken;
+  }
+
   protected shouldShowLabel_(): boolean {
     return this.state.shouldShowChip && !!this.state.text;
   }
@@ -243,25 +273,59 @@ export class PageActionIconElement extends PageActionIconElementBase {
     if (changedProperties.has('forceFocusRing')) {
       this.$.button.toggleAttribute('force-focus-ring', this.forceFocusRing);
     }
+    let chipStateChanged = false;
+    let isFreshPresentation = false;
     if (changedProperties.has('state')) {
       const oldState = changedProperties.get('state');
-      const isTabSwitch =
-          !oldState || this.state.tabSwitchToken !== oldState.tabSwitchToken;
-      if (isTabSwitch ||
-          oldState?.shouldShowChip !== this.state.shouldShowChip) {
-        const fireIpc = () => {
-          this.browserProxy_.toolbarUIHandler.onPageActionChipShowingChanged(
-              this.state.pageActionId, this.shouldShowLabel_());
-        };
+      isFreshPresentation = this.isFreshPresentation_(oldState);
+      chipStateChanged = isFreshPresentation ||
+          oldState?.shouldShowChip !== this.state.shouldShowChip;
+    }
 
-        if (isTabSwitch || !this.shouldAnimate_()) {
-          fireIpc();
-        } else {
-          const button = this.$.button;
-          button.addEventListener('transitionend', fireIpc, {once: true});
-          ensureTransitionEndEvent(button);
-        }
-      }
+    if (!chipStateChanged && !this.hasPendingChipNotificationOnReconnect_) {
+      return;
+    }
+
+    this.cancelPendingChipShowingNotification_();
+    if (!this.isConnected) {
+      return;
+    }
+
+    this.hasPendingChipNotificationOnReconnect_ = false;
+    const fireIpc = () => {
+      this.cancelPendingChipShowingNotification_();
+      this.browserProxy_.toolbarUIHandler.onPageActionChipShowingChanged(
+          this.state.pageActionId, this.shouldShowLabel_());
+    };
+
+    // Reconnect flushes (`!chipStateChanged`) and fresh presentations skip
+    // waiting for `transitionend` because detaching cancels in-flight CSS
+    // transitions and an unchanged/freshly mounted state triggers no new CSS
+    // transition.
+    if (!chipStateChanged || isFreshPresentation || !this.shouldAnimate_()) {
+      fireIpc();
+    } else {
+      this.chipTransitionAbortController_ = new AbortController();
+      const button = this.$.button;
+      button.addEventListener('transitionend', fireIpc, {
+        once: true,
+        signal: this.chipTransitionAbortController_.signal,
+      });
+      // getComputedStyle() normalizes transitionDuration to seconds.
+      const style = getComputedStyle(button);
+      const timeoutMs = (parseFloat(style.transitionDuration) || 0) * 1000 + 50;
+      this.chipTransitionTimeoutId_ = window.setTimeout(fireIpc, timeoutMs);
+    }
+  }
+
+  private cancelPendingChipShowingNotification_() {
+    if (this.chipTransitionAbortController_) {
+      this.chipTransitionAbortController_.abort();
+      this.chipTransitionAbortController_ = null;
+    }
+    if (this.chipTransitionTimeoutId_ !== null) {
+      window.clearTimeout(this.chipTransitionTimeoutId_);
+      this.chipTransitionTimeoutId_ = null;
     }
   }
 

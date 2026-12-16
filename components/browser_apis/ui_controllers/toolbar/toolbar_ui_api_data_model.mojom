@@ -664,6 +664,12 @@ struct PageActionState {
   // in the WebUI.
   uint32 tab_switch_token;
 
+  // Per-action token that increments when the action transitions from visible
+  // to hidden. Used by WebUI to treat a subsequent re-appearance as a fresh
+  // mount (re-syncing chip state and suppressing stale animations) even when
+  // intermediate hidden state updates are coalesced.
+  uint32 visibility_token;
+
   // The animation style to use for this chip.
   PageActionAnimationStyle animation_style;
 

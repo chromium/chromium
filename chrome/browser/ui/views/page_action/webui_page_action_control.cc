@@ -4,13 +4,18 @@
 
 #include "chrome/browser/ui/views/page_action/webui_page_action_control.h"
 
+#include <stdint.h>
+
 #include <utility>
 #include <variant>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
@@ -256,6 +261,14 @@ class WebUIPageActionControl::WebUIPageActionDelegate
   // notifying the owner if the state changed.
   void ResetCachedState();
 
+  // Cancels any pending `ResetChipShowingOnHide()` task if one is scheduled.
+  void CancelPendingChipReset();
+
+  // Deferred callback that clears `PageActionModel::is_chip_showing_` after the
+  // action hides, mirroring `PageActionView::NotifyIsChipShowingChange()` while
+  // avoiding re-entrancy into `PageActionModel::NotifyChange()`.
+  void ResetChipShowingOnHide();
+
   const actions::ActionId action_id_;
   // Safe because the ActionItem tree is owned by BrowserActions (via
   // BrowserWindowFeatures), which is owned by Browser. The delegate is owned
@@ -300,8 +313,10 @@ class WebUIPageActionControl::WebUIPageActionDelegate
 
   // The last state sent to the WebUI. Null if the action was not visible.
   toolbar_ui_api::mojom::PageActionStatePtr old_state_;
+  bool was_visible_ = false;
   bool was_chip_visible_ = false;
   bool was_anchored_message_showing_ = false;
+  uint32_t visibility_token_ = 0;
 
   toolbar_ui_api::IconHandle cached_icon_;
   toolbar_ui_api::IconHandle cached_trailing_icon_;
@@ -311,6 +326,10 @@ class WebUIPageActionControl::WebUIPageActionDelegate
   raw_ptr<page_actions::AnchoredMessageBubbleView> anchored_message_ = nullptr;
   std::unique_ptr<views::Widget> anchored_message_widget_;
   base::CallbackListSubscription element_shown_subscription_;
+  // Dedicated exclusively to `ResetChipShowingOnHide()`: `HasWeakPtrs()` tracks
+  // whether a hide reset is pending, and invalidating it must not cancel
+  // anchored-message callbacks bound to `weak_factory_`.
+  base::WeakPtrFactory<WebUIPageActionDelegate> chip_reset_weak_factory_{this};
   base::WeakPtrFactory<WebUIPageActionDelegate> weak_factory_{this};
 };
 
@@ -328,6 +347,9 @@ void WebUIPageActionControl::WebUIPageActionDelegate::SetController(
   const bool should_close_anchored_message =
       observation_.IsObserving() &&
       observation_.GetSource()->ShouldShowAnchoredMessage();
+  const bool should_reset_outgoing_chip_showing =
+      chip_reset_weak_factory_.HasWeakPtrs();
+  CancelPendingChipReset();
   if (anchored_message_widget_) {
     anchored_message_ = nullptr;
     anchored_message_widget_.reset();
@@ -340,7 +362,16 @@ void WebUIPageActionControl::WebUIPageActionDelegate::SetController(
   if (should_close_anchored_message) {
     CloseAnchoredMessage();
   }
+  // If the outgoing controller had a pending hide reset, post it directly
+  // against its callback (which holds a `WeakPtr` to the outgoing controller)
+  // so switching away does not drop the reset or touch the incoming controller.
+  if (should_reset_outgoing_chip_showing) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(is_chip_showing_changed_callback_,
+                                  /*is_chip_showing=*/false));
+  }
   controller_ = controller;
+  was_visible_ = false;
   was_chip_visible_ = false;
   was_anchored_message_showing_ = false;
 
@@ -382,6 +413,10 @@ void WebUIPageActionControl::WebUIPageActionDelegate::OnPageActionModelChanged(
     const page_actions::PageActionModelInterface& model) {
   CHECK_EQ(&model, GetObservedModel());
   const bool visible = model.GetVisible();
+  if (was_visible_ && !visible) {
+    ++visibility_token_;
+  }
+  was_visible_ = visible;
   const bool is_chip_visible = visible && model.ShouldShowSuggestionChip();
 
   if (model.GetShouldAnnounceChip() && !was_chip_visible_ && is_chip_visible) {
@@ -406,6 +441,47 @@ void WebUIPageActionControl::WebUIPageActionDelegate::OnPageActionModelChanged(
   }
 
   RefreshStateAndNotify();
+
+  if (!visible) {
+    if (model.IsChipShowing() && !chip_reset_weak_factory_.HasWeakPtrs()) {
+      // Defer to avoid re-entrancy into `PageActionModel::NotifyChange()`,
+      // mirroring `PageActionView::NotifyIsChipShowingChange()`. Post after
+      // `RefreshStateAndNotify()` so any queued WebUI state push hiding the
+      // icon runs ahead of the reset.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&WebUIPageActionDelegate::ResetChipShowingOnHide,
+                         chip_reset_weak_factory_.GetWeakPtr()));
+    }
+  } else if (model.ShouldShowSuggestionChip()) {
+    // The action became visible again with a suggestion chip before the
+    // deferred hide reset ran. `WebUIToolbarWebView` may coalesce the transient
+    // hide in its pending state push so `<page-action-icon>` never unmounts,
+    // so cancel the pending reset rather than clobbering the visible chip
+    // state.
+    CancelPendingChipReset();
+  }
+}
+
+void WebUIPageActionControl::WebUIPageActionDelegate::CancelPendingChipReset() {
+  if (chip_reset_weak_factory_.HasWeakPtrs()) {
+    chip_reset_weak_factory_.InvalidateWeakPtrs();
+  }
+}
+
+void WebUIPageActionControl::WebUIPageActionDelegate::ResetChipShowingOnHide() {
+  // Clear `HasWeakPtrs()` before invoking the callback, since the executing
+  // `OnceCallback` still holds its `WeakPtr` alive and re-entrant observers may
+  // inspect `HasWeakPtrs()`.
+  CancelPendingChipReset();
+  CHECK(observation_.IsObserving());
+  const PageActionModelInterface* model = observation_.GetSource();
+  // Also reset if the action hid, collapsed its chip, and re-showed in the same
+  // task before this callback ran.
+  if ((!model->GetVisible() || !model->ShouldShowSuggestionChip()) &&
+      model->IsChipShowing()) {
+    is_chip_showing_changed_callback_.Run(/*is_chip_showing=*/false);
+  }
 }
 
 void WebUIPageActionControl::WebUIPageActionDelegate::RefreshStateAndNotify() {
@@ -440,12 +516,14 @@ void WebUIPageActionControl::WebUIPageActionDelegate::RefreshStateAndNotify() {
 void WebUIPageActionControl::WebUIPageActionDelegate::
     OnPageActionModelWillBeDeleted(
         const page_actions::PageActionModelInterface& model) {
+  CancelPendingChipReset();
   anchored_message_ = nullptr;
   anchored_message_widget_.reset();
   element_shown_subscription_ = {};
   observation_.Reset();
   action_item_subscription_ = {};
   controller_ = nullptr;
+  was_visible_ = false;
   was_chip_visible_ = false;
   was_anchored_message_showing_ = false;
   ResetCachedState();
@@ -529,9 +607,11 @@ WebUIPageActionControl::WebUIPageActionDelegate::GetState(
       /*secondary_identifier=*/std::string());
   state->is_active = model->GetActionActive();
 
-  // Pass the current tab switch token to the WebUI so it can detect tab
-  // switches and suppress icon animations.
+  // Pass the current tab switch and per-action visibility tokens to the WebUI
+  // so it can detect tab switches or hidden->visible re-appearances, suppress
+  // stale animations, and synchronize chip state.
   state->tab_switch_token = owner_->tab_switch_token_;
+  state->visibility_token = visibility_token_;
 
   switch (model->GetAnimationStyle()) {
     case page_actions::PageActionAnimationStyle::kStandard:
@@ -592,9 +672,18 @@ void WebUIPageActionControl::WebUIPageActionDelegate::NotifyClick(
 
 void WebUIPageActionControl::WebUIPageActionDelegate::NotifyChipShowingChanged(
     bool is_showing) {
-  if (observation_.IsObserving()) {
-    is_chip_showing_changed_callback_.Run(is_showing);
+  if (!observation_.IsObserving()) {
+    return;
   }
+  const PageActionModelInterface* model = observation_.GetSource();
+  // Ignore late in-flight Mojo notifications claiming the chip is showing after
+  // the action has already hidden or no longer requests a suggestion chip.
+  if (is_showing &&
+      (!model->GetVisible() || !model->ShouldShowSuggestionChip())) {
+    return;
+  }
+  CancelPendingChipReset();
+  is_chip_showing_changed_callback_.Run(is_showing);
 }
 
 void WebUIPageActionControl::WebUIPageActionDelegate::

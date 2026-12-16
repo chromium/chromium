@@ -1663,6 +1663,7 @@ suite('ToolbarAppTest', () => {
       identifier: {nativeIdentifier: '', secondaryIdentifier: ''},
       isActive: false,
       tabSwitchToken: 0,
+      visibilityToken: 0,
       animationStyle: PageActionAnimationStyle.kStandard,
       trailingIcon: null,
       showTrailingIcon: false,
