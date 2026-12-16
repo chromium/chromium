@@ -59,8 +59,11 @@ class SpeculationCandidateEnactor {
   // which the caller reports to the browser so that it doesn't handle the same
   // interaction as well. `host` may be null (in which case nothing is enacted
   // and `false` is returned) and is not retained beyond the call.
-  // `triggered_eagerness` must not be
-  // `mojom::blink::SpeculationEagerness::kImmediate`.
+  // For `OnHoverHeuristic`, `triggered_eagerness` must not be
+  // `mojom::blink::SpeculationEagerness::kImmediate`. For
+  // `OnViewportHeuristic`, `triggered_eagerness` must be
+  // `mojom::blink::SpeculationEagerness::kModerate` or
+  // `mojom::blink::SpeculationEagerness::kEager`.
   [[nodiscard]] bool OnPointerDownHeuristic(
       const KURL& url,
       mojom::blink::SpeculationHost* host);

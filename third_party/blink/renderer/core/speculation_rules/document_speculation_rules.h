@@ -98,7 +98,9 @@ class CORE_EXPORT DocumentSpeculationRules final
 
   // Renderer-driven enactment. Each returns whether a candidate was enacted,
   // which the caller reports to the browser so that it doesn't handle the same
-  // interaction as well.
+  // interaction as well. For `OnHoverHeuristic`, `triggered_eagerness` must not
+  // be `kImmediate`; for `OnViewportHeuristic`, it must be `kModerate` or
+  // `kEager`.
   [[nodiscard]] bool OnPointerDownHeuristic(const KURL& url);
   [[nodiscard]] bool OnHoverHeuristic(
       const KURL& url,

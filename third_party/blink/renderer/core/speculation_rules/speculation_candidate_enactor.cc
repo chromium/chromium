@@ -10,6 +10,7 @@
 #include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "net/http/http_no_vary_search_data.h"
 #include "services/network/public/mojom/no_vary_search.mojom-blink.h"
 #include "third_party/blink/public/common/features.h"
@@ -139,13 +140,27 @@ bool SpeculationCandidateEnactor::OnViewportHeuristic(
     const KURL& url,
     mojom::blink::SpeculationEagerness triggered_eagerness,
     mojom::blink::SpeculationHost* host) {
+  using mojom::blink::SpeculationEagerness;
+  using mojom::blink::SpeculationHeuristic;
+
   // The moderate/eager viewport heuristics each enact candidates at exactly
   // their eagerness (matching PreloadingDecider's kModerateViewportHeuristic /
   // kEagerViewportHeuristic predictors).
-  const mojom::blink::SpeculationHeuristic heuristic =
-      triggered_eagerness == mojom::blink::SpeculationEagerness::kEager
-          ? mojom::blink::SpeculationHeuristic::kViewportEager
-          : mojom::blink::SpeculationHeuristic::kViewportModerate;
+  SpeculationHeuristic heuristic;
+  switch (triggered_eagerness) {
+    case SpeculationEagerness::kModerate:
+      heuristic = SpeculationHeuristic::kViewportModerate;
+      break;
+    case SpeculationEagerness::kEager:
+      heuristic = SpeculationHeuristic::kViewportEager;
+      break;
+    case SpeculationEagerness::kConservative:
+    case SpeculationEagerness::kImmediate:
+      // Viewport heuristics are only triggered for `kModerate` and `kEager`
+      // (by `AnchorElementInteractionTracker`). `kImmediate` candidates are
+      // enacted when sent, and `kConservative` has no viewport heuristic.
+      NOTREACHED();
+  }
   return EnactMatchingCandidates(url, {triggered_eagerness}, heuristic, host);
 }
 
