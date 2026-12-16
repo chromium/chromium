@@ -4,12 +4,17 @@
 
 #include "chrome/services/speech/speech_recognition_recognizer_impl.h"
 
+#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -32,9 +37,23 @@
 #include "components/soda/buildflags.h"
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/threading/sequence_bound.h"
+#include "base/threading/thread_restrictions.h"
+#include "media/mojo/mojom/speech_recognizer.mojom.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/system/functions.h"
+#endif
 
 #if BUILDFLAG(ENABLE_SODA_INTEGRATION_TESTS)
 #include "base/containers/span.h"
@@ -64,6 +83,37 @@ using GetCreateCountFn = int (*)();
 DISABLE_CFI_DLSYM int CallGetCreateCount(GetCreateCountFn get_create_count) {
   return get_create_count();
 }
+
+struct FakeSodaEnv {
+  FakeSodaEnv() {
+    base::FilePath exe_dir;
+    CHECK(base::PathService::Get(base::DIR_EXE, &exe_dir));
+    binary_path = exe_dir.AppendASCII(
+        base::GetNativeLibraryName("fake_soda_library_for_testing"));
+    CHECK(base::PathExists(binary_path));
+    fake_lib = base::ScopedNativeLibrary(binary_path);
+    CHECK(fake_lib.is_valid());
+    get_create_count = reinterpret_cast<GetCreateCountFn>(
+        fake_lib.GetFunctionPointer("GetFakeSodaLibraryCreateCount"));
+    CHECK(get_create_count);
+    CHECK(temp_dir.CreateUniqueTempDir());
+    packs[kPrimaryLanguageName] = AddPack(kPrimaryLanguageName);
+  }
+
+  base::FilePath AddPack(std::string_view lang) {
+    base::FilePath dir = temp_dir.GetPath().AppendASCII(lang);
+    CHECK(base::CreateDirectory(dir));
+    return dir;
+  }
+
+  int GetCreateCount() const { return CallGetCreateCount(get_create_count); }
+
+  base::FilePath binary_path;
+  base::ScopedNativeLibrary fake_lib;
+  GetCreateCountFn get_create_count = nullptr;
+  base::ScopedTempDir temp_dir;
+  base::flat_map<std::string, base::FilePath> packs;
+};
 
 }  // namespace
 
@@ -1174,79 +1224,448 @@ TEST_F(SpeechRecognitionRecognizerImplTest,
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(SpeechRecognitionRecognizerImplTest,
-       ServiceImplRequiresInstalledLanguagePackAndValidClientType) {
-  base::FilePath exe_dir;
-  ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe_dir));
-  base::FilePath fake_lib_path = exe_dir.AppendASCII(
-      base::GetNativeLibraryName("fake_soda_library_for_testing"));
-  ASSERT_TRUE(base::PathExists(fake_lib_path));
+namespace {
 
-  base::ScopedTempDir temp_dir;
-  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
-  const base::FilePath fr_pack = temp_dir.GetPath().AppendASCII("fr-FR");
-  const base::FilePath en_pack = temp_dir.GetPath().AppendASCII("en-US");
-  ASSERT_TRUE(base::CreateDirectory(fr_pack));
-  ASSERT_TRUE(base::CreateDirectory(en_pack));
+media::mojom::AudioDataS16Ptr CreateNonEmptyAudioBuffer(int sample_rate) {
+  auto buffer = media::mojom::AudioDataS16::New();
+  buffer->sample_rate = sample_rate;
+  buffer->channel_count = 1;
+  buffer->frame_count = sample_rate;
+  buffer->data.assign(sample_rate, 1);
+  return buffer;
+}
+
+struct DummyRecognizerClient {
+  DummyRecognizerClient() : receiver(remote.InitWithNewPipeAndPassReceiver()) {}
+
+  mojo::PendingRemote<media::mojom::SpeechRecognitionRecognizerClient> remote;
+  mojo::PendingReceiver<media::mojom::SpeechRecognitionRecognizerClient>
+      receiver;
+};
+
+void FlushCurrentSequence() {
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+struct TestServiceHarness {
+  TestServiceHarness(const base::FilePath& binary_path,
+                     const base::flat_map<std::string, base::FilePath>& packs,
+                     const std::string& default_language = kPrimaryLanguageName)
+      : service(std::make_unique<SpeechRecognitionServiceImpl>(
+            service_remote.BindNewPipeAndPassReceiver())) {
+    service_remote->SetSodaPaths(binary_path, packs, default_language);
+  }
+
+  ~TestServiceHarness() {
+    context.reset();
+    audio_context.reset();
+    service.reset();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    FlushCurrentSequence();
+  }
+
+  void BindContext() {
+    service_remote->BindSpeechRecognitionContext(
+        context.BindNewPipeAndPassReceiver());
+  }
+
+  void BindAudioContext() {
+    service_remote->BindAudioSourceSpeechRecognitionContext(
+        audio_context.BindNewPipeAndPassReceiver());
+  }
+
+  const base::SequenceBound<SpeechRecognitionServiceImpl>& worker() const {
+    return service->off_main_thread_service_for_testing();
+  }
 
   mojo::Remote<media::mojom::SpeechRecognitionService> service_remote;
-  SpeechRecognitionServiceImpl service(
-      service_remote.BindNewPipeAndPassReceiver());
-  base::flat_map<std::string, base::FilePath> installed_packs;
-  installed_packs["fr-FR"] = fr_pack;
-  service.SetSodaPaths(fake_lib_path, installed_packs, "fr-FR");
+  std::unique_ptr<SpeechRecognitionServiceImpl> service;
+  mojo::Remote<media::mojom::SpeechRecognitionContext> context;
+  mojo::Remote<media::mojom::AudioSourceSpeechRecognitionContext> audio_context;
+};
 
-  auto try_bind = [&](mojo::Remote<media::mojom::SpeechRecognitionContext>& ctx,
-                      media::mojom::RecognizerClientType client_type,
+// Blocks `service`'s background sequence until destroyed.
+class ScopedSequenceBlocker {
+ public:
+  explicit ScopedSequenceBlocker(
+      const base::SequenceBound<SpeechRecognitionServiceImpl>& service) {
+    service.PostTaskWithThisObject(base::BindOnce(
+        [](scoped_refptr<State> state, SpeechRecognitionServiceImpl*) {
+          base::ScopedAllowBaseSyncPrimitivesForTesting allow;
+          state->entered.Signal();
+          state->release.Wait();
+        },
+        state_));
+    state_->entered.Wait();
+  }
+
+  ~ScopedSequenceBlocker() { state_->release.Signal(); }
+
+ private:
+  struct State : base::RefCountedThreadSafe<State> {
+    base::WaitableEvent entered;
+    base::WaitableEvent release;
+
+   private:
+    friend class base::RefCountedThreadSafe<State>;
+    ~State() = default;
+  };
+
+  scoped_refptr<State> state_ = base::MakeRefCounted<State>();
+};
+
+}  // namespace
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       ServiceImplRequiresInstalledLanguagePackAndValidClientType) {
+  FakeSodaEnv env;
+  base::flat_map<std::string, base::FilePath> installed_packs;
+  installed_packs["fr-FR"] = env.AddPack("fr-FR");
+
+  TestServiceHarness harness(env.binary_path, installed_packs, "fr-FR");
+  harness.BindContext();
+
+  auto try_bind = [&](media::mojom::RecognizerClientType client_type,
                       const std::string& language) {
     mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
-    mojo::PendingRemote<media::mojom::SpeechRecognitionRecognizerClient>
-        client_remote;
-    auto client_receiver = client_remote.InitWithNewPipeAndPassReceiver();
+    DummyRecognizerClient client;
     auto options = CreateOptions();
     options->language = language;
     options->recognizer_client_type = client_type;
 
     base::test::TestFuture<bool> future;
-    ctx->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
-                        std::move(client_remote), std::move(options),
-                        future.GetCallback());
+    harness.context->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
+                                    std::move(client.remote),
+                                    std::move(options), future.GetCallback());
     EXPECT_FALSE(future.Get());
     recognizer.FlushForTesting();
     return recognizer.is_connected();
   };
 
-  mojo::Remote<media::mojom::SpeechRecognitionContext> context;
-  service.BindSpeechRecognitionContext(context.BindNewPipeAndPassReceiver());
-
   // Missing `en-US` pack drops the receiver cleanly instead of hanging.
-  EXPECT_FALSE(
-      try_bind(context, media::mojom::RecognizerClientType::kTtc, "en-US"));
+  EXPECT_FALSE(try_bind(media::mojom::RecognizerClientType::kTtc, "en-US"));
 
   // Once `en-US` is registered, both exact (`en-US`) and subtag (`en-GB`) bind.
-  installed_packs[kPrimaryLanguageName] = en_pack;
-  service.SetSodaConfigPaths(installed_packs);
-  EXPECT_TRUE(
-      try_bind(context, media::mojom::RecognizerClientType::kTtc, "en-US"));
-  EXPECT_TRUE(
-      try_bind(context, media::mojom::RecognizerClientType::kTtc, "en-GB"));
+  installed_packs[kPrimaryLanguageName] = env.packs[kPrimaryLanguageName];
+  harness.service_remote->SetSodaConfigPaths(installed_packs);
+  EXPECT_TRUE(try_bind(media::mojom::RecognizerClientType::kTtc, "en-US"));
+  EXPECT_TRUE(try_bind(media::mojom::RecognizerClientType::kTtc, "en-GB"));
 
   // Disallowed client types report a bad Mojo message.
-  mojo::test::BadMessageObserver bad_message;
+  base::test::TestFuture<std::string> bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      bad_message.GetSequenceBoundRepeatingCallback<const std::string&>());
   mojo::Remote<media::mojom::SpeechRecognitionRecognizer> bad_recognizer;
-  mojo::PendingRemote<media::mojom::SpeechRecognitionRecognizerClient>
-      bad_client;
-  auto bad_client_receiver = bad_client.InitWithNewPipeAndPassReceiver();
+  DummyRecognizerClient bad_client;
   auto bad_options = CreateOptions();
   bad_options->language = "en-US";
   bad_options->recognizer_client_type =
       media::mojom::RecognizerClientType::kDictation;
   base::test::TestFuture<bool> ignored_future;
-  context->BindRecognizer(bad_recognizer.BindNewPipeAndPassReceiver(),
-                          std::move(bad_client), std::move(bad_options),
-                          ignored_future.GetCallback());
-  EXPECT_EQ("Invalid SpeechRecognitionOptions provided",
-            bad_message.WaitForBadMessage());
+  harness.context->BindRecognizer(
+      bad_recognizer.BindNewPipeAndPassReceiver(), std::move(bad_client.remote),
+      std::move(bad_options), ignored_future.GetCallback());
+  EXPECT_EQ("Invalid SpeechRecognitionOptions provided", bad_message.Get());
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadRunsRecognizerAndConfigUpdatesOffMainSequence) {
+  base::test::ScopedFeatureList feature_list(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+  const int initial_create_count = env.GetCreateCount();
+
+  TestServiceHarness harness(env.binary_path, env.packs);
+  ASSERT_TRUE(harness.worker());
+
+  // Confirm the worker runs on a different sequence than the test main thread.
+  const auto main_runner = base::SequencedTaskRunner::GetCurrentDefault();
+  base::test::TestFuture<bool> runs_on_main;
+  harness.worker().PostTaskWithThisObject(base::BindOnce(
+      [](scoped_refptr<base::SequencedTaskRunner> main_runner,
+         base::OnceCallback<void(bool)> reply, SpeechRecognitionServiceImpl*) {
+        std::move(reply).Run(main_runner->RunsTasksInCurrentSequence());
+      },
+      main_runner, runs_on_main.GetSequenceBoundCallback()));
+  EXPECT_FALSE(runs_on_main.Get());
+
+  harness.BindContext();
+  mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+  base::test::TestFuture<bool> bind_future;
+  harness.context->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
+                                  receiver_.BindNewPipeAndPassRemote(),
+                                  CreateOptions(), bind_future.GetCallback());
+  EXPECT_FALSE(bind_future.Get());
+
+  // Blocking the background sequence must not block the service main sequence.
+  {
+    ScopedSequenceBlocker blocker(harness.worker());
+    harness.service_remote->SetSodaParams(/*mask_offensive_words=*/false);
+    harness.service_remote.FlushForTesting();
+  }
+
+  // Sending audio initializes SODA on the background sequence; updating config
+  // paths notifies the recognizer and resets SODA.
+  recognizer->SendAudioToSpeechRecognitionService(
+      CreateNonEmptyAudioBuffer(kSampleRate), std::nullopt);
+  recognizer.FlushForTesting();
+  EXPECT_EQ(initial_create_count + 1, env.GetCreateCount());
+
+  env.packs["fr-FR"] = env.AddPack("fr-FR");
+  harness.service_remote->SetSodaConfigPaths(env.packs);
+  harness.service_remote.FlushForTesting();
+  harness.worker().FlushPostedTasksForTesting();
+  EXPECT_EQ(initial_create_count + 2, env.GetCreateCount());
+
+  // `ResetSoda()` emits a STOP from tearing down the previous fake SODA
+  // instance, and `MarkDone()` emits a second STOP from the new instance.
+  recognizer->MarkDone();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return stopped_count_ == 2; }));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadSerializesConfigUpdateBeforeBindRecognizer) {
+  base::test::ScopedFeatureList feature_list(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+  base::flat_map<std::string, base::FilePath> installed_packs;
+  installed_packs["fr-FR"] = env.AddPack("fr-FR");
+
+  TestServiceHarness harness(env.binary_path, installed_packs, "fr-FR");
+  harness.BindContext();
+
+  // `en-US` is not registered yet, so binding on the open context pipe fails.
+  {
+    mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+    DummyRecognizerClient client;
+    auto options = CreateOptions();
+    options->language = kPrimaryLanguageName;
+    base::test::TestFuture<bool> bind_future;
+    harness.context->BindRecognizer(
+        recognizer.BindNewPipeAndPassReceiver(), std::move(client.remote),
+        std::move(options), bind_future.GetCallback());
+    EXPECT_FALSE(bind_future.Get());
+    recognizer.FlushForTesting();
+    EXPECT_FALSE(recognizer.is_connected());
+  }
+
+  // Queue a config update on the service pipe followed immediately by a bind on
+  // the already-open context pipe while the worker is blocked. Both must
+  // dispatch through the main sequence in order so the bind sees the updated
+  // config paths.
+  installed_packs[kPrimaryLanguageName] = env.packs[kPrimaryLanguageName];
+  mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+  DummyRecognizerClient client;
+  base::test::TestFuture<bool> bind_future;
+  {
+    ScopedSequenceBlocker blocker(harness.worker());
+    harness.service_remote->SetSodaConfigPaths(installed_packs);
+    auto options = CreateOptions();
+    options->language = kPrimaryLanguageName;
+    harness.context->BindRecognizer(
+        recognizer.BindNewPipeAndPassReceiver(), std::move(client.remote),
+        std::move(options), bind_future.GetCallback());
+    FlushCurrentSequence();
+  }
+  EXPECT_FALSE(bind_future.Get());
+  recognizer.FlushForTesting();
+  EXPECT_TRUE(recognizer.is_connected());
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadDisabledRunsOnMainSequence) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+
+  TestServiceHarness harness(env.binary_path, env.packs);
+  EXPECT_FALSE(harness.worker());
+  harness.BindContext();
+
+  mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+  base::test::TestFuture<bool> bind_future;
+  harness.context->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
+                                  receiver_.BindNewPipeAndPassRemote(),
+                                  CreateOptions(), bind_future.GetCallback());
+  EXPECT_FALSE(bind_future.Get());
+
+  recognizer->SendAudioToSpeechRecognitionService(
+      CreateNonEmptyAudioBuffer(kSampleRate), std::nullopt);
+  recognizer->MarkDone();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return stopped_count_ == 1; }));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadMissingPathsResetsService) {
+  base::test::ScopedFeatureList feature_list(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+  const base::FilePath missing_binary =
+      env.temp_dir.GetPath().AppendASCII("nonexistent_soda_binary");
+
+  // BindRecognizer with missing paths disconnects both context receiver sets,
+  // the recognizer, and the service.
+  {
+    TestServiceHarness harness(missing_binary, env.packs);
+    harness.BindContext();
+    harness.BindAudioContext();
+
+    mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+    DummyRecognizerClient client;
+    harness.context->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
+                                    std::move(client.remote), CreateOptions(),
+                                    base::DoNothing());
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !harness.service_remote.is_connected() &&
+             !harness.context.is_connected() &&
+             !harness.audio_context.is_connected() &&
+             !recognizer.is_connected();
+    }));
+
+    // Late context binds arriving after missing-files teardown are dropped.
+    mojo::Remote<media::mojom::SpeechRecognitionContext> late_context;
+    harness.service->BindSpeechRecognitionContext(
+        late_context.BindNewPipeAndPassReceiver());
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return !late_context.is_connected(); }));
+  }
+
+  // Queued BindAudioSourceFetcher calls with missing paths disconnect both
+  // context receiver sets and the service without dropping callbacks on an open
+  // receiver.
+  {
+    TestServiceHarness harness(missing_binary, env.packs);
+    harness.BindContext();
+    harness.BindAudioContext();
+
+    mojo::Remote<media::mojom::AudioSourceFetcher> first_fetcher;
+    mojo::Remote<media::mojom::AudioSourceFetcher> second_fetcher;
+    DummyRecognizerClient first_client;
+    DummyRecognizerClient second_client;
+    {
+      ScopedSequenceBlocker blocker(harness.worker());
+      harness.audio_context->BindAudioSourceFetcher(
+          first_fetcher.BindNewPipeAndPassReceiver(),
+          std::move(first_client.remote), CreateOptions(), base::DoNothing());
+      harness.audio_context->BindAudioSourceFetcher(
+          second_fetcher.BindNewPipeAndPassReceiver(),
+          std::move(second_client.remote), CreateOptions(), base::DoNothing());
+      FlushCurrentSequence();
+    }
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !harness.service_remote.is_connected() &&
+             !harness.context.is_connected() &&
+             !harness.audio_context.is_connected() &&
+             !first_fetcher.is_connected() && !second_fetcher.is_connected();
+    }));
+  }
+
+  // Destroying the main-thread service while `ResetReceivers()` is queued on
+  // the main sequence safely cancels the callback via WeakPtr.
+  {
+    TestServiceHarness harness(missing_binary, env.packs);
+    harness.BindContext();
+
+    mojo::Remote<media::mojom::SpeechRecognitionRecognizer> recognizer;
+    DummyRecognizerClient client;
+    harness.context->BindRecognizer(recognizer.BindNewPipeAndPassReceiver(),
+                                    std::move(client.remote), CreateOptions(),
+                                    base::DoNothing());
+    FlushCurrentSequence();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    harness.service.reset();
+    // Drain the queued main-sequence `ResetReceivers()` task after destruction.
+    FlushCurrentSequence();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !harness.service_remote.is_connected() &&
+             !harness.context.is_connected() && !recognizer.is_connected();
+    }));
+  }
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadServiceDestroyedWhileRecognizerActiveAndInFlight) {
+  base::test::ScopedFeatureList feature_list(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+
+  TestServiceHarness harness(env.binary_path, env.packs);
+  harness.BindContext();
+
+  mojo::Remote<media::mojom::SpeechRecognitionRecognizer> first_recognizer;
+  base::test::TestFuture<bool> first_future;
+  harness.context->BindRecognizer(first_recognizer.BindNewPipeAndPassReceiver(),
+                                  receiver_.BindNewPipeAndPassRemote(),
+                                  CreateOptions(), first_future.GetCallback());
+  EXPECT_FALSE(first_future.Get());
+
+  // Queue a config update and a second bind while the worker is blocked, then
+  // destroy the service before they execute.
+  mojo::Remote<media::mojom::SpeechRecognitionRecognizer> second_recognizer;
+  DummyRecognizerClient second_client;
+  {
+    ScopedSequenceBlocker blocker(harness.worker());
+    harness.service->SetSodaConfigPaths(env.packs);
+    harness.context->BindRecognizer(
+        second_recognizer.BindNewPipeAndPassReceiver(),
+        std::move(second_client.remote), CreateOptions(), base::DoNothing());
+    FlushCurrentSequence();
+    harness.service.reset();
+  }
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !harness.context.is_connected(); }));
+
+  // The already-created recognizer remains functional after service teardown.
+  first_recognizer->SendAudioToSpeechRecognitionService(
+      CreateNonEmptyAudioBuffer(kSampleRate), std::nullopt);
+  first_recognizer->MarkDone();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return stopped_count_ == 1; }));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       OffMainThreadWebSpeechAndAudioSourceFetcherWork) {
+  base::test::ScopedFeatureList feature_list(media::kSodaOffMainThread);
+  FakeSodaEnv env;
+  const int initial_create_count = env.GetCreateCount();
+
+  TestServiceHarness harness(env.binary_path, env.packs);
+
+  // Web Speech session and recognizer both run on the background sequence.
+  harness.BindContext();
+  mojo::Remote<media::mojom::SpeechRecognitionSession> session;
+  mojo::PendingRemote<media::mojom::SpeechRecognitionSessionClient>
+      session_client;
+  auto session_client_receiver =
+      session_client.InitWithNewPipeAndPassReceiver();
+  mojo::Remote<media::mojom::SpeechRecognitionAudioForwarder> audio_forwarder;
+  harness.context->BindWebSpeechRecognizer(
+      session.BindNewPipeAndPassReceiver(), std::move(session_client),
+      audio_forwarder.BindNewPipeAndPassReceiver(), /*channel_count=*/1,
+      kSampleRate, CreateOptions(), /*continuous=*/true);
+  session.FlushForTesting();
+  EXPECT_TRUE(session.is_connected());
+
+  audio_forwarder->AddAudioFromRenderer(CreateNonEmptyAudioBuffer(kSampleRate));
+  audio_forwarder.FlushForTesting();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_EQ(initial_create_count + 1, env.GetCreateCount());
+
+  session->Abort();
+  session.FlushForTesting();
+  session.reset();
+  audio_forwarder.reset();
+
+  // AudioSourceFetcher also binds on the background sequence.
+  harness.BindAudioContext();
+  mojo::Remote<media::mojom::AudioSourceFetcher> fetcher;
+  base::test::TestFuture<bool> bind_future;
+  harness.audio_context->BindAudioSourceFetcher(
+      fetcher.BindNewPipeAndPassReceiver(),
+      receiver_.BindNewPipeAndPassRemote(), CreateOptions(),
+      bind_future.GetCallback());
+  EXPECT_FALSE(bind_future.Get());
+  fetcher.FlushForTesting();
+  EXPECT_TRUE(fetcher.is_connected());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -1285,31 +1704,21 @@ TEST_F(SpeechRecognitionRecognizerImplTest,
 }
 
 TEST_F(SpeechRecognitionRecognizerImplTest, SilenceReleaseWithRealSodaClient) {
-  base::FilePath exe_dir;
-  ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe_dir));
-  base::FilePath fake_lib_path = exe_dir.AppendASCII(
-      base::GetNativeLibraryName("fake_soda_library_for_testing"));
-  ASSERT_TRUE(base::PathExists(fake_lib_path));
-
-  base::ScopedNativeLibrary fake_lib(fake_lib_path);
-  ASSERT_TRUE(fake_lib.is_valid());
-  auto get_create_count = reinterpret_cast<GetCreateCountFn>(
-      fake_lib.GetFunctionPointer("GetFakeSodaLibraryCreateCount"));
-  ASSERT_TRUE(get_create_count);
-  const int initial_create_count = CallGetCreateCount(get_create_count);
+  FakeSodaEnv env;
+  const int initial_create_count = env.GetCreateCount();
 
   CreateRecognizerWithSodaLibrary(CreateOptionsSkippingEmptyAudio(),
-                                  fake_lib_path);
+                                  env.binary_path);
 
   SendNonEmptyAudio();
-  EXPECT_EQ(initial_create_count + 1, CallGetCreateCount(get_create_count));
+  EXPECT_EQ(initial_create_count + 1, env.GetCreateCount());
 
   SendEmptyAudioPastSilenceThreshold();
   FlushSodaAndClientEvents();
   EXPECT_EQ(0, stopped_count_);
 
   SendNonEmptyAudio();
-  EXPECT_EQ(initial_create_count + 2, CallGetCreateCount(get_create_count));
+  EXPECT_EQ(initial_create_count + 2, env.GetCreateCount());
 
   recognizer_->MarkDone();
   FlushSodaAndClientEvents();

@@ -9,9 +9,13 @@
 
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
+#include "base/sequence_checker.h"
+#include "base/threading/sequence_bound.h"
+#include "base/types/pass_key.h"
 #include "media/mojo/mojom/speech_recognition.mojom.h"
 #include "media/mojo/mojom/speech_recognition_audio_forwarder.mojom.h"
 #include "media/mojo/mojom/speech_recognition_service.mojom.h"
@@ -22,7 +26,9 @@
 namespace speech {
 
 // Implements the SpeechRecognitionService with SODA on-device speech
-// recognition.
+// recognition. Each instance is sequence-affine; when
+// `media::kSodaOffMainThread` is enabled, the main-sequence instance delegates
+// work to a SequenceBound worker instance on a dedicated MayBlock sequence.
 class SpeechRecognitionServiceImpl
     : public media::mojom::SpeechRecognitionService,
       public media::mojom::AudioSourceSpeechRecognitionContext,
@@ -38,6 +44,10 @@ class SpeechRecognitionServiceImpl
 
   explicit SpeechRecognitionServiceImpl(
       mojo::PendingReceiver<media::mojom::SpeechRecognitionService> receiver);
+
+  // Constructs the off-main-thread worker instance owned via SequenceBound.
+  SpeechRecognitionServiceImpl(base::PassKey<SpeechRecognitionServiceImpl>,
+                               base::OnceClosure on_missing_files);
 
   SpeechRecognitionServiceImpl(const SpeechRecognitionServiceImpl&) = delete;
   SpeechRecognitionServiceImpl& operator=(const SpeechRecognitionServiceImpl&) =
@@ -93,9 +103,18 @@ class SpeechRecognitionServiceImpl
   // Removes an observer from the observer list.
   void RemoveObserver(Observer* observer);
 
+  const base::SequenceBound<SpeechRecognitionServiceImpl>&
+  off_main_thread_service_for_testing() const {
+    return off_main_thread_service_;
+  }
+
  protected:
   // Returns whether the binary and config paths exist.
   bool FilePathsExist();
+
+  // Closes context receivers and tears down the service when SODA files are
+  // missing.
+  void ResetOnMissingFiles();
 
   // Returns whether the recognizer was successfully created.
   bool CreateRecognizer(
@@ -119,6 +138,16 @@ class SpeechRecognitionServiceImpl
 
   base::ObserverList<Observer> observers_;
 
+ private:
+  void ResetReceivers();
+
+  // Invoked by the off-main-thread worker instance to reset the main-thread
+  // service and context receivers when SODA files are missing.
+  base::OnceClosure on_missing_files_;
+  bool reset_on_missing_files_ = false;
+  base::SequenceBound<SpeechRecognitionServiceImpl> off_main_thread_service_;
+
+  SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<SpeechRecognitionServiceImpl> weak_factory_{this};
 };
 

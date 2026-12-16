@@ -1009,6 +1009,17 @@ BASE_FEATURE(kResumeBackgroundVideo,
 BASE_FEATURE(kRevokeMediaSourceObjectURLOnAttach,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Hosts SpeechRecognitionServiceImpl recognizers and SODA lifecycle operations
+// on a dedicated background sequence instead of the speech recognition utility
+// process main thread. Disabled by default on Windows until a SODA.dll release
+// with thread-agnostic callstack verification is rolled out
+// (crbug.com/595532815).
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+BASE_FEATURE(kSodaOffMainThread, base::FEATURE_ENABLED_BY_DEFAULT);
+#else
+BASE_FEATURE(kSodaOffMainThread, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
+
 // Asks the Speech On-Device API (SODA) to run its TFLite models through the
 // XNNPACK delegate. Older SODA binaries ignore the request.
 BASE_FEATURE(kSodaXnnpackDelegate, base::FEATURE_DISABLED_BY_DEFAULT);

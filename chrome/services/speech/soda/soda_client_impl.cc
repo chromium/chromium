@@ -11,8 +11,10 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/native_library.h"
 #include "base/no_destructor.h"
 #include "base/scoped_native_library.h"
+#include "base/synchronization/lock.h"
 #include "build/build_config.h"
 #include "media/base/media_switches.h"
 #include "partition_alloc/memory_reclaimer.h"
@@ -21,14 +23,20 @@ namespace soda {
 
 namespace {
 
+// Protects access to `loaded_libraries` across sequences.
+base::Lock& GetLoadedLibrariesLock() {
+  static base::NoDestructor<base::Lock> lock;
+  return *lock;
+}
+
 // Keeps loaded SODA native libraries alive for the lifetime of the utility
 // process. Repeatedly unloading and reloading the SODA shared library across
 // SodaClientImpl instances re-runs C++ static initializers on every load
 // (leaking Windows TLS slots until TlsAlloc() aborts the process with
-// TLS_OUT_OF_INDEXES, and re-registering protobuf descriptors on the main
-// thread).
+// TLS_OUT_OF_INDEXES, and re-registering protobuf descriptors).
 base::ScopedNativeLibrary& GetOrLoadSodaLibrary(
     const base::FilePath& library_path) {
+  GetLoadedLibrariesLock().AssertAcquired();
   static base::NoDestructor<std::map<base::FilePath, base::ScopedNativeLibrary>>
       loaded_libraries;
   auto [it, inserted] =
@@ -42,25 +50,34 @@ base::ScopedNativeLibrary& GetOrLoadSodaLibrary(
 }  // namespace
 
 SodaClientImpl::SodaClientImpl(base::FilePath library_path) {
-  base::ScopedNativeLibrary& lib = GetOrLoadSodaLibrary(library_path);
-  create_soda_func_ = reinterpret_cast<CreateSodaFunction>(
-      lib.GetFunctionPointer("CreateExtendedSodaAsync"));
-  delete_soda_func_ = reinterpret_cast<DeleteSodaFunction>(
-      lib.GetFunctionPointer("DeleteExtendedSodaAsync"));
-  add_audio_func_ = reinterpret_cast<AddAudioFunction>(
-      lib.GetFunctionPointer("ExtendedAddAudio"));
-  mark_done_func_ = reinterpret_cast<MarkDoneFunction>(
-      lib.GetFunctionPointer("ExtendedSodaMarkDone"));
-  soda_start_func_ = reinterpret_cast<SodaStartFunction>(
-      lib.GetFunctionPointer("ExtendedSodaStart"));
-  update_recognition_context_func_ =
-      reinterpret_cast<UpdateRecognitionContextFunction>(
-          lib.GetFunctionPointer("UpdateRecognitionContext"));
+  bool is_valid = false;
+  base::NativeLibraryLoadError load_error;
+  {
+    base::AutoLock auto_lock(GetLoadedLibrariesLock());
+    base::ScopedNativeLibrary& lib = GetOrLoadSodaLibrary(library_path);
+    is_valid = lib.is_valid();
+    create_soda_func_ = reinterpret_cast<CreateSodaFunction>(
+        lib.GetFunctionPointer("CreateExtendedSodaAsync"));
+    delete_soda_func_ = reinterpret_cast<DeleteSodaFunction>(
+        lib.GetFunctionPointer("DeleteExtendedSodaAsync"));
+    add_audio_func_ = reinterpret_cast<AddAudioFunction>(
+        lib.GetFunctionPointer("ExtendedAddAudio"));
+    mark_done_func_ = reinterpret_cast<MarkDoneFunction>(
+        lib.GetFunctionPointer("ExtendedSodaMarkDone"));
+    soda_start_func_ = reinterpret_cast<SodaStartFunction>(
+        lib.GetFunctionPointer("ExtendedSodaStart"));
+    update_recognition_context_func_ =
+        reinterpret_cast<UpdateRecognitionContextFunction>(
+            lib.GetFunctionPointer("UpdateRecognitionContext"));
+    if (!is_valid) {
+      load_error = *lib.GetError();
+    }
+  }
 
-  if (!lib.is_valid()) {
+  if (!is_valid) {
     LOG(ERROR) << "SODA binary at " << library_path.value()
                << " could not be loaded.";
-    LOG(ERROR) << "Error: " << lib.GetError()->ToString();
+    LOG(ERROR) << "Error: " << load_error.ToString();
     DCHECK(false);
   }
 
@@ -72,7 +89,7 @@ SodaClientImpl::SodaClientImpl(base::FilePath library_path) {
   DCHECK(mark_done_func_);
   DCHECK(soda_start_func_);
 
-  if (!lib.is_valid()) {
+  if (!is_valid) {
     load_soda_result_ = LoadSodaResultValue::kBinaryInvalid;
 
     if (base::FeatureList::IsEnabled(media::kLogSodaLoadFailures)) {
@@ -91,7 +108,7 @@ SodaClientImpl::SodaClientImpl(base::FilePath library_path) {
 #if BUILDFLAG(IS_WIN)
   if (load_soda_result_ == LoadSodaResultValue::kBinaryInvalid) {
     base::UmaHistogramSparse("Accessibility.LiveCaption.LoadSodaErrorCode",
-                             lib.GetError()->code);
+                             load_error.code);
   }
 #endif  // BUILDFLAG(IS_WIN)
 }

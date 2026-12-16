@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
+
 #include "chrome/services/speech/soda/soda_async_impl.h"
 
 #if defined(_WIN32)
@@ -16,7 +18,7 @@ namespace {
 // unloaded (e.g. via FreeLibrary / dlclose) when a SodaClientImpl is destroyed
 // and later reloaded from disk, this counter is reset to 0 instead of
 // persisting across SodaClientImpl instances.
-int g_create_count = 0;
+constinit std::atomic<int> g_create_count{0};
 
 // Serialized SodaResponse with soda_type = STOP (2).
 constexpr char kStopResponse[] = {0x08, 0x02};
@@ -83,7 +85,7 @@ extern "C" {
 #endif
 
 FAKE_SODA_EXPORT void* CreateExtendedSodaAsync(SerializedSodaConfig config) {
-  ++g_create_count;
+  g_create_count.fetch_add(1, std::memory_order_relaxed);
   config.soda_config = nullptr;
   config.soda_config_size = 0;
   return new FakeSoda{config};
@@ -111,7 +113,7 @@ FAKE_SODA_EXPORT void ExtendedSodaMarkDone(void* soda_async_handle) {
 FAKE_SODA_EXPORT void ExtendedSodaStart(void* soda_async_handle) {}
 
 FAKE_SODA_EXPORT int GetFakeSodaLibraryCreateCount() {
-  return g_create_count;
+  return g_create_count.load(std::memory_order_relaxed);
 }
 
 }  // extern "C"
