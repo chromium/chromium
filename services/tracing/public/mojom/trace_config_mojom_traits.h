@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/component_export.h"
 #include "base/time/time.h"
 #include "base/token.h"
 #include "base/unguessable_token.h"
@@ -52,8 +53,9 @@ struct EnumTraits<tracing::mojom::BufferFillPolicy,
 
 // perfetto::TraceConfig::BufferConfig
 template <>
-class StructTraits<tracing::mojom::BufferConfigDataView,
-                   perfetto::TraceConfig::BufferConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::BufferConfigDataView,
+                 perfetto::TraceConfig::BufferConfig> {
  public:
   static uint32_t size_kb(const perfetto::TraceConfig::BufferConfig& src) {
     return src.size_kb();
@@ -70,8 +72,9 @@ class StructTraits<tracing::mojom::BufferConfigDataView,
 
 // perfetto::TraceConfig::DataSource
 template <>
-class StructTraits<tracing::mojom::DataSourceDataView,
-                   perfetto::TraceConfig::DataSource> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::DataSourceDataView,
+                 perfetto::TraceConfig::DataSource> {
  public:
   static const perfetto::DataSourceConfig& config(
       const perfetto::TraceConfig::DataSource& src) {
@@ -89,8 +92,9 @@ class StructTraits<tracing::mojom::DataSourceDataView,
 
 // perfetto::TraceConfig::BuiltinDataSource
 template <>
-class StructTraits<tracing::mojom::PerfettoBuiltinDataSourceDataView,
-                   perfetto::TraceConfig::BuiltinDataSource> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::PerfettoBuiltinDataSourceDataView,
+                 perfetto::TraceConfig::BuiltinDataSource> {
  public:
   static bool disable_clock_snapshotting(
       const perfetto::TraceConfig::BuiltinDataSource& src) {
@@ -123,8 +127,9 @@ class StructTraits<tracing::mojom::PerfettoBuiltinDataSourceDataView,
 
 // perfetto::TraceConfig::IncrementalStateConfig
 template <>
-class StructTraits<tracing::mojom::IncrementalStateConfigDataView,
-                   perfetto::TraceConfig::IncrementalStateConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::IncrementalStateConfigDataView,
+                 perfetto::TraceConfig::IncrementalStateConfig> {
  public:
   static uint32_t clear_period_ms(
       const perfetto::TraceConfig::IncrementalStateConfig& src) {
@@ -137,7 +142,8 @@ class StructTraits<tracing::mojom::IncrementalStateConfigDataView,
 
 // perfetto::TraceConfig
 template <>
-class StructTraits<tracing::mojom::TraceConfigDataView, perfetto::TraceConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::TraceConfigDataView, perfetto::TraceConfig> {
  public:
   static const std::vector<perfetto::TraceConfig::DataSource>& data_sources(
       const perfetto::TraceConfig& src) {

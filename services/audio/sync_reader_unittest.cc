@@ -56,7 +56,7 @@ enum OverflowTestCase {
   kOverflowByMax
 };
 
-static constexpr auto kOverflowTestCaseValues[]{
+static constexpr OverflowTestCase kOverflowTestCaseValues[]{
     kZero, kNoOverflow, kOverflowByOne, kOverflowByOneThousand, kOverflowByMax};
 
 class SyncReaderBitstreamTest : public TestWithParam<OverflowTestCase> {

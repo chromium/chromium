@@ -8,6 +8,7 @@
 #ifndef SERVICES_TRACING_PUBLIC_MOJOM_CONSOLE_CONFIG_MOJOM_TRAITS_H_
 #define SERVICES_TRACING_PUBLIC_MOJOM_CONSOLE_CONFIG_MOJOM_TRAITS_H_
 
+#include "base/component_export.h"
 #include "base/notreached.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "services/tracing/public/mojom/perfetto_service.mojom-shared.h"
@@ -45,8 +46,9 @@ struct EnumTraits<tracing::mojom::ConsoleOutput,
 };
 
 template <>
-class StructTraits<tracing::mojom::ConsoleConfigDataView,
-                   perfetto::protos::gen::ConsoleConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::ConsoleConfigDataView,
+                 perfetto::protos::gen::ConsoleConfig> {
  public:
   static perfetto::protos::gen::ConsoleConfig::Output output(
       const perfetto::protos::gen::ConsoleConfig& src) {

@@ -269,9 +269,9 @@ TEST_F(AudioServiceOutputDeviceTest, CreateBitStreamStream) {
   // At this point, the callback thread should be running. Send some data over
   // and verify that it's propagated to |env.callback|. Do it a few times.
   auto test_bus = media::AudioBus::Create(params);
-  constexpr uint8_t kAudioByteData = 127;
-  constexpr size_t kBitstreamDataSize = 512;
-  constexpr int kBitstreamFrames = 101;
+  static constexpr uint8_t kAudioByteData = 127;
+  static constexpr size_t kBitstreamDataSize = 512;
+  static constexpr int kBitstreamFrames = 101;
   for (int i = 0; i < 10; ++i) {
     test_bus->Zero();
     media::AudioGlitchInfo glitch_info{.duration = base::Milliseconds(100),

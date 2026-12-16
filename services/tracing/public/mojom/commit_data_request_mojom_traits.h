@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/component_export.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "services/tracing/public/mojom/perfetto_service.mojom-shared.h"
 #include "third_party/perfetto/include/perfetto/ext/tracing/core/commit_data_request.h"
@@ -19,8 +20,9 @@ namespace mojo {
 
 // ChunksToMove
 template <>
-class StructTraits<tracing::mojom::ChunksToMoveDataView,
-                   perfetto::CommitDataRequest::ChunksToMove> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::ChunksToMoveDataView,
+                 perfetto::CommitDataRequest::ChunksToMove> {
  public:
   static uint32_t page(const perfetto::CommitDataRequest::ChunksToMove& src) {
     return src.page();
@@ -39,8 +41,9 @@ class StructTraits<tracing::mojom::ChunksToMoveDataView,
 
 // ChunkPatch
 template <>
-class StructTraits<tracing::mojom::ChunkPatchDataView,
-                   perfetto::CommitDataRequest::ChunkToPatch::Patch> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::ChunkPatchDataView,
+                 perfetto::CommitDataRequest::ChunkToPatch::Patch> {
  public:
   static uint32_t offset(
       const perfetto::CommitDataRequest::ChunkToPatch::Patch& src) {
@@ -57,8 +60,9 @@ class StructTraits<tracing::mojom::ChunkPatchDataView,
 
 // ChunkToPatch
 template <>
-class StructTraits<tracing::mojom::ChunksToPatchDataView,
-                   perfetto::CommitDataRequest::ChunkToPatch> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::ChunksToPatchDataView,
+                 perfetto::CommitDataRequest::ChunkToPatch> {
  public:
   static uint32_t target_buffer(
       const perfetto::CommitDataRequest::ChunkToPatch& src) {
@@ -88,8 +92,9 @@ class StructTraits<tracing::mojom::ChunksToPatchDataView,
 
 // CommitDataRequest
 template <>
-class StructTraits<tracing::mojom::CommitDataRequestDataView,
-                   perfetto::CommitDataRequest> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::CommitDataRequestDataView,
+                 perfetto::CommitDataRequest> {
  public:
   static const std::vector<perfetto::CommitDataRequest::ChunksToMove>&
   chunks_to_move(const perfetto::CommitDataRequest& src) {

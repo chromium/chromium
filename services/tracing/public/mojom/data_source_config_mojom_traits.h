@@ -10,6 +10,7 @@
 
 #include <string>
 
+#include "base/component_export.h"
 #include "mojo/public/cpp/bindings/optional_as_pointer.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "services/tracing/public/mojom/perfetto_service.mojom-shared.h"
@@ -19,8 +20,9 @@
 
 namespace mojo {
 template <>
-class StructTraits<tracing::mojom::DataSourceConfigDataView,
-                   perfetto::DataSourceConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::DataSourceConfigDataView,
+                 perfetto::DataSourceConfig> {
  public:
   static const std::string& name(const perfetto::DataSourceConfig& src) {
     return src.name();

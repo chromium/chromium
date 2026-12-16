@@ -10,6 +10,7 @@
 
 #include <string>
 
+#include "base/component_export.h"
 #include "base/notreached.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "services/tracing/public/mojom/perfetto_service.mojom-shared.h"
@@ -17,8 +18,8 @@
 
 namespace mojo {
 template <>
-class StructTraits<tracing::mojom::ChromeConfigDataView,
-                   perfetto::ChromeConfig> {
+class COMPONENT_EXPORT(TRACING_MOJOM)
+    StructTraits<tracing::mojom::ChromeConfigDataView, perfetto::ChromeConfig> {
  public:
   static const std::string& trace_config(const perfetto::ChromeConfig& src) {
     return src.trace_config();
