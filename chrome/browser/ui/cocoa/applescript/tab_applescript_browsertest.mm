@@ -6,9 +6,9 @@
 
 #import <AppKit/AppKit.h>
 #include <Carbon/Carbon.h>
-#include <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 
+#include <string>
 #include <utility>
 
 #import "base/apple/foundation_util.h"
@@ -36,13 +36,17 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/navigation_handle_observer.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -276,11 +280,11 @@ NSAppleEventDescriptor* ExecuteGetPropertyEvent(TabAppleScript* tab,
   return [reply paramDescriptorForKeyword:keyDirectObject];
 }
 
-// Dispatches an AppleScript `set` Apple event for boolean property `key` on
-// `tab` and returns the Apple event error number (0 on success).
-int ExecuteSetBooleanPropertyEvent(TabAppleScript* tab,
-                                   NSString* key,
-                                   bool value) {
+// Dispatches an AppleScript `set` Apple event for property `key` on `tab` with
+// `value` and returns the Apple event error number (0 on success).
+int ExecuteSetPropertyEvent(TabAppleScript* tab,
+                            NSString* key,
+                            NSAppleEventDescriptor* value) {
   NSScriptObjectSpecifier* tab_spec = tab.objectSpecifier;
   NSPropertySpecifier* prop_spec = [[NSPropertySpecifier alloc]
       initWithContainerClassDescription:tab_spec.keyClassDescription
@@ -293,8 +297,7 @@ int ExecuteSetBooleanPropertyEvent(TabAppleScript* tab,
                                               returnID:kAutoGenerateReturnID
                                          transactionID:kAnyTransactionID];
   [event setParamDescriptor:prop_spec.descriptor forKeyword:keyDirectObject];
-  [event setParamDescriptor:[NSAppleEventDescriptor descriptorWithBoolean:value]
-                 forKeyword:keyAEData];
+  [event setParamDescriptor:value forKeyword:keyAEData];
 
   NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
   if (!reply) {
@@ -303,6 +306,15 @@ int ExecuteSetBooleanPropertyEvent(TabAppleScript* tab,
   NSAppleEventDescriptor* err_desc =
       [reply paramDescriptorForKeyword:keyErrorNumber];
   return err_desc ? err_desc.int32Value : 0;
+}
+
+// Dispatches an AppleScript `set` Apple event for boolean property `key` on
+// `tab` and returns the Apple event error number (0 on success).
+int ExecuteSetBooleanPropertyEvent(TabAppleScript* tab,
+                                   NSString* key,
+                                   bool value) {
+  return ExecuteSetPropertyEvent(
+      tab, key, [NSAppleEventDescriptor descriptorWithBoolean:value]);
 }
 
 // Executes `make new tab at <location> with properties <properties>` and
@@ -342,6 +354,47 @@ TabAppleScript* ExecuteCreateTabCommand(NSPositionalSpecifier* location,
       new_tab_spec.objectsByEvaluatingSpecifier);
 }
 
+// Dispatches a raw AppleScript `make new tab at end of <window> with
+// properties {<property_code>:<value>}` Apple event and returns the Apple event
+// error number (0 on success).
+int ExecuteCreateTabWithPropertyEvent(WindowAppleScript* window,
+                                      FourCharCode property_code,
+                                      NSAppleEventDescriptor* value) {
+  NSAppleEventDescriptor* location_record =
+      [NSAppleEventDescriptor recordDescriptor];
+  [location_record setDescriptor:window.objectSpecifier.descriptor
+                      forKeyword:keyAEObject];
+  [location_record
+      setDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:kAEEnd]
+         forKeyword:keyAEPosition];
+  NSAppleEventDescriptor* location_desc =
+      [location_record coerceToDescriptorType:typeInsertionLoc];
+
+  NSAppleEventDescriptor* properties_record =
+      [NSAppleEventDescriptor recordDescriptor];
+  [properties_record setDescriptor:value forKeyword:property_code];
+
+  NSAppleEventDescriptor* event =
+      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
+                                               eventID:kAECreateElement
+                                      targetDescriptor:nil
+                                              returnID:kAutoGenerateReturnID
+                                         transactionID:kAnyTransactionID];
+  [event
+      setParamDescriptor:[NSAppleEventDescriptor descriptorWithTypeCode:'CrTb']
+              forKeyword:keyAEObjectClass];
+  [event setParamDescriptor:location_desc forKeyword:keyAEInsertHere];
+  [event setParamDescriptor:properties_record forKeyword:keyAEPropData];
+
+  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
+  if (!reply) {
+    return -1;
+  }
+  NSAppleEventDescriptor* err_desc =
+      [reply paramDescriptorForKeyword:keyErrorNumber];
+  return err_desc ? err_desc.int32Value : 0;
+}
+
 // Evaluates `every tab of <window> whose <key> is <value>`.
 NSArray<TabAppleScript*>* EvaluateTabsWhosePropertyEquals(
     WindowAppleScript* window,
@@ -367,11 +420,91 @@ NSArray<TabAppleScript*>* EvaluateTabsWhosePropertyEquals(
       whose_spec.objectsByEvaluatingSpecifier);
 }
 
-// Verifies `value` is a non-nil boolean `NSNumber` equal to `expected`.
-void ExpectBooleanNumber(NSNumber* value, bool expected) {
-  ASSERT_TRUE(value);
-  EXPECT_EQ(CFBooleanGetTypeID(), CFGetTypeID((__bridge CFTypeRef)value));
-  EXPECT_NSEQ(@(expected), value);
+// Verifies the SDEF metadata for a read-only boolean property on `tab`.
+void ExpectReadOnlyBooleanPropertyMetadata(
+    NSScriptClassDescription* tab_class_desc,
+    NSString* key,
+    FourCharCode expected_code) {
+  EXPECT_EQ(expected_code, [tab_class_desc appleEventCodeForKey:key]);
+  EXPECT_NSEQ(@"boolean", [tab_class_desc typeForKey:key]);
+  EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:key]);
+  EXPECT_FALSE([tab_class_desc hasWritablePropertyForKey:key]);
+}
+
+// Verifies that an AppleScript `get` event for `key` on `tab` succeeds and
+// returns a `typeBoolean` descriptor equal to `expected`.
+void ExpectGetBooleanPropertyEvent(TabAppleScript* tab,
+                                   NSString* key,
+                                   bool expected) {
+  int error_number = -1;
+  NSAppleEventDescriptor* get_result =
+      ExecuteGetPropertyEvent(tab, key, &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
+  EXPECT_EQ(expected, static_cast<bool>(get_result.booleanValue));
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Loading) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  net::test_server::ControllableHttpResponse response(embedded_test_server(),
+                                                      "/slow");
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"loading", 'ldng');
+
+  // An unattached tab has no WebContents and returns NO.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.loading);
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+  TabAppleScript* tab = window.activeTab;
+  ASSERT_TRUE(tab);
+
+  EXPECT_FALSE(tab.loading);
+  ExpectGetBooleanPropertyEvent(tab, @"loading", false);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"loading", @YES));
+  EXPECT_NSEQ(@[ tab ], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                        @"loading", @NO));
+
+  // Start a navigation whose response is held open so `loading` reports true.
+  const GURL slow_url = embedded_test_server()->GetURL("/slow");
+  web_contents->GetController().LoadURL(
+      slow_url, content::Referrer(), ui::PAGE_TRANSITION_TYPED, std::string());
+  response.WaitForRequest();
+
+  EXPECT_TRUE(tab.loading);
+  ExpectGetBooleanPropertyEvent(tab, @"loading", true);
+  EXPECT_NSEQ(@[ tab ], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                        @"loading", @YES));
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"loading", @NO));
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(tab, @"loading", false));
+
+  // Complete the response and verify `loading` returns to false.
+  response.Send(net::HTTP_OK, "text/html", "<html><body>done</body></html>");
+  response.Done();
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+
+  EXPECT_FALSE(tab.loading);
+  ExpectGetBooleanPropertyEvent(tab, @"loading", false);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"loading", @YES));
+
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(tab, @"loading", true));
 }
 
 IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
@@ -385,13 +518,10 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
           classDescriptionWithAppleEventCode:'CrTb'];
   ASSERT_TRUE(tab_class_desc);
-  EXPECT_EQ(FourCharCode{'CrAu'},
-            [tab_class_desc appleEventCodeForKey:@"playingAudio"]);
-  EXPECT_NSEQ(@"boolean", [tab_class_desc typeForKey:@"playingAudio"]);
-  EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"playingAudio"]);
-  EXPECT_FALSE([tab_class_desc hasWritablePropertyForKey:@"playingAudio"]);
+  ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"playingAudio",
+                                        'CrAu');
 
-  // An unattached tab has no WebContents and returns nil.
+  // An unattached tab has no WebContents and returns NO.
   TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
   EXPECT_FALSE(unattached_tab.playingAudio);
 
@@ -408,18 +538,11 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
   TabAppleScript* silent_tab = window.tabs[0];
   TabAppleScript* audio_tab = window.tabs[1];
 
-  // Neither tab is playing audio initially, and the returned NSNumber is a
-  // boolean.
-  ExpectBooleanNumber(silent_tab.playingAudio, false);
-  ExpectBooleanNumber(audio_tab.playingAudio, false);
+  // Neither tab is playing audio initially.
+  EXPECT_FALSE(silent_tab.playingAudio);
+  EXPECT_FALSE(audio_tab.playingAudio);
 
-  int error_number = -1;
-  NSAppleEventDescriptor* get_result =
-      ExecuteGetPropertyEvent(audio_tab, @"playingAudio", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_FALSE(get_result.booleanValue);
+  ExpectGetBooleanPropertyEvent(audio_tab, @"playingAudio", false);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"playingAudio", @YES));
 
@@ -428,14 +551,9 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
   EXPECT_EQ("OK", content::EvalJs(audio_contents, "StartOscillator();"));
   waiter.WaitForAudibleState(true);
 
-  ExpectBooleanNumber(silent_tab.playingAudio, false);
-  ExpectBooleanNumber(audio_tab.playingAudio, true);
-  get_result =
-      ExecuteGetPropertyEvent(audio_tab, @"playingAudio", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_TRUE(get_result.booleanValue);
+  EXPECT_FALSE(silent_tab.playingAudio);
+  EXPECT_TRUE(audio_tab.playingAudio);
+  ExpectGetBooleanPropertyEvent(audio_tab, @"playingAudio", true);
 
   // `every tab of window 1 whose playing audio is true` returns only the
   // playing tab.
@@ -449,20 +567,20 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
   // `errAENotModifiable`.
   EXPECT_EQ(errAENotModifiable,
             ExecuteSetBooleanPropertyEvent(audio_tab, @"playingAudio", false));
-  EXPECT_NSEQ(@YES, audio_tab.playingAudio);
+  EXPECT_TRUE(audio_tab.playingAudio);
 
   // Muting a playing tab keeps `playing audio` true while `muted` is true.
   audio_contents->SetAudioMuted(true);
-  EXPECT_NSEQ(@YES, audio_tab.muted);
-  EXPECT_NSEQ(@YES, audio_tab.playingAudio);
+  EXPECT_TRUE(audio_tab.muted);
+  EXPECT_TRUE(audio_tab.playingAudio);
   audio_contents->SetAudioMuted(false);
-  EXPECT_NSEQ(@NO, audio_tab.muted);
+  EXPECT_FALSE(audio_tab.muted);
 
   // Navigate away to stop audio and verify `playing audio` returns to false.
   ASSERT_TRUE(content::NavigateToURL(audio_contents, GURL("about:blank")));
   waiter.WaitForAudibleState(false);
 
-  EXPECT_NSEQ(@NO, audio_tab.playingAudio);
+  EXPECT_FALSE(audio_tab.playingAudio);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"playingAudio", @YES));
 
@@ -486,12 +604,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"muted"]);
   EXPECT_TRUE([tab_class_desc hasWritablePropertyForKey:@"muted"]);
 
-  // An unattached tab has no WebContents and returns nil; non-boolean writes
-  // are safely ignored.
+  // An unattached tab has no WebContents and returns NO.
   TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
-  EXPECT_FALSE(unattached_tab.muted);
-  unattached_tab.muted = nil;
-  [unattached_tab setValue:NSNull.null forKey:@"muted"];
   EXPECT_FALSE(unattached_tab.muted);
 
   // Add a second tab so `whose` filtering can distinguish muted vs. unmuted
@@ -509,17 +623,11 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   TabAppleScript* first_tab = window.tabs[0];
   TabAppleScript* second_tab = window.tabs[1];
 
-  // Both tabs start unmuted, and the returned NSNumber is a boolean.
-  ExpectBooleanNumber(first_tab.muted, false);
-  ExpectBooleanNumber(second_tab.muted, false);
+  // Both tabs start unmuted.
+  EXPECT_FALSE(first_tab.muted);
+  EXPECT_FALSE(second_tab.muted);
 
-  int error_number = -1;
-  NSAppleEventDescriptor* get_result =
-      ExecuteGetPropertyEvent(second_tab, @"muted", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_FALSE(get_result.booleanValue);
+  ExpectGetBooleanPropertyEvent(second_tab, @"muted", false);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"muted", @YES));
 
@@ -529,13 +637,9 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   EXPECT_TRUE(second_contents->IsAudioMuted());
   EXPECT_EQ(TabMutedReason::kAppleScript,
             GetTabAudioMutedReason(second_contents));
-  ExpectBooleanNumber(first_tab.muted, false);
-  ExpectBooleanNumber(second_tab.muted, true);
-  get_result = ExecuteGetPropertyEvent(second_tab, @"muted", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_TRUE(get_result.booleanValue);
+  EXPECT_FALSE(first_tab.muted);
+  EXPECT_TRUE(second_tab.muted);
+  ExpectGetBooleanPropertyEvent(second_tab, @"muted", true);
 
   NSArray<TabAppleScript*>* muted_tabs =
       EvaluateTabsWhosePropertyEquals(window, tab_class_desc, @"muted", @YES);
@@ -545,22 +649,30 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   // Navigating to another URL preserves the AppleScript mute state.
   ASSERT_TRUE(content::NavigateToURL(second_contents, url2));
   EXPECT_TRUE(second_contents->IsAudioMuted());
-  EXPECT_NSEQ(@YES, second_tab.muted);
+  EXPECT_TRUE(second_tab.muted);
   EXPECT_EQ(TabMutedReason::kAppleScript,
             GetTabAudioMutedReason(second_contents));
 
-  // Non-NSNumber / nil writes via KVC are ignored without changing mute state.
-  second_tab.muted = nil;
-  [second_tab setValue:NSNull.null forKey:@"muted"];
+  // Non-boolean (`missing value`) AppleScript writes and `make new tab`
+  // properties fail coercion without changing mute state or creating a tab.
+  EXPECT_EQ(errAECoercionFail,
+            ExecuteSetPropertyEvent(
+                second_tab, @"muted",
+                [NSAppleEventDescriptor descriptorWithTypeCode:cMissingValue]));
   EXPECT_TRUE(second_contents->IsAudioMuted());
-  EXPECT_NSEQ(@YES, second_tab.muted);
+  EXPECT_TRUE(second_tab.muted);
+  EXPECT_EQ(errAECoercionFail,
+            ExecuteCreateTabWithPropertyEvent(
+                window, 'CrMu',
+                [NSAppleEventDescriptor descriptorWithTypeCode:cMissingValue]));
+  EXPECT_EQ(2, browser()->tab_strip_model()->count());
 
   // Unmuting via AppleScript `set` clears the mute state.
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(second_tab, @"muted", false));
   EXPECT_FALSE(second_contents->IsAudioMuted());
   EXPECT_EQ(TabMutedReason::kAppleScript,
             GetTabAudioMutedReason(second_contents));
-  EXPECT_NSEQ(@NO, second_tab.muted);
+  EXPECT_FALSE(second_tab.muted);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"muted", @YES));
 
@@ -571,16 +683,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   ASSERT_NE(TabStripModel::kNoTab, second_index);
   tab_strip->ExecuteContextMenuCommand(second_index,
                                        TabStripModel::CommandToggleSiteMuted);
-  EXPECT_NSEQ(@YES, second_tab.muted);
-  get_result = ExecuteGetPropertyEvent(second_tab, @"muted", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_TRUE(get_result.booleanValue);
+  EXPECT_TRUE(second_tab.muted);
+  ExpectGetBooleanPropertyEvent(second_tab, @"muted", true);
 
   tab_strip->ExecuteContextMenuCommand(second_index,
                                        TabStripModel::CommandToggleSiteMuted);
-  EXPECT_NSEQ(@NO, second_tab.muted);
+  EXPECT_FALSE(second_tab.muted);
 
   // `make new tab with properties {URL:..., muted:true}` applies muting before
   // navigation and persists it across the load.
@@ -608,7 +716,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
 
     nav_observer.Wait();
     EXPECT_TRUE(new_tab.webContents->IsAudioMuted());
-    ExpectBooleanNumber(new_tab.muted, true);
+    EXPECT_TRUE(new_tab.muted);
     EXPECT_EQ(TabMutedReason::kAppleScript,
               GetTabAudioMutedReason(new_tab.webContents));
   }
@@ -616,7 +724,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   // Closing the tab invalidates its WebContents weak pointer.
   [second_tab handlesCloseScriptCommand:nil];
   EXPECT_FALSE(second_tab.muted);
-  second_tab.muted = @YES;
+  second_tab.muted = YES;
   EXPECT_FALSE(second_tab.muted);
 }
 
@@ -635,19 +743,15 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"pinned"]);
   EXPECT_TRUE([tab_class_desc hasWritablePropertyForKey:@"pinned"]);
 
-  // An unattached tab has no WebContents and returns nil; non-boolean writes
-  // are safely ignored, while boolean writes update `pendingPinned`.
+  // An unattached tab has no WebContents and returns NO; boolean writes update
+  // `pendingPinned`.
   TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
   EXPECT_FALSE(unattached_tab.pinned);
   EXPECT_FALSE(unattached_tab.pendingPinned);
-  unattached_tab.pinned = nil;
-  [unattached_tab setValue:NSNull.null forKey:@"pinned"];
-  EXPECT_FALSE(unattached_tab.pinned);
-  EXPECT_FALSE(unattached_tab.pendingPinned);
-  unattached_tab.pinned = @YES;
+  unattached_tab.pinned = YES;
   EXPECT_FALSE(unattached_tab.pinned);
   EXPECT_TRUE(unattached_tab.pendingPinned);
-  unattached_tab.pinned = @NO;
+  unattached_tab.pinned = NO;
   EXPECT_FALSE(unattached_tab.pinned);
   EXPECT_FALSE(unattached_tab.pendingPinned);
 
@@ -674,18 +778,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   TabAppleScript* second_tab = window.tabs[1];
   TabAppleScript* third_tab = window.tabs[2];
 
-  // All tabs start unpinned, and the returned NSNumber is a boolean.
-  ExpectBooleanNumber(first_tab.pinned, false);
-  ExpectBooleanNumber(second_tab.pinned, false);
-  ExpectBooleanNumber(third_tab.pinned, false);
+  // All tabs start unpinned.
+  EXPECT_FALSE(first_tab.pinned);
+  EXPECT_FALSE(second_tab.pinned);
+  EXPECT_FALSE(third_tab.pinned);
 
-  int error_number = -1;
-  NSAppleEventDescriptor* get_result =
-      ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_FALSE(get_result.booleanValue);
+  ExpectGetBooleanPropertyEvent(third_tab, @"pinned", false);
   EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
                                                    @"pinned", @YES));
 
@@ -696,15 +794,11 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   EXPECT_TRUE(tab_strip->IsTabPinned(0));
   EXPECT_FALSE(tab_strip->IsTabPinned(1));
   EXPECT_FALSE(tab_strip->IsTabPinned(2));
-  ExpectBooleanNumber(third_tab.pinned, true);
-  ExpectBooleanNumber(first_tab.pinned, false);
-  ExpectBooleanNumber(second_tab.pinned, false);
+  EXPECT_TRUE(third_tab.pinned);
+  EXPECT_FALSE(first_tab.pinned);
+  EXPECT_FALSE(second_tab.pinned);
 
-  get_result = ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_TRUE(get_result.booleanValue);
+  ExpectGetBooleanPropertyEvent(third_tab, @"pinned", true);
 
   NSArray<TabAppleScript*>* pinned_tabs =
       EvaluateTabsWhosePropertyEquals(window, tab_class_desc, @"pinned", @YES);
@@ -738,12 +832,20 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   ASSERT_TRUE(content::NavigateToURL(third_contents, url3));
   EXPECT_TRUE(
       tab_strip->IsTabPinned(tab_strip->GetIndexOfWebContents(third_contents)));
-  ExpectBooleanNumber(third_tab.pinned, true);
+  EXPECT_TRUE(third_tab.pinned);
 
-  // Non-NSNumber / nil writes via KVC are ignored without changing state.
-  third_tab.pinned = nil;
-  [third_tab setValue:NSNull.null forKey:@"pinned"];
-  ExpectBooleanNumber(third_tab.pinned, true);
+  // Non-boolean (`missing value`) AppleScript writes and `make new tab`
+  // properties fail coercion without changing state or creating a tab.
+  EXPECT_EQ(errAECoercionFail,
+            ExecuteSetPropertyEvent(
+                third_tab, @"pinned",
+                [NSAppleEventDescriptor descriptorWithTypeCode:cMissingValue]));
+  EXPECT_TRUE(third_tab.pinned);
+  EXPECT_EQ(errAECoercionFail,
+            ExecuteCreateTabWithPropertyEvent(
+                window, 'CrPn',
+                [NSAppleEventDescriptor descriptorWithTypeCode:cMissingValue]));
+  EXPECT_EQ(3, tab_strip->count());
 
   // Unpinning via AppleScript `set` moves the tab out of the pinned section.
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", false));
@@ -751,12 +853,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(third_contents));
   EXPECT_TRUE(tab_strip->IsTabPinned(0));
   EXPECT_FALSE(tab_strip->IsTabPinned(1));
-  ExpectBooleanNumber(third_tab.pinned, false);
-  get_result = ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
-  EXPECT_EQ(0, error_number);
-  ASSERT_TRUE(get_result);
-  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
-  EXPECT_FALSE(get_result.booleanValue);
+  EXPECT_FALSE(third_tab.pinned);
+  ExpectGetBooleanPropertyEvent(third_tab, @"pinned", false);
 
   // Unpinning an already-unpinned tab is a no-op.
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", false));
@@ -773,30 +871,30 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
       tab_strip->GetIndexOfWebContents(third_contents);
   EXPECT_TRUE(tab_strip->IsTabPinned(pinned_third_index));
   EXPECT_FALSE(tab_strip->GetTabGroupForTab(pinned_third_index).has_value());
-  ExpectBooleanNumber(third_tab.pinned, true);
+  EXPECT_TRUE(third_tab.pinned);
 
   // Direct `TabStripModel::SetTabPinned` updates are reflected by AppleScript.
   tab_strip->SetTabPinned(pinned_third_index, false);
-  ExpectBooleanNumber(third_tab.pinned, false);
+  EXPECT_FALSE(third_tab.pinned);
   tab_strip->SetTabPinned(tab_strip->GetIndexOfWebContents(second_contents),
                           false);
-  ExpectBooleanNumber(second_tab.pinned, false);
+  EXPECT_FALSE(second_tab.pinned);
 
-  // Deferred `tempPinned` is also applied if `setWebContents:` is called
+  // Deferred `_tempPinned` is also applied if `setWebContents:` is called
   // directly without going through `WindowAppleScript`.
   TabAppleScript* deferred_tab = [[TabAppleScript alloc] init];
-  deferred_tab.pinned = @YES;
+  deferred_tab.pinned = YES;
   ASSERT_TRUE(deferred_tab.pendingPinned);
   [deferred_tab setWebContents:second_contents];
   EXPECT_FALSE(deferred_tab.pendingPinned);
   EXPECT_TRUE(tab_strip->IsTabPinned(
       tab_strip->GetIndexOfWebContents(second_contents)));
-  ExpectBooleanNumber(deferred_tab.pinned, true);
+  EXPECT_TRUE(deferred_tab.pinned);
 
   // Closing the tab invalidates its WebContents weak pointer.
   [third_tab handlesCloseScriptCommand:nil];
   EXPECT_FALSE(third_tab.pinned);
-  third_tab.pinned = @YES;
+  third_tab.pinned = YES;
   EXPECT_FALSE(third_tab.pinned);
 }
 
@@ -843,12 +941,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedMakeNewTab) {
     ASSERT_TRUE(new_tab.webContents);
     EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(new_tab.webContents));
     EXPECT_TRUE(tab_strip->IsTabPinned(1));
-    ExpectBooleanNumber(new_tab.pinned, true);
+    EXPECT_TRUE(new_tab.pinned);
 
     nav_observer.Wait();
     EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(new_tab.webContents));
     EXPECT_TRUE(tab_strip->IsTabPinned(1));
-    ExpectBooleanNumber(new_tab.pinned, true);
+    EXPECT_TRUE(new_tab.pinned);
   }
 
   // `make new tab at beginning of tabs with properties {URL:..., pinned:true}`
@@ -877,12 +975,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedMakeNewTab) {
     ASSERT_TRUE(new_tab.webContents);
     EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(new_tab.webContents));
     EXPECT_TRUE(tab_strip->IsTabPinned(0));
-    ExpectBooleanNumber(new_tab.pinned, true);
+    EXPECT_TRUE(new_tab.pinned);
 
     nav_observer.Wait();
     EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(new_tab.webContents));
     EXPECT_TRUE(tab_strip->IsTabPinned(0));
-    ExpectBooleanNumber(new_tab.pinned, true);
+    EXPECT_TRUE(new_tab.pinned);
   }
 
   // `make new tab at end of window with properties {URL:..., pinned:false}`
@@ -906,11 +1004,11 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedMakeNewTab) {
     ASSERT_TRUE(new_tab.webContents);
     EXPECT_EQ(4, tab_strip->GetIndexOfWebContents(new_tab.webContents));
     EXPECT_FALSE(tab_strip->IsTabPinned(4));
-    ExpectBooleanNumber(new_tab.pinned, false);
+    EXPECT_FALSE(new_tab.pinned);
 
     nav_observer.Wait();
     EXPECT_FALSE(tab_strip->IsTabPinned(4));
-    ExpectBooleanNumber(new_tab.pinned, false);
+    EXPECT_FALSE(new_tab.pinned);
   }
 }
 
@@ -926,10 +1024,10 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedIgnoredWhenDisallowed) {
       [[WindowAppleScript alloc] initWithBrowser:popup_browser];
   ASSERT_EQ(1u, popup_window.tabs.count);
   TabAppleScript* popup_tab = popup_window.tabs[0];
-  ExpectBooleanNumber(popup_tab.pinned, false);
+  EXPECT_FALSE(popup_tab.pinned);
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(popup_tab, @"pinned", true));
   EXPECT_FALSE(popup_browser->GetTabStripModel()->IsTabPinned(0));
-  ExpectBooleanNumber(popup_tab.pinned, false);
+  EXPECT_FALSE(popup_tab.pinned);
   CloseBrowserSynchronously(popup_browser);
 
   // Mutations (both `set pinned` and `make new tab`) are ignored while any
@@ -950,7 +1048,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedIgnoredWhenDisallowed) {
   BrowserWindow::FromBrowser(other_browser)->DisableTabStripEditingForTesting();
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(tab, @"pinned", true));
   EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(0));
-  ExpectBooleanNumber(tab.pinned, false);
+  EXPECT_FALSE(tab.pinned);
   EXPECT_FALSE(ExecuteCreateTabCommand(end_of_window, @{@"pinned" : @YES}));
   EXPECT_EQ(1, browser()->GetTabStripModel()->count());
   CloseBrowserSynchronously(other_browser);
@@ -960,7 +1058,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedIgnoredWhenDisallowed) {
   BrowserWindow::FromBrowser(browser())->DisableTabStripEditingForTesting();
   EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(tab, @"pinned", true));
   EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(0));
-  ExpectBooleanNumber(tab.pinned, false);
+  EXPECT_FALSE(tab.pinned);
   EXPECT_FALSE(ExecuteCreateTabCommand(end_of_window, @{@"pinned" : @YES}));
   EXPECT_EQ(1, browser()->GetTabStripModel()->count());
 }

@@ -39,16 +39,16 @@ class WebContents;
 @property(readonly) NSString* title;
 
 // Is the tab loading any resource?
-@property(readonly) NSNumber* loading;
+@property(readonly) BOOL loading;
 
 // Is the tab currently playing audio?
-@property(readonly) NSNumber* playingAudio;
+@property(readonly) BOOL playingAudio;
 
 // Is the tab's audio muted?
-@property(copy) NSNumber* muted;
+@property BOOL muted;
 
 // Is the tab pinned?
-@property(copy) NSNumber* pinned;
+@property BOOL pinned;
 
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;

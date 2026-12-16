@@ -94,18 +94,6 @@ std::optional<TabStripLocation> FindTabStripLocation(
 //   make new tab with properties {URL:"http://google.com"}
 @property(nonatomic, copy) NSString* tempURL;
 
-// Contains the temporary mute state when a user creates a new tab with the
-// muted property specified like:
-//
-//   make new tab with properties {muted:true}
-@property(nonatomic, copy) NSNumber* tempMuted;
-
-// Contains the temporary pinned state when a user creates a new tab with the
-// pinned property specified like:
-//
-//   make new tab with properties {pinned:true}
-@property(nonatomic, copy) NSNumber* tempPinned;
-
 @property(readonly) Profile* profile;
 
 @property(readonly, getter=isJavaScriptEnabled) BOOL javaScriptEnabled;
@@ -121,11 +109,21 @@ std::optional<TabStripLocation> FindTabStripLocation(
   // couldn't be made to happen, and in tests things are torn down at odd times,
   // so it's best to use a real weak pointer.
   base::WeakPtr<content::WebContents> _webContents;
+
+  // Contains the temporary mute state when a user creates a new tab with the
+  // muted property specified like:
+  //
+  //   make new tab with properties {muted:true}
+  std::optional<bool> _tempMuted;
+
+  // Contains the temporary pinned state when a user creates a new tab with the
+  // pinned property specified like:
+  //
+  //   make new tab with properties {pinned:true}
+  std::optional<bool> _tempPinned;
 }
 
 @synthesize tempURL = _tempURL;
-@synthesize tempMuted = _tempMuted;
-@synthesize tempPinned = _tempPinned;
 
 - (Profile*)profile {
   return Profile::FromBrowserContext(_webContents->GetBrowserContext());
@@ -175,15 +173,17 @@ std::optional<TabStripLocation> FindTabStripLocation(
 
   // Apply any deferred pinned and mute state before navigating to `tempURL` so
   // the tab is already pinned/muted before the page loads. If
-  // `WindowAppleScript` already inserted the tab pinned, applying `tempPinned`
+  // `WindowAppleScript` already inserted the tab pinned, applying `_tempPinned`
   // here is a no-op.
-  if (NSNumber* tempPinned = self.tempPinned) {
-    self.tempPinned = nil;
+  if (_tempPinned.has_value()) {
+    BOOL tempPinned = *_tempPinned;
+    _tempPinned.reset();
     self.pinned = tempPinned;
   }
 
-  if (NSNumber* tempMuted = self.tempMuted) {
-    self.tempMuted = nil;
+  if (_tempMuted.has_value()) {
+    BOOL tempMuted = *_tempMuted;
+    _tempMuted.reset();
     self.muted = tempMuted;
   }
 
@@ -197,7 +197,7 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (BOOL)pendingPinned {
-  return !_webContents && self.tempPinned.boolValue;
+  return !_webContents && _tempPinned.value_or(false);
 }
 
 - (NSString*)URL {
@@ -260,70 +260,59 @@ std::optional<TabStripLocation> FindTabStripLocation(
   return base::SysUTF16ToNSString(title);
 }
 
-- (NSNumber*)loading {
+- (BOOL)loading {
   if (!_webContents) {
-    return nil;
+    return NO;
   }
 
-  BOOL loadingValue = _webContents->IsLoading() ? YES : NO;
-  return @(loadingValue);
+  return _webContents->IsLoading();
 }
 
-- (NSNumber*)playingAudio {
+- (BOOL)playingAudio {
   if (!_webContents) {
-    return nil;
+    return NO;
   }
 
-  return @(_webContents->IsCurrentlyAudible());
+  return _webContents->IsCurrentlyAudible();
 }
 
-- (NSNumber*)muted {
+- (BOOL)muted {
   if (!_webContents) {
-    return nil;
+    return NO;
   }
 
-  return @(_webContents->IsAudioMuted());
+  return _webContents->IsAudioMuted();
 }
 
-- (void)setMuted:(NSNumber*)muted {
-  NSNumber* mutedNumber = base::apple::ObjCCast<NSNumber>(muted);
-  if (!mutedNumber) {
-    return;
-  }
-
+- (void)setMuted:(BOOL)muted {
   // If a scripter sets `muted` before `_webContents` is set (for example, via
   // `make new tab with properties {muted:true}`), save it temporarily and apply
   // it once `_webContents` is attached.
   if (!_webContents) {
-    self.tempMuted = mutedNumber;
+    _tempMuted = muted;
     return;
   }
 
-  SetTabAudioMuted(_webContents.get(), mutedNumber.boolValue,
-                   TabMutedReason::kAppleScript, std::string());
+  SetTabAudioMuted(_webContents.get(), muted, TabMutedReason::kAppleScript,
+                   std::string());
 }
 
-- (NSNumber*)pinned {
+- (BOOL)pinned {
   std::optional<TabStripLocation> location =
       FindTabStripLocation(_webContents.get());
   if (!location) {
-    return nil;
+    return NO;
   }
 
-  return @(location->tab_strip->IsTabPinned(location->index));
+  return location->tab_strip->IsTabPinned(location->index);
 }
 
-- (void)setPinned:(NSNumber*)pinned {
-  NSNumber* pinnedNumber = base::apple::ObjCCast<NSNumber>(pinned);
-  if (!pinnedNumber) {
-    return;
-  }
-
+- (void)setPinned:(BOOL)pinned {
   // If a scripter sets `pinned` before `_webContents` is set (for example, via
   // `make new tab with properties {pinned:true}`), save it temporarily and
   // apply it once `_webContents` is attached.
   if (!_webContents) {
-    self.tempPinned = pinnedNumber;
+    _tempPinned = pinned;
     return;
   }
 
@@ -340,7 +329,7 @@ std::optional<TabStripLocation> FindTabStripLocation(
     return;
   }
 
-  const bool shouldPin = pinnedNumber.boolValue;
+  const bool shouldPin = pinned;
   if (location->tab_strip->IsTabPinned(location->index) == shouldPin) {
     return;
   }
