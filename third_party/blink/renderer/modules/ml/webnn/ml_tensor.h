@@ -19,9 +19,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ml_operand_data_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_typedefs.h"
+#include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
@@ -121,6 +123,11 @@ class MODULES_EXPORT MLTensor : public ScriptWrappable {
                        ExceptionState& exception_state);
 
  private:
+  // Removes `resolver` from `pending_reads_` and returns the result buffer
+  // allocated for it.
+  ArrayBufferContents TakeReadResultBuffer(
+      ScriptPromiseResolver<DOMArrayBuffer>* resolver);
+
   // The callback of reading from `WebNNTensor` by calling hardware accelerated
   // OS machine learning APIs.
   void OnDidReadTensor(webnn::ScopedTrace scoped_trace,
@@ -177,9 +184,12 @@ class MODULES_EXPORT MLTensor : public ScriptWrappable {
   // and destruction bypass `remote_tensor_` and use this handle instead.
   scoped_refptr<webnn::InRendererTensorHandle> in_renderer_handle_;
 
-  // Keep a set of unresolved `ScriptPromiseResolver`s which will be
-  // rejected when the Mojo pipe is unexpectedly disconnected.
-  HeapHashSet<Member<ScriptPromiseResolver<DOMArrayBuffer>>> pending_resolvers_;
+  // Unresolved `ScriptPromiseResolver`s which will be rejected when the Mojo
+  // pipe is unexpectedly disconnected. `pending_reads_` maps each
+  // `readTensor()` resolver to its preallocated result buffer.
+  HeapHashMap<Member<ScriptPromiseResolver<DOMArrayBuffer>>,
+              ArrayBufferContents>
+      pending_reads_;
   HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>>
       pending_byob_resolvers_;
 
