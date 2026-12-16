@@ -700,10 +700,10 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 #pragma mark - Private
 
-// Exits fullscreen mode.
-- (void)exitFullscreen {
+// Exits fullscreen mode with `trigger`.
+- (void)exitFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger {
   [HandlerForProtocol(_dispatcher, FullscreenCommands)
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:trigger
                        animated:YES];
 }
 
@@ -1736,7 +1736,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)showComposebox {
-  [self exitFullscreen];
+  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kComposebox];
   [self showComposeboxFromEntrypoint:ComposeboxEntrypoint::kOther
                            withQuery:nil];
 }
