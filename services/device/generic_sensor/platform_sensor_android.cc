@@ -5,9 +5,13 @@
 
 #include "services/device/generic_sensor/platform_sensor_android.h"
 
+#include <utility>
+
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
 #include "services/device/public/cpp/device_features.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -18,17 +22,31 @@ using base::android::JavaRef;
 using jni_zero::AttachCurrentThread;
 
 namespace device {
-namespace {
-void StartSensorBlocking(base::android::ScopedJavaGlobalRef<jobject> j_object,
-                         double frequency) {
-  device::Java_PlatformSensor_startSensor(AttachCurrentThread(), j_object,
-                                          frequency);
-}
 
-void StopSensorBlocking(base::android::ScopedJavaGlobalRef<jobject> j_object) {
-  device::Java_PlatformSensor_stopSensor(AttachCurrentThread(), j_object);
-}
-}  // namespace
+// Owns its own global ref to the Java PlatformSensor and runs blocking
+// SensorManager calls on a MayBlock sequence, so queued start/stop tasks
+// never copy a JNI global reference.
+class PlatformSensorAndroid::JavaSensorController {
+ public:
+  explicit JavaSensorController(
+      base::android::ScopedJavaGlobalRef<jobject> j_object)
+      : j_object_(std::move(j_object)) {}
+
+  JavaSensorController(const JavaSensorController&) = delete;
+  JavaSensorController& operator=(const JavaSensorController&) = delete;
+
+  void Start(double frequency) {
+    Java_PlatformSensor_startSensor(AttachCurrentThread(), j_object_,
+                                    frequency);
+  }
+
+  void Stop() {
+    Java_PlatformSensor_stopSensor(AttachCurrentThread(), j_object_);
+  }
+
+ private:
+  const base::android::ScopedJavaGlobalRef<jobject> j_object_;
+};
 
 // static
 scoped_refptr<PlatformSensorAndroid> PlatformSensorAndroid::Create(
@@ -45,6 +63,9 @@ scoped_refptr<PlatformSensorAndroid> PlatformSensorAndroid::Create(
   if (!sensor->j_object_) {
     return nullptr;
   }
+  sensor->controller_.emplace(
+      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()}),
+      sensor->j_object_);
 
   return sensor;
 }
@@ -82,9 +103,8 @@ double PlatformSensorAndroid::GetMaximumSupportedFrequency() {
 
 bool PlatformSensorAndroid::StartSensor(
     const PlatformSensorConfiguration& configuration) {
-  sequenced_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&StartSensorBlocking, j_object_,
-                                configuration.frequency()));
+  controller_.AsyncCall(&JavaSensorController::Start)
+      .WithArgs(configuration.frequency());
   return true;
 }
 
@@ -93,8 +113,7 @@ bool PlatformSensorAndroid::StartSensor(
 // was nullptr. Add a TODO to track the issue.
 void PlatformSensorAndroid::StopSensor() {
   if (j_object_) {
-    sequenced_task_runner_->PostTask(
-        FROM_HERE, base::BindOnce(&StopSensorBlocking, j_object_));
+    controller_.AsyncCall(&JavaSensorController::Stop);
   } else {
     base::debug::DumpWithoutCrashing();
   }

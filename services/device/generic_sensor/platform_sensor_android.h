@@ -8,8 +8,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/task/thread_pool.h"
+#include "base/threading/sequence_bound.h"
 #include "services/device/generic_sensor/platform_sensor.h"
 
 namespace device {
@@ -64,10 +63,11 @@ class PlatformSensorAndroid : public PlatformSensor {
       const PlatformSensorConfiguration& configuration) override;
 
  private:
+  class JavaSensorController;
+
   // Java object org.chromium.device.sensors.PlatformSensor
   base::android::ScopedJavaGlobalRef<jobject> j_object_;
-  const scoped_refptr<base::SequencedTaskRunner> sequenced_task_runner_ =
-      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()});
+  base::SequenceBound<JavaSensorController> controller_;
 };
 
 }  // namespace device
