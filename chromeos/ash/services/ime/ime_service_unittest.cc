@@ -8,7 +8,6 @@
 
 #include "ash/constants/ash_features.h"
 #include "base/functional/bind.h"
-#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -178,21 +177,6 @@ struct MockInputMethodHost : public mojom::InputMethodHost {
   std::u16string last_composition;
 };
 
-class TestFieldTrialParamsRetriever : public FieldTrialParamsRetriever {
- public:
-  explicit TestFieldTrialParamsRetriever() = default;
-  ~TestFieldTrialParamsRetriever() override = default;
-  TestFieldTrialParamsRetriever(const TestFieldTrialParamsRetriever&) = delete;
-  TestFieldTrialParamsRetriever& operator=(
-      const TestFieldTrialParamsRetriever&) = delete;
-
-  std::string GetFieldTrialParamValueByFeature(
-      const base::Feature& feature,
-      const std::string& param_name) override {
-    return base::StrCat({feature.name, "::", param_name});
-  }
-};
-
 class ImeServiceTest : public testing::Test, public mojom::InputMethodHost {
  public:
   ImeServiceTest() = default;
@@ -239,8 +223,7 @@ class ImeServiceTest : public testing::Test, public mojom::InputMethodHost {
   void SetUp() override {
     service_ = std::make_unique<ImeService>(
         remote_service_.BindNewPipeAndPassReceiver(),
-        TestImeSharedLibraryWrapper::GetInstance(),
-        std::make_unique<TestFieldTrialParamsRetriever>());
+        TestImeSharedLibraryWrapper::GetInstance());
     remote_service_->BindInputEngineManager(
         remote_manager_.BindNewPipeAndPassReceiver());
   }
@@ -396,14 +379,6 @@ TEST_F(ImeServiceTest, GetFieldTrialParamValueByFeatureNonConsidered) {
       "non-considered-feature", "param-name");
 
   EXPECT_STREQ(value, "");
-  delete[] value;
-}
-
-TEST_F(ImeServiceTest, GetFieldTrialParamValueByFeatureConsidered) {
-  const char* value = service_->GetFieldTrialParamValueByFeature(
-      "AutocorrectParamsTuning", "param-name");
-
-  EXPECT_STREQ(value, "AutocorrectParamsTuning::param-name");
   delete[] value;
 }
 

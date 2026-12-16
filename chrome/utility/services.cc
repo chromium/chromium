@@ -409,8 +409,8 @@ auto RunPrintCompositor(
 auto RunImeService(
     mojo::PendingReceiver<ash::ime::mojom::ImeService> receiver) {
   return std::make_unique<ash::ime::ImeService>(
-      std::move(receiver), ash::ime::ImeSharedLibraryWrapperImpl::GetInstance(),
-      std::make_unique<ash::ime::FieldTrialParamsRetrieverImpl>());
+      std::move(receiver),
+      ash::ime::ImeSharedLibraryWrapperImpl::GetInstance());
 }
 
 auto RunOrcaService(

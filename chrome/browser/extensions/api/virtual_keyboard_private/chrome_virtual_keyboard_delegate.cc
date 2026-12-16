@@ -535,9 +535,7 @@ void ChromeVirtualKeyboardDelegate::OnHasInputDevices(
   features.Append(GenerateFeatureFlag("multiword", true));
   features.Append(GenerateFeatureFlag("stylushandwriting", false));
   features.Append(GenerateFeatureFlag("roundCorners", false));
-  features.Append(GenerateFeatureFlag(
-      "autocorrectparamstuning",
-      base::FeatureList::IsEnabled(ash::features::kAutocorrectParamsTuning)));
+  features.Append(GenerateFeatureFlag("autocorrectparamstuning", false));
   features.Append(GenerateFeatureFlag("jelly", true));
   features.Append(GenerateFeatureFlag("japanesefunctionrow", false));
   features.Append(

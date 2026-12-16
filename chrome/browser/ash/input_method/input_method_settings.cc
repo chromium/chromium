@@ -8,10 +8,8 @@
 #include <optional>
 #include <string_view>
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/containers/fixed_flat_set.h"
-#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -144,9 +142,7 @@ mojom::LatinSettingsPtr CreateLatinSettings(
     const std::string& engine_id) {
   auto settings = mojom::LatinSettings::New();
   auto autocorrect_pref = GetPhysicalKeyboardAutocorrectPref(prefs, engine_id);
-  settings->autocorrect =
-      base::FeatureList::IsEnabled(features::kAutocorrectParamsTuning) ||
-      autocorrect_pref == AutocorrectPreference::kEnabled;
+  settings->autocorrect = autocorrect_pref == AutocorrectPreference::kEnabled;
   settings->predictive_writing =
       IsUsEnglishEngine(engine_id) &&
       IsPredictiveWritingPrefEnabled(prefs, engine_id);

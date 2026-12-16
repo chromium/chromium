@@ -123,10 +123,6 @@ bool IsTransliterationEngine(std::string_view engine_id) {
 
 bool IsPhysicalKeyboardAutocorrectEnabled(PrefService* prefs,
                                           std::string_view engine_id) {
-  if (base::FeatureList::IsEnabled(features::kAutocorrectParamsTuning)) {
-    return true;
-  }
-
   AutocorrectPreference preference =
       GetPhysicalKeyboardAutocorrectPref(*(prefs), engine_id);
   return preference == AutocorrectPreference::kEnabled ||

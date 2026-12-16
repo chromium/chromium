@@ -11,6 +11,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/notimplemented.h"
@@ -46,20 +47,11 @@ std::string ResolveDownloadPath(const base::FilePath& file) {
 
 }  // namespace
 
-std::string FieldTrialParamsRetrieverImpl::GetFieldTrialParamValueByFeature(
-    const base::Feature& feature,
-    const std::string& param_name) {
-  return base::GetFieldTrialParamValueByFeature(feature, param_name);
-}
-
-ImeService::ImeService(
-    mojo::PendingReceiver<mojom::ImeService> receiver,
-    ImeSharedLibraryWrapper* ime_shared_library_wrapper,
-    std::unique_ptr<FieldTrialParamsRetriever> field_trial_params_retriever)
+ImeService::ImeService(mojo::PendingReceiver<mojom::ImeService> receiver,
+                       ImeSharedLibraryWrapper* ime_shared_library_wrapper)
     : receiver_(this, std::move(receiver)),
       main_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
-      ime_shared_library_(ime_shared_library_wrapper),
-      field_trial_params_retriever_(std::move(field_trial_params_retriever)) {}
+      ime_shared_library_(ime_shared_library_wrapper) {}
 
 ImeService::~ImeService() = default;
 
@@ -158,7 +150,6 @@ void ImeService::RunInMainSequence(ImeSequencedTask task, int task_id) {
 
 bool ImeService::IsFeatureEnabled(const char* feature_name) {
   static const base::Feature* kConsideredFeatures[] = {
-      &features::kAutocorrectParamsTuning,
       &features::kImeDownloaderExperiment,
       &features::kUseDirectXkbLayoutForThaiKedmaneeInputMethod,
       &features::kUseDirectXkbLayoutForThaiTisInputMethod,
@@ -195,21 +186,8 @@ bool ImeService::IsFeatureEnabled(const char* feature_name) {
 const char* ImeService::GetFieldTrialParamValueByFeature(
     const char* feature_name,
     const char* param_name) {
-  char* c_string_value;
-
-  if (UNSAFE_TODO(
-          strcmp(feature_name, features::kAutocorrectParamsTuning.name)) == 0) {
-    std::string string_value =
-        field_trial_params_retriever_->GetFieldTrialParamValueByFeature(
-            features::kAutocorrectParamsTuning, param_name);
-    c_string_value =
-        new char[string_value.length() + 1];  // extra slot for NULL '\0' char
-    UNSAFE_TODO(strcpy(c_string_value, string_value.c_str()));
-  } else {
-    c_string_value = new char[1];
-    c_string_value[0] = '\0';
-  }
-
+  auto* c_string_value = new char[1];
+  c_string_value[0] = '\0';
   return c_string_value;
 }
 
