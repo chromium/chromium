@@ -44,6 +44,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -72,6 +73,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -447,7 +449,7 @@ IN_PROC_BROWSER_TEST_F(
             std::optional<bool>(true));
   EXPECT_THAT(surface.FindStr("htmlDir"),
               testing::Optional(testing::AnyOf("ltr", "rtl")));
-  EXPECT_EQ(surface.FindStr("triggerLabel"), "Share open tabs");
+  EXPECT_EQ(surface.FindStr("triggerLabel"), "Share tabs");
   EXPECT_EQ(surface.FindStr("searchPlaceholder"), "Search open tabs");
 
   auto* event_router = GlicPrivateTabSharingEventRouter::Get(profile());
@@ -1068,18 +1070,24 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(elig_session->sharing_manager()->PinTabs(
       {ntp_tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
 
-  // With 1/2 tabs pinned (`ntp_tab`), `maxSelectableTabs` must stay `2` and
-  // both `dynamic_tab` and `unicode_tab` rows must remain enabled!
+  // With 1/2 tabs pinned (`ntp_tab`), `maxSelectableTabs` must stay `2`,
+  // both `dynamic_tab` and `unicode_tab` rows must remain enabled, and
+  // `#maxTabsLimitRegion` must stay empty (no `#maxTabsLimitHint`)!
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(picker_rfh, content::JsReplace(R"(
       (() => {
         const app = document.querySelector('glic-tab-picker-app');
+        const limitRegion =
+            app.shadowRoot.querySelector('#maxTabsLimitRegion');
+        const limitHint = app.shadowRoot.querySelector('#maxTabsLimitHint');
         const rowDyn = app.shadowRoot.querySelector(
             '.tab-row[data-tab-id="' + $1 + '"]');
         const rowUni = app.shadowRoot.querySelector(
             '.tab-row[data-tab-id="' + $2 + '"]');
         return app.pinnedTabs.length === 1 &&
             app.maxSelectableTabs_ === 2 &&
+            limitRegion?.getAttribute('role') === 'status' &&
+            !limitHint &&
             !!rowDyn && !rowDyn.disabled &&
             rowDyn.getAttribute('aria-disabled') === 'false' &&
             !!rowUni && !rowUni.disabled &&
@@ -1091,31 +1099,51 @@ IN_PROC_BROWSER_TEST_F(
            true;
   }));
 
-  // Pinning `unicode_tab` brings total pins to 2/2, marking unpinned
-  // `dynamic_tab` `aria-disabled="true"` (still keyboard-focusable, with
-  // `aria-describedby="maxTabsLimitHint"`) while leaving pinned `unicode_tab`
-  // enabled so it can be unpinned!
+  // Pinning `unicode_tab` brings total pins to 2/2, rendering the visible
+  // `#maxTabsLimitHint` footer banner below `.tab-list` inside
+  // `#maxTabsLimitRegion` and marking unpinned `dynamic_tab`
+  // `aria-disabled="true"` (still keyboard-focusable, full-opacity button with
+  // 0.38 child opacity, `aria-describedby="maxTabsLimitHint"`) while leaving
+  // pinned `unicode_tab` enabled so it can be unpinned!
+  const std::string expected_limit_hint =
+      l10n_util::GetStringUTF8(IDS_GLIC_TAB_PICKER_MAX_TABS_LIMIT_HINT);
   ASSERT_TRUE(elig_session->sharing_manager()->PinTabs(
       {unicode_tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(picker_rfh, content::JsReplace(R"(
+    return content::EvalJs(picker_rfh,
+                           content::JsReplace(R"(
       (() => {
         const app = document.querySelector('glic-tab-picker-app');
+        const limitRegion =
+            app.shadowRoot.querySelector('#maxTabsLimitRegion');
+        const limitHint = app.shadowRoot.querySelector('#maxTabsLimitHint');
+        const tabList = app.shadowRoot.querySelector('.tab-list');
         const rowDyn = app.shadowRoot.querySelector(
             '.tab-row[data-tab-id="' + $1 + '"]');
         const rowUni = app.shadowRoot.querySelector(
             '.tab-row[data-tab-id="' + $2 + '"]');
+        const dynText = rowDyn?.querySelector('.tab-text');
         return app.pinnedTabs.length === 2 &&
+            limitRegion?.getAttribute('role') === 'status' &&
+            !!limitHint &&
+            limitHint.checkVisibility() &&
+            limitHint.getBoundingClientRect().height > 1 &&
+            limitHint.textContent.trim() === $3 &&
+            !!tabList &&
+            limitHint.getBoundingClientRect().top >=
+                tabList.getBoundingClientRect().bottom - 1 &&
             !!rowDyn && !rowDyn.disabled &&
             rowDyn.getAttribute('aria-disabled') === 'true' &&
             rowDyn.getAttribute('aria-describedby') === 'maxTabsLimitHint' &&
+            getComputedStyle(rowDyn).opacity === '1' &&
+            !!dynText &&
+            getComputedStyle(dynText).opacity === '0.38' &&
             !!rowUni && !rowUni.disabled &&
             rowUni.getAttribute('aria-disabled') === 'false';
       })()
     )",
-                                                          dynamic_tab_id,
-                                                          unicode_tab_id)) ==
-           true;
+                                              dynamic_tab_id, unicode_tab_id,
+                                              expected_limit_hint)) == true;
   }));
   // Activating an `aria-disabled="true"` row must NOT pin it. Wait for the
   // trusted click to be delivered and round-trip `getPinnedTabs` before
@@ -1149,6 +1177,31 @@ IN_PROC_BROWSER_TEST_F(
   static_cast<glic::GlicSharingManagerInternal*>(
       elig_session->sharing_manager())
       ->SetMaxPinnedTabs(5);
+  // After unpinning, `#maxTabsLimitHint` must be removed while the persistent
+  // `#maxTabsLimitRegion` live region stays mounted and `rowDyn` re-enables at
+  // full child opacity.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, content::JsReplace(R"(
+      (() => {
+        const app = document.querySelector('glic-tab-picker-app');
+        const limitRegion =
+            app.shadowRoot.querySelector('#maxTabsLimitRegion');
+        const limitHint = app.shadowRoot.querySelector('#maxTabsLimitHint');
+        const rowDyn = app.shadowRoot.querySelector(
+            '.tab-row[data-tab-id="' + $1 + '"]');
+        const dynText = rowDyn?.querySelector('.tab-text');
+        return app.pinnedTabs.length === 0 &&
+            limitRegion?.getAttribute('role') === 'status' &&
+            !limitHint &&
+            !!rowDyn &&
+            rowDyn.getAttribute('aria-disabled') === 'false' &&
+            !!dynText &&
+            getComputedStyle(dynText).opacity === '1';
+      })()
+    )",
+                                                          dynamic_tab_id)) ==
+           true;
+  }));
 
   // Navigate `dynamic_tab` to an ineligible URL -> `onPinCandidatesChanged`
   // removes it live so only `unicode_tab` remains!
@@ -1495,15 +1548,17 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
   SetupGeminiHostTab(gemini_tab->GetContents(), "conv-pepc");
 
   const std::string valid_query =
-      "cs=1&bg=%231e2430&fg=%23f0f4ff&tr=18&mr=24&fs=14&fw=500&ff=Google+Sans+"
-      "Flex";
+      "cs=1&bg=%231e2430&fg=%23f0f4ff&tr=18&th=44&mr=24&fs=14&fw=500&ff=Google+"
+      "Sans+Flex";
   const GURL picker_url(base::StringPrintf(
       "chrome-extension://%s/tab_picker.html?%s",
       extension_misc::kGlicExtensionId, valid_query.c_str()));
   ASSERT_TRUE(content::ExecJs(
       gemini_tab->GetContents(),
-      content::JsReplace("window.mountPickerIframe('picker-pepc', $1);",
-                         picker_url.spec())));
+      content::JsReplace(
+          "window.mountPickerIframe('picker-pepc', $1);"
+          "document.getElementById('picker-pepc').style.height = '48px';",
+          picker_url.spec())));
 
   content::RenderFrameHost* picker_rfh =
       WaitForConnectedPickerSubframe(gemini_tab->GetContents(), valid_query);
@@ -1521,12 +1576,18 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
     (() => {
       const app = document.querySelector('glic-tab-picker-app');
       const trig = app.shadowRoot.querySelector('#shareTabsTrigger');
+      const icon = app.shadowRoot.querySelector('.trigger-icon');
       const dlg = app.shadowRoot.querySelector('#tabMenu').getDialog();
       const trigCs = getComputedStyle(trig);
+      const iconCs = getComputedStyle(icon);
       const dlgCs = getComputedStyle(dlg);
       return {
         summary: app.getAppliedStyleSummaryForTesting(),
+        inlineSurfaceDim: app.style.getPropertyValue('--tp-surface-dim'),
+        inlineSurfaceSubtle: app.style.getPropertyValue('--tp-surface-subtle'),
         trigRadius: trigCs.borderRadius,
+        trigHeight: trigCs.height,
+        iconWidth: iconCs.width,
         trigColor: trigCs.color,
         trigFontSize: trigCs.fontSize,
         trigFontWeight: trigCs.fontWeight,
@@ -1542,10 +1603,17 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
   EXPECT_EQ(summary->FindBool("colorRejected"), std::optional<bool>(false));
   EXPECT_EQ(summary->FindBool("fontFamilyRejected"),
             std::optional<bool>(false));
+  EXPECT_EQ(summary->FindInt("triggerHeightPx"), 44);
+  // Dark custom palette (`rgb(30, 36, 48)`) must dim `--tp-surface-dim` and
+  // `--tp-surface-subtle` toward black (`rgb(23, 27, 36)`), not brighten them.
+  EXPECT_EQ(v.FindStr("inlineSurfaceDim"), "rgb(23, 27, 36)");
+  EXPECT_EQ(v.FindStr("inlineSurfaceSubtle"), "rgb(23, 27, 36)");
   EXPECT_GE(summary->FindDouble("contrastRatio").value_or(0.0), 4.5);
   EXPECT_EQ(v.FindStr("dlgBg"), "rgb(30, 36, 48)");
   EXPECT_EQ(v.FindStr("trigColor"), "rgb(240, 244, 255)");
   EXPECT_EQ(v.FindStr("trigRadius"), "18px");
+  EXPECT_EQ(v.FindStr("trigHeight"), "44px");
+  EXPECT_EQ(v.FindStr("iconWidth"), "24px");
   EXPECT_EQ(v.FindStr("dlgRadius"), "24px");
   EXPECT_EQ(v.FindStr("trigFontSize"), "14px");
   EXPECT_EQ(v.FindStr("trigFontWeight"), "500");
@@ -1561,6 +1629,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
         backgroundColor: '#fefefe',
         color: '#ffffff',
         triggerBorderRadiusPx: 999,
+        triggerHeightPx: 10,
         menuBorderRadiusPx: 2,
         fontSizePx: 3,
         fontWeight: 100,
@@ -1581,11 +1650,15 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
       const app = document.querySelector('glic-tab-picker-app');
       const trigCs = getComputedStyle(
           app.shadowRoot.querySelector('#shareTabsTrigger'));
+      const iconCs = getComputedStyle(
+          app.shadowRoot.querySelector('.trigger-icon'));
       const dlgCs = getComputedStyle(
           app.shadowRoot.querySelector('#tabMenu').getDialog());
       return {
         summary: app.getAppliedStyleSummaryForTesting(),
         trigRadius: trigCs.borderRadius,
+        trigHeight: trigCs.height,
+        iconWidth: iconCs.width,
         trigFontSize: trigCs.fontSize,
         trigFontWeight: trigCs.fontWeight,
         dlgBg: dlgCs.backgroundColor,
@@ -1599,21 +1672,25 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
   ASSERT_TRUE(cl_sum);
   EXPECT_EQ(cl_sum->FindBool("colorRejected"), std::optional<bool>(true));
   EXPECT_EQ(cl_sum->FindBool("fontFamilyRejected"), std::optional<bool>(true));
+  EXPECT_EQ(cl_sum->FindInt("triggerHeightPx"), 32);
   EXPECT_EQ(cl.FindStr("dlgBg"), "rgb(31, 31, 31)");
   EXPECT_EQ(cl.FindStr("trigRadius"), "24px");
+  EXPECT_EQ(cl.FindStr("trigHeight"), "32px");
+  EXPECT_EQ(cl.FindStr("iconWidth"), "20px");
   EXPECT_EQ(cl.FindStr("dlgRadius"), "8px");
   EXPECT_EQ(cl.FindStr("trigFontSize"), "12px");
   EXPECT_EQ(cl.FindStr("trigFontWeight"), "400");
   EXPECT_EQ(cl_sum->FindStr("fontFamily"), "Roboto, Arial, sans-serif");
 
   // Hostile postMessage #2: translucent camouflaged background (alpha < 1.0) +
-  // oversized font fs=48 + excessive weight fw=900.
+  // oversized font fs=48 + excessive weight fw=900 + oversized triggerHeightPx.
   ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
     document.getElementById('picker-pepc').contentWindow.postMessage({
       type: 'glic-tab-picker-style',
       style: {
         backgroundColor: 'rgba(255, 255, 255, 0.2)',
         color: '#000000',
+        triggerHeightPx: 120,
         fontSizePx: 48,
         fontWeight: 900,
       },
@@ -1623,7 +1700,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(picker_rfh, R"(
       document.querySelector('glic-tab-picker-app')
-          .getAppliedStyleSummaryForTesting().fontSizePx === 16
+          .getAppliedStyleSummaryForTesting().fontSizePx === 17
     )") == true;
   }));
 
@@ -1632,11 +1709,16 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
       const app = document.querySelector('glic-tab-picker-app');
       const trigCs = getComputedStyle(
           app.shadowRoot.querySelector('#shareTabsTrigger'));
+      const iconCs = getComputedStyle(
+          app.shadowRoot.querySelector('.trigger-icon'));
       const dlgCs = getComputedStyle(
           app.shadowRoot.querySelector('#tabMenu').getDialog());
       return {
         summary: app.getAppliedStyleSummaryForTesting(),
+        trigHeight: trigCs.height,
+        iconWidth: iconCs.width,
         trigFontSize: trigCs.fontSize,
+        trigLineHeight: trigCs.lineHeight,
         trigFontWeight: trigCs.fontWeight,
         dlgBg: dlgCs.backgroundColor,
       };
@@ -1647,30 +1729,288 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
   const base::DictValue* ch_sum = ch.FindDict("summary");
   ASSERT_TRUE(ch_sum);
   EXPECT_EQ(ch_sum->FindBool("colorRejected"), std::optional<bool>(true));
+  EXPECT_EQ(ch_sum->FindInt("triggerHeightPx"), 48);
   EXPECT_EQ(ch.FindStr("dlgBg"), "rgb(31, 31, 31)");
-  EXPECT_EQ(ch.FindStr("trigFontSize"), "16px");
+  EXPECT_EQ(ch.FindStr("trigHeight"), "48px");
+  EXPECT_EQ(ch.FindStr("iconWidth"), "24px");
+  EXPECT_EQ(ch.FindStr("trigFontSize"), "17px");
+  EXPECT_EQ(ch.FindStr("trigLineHeight"), "24px");
   EXPECT_EQ(ch.FindStr("trigFontWeight"), "600");
 
-  // Switch colorScheme ('dark' -> 'light') dynamically via postMessage.
+  // Responsive presets: mobile (44px height, 24px icon, 17px/24px text) and
+  // compact (32px height, 20px icon, 8px radius).
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        triggerHeightPx: 44,
+        fontSizePx: 17,
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      document.querySelector('glic-tab-picker-app')
+          .getAppliedStyleSummaryForTesting().triggerHeightPx === 44
+    )") == true;
+  }));
+  content::EvalJsResult mobile_res = content::EvalJs(picker_rfh, R"(
+    (() => {
+      const app = document.querySelector('glic-tab-picker-app');
+      const trigCs = getComputedStyle(
+          app.shadowRoot.querySelector('#shareTabsTrigger'));
+      const iconCs = getComputedStyle(
+          app.shadowRoot.querySelector('.trigger-icon'));
+      return {
+        summary: app.getAppliedStyleSummaryForTesting(),
+        trigHeight: trigCs.height,
+        iconWidth: iconCs.width,
+        iconHeight: iconCs.height,
+        trigFontSize: trigCs.fontSize,
+        trigLineHeight: trigCs.lineHeight,
+      };
+    })()
+  )");
+  ASSERT_TRUE(mobile_res.is_ok()) << mobile_res.ExtractError();
+  const base::DictValue& mob = mobile_res.ExtractDict();
+  const base::DictValue* mob_sum = mob.FindDict("summary");
+  ASSERT_TRUE(mob_sum);
+  EXPECT_EQ(mob_sum->FindInt("triggerHeightPx"), 44);
+  EXPECT_EQ(mob_sum->FindInt("fontSizePx"), 17);
+  EXPECT_EQ(mob.FindStr("trigHeight"), "44px");
+  EXPECT_EQ(mob.FindStr("iconWidth"), "24px");
+  EXPECT_EQ(mob.FindStr("iconHeight"), "24px");
+  EXPECT_EQ(mob.FindStr("trigFontSize"), "17px");
+  EXPECT_EQ(mob.FindStr("trigLineHeight"), "24px");
+
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        triggerHeightPx: 32,
+        triggerBorderRadiusPx: 8,
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      document.querySelector('glic-tab-picker-app')
+          .getAppliedStyleSummaryForTesting().triggerHeightPx === 32
+    )") == true;
+  }));
+  content::EvalJsResult compact_res = content::EvalJs(picker_rfh, R"(
+    (() => {
+      const app = document.querySelector('glic-tab-picker-app');
+      const trigCs = getComputedStyle(
+          app.shadowRoot.querySelector('#shareTabsTrigger'));
+      const iconCs = getComputedStyle(
+          app.shadowRoot.querySelector('.trigger-icon'));
+      return {
+        summary: app.getAppliedStyleSummaryForTesting(),
+        trigHeight: trigCs.height,
+        trigRadius: trigCs.borderRadius,
+        iconWidth: iconCs.width,
+        iconHeight: iconCs.height,
+      };
+    })()
+  )");
+  ASSERT_TRUE(compact_res.is_ok()) << compact_res.ExtractError();
+  const base::DictValue& cmp = compact_res.ExtractDict();
+  const base::DictValue* cmp_sum = cmp.FindDict("summary");
+  ASSERT_TRUE(cmp_sum);
+  EXPECT_EQ(cmp_sum->FindInt("triggerHeightPx"), 32);
+  EXPECT_EQ(cmp_sum->FindInt("triggerBorderRadiusPx"), 8);
+  EXPECT_EQ(cmp.FindStr("trigHeight"), "32px");
+  EXPECT_EQ(cmp.FindStr("trigRadius"), "8px");
+  EXPECT_EQ(cmp.FindStr("iconWidth"), "20px");
+  EXPECT_EQ(cmp.FindStr("iconHeight"), "20px");
+
+  // Transition directly from an active dark custom palette (non-empty inline
+  // `--tp-surface-dim`) to default Luminous dark colors (`rgb(31, 31, 31)` /
+  // `rgb(230, 230, 230)`): must remove prior inline custom CSS vars and
+  // restore built-in `:host([dark-mode])` defaults (`#171717`).
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        backgroundColor: '#1e2430',
+        color: '#f0f4ff',
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      document.querySelector('glic-tab-picker-app')
+          .style.getPropertyValue('--tp-surface-dim') !== ''
+    )") == true;
+  }));
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        backgroundColor: 'rgb(31, 31, 31)',
+        color: 'rgb(230, 230, 230)',
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      document.querySelector('glic-tab-picker-app')
+          .style.getPropertyValue('--tp-surface-dim') === ''
+    )") == true;
+  }));
+  content::EvalJsResult dark_default_res = content::EvalJs(picker_rfh, R"(
+    (() => {
+      const app = document.querySelector('glic-tab-picker-app');
+      const dlg = app.shadowRoot.querySelector('#tabMenu').getDialog();
+      return {
+        summary: app.getAppliedStyleSummaryForTesting(),
+        darkMode: app.darkMode,
+        inlineSurfaceDim: app.style.getPropertyValue('--tp-surface-dim'),
+        computedSurfaceDim:
+            getComputedStyle(app).getPropertyValue('--tp-surface-dim').trim(),
+        dlgBg: getComputedStyle(dlg).backgroundColor,
+      };
+    })()
+  )");
+  ASSERT_TRUE(dark_default_res.is_ok()) << dark_default_res.ExtractError();
+  const base::DictValue& dd = dark_default_res.ExtractDict();
+  const base::DictValue* dd_sum = dd.FindDict("summary");
+  ASSERT_TRUE(dd_sum);
+  EXPECT_EQ(dd_sum->FindBool("colorRejected"), std::optional<bool>(false));
+  EXPECT_EQ(dd_sum->FindInt("triggerHeightPx"), 36);
+  EXPECT_EQ(dd.FindBool("darkMode"), std::optional<bool>(true));
+  EXPECT_EQ(dd.FindStr("inlineSurfaceDim"), "");
+  EXPECT_EQ(dd.FindStr("computedSurfaceDim"), "#171717");
+  EXPECT_EQ(dd.FindStr("dlgBg"), "rgb(31, 31, 31)");
+
+  // Switch colorScheme ('dark' -> 'light'), apply a light custom palette
+  // (verifying non-empty inline `--tp-surface-dim`), then transition directly
+  // to default Luminous light colors (`rgb(255, 255, 255)` / `rgb(0, 0, 0)`):
+  // must remove inline custom vars and restore `:host` defaults (`#f2f0f0`).
   ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
     const ifr = document.getElementById('picker-pepc');
     ifr.style.colorScheme = 'light';
     ifr.contentWindow.postMessage({
       type: 'glic-tab-picker-style',
-      style: { colorScheme: 'light' },
+      style: {
+        colorScheme: 'light',
+        backgroundColor: '#f4f7ff',
+        color: '#101828',
+      },
     }, '*');
   )"));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(picker_rfh, R"(
       (() => {
         const app = document.querySelector('glic-tab-picker-app');
-        const dlg = app.shadowRoot.querySelector('#tabMenu').getDialog();
         return !app.darkMode &&
-            !document.documentElement.hasAttribute('dark-mode') &&
-            getComputedStyle(dlg).backgroundColor === 'rgb(255, 255, 255)';
+            app.style.getPropertyValue('--tp-surface-dim') !== '' &&
+            app.style.getPropertyValue('--tp-card-border') ===
+                'rgba(16, 24, 40, 0.12)';
       })()
     )") == true;
   }));
+  // Edge cases for custom-palette `--tp-surface-dim`:
+  // 1. Midtone bg + darker fg (`#767676` / `#000000`, 4.62:1 contrast with
+  //    `relativeLuminance < 0.25`): must lift away from `#000` (not dim toward
+  //    black) so primary text on `--tp-surface-dim` maintains >= 4.5:1.
+  // 2. Pure black bg + white fg (`#000000` / `#ffffff`): must lift away from
+  //    `rgb(0, 0, 0)` so `--tp-surface-dim` stays distinct from `--tp-surface`.
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        backgroundColor: '#767676',
+        color: '#000000',
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      (() => {
+        const app = document.querySelector('glic-tab-picker-app');
+        const s = app.getAppliedStyleSummaryForTesting();
+        return !s.colorRejected &&
+            s.backgroundColor === 'rgb(118, 118, 118)' &&
+            s.color === 'rgb(0, 0, 0)' &&
+            app.style.getPropertyValue('--tp-surface-dim') ===
+                'rgb(129, 129, 129)' &&
+            app.style.getPropertyValue('--tp-text-secondary') ===
+                'rgb(0, 0, 0)';
+      })()
+    )") == true;
+  }));
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'dark',
+        backgroundColor: '#000000',
+        color: '#ffffff',
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      (() => {
+        const app = document.querySelector('glic-tab-picker-app');
+        const s = app.getAppliedStyleSummaryForTesting();
+        return !s.colorRejected &&
+            s.backgroundColor === 'rgb(0, 0, 0)' &&
+            app.style.getPropertyValue('--tp-surface-dim') ===
+                'rgb(20, 20, 20)' &&
+            app.style.getPropertyValue('--tp-card-border') ===
+                'rgba(255, 255, 255, 0.08)';
+      })()
+    )") == true;
+  }));
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(), R"(
+    document.getElementById('picker-pepc').contentWindow.postMessage({
+      type: 'glic-tab-picker-style',
+      style: {
+        colorScheme: 'light',
+        backgroundColor: 'rgb(255, 255, 255)',
+        color: 'rgb(0, 0, 0)',
+      },
+    }, '*');
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh, R"(
+      document.querySelector('glic-tab-picker-app')
+          .style.getPropertyValue('--tp-surface-dim') === ''
+    )") == true;
+  }));
+  content::EvalJsResult light_default_res = content::EvalJs(picker_rfh, R"(
+    (() => {
+      const app = document.querySelector('glic-tab-picker-app');
+      const dlg = app.shadowRoot.querySelector('#tabMenu').getDialog();
+      return {
+        summary: app.getAppliedStyleSummaryForTesting(),
+        darkMode: app.darkMode,
+        htmlDarkMode: document.documentElement.hasAttribute('dark-mode'),
+        inlineSurfaceDim: app.style.getPropertyValue('--tp-surface-dim'),
+        computedSurfaceDim:
+            getComputedStyle(app).getPropertyValue('--tp-surface-dim').trim(),
+        dlgBg: getComputedStyle(dlg).backgroundColor,
+      };
+    })()
+  )");
+  ASSERT_TRUE(light_default_res.is_ok()) << light_default_res.ExtractError();
+  const base::DictValue& ld = light_default_res.ExtractDict();
+  const base::DictValue* ld_sum = ld.FindDict("summary");
+  ASSERT_TRUE(ld_sum);
+  EXPECT_EQ(ld_sum->FindBool("colorRejected"), std::optional<bool>(false));
+  EXPECT_EQ(ld.FindBool("darkMode"), std::optional<bool>(false));
+  EXPECT_EQ(ld.FindBool("htmlDarkMode"), std::optional<bool>(false));
+  EXPECT_EQ(ld.FindStr("inlineSurfaceDim"), "");
+  EXPECT_EQ(ld.FindStr("computedSurfaceDim"), "#f2f0f0");
+  EXPECT_EQ(ld.FindStr("dlgBg"), "rgb(255, 255, 255)");
 
   // Apply a dark custom palette while host `colorScheme` is `'light'`: verify
   // `<html dark-mode>` stays `false` (preserving Blink OOPIF canvas

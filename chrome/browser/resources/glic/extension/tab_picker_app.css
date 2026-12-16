@@ -13,6 +13,8 @@
   --tp-font-family: 'Google Sans Flex', 'Google Sans Text', 'Google Sans',
       -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
   --tp-trigger-radius: 20px;
+  --tp-trigger-height: 36px;
+  --tp-trigger-icon-size: 20px;
   --tp-menu-radius: 28px;
   --tp-font-size: 13px;
   --tp-font-weight: 400;
@@ -31,7 +33,7 @@
   --tp-hover: rgba(0, 0, 0, 0.08);
   --tp-pressed: rgba(0, 0, 0, 0.12);
   --tp-divider: rgba(0, 0, 0, 0.08);
-  --tp-card-border: rgba(0, 0, 0, 0.08);
+  --tp-card-border: rgba(0, 0, 0, 0.12);
   --tp-pill-bg: rgba(0, 0, 0, 0.08);
   --tp-pill-fg: #000000;
   --tp-check-border: rgba(0, 0, 0, 0.55);
@@ -48,11 +50,11 @@
   --tp-text-secondary: rgba(255, 255, 255, 0.55);
   --tp-surface: #1f1f1f;
   --tp-surface-dim: #171717;
-  --tp-surface-subtle: #2a2b2c;
+  --tp-surface-subtle: #171717;
   --tp-hover: rgba(230, 230, 230, 0.08);
   --tp-pressed: rgba(230, 230, 230, 0.12);
   --tp-divider: rgba(255, 255, 255, 0.10);
-  --tp-card-border: rgba(255, 255, 255, 0.12);
+  --tp-card-border: rgba(255, 255, 255, 0.08);
   --tp-pill-bg: rgba(255, 255, 255, 0.12);
   --tp-pill-fg: #e6e6e6;
   --tp-check-border: rgba(255, 255, 255, 0.55);
@@ -77,12 +79,12 @@
   font-variation-settings: var(--tp-font-variation-body-small);
   font-weight: var(--tp-font-weight, 400);
   gap: 8px;
-  height: 36px;
+  height: var(--tp-trigger-height, 36px);
   isolation: isolate;
   letter-spacing: normal;
   line-height: var(--tp-line-height, 17px);
-  min-height: 36px;
-  padding: 8px;
+  min-height: var(--tp-trigger-height, 36px);
+  padding: 0 8px;
   position: relative;
   text-align: start;
   width: 100%;
@@ -113,8 +115,8 @@
 }
 
 .trigger-row:focus-visible {
-  outline: 2px solid var(--tp-focus-ring);
-  outline-offset: -2px;
+  outline: 3px solid var(--tp-focus-ring);
+  outline-offset: -3px;
 }
 
 .trigger-icon {
@@ -122,13 +124,26 @@
   color: inherit;
   display: inline-flex;
   flex-shrink: 0;
-  height: 20px;
+  height: var(--tp-trigger-icon-size, 20px);
   justify-content: center;
-  width: 20px;
+  width: var(--tp-trigger-icon-size, 20px);
+}
+
+.trigger-icon svg {
+  height: 100%;
+  width: 100%;
+}
+
+.trigger-label-group {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
 }
 
 .trigger-label {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -144,14 +159,14 @@
   display: inline-flex;
   flex-shrink: 0;
   font-family: var(--tp-font-family);
-  font-size: 12px;
+  font-size: 13px;
   font-variation-settings: var(--tp-font-variation-body-small);
   font-weight: 400;
-  height: 20px;
+  height: 24px;
   justify-content: center;
-  line-height: 16px;
-  min-width: 20px;
-  padding: 0 7px;
+  line-height: 17px;
+  min-width: 24px;
+  padding: 0 8px;
 }
 
 .trigger-chevron {
@@ -185,7 +200,10 @@
   border-radius: var(--tp-menu-radius, 28px);
   box-shadow: none;
   box-sizing: border-box;
-  margin: 0;
+  /* Aligns downward and flip-inline opens with Luminous SubmenuItem's -8px
+   * block offset; cr_action_menu's @position-try --reset-after-end-offset
+   * (margin-block: 0) overrides this automatically on flip-block. */
+  margin: -8px 0 0;
   max-height: 360px;
   min-height: 96px;
   overflow: clip;
@@ -203,6 +221,7 @@
 .search-header {
   border-bottom: 1px solid var(--tp-divider);
   box-sizing: border-box;
+  flex-shrink: 0;
   padding: 10px 10px 8px;
 }
 
@@ -218,18 +237,18 @@
 }
 
 .search-box:focus-within {
-  outline: 2px solid var(--tp-focus-ring);
+  outline: 2px solid var(--tp-text-secondary);
   outline-offset: -2px;
 }
 
 .search-icon {
   align-items: center;
-  color: var(--tp-text-secondary);
+  color: var(--tp-text-primary);
   display: inline-flex;
   flex-shrink: 0;
-  height: 18px;
+  height: 20px;
   justify-content: center;
-  width: 18px;
+  width: 20px;
 }
 
 .search-input {
@@ -258,10 +277,25 @@
   opacity: 0.65;
 }
 
+.limit-banner-region {
+  flex-shrink: 0;
+}
+
+.limit-banner {
+  border-top: 1px solid var(--tp-divider);
+  color: var(--tp-text-secondary);
+  font-family: var(--tp-font-family);
+  font-size: 13px;
+  font-variation-settings: var(--tp-font-variation-body-small);
+  font-weight: 400;
+  line-height: 17px;
+  padding: 8px 18px 10px;
+}
+
 .tab-list {
   box-sizing: border-box;
   flex: 1 1 auto;
-  max-height: 292px;
+  min-height: 0;
   overflow-x: clip;
   overflow-y: auto;
   padding: 6px 8px 8px;
@@ -298,11 +332,11 @@
 .window-group-header {
   color: var(--tp-text-secondary);
   font-family: var(--tp-font-family);
-  font-size: 12px;
+  font-size: 13px;
   font-variation-settings: var(--tp-font-variation-body-small-emphasized);
   font-weight: 540;
   letter-spacing: normal;
-  line-height: 16px;
+  line-height: 17px;
   padding: 6px 10px 4px;
 }
 
@@ -321,7 +355,7 @@
   align-items: center;
   background: transparent;
   border: none;
-  border-radius: 16px;
+  border-radius: 20px;
   box-sizing: border-box;
   color: var(--tp-text-primary);
   cursor: pointer;
@@ -362,12 +396,15 @@
 
 #tabMenu .dropdown-item.tab-row[aria-disabled='true'] {
   cursor: default;
-  opacity: 0.45;
+}
+
+#tabMenu .dropdown-item.tab-row[aria-disabled='true'] > * {
+  opacity: 0.38;
 }
 
 #tabMenu .dropdown-item.tab-row:focus-visible {
-  outline: 2px solid var(--tp-focus-ring);
-  outline-offset: -2px;
+  outline: 3px solid var(--tp-focus-ring);
+  outline-offset: -3px;
 }
 
 .tab-favicon {
@@ -403,6 +440,7 @@
   font-weight: var(--tp-font-weight, 400);
   line-height: var(--tp-line-height, 17px);
   overflow: hidden;
+  text-align: match-parent;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -415,6 +453,7 @@
   font-weight: 400;
   line-height: 15px;
   overflow: hidden;
+  text-align: match-parent;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -422,16 +461,16 @@
 .tab-check {
   align-items: center;
   border: 1px solid var(--tp-check-border);
-  border-radius: 6px;
+  border-radius: 8px;
   box-sizing: border-box;
   color: var(--tp-check-fg);
   display: inline-flex;
   flex-shrink: 0;
-  height: 18px;
+  height: 20px;
   justify-content: center;
   transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1),
       border-color 150ms cubic-bezier(0.2, 0, 0, 1);
-  width: 18px;
+  width: 20px;
 }
 
 .tab-check.checked {
@@ -449,8 +488,8 @@
   .trigger-row:focus-visible,
   .search-box:focus-within,
   #tabMenu .dropdown-item.tab-row:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
   }
 
   #tabMenu::part(dialog),
@@ -461,7 +500,20 @@
 
   #tabMenu .dropdown-item.tab-row[aria-disabled='true'] {
     color: GrayText;
+  }
+
+  #tabMenu .dropdown-item.tab-row[aria-disabled='true'] > * {
     opacity: 1;
+  }
+
+  #tabMenu .dropdown-item.tab-row[aria-disabled='true'] .tab-favicon,
+  #tabMenu .dropdown-item.tab-row[aria-disabled='true'] .tab-title,
+  #tabMenu .dropdown-item.tab-row[aria-disabled='true'] .tab-host {
+    color: GrayText;
+  }
+
+  #tabMenu .dropdown-item.tab-row[aria-disabled='true'] .tab-check {
+    border-color: GrayText;
   }
 
   .tab-check {

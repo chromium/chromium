@@ -150,12 +150,19 @@ emulator failures tracked in crbug.com/544212552.
   `#tabMenu` on trigger occlusion, and gates trigger/row actions on
   `event.isTrusted`.
 - **Constrained PEPC styling**: Initial style tokens may arrive via URL query
-  parameters (`cs`, `bg`, `fg`, `tr`, `mr`, `fs`, `fw`, `ff`) and live updates
-  arrive via `postMessage` strictly from `window.top` on an allowlisted Gemini
-  Web origin; both paths pass through the same `applyValidatedStyleTokens_()`
-  validator. Colors must be opaque and satisfy >= 4.5:1 WCAG contrast (invalid
-  colors reset to defaults); border radii, font size (`12-16px`), font weight
-  (`400-600`), and font families are clamped/allowlisted.
+  parameters (`cs`, `bg`, `fg`, `tr`, `th`, `mr`, `fs`, `fw`, `ff`) and live
+  updates arrive via `postMessage` strictly from `window.top` on an allowlisted
+  Gemini Web origin; both paths pass through the same
+  `applyValidatedStyleTokens_()` validator. Colors must be opaque and satisfy
+  >= 4.5:1 WCAG contrast (invalid colors reset to defaults); border radii,
+  trigger height (`32-48px`), font size (`12-17px`), font weight (`400-600`),
+  and font families are clamped/allowlisted. Each `postMessage` replaces the
+  non-`colorScheme` token snapshot wholesale (so embedders sending updates must
+  include all active tokens such as `triggerHeightPx` rather than relying on
+  initial query values), and embedders must size the `<iframe>` height to at
+  least `triggerHeightPx` (otherwise `#shareTabsTrigger` overflows the iframe
+  viewport with `intersectionRatio < 0.99` and IOv2 occlusion protection
+  intentionally fails closed).
 
 ### `kWeb` Native Picker Guardrails
 

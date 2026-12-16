@@ -4,11 +4,11 @@
 
 import {html, nothing, repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {
-  GlicTabPickerAppElement, WindowTabGroup} from './tab_picker_app.js';
+import type {GlicTabPickerAppElement, WindowTabGroup} from './tab_picker_app.js';
 
-function renderTabRow(app: GlicTabPickerAppElement, group: WindowTabGroup,
-                      tab: chrome.glicPrivate.PinCandidateTab) {
+function renderTabRow(
+    app: GlicTabPickerAppElement, group: WindowTabGroup,
+    tab: chrome.glicPrivate.PinCandidateTab) {
   const isPinned = app.isTabPinned(tab);
   const isDisabled = app.isTabRowDisabled(isPinned);
   const faviconUrl = tab.faviconDataUrl || null;
@@ -26,8 +26,8 @@ function renderTabRow(app: GlicTabPickerAppElement, group: WindowTabGroup,
         ${
       faviconUrl ? html`
           <img class="favicon-img" src="${faviconUrl}" alt="">
-        `
-                 : html`
+        ` :
+                   html`
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
             <circle cx="8" cy="8" r="6" stroke="currentColor"
                 stroke-width="1.3">
@@ -40,26 +40,26 @@ function renderTabRow(app: GlicTabPickerAppElement, group: WindowTabGroup,
         `}
       </span>
       <span class="tab-text">
-        <span class="tab-title">${title}</span>
+        <span class="tab-title" dir="auto">${title}</span>
         <span class="tab-host" dir="ltr">${host}</span>
       </span>
       <span class="tab-check ${isPinned ? 'checked' : ''}" aria-hidden="true">
         ${
       isPinned ? html`
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
             <path
                 d="m9.727 14.773 7.472-7.472a.88.88 0 0 1 .637-.278c.242 0 .457.094.64.278a.87.87 0 0 1 .274.636.87.87 0 0 1-.273.637L10.375 16.7a.874.874 0 0 1-.637.278.874.874 0 0 1-.636-.278l-3.579-3.574a.87.87 0 0 1-.273-.637.87.87 0 0 1 .273-.636.883.883 0 0 1 .641-.278.88.88 0 0 1 .637.278Z">
             </path>
           </svg>
-        `
-               : ''}
+        ` :
+                 ''}
       </span>
     </button>
   `;
 }
 
-function renderWindowGroup(app: GlicTabPickerAppElement,
-                           group: WindowTabGroup) {
+function renderWindowGroup(
+    app: GlicTabPickerAppElement, group: WindowTabGroup) {
   return html`
     <div class="window-group" data-window-id="${group.windowId}"
         role="group" aria-label="${group.label}">
@@ -68,11 +68,12 @@ function renderWindowGroup(app: GlicTabPickerAppElement,
         <div class="window-group-header" aria-hidden="true">
           <span>${group.label}</span>
         </div>
-      `
-                              : ''}
+      ` :
+                                ''}
       ${
-      repeat(group.tabs, (tab) => tab.tabId,
-             (tab) => renderTabRow(app, group, tab))}
+      repeat(
+          group.tabs, (tab) => tab.tabId,
+          (tab) => renderTabRow(app, group, tab))}
     </div>
   `;
 }
@@ -94,15 +95,17 @@ export function getHtml(this: GlicTabPickerAppElement) {
       </path>
     </svg>
   </span>
-  <span class="trigger-label">$i18n{tabPickerShareTabsLabel}</span>
-  ${this.pinnedTabs.length > 0 ? html`
-    <span id="pinnedCountPill" class="count-pill" aria-hidden="true">
-      ${this.pinnedTabs.length}
-    </span>
-    <span id="pinnedCountSrLabel" class="sr-only">
-      ${this.getPinnedCountAriaLabel_()}
-    </span>
-  ` : ''}
+  <span class="trigger-label-group">
+    <span class="trigger-label">$i18n{tabPickerShareTabsLabel}</span>
+    ${this.pinnedTabs.length > 0 ? html`
+      <span id="pinnedCountPill" class="count-pill" aria-hidden="true">
+        ${this.pinnedTabs.length}
+      </span>
+      <span id="pinnedCountSrLabel" class="sr-only">
+        ${this.getPinnedCountAriaLabel_()}
+      </span>
+    ` : ''}
+  </span>
   <span class="trigger-chevron" aria-hidden="true">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
       <path
@@ -123,7 +126,7 @@ export function getHtml(this: GlicTabPickerAppElement) {
         @pointerdown="${this.onSearchAreaMouseover_}">
       <div class="search-box">
         <span class="search-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
             <circle cx="9" cy="9" r="5.75" stroke="currentColor"
                 stroke-width="1.6">
             </circle>
@@ -133,6 +136,7 @@ export function getHtml(this: GlicTabPickerAppElement) {
           </svg>
         </span>
         <input id="searchInput" class="search-input" type="search"
+            dir="${this.searchQuery_ ? 'auto' : nothing}"
             placeholder="$i18n{tabPickerSearchPlaceholder}"
             aria-label="$i18n{tabPickerSearchPlaceholder}"
             .value="${this.searchQuery_}" @input="${this.onSearchInput_}"
@@ -140,9 +144,6 @@ export function getHtml(this: GlicTabPickerAppElement) {
       </div>
     </div>
 
-    <span id="maxTabsLimitHint" class="sr-only">
-      $i18n{tabPickerMaxTabsLimitHint}
-    </span>
     <div id="emptyStateRegion" role="status" aria-live="polite">
       ${this.getTotalTabCount_() === 0 ? html`
         <div id="emptyState" class="empty-state">
@@ -162,6 +163,15 @@ export function getHtml(this: GlicTabPickerAppElement) {
       ${repeat(
           this.groupedTabs_, (group) => group.windowId,
           (group) => renderWindowGroup(this, group))}
+    </div>
+
+    <div id="maxTabsLimitRegion" class="limit-banner-region" role="status"
+        aria-live="polite">
+      ${this.isAtSelectionLimit_() ? html`
+        <div id="maxTabsLimitHint" class="limit-banner">
+          $i18n{tabPickerMaxTabsLimitHint}
+        </div>
+      ` : ''}
     </div>
   </div>
 </cr-action-menu>

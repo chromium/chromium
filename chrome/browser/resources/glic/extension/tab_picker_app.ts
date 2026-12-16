@@ -32,6 +32,7 @@ export interface PepcStyleTokens {
   backgroundColor?: string;
   color?: string;
   triggerBorderRadiusPx?: number;
+  triggerHeightPx?: number;
   menuBorderRadiusPx?: number;
   fontSizePx?: number;
   fontWeight?: number;
@@ -45,6 +46,7 @@ export interface AppliedStyleSummary {
   colorRejected: boolean;
   fontFamilyRejected: boolean;
   triggerBorderRadiusPx: number;
+  triggerHeightPx: number;
   menuBorderRadiusPx: number;
   fontSizePx: number;
   fontWeight: number;
@@ -78,6 +80,7 @@ const FATAL_DISCONNECT_ERRORS = [
   'local-account-mismatch',
 ];
 const DEFAULT_TRIGGER_RADIUS_PX = 20;
+const DEFAULT_TRIGGER_HEIGHT_PX = 36;
 const DEFAULT_MENU_RADIUS_PX = 28;
 const DEFAULT_FONT_SIZE_PX = 13;
 const DEFAULT_FONT_WEIGHT = 400;
@@ -156,6 +159,10 @@ function formatRgb(c: RgbColor): string {
 
 function formatRgba(c: RgbColor, alpha: number): string {
   return `rgba(${c.r}, ${c.g}, ${c.b}, ${alpha})`;
+}
+
+function rgbEquals(a: RgbColor, b: RgbColor): boolean {
+  return a.r === b.r && a.g === b.g && a.b === b.b;
 }
 
 function mixRgb(a: RgbColor, b: RgbColor, t: number): RgbColor {
@@ -288,6 +295,52 @@ export function computeContrastRatio(a: RgbColor, b: RgbColor): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+// Derives `--tp-surface-dim` / `--tp-surface-subtle` for a custom palette while
+// keeping `--tp-text-primary` (`fg`) >= `MIN_WCAG_CONTRAST_RATIO` and visually
+// distinct from `bg`.
+export function computeSurfaceDim(bg: RgbColor, fg: RgbColor): RgbColor {
+  const fgBrighter = relativeLuminance(fg) > relativeLuminance(bg);
+  const isDistinct = (c: RgbColor): boolean =>
+      Math.max(
+          Math.abs(c.r - bg.r), Math.abs(c.g - bg.g), Math.abs(c.b - bg.b)) >=
+      4;
+  const isValid = (c: RgbColor): boolean =>
+      isDistinct(c) && computeContrastRatio(fg, c) >= MIN_WCAG_CONTRAST_RATIO;
+
+  if (fgBrighter) {
+    // Lighter foreground on darker background: prefer dimming slightly toward
+    // black (matching Luminous dark #1F1F1F -> #171717).
+    const dimmed = mixRgb(bg, {r: 0, g: 0, b: 0}, 0.25);
+    if (isValid(dimmed)) {
+      return dimmed;
+    }
+    // Near-black backgrounds (e.g. #000000) cannot dim further; lift toward
+    // foreground while preserving >= 4.5:1 contrast.
+    for (const weight of [0.08, 0.06, 0.04]) {
+      const lifted = mixRgb(bg, fg, weight);
+      if (isValid(lifted)) {
+        return lifted;
+      }
+    }
+    return bg;
+  }
+
+  // Darker foreground on lighter/midtone background: prefer tinting slightly
+  // toward foreground (matching Luminous light #FFFFFF -> #F2F0F0).
+  const tinted = mixRgb(bg, fg, 0.06);
+  if (isValid(tinted)) {
+    return tinted;
+  }
+  // Low-headroom backgrounds (e.g. #767676 bg + #000 fg at 4.62:1) cannot
+  // darken toward foreground without dropping below 4.5:1; lift toward white
+  // instead, which strictly increases contrast against the darker foreground.
+  const lifted = mixRgb(bg, {r: 255, g: 255, b: 255}, 0.08);
+  if (isValid(lifted)) {
+    return lifted;
+  }
+  return bg;
+}
+
 export function sanitizeFontFamily(raw: string|undefined): {
   value: string,
   rejected: boolean,
@@ -389,6 +442,7 @@ export class GlicTabPickerAppElement extends CrLitElement {
     colorRejected: false,
     fontFamilyRejected: false,
     triggerBorderRadiusPx: DEFAULT_TRIGGER_RADIUS_PX,
+    triggerHeightPx: DEFAULT_TRIGGER_HEIGHT_PX,
     menuBorderRadiusPx: DEFAULT_MENU_RADIUS_PX,
     fontSizePx: DEFAULT_FONT_SIZE_PX,
     fontWeight: DEFAULT_FONT_WEIGHT,
@@ -543,6 +597,7 @@ export class GlicTabPickerAppElement extends CrLitElement {
     const bg = params.get('bg');
     const fg = params.get('fg');
     const tr = params.get('tr');
+    const th = params.get('th');
     const mr = params.get('mr');
     const fs = params.get('fs');
     const fw = params.get('fw');
@@ -555,6 +610,9 @@ export class GlicTabPickerAppElement extends CrLitElement {
     }
     if (tr !== null && tr.trim() !== '' && Number.isFinite(Number(tr))) {
       initialTokens.triggerBorderRadiusPx = Number(tr);
+    }
+    if (th !== null && th.trim() !== '' && Number.isFinite(Number(th))) {
+      initialTokens.triggerHeightPx = Number(th);
     }
     if (mr !== null && mr.trim() !== '' && Number.isFinite(Number(mr))) {
       initialTokens.menuBorderRadiusPx = Number(mr);
@@ -601,6 +659,10 @@ export class GlicTabPickerAppElement extends CrLitElement {
       if (typeof raw['triggerBorderRadiusPx'] === 'number' &&
           Number.isFinite(raw['triggerBorderRadiusPx'])) {
         next.triggerBorderRadiusPx = raw['triggerBorderRadiusPx'];
+      }
+      if (typeof raw['triggerHeightPx'] === 'number' &&
+          Number.isFinite(raw['triggerHeightPx'])) {
+        next.triggerHeightPx = raw['triggerHeightPx'];
       }
       if (typeof raw['menuBorderRadiusPx'] === 'number' &&
           Number.isFinite(raw['menuBorderRadiusPx'])) {
@@ -658,7 +720,8 @@ export class GlicTabPickerAppElement extends CrLitElement {
         } else {
           resolvedBg = parsedBg;
           resolvedFg = parsedFg;
-          applyCustomPalette = true;
+          applyCustomPalette = !rgbEquals(parsedBg, fallbackBg) ||
+              !rgbEquals(parsedFg, fallbackFg);
         }
       }
     }
@@ -666,18 +729,22 @@ export class GlicTabPickerAppElement extends CrLitElement {
     if (applyCustomPalette) {
       this.darkMode = relativeLuminance(resolvedBg) < 0.25;
 
-      // Ensure secondary text maintains >= 4.5:1 contrast against resolvedBg.
+      const surfaceDim = computeSurfaceDim(resolvedBg, resolvedFg);
+      const surfaceSubtle = surfaceDim;
+
+      // Ensure secondary text maintains >= 4.5:1 contrast against both
+      // `resolvedBg` and `surfaceDim` (used by `.search-box`).
       let secondaryMix = 0.32;
       let secondaryRgb = mixRgb(resolvedFg, resolvedBg, secondaryMix);
       while (secondaryMix > 0 &&
-             computeContrastRatio(secondaryRgb, resolvedBg) <
-                 MIN_WCAG_CONTRAST_RATIO) {
+             (computeContrastRatio(secondaryRgb, resolvedBg) <
+                  MIN_WCAG_CONTRAST_RATIO ||
+              computeContrastRatio(secondaryRgb, surfaceDim) <
+                  MIN_WCAG_CONTRAST_RATIO)) {
         secondaryMix = Math.max(0, secondaryMix - 0.04);
         secondaryRgb = mixRgb(resolvedFg, resolvedBg, secondaryMix);
       }
 
-      const surfaceDim = mixRgb(resolvedBg, resolvedFg, 0.06);
-      const surfaceSubtle = mixRgb(resolvedBg, resolvedFg, 0.08);
       const checkBorder = mixRgb(resolvedFg, resolvedBg, 0.35);
 
       this.style.setProperty('--tp-surface', formatRgb(resolvedBg));
@@ -688,7 +755,9 @@ export class GlicTabPickerAppElement extends CrLitElement {
       this.style.setProperty('--tp-hover', formatRgba(resolvedFg, 0.08));
       this.style.setProperty('--tp-pressed', formatRgba(resolvedFg, 0.12));
       this.style.setProperty('--tp-divider', formatRgba(resolvedFg, 0.12));
-      this.style.setProperty('--tp-card-border', formatRgba(resolvedFg, 0.14));
+      this.style.setProperty(
+          '--tp-card-border',
+          formatRgba(resolvedFg, this.darkMode ? 0.08 : 0.12));
       this.style.setProperty('--tp-pill-bg', formatRgba(resolvedFg, 0.12));
       this.style.setProperty('--tp-pill-fg', formatRgb(resolvedFg));
       this.style.setProperty('--tp-check-border', formatRgb(checkBorder));
@@ -707,19 +776,30 @@ export class GlicTabPickerAppElement extends CrLitElement {
     const triggerRadiusPx = tokens.triggerBorderRadiusPx !== undefined ?
         clampNumber(Math.round(tokens.triggerBorderRadiusPx), 0, 24) :
         DEFAULT_TRIGGER_RADIUS_PX;
+    const triggerHeightPx = tokens.triggerHeightPx !== undefined ?
+        clampNumber(Math.round(tokens.triggerHeightPx), 32, 48) :
+        DEFAULT_TRIGGER_HEIGHT_PX;
+    // Match Luminous mobile menu item preset (44px row height pairs with a
+    // 24px `m` leading icon, vs. 20px `s` on desktop/compact).
+    const triggerIconSizePx = triggerHeightPx >= 44 ? 24 : 20;
     const menuRadiusPx = tokens.menuBorderRadiusPx !== undefined ?
         clampNumber(Math.round(tokens.menuBorderRadiusPx), 8, 32) :
         DEFAULT_MENU_RADIUS_PX;
     const fontSizePx = tokens.fontSizePx !== undefined ?
-        clampNumber(Math.round(tokens.fontSizePx * 100) / 100, 12, 16) :
+        clampNumber(Math.round(tokens.fontSizePx * 100) / 100, 12, 17) :
         DEFAULT_FONT_SIZE_PX;
-    const lineHeightPx = Math.round(fontSizePx * 1.31);
+    // `fontSizePx >= 17` matches Luminous mobile `body-large` (17px / 24px);
+    // smaller desktop/compact sizes scale proportionally (~1.31x, 13px -> 17px
+    // `body-small`).
+    const lineHeightPx = fontSizePx >= 17 ? 24 : Math.round(fontSizePx * 1.31);
     const fontWeight = tokens.fontWeight !== undefined ?
         clampNumber(Math.round(tokens.fontWeight), 400, 600) :
         DEFAULT_FONT_WEIGHT;
     const sanitizedFont = sanitizeFontFamily(tokens.fontFamily);
 
     this.style.setProperty('--tp-trigger-radius', `${triggerRadiusPx}px`);
+    this.style.setProperty('--tp-trigger-height', `${triggerHeightPx}px`);
+    this.style.setProperty('--tp-trigger-icon-size', `${triggerIconSizePx}px`);
     this.style.setProperty('--tp-menu-radius', `${menuRadiusPx}px`);
     this.style.setProperty('--tp-font-size', `${fontSizePx}px`);
     this.style.setProperty('--tp-line-height', `${lineHeightPx}px`);
@@ -737,6 +817,7 @@ export class GlicTabPickerAppElement extends CrLitElement {
       colorRejected,
       fontFamilyRejected: sanitizedFont.rejected,
       triggerBorderRadiusPx: triggerRadiusPx,
+      triggerHeightPx,
       menuBorderRadiusPx: menuRadiusPx,
       fontSizePx,
       fontWeight,
@@ -1167,8 +1248,12 @@ export class GlicTabPickerAppElement extends CrLitElement {
     return tab.isPinned;
   }
 
+  protected isAtSelectionLimit_(): boolean {
+    return this.pinnedTabs.length >= this.maxSelectableTabs_;
+  }
+
   isTabRowDisabled(isPinned: boolean): boolean {
-    return !isPinned && this.pinnedTabs.length >= this.maxSelectableTabs_;
+    return !isPinned && this.isAtSelectionLimit_();
   }
 
   showWindowHeaders(): boolean {
