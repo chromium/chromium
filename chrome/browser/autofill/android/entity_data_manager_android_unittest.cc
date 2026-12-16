@@ -83,8 +83,6 @@ class EntityDataManagerAndroidTest : public testing::Test {
     prefs::RegisterProfilePrefs(prefs_.registry());
     personal_context::prefs::RegisterProfilePrefs(prefs_.registry());
     prefs_.registry()->RegisterIntegerPref(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings, 0);
-    prefs_.registry()->RegisterIntegerPref(
         optimization_guide::prefs::
             kAutofillPredictionImprovementsEnterprisePolicyAllowed,
         std::to_underlying(optimization_guide::EnterprisePolicyValue::kAllow),
@@ -406,7 +404,7 @@ TEST_F(EntityDataManagerAndroidTest,
 
   // Set policy to kDisable (2).
   prefs_.SetInteger(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       std::to_underlying(optimization_guide::EnterprisePolicyValue::kDisable));
 
   // Verify that setting is reported as disabled by policy and

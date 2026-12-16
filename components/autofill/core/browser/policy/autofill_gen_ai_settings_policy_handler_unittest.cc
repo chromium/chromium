@@ -11,6 +11,7 @@
 
 #include "base/values.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/personal_context/core/personal_context_prefs.h"
 #include "components/policy/core/browser/gen_ai_default_settings_policy_handler.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
@@ -53,7 +54,7 @@ class AutofillGenAiSettingsPolicyHandlerTest : public testing::Test {
   // Pref gating Ambient Autofill.
   std::optional<int> GetFindAndFillPrefValue() const {
     return GetPrefValue(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings);
+        personal_context::prefs::kFindAndFillWithGeminiSettings);
   }
 
   // Pref gating "Smarter form understanding".

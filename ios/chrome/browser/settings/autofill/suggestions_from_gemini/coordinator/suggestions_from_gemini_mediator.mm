@@ -7,7 +7,6 @@
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
-#import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/personal_context/core/personal_context_prefs.h"
 #import "components/prefs/ios/pref_observer_bridge.h"
 #import "components/prefs/pref_change_registrar.h"
@@ -44,7 +43,7 @@
     _prefChangeRegistrar.Init(prefService);
     _prefObserverBridge = std::make_unique<PrefObserverBridge>(self);
     _prefObserverBridge->ObserveChangesForPreference(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+        personal_context::prefs::kFindAndFillWithGeminiSettings,
         &_prefChangeRegistrar);
   }
   return self;
@@ -74,7 +73,7 @@
 
 - (void)onPreferenceChanged:(const std::string&)preferenceName {
   if (preferenceName ==
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings) {
+      personal_context::prefs::kFindAndFillWithGeminiSettings) {
     if (self.consumer) {
       [self.consumer setSuggestionsFromGeminiPolicyState:
                          GetSuggestionsFromGeminiPolicyState(_prefService)];

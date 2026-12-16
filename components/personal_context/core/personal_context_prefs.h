@@ -30,6 +30,14 @@ inline constexpr char kPersonalContextInAutofillSettingsToggleStatus[] =
 inline constexpr char kPersonalContextPrivateKey[] =
     "autofill.personal_context.private_key";
 
+// Integer pref controlled by the `AutofillGenAiSettings` enterprise policy
+// (and `GeminiSettings` / `GenAiDefaultSettings`) gating Ambient Autofill /
+// Personal Context. Values correspond to
+// `optimization_guide::EnterprisePolicyValue` (0 = Allow,
+// 1 = AllowWithoutLogging, 2 = Disable).
+inline constexpr char kFindAndFillWithGeminiSettings[] =
+    "autofill.personal_context.find_and_fill_with_gemini_settings";
+
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
 }  // namespace personal_context::prefs

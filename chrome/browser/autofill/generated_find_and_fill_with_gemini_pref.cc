@@ -10,7 +10,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/settings_private.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/personal_context/core/personal_context_prefs.h"
 #include "components/prefs/pref_service.h"
 
@@ -28,7 +27,7 @@ GeneratedFindAndFillWithGeminiPref::GeneratedFindAndFillWithGeminiPref(
           &GeneratedFindAndFillWithGeminiPref::OnSourcePreferencesChanged,
           base::Unretained(this)));
   prefs_registrar_.Add(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       base::BindRepeating(
           &GeneratedFindAndFillWithGeminiPref::OnSourcePreferencesChanged,
           base::Unretained(this)));
@@ -45,7 +44,7 @@ GeneratedFindAndFillWithGeminiPref::SetPref(const base::Value* value) {
 
   PrefService* const prefs = profile_->GetPrefs();
   const PrefService::Preference* const policy_pref = prefs->FindPreference(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings);
+      personal_context::prefs::kFindAndFillWithGeminiSettings);
   const int policy_value = policy_pref ? policy_pref->GetValue()->GetInt() : 0;
 
   if (policy_value ==
@@ -73,7 +72,7 @@ settings_api::PrefObject GeneratedFindAndFillWithGeminiPref::GetPrefObject()
 
   const PrefService* const prefs = profile_->GetPrefs();
   const PrefService::Preference* const policy_pref = prefs->FindPreference(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings);
+      personal_context::prefs::kFindAndFillWithGeminiSettings);
   const PrefService::Preference* const backing_pref = prefs->FindPreference(
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus);
 

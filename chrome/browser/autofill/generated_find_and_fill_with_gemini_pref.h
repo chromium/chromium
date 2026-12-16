@@ -23,7 +23,7 @@ inline constexpr char kGeneratedFindAndFillWithGeminiPref[] =
 // `personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus`.
 //
 // When the enterprise policy pref
-// `optimization_guide::prefs::kFindAndFillWithGeminiSettings` is set to
+// `personal_context::prefs::kFindAndFillWithGeminiSettings` is set to
 // disabled (`kDisable` / `2`), the generated preference returns `false`
 // enforced by enterprise policy and ignores write requests
 // (`PREF_NOT_MODIFIABLE`). Otherwise, it delegates reading and writing directly

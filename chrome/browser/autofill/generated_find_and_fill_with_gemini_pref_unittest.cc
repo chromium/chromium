@@ -9,7 +9,6 @@
 #include "chrome/browser/extensions/api/settings_private/generated_pref_test_base.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/personal_context/core/personal_context_prefs.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -94,7 +93,7 @@ TEST_F(GeneratedFindAndFillWithGeminiPrefTest, PolicyDisabled) {
 
   // Set the enterprise policy to kDisable (2).
   prefs()->SetManagedPref(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       base::Value(static_cast<int>(
           optimization_guide::EnterprisePolicyValue::kDisable)));
 
@@ -121,7 +120,7 @@ TEST_F(GeneratedFindAndFillWithGeminiPrefTest, PolicyAllowed) {
 
   // Set the enterprise policy to kAllow (0).
   prefs()->SetManagedPref(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       base::Value(
           static_cast<int>(optimization_guide::EnterprisePolicyValue::kAllow)));
 

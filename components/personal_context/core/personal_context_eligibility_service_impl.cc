@@ -19,7 +19,6 @@
 #include "base/strings/string_util.h"
 #include "components/account_settings/account_setting_service.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_prefs.h"
@@ -147,8 +146,8 @@ SatisfiesPrefsRequirements(const PrefService* pref_service,
                      PersonalContextNonEligibilityReason::kNotGlicFirstRun};
   }
 
-  const int policy_value = pref_service->GetInteger(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings);
+  const int policy_value =
+      pref_service->GetInteger(prefs::kFindAndFillWithGeminiSettings);
   if (policy_value ==
       std::to_underlying(optimization_guide::EnterprisePolicyValue::kDisable)) {
     MaybeOutputReason(
@@ -227,7 +226,7 @@ PersonalContextEligibilityServiceImpl::PersonalContextEligibilityServiceImpl(
     }
     pref_registrar_.Init(pref_service_);
     pref_registrar_.Add(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+        prefs::kFindAndFillWithGeminiSettings,
         base::BindRepeating(
             &PersonalContextEligibilityServiceImpl::UpdateEligibilityState,
             base::Unretained(this)));

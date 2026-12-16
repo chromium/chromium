@@ -20,7 +20,6 @@
 #include "components/account_settings/account_settings_features.h"
 #include "components/account_settings/mock_account_setting_service.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/personal_context/core/gemini_consent_provider.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_eligibility_service_impl_test_api.h"
@@ -133,9 +132,6 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
 
   void SetPrefs() {
     personal_context::prefs::RegisterProfilePrefs(pref_service_.registry());
-    pref_service_.registry()->RegisterIntegerPref(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings,
-        std::to_underlying(optimization_guide::EnterprisePolicyValue::kAllow));
     pref_service_.SetBoolean(
         personal_context::prefs::
             kPersonalContextAmbientAutofillNoticeShouldBeShown,
@@ -620,7 +616,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
 // when the `FindAndFillWithGeminiSettings` policy is disabled.
 TEST_F(PersonalContextEligibilityServiceImplTest, EnterprisePolicyDisabled) {
   pref_service_.SetInteger(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       std::to_underlying(optimization_guide::EnterprisePolicyValue::kDisable));
 
   EXPECT_EQ(service().GetEligibilityState(),
@@ -645,7 +641,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
                   PersonalContextEligibilityState::kDisabledNotEligible));
 
   pref_service_.SetInteger(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       std::to_underlying(optimization_guide::EnterprisePolicyValue::kDisable));
 
   EXPECT_EQ(service().GetEligibilityState(),

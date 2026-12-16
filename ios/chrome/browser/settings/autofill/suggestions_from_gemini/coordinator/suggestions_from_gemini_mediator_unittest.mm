@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_mediator.h"
 
 #import "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/personal_context/core/personal_context_prefs.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -26,7 +25,7 @@ class SuggestionsFromGeminiMediatorTest : public PlatformTest {
         personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
         true);
     pref_service_.registry()->RegisterIntegerPref(
-        optimization_guide::prefs::kFindAndFillWithGeminiSettings, 0);
+        personal_context::prefs::kFindAndFillWithGeminiSettings, 0);
     mediator_ = [[SuggestionsFromGeminiMediator alloc]
         initWithPrefService:&pref_service_];
     mock_consumer_ = OCMProtocolMock(@protocol(SuggestionsFromGeminiConsumer));
@@ -67,7 +66,7 @@ TEST_F(SuggestionsFromGeminiMediatorTest,
   mediator_.consumer = nil;
 
   pref_service_.SetManagedPref(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       std::make_unique<base::Value>(static_cast<int>(
           optimization_guide::EnterprisePolicyValue::kDisable)));
 
@@ -87,7 +86,7 @@ TEST_F(SuggestionsFromGeminiMediatorTest,
   mediator_.consumer = nil;
 
   pref_service_.SetManagedPref(
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+      personal_context::prefs::kFindAndFillWithGeminiSettings,
       std::make_unique<base::Value>(static_cast<int>(
           optimization_guide::EnterprisePolicyValue::kAllowWithoutLogging)));
 

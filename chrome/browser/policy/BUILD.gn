@@ -1417,6 +1417,7 @@ source_set("impl") {
     "//components/network_time",
     "//components/on_device_translation/buildflags",
     "//components/payments/core",
+    "//components/personal_context/core:prefs",
     "//components/pref_registry",
     "//components/proxy_config",
     "//components/reporting/encryption:primitives",

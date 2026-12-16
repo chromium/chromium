@@ -5,7 +5,7 @@
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/utils/suggestions_from_gemini_utils.h"
 
 #import "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
-#import "components/optimization_guide/core/feature_registry/feature_registration.h"
+#import "components/personal_context/core/personal_context_prefs.h"
 #import "components/prefs/pref_service.h"
 
 SuggestionsFromGeminiPolicyState GetSuggestionsFromGeminiPolicyState(
@@ -16,17 +16,17 @@ SuggestionsFromGeminiPolicyState GetSuggestionsFromGeminiPolicyState(
 
   BOOL allowedWithoutLogging =
       pref_service->IsManagedPreference(
-          optimization_guide::prefs::kFindAndFillWithGeminiSettings) &&
+          personal_context::prefs::kFindAndFillWithGeminiSettings) &&
       pref_service->GetInteger(
-          optimization_guide::prefs::kFindAndFillWithGeminiSettings) ==
+          personal_context::prefs::kFindAndFillWithGeminiSettings) ==
           static_cast<int>(
               optimization_guide::EnterprisePolicyValue::kAllowWithoutLogging);
 
   BOOL disabledByPolicy =
       pref_service->IsManagedPreference(
-          optimization_guide::prefs::kFindAndFillWithGeminiSettings) &&
+          personal_context::prefs::kFindAndFillWithGeminiSettings) &&
       pref_service->GetInteger(
-          optimization_guide::prefs::kFindAndFillWithGeminiSettings) ==
+          personal_context::prefs::kFindAndFillWithGeminiSettings) ==
           static_cast<int>(optimization_guide::EnterprisePolicyValue::kDisable);
 
   if (disabledByPolicy) {

@@ -42,6 +42,7 @@
 #import "components/omnibox/browser/omnibox_prefs.h"
 #import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/password_manager/core/common/password_manager_pref_names.h"
+#import "components/personal_context/core/personal_context_prefs.h"
 #import "components/policy/core/browser/boolean_disabling_policy_handler.h"
 #import "components/policy/core/browser/configuration_policy_handler.h"
 #import "components/policy/core/browser/configuration_policy_handler_list.h"
@@ -379,7 +380,7 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
           {{0, 0}, {1, 0}, {2, 1}}));
   gen_ai_default_policies.emplace_back(
       policy::key::kAutofillGenAiSettings,
-      optimization_guide::prefs::kFindAndFillWithGeminiSettings);
+      personal_context::prefs::kFindAndFillWithGeminiSettings);
   gen_ai_default_policies.emplace_back(
       policy::key::kAutofillPredictionSettings,
       optimization_guide::prefs::

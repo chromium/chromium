@@ -62,9 +62,6 @@ const char kChromeSuggestionsSettings[] =
     "contextual_cueing.chrome_suggestions_settings";
 
 const char kGeminiSettings[] = "browser.gemini_settings";
-
-const char kFindAndFillWithGeminiSettings[] =
-    "autofill.personal_context.find_and_fill_with_gemini_settings";
 }  // namespace prefs
 
 namespace features {
@@ -284,11 +281,6 @@ void RegisterContextualCueing() {
   SettingsUiRegistry::GetInstance().Register(std::move(ui_metadata));
 }
 
-void RegisterFindAndFillWithGemini() {
-  EnterprisePolicyRegistry::GetInstance().Register(
-      prefs::kFindAndFillWithGeminiSettings);
-}
-
 }  // anonymous namespace
 
 void RegisterGenAiFeatures(PrefRegistrySimple* pref_registry) {
@@ -312,7 +304,6 @@ void RegisterGenAiFeatures(PrefRegistrySimple* pref_registry) {
     RegisterGeminiAntiscamProtection();
     RegisterFinds();
     RegisterContextualCueing();
-    RegisterFindAndFillWithGemini();
     features_registered = true;
   }
   EnterprisePolicyRegistry::GetInstance().RegisterProfilePrefs(pref_registry);

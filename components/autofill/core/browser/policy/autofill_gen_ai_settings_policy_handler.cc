@@ -9,6 +9,7 @@
 
 #include "base/values.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/personal_context/core/personal_context_prefs.h"
 #include "components/policy/core/browser/gen_ai_default_settings_policy_handler.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
@@ -32,7 +33,7 @@ AutofillGenAiSettingsPolicyHandler::AutofillGenAiSettingsPolicyHandler(
         gen_ai_default_settings_policy_handler)
     : IntRangePolicyHandler(
           key::kAutofillGenAiSettings,
-          optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+          personal_context::prefs::kFindAndFillWithGeminiSettings,
           /*min=*/0,
           /*max=*/2,
           /*clamp_=*/false),
@@ -70,7 +71,7 @@ void AutofillGenAiSettingsPolicyHandler::ApplyPolicySettings(
   // Ambient Autofill. This runs even when `AutofillGenAiSettings` is unset, so
   // that disabling the Gemini app always disables this feature.
   if (IsGeminiDisabled(policies)) {
-    prefs->SetInteger(optimization_guide::prefs::kFindAndFillWithGeminiSettings,
+    prefs->SetInteger(personal_context::prefs::kFindAndFillWithGeminiSettings,
                       kAutofillGenAiDisabled);
   } else {
     IntRangePolicyHandler::ApplyPolicySettings(policies, prefs);

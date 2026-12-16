@@ -4,6 +4,7 @@ include_rules = [
   "+components/contextual_search/pref_names.h",
   "+components/contextual_search/search_content_sharing_policy_handler.h",
   "+components/lens",
+  "+components/personal_context/core/personal_context_prefs.h",
   "+components/policy/resources/webui/mojom/policy.mojom-forward.h",
   "+components/policy/resources/webui/mojom/policy.mojom.h",
   "+components/themes",
