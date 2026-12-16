@@ -15,23 +15,27 @@ namespace glic {
 // This sets `delegate` as the embedder delegate on the owning
 // PrivilegedWebContents if present, or directly on `web_contents` otherwise.
 // If `expected_delegate` is provided (non-null), the update is only applied if
-// the current delegate matches `expected_delegate`.
+// the current delegate matches `expected_delegate`. Returns true if the
+// delegate was updated.
 template <typename DelegateType, typename ExpectedType = void*>
-void SetWebContentsDelegate(content::WebContents* web_contents,
+bool SetWebContentsDelegate(content::WebContents* web_contents,
                             DelegateType delegate,
                             ExpectedType expected_delegate = nullptr) {
   if (!web_contents) {
-    return;
+    return false;
   }
   if (auto* pwc = pwc::PrivilegedWebContents::FromWebContents(web_contents)) {
     if (!expected_delegate || pwc->embedder_delegate() == expected_delegate) {
       pwc->SetEmbedderDelegate(delegate);
+      return true;
     }
-    return;
+    return false;
   }
   if (!expected_delegate || web_contents->GetDelegate() == expected_delegate) {
     web_contents->SetDelegate(delegate);
+    return true;
   }
+  return false;
 }
 
 }  // namespace glic

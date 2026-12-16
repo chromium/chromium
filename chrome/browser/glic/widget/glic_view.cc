@@ -11,6 +11,7 @@
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/host/glic_drag_and_drop_util.h"
+#include "chrome/browser/glic/host/glic_theme_util.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -67,8 +68,10 @@ GlicView::GlicView(Profile* profile,
 
 GlicView::~GlicView() {
   loading_placeholder_controller_.ResetCapturer();
-  SetWebContentsDelegate(web_contents(), /*delegate=*/nullptr,
-                         /*expected_delegate=*/this);
+  if (SetWebContentsDelegate(web_contents(), /*delegate=*/nullptr,
+                             /*expected_delegate=*/this)) {
+    RestoreProfileColorProviderSource(web_contents());
+  }
 }
 
 bool GlicView::HandleKeyboardEvent(content::WebContents* source,
@@ -155,13 +158,17 @@ void GlicView::ContentsZoomChange(bool zoom_in) {
 
 void GlicView::SetWebContents(content::WebContents* new_web_contents) {
   loading_placeholder_controller_.ResetCapturer();
+  content::WebContents* old_web_contents = web_contents();
   // Clear the delegate on the old WebContents if this view is currently the
   // delegate. Passing `/*expected_delegate=*/this` avoids clearing the delegate
   // if another view has already taken over (e.g. during transitions between
   // panel and floaty).
-  SetWebContentsDelegate(web_contents(), /*delegate=*/nullptr,
-                         /*expected_delegate=*/this);
+  const bool detached_old = SetWebContentsDelegate(
+      old_web_contents, /*delegate=*/nullptr, /*expected_delegate=*/this);
   views::WebView::SetWebContents(new_web_contents);
+  if (detached_old && old_web_contents != new_web_contents) {
+    RestoreProfileColorProviderSource(old_web_contents);
+  }
   // Attach this view as the delegate for the new WebContents.
   SetWebContentsDelegate(new_web_contents, /*delegate=*/this);
 

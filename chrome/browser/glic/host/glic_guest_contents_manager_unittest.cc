@@ -91,6 +91,17 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/common/observable_value.h"
+#include "chrome/browser/glic/host/glic_overlay_contents_manager.h"
+#include "chrome/browser/glic/host/glic_theme_util.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/native_theme/native_theme.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "components/account_id/account_id.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -1953,5 +1964,113 @@ TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
   EXPECT_FALSE(manager.guest_status()->main_page_loaded);
   EXPECT_TRUE(observed.empty());
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+namespace {
+
+class ColorProviderChangeCounter : public content::WebContentsObserver {
+ public:
+  explicit ColorProviderChangeCounter(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents) {}
+
+  void OnColorProviderChanged() override { ++change_count_; }
+
+  int change_count() const { return change_count_; }
+
+ private:
+  int change_count_ = 0;
+};
+
+class StubOverlayDelegate : public GlicOverlayContentsManager::Delegate {
+ public:
+  void OnOverlayResized(const gfx::Size& size) override {}
+  void OnOverlayUserInteraction() override {}
+  void OnOverlayRetryClicked() override {}
+  void OnOverlaySignInClicked() override {}
+  void OnOverlayClosePanelClicked() override {}
+  void OnOverlayShowErrorClicked() override {}
+  void OnOverlayProviderSwitchNoticeContinueClicked() override {}
+  void OnOverlayAssistantChoiceAcceptClicked() override {}
+  void OnOverlayAssistantChoiceDeclineClicked() override {}
+};
+
+}  // namespace
+
+class GlicProfileColorProviderSourceTest
+    : public ChromeRenderViewHostTestHarness {
+ protected:
+  ThemeService* theme_service() {
+    return ThemeServiceFactory::GetForProfile(profile());
+  }
+
+  ui::MockOsSettingsProvider os_settings_;
+};
+
+TEST_F(GlicProfileColorProviderSourceTest,
+       ResolvesColorModeAndNotifiesObservers) {
+  os_settings_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kLight);
+  theme_service()->UseDefaultTheme();
+  theme_service()->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kSystem);
+  // Flush any deferred NativeTheme UpdateNotificationDelayScoper posted during
+  // first-time LinuxUi initialization so subsequent OS changes notify inline.
+  base::RunLoop().RunUntilIdle();
+
+  SetProfileColorProviderSource(profile(), web_contents());
+  ColorProviderChangeCounter counter(web_contents());
+  EXPECT_EQ(web_contents()->GetColorMode(),
+            ui::ColorProviderKey::ColorMode::kLight);
+
+  // In system mode, OS theme changes update color mode and notify observers.
+  os_settings_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kDark);
+  EXPECT_EQ(web_contents()->GetColorMode(),
+            ui::ColorProviderKey::ColorMode::kDark);
+  EXPECT_GT(counter.change_count(), 0);
+
+  // Explicit light profile theme overrides dark OS theme.
+  const int changes_before_light = counter.change_count();
+  theme_service()->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kLight);
+  EXPECT_EQ(web_contents()->GetColorMode(),
+            ui::ColorProviderKey::ColorMode::kLight);
+  EXPECT_GT(counter.change_count(), changes_before_light);
+
+  // Explicit dark profile theme overrides light OS theme.
+  os_settings_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kLight);
+  const int changes_before_dark = counter.change_count();
+  theme_service()->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kDark);
+  EXPECT_EQ(web_contents()->GetColorMode(),
+            ui::ColorProviderKey::ColorMode::kDark);
+  EXPECT_GT(counter.change_count(), changes_before_dark);
+}
+
+TEST_F(GlicProfileColorProviderSourceTest,
+       DetachedGuestAndOverlayUseProfileColorMode) {
+  os_settings_.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kDark);
+  theme_service()->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kLight);
+
+  FakeWebContentsManager owner;
+  GlicGuestContentsManager guest_manager(profile(), /*initially_hidden=*/true,
+                                         owner);
+  ASSERT_TRUE(guest_manager.web_client_contents());
+  EXPECT_EQ(guest_manager.web_client_contents()->GetColorMode(),
+            ui::ColorProviderKey::ColorMode::kLight);
+
+  ObservableValue<std::optional<GuestError>> blocking_error(std::nullopt);
+  ObservableValue<GuestStatus> guest_status(GuestStatus::Loading());
+  StubOverlayDelegate overlay_delegate;
+  GlicOverlayContentsManager overlay_manager(
+      profile(), &overlay_delegate, blocking_error.view(), guest_status.view());
+  content::WebContents* overlay = overlay_manager.EnsureWebContents();
+  ASSERT_TRUE(overlay);
+  EXPECT_EQ(overlay->GetColorMode(), ui::ColorProviderKey::ColorMode::kLight);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace glic

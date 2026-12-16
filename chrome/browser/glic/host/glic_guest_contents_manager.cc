@@ -322,6 +322,8 @@ GlicGuestContentsManager::GlicGuestContentsManager(
   content::WebContents* guest = privileged_guest_contents_->web_contents();
   CHECK(guest);
 
+  SetProfileColorProviderSource(profile, guest);
+
   SkColor glic_bg_color =
       GetGlicBackgroundColor(profile, guest->GetColorProvider());
   guest->SetPageBaseBackgroundColor(glic_bg_color);

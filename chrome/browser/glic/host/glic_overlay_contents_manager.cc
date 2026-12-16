@@ -101,6 +101,8 @@ content::WebContents* GlicOverlayContentsManager::EnsureWebContents() {
       MakeOverlayCreateParams(profile_, /*initially_hidden=*/false));
   CHECK(web_contents_);
 
+  SetProfileColorProviderSource(profile_, web_contents_.get());
+
   SkColor glic_bg_color =
       GetGlicBackgroundColor(profile_, web_contents_->GetColorProvider());
   web_contents_->SetPageBaseBackgroundColor(glic_bg_color);

@@ -18,12 +18,15 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/host/glic_theme_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/widget/glic_loading_placeholder_view.h"
 #include "chrome/browser/glic/widget/glic_widget.h"
 #include "chrome/browser/glic/widget/inactive_view_controller.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/pwc/pwc_component_policy.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
@@ -49,6 +52,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/compositor_switches.h"
 #include "ui/compositor/layer.h"
@@ -65,6 +69,8 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/native_theme/native_theme.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -330,6 +336,78 @@ TEST_F(GlicViewPwcTest, SetWebContents_DoesNotClearIfOverwritten) {
   EXPECT_EQ(pwc()->embedder_delegate(), &other_delegate);
 
   pwc()->SetEmbedderDelegate(nullptr);
+}
+
+TEST_F(GlicViewPwcTest, RestoresProfileColorProviderSourceOnDetachAndDestroy) {
+  ui::MockOsSettingsProvider os_settings;
+  os_settings.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kDark);
+  ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(theme_service);
+  theme_service->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kLight);
+
+  auto fresh_pwc = CreatePwc();
+  content::WebContents* guest = fresh_pwc->web_contents();
+  SetProfileColorProviderSource(profile(), guest);
+  ASSERT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kLight);
+
+  auto make_widget = [&](ui::ColorProviderKey::ColorMode color_mode) {
+    auto widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    widget->SetColorModeOverride(color_mode);
+    GlicView* view = widget->SetContentsView(
+        std::make_unique<GlicView>(profile(), gfx::Size(400, 300), nullptr));
+    return std::make_pair(std::move(widget), view);
+  };
+
+  // 1. Detaching via SetWebContents(nullptr) restores the profile source so
+  // destroying the widget does not fall back to OS Dark.
+  {
+    auto [widget, view] = make_widget(ui::ColorProviderKey::ColorMode::kDark);
+    view->SetWebContents(guest);
+    ASSERT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kDark);
+    view->SetWebContents(nullptr);
+    EXPECT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kLight);
+    widget.reset();
+    EXPECT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kLight);
+  }
+
+  // 2. Destroying GlicView directly while it still hosts the guest restores
+  // the profile source before the widget is torn down.
+  {
+    auto [widget, view] = make_widget(ui::ColorProviderKey::ColorMode::kDark);
+    view->SetWebContents(guest);
+    ASSERT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kDark);
+    widget.reset();
+    EXPECT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kLight);
+  }
+
+  // 3. When another delegate has already taken over, detaching or destroying
+  // the old GlicView does not overwrite the current ColorProviderSource.
+  {
+    auto [widget_a, view_a] =
+        make_widget(ui::ColorProviderKey::ColorMode::kLight);
+    auto other_widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    other_widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kDark);
+
+    view_a->SetWebContents(guest);
+    // Simulate another view taking over delegate and ColorProviderSource
+    // ownership without attaching a second NativeViewHost to the same
+    // WebContents simultaneously (which hits WebContentsViewMac's single-host
+    // DCHECK on detach).
+    TestEmbedderDelegate other_delegate;
+    fresh_pwc->SetEmbedderDelegate(&other_delegate);
+    guest->SetColorProviderSource(other_widget.get());
+    ASSERT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kDark);
+
+    view_a->SetWebContents(nullptr);
+    widget_a.reset();
+    EXPECT_EQ(guest->GetColorMode(), ui::ColorProviderKey::ColorMode::kDark);
+
+    fresh_pwc->SetEmbedderDelegate(nullptr);
+  }
 }
 
 TEST_F(GlicViewTest, CheckMediaAccessPermission_RoutesToDispatcher) {

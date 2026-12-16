@@ -14,6 +14,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
@@ -37,6 +38,19 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/memory/raw_ptr.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/native_theme/native_theme.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace glic {
 namespace {
@@ -596,6 +610,91 @@ IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest, TimeToSubmittable) {
   ASSERT_OK(histogram_tester.WaitForTotalCount(
       "Glic.Instance.TimeToSubmittable.SidePanel", 2));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// When the OS uses dark mode and the Chrome profile uses light mode, a
+// detached Glic guest must use the light color scheme as soon as navigation
+// starts on both initial open and reload.
+IN_PROC_BROWSER_TEST_F(GlicGuestContentsManagerBrowserTest,
+                       DetachedGuestUsesProfileColorSchemeOnLoadAndReload) {
+  ui::MockOsSettingsProvider os_settings;
+  os_settings.SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kDark);
+
+  ThemeService* theme_service =
+      ThemeServiceFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(theme_service);
+  theme_service->SetBrowserColorScheme(
+      ThemeService::BrowserColorScheme::kLight);
+
+  class GuestNavigationColorRecorder : public content::WebContentsObserver {
+   public:
+    GuestNavigationColorRecorder(
+        content::WebContents* contents,
+        base::RepeatingCallback<bool(const GURL&)> is_guest_url,
+        std::vector<ui::ColorProviderKey::ColorMode>* color_modes,
+        std::vector<blink::mojom::PreferredColorScheme>* web_schemes)
+        : content::WebContentsObserver(contents),
+          is_guest_url_(std::move(is_guest_url)),
+          color_modes_(color_modes),
+          web_schemes_(web_schemes) {}
+
+    void DidStartNavigation(content::NavigationHandle* handle) override {
+      if (!handle->IsInPrimaryMainFrame() ||
+          !is_guest_url_.Run(handle->GetURL())) {
+        return;
+      }
+      color_modes_->push_back(web_contents()->GetColorMode());
+      web_schemes_->push_back(
+          web_contents()->GetOrCreateWebPreferences().preferred_color_scheme);
+    }
+
+   private:
+    base::RepeatingCallback<bool(const GURL&)> is_guest_url_;
+    raw_ptr<std::vector<ui::ColorProviderKey::ColorMode>> color_modes_;
+    raw_ptr<std::vector<blink::mojom::PreferredColorScheme>> web_schemes_;
+  };
+
+  std::vector<ui::ColorProviderKey::ColorMode> observed_color_modes;
+  std::vector<blink::mojom::PreferredColorScheme> observed_web_schemes;
+  std::vector<std::unique_ptr<GuestNavigationColorRecorder>> recorders;
+  // Declared after `observed_*` and `recorders` so the subscription and
+  // observers are destroyed before the vectors they write to.
+  base::CallbackListSubscription local_creation_subscription =
+      content::RegisterWebContentsCreationCallback(base::BindLambdaForTesting(
+          [this, &observed_color_modes, &observed_web_schemes,
+           &recorders](content::WebContents* contents) {
+            recorders.push_back(std::make_unique<GuestNavigationColorRecorder>(
+                contents,
+                base::BindRepeating(
+                    &GlicGuestContentsManagerBrowserTest::IsGuestUrl,
+                    base::Unretained(this)),
+                &observed_color_modes, &observed_web_schemes));
+          }));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  ASSERT_FALSE(observed_color_modes.empty());
+  EXPECT_THAT(observed_color_modes,
+              testing::Each(ui::ColorProviderKey::ColorMode::kLight));
+  EXPECT_THAT(observed_web_schemes,
+              testing::Each(blink::mojom::PreferredColorScheme::kLight));
+
+  // Reload while open destroys the old guest and creates a new detached guest.
+  const size_t count_before_reload = observed_color_modes.size();
+  GlicClientConnectionObserver connection_observer(instance);
+  instance->host().Reload();
+  ASSERT_OK(connection_observer.WaitForDisconnected());
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  ASSERT_GT(observed_color_modes.size(), count_before_reload);
+  EXPECT_THAT(observed_color_modes,
+              testing::Each(ui::ColorProviderKey::ColorMode::kLight));
+  EXPECT_THAT(observed_web_schemes,
+              testing::Each(blink::mojom::PreferredColorScheme::kLight));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace glic
