@@ -72,8 +72,16 @@ import java.util.Set;
  */
 @NullMarked
 public class WebappRegistry {
-    /** Observer for changes in the list of installed or pending web apps. */
+    /**
+     * Observer for changes in the list of installed or pending web apps, and for the end of the
+     * first full load of the storages.
+     */
     public interface Observer {
+        /**
+         * Called when the installed web apps (WebAPKs, or TWAs in InstalledWebappPermissionStore)
+         * or their stored data can have changed. Also called at the end of the first full load of
+         * the storages ({@link WebappRegistry#areStoragesLoaded}), even if it loaded no storage.
+         */
         void onOriginsWithInstalledAppChanged();
 
         default void onPendingAppInstallStatusChanged() {}
@@ -128,7 +136,17 @@ public class WebappRegistry {
         private static volatile WebappRegistry sInstance = new WebappRegistry();
     }
 
+    /**
+     * Whether the first full load started. Set on the thread that calls {@link #initStorages},
+     * before {@link #mStorages} is filled. Per-id warm-ups do not set it.
+     */
     private boolean mIsInitialized;
+
+    /**
+     * Whether the first full load ended. Set on the UI thread after {@link #mStorages} is filled,
+     * before observers are notified.
+     */
+    private boolean mAreStoragesLoaded;
 
     /** Maps webapp ids to storages. */
     private final Map<String, WebappDataStorage> mStorages;
@@ -194,6 +212,23 @@ public class WebappRegistry {
         Holder.sInstance = new WebappRegistry();
         getInstance().clearStoragesForTesting();
         getInstance().initStorages(null);
+    }
+
+    /** Replaces the instance with a new one that has not loaded its storages yet. */
+    static void resetWithoutLoadingForTesting() {
+        setInstanceForTests(new WebappRegistry());
+    }
+
+    /**
+     * Returns whether the first full load of the web app storages ended (see {@link
+     * #warmUpSharedPrefs}). It usually runs in deferred startup. Before it, {@link
+     * #getAppInstallStateKeyForUrl} and {@link #queryIsAppInstalledForUrl} can miss registered
+     * WebAPKs. Its end calls {@link Observer#onOriginsWithInstalledAppChanged}, also if no storage
+     * loaded.
+     */
+    public boolean areStoragesLoaded() {
+        ThreadUtils.assertOnUiThread();
+        return mAreStoragesLoaded;
     }
 
     public static void setInstanceForTests(WebappRegistry registry) {
@@ -883,8 +918,10 @@ public class WebappRegistry {
         }
         if (isInitalizing) {
             WebApkUmaRecorder.recordWebApksCount(getOriginsWithWebApk().size());
+            mAreStoragesLoaded = true;
         }
-        if (!initedStorages.isEmpty()) {
+        // On the first full load, notify also if nothing loaded: observers wait for it.
+        if (!initedStorages.isEmpty() || isInitalizing) {
             notifyOriginsWithInstalledAppChanged();
         }
     }

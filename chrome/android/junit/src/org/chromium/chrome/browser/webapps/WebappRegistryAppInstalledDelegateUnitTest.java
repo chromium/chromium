@@ -49,11 +49,15 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
     /** Callbacks of the install-state queries sent to mWebappRegistry, in order. */
     private final List<Callback<Boolean>> mInstallQueries = new ArrayList<>();
 
+    /** What mWebappRegistry.areStoragesLoaded() returns. */
+    private boolean mAreStoragesLoaded = true;
+
     private WebappRegistryAppInstalledDelegate mDelegate;
 
     /** Sets up {@link #mDelegate} on a mock {@link WebappRegistry}. */
     private void setUpDelegateWithMockRegistry() {
         WebappRegistry.setInstanceForTests(mWebappRegistry);
+        when(mWebappRegistry.areStoragesLoaded()).thenAnswer(invocation -> mAreStoragesLoaded);
         // By default every URL is its own key. Tests override keys with setInstallStateKey().
         when(mWebappRegistry.getAppInstallStateKeyForUrl(any()))
                 .thenAnswer(invocation -> ((GURL) invocation.getArgument(0)).getSpec());
@@ -651,6 +655,71 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         verify(mObserver, times(2)).run();
         assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Kept. Query 1.
         assertEquals(2, mInstallQueries.size());
+    }
+
+    @Test
+    public void testUnknownWithoutQueryUntilStoragesLoad() {
+        setUpDelegateWithMockRegistry();
+        // A cold start: the WebAPK storages load in deferred startup.
+        mAreStoragesLoaded = false;
+        assertEquals(AppInstallState.UNKNOWN, getInstallState());
+        assertEquals(AppInstallState.UNKNOWN, getInstallState());
+        verify(mWebappRegistry, never()).getAppInstallStateKeyForUrl(any());
+        assertTrue(mInstallQueries.isEmpty());
+        // A warm-up for one id notifies before the full load. Reads still return UNKNOWN.
+        mDelegate.onOriginsWithInstalledAppChanged();
+        verify(mObserver, never()).run();
+
+        // The end of the first full load notifies the registry observers.
+        mAreStoragesLoaded = true;
+        mDelegate.onOriginsWithInstalledAppChanged();
+        // No read in between, e.g. while the omnibox is focused.
+        mDelegate.onOriginsWithInstalledAppChanged();
+        verify(mObserver).run();
+        assertEquals(AppInstallState.UNKNOWN, getInstallState()); // Query 0.
+        assertEquals(1, mInstallQueries.size());
+        resolveInstallQuery(0, true);
+        assertEquals(AppInstallState.INSTALLED, getInstallState());
+        assertEquals(1, mInstallQueries.size());
+    }
+
+    @Test
+    public void testStoragesLoadWithoutReadDoesNotNotify() {
+        setUpDelegateWithMockRegistry();
+        // E.g. on phones, or on pages that cannot show the install button: nothing reads.
+        mAreStoragesLoaded = false;
+        mDelegate.onOriginsWithInstalledAppChanged(); // A warm-up for one id.
+        mAreStoragesLoaded = true;
+        mDelegate.onOriginsWithInstalledAppChanged(); // The end of the first full load.
+        mDelegate.onOriginsWithInstalledAppChanged(); // An app changes later.
+        verify(mObserver, never()).run();
+
+        // Nothing is lost: the first read queries.
+        assertEquals(AppInstallState.UNKNOWN, getInstallState());
+        assertEquals(1, mInstallQueries.size());
+    }
+
+    @Test
+    public void testRealWebappRegistryColdStart() {
+        // A real registry before its load in deferred startup.
+        WebappRegistry.resetWithoutLoadingForTesting();
+        TwaValidator.setTwaInstalledOverrideForTesting(true);
+        navigateTabTo(JUnitTestGURLs.EXAMPLE_URL);
+        WebappRegistryAppInstalledDelegate delegate =
+                new WebappRegistryAppInstalledDelegate(mActivityLifecycleDispatcher);
+        delegate.addObserver(mObserver);
+        assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab));
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mObserver, never()).run(); // No query, so no result.
+
+        WebappRegistry.warmUpSharedPrefs();
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mObserver).run(); // The first full load notifies, also with no web apps.
+        assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab)); // The query.
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mObserver, times(2)).run();
+        assertEquals(AppInstallState.INSTALLED, delegate.getAppInstallState(mTab));
+        delegate.destroy();
     }
 
     @Test

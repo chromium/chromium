@@ -22,10 +22,19 @@ import org.chromium.url.GURL;
  * the last two keys it was asked about (see {@link WebappRegistry#getAppInstallStateKeyForUrl}).
  * Until a key's result is known it returns {@link AppInstallState#UNKNOWN}, which hides the install
  * button, and starts {@link WebappRegistry#queryIsAppInstalledForUrl}. Observers are notified when
- * a result changes the cached state of the current key, whenever installed or pending apps change,
- * and when Chrome becomes the top-resumed activity while a cached entry has a query or a result,
- * even if the returned value stays the same (e.g. PENDING_INSTALL while a WebAPK install is
- * pending).
+ * a result changes the cached state of the current key, whenever pending apps change, when
+ * installed apps change while a key is cached, and when Chrome becomes the top-resumed activity
+ * while a cached entry has a query or a result, even if the returned value stays the same (e.g.
+ * PENDING_INSTALL while a WebAPK install is pending).
+ *
+ * <p>Until {@link WebappRegistry#areStoragesLoaded}, it returns {@link AppInstallState#UNKNOWN} and
+ * starts no query, because the key and the query can miss registered WebAPKs. If it returned
+ * UNKNOWN for this reason, the end of that load notifies the observers, so the omnibox reads the
+ * state again. Limitation: the load usually runs in deferred startup. It starts after the first
+ * page load of the process stops, the earlier deferred startup tasks run on idle, and the startup
+ * disk task processes crash reports, refreshes widgets, and deletes old files. Until then, the
+ * install button stays hidden, even on a promotable page. TODO(crbug.com/574104616): Start the load
+ * on demand, off the UI thread.
  *
  * <p>URLs with equal keys share one entry, but their answers can differ, e.g. for a TWA whose
  * intent filters cover only some paths of its origin. So when the URL changes within a key, the
@@ -88,6 +97,12 @@ public final class WebappRegistryAppInstalledDelegate
     private boolean mIsDestroyed;
 
     /**
+     * Whether a read returned UNKNOWN before the storages loaded. Cleared by the next notification
+     * after the load.
+     */
+    private boolean mIsWaitingForStorages;
+
+    /**
      * Registers with {@link WebappRegistry} and with {@code activityLifecycleDispatcher}, until
      * {@link #destroy()}.
      *
@@ -103,6 +118,12 @@ public final class WebappRegistryAppInstalledDelegate
     @Override
     public @AppInstallState int getAppInstallState(@Nullable Tab tab) {
         if (tab == null) return AppInstallState.NOT_INSTALLED;
+        // Hidden on a cold start until the WebAPKs load, so an installed WebAPK's button doesn't
+        // show, then hide.
+        if (!WebappRegistry.getInstance().areStoragesLoaded()) {
+            mIsWaitingForStorages = true;
+            return AppInstallState.UNKNOWN;
+        }
 
         GURL url = tab.getUrl();
         // URLs with equal keys share an entry. Null if no app can be installed for the URL.
@@ -144,6 +165,12 @@ public final class WebappRegistryAppInstalledDelegate
         // state is re-evaluated when a key is next queried: on a cache miss, on a read of a new
         // URL, on the first read after any notification, or after Chrome becomes the top-resumed
         // activity again.
+        // Until the first full load, reads return UNKNOWN again, e.g. after a warm-up for one id.
+        if (!WebappRegistry.getInstance().areStoragesLoaded()) return;
+        // Nothing to refresh if no key is cached and no read waited for the load, e.g. on phones,
+        // or on pages that cannot show the install button. The next read queries anyway.
+        if (mCurrent == null && mPrevious == null && !mIsWaitingForStorages) return;
+        mIsWaitingForStorages = false;
         invalidate();
     }
 

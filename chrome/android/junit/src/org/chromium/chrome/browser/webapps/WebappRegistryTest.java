@@ -137,6 +137,45 @@ public class WebappRegistryTest {
 
     @Test
     @Feature({"Webapp"})
+    public void testFirstFullLoadSetsStoragesLoadedAndNotifies() throws Exception {
+        addWebappsToRegistry("first");
+        WebappRegistry.resetWithoutLoadingForTesting();
+        WebappRegistry registry = WebappRegistry.getInstance();
+        // Observers read the state in the callback, e.g. LocationBarMediator via
+        // WebappRegistryAppInstalledDelegate.
+        List<Boolean> loadedAtNotify = new ArrayList<>();
+        WebappRegistry.Observer observer = () -> loadedAtNotify.add(registry.areStoragesLoaded());
+        registry.registerObserver(observer);
+        assertFalse(registry.areStoragesLoaded());
+
+        // A warm-up for one id, e.g. for a WebappActivity, loads its storage but is not a full
+        // load.
+        WebappRegistry.warmUpSharedPrefsForId("first");
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNotNull(registry.getWebappDataStorage("first"));
+        assertFalse(registry.areStoragesLoaded());
+        assertEquals(List.of(false), loadedAtNotify);
+
+        // The first full load runs off the UI thread, as in deferred startup. It ends when the UI
+        // thread runs the posted task, and it notifies, also with no new storage to load.
+        Thread warmUpThread = new Thread(WebappRegistry::warmUpSharedPrefs);
+        warmUpThread.start();
+        warmUpThread.join();
+        assertFalse(registry.areStoragesLoaded());
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(registry.areStoragesLoaded());
+        assertEquals(List.of(false, true), loadedAtNotify);
+
+        // A later full load that loads nothing does not notify.
+        WebappRegistry.warmUpSharedPrefs();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(registry.areStoragesLoaded());
+        assertEquals(List.of(false, true), loadedAtNotify);
+        registry.unregisterObserver(observer);
+    }
+
+    @Test
+    @Feature({"Webapp"})
     public void testWebappRegistrationAddsToSharedPrefs() throws Exception {
         registerWebappWithId("test", null);
         Set<String> actual = getRegisteredWebapps();

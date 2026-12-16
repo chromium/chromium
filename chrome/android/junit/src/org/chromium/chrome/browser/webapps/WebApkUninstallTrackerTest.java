@@ -66,6 +66,8 @@ public class WebApkUninstallTrackerTest {
         when(mMockLibraryLoader.isInitialized()).thenReturn(true);
         LibraryLoader.setLibraryLoaderForTesting(mMockLibraryLoader);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+        // Load the registry first, so its first-load notification does not depend on test order.
+        WebappRegistry.refreshSharedPrefsForTesting();
     }
 
     @After
