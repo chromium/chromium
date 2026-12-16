@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -28,6 +29,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -291,11 +293,75 @@ public class BookmarkPopupMediatorTest {
                 mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER);
         folderRowClickListener.run();
 
+        verify(mBookmarkModel, never()).getBookmarkById(any());
+        verify(mBookmarkModel, never()).setBookmarkTitle(any(), any());
         verify(mBookmarkManagerOpener).startEditActivity(mActivity, mProfile, mBookmarkId);
         verify(mDismissRunnable).run();
 
         mMediator.destroy();
         histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testOnFolderRowClicked_SavesChangedTitleBeforeOpeningEditActivity() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Bookmarks.DesktopPopup.Add.Outcome",
+                                BookmarkDesktopPopupOutcome.EDIT_DIALOG_OPENED)
+                        .build();
+
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ true);
+        mPropertyModel.get(BookmarkPopupProperties.TITLE_CHANGED_LISTENER).onResult("Zed");
+
+        mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER).run();
+
+        InOrder order = inOrder(mBookmarkModel, mBookmarkManagerOpener, mDismissRunnable);
+        order.verify(mBookmarkModel).setBookmarkTitle(mBookmarkId, "Zed");
+        order.verify(mBookmarkManagerOpener).startEditActivity(mActivity, mProfile, mBookmarkId);
+        order.verify(mDismissRunnable).run();
+
+        mMediator.destroy();
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testOnFolderRowClicked_UnchangedTitleDoesNotSave() {
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+
+        mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER).run();
+
+        verify(mBookmarkModel, never()).setBookmarkTitle(any(), any());
+        verify(mBookmarkManagerOpener).startEditActivity(mActivity, mProfile, mBookmarkId);
+        verify(mDismissRunnable).run();
+    }
+
+    @Test
+    public void testOnFolderRowClicked_SavesEmptyTitleBeforeOpeningEditActivity() {
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ true);
+        mPropertyModel
+                .get(BookmarkPopupProperties.TITLE_CHANGED_LISTENER)
+                .onResult(/* result= */ "");
+
+        mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER).run();
+
+        InOrder order = inOrder(mBookmarkModel, mBookmarkManagerOpener, mDismissRunnable);
+        order.verify(mBookmarkModel).setBookmarkTitle(mBookmarkId, /* title= */ "");
+        order.verify(mBookmarkManagerOpener).startEditActivity(mActivity, mProfile, mBookmarkId);
+        order.verify(mDismissRunnable).run();
+    }
+
+    @Test
+    public void testOnFolderRowClicked_DeletedBookmarkDoesNotSave() {
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+        mPropertyModel.get(BookmarkPopupProperties.TITLE_CHANGED_LISTENER).onResult("Zed");
+        when(mBookmarkModel.doesBookmarkExist(mBookmarkId)).thenReturn(false);
+
+        mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER).run();
+
+        verify(mBookmarkModel, never()).setBookmarkTitle(any(), any());
+        verify(mBookmarkManagerOpener, never()).startEditActivity(any(), any(), any());
+        verify(mDismissRunnable).run();
     }
 
     @Test

@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.bookmarks;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.widget.CompoundButton;
 
 import androidx.annotation.StringRes;
@@ -53,6 +54,7 @@ public class BookmarkPopupMediator implements SubscriptionsObserver {
             };
     private @Nullable BookmarkId mBookmarkId;
     private @Nullable CommerceSubscription mSubscription;
+    private @Nullable String mInitialTitle;
     private String mCurrentTitle = "";
     private boolean mIsNewBookmark;
     private boolean mOutcomeRecorded;
@@ -141,6 +143,8 @@ public class BookmarkPopupMediator implements SubscriptionsObserver {
         // Price tracking needs the shopping service; without it this is a plain bookmark popup.
         mLaunchType = mShoppingService == null ? BookmarkPopupLaunchType.BOOKMARK : launchType;
         mBookmarkId = bookmarkId;
+        mInitialTitle = null;
+        mCurrentTitle = "";
         // Price tracking launches optimistically show the switch and header in the tracking state.
         setPriceTrackingSwitchAndHeader(isPriceTrackingLaunch());
         // Request the subscribe before finishLoadingBookmarkModel so dismissing the popup before
@@ -156,7 +160,8 @@ public class BookmarkPopupMediator implements SubscriptionsObserver {
                                 mDismissRunnable.run();
                                 return;
                             }
-                            mCurrentTitle = item.getTitle();
+                            mInitialTitle = item.getTitle();
+                            mCurrentTitle = mInitialTitle;
                             mPropertyModel.set(BookmarkPopupProperties.TITLE, mCurrentTitle);
                             BookmarkItem parent =
                                     mBookmarkModel.getBookmarkById(item.getParentId());
@@ -339,6 +344,9 @@ public class BookmarkPopupMediator implements SubscriptionsObserver {
     private void onFolderRowClicked() {
         if (mBookmarkId != null && bookmarkExists(mBookmarkId)) {
             recordOutcome(BookmarkDesktopPopupOutcome.EDIT_DIALOG_OPENED);
+            if (hasEditedTitle()) {
+                mBookmarkModel.setBookmarkTitle(mBookmarkId, mCurrentTitle);
+            }
             mBookmarkManagerOpener.startEditActivity(mContext, mProfile, mBookmarkId);
         }
         mDismissRunnable.run();
@@ -355,6 +363,10 @@ public class BookmarkPopupMediator implements SubscriptionsObserver {
     private boolean bookmarkExists(BookmarkId bookmarkId) {
         return mBookmarkModel.isBookmarkModelLoaded()
                 && mBookmarkModel.doesBookmarkExist(bookmarkId);
+    }
+
+    private boolean hasEditedTitle() {
+        return mInitialTitle != null && !TextUtils.equals(mCurrentTitle, mInitialTitle);
     }
 
     private void recordOutcome(@BookmarkDesktopPopupOutcome int outcome) {
