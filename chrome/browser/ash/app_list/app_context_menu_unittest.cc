@@ -431,7 +431,6 @@ TEST_F(AppContextMenuTest, NonExistingExtensionApp) {
 TEST_F(AppContextMenuTest, CommandIdsMatchEnumsForHistograms) {
   // Tests that CommandId enums are not changed as the values are used in
   // histograms.
-  EXPECT_EQ(9, ash::NOTIFICATION_CONTAINER);
   EXPECT_EQ(100, ash::LAUNCH_NEW);
   EXPECT_EQ(101, ash::TOGGLE_PIN);
   EXPECT_EQ(102, ash::SHOW_APP_INFO);

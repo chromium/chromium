@@ -249,9 +249,6 @@ const gfx::VectorIcon& ShelfContextMenu::GetCommandIdVectorIcon(
     case ash::DEPRECATED_USE_LAUNCH_TYPE_PINNED:
     case ash::DEPRECATED_USE_LAUNCH_TYPE_FULLSCREEN:
       NOTREACHED();
-    case ash::NOTIFICATION_CONTAINER:
-      NOTREACHED() << "NOTIFICATION_CONTAINER does not have an icon, and it is "
-                      "added to the model by NotificationMenuController.";
     case ash::SHUTDOWN_GUEST_OS:
       return ash::kShutdownGuestOsIcon;
     case ash::SHUTDOWN_BRUSCHETTA_OS:
@@ -340,11 +337,6 @@ void ShelfContextMenu::AddContextMenuOption(ui::SimpleMenuModel* menu_model,
       type < ash::USE_LAUNCH_TYPE_COMMAND_END) {
     menu_model->AddCheckItemWithStringId(type, string_id);
     return;
-  }
-  // NOTIFICATION_CONTAINER is added by NotificationMenuController.
-  if (type == ash::NOTIFICATION_CONTAINER) {
-    NOTREACHED()
-        << "NOTIFICATION_CONTAINER is added by NotificationMenuController.";
   }
   menu_model->AddItemWithStringId(type, string_id);
 }

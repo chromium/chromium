@@ -59,7 +59,6 @@ class ASH_EXPORT AppListMenuModelAdapter : public AppMenuModelAdapter {
   void RecordHistogramOnMenuClosed() override;
 
   // Overridden from views::MenuModelAdapter:
-  bool IsCommandEnabled(int id) const override;
   void ExecuteCommand(int id, int mouse_event_flags) override;
 
  private:

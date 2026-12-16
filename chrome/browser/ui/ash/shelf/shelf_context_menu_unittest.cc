@@ -600,7 +600,6 @@ TEST_F(ShelfContextMenuTest, CommandIdsMatchEnumsForHistograms) {
   // Tests that CommandId enums are not changed as the values are used in
   // histograms.
   EXPECT_EQ(1, ash::MENU_CLOSE);
-  EXPECT_EQ(9, ash::NOTIFICATION_CONTAINER);
   EXPECT_EQ(100, ash::LAUNCH_NEW);
   EXPECT_EQ(101, ash::TOGGLE_PIN);
   EXPECT_EQ(106, ash::APP_CONTEXT_MENU_NEW_WINDOW);

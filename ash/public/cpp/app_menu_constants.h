@@ -33,8 +33,8 @@ enum CommandId {
   // Superseded by APP_CONTEXT_MENU_NEW_INCOGNITO_WINDOW.
   DEPRECATED_MENU_NEW_INCOGNITO_WINDOW = 8,
 
-  // Used by AppMenuModelAdapter.
-  NOTIFICATION_CONTAINER = 9,
+  // No longer used; NotificationsInContextMenu was removed.
+  DEPRECATED_NOTIFICATION_CONTAINER = 9,
 
   // Used by CrostiniShelfContextMenu.
   CROSTINI_USE_LOW_DENSITY = 10,
@@ -103,23 +103,6 @@ enum CommandId {
 
 // The size of app context menu items' icons.
 constexpr int kAppContextMenuIconSize = 20;
-
-// Minimum padding for children of NotificationMenuView in dips.
-constexpr int kNotificationHorizontalPadding = 16;
-constexpr int kNotificationVerticalPadding = 8;
-
-// Height of the NotificationItemView in dips.
-constexpr int kNotificationItemViewHeight = 48;
-
-// The maximum number of overflow icons which can be shown without the
-// showing |overflow_icon_|.
-constexpr int kMaxOverflowIcons = 9;
-
-// The identifier used for notifications in the NotificationOverflowView.
-constexpr int kNotificationOverflowIconId = 43;
-
-// The identifier used for the overflow icon in NotificationOverflowView.
-constexpr int kOverflowIconId = 44;
 
 }  // namespace ash
 

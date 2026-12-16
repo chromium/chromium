@@ -32,7 +32,6 @@ class AppListMenuModelAdapterTest
       bool is_tablet_mode) const {
     auto menu_model = std::make_unique<ui::SimpleMenuModel>(nullptr);
     menu_model->AddItem(LAUNCH_NEW, u"Launch app");
-    menu_model->AddItem(NOTIFICATION_CONTAINER, u"Test menu item");
 
     return std::make_unique<AppListMenuModelAdapter>(
         "test-app-id", std::move(menu_model), nullptr,
@@ -49,15 +48,6 @@ class AppListMenuModelAdapterTest
 
   bool is_tablet_mode() const { return GetParam(); }
 };
-
-// Tests that NOTIFICATION_CONTAINER is enabled. This ensures that the
-// container is able to handle gesture events.
-TEST_F(AppListMenuModelAdapterTest, NotificationContainerEnabled) {
-  auto adapter = CreateAdapter(
-      AppLaunchedMetricParams(),
-      AppListMenuModelAdapter::PRODUCTIVITY_LAUNCHER_APP_GRID, false);
-  EXPECT_TRUE(adapter->IsCommandEnabled(NOTIFICATION_CONTAINER));
-}
 
 TEST_P(AppListMenuModelAdapterTest, RecordsHistogramOnMenuClosed) {
   const struct {

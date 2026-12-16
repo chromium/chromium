@@ -166,9 +166,6 @@ const gfx::VectorIcon& AppContextMenu::GetMenuItemVectorIcon(int command_id,
       return ash::kSortAlphabeticalIcon;
     case ash::REORDER_BY_COLOR:
       return ash::kSortColorIcon;
-    case ash::NOTIFICATION_CONTAINER:
-      NOTREACHED() << "NOTIFICATION_CONTAINER does not have an icon, and it is "
-                      "added to the model by NotificationMenuController.";
     case ash::SHUTDOWN_GUEST_OS:
     case ash::SHUTDOWN_BRUSCHETTA_OS:
       return ash::kShutdownGuestOsIcon;
@@ -218,10 +215,6 @@ void AppContextMenu::AddContextMenuOption(ui::SimpleMenuModel* menu_model,
       command_id < ash::USE_LAUNCH_TYPE_COMMAND_END) {
     menu_model->AddCheckItemWithStringId(command_id, string_id);
     return;
-  }
-  if (command_id == ash::NOTIFICATION_CONTAINER) {
-    NOTREACHED()
-        << "NOTIFICATION_CONTAINER is added by NotificationMenuController.";
   }
   menu_model->AddItemWithStringId(command_id, string_id);
 }

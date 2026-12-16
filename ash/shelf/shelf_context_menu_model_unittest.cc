@@ -4,7 +4,6 @@
 
 #include "ash/shelf/shelf_context_menu_model.h"
 
-#include "ash/public/cpp/app_menu_constants.h"
 #include "ash/public/cpp/shelf_item_delegate.h"
 #include "ash/public/cpp/test/test_new_window_delegate.h"
 #include "ash/session/test_session_controller_client.h"
@@ -285,16 +284,6 @@ TEST_P(ShelfContextMenuModelTest, ShelfContextMenuOptions) {
   ShelfContextMenuModel menu(nullptr, GetPrimaryDisplay().id(),
                              /*menu_in_shelf=*/false);
   EXPECT_EQ(4u, menu.GetItemCount());
-}
-
-TEST_P(ShelfContextMenuModelTest, NotificationContainerEnabled) {
-  // Tests that NOTIFICATION_CONTAINER is enabled. This ensures that the
-  // container is able to handle gesture events.
-  ShelfContextMenuModel menu(nullptr, GetPrimaryDisplay().id(),
-                             /*menu_in_shelf=*/false);
-  menu.AddItem(NOTIFICATION_CONTAINER, std::u16string());
-
-  EXPECT_TRUE(menu.IsCommandIdEnabled(NOTIFICATION_CONTAINER));
 }
 
 class DeskButtonContextMenuModelTest : public ShelfContextMenuModelTest {

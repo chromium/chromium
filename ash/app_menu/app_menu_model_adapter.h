@@ -86,7 +86,7 @@ class APP_MENU_EXPORT AppMenuModelAdapter : public views::MenuModelAdapter {
   virtual void RecordHistogramOnMenuClosed() = 0;
 
  private:
-  // The application identifier used to fetch active notifications to display.
+  // The application identifier associated with the menu, if any.
   const std::string app_id_;
 
   // The list of items which will be shown in the menu.

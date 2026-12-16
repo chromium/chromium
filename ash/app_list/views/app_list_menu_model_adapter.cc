@@ -8,7 +8,6 @@
 
 #include "ash/app_list/app_list_metrics.h"
 #include "ash/public/cpp/app_list/app_list_types.h"
-#include "ash/public/cpp/app_menu_constants.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -91,16 +90,6 @@ void AppListMenuModelAdapter::RecordHistogramOnMenuClosed() {
     case APP_LIST_APP_TYPE_LAST:
       NOTREACHED();
   }
-}
-
-bool AppListMenuModelAdapter::IsCommandEnabled(int id) const {
-  // NOTIFICATION_CONTAINER is always enabled. It is added to this model by
-  // NotificationMenuController. It is not known by model()'s delegate (i.e.
-  // an instance of AppContextMenu). Check for it first.
-  if (id == NOTIFICATION_CONTAINER)
-    return true;
-
-  return AppMenuModelAdapter::IsCommandEnabled(id);
 }
 
 void AppListMenuModelAdapter::ExecuteCommand(int id, int mouse_event_flags) {
