@@ -256,6 +256,12 @@ CtapGetAssertionRequest SpecializeRequestForAuthenticator(
     specialized_request.cross_device_fallback_url = std::nullopt;
   }
 
+  if (base::FeatureList::IsEnabled(kWebAuthnCredentialCleanUpAllowed) &&
+      !request.allow_list.empty() &&
+      authenticator.Options().supports_restoring_credentials) {
+    specialized_request.clean_up_allowed = true;
+  }
+
   if (request.cmtg_key && !authenticator.Options().supports_cmtg_key) {
     specialized_request.cmtg_key = false;
   }

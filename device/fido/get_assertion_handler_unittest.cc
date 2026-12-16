@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -17,18 +18,21 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
+#include "crypto/hash.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/ctap_make_credential_request.h"
 #include "device/fido/device_response_converter.h"
+#include "device/fido/discoverable_credential_metadata.h"
 #include "device/fido/fake_fido_discovery.h"
 #include "device/fido/fido_device_authenticator.h"
 #include "device/fido/fido_discovery_base.h"
@@ -37,10 +41,13 @@
 #include "device/fido/get_assertion_request_handler.h"
 #include "device/fido/make_credential_task.h"
 #include "device/fido/mock_fido_device.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
 #include "device/fido/public/public_key_credential_descriptor.h"
+#include "device/fido/public/public_key_credential_rp_entity.h"
+#include "device/fido/public/public_key_credential_user_entity.h"
 #include "device/fido/u2f_command_constructor.h"
 #include "device/fido/virtual_ctap2_device.h"
 #include "device/fido/virtual_fido_device.h"
@@ -934,6 +941,241 @@ TEST_F(FidoGetAssertionHandlerTest, CrossDeviceFallbackUrl_Hybrid) {
 
   cable_discovery()->AddDevice(std::move(device));
   EXPECT_TRUE(get_assertion_future().Wait());
+}
+
+// Verifies that `clean_up_allowed` is not sent and backed-up credentials are
+// preserved when `kWebAuthnCredentialCleanUpAllowed` is disabled.
+TEST_F(FidoGetAssertionHandlerTest, CleanUpAllowedFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kWebAuthnCredentialCleanUpAllowed);
+
+  test::VirtualFidoDeviceFactory virtual_factory;
+  VirtualCtap2Device::Config config;
+  config.resident_key_support = true;
+  config.resident_credential_storage = 10;
+  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.SetCtap2Config(config);
+
+  const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
+  const std::vector<uint8_t> kCredId1 = {10, 11, 12, 13};
+  const std::vector<uint8_t> kCredId2 = {20, 21, 22, 23};
+  const std::array<uint8_t, crypto::hash::kSha256Size> rp_id_hash =
+      crypto::hash::Sha256(test_data::kRelyingPartyId);
+  auto& entries = virtual_factory.mutable_state()
+                      ->resident_registrations[{rp_id_hash, kUserId}];
+  for (const auto& id : {kCredId1, kCredId2}) {
+    VirtualFidoDevice::RegistrationData reg(
+        std::make_unique<VirtualFidoDevice::PrivateKey>(
+            CoseAlgorithmIdentifier::kEs256),
+        rp_id_hash, /*counter=*/0);
+    reg.is_resident = true;
+    reg.rp = PublicKeyCredentialRpEntity(test_data::kRelyingPartyId);
+    reg.user = PublicKeyCredentialUserEntity(kUserId, "user", "User");
+    entries.emplace_back(id, std::move(reg));
+  }
+
+  CtapGetAssertionRequest request(test_data::kRelyingPartyId,
+                                  test_data::kClientDataJson);
+  request.allow_list = {
+      PublicKeyCredentialDescriptor(CredentialType::kPublicKey, kCredId1)};
+
+  TestGetAssertionRequestFuture future;
+  auto handler = std::make_unique<GetAssertionRequestHandler>(
+      &virtual_factory, std::vector<std::unique_ptr<FidoDiscoveryBase>>(),
+      FidoTransportProtocolSet(
+          {FidoTransportProtocol::kUsbHumanInterfaceDevice}),
+      std::move(request), CtapGetAssertionOptions(),
+      /*allow_skipping_pin_touch=*/true, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_EQ(std::get<0>(future.Get()), GetAssertionStatus::kSuccess);
+  ASSERT_TRUE(
+      virtual_factory.mutable_state()->last_get_assertion_request.has_value());
+  EXPECT_FALSE(virtual_factory.mutable_state()
+                   ->last_get_assertion_request->clean_up_allowed);
+  EXPECT_EQ(virtual_factory.mutable_state()->NumResidentRegistrations(), 2u);
+}
+
+// Verifies that an RP-supplied allow list sets `clean_up_allowed` when
+// `kWebAuthnCredentialCleanUpAllowed` is enabled, restoring the matched
+// credential and evicting newer ones for the same user.
+TEST_F(FidoGetAssertionHandlerTest, CleanUpAllowedFeatureEnabledAllowList) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kWebAuthnCredentialCleanUpAllowed);
+
+  test::VirtualFidoDeviceFactory virtual_factory;
+  VirtualCtap2Device::Config config;
+  config.resident_key_support = true;
+  config.resident_credential_storage = 10;
+  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.SetCtap2Config(config);
+
+  const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
+  const std::vector<uint8_t> kCredId1 = {10, 11, 12, 13};
+  const std::vector<uint8_t> kCredId2 = {20, 21, 22, 23};
+  const std::array<uint8_t, crypto::hash::kSha256Size> rp_id_hash =
+      crypto::hash::Sha256(test_data::kRelyingPartyId);
+  auto& entries = virtual_factory.mutable_state()
+                      ->resident_registrations[{rp_id_hash, kUserId}];
+  for (const auto& id : {kCredId1, kCredId2}) {
+    VirtualFidoDevice::RegistrationData reg(
+        std::make_unique<VirtualFidoDevice::PrivateKey>(
+            CoseAlgorithmIdentifier::kEs256),
+        rp_id_hash, /*counter=*/0);
+    reg.is_resident = true;
+    reg.rp = PublicKeyCredentialRpEntity(test_data::kRelyingPartyId);
+    reg.user = PublicKeyCredentialUserEntity(kUserId, "user", "User");
+    entries.emplace_back(id, std::move(reg));
+  }
+
+  CtapGetAssertionRequest request(test_data::kRelyingPartyId,
+                                  test_data::kClientDataJson);
+  request.allow_list = {
+      PublicKeyCredentialDescriptor(CredentialType::kPublicKey, kCredId1)};
+
+  TestGetAssertionRequestFuture future;
+  auto handler = std::make_unique<GetAssertionRequestHandler>(
+      &virtual_factory, std::vector<std::unique_ptr<FidoDiscoveryBase>>(),
+      FidoTransportProtocolSet(
+          {FidoTransportProtocol::kUsbHumanInterfaceDevice}),
+      std::move(request), CtapGetAssertionOptions(),
+      /*allow_skipping_pin_touch=*/true, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_EQ(std::get<0>(future.Get()), GetAssertionStatus::kSuccess);
+  ASSERT_TRUE(
+      virtual_factory.mutable_state()->last_get_assertion_request.has_value());
+  EXPECT_TRUE(virtual_factory.mutable_state()
+                  ->last_get_assertion_request->clean_up_allowed);
+  EXPECT_EQ(virtual_factory.mutable_state()->NumResidentRegistrations(), 1u);
+  EXPECT_NE(virtual_factory.mutable_state()->FindRegistration(kCredId1),
+            nullptr);
+  EXPECT_EQ(virtual_factory.mutable_state()->FindRegistration(kCredId2),
+            nullptr);
+}
+
+// Verifies that preselecting a discoverable credential for an empty-allow-list
+// request does not set `clean_up_allowed` and preserves backed-up credentials.
+TEST_F(FidoGetAssertionHandlerTest,
+       CleanUpAllowedFeatureEnabledPreselectedDiscoverableDoesNotCleanUp) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kWebAuthnCredentialCleanUpAllowed);
+
+  test::VirtualFidoDeviceFactory virtual_factory;
+  virtual_factory.SetTransport(FidoTransportProtocol::kInternal);
+  VirtualCtap2Device::Config config;
+  config.is_platform_authenticator = true;
+  config.internal_uv_support = true;
+  config.resident_key_support = true;
+  config.resident_credential_storage = 10;
+  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.SetCtap2Config(config);
+  virtual_factory.mutable_state()->fingerprints_enrolled = true;
+
+  const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
+  const std::vector<uint8_t> kCredId1 = {10, 11, 12, 13};
+  const std::vector<uint8_t> kCredId2 = {20, 21, 22, 23};
+  const std::array<uint8_t, crypto::hash::kSha256Size> rp_id_hash =
+      crypto::hash::Sha256(test_data::kRelyingPartyId);
+  auto& entries = virtual_factory.mutable_state()
+                      ->resident_registrations[{rp_id_hash, kUserId}];
+  for (const auto& id : {kCredId1, kCredId2}) {
+    VirtualFidoDevice::RegistrationData reg(
+        std::make_unique<VirtualFidoDevice::PrivateKey>(
+            CoseAlgorithmIdentifier::kEs256),
+        rp_id_hash, /*counter=*/0);
+    reg.is_resident = true;
+    reg.rp = PublicKeyCredentialRpEntity(test_data::kRelyingPartyId);
+    reg.user = PublicKeyCredentialUserEntity(kUserId, "user", "User");
+    entries.emplace_back(id, std::move(reg));
+  }
+
+  CtapGetAssertionRequest request(test_data::kRelyingPartyId,
+                                  test_data::kClientDataJson);
+  // Empty allow_list from RP; user preselects the newest discoverable
+  // credential from platform UI.
+  TestGetAssertionRequestFuture future;
+  auto handler = std::make_unique<GetAssertionRequestHandler>(
+      &virtual_factory, std::vector<std::unique_ptr<FidoDiscoveryBase>>(),
+      FidoTransportProtocolSet({FidoTransportProtocol::kInternal}),
+      std::move(request), CtapGetAssertionOptions(),
+      /*allow_skipping_pin_touch=*/true, future.GetCallback());
+
+  DiscoverableCredentialMetadata selected(
+      AuthenticatorType::kOther, test_data::kRelyingPartyId, kCredId2,
+      PublicKeyCredentialUserEntity(kUserId, "user", "User"), std::nullopt);
+  handler->PreselectAccount(std::move(selected));
+
+  EXPECT_TRUE(future.Wait());
+  EXPECT_EQ(std::get<0>(future.Get()), GetAssertionStatus::kSuccess);
+  ASSERT_TRUE(
+      virtual_factory.mutable_state()->last_get_assertion_request.has_value());
+  // Even though `PreselectAccount` populates `allow_list`, `clean_up_allowed`
+  // must remain false and the backed-up credential `kCredId1` must be kept.
+  ASSERT_EQ(virtual_factory.mutable_state()
+                ->last_get_assertion_request->allow_list.size(),
+            1u);
+  EXPECT_EQ(virtual_factory.mutable_state()
+                ->last_get_assertion_request->allow_list[0]
+                .id,
+            kCredId2);
+  EXPECT_FALSE(virtual_factory.mutable_state()
+                   ->last_get_assertion_request->clean_up_allowed);
+  EXPECT_EQ(virtual_factory.mutable_state()->NumResidentRegistrations(), 2u);
+}
+
+// Verifies that when an RP-supplied allow list must be batched via silent
+// probes, the follow-up assertion request does not set `clean_up_allowed` and
+// preserves other stored credentials for the same user.
+TEST_F(FidoGetAssertionHandlerTest,
+       CleanUpAllowedFeatureEnabledBatchedAllowListDoesNotCleanUp) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kWebAuthnCredentialCleanUpAllowed);
+
+  test::VirtualFidoDeviceFactory virtual_factory;
+  VirtualCtap2Device::Config config;
+  config.resident_key_support = true;
+  config.resident_credential_storage = 10;
+  config.maximum_credential_count_per_rp_and_user = 2;
+  config.max_credential_count_in_list = 1;
+  virtual_factory.SetCtap2Config(config);
+
+  const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
+  const std::vector<uint8_t> kCredId1 = {10, 11, 12, 13};
+  const std::vector<uint8_t> kCredId2 = {20, 21, 22, 23};
+  const std::array<uint8_t, crypto::hash::kSha256Size> rp_id_hash =
+      crypto::hash::Sha256(test_data::kRelyingPartyId);
+  auto& entries = virtual_factory.mutable_state()
+                      ->resident_registrations[{rp_id_hash, kUserId}];
+  for (const auto& id : {kCredId1, kCredId2}) {
+    VirtualFidoDevice::RegistrationData reg(
+        std::make_unique<VirtualFidoDevice::PrivateKey>(
+            CoseAlgorithmIdentifier::kEs256),
+        rp_id_hash, /*counter=*/0);
+    reg.is_resident = true;
+    reg.rp = PublicKeyCredentialRpEntity(test_data::kRelyingPartyId);
+    reg.user = PublicKeyCredentialUserEntity(kUserId, "user", "User");
+    entries.emplace_back(id, std::move(reg));
+  }
+
+  CtapGetAssertionRequest request(test_data::kRelyingPartyId,
+                                  test_data::kClientDataJson);
+  request.allow_list = {
+      PublicKeyCredentialDescriptor(CredentialType::kPublicKey, kCredId1),
+      PublicKeyCredentialDescriptor(CredentialType::kPublicKey, kCredId2)};
+
+  TestGetAssertionRequestFuture future;
+  auto handler = std::make_unique<GetAssertionRequestHandler>(
+      &virtual_factory, std::vector<std::unique_ptr<FidoDiscoveryBase>>(),
+      FidoTransportProtocolSet(
+          {FidoTransportProtocol::kUsbHumanInterfaceDevice}),
+      std::move(request), CtapGetAssertionOptions(),
+      /*allow_skipping_pin_touch=*/true, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_EQ(std::get<0>(future.Get()), GetAssertionStatus::kSuccess);
+  ASSERT_TRUE(
+      virtual_factory.mutable_state()->last_get_assertion_request.has_value());
+  EXPECT_FALSE(virtual_factory.mutable_state()
+                   ->last_get_assertion_request->clean_up_allowed);
+  EXPECT_EQ(virtual_factory.mutable_state()->NumResidentRegistrations(), 2u);
 }
 
 }  // namespace device

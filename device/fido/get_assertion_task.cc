@@ -163,6 +163,7 @@ CtapGetAssertionRequest GetAssertionTask::NextSilentRequest() {
     request.allow_list = allow_list_batches_.at(current_allow_list_batch_++);
     request.user_presence_required = false;
     request.user_verification = UserVerificationRequirement::kDiscouraged;
+    request.clean_up_allowed = false;
     return request;
   }
 
@@ -390,6 +391,10 @@ void GetAssertionTask::HandleResponseToSilentRequest(
     const PublicKeyCredentialDescriptor& matching_credential =
         *response_data->credential;
     request.allow_list = {matching_credential};
+    // Because `allow_list` was narrowed to a single credential after silent
+    // probing (e.g. due to batching or UV-discouraged probing), it no longer
+    // reflects the full RP allow list, so credential cleanup is not safe.
+    request.clean_up_allowed = false;
     MaybeSetPRFParameters(
         &request, GetPRFInputForCredential(options_, matching_credential.id));
 
