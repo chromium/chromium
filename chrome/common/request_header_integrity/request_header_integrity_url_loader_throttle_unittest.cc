@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/debug/dump_without_crashing.h"
 #include "base/rand_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "build/branding_buildflags.h"
@@ -94,6 +95,47 @@ TEST_F(RequestHeaderIntegrityURLLoaderThrottleTest, NonGoogleSite) {
   EXPECT_TRUE(request.cors_exempt_headers.IsEmpty());
   histograms.ExpectTotalCount(kMainResourceHistogram, 0);
   histograms.ExpectTotalCount(kSubresourceHistogram, 0);
+}
+
+TEST_F(RequestHeaderIntegrityURLLoaderThrottleTest,
+       NonGoogleSiteStripsStaleIntegrityHeaders) {
+  static int dump_count = 0;
+  dump_count = 0;
+  struct ScopedDumpHandler {
+    ScopedDumpHandler() {
+      base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+      base::debug::SetDumpWithoutCrashingFunction([] { ++dump_count; });
+    }
+    ~ScopedDumpHandler() {
+      base::debug::SetDumpWithoutCrashingFunction(nullptr);
+      base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+    }
+  } scoped_dump_handler;
+
+  network::ResourceRequest request;
+  request.url = GURL("https://www.google.com/");
+
+  bool ignored = false;
+  throttle().WillStartRequest(&request, &ignored);
+  ASSERT_FALSE(request.cors_exempt_headers.IsEmpty());
+
+  // Simulate a restarted loader or fallback redirect to a non-Google URL
+  // reusing `request.cors_exempt_headers`.
+  request.url = GURL("https://www.somesite.com/");
+  request.cors_exempt_headers.SetHeader("X-Unrelated-Header", "keep");
+  throttle().WillStartRequest(&request, &ignored);
+  EXPECT_EQ(1, dump_count);
+  EXPECT_EQ(1u, request.cors_exempt_headers.GetHeaderVector().size());
+  EXPECT_EQ("keep",
+            request.cors_exempt_headers.GetHeader("X-Unrelated-Header"));
+
+  // A subsequent non-Google request with only unrelated headers should not
+  // trigger DumpWithoutCrashing.
+  throttle().WillStartRequest(&request, &ignored);
+  EXPECT_EQ(1, dump_count);
+  EXPECT_EQ(1u, request.cors_exempt_headers.GetHeaderVector().size());
+  EXPECT_EQ("keep",
+            request.cors_exempt_headers.GetHeader("X-Unrelated-Header"));
 }
 
 TEST_F(RequestHeaderIntegrityURLLoaderThrottleTest,

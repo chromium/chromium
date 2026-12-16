@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/debug/crash_logging.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
@@ -27,6 +29,7 @@
 #include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
+#include "services/network/public/cpp/request_destination.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -193,6 +196,33 @@ void RequestHeaderIntegrityURLLoaderThrottle::WillStartRequest(
   if (google_util::IsGoogleAssociatedDomainUrl(request->url)) {
     AddRequestIntegrityHeaders(&(request->cors_exempt_headers),
                                *companero_loader_, resource_type_);
+  } else if (!request->cors_exempt_headers.IsEmpty()) {
+    // Defense-in-depth: proactively remove any stale request integrity headers
+    // that could remain in `cors_exempt_headers` across a restarted request or
+    // fallback redirect.
+    std::vector<std::string> headers_to_remove;
+    AddRequestIntegrityHeaderNamesToVector(&headers_to_remove,
+                                           *companero_loader_);
+    bool removed_any = false;
+    for (const std::string& header : headers_to_remove) {
+      if (request->cors_exempt_headers.HasHeader(header)) {
+        request->cors_exempt_headers.RemoveHeader(header);
+        removed_any = true;
+      }
+    }
+    if (removed_any) {
+      // Stale integrity headers are not expected here because redirects strip
+      // them and NavigationURLLoaderImpl restores pre-throttle headers on
+      // fallback redirects and restarts. Use DumpWithoutCrashing() rather than
+      // a CHECK so an unexpected restart path surfaces in crash reports without
+      // crashing the browser process.
+      SCOPED_CRASH_KEY_STRING32(
+          "RequestHeaderIntegrity", "destination",
+          network::RequestDestinationToString(
+              request->destination,
+              network::EmptyRequestDestinationOption::kUseFiveCharEmptyString));
+      base::debug::DumpWithoutCrashing();
+    }
   }
   ApplyPlatformRuntimeHeaders(&(request->cors_exempt_headers));
 }
