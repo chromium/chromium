@@ -29,7 +29,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisableIf;
@@ -110,9 +109,6 @@ public class TabStripReorderTest {
                     @Override
                     public void onDragStarted(View containerView, @Nullable ClipData clipData) {}
                 });
-        // Start in LTR before any @Test runs so testReorder_SingleTab_Rtl keeps tab 0 and strip
-        // buttons initialized in LTR even after lazy Activity launch (crbug.com/543896771).
-        mCurrentStation = mActivityTestRule.startOnBlankPage();
     }
 
     @After
@@ -151,18 +147,9 @@ public class TabStripReorderTest {
     @Test
     @MediumTest
     public void testReorder_SingleTab_Rtl() {
-        // Register before setRtlForTesting() so LIFO reset order refreshes margins after LTR is
-        // restored.
-        ResettersForTesting.register(
-                () -> ThreadUtils.runOnUiThreadBlocking(this::refreshStripForLayoutDirection));
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    LocalizationUtils.setRtlForTesting(true);
-                    refreshStripForLayoutDirection();
-                });
-
+        mActivityTestRule.setRtlEnabled(true);
         List<Integer> tabIds = setupTabs(/* totalTabs= */ 3);
-        // Drag tab 1 (created after RTL was enabled so its touch insets are RTL) past tab 2.
+        // Drag tab 1 past tab 2.
         dragTabToEdge(
                 /* tabIndex= */ 1,
                 /* toEnd= */ true,
@@ -507,6 +494,7 @@ public class TabStripReorderTest {
     // ============================================================================================
 
     private List<Integer> setupTabs(int totalTabs) {
+        mCurrentStation = mActivityTestRule.startOnBlankPage();
         if (totalTabs > 1) {
             mCurrentStation =
                     Journeys.createTabsFast(
@@ -548,20 +536,6 @@ public class TabStripReorderTest {
                     }
                     mTabModel.setTabsMultiSelected(ids, /* isSelected= */ true);
                 });
-    }
-
-    private void refreshStripForLayoutDirection() {
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        if (activity == null || activity.isActivityFinishingOrDestroyed()) return;
-        StripLayoutHelperManager manager =
-                activity.getLayoutManager() != null
-                        ? activity.getLayoutManager().getStripLayoutHelperManager()
-                        : null;
-        if (manager == null) return;
-        manager.updateHelperEndMargins();
-        StripLayoutHelper helper = manager.getActiveStripLayoutHelper();
-        helper.finishAnimations();
-        helper.updateLayout(LayoutManagerImpl.time());
     }
 
     private void syncStripLayout() {

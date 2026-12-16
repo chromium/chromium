@@ -43,8 +43,8 @@ import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tabmodel.TabsPinnedStatusCondition;
@@ -62,7 +62,6 @@ import org.chromium.components.split_tabs.SplitTabLayout;
 import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.google_apis.gaia.GaiaId;
 import org.chromium.ui.base.DeviceFormFactor;
-import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.util.ArrayList;
@@ -118,11 +117,9 @@ public class TabStripRenderTest {
     private static final GroupMember GROUP_MEMBER5 =
             createGroupMember("gaiaId5", "Member5", "five@gmail.com");
 
-    // TODO(crbug.com/595749864): Switch back to autoResetCtaActivityRule() once it supports
-    // setRtlEnabled() without leaving cached compositor button coordinates in LTR.
     @Rule
-    public FreshCtaTransitTestRule mCtaTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    public AutoResetCtaTransitTestRule mCtaTestRule =
+            ChromeTransitTestRules.autoResetCtaActivityRule();
 
     @Rule
     public ChromeRenderTestRule mRenderTestRule =
@@ -294,8 +291,7 @@ public class TabStripRenderTest {
     @LargeTest
     @Feature({"RenderTest"})
     public void testSharedGroupAvatar_rtl() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> LocalizationUtils.setRtlForTesting(/* shouldBeRtl= */ true));
+        mCtaTestRule.setRtlEnabled(true);
         StripLayoutHelper stripLayoutHelper = setupSharedGroup(GROUP_MEMBER1, GROUP_MEMBER2);
 
         // Show notification bubble to verify full mirroring: [ Bubble | Title | Avatars ].
@@ -560,8 +556,7 @@ public class TabStripRenderTest {
     @Feature({"RenderTest"})
     @EnableFeatures({ChromeFeatureList.ENABLE_ANDROID_SPLIT_VIEW})
     public void testSplitView_rtl() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> LocalizationUtils.setRtlForTesting(/* shouldBeRtl= */ true));
+        mCtaTestRule.setRtlEnabled(true);
         CtaPageStation page = setupStripWithTwoSplitViews();
         ChromeTabbedActivity activity = page.getActivity();
         StripLayoutHelper stripLayoutHelper =

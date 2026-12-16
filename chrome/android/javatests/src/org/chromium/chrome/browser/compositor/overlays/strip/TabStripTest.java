@@ -26,6 +26,10 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.params.ParameterAnnotations.UseMethodParameter;
+import org.chromium.base.test.params.ParameterAnnotations.UseMethodParameterBefore;
+import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
+import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
@@ -50,10 +54,11 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabHoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeProvider;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
-import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.Journeys;
+import org.chromium.chrome.test.transit.LayoutDirectionParams;
 import org.chromium.chrome.test.transit.hub.UndoSnackbarFacility;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
@@ -73,7 +78,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 
 /** Test suite for the TabStrip and making sure it properly represents the TabModel backend. */
-@RunWith(ChromeJUnit4ClassRunner.class)
+@RunWith(ParameterizedRunner.class)
+@UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @Batch(Batch.PER_CLASS)
 @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/462592111
 public class TabStripTest {
@@ -81,13 +87,17 @@ public class TabStripTest {
     public AutoResetCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
+    @UseMethodParameterBefore(LayoutDirectionParams.class)
+    public void setUpLayoutDirection(boolean isRtl) {
+        mActivityTestRule.setRtlEnabled(isRtl);
+    }
+
     @Before
     public void setUp() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CompositorAnimationHandler.setTestingMode(false);
                     dismissAllSnackbars();
-                    LocalizationUtils.setRtlForTesting(false);
                 });
         resetTabStripsOnUiThread();
     }
@@ -98,7 +108,6 @@ public class TabStripTest {
                 () -> {
                     CompositorAnimationHandler.setTestingMode(false);
                     dismissAllSnackbars();
-                    LocalizationUtils.setRtlForTesting(false);
                 });
         resetTabStripsOnUiThread();
     }
@@ -175,7 +184,6 @@ public class TabStripTest {
                     StripLayoutHelperManager manager =
                             activity.getLayoutManager().getStripLayoutHelperManager();
                     if (manager == null) return;
-                    manager.updateHelperEndMargins();
                     for (boolean incognito : new boolean[] {false, true}) {
                         StripLayoutHelper helper = manager.getStripLayoutHelper(incognito);
                         helper.finishAnimationsAndPushTabUpdates();
@@ -912,33 +920,20 @@ public class TabStripTest {
         helper.waitForCallback(0);
     }
 
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip"})
-    public void testScrollingStripStackersWithLastTabSelected() throws Exception {
-        testScrollingStripStackersWithLastTabSelected(/* isRtl= */ false);
-    }
-
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip", "RTL"})
-    public void testScrollingStripStackersWithLastTabSelectedRtl() throws Exception {
-        testScrollingStripStackersWithLastTabSelected(/* isRtl= */ true);
-    }
-
     /**
      * This verifies that the strip scrolls correctly when last tab is selected.
      *
      * @param isRtl whether to test RTL layouts.
      */
-    private void testScrollingStripStackersWithLastTabSelected(boolean isRtl)
+    @Test
+    @LargeTest
+    @UseMethodParameter(LayoutDirectionParams.class)
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip", "RTL"})
+    public void testScrollingStripStackersWithLastTabSelected(boolean isRtl)
             throws ExecutionException {
         WebPageStation startPage = mActivityTestRule.startOnBlankPage();
         Tab firstModelTab = startPage.getTab();
-        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
-        resetTabStripsOnUiThread();
 
         // Open enough regular tabs to cause the strip to scroll.
         WebPageStation page = openBlankTabsToHideEdgeTab(startPage.expectTabStrip());
@@ -1038,32 +1033,19 @@ public class TabStripTest {
         checkTabStrips(page.expectTabStrip());
     }
 
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip"})
-    public void testScrollingStripStackerFadeOpacity() throws Exception {
-        testScrollingStripStackerFadeOpacity(/* isRtl= */ false);
-    }
-
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip", "RTL"})
-    public void testScrollingStripStackerFadeOpacityRtl() throws Exception {
-        testScrollingStripStackerFadeOpacity(/* isRtl= */ true);
-    }
-
     /**
      * Test that the right and left tab strip fades are fully visible, partially visible or hidden
      * at various scroll positions.
      *
      * @param isRtl whether to test RTL layouts.
      */
-    private void testScrollingStripStackerFadeOpacity(boolean isRtl) throws ExecutionException {
+    @Test
+    @LargeTest
+    @UseMethodParameter(LayoutDirectionParams.class)
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip", "RTL"})
+    public void testScrollingStripStackerFadeOpacity(boolean isRtl) throws ExecutionException {
         WebPageStation startPage = mActivityTestRule.startOnBlankPage();
-        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
-        resetTabStripsOnUiThread();
         var initialStrip = startPage.expectTabStrip();
 
         // Check scrolling tab strip
@@ -1106,32 +1088,19 @@ public class TabStripTest {
         assertTabStripFadeFullyVisible(tabStrip, !isLeft);
     }
 
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip"})
-    public void testScrollingStripStackerScrollsToSelectedTab() throws Exception {
-        testScrollingStripStackerScrollsToSelectedTab(/* isRtl= */ false);
-    }
-
-    @Test
-    @LargeTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @Feature({"TabStrip", "RTL"})
-    public void testScrollingStripStackerScrollsToSelectedTabRtl() throws Exception {
-        testScrollingStripStackerScrollsToSelectedTab(/* isRtl= */ true);
-    }
-
     /**
      * Test that selecting a tab that isn't currently visible causes the ScrollingStripStacker to
      * scroll to make it visible.
      *
      * @param isRtl whether to test RTL layouts.
      */
-    private void testScrollingStripStackerScrollsToSelectedTab(boolean isRtl) throws Exception {
+    @Test
+    @LargeTest
+    @UseMethodParameter(LayoutDirectionParams.class)
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip", "RTL"})
+    public void testScrollingStripStackerScrollsToSelectedTab(boolean isRtl) throws Exception {
         WebPageStation startPage = mActivityTestRule.startOnBlankPage();
-        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
-        resetTabStripsOnUiThread();
         var tabStrip = startPage.expectTabStrip();
 
         // Check scrolling tab strip

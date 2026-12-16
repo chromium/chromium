@@ -1997,8 +1997,7 @@ public class StripLayoutHelperManager
         mUpdateHost.requestUpdate();
     }
 
-    @VisibleForTesting
-    void updateHelperEndMargins() {
+    private void updateHelperEndMargins() {
         float trailingButtonsTouchTargetSize =
                 mTrailingButtonsCoordinator.getTrailingButtonsWidthWithPadding();
         mNormalHelper.updateEndMarginForStripButtons(trailingButtonsTouchTargetSize);
