@@ -67,15 +67,6 @@ class ConfirmPasswordChangeDialog : public BasePasswordDialog {
                               const std::string& scraped_new_password,
                               bool show_spinner_initially);
   ~ConfirmPasswordChangeDialog() override;
-
-  // ui::WebDialogDelegate:
-  void GetWebUIMessageHandlers(
-      std::vector<content::WebUIMessageHandler*>* handlers) override;
-
- private:
-  std::string scraped_old_password_;
-  std::string scraped_new_password_;
-  bool show_spinner_initially_ = false;
 };
 
 // System dialog wrapping chrome://urgent-password-expiry-notification

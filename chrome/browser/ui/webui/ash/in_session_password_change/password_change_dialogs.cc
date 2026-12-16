@@ -126,10 +126,10 @@ ConfirmPasswordChangeDialog::ConfirmPasswordChangeDialog(
     bool show_spinner_initially)
     : BasePasswordDialog(
           GURL(ash::kChromeUIConfirmPasswordChangeURL),
-          GetSize(scraped_old_password.empty(), scraped_new_password.empty())),
-      scraped_old_password_(scraped_old_password),
-      scraped_new_password_(scraped_new_password),
-      show_spinner_initially_(show_spinner_initially) {}
+          GetSize(scraped_old_password.empty(), scraped_new_password.empty())) {
+  AddWebUIMessageHandler(std::make_unique<ConfirmPasswordChangeHandler>(
+      scraped_old_password, scraped_new_password, show_spinner_initially));
+}
 
 ConfirmPasswordChangeDialog::~ConfirmPasswordChangeDialog() {
   CHECK_EQ(this, g_confirm_dialog, base::NotFatalUntil::M162);
@@ -156,12 +156,6 @@ gfx::Size ConfirmPasswordChangeDialog::GetSize(
   // scraped password will be wrong and so we will need to show the old password
   // prompt. So it looks best if the dialog is already the right size.
   return gfx::Size(desired_width, kConfirmOldPasswordHeight);
-}
-
-void ConfirmPasswordChangeDialog::GetWebUIMessageHandlers(
-    std::vector<content::WebUIMessageHandler*>* handlers) {
-  handlers->push_back(new ConfirmPasswordChangeHandler(
-      scraped_old_password_, scraped_new_password_, show_spinner_initially_));
 }
 
 // static
