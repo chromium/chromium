@@ -127,6 +127,7 @@
 #include "third_party/blink/renderer/core/html/html_document.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_head_element.h"
+#include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/inspector_base_agent.h"
@@ -869,8 +870,10 @@ void InspectorCSSAgent::Restore() {
 }
 
 void InspectorCSSAgent::FlushPendingProtocolNotifications() {
-  if (!invalidated_documents_.size())
+  if (DevToolsSession::DeferProtocolNotificationsScope::Current() ||
+      !invalidated_documents_.size()) {
     return;
+  }
   HeapHashSet<Member<Document>> invalidated_documents;
   invalidated_documents_.swap(invalidated_documents);
   for (Document* document : invalidated_documents)

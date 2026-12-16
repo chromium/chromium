@@ -63,6 +63,7 @@
 #include "third_party/blink/renderer/core/image_replacement/image_replacement.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
@@ -1174,6 +1175,12 @@ void HTMLImageElement::SelectSourceURL(
     ImageLoader::UpdateFromElementBehavior behavior) {
   if (!GetDocument().IsActive())
     return;
+
+  // Defer DevTools protocol notification flushes (e.g. triggered by srcset
+  // parse console warnings) until source selection completes so a synchronous
+  // InspectorCSSAgent flush cannot reallocate this element's attribute storage
+  // while FastGetAttribute() references are still in use.
+  DevToolsSession::DeferProtocolNotificationsScope defer_devtools_notifications;
 
   HTMLSourceElement* old_source = source_;
   ImageCandidate candidate = FindBestFitImageFromPictureParent();
