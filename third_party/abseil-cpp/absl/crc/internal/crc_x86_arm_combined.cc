@@ -714,8 +714,8 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreams
   }
 
   // Always inline when the translation unit already supports AVX (or does not
-  // force AVX via `gnu::target`), so shared specializations like
-  // `<3, 3, PCLMUL>` stay inlined into `ExtendAndCopy`.
+  // force AVX via `gnu::target`), so calls such as the PCLMUL non-temporal
+  // fallback from VPCLMUL stay inlined into `ExtendAndCopy`.
   template <CopyType copy_type>
 #if defined(__AVX__) || !defined(ABSL_INTERNAL_CAN_FORCE_AVX)
   ABSL_INTERNAL_ATTRIBUTE_AVX ABSL_ATTRIBUTE_ALWAYS_INLINE static void
@@ -1195,6 +1195,14 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreams
 // Intel processors with SSE4.2 have an instruction for one particular
 // 32-bit CRC polynomial:  crc32c
 CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
+#if defined(__aarch64__)
+  // Verify runtime CRC32+PMULL support before dispatching: not all ARM64 CPUs
+  // implement these instructions, and VMs or restricted SKUs can mask them even
+  // on recognized models.
+  if (!SupportsArmCRC32PMULL()) {
+    return nullptr;
+  }
+#endif
   CpuType type = GetCpuType();
   switch (type) {
     case CpuType::kIntelHaswell:
@@ -1227,14 +1235,12 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
 #endif
     // PCLMULQDQ is fast, use combined PCLMULQDQ + CRC implementation.
     case CpuType::kIntelBroadwell:
-      return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-          3, 2, PclmulStreamType::PCLMUL>();
     case CpuType::kIntelCascadelakeXeon:
     case CpuType::kIntelSkylakeXeon:
     case CpuType::kIntelSkylake:
     case CpuType::kIntelIcelake:
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-          3, 3, PclmulStreamType::PCLMUL>();
+          3, 2, PclmulStreamType::PCLMUL>();
     // PCLMULQDQ is slow, don't use it.
     case CpuType::kIntelIvybridge:
     case CpuType::kIntelSandybridge:
@@ -1244,14 +1250,14 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
     case CpuType::kArmNeoverseN1:
     case CpuType::kArmNeoverseV1:
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-          1, 1, PclmulStreamType::NEON_PCLMUL>();
+          2, 2, PclmulStreamType::NEON_PCLMUL>();
     case CpuType::kArmNeoverseN2:
     case CpuType::kArmNeoverseN3:
     case CpuType::kArmNeoverseN4:
     case CpuType::kNvidiaGrace:
     case CpuType::kNvidiaVera:
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-          1, 1, PclmulStreamType::NEON_PCLMUL_EOR3>();
+          2, 2, PclmulStreamType::NEON_PCLMUL_EOR3>();
     case CpuType::kAmpereSiryn:
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
           3, 2, PclmulStreamType::NEON_PCLMUL_EOR3>();
@@ -1263,11 +1269,6 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
     case CpuType::kQualcommOryon:
     case CpuType::kQualcommOryonV3:
     case CpuType::kQualcommOryonV4:
-      // Guard with AT_HWCAP even on recognized MIDR_EL1 values because VMs or
-      // restricted SKUs can mask optional ISA extensions.
-      if (!SupportsArmCRC32PMULL()) {
-        return nullptr;
-      }
       // NEON_PCLMUL_EOR3 uses the 3-way XOR instruction EOR3, which is part of
       // Armv8.2-A FEAT_SHA3:
       // https://developer.arm.com/documentation/ddi0602/2026-03/SIMD-FP-Instructions/EOR3--Three-way-exclusive-OR-
@@ -1278,27 +1279,21 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
           3, 3, PclmulStreamType::NEON_PCLMUL>();
     default:
-      // Not all ARM processors support the needed instructions, so check here
-      // before trying to use an accelerated implementation.
-      if (SupportsArmCRC32PMULL()) {
 #if defined(__APPLE__)
-        if (SupportsArmSHA3()) {
-          return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-              3, 3, PclmulStreamType::NEON_PCLMUL_EOR3>();
-        }
+      if (SupportsArmSHA3()) {
         return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-            3, 3, PclmulStreamType::NEON_PCLMUL>();
-#else
-        if (SupportsArmSHA3()) {
-          return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-              1, 1, PclmulStreamType::NEON_PCLMUL_EOR3>();
-        }
-        return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
-            1, 1, PclmulStreamType::NEON_PCLMUL>();
-#endif
-      } else {
-        return nullptr;
+            3, 3, PclmulStreamType::NEON_PCLMUL_EOR3>();
       }
+      return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
+          3, 3, PclmulStreamType::NEON_PCLMUL>();
+#else
+      if (SupportsArmSHA3()) {
+        return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
+            1, 1, PclmulStreamType::NEON_PCLMUL_EOR3>();
+      }
+      return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
+          1, 1, PclmulStreamType::NEON_PCLMUL>();
+#endif
 #else
     default:
       // Use AVX2 support as a heuristic for modern x86_64 CPUs with fast

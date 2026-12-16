@@ -901,6 +901,26 @@ void TestComma(Delimiter d) {
   EXPECT_FALSE(IsFoundAt(";", d, -1));
 }
 
+// Tests empty delimiter behavior when `pos` is at or past the end of `text`,
+// including `npos`.
+template <typename Delimiter>
+void TestEmptyDelimiterOutOfBounds(Delimiter empty) {
+  absl::string_view abc("abc");
+  for (size_t pos : {abc.size(), abc.size() + 1, absl::string_view::npos}) {
+    SCOPED_TRACE(pos);
+    absl::string_view found = empty.Find(abc, pos);
+    EXPECT_EQ(found.data(), abc.substr(abc.size()).data());
+    EXPECT_TRUE(found.empty());
+  }
+  absl::string_view empty_text("");
+  for (size_t pos : {size_t{0}, size_t{1}, absl::string_view::npos}) {
+    SCOPED_TRACE(pos);
+    absl::string_view found = empty.Find(empty_text, pos);
+    EXPECT_EQ(found.data(), empty_text.data());
+    EXPECT_TRUE(found.empty());
+  }
+}
+
 TEST(Delimiter, ByString) {
   using absl::ByString;
   TestComma(ByString(","));
@@ -921,6 +941,7 @@ TEST(Delimiter, ByString) {
   EXPECT_FALSE(IsFoundAt("a", empty, 0));
   EXPECT_TRUE(IsFoundAt("ab", empty, 1));
   EXPECT_TRUE(IsFoundAt("abc", empty, 1));
+  TestEmptyDelimiterOutOfBounds(empty);
 }
 
 TEST(Split, ByChar) {
@@ -978,6 +999,7 @@ TEST(Delimiter, ByAnyChar) {
   EXPECT_FALSE(IsFoundAt("a", empty, 0));
   EXPECT_TRUE(IsFoundAt("ab", empty, 1));
   EXPECT_TRUE(IsFoundAt("abc", empty, 1));
+  TestEmptyDelimiterOutOfBounds(empty);
 }
 
 //

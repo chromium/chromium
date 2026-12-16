@@ -427,7 +427,7 @@ TEST(HashElement, DefaultHash) {
   } hash;
   EXPECT_EQ((HashElement<HashWithSeed, /*kIsAbsl=*/true,
                          /*kSeedShift=*/0>(hash, seed)(x)),
-            hash.hash_with_seed(x, seed));
+            hash.hash_with_seed(x, 0) ^ seed);
 }
 
 TEST(HashElement, NonDefaultHash) {

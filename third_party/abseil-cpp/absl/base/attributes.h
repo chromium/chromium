@@ -203,6 +203,37 @@
 #define ABSL_INTERNAL_MUSTTAIL
 #endif
 
+// ABSL_INTERNAL_VISIBILITY_HIDDEN
+// ABSL_INTERNAL_VISIBILITY_PROTECTED
+//
+// Applies ELF/Mach-O symbol visibility (hidden or protected) when supported by
+// the compiler and target object format.
+//
+// Because these macros expand to C++11 standard-style attributes, place them
+// before GNU-style attribute macros and decl-specifiers (such as constinit,
+// ABSL_CONST_INIT, or static).
+//
+// Note: protected visibility is only supported on ELF targets and expands to
+// nothing on Mach-O (Apple) and Windows platforms.
+//
+// These macros are strictly for internal Abseil use and must not be exposed as
+// public Abseil APIs.
+#if defined(ABSL_INTERNAL_VISIBILITY_HIDDEN) || \
+    defined(ABSL_INTERNAL_VISIBILITY_PROTECTED)
+#error "ABSL_INTERNAL_VISIBILITY_* macros cannot be directly set."
+#endif
+#if ABSL_HAVE_CPP_ATTRIBUTE(gnu::visibility) && !defined(_WIN32)
+#define ABSL_INTERNAL_VISIBILITY_HIDDEN [[gnu::visibility("hidden")]]
+#if defined(__ELF__)
+#define ABSL_INTERNAL_VISIBILITY_PROTECTED [[gnu::visibility("protected")]]
+#else
+#define ABSL_INTERNAL_VISIBILITY_PROTECTED
+#endif
+#else
+#define ABSL_INTERNAL_VISIBILITY_HIDDEN
+#define ABSL_INTERNAL_VISIBILITY_PROTECTED
+#endif
+
 // ABSL_INTERNAL_PRESERVE_MOST
 //
 // Tells the compiler to use the `preserve_most` calling convention for a
@@ -228,30 +259,29 @@
 // * ABI compatibility: `[[clang::preserve_most]]` alters the calling convention
 //   without changing C++ name mangling. Linking callers and callees built
 //   with mismatched conventions (for example, Clang >= 17 against GCC or
-//   Clang <= 16) links silently and corrupts registers at runtime. Because of
-//   this cross-TU ABI hazard (and lazy PLT R10 clobbers on older linkers),
-//   this macro is gated on `__GOOGLE_GRTE_VERSION__`, where all linked TUs
-//   use a single homogeneous Clang toolchain and GRTE runtime.
+//   Clang <= 16) links silently and corrupts registers at runtime.
+// * Dynamic linking: On ELF targets, also apply
+//   `ABSL_INTERNAL_VISIBILITY_PROTECTED` on external-linkage out-of-line
+//   function definitions (while keeping header declarations at default
+//   visibility). Protected visibility binds intra-DSO calls directly without a
+//   PLT stub, even when a GRTE-built shared library is loaded with lazy
+//   binding by a non-GRTE host process whose dynamic linker clobbers R10 on
+//   x86-64. Keeping protected visibility off header declarations allows
+//   dynamic-linking builds where callers and callees reside in separate shared
+//   libraries (ELF linkers reject undefined protected symbols). Cross-DSO
+//   calls into another shared library still require eager binding or a GRTE
+//   dynamic linker.
 // * This macro is strictly for internal Abseil use and must not be exposed as a
 //   public Abseil API.
 //
 // See: https://clang.llvm.org/docs/AttributeReference.html#preserve-most
 #if defined(ABSL_INTERNAL_PRESERVE_MOST)
 #error "ABSL_INTERNAL_PRESERVE_MOST cannot be directly set."
-#elif ABSL_HAVE_CPP_ATTRIBUTE(clang::preserve_most) &&                        \
-    /* Clang <= 16 clobbered return registers in epilogues (D143425). */      \
-    defined(__clang__) && __clang_major__ >= 17 &&                            \
-    /* AArch64 lazy PLT resolver clobbers X10-X15. */                         \
-    defined(__x86_64__) &&                                                    \
-    /* Unsupported on Windows PE/COFF and across DLL boundaries. */           \
-    !defined(_WIN32) && !defined(ABSL_BUILD_DLL) &&                           \
-    !defined(ABSL_CONSUME_DLL) &&                                             \
-    /* Require GRTE for a single Clang toolchain ABI and PLT-safe R10. */     \
-    defined(__GOOGLE_GRTE_VERSION__) && __GOOGLE_GRTE_VERSION__ >= 20180301L
-#define ABSL_INTERNAL_PRESERVE_MOST [[clang::preserve_most]]
-#else
-#define ABSL_INTERNAL_PRESERVE_MOST
 #endif
+// Currently disabled in open-source builds: cross-TU ABI breakages (mixing
+// compilers or older dynamic linkers whose lazy PLT resolver clobbers R10)
+// are hard to prevent and debug.
+#define ABSL_INTERNAL_PRESERVE_MOST
 
 // ABSL_ATTRIBUTE_WEAK
 //
@@ -1303,6 +1333,43 @@ struct AbslInternal_YouForgotToExplicitlyInitializeAField {
       __VA_ARGS__ _Pragma("clang unsafe_buffer_usage end")
 #else
 #define ABSL_UNSAFE_BUFFERS(...) __VA_ARGS__
+#endif
+
+// ABSL_ATTRIBUTE_UNSAFE_CONTAINER_CONSTRUCTOR
+//
+// Marks a two-parameter constructor or factory function of a container or view
+// type that takes a (pointer, size) or (begin, end) pair, such as
+// `absl::Span<T>(T* ptr, size_t size)`. When Clang's
+// `-Wunsafe-buffer-usage-in-container` diagnostic is enabled, calls to an
+// annotated function emit a warning unless the arguments are provably safe,
+// e.g. `c.data(), c.size()` or `c.begin(), c.end()` on the same container `c`,
+// a constant-size array and its size, or when the size evaluates to zero.
+//
+// Example:
+//
+//   template <typename T>
+//   class MySpan {
+//    public:
+//     ABSL_ATTRIBUTE_UNSAFE_CONTAINER_CONSTRUCTOR
+//     MySpan(T* ptr, size_t size);
+//   };
+//
+//   void F(int* p, size_t n, std::vector<int>& v) {
+//     MySpan<int> s1(p, n);                // Warning
+//     MySpan<int> s2(v.data(), v.size());  // OK
+//   }
+//
+// Unavoidable unsafe calls can be suppressed with `ABSL_UNSAFE_BUFFERS()`.
+// Note that, as with `[[clang::unsafe_buffer_usage]]`, Clang does not check the
+// body of an annotated function for unsafe buffer usage.
+//
+// See the upstream documentation:
+// https://clang.llvm.org/docs/AttributeReference.html#unsafe-buffer-usage
+#if ABSL_HAVE_CPP_ATTRIBUTE(clang::unsafe_buffer_usage_in_container)
+#define ABSL_ATTRIBUTE_UNSAFE_CONTAINER_CONSTRUCTOR \
+  [[clang::unsafe_buffer_usage_in_container]]
+#else
+#define ABSL_ATTRIBUTE_UNSAFE_CONTAINER_CONSTRUCTOR
 #endif
 
 #endif  // ABSL_BASE_ATTRIBUTES_H_

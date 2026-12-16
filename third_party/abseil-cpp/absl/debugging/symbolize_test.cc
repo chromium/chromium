@@ -364,8 +364,8 @@ TEST(Symbolize, SymbolizeWithMultipleMaps) {
     ASSERT_NE(ret, MAP_FAILED);
   }
 
-  // Invalidate the symbolization cache so we are forced to rely on the hint.
-  absl::Symbolize(nullptr, buf, sizeof(buf));
+  // Flush the symbolization address map so we are forced to rely on the hint.
+  absl::debugging_internal::FlushSymbolizeAddressMap();
 
   // Verify we can still symbolize.
   const char *expected[] = {"kPadding0", "kPadding1"};
@@ -415,6 +415,66 @@ TEST(Symbolize, SetSymbolDecorator) {
 
   EXPECT_STREQ("nonstatic_func hello b",
                TrySymbolize(reinterpret_cast<void*>(&nonstatic_func)));
+}
+
+TEST(Symbolize, AddressMapCaching) {
+  static int factory_calls = 0;
+  factory_calls = 0;
+  auto counting_factory = +[](int fd) {
+    ++factory_calls;
+    return TestSymbolDecorator<'a'>::Factory(fd);
+  };
+  absl::Cleanup cleanup =
+      [old_decorator = absl::debugging_internal::SetSymbolDecoratorFactory(
+           counting_factory)] {
+        absl::debugging_internal::SetSymbolDecoratorFactory(old_decorator);
+        absl::debugging_internal::FlushSymbolizeAddressMap();
+      };
+  absl::debugging_internal::FlushSymbolizeAddressMap();
+
+  // Warm the address map and initialize the main binary's ObjFile decorator.
+  EXPECT_STREQ("kPadding0 hello a",
+               TrySymbolize(const_cast<char*>(kPadding0)));
+  EXPECT_EQ(factory_calls, 1);
+
+  // Fast-rejected addresses (zeroth page, and non-zero top byte on 64-bit
+  // Linux) must not clear addr_map_, so a subsequent uncached lookup reuses
+  // the initialized ObjFile without re-invoking the decorator factory.
+  EXPECT_EQ(nullptr, TrySymbolize(nullptr));
+  EXPECT_EQ(nullptr, TrySymbolize(reinterpret_cast<void*>(uintptr_t{0x100})));
+#if defined(__linux__) && defined(__LP64__) &&                                \
+    (defined(__x86_64__) || defined(__aarch64__) || defined(__powerpc64__) || \
+     (defined(__riscv) && defined(__riscv_xlen) && __riscv_xlen == 64))
+  EXPECT_EQ(nullptr,
+            TrySymbolize(reinterpret_cast<void*>((uintptr_t{0x01} << 56) | 1)));
+  EXPECT_EQ(nullptr,
+            TrySymbolize(reinterpret_cast<void*>((uintptr_t{0xFE} << 56) | 1)));
+  EXPECT_EQ(nullptr, TrySymbolize(reinterpret_cast<void*>(~uintptr_t{0})));
+#endif
+  EXPECT_STREQ("kPadding0 hello a",
+               TrySymbolize(const_cast<char*>(kPadding0 + 8)));
+  EXPECT_EQ(factory_calls, 1);
+
+  // FlushSymbolizeAddressMap() clears both symbol_cache_ and addr_map_, forcing
+  // even a previously cached lookup to re-read /proc/self/maps and
+  // re-initialize the ObjFile decorator.
+  absl::debugging_internal::FlushSymbolizeAddressMap();
+  EXPECT_STREQ("kPadding0 hello a",
+               TrySymbolize(const_cast<char*>(kPadding0)));
+  EXPECT_EQ(factory_calls, 2);
+
+  // An unmapped valid user-space address (untagged stack address) misses in
+  // the warm addr_map_ and refreshes it.
+  int stack_var = 0;
+  uintptr_t stack_addr = reinterpret_cast<uintptr_t>(&stack_var);
+#if defined(__LP64__)
+  // Strip any HWASan / MTE pointer tag so this exercises the slow path.
+  stack_addr &= (uintptr_t{1} << 56) - 1;
+#endif
+  EXPECT_EQ(nullptr, TrySymbolize(reinterpret_cast<void*>(stack_addr)));
+  EXPECT_STREQ("kPadding0 hello a",
+               TrySymbolize(const_cast<char*>(kPadding0 + 16)));
+  EXPECT_EQ(factory_calls, 3);
 }
 
 // Some versions of Clang with optimizations enabled seem to be able

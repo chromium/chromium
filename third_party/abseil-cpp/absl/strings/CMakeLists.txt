@@ -610,6 +610,7 @@ absl_cc_library(
   COPTS
     ${ABSL_DEFAULT_COPTS}
   DEPS
+    absl::algorithm_container
     absl::bits
     absl::config
     absl::core_headers

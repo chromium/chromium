@@ -210,6 +210,7 @@ cc_library(
         "//absl/base:nullability",
         "//absl/base:raw_logging_internal",
         "//absl/base:strerror",
+        "//absl/cleanup",
         "//absl/debugging:examine_stack",
         "//absl/log:globals",
         "//absl/log:log_entry",

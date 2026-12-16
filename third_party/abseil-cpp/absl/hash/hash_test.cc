@@ -43,6 +43,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
+#include "absl/base/optimization.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/hash/hash_testing.h"
@@ -1286,6 +1287,29 @@ TEST(HashOf, DoubleSignCollision) {
   EXPECT_NE(absl::HashOf(-1.0), absl::HashOf(1.0));
 }
 
+TEST(HashOf, NonLinearUnderXor) {
+  size_t non_cancelling = 0;
+  for (uint64_t i = 0; i < 100; ++i) {
+    const uint64_t k1 = i * 4 + 1;
+    const uint64_t k2 = i * 4 + 2;
+    const uint64_t v1 = i * 4 + 3;
+    const uint64_t v2 = i * 4 + 4;
+    if ((absl::HashOf(k1, v1) ^ absl::HashOf(k2, v2)) !=
+        (absl::HashOf(k1, v2) ^ absl::HashOf(k2, v1))) {
+      ++non_cancelling;
+    }
+  }
+  EXPECT_GE(non_cancelling, 95u);
+}
+
+TEST(HashOf, ContainerLengthMixedNonLinearly) {
+  absl::flat_hash_set<size_t> diffs;
+  for (uint64_t k = 0; k < 100; ++k) {
+    diffs.insert(absl::HashOf(std::set<uint64_t>{k}) - absl::HashOf(k));
+  }
+  EXPECT_GE(diffs.size(), 95u);
+}
+
 // Test for collisions in short strings if PrecombineLengthMix is low quality.
 TEST(PrecombineLengthMix, ShortStringCollision) {
 #if defined(__wasm__)
@@ -1382,20 +1406,50 @@ TEST(SwisstableCollisions, LowEntropyInts) {
   }
 }
 
-// Test that placing the shard salt second avoids excessive collisions in a
-// sharded flat_hash_set.
-TEST(SwisstableCollisions, ShardedSaltSecond) {
+enum class SaltPattern { kNoSalt, kSaltBefore, kSaltAfter };
+
+std::string SaltPatternName(
+    const testing::TestParamInfo<SaltPattern>& info) {
+  switch (info.param) {
+    case SaltPattern::kNoSalt:
+      return "NoSalt";
+    case SaltPattern::kSaltBefore:
+      return "SaltBefore";
+    case SaltPattern::kSaltAfter:
+      return "SaltAfter";
+  }
+  ABSL_UNREACHABLE();
+}
+
+template <typename Key>
+size_t HashWithSalt(SaltPattern pattern, const Key& key, size_t salt) {
+  switch (pattern) {
+    case SaltPattern::kNoSalt:
+      return absl::HashOf(key);
+    case SaltPattern::kSaltBefore:
+      return absl::HashOf(salt, key);
+    case SaltPattern::kSaltAfter:
+      return absl::HashOf(key, salt);
+  }
+  ABSL_UNREACHABLE();
+}
+
+class ShardedHashTest : public testing::TestWithParam<SaltPattern> {};
+
+// Test that sharding with absl::HashOf avoids excessive collisions in a
+// flat_hash_set regardless of salt placement.
+TEST_P(ShardedHashTest, SwisstableCollisions) {
   static constexpr size_t kSalt = 42;
   static constexpr size_t kNumShards = 1024;
   static constexpr size_t kNumElements = 1024;
   static constexpr size_t kMaxProbes =
       16 * 16 / absl::container_internal::Group::kWidth;
-  auto check = [](auto make_key) {
+  auto check = [&](auto make_key) {
     using Key = decltype(make_key(size_t{0}));
     absl::flat_hash_set<Key> set(kNumElements);
     for (size_t i = 0; set.size() < kNumElements; ++i) {
       Key key = make_key(i);
-      if (absl::HashOf(key, kSalt) % kNumShards == 0) {
+      if (HashWithSalt(GetParam(), key, kSalt) % kNumShards == 0) {
         set.insert(key);
         ASSERT_LT(HashtableDebugAccess<decltype(set)>::GetNumProbes(set, key),
                   kMaxProbes)
@@ -1411,6 +1465,30 @@ TEST(SwisstableCollisions, ShardedSaltSecond) {
     return std::pair<uint64_t, uint64_t>{i, i * 0x9e3779b97f4a7c15ULL};
   });
 }
+
+// Test that two-level sharding distributes keys across second-level buckets.
+TEST_P(ShardedHashTest, MultiLevelIndependence) {
+  constexpr size_t kBuckets = 64;
+  constexpr size_t kSamples = 2048;
+  const SaltPattern level1_pattern = GetParam() == SaltPattern::kNoSalt
+                                         ? SaltPattern::kSaltBefore
+                                         : GetParam();
+  std::array<size_t, kBuckets> counts = {};
+  for (uint64_t key = 0, collected = 0; collected < kSamples; ++key) {
+    if (HashWithSalt(GetParam(), key, /*salt=*/0) % kBuckets != 0) continue;
+    ++counts[HashWithSalt(level1_pattern, key, /*salt=*/1) % kBuckets];
+    ++collected;
+  }
+  EXPECT_THAT(counts,
+              testing::Each(testing::AllOf(
+                  testing::Gt(0u), testing::Lt(4 * kSamples / kBuckets))));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    SaltPatterns, ShardedHashTest,
+    testing::Values(SaltPattern::kNoSalt, SaltPattern::kSaltBefore,
+                    SaltPattern::kSaltAfter),
+    SaltPatternName);
 
 struct NameView {
   absl::string_view first;

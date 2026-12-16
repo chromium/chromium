@@ -1468,6 +1468,7 @@ cc_library(
         ":internal",
         ":string_view",
         ":strings",
+        "//absl/algorithm:container",
         "//absl/base:config",
         "//absl/base:core_headers",
         "//absl/container:fixed_array",

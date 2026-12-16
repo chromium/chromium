@@ -81,9 +81,7 @@ inline unsigned char CanonicalByte(char ch) noexcept {
 }
 
 // Compares two equal-length byte slices using case-insensitive or exact
-// matching and returns true if they match. Used by `FindBMH` to verify
-// candidate interiors and by `FindTwoWay` to verify left halves and check
-// needle periodicity.
+// matching and returns true if they match.
 template <bool kIgnoreCase>
 inline bool SliceEquals(const char* a, const char* b, size_t len) noexcept {
   if (len == 0) return true;
@@ -118,12 +116,12 @@ struct MaximalSuffixResult {
   size_t period;
 };
 
-// Helper for `FindTwoWay`: scans `needle` once to find its lexicographically
-// largest suffix (under normal or reversed byte order) and its period.
-// `FindTwoWay` calls this twice (once in each byte order) and picks the later
-// suffix start as the split point between `needle`'s left and right halves.
-// Returns `{start, period}` where `start` (in [0, m)) is the starting index
-// of that suffix and `period` is its smallest period.
+// Scans `needle` once to find its lexicographically largest suffix (under
+// normal or reversed byte order) and its period. Callers can invoke this twice
+// (once in each byte order) to pick the later suffix start as the split point
+// between `needle`'s left and right halves. Returns `{start, period}` where
+// `start` (in [0, m)) is the starting index of that suffix and `period` is its
+// smallest period.
 template <bool kIgnoreCase, bool kReverseOrder>
 MaximalSuffixResult MaximalSuffix(absl::string_view needle) noexcept {
   assert(needle.size() <= static_cast<size_t>(PTRDIFF_MAX));
@@ -455,6 +453,21 @@ ABSL_ATTRIBUTE_NOINLINE size_t FindBMH(absl::string_view haystack,
 }  // namespace
 
 namespace strings_internal {
+
+// Finds the shortest repeating period `p <= needle.size() / 2` (or 0 if none)
+// via critical factorization: the right half's period is the smallest global
+// period whenever the left half repeats at that same period.
+size_t ComputeShortPeriod(absl::string_view needle) noexcept {
+  const size_t m = needle.size();
+  if (m < 2) return 0;
+  const CriticalSplit factor = CriticalFactorization<false>(needle);
+  if (factor.period <= m / 2 &&
+      SliceEquals<false>(needle.data(), needle.data() + factor.period,
+                         factor.split)) {
+    return factor.period;
+  }
+  return 0;
+}
 
 // Fast-path case-sensitive substring search. Scans with
 // `std::char_traits<char>::find` on `needle[0]`, verifies `needle.back()`

@@ -31,6 +31,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "absl/base/attributes.h"
@@ -55,11 +56,11 @@
 #include "absl/strings/internal/cord_rep_crc.h"
 #include "absl/strings/internal/cord_rep_flat.h"
 #include "absl/strings/internal/cordz_update_tracker.h"
+#include "absl/strings/internal/string_search.h"
 #include "absl/strings/match.h"
 #include "absl/strings/resize_and_overwrite.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "absl/strings/strip.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -1304,67 +1305,59 @@ char Cord::operator[](size_t i) const {
 
 namespace {
 
-// Tests whether the sequence of chunks beginning at `position` starts with
-// `needle`.
+// Returns the length of the longest common prefix between `position` and
+// `needle` (equal to `needle.size()` on a full match).
 //
-// REQUIRES: remaining `absl::Cord` starting at `position` is greater than or
-// equal to `needle.size()`.
-bool IsSubstringInCordAt(absl::Cord::CharIterator position,
+// REQUIRES: remaining `absl::Cord` starting at `position` is at least
+// `needle.size()`.
+size_t MatchPrefixInCord(absl::Cord::CharIterator position,
                          absl::string_view needle) {
-  auto haystack_chunk = absl::Cord::ChunkRemaining(position);
-  while (true) {
-    // Precondition is that `absl::Cord::ChunkRemaining(position)` is not
-    // empty. This assert will trigger if that is not true.
-    assert(!haystack_chunk.empty());
-    auto min_length = std::min(haystack_chunk.size(), needle.size());
-    if (!absl::ConsumePrefix(&needle, haystack_chunk.substr(0, min_length))) {
-      return false;
+  size_t matched = 0;
+  const size_t m = needle.size();
+  while (matched < m) {
+    absl::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
+    assert(!hay_chunk.empty());
+    const size_t step = (std::min)(hay_chunk.size(), m - matched);
+    const size_t lcp =
+        absl::FindLongestCommonPrefix(hay_chunk.substr(0, step),
+                                      needle.substr(matched, step))
+            .size();
+    matched += lcp;
+    if (lcp < step || matched == m) {
+      break;
     }
-    if (needle.empty()) {
-      return true;
-    }
-    absl::Cord::Advance(&position, min_length);
-    haystack_chunk = absl::Cord::ChunkRemaining(position);
+    absl::Cord::Advance(&position, step);
   }
+  return matched;
 }
 
-// Tests whether the sequence of chunks beginning at `haystack` starts with the
-// sequence of chunks beginning at `needle_begin` and extending to `needle_end`.
+// Overload for a `Cord` needle.
 //
-// REQUIRES: remaining `absl::Cord` starting at `position` is greater than or
-// equal to `needle_end - needle_begin` and `advance`.
-bool IsSubcordInCordAt(absl::Cord::CharIterator haystack,
-                       absl::Cord::CharIterator needle_begin,
-                       absl::Cord::CharIterator needle_end) {
-  while (needle_begin != needle_end) {
-    auto haystack_chunk = absl::Cord::ChunkRemaining(haystack);
-    assert(!haystack_chunk.empty());
-    auto needle_chunk = absl::Cord::ChunkRemaining(needle_begin);
-    auto min_length = std::min(haystack_chunk.size(), needle_chunk.size());
-    if (haystack_chunk.substr(0, min_length) !=
-        needle_chunk.substr(0, min_length)) {
-      return false;
-    }
-    absl::Cord::Advance(&haystack, min_length);
-    absl::Cord::Advance(&needle_begin, min_length);
-  }
-  return true;
-}
-
-// Tests whether the sequence of chunks beginning at `position` starts with the
-// cord `needle`.
-//
-// REQUIRES: remaining `absl::Cord` starting at `position` is greater than or
-// equal to `needle.size()`.
-bool IsSubstringInCordAt(absl::Cord::CharIterator position,
+// REQUIRES: remaining `absl::Cord` starting at `position` is at least
+// `needle.size()`.
+size_t MatchPrefixInCord(absl::Cord::CharIterator position,
                          const absl::Cord& needle) {
-  return IsSubcordInCordAt(position, needle.char_begin(), needle.char_end());
-}
-
-// Returns the character located `offset` bytes past `it`.
-char CharacterAt(absl::Cord::CharIterator it, size_t offset) {
-  absl::Cord::Advance(&it, offset);
-  return *it;
+  absl::Cord::CharIterator needle_it = needle.char_begin();
+  size_t matched = 0;
+  const size_t m = needle.size();
+  while (matched < m) {
+    absl::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
+    absl::string_view needle_chunk = absl::Cord::ChunkRemaining(needle_it);
+    assert(!hay_chunk.empty());
+    assert(!needle_chunk.empty());
+    const size_t step = (std::min)(hay_chunk.size(), needle_chunk.size());
+    const size_t lcp =
+        absl::FindLongestCommonPrefix(hay_chunk.substr(0, step),
+                                      needle_chunk.substr(0, step))
+            .size();
+    matched += lcp;
+    if (lcp < step || matched == m) {
+      break;
+    }
+    absl::Cord::Advance(&position, step);
+    absl::Cord::Advance(&needle_it, step);
+  }
+  return matched;
 }
 
 inline size_t BytesRemaining(const absl::Cord::CharIterator& it) {
@@ -1372,120 +1365,328 @@ inline size_t BytesRemaining(const absl::Cord::CharIterator& it) {
       absl::Cord::Distance(it, absl::Cord::CharIterator()));
 }
 
-// Returns whether the sequence of chunks beginning at `chunk` + `idx` starts
-// with the first `chunk_rem` bytes of `needle`.
-//
-// REQUIRES: `chunk.size() - idx >= chunk_rem`.
-inline bool IsPrefixMatch(absl::string_view chunk, size_t idx, size_t chunk_rem,
-                          absl::string_view needle) {
-  return chunk.substr(idx) == needle.substr(0, chunk_rem);
+// Adds `a` and `b`, clamping to the maximum `size_t` value on overflow.
+inline size_t SaturatingAdd(size_t a, size_t b) noexcept {
+  const size_t max_val = (std::numeric_limits<size_t>::max)();
+  return a > max_val - b ? max_val : a + b;
 }
 
-// Returns whether the sequence of chunks beginning at `chunk` + `idx` starts
-// with the first `chunk_rem` bytes of `needle`, where `needle` is a Cord.
-//
-// REQUIRES: `chunk.size() - idx >= chunk_rem` and `needle` is not empty.
-inline bool IsPrefixMatch(absl::string_view chunk, size_t idx, size_t chunk_rem,
-                          const absl::Cord& needle) {
-  auto needle_chunk = absl::Cord::ChunkRemaining(needle.char_begin());
-  size_t check_len = std::min(chunk_rem, needle_chunk.size());
-  return chunk.substr(idx, check_len) == needle_chunk.substr(0, check_len);
-}
+// Substring search for `Cord::Find`: avoids worst-case quadratic behavior in
+// O(1) extra space while taking fast paths for simple and contiguous cases.
 
-// Initializes the Boyer-Moore-Horspool shift table for a string_view needle
-// with a maximum scan length of `kMaxScan`.
-inline void InitShift(std::array<uint16_t, 256>& shift,
-                      absl::string_view needle, uint16_t default_shift,
-                      size_t kMaxScan) {
-  shift.fill(default_shift);
-  const size_t m = needle.size();
-  for (size_t i = kMaxScan; i > 0; --i) {
-    shift[static_cast<unsigned char>(needle[m - 1 - i])] =
-        static_cast<uint16_t>(i);
+class StringViewCursor {
+ public:
+  explicit StringViewCursor(absl::string_view data) noexcept : data_(data) {}
+
+  size_t size() const noexcept { return data_.size(); }
+
+  absl::string_view ChunkFrom(size_t pos) const noexcept {
+    assert(pos < data_.size());
+    return data_.substr(pos);
   }
-}
 
-// Initializes the Boyer-Moore-Horspool shift table for a Cord needle with a
-// maximum scan length of `kMaxScan`.
-inline void InitShift(std::array<uint16_t, 256>& shift,
-                      const absl::Cord& needle, uint16_t default_shift,
-                      size_t kMaxScan) {
-  shift.fill(default_shift);
-  auto needle_it = needle.char_begin();
-  const size_t needle_size = needle.size();
-  absl::Cord::Advance(&needle_it, needle_size - 1 - kMaxScan);
-  for (size_t i = 0; i < kMaxScan; ++i) {
-    shift[static_cast<unsigned char>(*needle_it)] =
-        static_cast<uint16_t>(kMaxScan - i);
-    absl::Cord::Advance(&needle_it, 1);
+  unsigned char ByteAt(size_t pos) const noexcept {
+    assert(pos < data_.size());
+    return static_cast<unsigned char>(data_[pos]);
   }
-}
 
-template <typename Needle>
-absl::Cord::CharIterator FindBMH(absl::Cord::CharIterator it,
-                                 const Needle& needle) {
-  const size_t needle_size = needle.size();
-  const char first_needle = needle[0];
-  std::array<uint16_t, 256> shift;
-  bool shift_initialized = false;
-  const size_t kMaxScan = std::min(needle_size - 1, size_t{256});
-  const uint16_t default_shift = static_cast<uint16_t>(kMaxScan + 1);
-  const unsigned char last_needle =
-      static_cast<unsigned char>(needle[needle_size - 1]);
+ private:
+  absl::string_view data_;
+};
 
-  while (BytesRemaining(it) >= needle_size) {
-    absl::string_view chunk = absl::Cord::ChunkRemaining(it);
-    auto idx = chunk.find(first_needle);
-    if (idx == absl::string_view::npos) {
-      // No potential match in this chunk, advance past it.
-      absl::Cord::Advance(&it, chunk.size());
-      continue;
+class CordCursor {
+ public:
+  explicit CordCursor(CordRepBtree* tree) noexcept {
+    assert(tree != nullptr);
+    assert(tree->length > 0);
+    chunk_ = cord_internal::EdgeData(nav_.InitFirst(tree));
+    chunk_start_ = 0;
+  }
+
+  size_t size() const noexcept { return nav_.btree()->length; }
+
+  absl::string_view ChunkFrom(size_t pos) noexcept {
+    assert(pos < size());
+    if (ABSL_PREDICT_FALSE(pos < chunk_start_ ||
+                           pos - chunk_start_ >= chunk_.size())) {
+      MoveTo(pos);
     }
-    // Check if there is enough haystack remaining to actually have a match.
-    if (BytesRemaining(it) - idx < needle_size) {
+    return chunk_.substr(pos - chunk_start_);
+  }
+
+  unsigned char ByteAt(size_t pos) noexcept {
+    assert(pos < size());
+    if (ABSL_PREDICT_FALSE(pos < chunk_start_ ||
+                           pos - chunk_start_ >= chunk_.size())) {
+      MoveTo(pos);
+    }
+    return static_cast<unsigned char>(chunk_[pos - chunk_start_]);
+  }
+
+ private:
+  ABSL_ATTRIBUTE_NOINLINE void MoveTo(size_t pos) noexcept {
+    assert(pos < size());
+    const size_t chunk_end = chunk_start_ + chunk_.size();
+    if (pos == chunk_end) {
+      chunk_ = cord_internal::EdgeData(nav_.Next());
+      chunk_start_ = chunk_end;
+    } else {
+      const cord_internal::CordRepBtreeNavigator::Position p =
+          pos > chunk_end ? nav_.Skip(pos - chunk_start_) : nav_.Seek(pos);
+      assert(p.edge != nullptr);
+      assert(p.offset <= pos);
+      chunk_ = cord_internal::EdgeData(p.edge);
+      chunk_start_ = pos - p.offset;
+    }
+  }
+
+  cord_internal::CordRepBtreeNavigator nav_;
+  absl::string_view chunk_;
+  size_t chunk_start_ = 0;
+};
+
+inline StringViewCursor MakeCursor(absl::string_view data) noexcept {
+  return StringViewCursor(data);
+}
+
+inline CordCursor MakeCursor(CordRepBtree* tree) noexcept {
+  return CordCursor(tree);
+}
+
+// Compares `len` bytes starting at `a_pos` in `a` and `b_pos` in `b` across
+// chunk boundaries, returning true if they match.
+template <typename CursorA, typename CursorB>
+bool CursorsEqual(CursorA& a, size_t a_pos, CursorB& b, size_t b_pos,
+                  size_t len) noexcept {
+  while (len > 0) {
+    absl::string_view sa = a.ChunkFrom(a_pos);
+    absl::string_view sb = b.ChunkFrom(b_pos);
+    const size_t step = (std::min)(len, (std::min)(sa.size(), sb.size()));
+    if (sa.substr(0, step) != sb.substr(0, step)) {
+      return false;
+    }
+    a_pos += step;
+    b_pos += step;
+    len -= step;
+  }
+  return true;
+}
+
+// Returns the length (up to `max_len`) of the longest common prefix starting at
+// `a_pos` in `a` and `b_pos` in `b` across chunk boundaries.
+template <typename CursorA, typename CursorB>
+size_t CursorsCommonPrefix(CursorA& a, size_t a_pos, CursorB& b, size_t b_pos,
+                           size_t max_len) noexcept {
+  size_t matched = 0;
+  while (matched < max_len) {
+    absl::string_view sa = a.ChunkFrom(a_pos + matched);
+    absl::string_view sb = b.ChunkFrom(b_pos + matched);
+    const size_t step =
+        (std::min)(max_len - matched, (std::min)(sa.size(), sb.size()));
+    const size_t lcp =
+        absl::FindLongestCommonPrefix(sa.substr(0, step), sb.substr(0, step))
+            .size();
+    matched += lcp;
+    if (lcp < step) {
       break;
     }
-    // We found the start of a potential match in the chunk. Advance the
-    // iterator to the match position.
-    absl::Cord::Advance(&it, idx);
-    size_t chunk_rem = chunk.size() - idx;
-    unsigned char last_hay;
-    if (chunk_rem >= needle_size) {
-      last_hay = static_cast<unsigned char>(chunk[idx + needle_size - 1]);
+  }
+  return matched;
+}
+
+struct CordMaximalSuffixResult {
+  size_t start;
+  size_t period;
+};
+
+// Scans `cur_a` in O(M) comparisons and O(1) stack space to find its
+// lexicographically largest suffix (under normal or reversed byte order) and
+// that suffix's smallest period. Uses pure unsigned `size_t` arithmetic because
+// refcounted `Cord` lengths can exceed `PTRDIFF_MAX`.
+template <bool kReverseOrder, typename Cursor>
+CordMaximalSuffixResult CordMaximalSuffix(Cursor& cur_a) noexcept {
+  const size_t m = cur_a.size();
+  assert(m > 0);
+  Cursor cur_b = cur_a;
+  size_t ms = 0;
+  size_t j = 1;
+  size_t k = 0;
+  size_t p = 1;
+  while (j < m && k < m - j) {
+    const unsigned char a = cur_a.ByteAt(j + k);
+    const unsigned char b = cur_b.ByteAt(ms + k);
+    const bool less = kReverseOrder ? (a > b) : (a < b);
+    if (less) {
+      j += k + 1;
+      k = 0;
+      p = j - ms;
+    } else if (a == b) {
+      if (k + 1 != p) {
+        ++k;
+      } else {
+        j += p;
+        k = 0;
+      }
     } else {
-      if (!IsPrefixMatch(chunk, idx, chunk_rem, needle)) {
-        absl::Cord::Advance(&it, 1);
-        continue;
-      }
-      last_hay = static_cast<unsigned char>(CharacterAt(it, needle_size - 1));
+      ms = j;
+      j = ms + 1;
+      k = 0;
+      p = 1;
     }
-    // Check if the rightmost byte of the candidate window (`last_hay`) matches
-    // the rightmost byte of `needle` before performing a full equality check.
-    if (last_hay != last_needle) {
-      if (!shift_initialized) {
-        InitShift(shift, needle, default_shift, kMaxScan);
-        shift_initialized = true;
+  }
+  return {ms, p};
+}
+
+struct CordCriticalSplit {
+  size_t split;
+  size_t period;
+};
+
+// Splits `needle_cursor` at a critical factorization point `c` where no shorter
+// repetition can straddle `c` without being a global period of the needle.
+template <typename Cursor>
+CordCriticalSplit CordCriticalFactorization(Cursor& needle_cursor) noexcept {
+  const CordMaximalSuffixResult s1 = CordMaximalSuffix<false>(needle_cursor);
+  const CordMaximalSuffixResult s2 = CordMaximalSuffix<true>(needle_cursor);
+  const CordMaximalSuffixResult best = s1.start > s2.start ? s1 : s2;
+  return {best.start, best.period};
+}
+
+// Two-Way substring search (Crochemore & Perrin, 1991), reusing the caller's
+// cursors and shift table (`shift[b] == 0` iff `b == needle[m - 1]`).
+template <typename HayCursor, typename NeedleCursor>
+ABSL_ATTRIBUTE_NOINLINE size_t CordFindTwoWay(
+    HayCursor& hay_last, HayCursor& hay_scan, NeedleCursor& needle_scan,
+    size_t start_pos, const std::array<uint8_t, 256>& shift) noexcept {
+  const size_t n = hay_last.size();
+  const size_t m = needle_scan.size();
+  assert(n > m);
+  assert(m >= 3);
+  const size_t limit = n - m;
+  assert(start_pos <= limit);
+
+  const CordCriticalSplit factor = CordCriticalFactorization(needle_scan);
+  const size_t c = factor.split;
+  const size_t period = factor.period;
+
+  bool periodic;
+  {
+    NeedleCursor needle_b = needle_scan;
+    periodic = CursorsEqual(needle_scan, 0, needle_b, period, c);
+  }
+  const size_t tw_shift = periodic ? period : (std::max)(c, m - c) + 1;
+
+  size_t memory = 0;
+  size_t j = start_pos;
+  while (j <= limit) {
+    size_t skip = shift[hay_last.ByteAt(j + m - 1)];
+    if (skip > 0) {
+      // When `memory > 0`, `needle` has period `tw_shift = m - memory` and
+      // `hay[j..j+memory) == needle[0..memory)`, so any alignment at `j + d`
+      // (`0 < d < memory`) would force `hay[j + m - 1] == needle[m - 1]`,
+      // contradicting `skip > 0`.
+      skip = (std::max)(skip, memory);
+      memory = 0;
+      if (skip > limit - j) {
+        break;
       }
-      // Mismatch on the rightmost byte. Advance candidate position according
-      // to the Boyer-Moore-Horspool shift table.
-      absl::Cord::Advance(&it, shift[last_hay]);
+      j += skip;
       continue;
     }
-    // Check if this is `needle`.
-    if (IsSubstringInCordAt(it, needle)) {
-      return it;
+
+    // Right-most byte matched; scan `[max(c, memory), m - 1)`.
+    const size_t right_start = (std::max)(c, memory);
+    const size_t right_len = (m - 1) - right_start;
+    const size_t lcp = CursorsCommonPrefix(hay_scan, j + right_start,
+                                           needle_scan, right_start, right_len);
+    if (lcp < right_len) {
+      const size_t adv = (right_start + lcp) - c + 1;
+      memory = 0;
+      if (adv > limit - j) {
+        break;
+      }
+      j += adv;
+      continue;
     }
-    if (!shift_initialized) {
-      InitShift(shift, needle, default_shift, kMaxScan);
-      shift_initialized = true;
+
+    // Right half matched; verify `[memory, c)`.
+    if (c <= memory ||
+        CursorsEqual(hay_scan, j + memory, needle_scan, memory, c - memory)) {
+      return j;
     }
-    last_hay = last_needle;
-    // Match check failed; advance candidate position according to the shift
-    // table.
-    absl::Cord::Advance(&it, shift[last_hay]);
+    if (tw_shift > limit - j) {
+      break;
+    }
+    j += tw_shift;
+    if (periodic) {
+      memory = m - tw_shift;
+    }
   }
-  // If we got here, we did not find `needle`.
-  return absl::Cord::CharIterator();
+  return absl::string_view::npos;
+}
+
+// Boyer-Moore-Horspool search with Two-Way fallback on repeated interior
+// mismatches. Accepts raw inputs rather than cursors so callers keep cursor
+// storage off their fast-path stack frame.
+template <typename HayInput, typename NeedleInput>
+ABSL_ATTRIBUTE_NOINLINE size_t CordFindBMH(HayInput hay_input,
+                                           NeedleInput needle_input,
+                                           size_t start_pos) noexcept {
+  auto hay_last = MakeCursor(hay_input);
+  auto hay_scan = hay_last;
+  auto needle_scan = MakeCursor(needle_input);
+  const size_t n = hay_last.size();
+  const size_t m = needle_scan.size();
+  assert(n > m);
+  assert(m >= 3);
+  const size_t limit = n - m;
+  assert(start_pos <= limit);
+
+  constexpr size_t kMaxShift = 255;
+  constexpr size_t kTwoWayThreshold = 256;
+  const uint8_t default_shift = static_cast<uint8_t>((std::min)(m, kMaxShift));
+  std::array<uint8_t, 256> shift;
+  shift.fill(default_shift);
+
+  const unsigned char first_needle = needle_scan.ByteAt(0);
+  const size_t scan_start = m - 1 - (std::min)(m - 1, kMaxShift - 1);
+  for (size_t i = scan_start; i < m - 1; ++i) {
+    shift[needle_scan.ByteAt(i)] = static_cast<uint8_t>(m - 1 - i);
+  }
+  const unsigned char last_needle = needle_scan.ByteAt(m - 1);
+  const uint8_t skip = shift[last_needle];
+  shift[last_needle] = 0;
+
+  size_t failed_interior_bytes = 0;
+  size_t pos = start_pos;
+  while (pos <= limit) {
+    const uint8_t k = shift[hay_last.ByteAt(pos + m - 1)];
+    if (k != 0) {
+      if (k > limit - pos) {
+        break;
+      }
+      pos += k;
+      continue;
+    }
+    if (hay_scan.ByteAt(pos) == first_needle) {
+      if (CursorsEqual(hay_scan, pos + 1, needle_scan, 1, m - 2)) {
+        return pos;
+      }
+      if (m - 2 >= kTwoWayThreshold - failed_interior_bytes) {
+        if (skip > limit - pos) {
+          break;
+        }
+        return CordFindTwoWay(hay_last, hay_scan, needle_scan, pos + skip,
+                              shift);
+      }
+      failed_interior_bytes += m - 2;
+    }
+    if (skip > limit - pos) {
+      break;
+    }
+    pos += skip;
+  }
+  return absl::string_view::npos;
 }
 
 absl::Cord::CharIterator FindChar(absl::Cord::CharIterator it, char target) {
@@ -1506,84 +1707,153 @@ absl::Cord::CharIterator FindChar(absl::Cord::CharIterator it, char target) {
 
 }  // namespace
 
-// A few options how this could be implemented:
-// (a) Flatten the Cord and find, i.e.
-//       haystack.Flatten().find(needle)
-//     For large 'haystack' (where Cord makes sense to be used), this copies
-//     the whole 'haystack' and can be slow.
-// (b) Use std::search, i.e.
-//       std::search(haystack.char_begin(), haystack.char_end(),
-//                   needle.begin(), needle.end())
-//     This avoids the copy, but compares one byte at a time, and branches a
-//     lot every time it has to advance. It is also not possible to use
-//     std::search as is, because CharIterator is only an input iterator, not a
-//     forward iterator.
-// (c) Use string_view::find in each fragment, and specifically handle fragment
-//     boundaries.
-//
-// This currently implements option (b).
 template <typename T>
 absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
                                               const T& needle) const {
-  // Ensure preconditions are met by callers first.
-
   if (needle.empty()) {
     return char_begin();
   }
-  if (needle.size() > size()) {
+  const size_t n = size();
+  const size_t m = needle.size();
+  if (m > n) {
     return char_end();
   }
-  if (needle.size() == size()) {
+  if (m == n) {
     return *this == needle ? char_begin() : char_end();
   }
 
-  // Needle must not be empty.
-  assert(!needle.empty());
-  // Haystack must be at least as large as needle.
-  assert(it.chunk_iterator_.bytes_remaining_ >= needle.size());
-
-  const size_t m = needle.size();
+  assert(it == char_begin());
   const char first_needle = needle[0];
-  // Fast path for single-character needles.
   if (m == 1) {
     return FindChar(it, first_needle);
   }
 
-  // Fast path for long needles.
-  if (m >= 256) {
-    return FindBMH(it, needle);
-  }
-
-  // Cord is a sequence of chunks. To find `needle` we go chunk by chunk looking
-  // for the first char of needle, up until we have advanced `N` defined as
-  // `haystack.size() - needle.size()`. If we find the first char of needle at
-  // `P` and `P` is less than `N`, we then call `IsSubstringInCordAt` to
-  // see if this is the needle. If not, we advance to `P + 1` and try again.
-  while (it.chunk_iterator_.bytes_remaining_ >= needle.size()) {
-    auto haystack_chunk = Cord::ChunkRemaining(it);
-    assert(!haystack_chunk.empty());
-    // Look for the first char of `needle` in the current chunk.
-    auto idx = haystack_chunk.find(first_needle);
-    if (idx == absl::string_view::npos) {
-      // No potential match in this chunk, advance past it.
-      Cord::Advance(&it, haystack_chunk.size());
-      continue;
-    }
-    // We found the start of a potential match in the chunk. Advance the
-    // iterator and haystack chunk to the match the position.
-    Cord::Advance(&it, idx);
-    // Check if there is enough haystack remaining to actually have a match.
-    if (it.chunk_iterator_.bytes_remaining_ < needle.size()) {
-      break;
-    }
-    // Check if this is `needle`.
-    if (IsSubstringInCordAt(it, needle)) {
+  if constexpr (std::is_same_v<T, absl::string_view>) {
+    if (std::optional<absl::string_view> flat_hay = TryFlat();
+        flat_hay.has_value()) {
+      const size_t found = strings_internal::FindSubstring(*flat_hay, needle);
+      if (found == absl::string_view::npos) {
+        return char_end();
+      }
+      Cord::Advance(&it, found);
       return it;
     }
-    // No match, increment the iterator for the next attempt.
-    Cord::Advance(&it, 1);
   }
-  // If we got here, we did not find `needle`.
+
+  const char last_needle = needle[m - 1];
+  const size_t limit = n - m;
+  constexpr size_t kEscalateBudget = 256;
+  constexpr size_t kEscalateMinRemaining = 256;
+  constexpr size_t kEscalateLongNeedle = 64;
+  const size_t hit_cost = m >= 32 ? 64 : (m == 2 ? 0 : 8);
+
+  // Track `boundary_progress` separately from intra-chunk advances so an
+  // adversarial boundary late in a large Cord escalates promptly.
+  size_t pos = 0;
+  size_t boundary_progress = 0;
+  size_t wasted_work = 0;
+  while (pos <= limit) {
+    absl::string_view chunk = Cord::ChunkRemaining(it);
+    assert(!chunk.empty());
+    if constexpr (std::is_same_v<T, absl::string_view>) {
+      if (chunk.size() >= m) {
+        const size_t rel = strings_internal::FindSubstring(chunk, needle);
+        if (rel != absl::string_view::npos) {
+          Cord::Advance(&it, rel);
+          return it;
+        }
+        const size_t skip_intra = chunk.size() - m + 1;
+        if (skip_intra > limit - pos) {
+          break;
+        }
+        Cord::Advance(&it, skip_intra);
+        pos += skip_intra;
+        continue;
+      }
+    }
+
+    const size_t idx = chunk.find(first_needle);
+    if (idx == absl::string_view::npos) {
+      if (chunk.size() > limit - pos) {
+        break;
+      }
+      Cord::Advance(&it, chunk.size());
+      pos += chunk.size();
+      boundary_progress += chunk.size();
+      continue;
+    }
+    if (idx > limit - pos) {
+      break;
+    }
+    Cord::Advance(&it, idx);
+    pos += idx;
+    boundary_progress += idx;
+
+    const size_t matched = MatchPrefixInCord(it, needle);
+    if (matched == m) {
+      return it;
+    }
+    // Charge actual bytes compared (`matched + 1`) plus `hit_cost` so an
+    // isolated short mismatch on a long needle does not prematurely abandon
+    // the fast path on subsequent large chunks.
+    wasted_work =
+        SaturatingAdd(SaturatingAdd(wasted_work, matched + 1), hit_cost);
+    if (pos == limit) {
+      break;
+    }
+    Cord::Advance(&it, 1);
+    ++pos;
+    ++boundary_progress;
+
+    if (ABSL_PREDICT_FALSE(wasted_work > boundary_progress &&
+                           wasted_work - boundary_progress > kEscalateBudget) &&
+        m >= 3 &&
+        (limit - pos >= kEscalateMinRemaining || m >= kEscalateLongNeedle)) {
+      CharIterator probe = it;
+      Cord::Advance(&probe, m - 1);
+      probe = FindChar(probe, last_needle);
+      if (probe == char_end()) {
+        break;
+      }
+      const size_t dist = it.chunk_iterator_.bytes_remaining_ -
+                          probe.chunk_iterator_.bytes_remaining_;
+      const size_t advance = dist - (m - 1);
+      assert(advance <= limit - pos);
+      const size_t new_pos = pos + advance;
+      if (new_pos == limit || (limit - new_pos < kEscalateMinRemaining &&
+                               m < kEscalateLongNeedle)) {
+        Cord::Advance(&it, advance);
+        pos = new_pos;
+        wasted_work = 0;
+        boundary_progress = 0;
+        continue;
+      }
+      size_t found;
+      if constexpr (std::is_same_v<T, absl::string_view>) {
+        found =
+            CordFindBMH(cord_internal::SkipCrcNode(contents_.tree())->btree(),
+                        needle, new_pos);
+      } else {
+        assert(!needle.TryFlat().has_value());
+        CordRepBtree* needle_tree =
+            cord_internal::SkipCrcNode(needle.contents_.tree())->btree();
+        if (std::optional<absl::string_view> flat_hay = TryFlat();
+            flat_hay.has_value()) {
+          found = CordFindBMH(*flat_hay, needle_tree, new_pos);
+        } else {
+          found =
+              CordFindBMH(cord_internal::SkipCrcNode(contents_.tree())->btree(),
+                          needle_tree, new_pos);
+        }
+      }
+      if (found == absl::string_view::npos) {
+        break;
+      }
+      CharIterator res = char_begin();
+      Cord::Advance(&res, found);
+      return res;
+    }
+  }
   return char_end();
 }
 
@@ -1592,6 +1862,10 @@ absl::Cord::CharIterator absl::Cord::Find(absl::string_view needle) const {
 }
 
 absl::Cord::CharIterator absl::Cord::Find(const absl::Cord& needle) const {
+  if (std::optional<absl::string_view> flat_needle = needle.TryFlat();
+      flat_needle.has_value()) {
+    return Find(*flat_needle);
+  }
   return FindImpl(char_begin(), needle);
 }
 

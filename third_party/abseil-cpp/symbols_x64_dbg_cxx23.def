@@ -109,7 +109,6 @@ EXPORTS
     ??$?0U?$__check_pair_construction@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@__Cr@std@@$0A@@?$pair@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@__Cr@std@@QEAA@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@12@AEBQEAVCommandLineFlag@absl@@@Z
     ??$?0U?$array@D$0DKJI@@__Cr@std@@XU012@H@?$Span@D@absl@@QEAA@AEAU?$array@D$0DKJI@@__Cr@std@@@Z
     ??$?0U?$default_delete@$$CBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@$0A@@?$unique_ptr@$$CBVImpl@time_zone@cctz@time_internal@absl@@U?$default_delete@$$CBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@QEAA@PEBVImpl@time_zone@cctz@time_internal@absl@@@Z
-    ??$?0U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@$0A@@?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@__Cr@std@@QEAA@PEAULogMessageData@LogMessage@log_internal@absl@@@Z
     ??$?0U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@$0A@@?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEAA@PEAURep@StatusBuilder@absl@@@Z
     ??$?0U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@$0A@@?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEAA@XZ
     ??$?0U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@$0A@@?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@__Cr@std@@QEAA@$$T@Z
@@ -229,7 +228,6 @@ EXPORTS
     ??$?0_J@FormatArgImpl@str_format_internal@absl@@QEAA@AEB_J@Z
     ??$?4PEAVCommandLineFlag@absl@@_N$0A@@?$tuple@AEAPEAVCommandLineFlag@absl@@AEA_N@__Cr@std@@QEAAAEAV012@$$QEAV?$tuple@PEAVCommandLineFlag@absl@@_N@12@@Z
     ??$?4UFindInfo@container_internal@absl@@V?$NonIterableBitMask@I$0BA@$0A@@12@$0A@@?$tuple@AEAUFindInfo@container_internal@absl@@AEAV?$NonIterableBitMask@I$0BA@$0A@@23@@__Cr@std@@QEAAAEAV012@$$QEAU?$pair@UFindInfo@container_internal@absl@@V?$NonIterableBitMask@I$0BA@$0A@@23@@12@@Z
-    ??$?6PEB_W@LogMessage@log_internal@absl@@QEAAAEAV012@AEBQEB_W@Z
     ??$?8PEAPEAVLogSink@absl@@@__Cr@std@@YA_NAEBV?$__wrap_iter@PEBQEAVLogSink@absl@@@01@AEBV?$__wrap_iter@PEAPEAVLogSink@absl@@@01@@Z
     ??$?8URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@YA_NAEBV?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@01@$$T@Z
     ??$?8UUnrecognizedFlag@absl@@U01@@__Cr@std@@YA_NAEBV?$allocator@UUnrecognizedFlag@absl@@@01@0@Z
@@ -245,7 +243,6 @@ EXPORTS
     ??$?DN@absl@@YA?AVDuration@0@NV10@@Z
     ??$?DPEAU?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@$0A@@?$unique_ptr@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEBAAEAU?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@12@XZ
     ??$?DPEAU?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@$0A@@?$unique_ptr@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEBAAEAU?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@12@XZ
-    ??$?DPEAULogMessageData@LogMessage@log_internal@absl@@$0A@@?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@__Cr@std@@QEBAAEAULogMessageData@LogMessage@log_internal@absl@@XZ
     ??$?DPEAURep@StatusBuilder@absl@@$0A@@?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEBAAEAURep@StatusBuilder@absl@@XZ
     ??$?DPEAV?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@$0A@@?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@__Cr@std@@QEBAAEAV?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@XZ
     ??$?DPEAV?$__tree_node@U?$__value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$map@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@U?$less@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@@__Cr@std@@@23@@23@@__Cr@std@@PEAX@__Cr@std@@$0A@@?$unique_ptr@V?$__tree_node@U?$__value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$map@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@U?$less@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@@__Cr@std@@@23@@23@@__Cr@std@@PEAX@__Cr@std@@V?$__tree_node_destructor@V?$allocator@V?$__tree_node@U?$__value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$map@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@U?$less@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@@__Cr@std@@@23@@23@@__Cr@std@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEBAAEAV?$__tree_node@U?$__value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$map@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@U?$less@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$vector@PEBVCommandLineFlag@absl@@V?$allocator@PEBVCommandLineFlag@absl@@@__Cr@std@@@23@@__Cr@std@@@23@@23@@__Cr@std@@PEAX@12@XZ
@@ -319,6 +316,7 @@ EXPORTS
     ??$?RV?$civil_time@Usecond_tag@detail@cctz@time_internal@absl@@@detail@cctz@time_internal@absl@@V01234@@?$__less@XX@__Cr@std@@QEBA_NAEBV?$civil_time@Usecond_tag@detail@cctz@time_internal@absl@@@detail@cctz@time_internal@absl@@0@Z
     ??$?RVDuration@absl@@V01@@?$__less@XX@__Cr@std@@QEBA_NAEBVDuration@absl@@0@Z
     ??$?RVMixingHashState@hash_internal@absl@@@CombineRaw@hash_internal@absl@@QEBA?AVMixingHashState@12@V312@_K@Z
+    ??$?RVStandaloneMixingHashState@hash_internal@absl@@@CombineRaw@hash_internal@absl@@QEBA?AVStandaloneMixingHashState@12@V312@_K@Z
     ??$?RW4LogSeverity@absl@@AEBQEBDHAEAPEBD@?$AtomicHook@P6AXW4LogSeverity@absl@@PEBDHAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z@base_internal@absl@@QEBAX$$QEAW4LogSeverity@2@AEBQEBD$$QEAHAEAPEBD@Z
     ??$?RW4LogSeverity@absl@@AEBQEBDHAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@?$AtomicHook@P6AXW4LogSeverity@absl@@PEBDHAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z@base_internal@absl@@QEBAX$$QEAW4LogSeverity@2@AEBQEBD$$QEAHAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
     ??$?RW4LogSeverity@absl@@AEBQEBDHAEAY0BI@$$CBD@?$AtomicHook@P6AXW4LogSeverity@absl@@PEBDHAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z@base_internal@absl@@QEBAX$$QEAW4LogSeverity@2@AEBQEBD$$QEAHAEAY0BI@$$CBD@Z
@@ -333,8 +331,9 @@ EXPORTS
     ??$?XH$0A@@Duration@absl@@QEAAAEAV01@H@Z
     ??$?__MPEBQEAVLogSink@absl@@@__Cr@std@@YA?AVstrong_ordering@01@AEBV?$__wrap_iter@PEBQEAVLogSink@absl@@@01@0@Z
     ??$AbslHashValue@VMixingHashState@hash_internal@absl@@@hash_internal@absl@@YA?AVMixingHashState@01@V201@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
-    ??$AbslHashValue@VMixingHashState@hash_internal@absl@@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@Z
-    ??$AbslHashValue@VMixingHashState@hash_internal@absl@@AEB_K@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBV?$tuple@AEB_K@__Cr@std@@@Z
+    ??$AbslHashValue@VStandaloneMixingHashState@hash_internal@absl@@@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AbslHashValue@VStandaloneMixingHashState@hash_internal@absl@@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@Z
+    ??$AbslHashValue@VStandaloneMixingHashState@hash_internal@absl@@AEB_K@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEBV?$tuple@AEB_K@__Cr@std@@@Z
     ??$Add@$00@CordRepBtree@cord_internal@absl@@AEAAXPEAUCordRep@12@@Z
     ??$Add@$00@CordRepBtree@cord_internal@absl@@AEAAXV?$Span@QEAUCordRep@cord_internal@absl@@@2@@Z
     ??$Add@$0A@@CordRepBtree@cord_internal@absl@@AEAAXPEAUCordRep@12@@Z
@@ -377,16 +376,26 @@ EXPORTS
     ??$ArgumentToConv@_J@str_format_internal@absl@@YA?AW4FormatConversionCharSet@1@XZ
     ??$ArgumentToConv@_K@str_format_internal@absl@@YA?AW4FormatConversionCharSet@1@XZ
     ??$ArgumentToConv@_N@str_format_internal@absl@@YA?AW4FormatConversionCharSet@1@XZ
+    ??$AsciiCharCaseFold@$00$00@ascii_internal@absl@@YADD@Z
+    ??$AsciiCharCaseFold@$00$0A@@ascii_internal@absl@@YADD@Z
+    ??$AsciiCharCaseFold@$0A@$00@ascii_internal@absl@@YADD@Z
+    ??$AsciiCharCaseFold@$0A@$0A@@ascii_internal@absl@@YADD@Z
     ??$AsciiInAZRange@$00@ascii_internal@absl@@YA_NE@Z
     ??$AsciiInAZRange@$0A@@ascii_internal@absl@@YA_NE@Z
     ??$AsciiInAZRangeNaive@$00@ascii_internal@absl@@YA_NE@Z
     ??$AsciiInAZRangeNaive@$0A@@ascii_internal@absl@@YA_NE@Z
-    ??$AsciiStrCaseFold@$00@ascii_internal@absl@@YAXPEADPEBD_K@Z
-    ??$AsciiStrCaseFold@$0A@@ascii_internal@absl@@YAXPEADPEBD_K@Z
-    ??$AsciiStrCaseFoldImpl@$00$00@ascii_internal@absl@@YAXPEADPEBD_K@Z
-    ??$AsciiStrCaseFoldImpl@$00$0A@@ascii_internal@absl@@YAXPEADPEBD_K@Z
-    ??$AsciiStrCaseFoldImpl@$0A@$00@ascii_internal@absl@@YAXPEADPEBD_K@Z
-    ??$AsciiStrCaseFoldImpl@$0A@$0A@@ascii_internal@absl@@YAXPEADPEBD_K@Z
+    ??$AsciiStrCaseFoldInPlace@$00V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldInPlace@$0A@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldInPlaceImpl@$00$00V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldInPlaceImpl@$00$0A@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldInPlaceImpl@$0A@$00V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldInPlaceImpl@$0A@$0A@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@ascii_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBuffer@$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBuffer@$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBufferImpl@$00$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBufferImpl@$00$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBufferImpl@$0A@$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$AsciiStrCaseFoldToBufferImpl@$0A@$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ??$AssertCopySize@$$CBV?$Span@QEAX@absl@@V?$Span@PEAX@2@@container_algorithm_internal@absl@@YAXAEBV?$Span@QEAX@1@AEAV?$Span@PEAX@1@@Z
     ??$AssertHashEqConsistent@PEBVFlagImpl@flags_internal@absl@@@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@container_internal@absl@@$$V@container_internal@absl@@IEAAXPEBVFlagImpl@flags_internal@2@@Z
     ??$AssertHashEqConsistent@PEBVFlagImpl@flags_internal@absl@@@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAX@container_internal@absl@@$$V@container_internal@absl@@IEAAXPEBVFlagImpl@flags_internal@2@@Z
@@ -435,18 +444,18 @@ EXPORTS
     ??$ConvertIntArg@_J@str_format_internal@absl@@YA_N_JVFormatConversionSpecImpl@01@PEAVFormatSinkImpl@01@@Z
     ??$ConvertIntArg@_K@str_format_internal@absl@@YA_N_KVFormatConversionSpecImpl@01@PEAVFormatSinkImpl@01@@Z
     ??$ConvertIntArg@_W@str_format_internal@absl@@YA_N_WVFormatConversionSpecImpl@01@PEAVFormatSinkImpl@01@@Z
-    ??$CopyToEncodedBuffer@$00@LogMessage@log_internal@absl@@AEAAXAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
-    ??$CopyToEncodedBuffer@$00@LogMessage@log_internal@absl@@AEAAXD_K@Z
-    ??$CopyToEncodedBuffer@$00@LogMessage@log_internal@absl@@AEAAXPEBD@Z
-    ??$CopyToEncodedBuffer@$00@LogMessage@log_internal@absl@@AEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
-    ??$CopyToEncodedBuffer@$00@LogMessage@log_internal@absl@@AEAAXV?$basic_string_view@_WU?$char_traits@_W@__Cr@std@@@__Cr@std@@@Z
-    ??$CopyToEncodedBuffer@$0A@@LogMessage@log_internal@absl@@AEAAXAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
-    ??$CopyToEncodedBuffer@$0A@@LogMessage@log_internal@absl@@AEAAXD_K@Z
-    ??$CopyToEncodedBuffer@$0A@@LogMessage@log_internal@absl@@AEAAXPEBD@Z
-    ??$CopyToEncodedBuffer@$0A@@LogMessage@log_internal@absl@@AEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
-    ??$CopyToEncodedBuffer@$0A@@LogMessage@log_internal@absl@@AEAAXV?$basic_string_view@_WU?$char_traits@_W@__Cr@std@@@__Cr@std@@@Z
-    ??$CopyToEncodedBufferWithStructuredProtoField@$00@LogMessage@log_internal@absl@@AEAAXUStructuredProtoField@12@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
-    ??$CopyToEncodedBufferWithStructuredProtoField@$0A@@LogMessage@log_internal@absl@@AEAAXUStructuredProtoField@12@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXD_K@Z
+    ??$CopyToEncodedBuffer@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEBD@Z
+    ??$CopyToEncodedBuffer@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXV?$basic_string_view@_WU?$char_traits@_W@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXD_K@Z
+    ??$CopyToEncodedBuffer@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEBD@Z
+    ??$CopyToEncodedBuffer@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBuffer@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXV?$basic_string_view@_WU?$char_traits@_W@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBufferWithStructuredProtoField@$00@LogMessageData@LogMessage@log_internal@absl@@QEAAXUStructuredProtoField@23@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
+    ??$CopyToEncodedBufferWithStructuredProtoField@$0A@@LogMessageData@LogMessage@log_internal@absl@@QEAAXUStructuredProtoField@23@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ??$CrashIfIteratorIsInvalid@W4ctrl_t@container_internal@absl@@@container_internal@absl@@YA?AW4ctrl_t@01@PEBW4201@@Z
     ??$CreateDefault@$0A@@CommonFields@container_internal@absl@@SA?AV012@XZ
     ??$CreateWithCustomLimitImpl@$$V@CordBuffer@absl@@CA?AV01@_K0@Z
@@ -601,6 +610,12 @@ EXPORTS
     ??$HardeningAssertNonEmpty@V?$InlinedVector@PEAUCordRep@cord_internal@absl@@$01V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@absl@@@base_internal@absl@@YAXAEBV?$InlinedVector@PEAUCordRep@cord_internal@absl@@$01V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@1@@Z
     ??$HashOf@$S$$ZV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@H@absl@@YA_KAEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@Z
     ??$HashOf@$S$$Z_K@absl@@YA_KAEB_K@Z
+    ??$HashWithSeedImpl@H@?$MixingHashStateBase@VStandaloneMixingHashState@hash_internal@absl@@$00@hash_internal@absl@@KA_KAEBH_K@Z
+    ??$HashWithSeedImpl@PEBVFlagImpl@flags_internal@absl@@@?$MixingHashStateBase@VMixingHashState@hash_internal@absl@@$0A@@hash_internal@absl@@KA_KAEBQEBVFlagImpl@flags_internal@2@_K@Z
+    ??$HashWithSeedImpl@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@?$MixingHashStateBase@VMixingHashState@hash_internal@absl@@$0A@@hash_internal@absl@@KA_KAEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
+    ??$HashWithSeedImpl@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@?$MixingHashStateBase@VStandaloneMixingHashState@hash_internal@absl@@$00@hash_internal@absl@@KA_KAEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@_K@Z
+    ??$HashWithSeedImpl@V?$tuple@AEB_K@__Cr@std@@@?$MixingHashStateBase@VStandaloneMixingHashState@hash_internal@absl@@$00@hash_internal@absl@@KA_KAEBV?$tuple@AEB_K@__Cr@std@@_K@Z
+    ??$HashWithSeedImpl@_K@?$MixingHashStateBase@VMixingHashState@hash_internal@absl@@$0A@@hash_internal@absl@@KA_KAEB_K_K@Z
     ??$HidePtr@$$CBX@base_internal@absl@@YA_KPEBX@Z
     ??$HidePtr@U?$atomic@_J@__Cr@std@@@base_internal@absl@@YA_KPEAU?$atomic@_J@__Cr@std@@@Z
     ??$HidePtr@X@base_internal@absl@@YA_KPEAX@Z
@@ -836,23 +851,24 @@ EXPORTS
     ??$StrSplit@DUAllowEmpty@absl@@@absl@@YA?AV?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@0@VConvertibleToStringView@20@DUAllowEmpty@0@@Z
     ??$StrSplit@VByAnyChar@absl@@@absl@@YA?AV?$Splitter@VByAnyChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@0@VConvertibleToStringView@20@VByAnyChar@0@@Z
     ??$StrSplit@VByAnyChar@absl@@USkipEmpty@2@@absl@@YA?AV?$Splitter@VByAnyChar@absl@@USkipEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@0@VConvertibleToStringView@20@VByAnyChar@0@USkipEmpty@0@@Z
-    ??$Stream@AEBQEBD@LogMessage@log_internal@absl@@AEAAXAEBQEBD@Z
-    ??$Stream@C@LogMessage@log_internal@absl@@AEAAXC@Z
-    ??$Stream@D@LogMessage@log_internal@absl@@AEAAXD@Z
-    ??$Stream@E@LogMessage@log_internal@absl@@AEAAXE@Z
-    ??$Stream@F@LogMessage@log_internal@absl@@AEAAXF@Z
-    ??$Stream@G@LogMessage@log_internal@absl@@AEAAXG@Z
-    ??$Stream@H@LogMessage@log_internal@absl@@AEAAXH@Z
-    ??$Stream@I@LogMessage@log_internal@absl@@AEAAXI@Z
-    ??$Stream@J@LogMessage@log_internal@absl@@AEAAXJ@Z
-    ??$Stream@K@LogMessage@log_internal@absl@@AEAAXK@Z
-    ??$Stream@M@LogMessage@log_internal@absl@@AEAAXM@Z
-    ??$Stream@N@LogMessage@log_internal@absl@@AEAAXN@Z
-    ??$Stream@PEAX@LogMessage@log_internal@absl@@AEAAXPEAX@Z
-    ??$Stream@PEBX@LogMessage@log_internal@absl@@AEAAXPEBX@Z
-    ??$Stream@_J@LogMessage@log_internal@absl@@AEAAX_J@Z
-    ??$Stream@_K@LogMessage@log_internal@absl@@AEAAX_K@Z
-    ??$Stream@_N@LogMessage@log_internal@absl@@AEAAX_N@Z
+    ??$Stream@C@LogMessageData@LogMessage@log_internal@absl@@QEAAXC@Z
+    ??$Stream@D@LogMessageData@LogMessage@log_internal@absl@@QEAAXD@Z
+    ??$Stream@E@LogMessageData@LogMessage@log_internal@absl@@QEAAXE@Z
+    ??$Stream@F@LogMessageData@LogMessage@log_internal@absl@@QEAAXF@Z
+    ??$Stream@G@LogMessageData@LogMessage@log_internal@absl@@QEAAXG@Z
+    ??$Stream@H@LogMessageData@LogMessage@log_internal@absl@@QEAAXH@Z
+    ??$Stream@I@LogMessageData@LogMessage@log_internal@absl@@QEAAXI@Z
+    ??$Stream@J@LogMessageData@LogMessage@log_internal@absl@@QEAAXJ@Z
+    ??$Stream@K@LogMessageData@LogMessage@log_internal@absl@@QEAAXK@Z
+    ??$Stream@M@LogMessageData@LogMessage@log_internal@absl@@QEAAXM@Z
+    ??$Stream@N@LogMessageData@LogMessage@log_internal@absl@@QEAAXN@Z
+    ??$Stream@P6AAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV123@@Z@LogMessageData@LogMessage@log_internal@absl@@QEAAXP6AAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV456@@Z@Z
+    ??$Stream@P6AAEAVios_base@__Cr@std@@AEAV123@@Z@LogMessageData@LogMessage@log_internal@absl@@QEAAXP6AAEAVios_base@__Cr@std@@AEAV456@@Z@Z
+    ??$Stream@PEAX@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEAX@Z
+    ??$Stream@PEBX@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEBX@Z
+    ??$Stream@_J@LogMessageData@LogMessage@log_internal@absl@@QEAAX_J@Z
+    ??$Stream@_K@LogMessageData@LogMessage@log_internal@absl@@QEAAX_K@Z
+    ??$Stream@_N@LogMessageData@LogMessage@log_internal@absl@@QEAAX_N@Z
     ??$StreamFormat@I@absl@@YA?AVStreamable@str_format_internal@0@AEBV?$FormatSpecTemplate@$0JPPPL@@20@AEBI@Z
     ??$StringResizeAndOverwrite@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V<lambda_1>@?0???$JoinAlgorithm@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@X@strings_internal@absl@@YA?AV123@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@0V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@UNoFormatter@56@@Z@@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@_KV<lambda_1>@?0???$JoinAlgorithm@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@X@strings_internal@0@YA?AV123@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@2V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@UNoFormatter@50@@Z@@Z
     ??$StringResizeAndOverwriteImpl@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V<lambda_1>@?0???$JoinAlgorithm@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@X@strings_internal@absl@@YA?AV123@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@0V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@UNoFormatter@56@@Z@@strings_internal@absl@@YAXAEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@_KV<lambda_1>@?0???$JoinAlgorithm@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@X@01@YA?AV234@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@34@2V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@UNoFormatter@01@@Z@@Z
@@ -902,12 +918,9 @@ EXPORTS
     ??$ToPtr@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@EncodedHashKey@hash_internal@absl@@QEBAPEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@XZ
     ??$ToValue@_K@EncodedHashKey@hash_internal@absl@@QEBAAEB_KXZ
     ??$TrailingZeros@I@container_internal@absl@@YAII@Z
-    ??$TrailingZeros@_K@container_internal@absl@@YAI_K@Z
-    ??$TransferNRelocatable@$0BA@@container_internal@absl@@YAXPEAX00_K@Z
-    ??$TransferNRelocatable@$0BI@@container_internal@absl@@YAXPEAX00_K@Z
     ??$TransferUnprobedElementsToNextCapacity@U?$RelocatableSlotTransferTraits@$0BA@$0A@$1??$TypeErasedApplyAbslHashToSlotFn@U?$Hash@_K@hash_internal@absl@@$0A@@container_internal@absl@@YA_KPEBXPEAX_K@Z@container_internal@absl@@@container_internal@absl@@YAXAEIAVCommonFields@01@PEBW4ctrl_t@01@PEIAX_KAEBUProbedElementEncoderRef@01@@Z
     ??$TransferUnprobedElementsToNextCapacity@U?$RelocatableSlotTransferTraits@$0BI@$0A@$1??$TypeErasedApplyAbslHashToSlotFn@U?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@$0A@@container_internal@absl@@YA_KPEBXPEAX_K@Z@container_internal@absl@@@container_internal@absl@@YAXAEIAVCommonFields@01@PEBW4ctrl_t@01@PEIAX_KAEBUProbedElementEncoderRef@01@@Z
-    ??$TryFindNewIndexWithoutProbing@X@container_internal@absl@@YA_K_K000@Z
+    ??$TryFindNewIndexInWindow@X@container_internal@absl@@YA_K_K00PEBW4ctrl_t@01@AEA_K@Z
     ??$TypeErasedApplyAbslHashToKeyFn@U?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@@hash_internal@absl@@YA_KUEncodedHashKey@01@_K@Z
     ??$TypeErasedApplyAbslHashToKeyFn@U?$Hash@_K@hash_internal@absl@@@hash_internal@absl@@YA_KUEncodedHashKey@01@_K@Z
     ??$TypeErasedApplyAbslHashToSlotFn@U?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@$0A@@container_internal@absl@@YA_KPEBXPEAX_K@Z
@@ -1556,6 +1569,7 @@ EXPORTS
     ??$call_once@A6AXXZ$$V@absl@@YAXAEAVonce_flag@0@A6AXXZ@Z
     ??$call_once@P8FlagImpl@flags_internal@absl@@EAAXXZPEAV123@@absl@@YAXAEAVonce_flag@0@$$QEAP8FlagImpl@flags_internal@0@EAAXXZ$$QEAPEAV230@@Z
     ??$combine_contiguous@D@?$HashStateBase@VMixingHashState@hash_internal@absl@@@hash_internal@absl@@SA?AVMixingHashState@12@V312@PEBD_K@Z
+    ??$combine_contiguous@D@?$HashStateBase@VStandaloneMixingHashState@hash_internal@absl@@@hash_internal@absl@@SA?AVStandaloneMixingHashState@12@V312@PEBD_K@Z
     ??$construct@$$CBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@QEAVCommandLineFlag@absl@@@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@AEAAXPEIAT?$map_slot_type@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@12@$$QEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@$$QEBQEAVCommandLineFlag@2@@Z
     ??$construct@AEBQEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@container_internal@absl@@$$V@container_internal@absl@@AEAAXPEIAT?$map_slot_type@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@12@AEBQEBVFlagImpl@flags_internal@2@$$QEAPEAUFlagCallback@52@@Z
     ??$construct@AEBQEBVFlagImpl@flags_internal@absl@@PEAX@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAX@container_internal@absl@@$$V@container_internal@absl@@AEAAXPEIAT?$map_slot_type@PEBVFlagImpl@flags_internal@absl@@PEAX@12@AEBQEBVFlagImpl@flags_internal@2@$$QEAPEAX@Z
@@ -1810,25 +1824,22 @@ EXPORTS
     ??$get@$0A@AEAUFindInfo@container_internal@absl@@AEAV?$NonIterableBitMask@I$0BA@$0A@@23@@__Cr@std@@YAAEAUFindInfo@container_internal@absl@@AEAV?$tuple@AEAUFindInfo@container_internal@absl@@AEAV?$NonIterableBitMask@I$0BA@$0A@@23@@01@@Z
     ??$get@$0A@PEAVCommandLineFlag@absl@@_N@__Cr@std@@YA$$QEAPEAVCommandLineFlag@absl@@$$QEAV?$tuple@PEAVCommandLineFlag@absl@@_N@01@@Z
     ??$get@$0A@PEAVCommandLineFlag@absl@@_N@__Cr@std@@YAAEAPEAVCommandLineFlag@absl@@AEAV?$tuple@PEAVCommandLineFlag@absl@@_N@01@@Z
-    ??$hash@H@MixingHashState@hash_internal@absl@@SA_KAEBH@Z
+    ??$hash@H@StandaloneMixingHashState@hash_internal@absl@@SA_KAEBH@Z
     ??$hash@U?$Hash@PEBVFlagImpl@flags_internal@absl@@@hash_internal@absl@@PEBVFlagImpl@flags_internal@3@@HashWithSeed@hash_internal@absl@@QEBA_KAEBU?$Hash@PEBVFlagImpl@flags_internal@absl@@@12@AEBQEBVFlagImpl@flags_internal@2@_K@Z
     ??$hash@U?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@HashWithSeed@hash_internal@absl@@QEBA_KAEBU?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@12@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
     ??$hash@U?$Hash@_K@hash_internal@absl@@_K@HashWithSeed@hash_internal@absl@@QEBA_KAEBU?$Hash@_K@12@AEB_K_K@Z
     ??$hash@UHash@?$HashEq@PEBVFlagImpl@flags_internal@absl@@X@container_internal@absl@@PEBVFlagImpl@flags_internal@4@@HashWithSeed@hash_internal@absl@@QEBA_KAEBUHash@?$HashEq@PEBVFlagImpl@flags_internal@absl@@X@container_internal@2@AEBQEBVFlagImpl@flags_internal@2@_K@Z
     ??$hash@UStringHash@container_internal@absl@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@HashWithSeed@hash_internal@absl@@QEBA_KAEBUStringHash@container_internal@2@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
-    ??$hash@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@MixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@Z
-    ??$hash@V?$tuple@AEB_K@__Cr@std@@@MixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEB_K@__Cr@std@@@Z
-    ??$hash_bytes@VMixingHashState@hash_internal@absl@@H@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBH@Z
+    ??$hash@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@StandaloneMixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@Z
+    ??$hash@V?$tuple@AEB_K@__Cr@std@@@StandaloneMixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEB_K@__Cr@std@@@Z
     ??$hash_bytes@VMixingHashState@hash_internal@absl@@PEBVFlagImpl@flags_internal@3@@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBQEBVFlagImpl@flags_internal@1@@Z
-    ??$hash_bytes@VMixingHashState@hash_internal@absl@@_K@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEB_K@Z
-    ??$hash_tuple@VMixingHashState@hash_internal@absl@@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@$0A@$00@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@U?$integer_sequence@_K$0A@$00@45@@Z
-    ??$hash_tuple@VMixingHashState@hash_internal@absl@@V?$tuple@AEB_K@__Cr@std@@$0A@@hash_internal@absl@@YA?AVMixingHashState@01@V201@AEBV?$tuple@AEB_K@__Cr@std@@U?$integer_sequence@_K$0A@@45@@Z
-    ??$hash_with_seed@H@MixingHashState@hash_internal@absl@@SA_KAEBH_K@Z
+    ??$hash_bytes@VStandaloneMixingHashState@hash_internal@absl@@H@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEBH@Z
+    ??$hash_bytes@VStandaloneMixingHashState@hash_internal@absl@@_K@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEB_K@Z
+    ??$hash_tuple@VStandaloneMixingHashState@hash_internal@absl@@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@$0A@$00@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@U?$integer_sequence@_K$0A@$00@45@@Z
+    ??$hash_tuple@VStandaloneMixingHashState@hash_internal@absl@@V?$tuple@AEB_K@__Cr@std@@$0A@@hash_internal@absl@@YA?AVStandaloneMixingHashState@01@V201@AEBV?$tuple@AEB_K@__Cr@std@@U?$integer_sequence@_K$0A@@45@@Z
     ??$hash_with_seed@PEBVFlagImpl@flags_internal@absl@@@Hash@?$HashEq@PEBVFlagImpl@flags_internal@absl@@X@container_internal@absl@@AEBA_KAEBQEBVFlagImpl@flags_internal@3@_K@Z
     ??$hash_with_seed@PEBVFlagImpl@flags_internal@absl@@@MixingHashState@hash_internal@absl@@SA_KAEBQEBVFlagImpl@flags_internal@2@_K@Z
     ??$hash_with_seed@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@MixingHashState@hash_internal@absl@@SA_KAEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
-    ??$hash_with_seed@V?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@@MixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBH@__Cr@std@@_K@Z
-    ??$hash_with_seed@V?$tuple@AEB_K@__Cr@std@@@MixingHashState@hash_internal@absl@@SA_KAEBV?$tuple@AEB_K@__Cr@std@@_K@Z
     ??$hash_with_seed@_K@MixingHashState@hash_internal@absl@@SA_KAEB_K_K@Z
     ??$insert@$0A@@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@QEAA?AU?$pair@Viterator@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@_N@__Cr@std@@AEBU?$pair@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@45@@Z
     ??$insert@U?$pair@$$CBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@__Cr@std@@$0A@@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@QEAA?AU?$pair@Viterator@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@_N@__Cr@std@@AEBU?$pair@$$CBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@45@@Z
@@ -1852,7 +1863,6 @@ EXPORTS
     ??$make_pair@AEAPEAPEAVCommandLineFlag@absl@@AEA_N@__Cr@std@@YA?AU?$pair@PEAPEAVCommandLineFlag@absl@@_N@01@AEAPEAPEAVCommandLineFlag@absl@@AEA_N@Z
     ??$make_pair@AEAPEAPEBVCommandLineFlag@absl@@AEA_N@__Cr@std@@YA?AU?$pair@PEAPEBVCommandLineFlag@absl@@_N@01@AEAPEAPEBVCommandLineFlag@absl@@AEA_N@Z
     ??$make_tuple@AEAPEAVCommandLineFlag@absl@@AEA_N@__Cr@std@@YA?AV?$tuple@PEAVCommandLineFlag@absl@@_N@01@AEAPEAVCommandLineFlag@absl@@AEA_N@Z
-    ??$make_unique@ULogMessageData@LogMessage@log_internal@absl@@AEAV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAHAEAW4LogSeverity@4@VTime@4@AEBH$0A@@__Cr@std@@YA?AV?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@01@AEAV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@01@AEAHAEAW4LogSeverity@absl@@$$QEAVTime@5@AEBH@Z
     ??$make_unique@URep@StatusBuilder@absl@@AEAU123@$0A@@__Cr@std@@YA?AV?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@01@AEAURep@StatusBuilder@absl@@@Z
     ??$make_unique@URep@StatusBuilder@absl@@VStatus@3@$0A@@__Cr@std@@YA?AV?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@01@$$QEAVStatus@absl@@@Z
     ??$make_unique@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@$$V$0A@@__Cr@std@@YA?AV?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@01@XZ
@@ -1942,6 +1952,10 @@ EXPORTS
     ??$swap@UViableSubstitution@strings_internal@absl@@@__Cr@std@@YAXAEAUViableSubstitution@strings_internal@absl@@0@Z
     ??$tie@PEAVCommandLineFlag@absl@@_N@__Cr@std@@YA?AV?$tuple@AEAPEAVCommandLineFlag@absl@@AEA_N@01@AEAPEAVCommandLineFlag@absl@@AEA_N@Z
     ??$tie@UFindInfo@container_internal@absl@@V?$NonIterableBitMask@I$0BA@$0A@@23@@__Cr@std@@YA?AV?$tuple@AEAUFindInfo@container_internal@absl@@AEAV?$NonIterableBitMask@I$0BA@$0A@@23@@01@AEAUFindInfo@container_internal@absl@@AEAV?$NonIterableBitMask@I$0BA@$0A@@45@@Z
+    ??$transform@V?$__wrap_iter@PEBD@__Cr@std@@PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@@Z@@__Cr@std@@YAPEADV?$__wrap_iter@PEBD@01@0PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$00@ascii_internal@absl@@YAX1V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@01@@Z@@Z
+    ??$transform@V?$__wrap_iter@PEBD@__Cr@std@@PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@@Z@@__Cr@std@@YAPEADV?$__wrap_iter@PEBD@01@0PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$0A@@ascii_internal@absl@@YAX1V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@01@@Z@@Z
+    ??$transform@V?$__wrap_iter@PEBD@__Cr@std@@PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@@Z@@__Cr@std@@YAPEADV?$__wrap_iter@PEBD@01@0PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$00@ascii_internal@absl@@YAX1V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@01@@Z@@Z
+    ??$transform@V?$__wrap_iter@PEBD@__Cr@std@@PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@@Z@@__Cr@std@@YAPEADV?$__wrap_iter@PEBD@01@0PEADV<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$0A@@ascii_internal@absl@@YAX1V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@01@@Z@@Z
     ??$try_emplace@PEBVFlagImpl@flags_internal@absl@@$0A@$$V$0A@@?$raw_hash_map@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@container_internal@absl@@$$V@container_internal@absl@@QEAA?AU?$pair@Viterator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@container_internal@absl@@$$V@container_internal@absl@@_N@__Cr@std@@AEBQEBVFlagImpl@flags_internal@2@@Z
     ??$try_emplace@PEBVFlagImpl@flags_internal@absl@@$0A@$$V$0A@@?$raw_hash_map@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAX@container_internal@absl@@$$V@container_internal@absl@@QEAA?AU?$pair@Viterator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAX@container_internal@absl@@$$V@container_internal@absl@@_N@__Cr@std@@AEBQEBVFlagImpl@flags_internal@2@@Z
     ??$try_emplace@PEBVFlagImpl@flags_internal@absl@@$0A@$$V$0A@@?$raw_hash_map@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@_J@container_internal@absl@@$$V@container_internal@absl@@QEAA?AU?$pair@Viterator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@_J@container_internal@absl@@$$V@container_internal@absl@@_N@__Cr@std@@AEBQEBVFlagImpl@flags_internal@2@@Z
@@ -1966,7 +1980,6 @@ EXPORTS
     ??0?$BigUnsigned@$0FE@@strings_internal@absl@@QEAA@XZ
     ??0?$BigUnsigned@$0FE@@strings_internal@absl@@QEAA@_K@Z
     ??0?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEAA@I@Z
-    ??0?$BitMask@_K$07$02$0A@@container_internal@absl@@QEAA@_K@Z
     ??0?$BoundedUtf8LengthSequence@$0BAA@@debugging_internal@absl@@QEAA@XZ
     ??0?$CanonicalHashKey@PEBVFlagImpl@flags_internal@absl@@@hash_internal@absl@@QEAA@AEBQEBVFlagImpl@flags_internal@2@@Z
     ??0?$CanonicalHashKey@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@QEAA@AEBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
@@ -1991,7 +2004,6 @@ EXPORTS
     ??0?$IteratorValueAdapter@V?$allocator@VSourceLocation@absl@@@__Cr@std@@PEBVSourceLocation@absl@@@inlined_vector_internal@absl@@QEAA@AEBQEBVSourceLocation@2@@Z
     ??0?$IteratorValueAdapter@V?$allocator@VSourceLocation@absl@@@__Cr@std@@V?$move_iterator@PEAVSourceLocation@absl@@@23@@inlined_vector_internal@absl@@QEAA@AEBV?$move_iterator@PEAVSourceLocation@absl@@@__Cr@std@@@Z
     ??0?$NonIterableBitMask@I$0BA@$0A@@container_internal@absl@@QEAA@I@Z
-    ??0?$NonIterableBitMask@_K$07$02@container_internal@absl@@QEAA@_K@Z
     ??0?$ProbedItemImpl@I$0CA@@container_internal@absl@@QEAA@E_K0@Z
     ??0?$ProbedItemImpl@_K$0EA@@container_internal@absl@@QEAA@E_K0@Z
     ??0?$ProbedItemImpl@_K$0HK@@container_internal@absl@@QEAA@E_K0@Z
@@ -2344,6 +2356,7 @@ EXPORTS
     ??0CordzUpdateScope@cord_internal@absl@@QEAA@PEAVCordzInfo@12@W4MethodIdentifier@CordzUpdateTracker@12@@Z
     ??0CordzUpdateTracker@cord_internal@absl@@QEAA@XZ
     ??0Counter@CordzUpdateTracker@cord_internal@absl@@QEAA@XZ
+    ??0CpuFeatures@base_internal@absl@@QEAA@XZ
     ??0CrcCordState@crc_internal@absl@@QEAA@$$QEAV012@@Z
     ??0CrcCordState@crc_internal@absl@@QEAA@AEBV012@@Z
     ??0CrcCordState@crc_internal@absl@@QEAA@XZ
@@ -2366,14 +2379,13 @@ EXPORTS
     ??0FormatConversionSpecImpl@str_format_internal@absl@@QEAA@XZ
     ??0FormatSinkImpl@str_format_internal@absl@@QEAA@VFormatRawSinkImpl@12@@Z
     ??0GraphCycles@synchronization_internal@absl@@QEAA@XZ
-    ??0GroupPortableImpl@container_internal@absl@@QEAA@PEBW4ctrl_t@12@@Z
     ??0GroupSse2Impl@container_internal@absl@@QEAA@PEBW4ctrl_t@12@@Z
     ??0GrowthInfoLowerBound@container_internal@absl@@QEAA@E@Z
     ??0HashSetIteratorBase@container_internal@absl@@IEAA@PEAW4ctrl_t@12@PEAXPEBE@Z
     ??0HashSetIteratorBase@container_internal@absl@@IEAA@PEBE@Z
     ??0HashSetIteratorGenerationInfoDisabled@container_internal@absl@@QEAA@PEBE@Z
+    ??0HashtableCapacity@container_internal@absl@@AEAA@Uraw_tag_t@012@_K@Z
     ??0HashtableCapacity@container_internal@absl@@AEAA@W4InvalidCapacity@012@@Z
-    ??0HashtableCapacity@container_internal@absl@@QEAA@Uuninitialized_tag_t@12@@Z
     ??0HashtableCapacity@container_internal@absl@@QEAA@_K@Z
     ??0HashtableInlineData@container_internal@absl@@QEAA@VHashtableCapacity@12@Uno_seed_empty_tag_t@12@@Z
     ??0HashtablezInfo@container_internal@absl@@QEAA@XZ
@@ -2392,18 +2404,9 @@ EXPORTS
     ??0List@CordzInfo@cord_internal@absl@@QEAA@XZ
     ??0LockHolder@synchronization_internal@absl@@QEAA@PEAU_RTL_SRWLOCK@@@Z
     ??0LogEntry@absl@@AEAA@XZ
-    ??0LogMessage@log_internal@absl@@QEAA@PEBDHUErrorTag@012@@Z
-    ??0LogMessage@log_internal@absl@@QEAA@PEBDHUInfoTag@012@@Z
-    ??0LogMessage@log_internal@absl@@QEAA@PEBDHUWarningTag@012@@Z
     ??0LogMessage@log_internal@absl@@QEAA@PEBDHW4LogSeverity@2@@Z
-    ??0LogMessage@log_internal@absl@@QEAA@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@HW4LogSeverity@2@@Z
-    ??0LogMessageData@LogMessage@log_internal@absl@@QEAA@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@HW4LogSeverity@3@VTime@3@H@Z
-    ??0LogMessageDebugFatal@log_internal@absl@@QEAA@PEBDH@Z
-    ??0LogMessageFatal@log_internal@absl@@QEAA@PEBDH0@Z
+    ??0LogMessageData@LogMessage@log_internal@absl@@AEAA@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@HW4LogSeverity@3@VTime@3@H@Z
     ??0LogMessageFatal@log_internal@absl@@QEAA@PEBDH@Z
-    ??0LogMessageQuietlyDebugFatal@log_internal@absl@@QEAA@PEBDH@Z
-    ??0LogMessageQuietlyFatal@log_internal@absl@@QEAA@PEBDH0@Z
-    ??0LogMessageQuietlyFatal@log_internal@absl@@QEAA@PEBDH@Z
     ??0LogSink@absl@@IEAA@XZ
     ??0Long@Rep@CordBuffer@absl@@QEAA@PEAUCordRepFlat@cord_internal@3@@Z
     ??0MaskedPointer@flags_internal@absl@@QEAA@PEAX_N@Z
@@ -2413,7 +2416,7 @@ EXPORTS
     ??0NodeCounts@CordzStatistics@cord_internal@absl@@QEAA@XZ
     ??0OStringStream@strings_internal@absl@@QEAA@$$QEAV012@@Z
     ??0OStringStream@strings_internal@absl@@QEAA@PEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
-    ??0OstreamView@LogMessage@log_internal@absl@@QEAA@AEAULogMessageData@123@@Z
+    ??0OstreamView@LogMessage@log_internal@absl@@QEAA@AEAVLogMessageData@123@@Z
     ??0ParsedFloat@strings_internal@absl@@QEAA@XZ
     ??0ParsedFormatBase@str_format_internal@absl@@QEAA@$$QEAV012@@Z
     ??0ParsedFormatBase@str_format_internal@absl@@QEAA@AEBV012@@Z
@@ -2456,6 +2459,7 @@ EXPORTS
     ??0SpinLock@base_internal@absl@@QEAA@W4SchedulingMode@12@@Z
     ??0SpinLock@base_internal@absl@@QEAA@XZ
     ??0SpinLockHolder@base_internal@absl@@QEAA@AEAVSpinLock@12@@Z
+    ??0StandaloneMixingHashState@hash_internal@absl@@AEAA@_K@Z
     ??0Status@absl@@AEAA@W4StatusCode@1@@Z
     ??0Status@absl@@AEAA@_K@Z
     ??0Status@absl@@QEAA@$$QEAV01@@Z
@@ -2636,7 +2640,6 @@ EXPORTS
     ??1?$unique_ptr@PEAUPrefixCrc@CrcCordState@crc_internal@absl@@V?$__allocator_destructor@V?$allocator@UPrefixCrc@CrcCordState@crc_internal@absl@@@__Cr@std@@@__Cr@std@@@__Cr@std@@QEAA@XZ
     ??1?$unique_ptr@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEAA@XZ
     ??1?$unique_ptr@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEAA@XZ
-    ??1?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@__Cr@std@@QEAA@XZ
     ??1?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEAA@XZ
     ??1?$unique_ptr@UThreadIdentity@base_internal@absl@@P6AXPEAX@Z@__Cr@std@@QEAA@XZ
     ??1?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@__Cr@std@@QEAA@XZ
@@ -2692,7 +2695,7 @@ EXPORTS
     ??1LockHolder@synchronization_internal@absl@@QEAA@XZ
     ??1LogEntry@absl@@QEAA@XZ
     ??1LogMessage@log_internal@absl@@QEAA@XZ
-    ??1LogMessageData@LogMessage@log_internal@absl@@QEAA@XZ
+    ??1LogMessageData@LogMessage@log_internal@absl@@AEAA@XZ
     ??1LogMessageDebugFatal@log_internal@absl@@QEAA@XZ
     ??1LogMessageFatal@log_internal@absl@@QEAA@XZ
     ??1LogMessageQuietlyDebugFatal@log_internal@absl@@QEAA@XZ
@@ -2781,11 +2784,7 @@ EXPORTS
     ??4uint128@absl@@QEAAAEAV01@_J@Z
     ??4uint128@absl@@QEAAAEAV01@_K@Z
     ??5absl@@YA?AVuint128@0@V10@H@Z
-    ??6LogMessage@log_internal@absl@@QEAAAEAV012@AEBV?$basic_string@_WU?$char_traits@_W@__Cr@std@@V?$allocator@_W@23@@__Cr@std@@@Z
-    ??6LogMessage@log_internal@absl@@QEAAAEAV012@P6AAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV345@@Z@Z
-    ??6LogMessage@log_internal@absl@@QEAAAEAV012@P6AAEAVios_base@__Cr@std@@AEAV345@@Z@Z
-    ??6LogMessage@log_internal@absl@@QEAAAEAV012@V?$basic_string_view@_WU?$char_traits@_W@__Cr@std@@@__Cr@std@@@Z
-    ??6LogMessage@log_internal@absl@@QEAAAEAV012@_W@Z
+    ??6LogMessage@log_internal@absl@@QEAAAEAV012@AEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
     ??6absl@@YA?AVuint128@0@V10@H@Z
     ??6absl@@YAAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV123@$$QEAVStatusBuilder@0@@Z
     ??6absl@@YAAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV123@AEBVCord@0@@Z
@@ -2836,6 +2835,7 @@ EXPORTS
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEAUTransition@cctz@time_internal@absl@@@01@0@Z
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEAUTransitionType@cctz@time_internal@absl@@@01@0@Z
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEAUUnrecognizedFlag@absl@@@01@0@Z
+    ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEAUViableSubstitution@strings_internal@absl@@@01@0@Z
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEAV?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@@01@0@Z
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEBQEAVLogSink@absl@@@01@0@Z
     ??8__Cr@std@@YA_NAEBV?$__wrap_iter@PEBUConversionItem@ParsedFormatBase@str_format_internal@absl@@@01@0@Z
@@ -2868,7 +2868,6 @@ EXPORTS
     ??9absl@@YA_NVint128@0@0@Z
     ??9absl@@YA_NVuint128@0@0@Z
     ??9container_internal@absl@@YA_NAEBV?$BitMask@I$0BA@$0A@$0A@@01@0@Z
-    ??9container_internal@absl@@YA_NAEBV?$BitMask@_K$07$02$0A@@01@0@Z
     ??9container_internal@absl@@YA_NAEBViterator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAX@container_internal@absl@@$$V@01@0@Z
     ??9container_internal@absl@@YA_NAEBViterator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@_J@container_internal@absl@@$$V@01@0@Z
     ??9container_internal@absl@@YA_NAEBViterator@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@01@0@Z
@@ -2952,7 +2951,6 @@ EXPORTS
     ??C?$unique_ptr@$$CBVImpl@time_zone@cctz@time_internal@absl@@U?$default_delete@$$CBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@QEBAPEBVImpl@time_zone@cctz@time_internal@absl@@XZ
     ??C?$unique_ptr@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEBAPEAU?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@12@XZ
     ??C?$unique_ptr@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEBAPEAU?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@12@XZ
-    ??C?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@__Cr@std@@QEBAPEAULogMessageData@LogMessage@log_internal@absl@@XZ
     ??C?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEBAPEAURep@StatusBuilder@absl@@XZ
     ??C?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@__Cr@std@@QEBAPEAV?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@XZ
     ??C?$unique_ptr@VFlagSaverImpl@flags_internal@absl@@U?$default_delete@VFlagSaverImpl@flags_internal@absl@@@__Cr@std@@@__Cr@std@@QEBAPEAVFlagSaverImpl@flags_internal@absl@@XZ
@@ -2963,7 +2961,6 @@ EXPORTS
     ??Citerator@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@_J@container_internal@absl@@$$V@container_internal@absl@@QEBAPEAU?$pair@QEBVFlagImpl@flags_internal@absl@@_J@__Cr@std@@XZ
     ??Citerator@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@QEBAPEAU?$pair@$$CBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@__Cr@std@@XZ
     ??D?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEBAIXZ
-    ??D?$BitMask@_K$07$02$0A@@container_internal@absl@@QEBAIXZ
     ??D?$NoDestructor@V?$SampleRecorder@UHashtablezInfo@container_internal@absl@@@profiling_internal@absl@@@absl@@QEAAAEAV?$SampleRecorder@UHashtablezInfo@container_internal@absl@@@profiling_internal@1@XZ
     ??D?$NoDestructor@VFlagRegistry@flags_internal@absl@@@absl@@QEAAAEAVFlagRegistry@flags_internal@1@XZ
     ??D?$NoDestructor@VMutex@absl@@@absl@@QEAAAEAVMutex@1@XZ
@@ -2987,6 +2984,7 @@ EXPORTS
     ??D?$__wrap_iter@PEAUTransition@cctz@time_internal@absl@@@__Cr@std@@QEBAAEAUTransition@cctz@time_internal@absl@@XZ
     ??D?$__wrap_iter@PEAUTransitionType@cctz@time_internal@absl@@@__Cr@std@@QEBAAEAUTransitionType@cctz@time_internal@absl@@XZ
     ??D?$__wrap_iter@PEAUUnrecognizedFlag@absl@@@__Cr@std@@QEBAAEAUUnrecognizedFlag@absl@@XZ
+    ??D?$__wrap_iter@PEAUViableSubstitution@strings_internal@absl@@@__Cr@std@@QEBAAEAUViableSubstitution@strings_internal@absl@@XZ
     ??D?$__wrap_iter@PEAUraw_view@?1???R?$ConvertToContainer@V?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@$0A@@?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBA?AV?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@AEBV345@@Z@@__Cr@std@@QEBAAEAUraw_view@?1???R?$ConvertToContainer@V?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@$0A@@?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBA?AV?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@12@AEBV567@@Z@XZ
     ??D?$__wrap_iter@PEAV?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@@__Cr@std@@QEBAAEAV?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@12@XZ
     ??D?$__wrap_iter@PEBUConversionItem@ParsedFormatBase@str_format_internal@absl@@@__Cr@std@@QEBAAEBUConversionItem@ParsedFormatBase@str_format_internal@absl@@XZ
@@ -3000,14 +2998,12 @@ EXPORTS
     ??D?$move_iterator@PEAUTransition@cctz@time_internal@absl@@@__Cr@std@@QEBA$$QEAUTransition@cctz@time_internal@absl@@XZ
     ??D?$move_iterator@PEAUTransitionType@cctz@time_internal@absl@@@__Cr@std@@QEBA$$QEAUTransitionType@cctz@time_internal@absl@@XZ
     ??D?$move_iterator@PEAVSourceLocation@absl@@@__Cr@std@@QEBA$$QEAVSourceLocation@absl@@XZ
-    ??DCharIterator@Cord@absl@@QEBAAEBDXZ
     ??DChunkIterator@Cord@absl@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@XZ
     ??D__deque_range@?$deque@UPrefixCrc@CrcCordState@crc_internal@absl@@V?$allocator@UPrefixCrc@CrcCordState@crc_internal@absl@@@__Cr@std@@@__Cr@std@@QEBA?AU__deque_block_range@123@XZ
     ??Dabsl@@YA?AVint128@0@V10@0@Z
     ??Dabsl@@YA?AVuint128@0@V10@0@Z
     ??Diterator@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@QEBAAEAU?$pair@$$CBV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@__Cr@std@@XZ
     ??E?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEAAAEAV012@XZ
-    ??E?$BitMask@_K$07$02$0A@@container_internal@absl@@QEAAAEAV012@XZ
     ??E?$SplitIterator@V?$Splitter@VByAnyChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@@strings_internal@absl@@QEAAAEAV012@XZ
     ??E?$SplitIterator@V?$Splitter@VByAnyChar@absl@@USkipEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@@strings_internal@absl@@QEAAAEAV012@XZ
     ??E?$SplitIterator@V?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@@strings_internal@absl@@QEAAAEAV012@XZ
@@ -3026,6 +3022,7 @@ EXPORTS
     ??E?$__wrap_iter@PEAUTransition@cctz@time_internal@absl@@@__Cr@std@@QEAAAEAV012@XZ
     ??E?$__wrap_iter@PEAUTransitionType@cctz@time_internal@absl@@@__Cr@std@@QEAAAEAV012@XZ
     ??E?$__wrap_iter@PEAUUnrecognizedFlag@absl@@@__Cr@std@@QEAAAEAV012@XZ
+    ??E?$__wrap_iter@PEAUViableSubstitution@strings_internal@absl@@@__Cr@std@@QEAAAEAV012@XZ
     ??E?$__wrap_iter@PEAUraw_view@?1???R?$ConvertToContainer@V?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@23@$0A@@?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBA?AV?$vector@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$allocator@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@AEBV345@@Z@@__Cr@std@@QEAAAEAV012@XZ
     ??E?$__wrap_iter@PEAV?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@@__Cr@std@@QEAAAEAV012@XZ
     ??E?$__wrap_iter@PEBUConversionItem@ParsedFormatBase@str_format_internal@absl@@@__Cr@std@@QEAAAEAV012@XZ
@@ -3088,6 +3085,10 @@ EXPORTS
     ??Pabsl@@YA_NVint128@0@0@Z
     ??Pabsl@@YA_NVuint128@0@0@Z
     ??R<lambda_1>@?0???$?RV?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEBU1234@AEBU1234@PEBQEBU1234@_J$0A@@__Cr@std@@V?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEAU1234@AEAU1234@PEAPEAU1234@_J$0A@@12@$0A@@__copy_impl@__Cr@std@@QEBA?AU?$__in_out_result@V?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEBU1234@AEBU1234@PEBQEBU1234@_J$0A@@__Cr@std@@V?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEAU1234@AEAU1234@PEAPEAU1234@_J$0A@@23@@23@V?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEBU1234@AEBU1234@PEBQEBU1234@_J$0A@@23@0V?$__deque_iterator@UPrefixCrc@CrcCordState@crc_internal@absl@@PEAU1234@AEAU1234@PEAPEAU1234@_J$0A@@23@@Z@QEBA?A?<auto>@@PEBUPrefixCrc@CrcCordState@crc_internal@absl@@2@Z
+    ??R<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z@QEBA?A?<auto>@@D@Z
+    ??R<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$00$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z@QEBA?A?<auto>@@D@Z
+    ??R<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$00@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z@QEBA?A?<auto>@@D@Z
+    ??R<lambda_1>@?0???$AsciiStrCaseFoldToBufferImpl@$0A@$0A@@ascii_internal@absl@@YAXPEADV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z@QEBA?A?<auto>@@D@Z
     ??R<lambda_1>@?0???$AssertSameContainer@X@container_internal@absl@@YAXAEBQEBW4ctrl_t@12@0PEBX1PEBE2@Z@QEBA?A?<auto>@@_NPEBD@Z
     ??R<lambda_1>@?0???$JoinAlgorithm@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@X@strings_internal@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$__wrap_iter@PEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@45@0V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@45@UNoFormatter@12@@Z@QEBA?A?<auto>@@PEAD_K@Z
     ??R<lambda_1>@?0???$__emplace_unique@AEBQEBUCordRep@cord_internal@absl@@@?$__hash_table@PEBUCordRep@cord_internal@absl@@U?$hash@PEBUCordRep@cord_internal@absl@@@__Cr@std@@U?$equal_to@PEBUCordRep@cord_internal@absl@@@56@V?$allocator@PEBUCordRep@cord_internal@absl@@@56@@__Cr@std@@QEAA?AU?$pair@V?$__hash_iterator@PEAU?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@@__Cr@std@@_N@23@AEBQEBUCordRep@cord_internal@absl@@@Z@QEBA?A?<auto>@@00@Z
@@ -3166,7 +3167,6 @@ EXPORTS
     ??R?$__unordered_map_equal@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@23@U?$equal_to@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@U?$hash@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@@__Cr@std@@QEBA_NAEBU?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@12@AEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@12@@Z
     ??R?$__unordered_map_hasher@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@23@U?$hash@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@U?$equal_to@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@@__Cr@std@@QEBA_KAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@12@@Z
     ??R?$default_delete@$$CBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@QEBAXPEBVImpl@time_zone@cctz@time_internal@absl@@@Z
-    ??R?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@QEBAXPEAULogMessageData@LogMessage@log_internal@absl@@@Z
     ??R?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@QEBAXPEAURep@StatusBuilder@absl@@@Z
     ??R?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@QEBAXPEAV?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@Z
     ??R?$default_delete@VFallbackCrcMemcpyEngine@crc_internal@absl@@@__Cr@std@@QEBAXPEAVFallbackCrcMemcpyEngine@crc_internal@absl@@@Z
@@ -3191,7 +3191,7 @@ EXPORTS
     ??RByCivilTime@Transition@cctz@time_internal@absl@@QEBA_NAEBU1234@0@Z
     ??RByUnixTime@Transition@cctz@time_internal@absl@@QEBA_NAEBU1234@0@Z
     ??RDynValueDeleter@flags_internal@absl@@QEBAXPEAX@Z
-    ??RProbedElementEncoderRef@container_internal@absl@@QEBAX_K0@Z
+    ??RProbedElementEncoderRef@container_internal@absl@@QEBAXE_K0@Z
     ??RSkipEmpty@absl@@QEBA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ??RStringEq@container_internal@absl@@QEBA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@0@Z
     ??RSymbolDecoratorDeleter@debugging_internal@absl@@QEAAXPEAVSymbolDecorator@12@@Z
@@ -3380,10 +3380,8 @@ EXPORTS
     ?AsValueType@?$FixedArray@D$0?0V?$allocator@D@__Cr@std@@@absl@@CAPEADPEAD@Z
     ?AsciiStrToLower@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@@Z
     ?AsciiStrToLower@absl@@YAXPEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
-    ?AsciiStrToLower@ascii_internal@absl@@YAXPEADPEBD_K@Z
     ?AsciiStrToUpper@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@@Z
     ?AsciiStrToUpper@absl@@YAXPEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
-    ?AsciiStrToUpper@ascii_internal@absl@@YAXPEADPEBD_K@Z
     ?AssertHashEqConsistentImpl@container_internal@absl@@YAXAEAVCommonFields@12@PEBXP6A_K1PEAX_K@Z3_N31P6A_N212@Z@Z
     ?AssertHeld@CordzInfo@cord_internal@absl@@QEAAXXZ
     ?AssertHeld@Mutex@absl@@QEBAXXZ
@@ -3406,7 +3404,8 @@ EXPORTS
     ?AsyncSignalSafeWriteError@raw_log_internal@absl@@YAXPEBD_K@Z
     ?At@TimeZone@absl@@QEBA?AUCivilInfo@12@VTime@2@@Z
     ?At@TimeZone@absl@@QEBA?AUTimeInfo@12@V?$civil_time@Usecond_tag@time_internal@absl@@@detail@cctz@time_internal@2@@Z
-    ?AtLocationImpl@LogMessage@log_internal@absl@@AEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@H@Z
+    ?AtLocation@LogMessage@log_internal@absl@@QEAAAEAV123@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@H@Z
+    ?AtLocation@LogMessageData@LogMessage@log_internal@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@H@Z
     ?AtomicBufferValue@FlagImpl@flags_internal@absl@@AEBAPEAU?$atomic@_K@__Cr@std@@XZ
     ?Avail@FormatSinkImpl@str_format_internal@absl@@AEBA_KXZ
     ?Await@Mutex@absl@@QEAAXAEBVCondition@2@@Z
@@ -3428,7 +3427,6 @@ EXPORTS
     ?BytesToHexString@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@@Z
     ?CEscape@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@@Z
     ?CHexEscape@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@@Z
-    ?CPUSupportsRandenHwAes@random_internal@absl@@YA_NXZ
     ?CUnescape@absl@@YA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@34@1@Z
     ?CalculateBase64EscapedLenInternal@strings_internal@absl@@YA_K_K_N@Z
     ?CalibrateSpinIterations@base_internal@absl@@YAHP6AXH@Z_J@Z
@@ -3479,6 +3477,7 @@ EXPORTS
     ?ComputeCapacity@?$Storage@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@SA_K_K0@Z
     ?ComputeCapacity@?$Storage@VFormatArgImpl@str_format_internal@absl@@$03V?$allocator@VFormatArgImpl@str_format_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@SA_K_K0@Z
     ?ComputeCapacity@?$Storage@VSourceLocation@absl@@$00V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@SA_K_K0@Z
+    ?ComputeShortPeriod@strings_internal@absl@@YA_KV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?ConcatCrc32c@absl@@YA?AVcrc32c_t@1@V21@0_K@Z
     ?ConstructNext@?$IteratorValueAdapter@V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@V?$move_iterator@PEAPEAUCordRep@cord_internal@absl@@@23@@inlined_vector_internal@absl@@QEAAXAEAV?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@PEAPEAUCordRep@cord_internal@3@@Z
     ?ConstructNext@?$IteratorValueAdapter@V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@PEBUPayload@status_internal@absl@@@inlined_vector_internal@absl@@QEAAXAEAV?$allocator@UPayload@status_internal@absl@@@__Cr@std@@PEAUPayload@status_internal@3@@Z
@@ -3527,14 +3526,22 @@ EXPORTS
     ?CrcAndCopy@CrcMemcpy@crc_internal@absl@@SA?AVcrc32c_t@3@PEIAXPEIBX_KV43@_N@Z
     ?Create@CordRepBtree@cord_internal@absl@@SAPEAV123@PEAUCordRep@23@@Z
     ?Create@CordRepFlat@cord_internal@absl@@SAPEAU123@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
+    ?Create@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDHW4LogSeverity@4@@Z
+    ?Create@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@HW4LogSeverity@4@@Z
     ?CreateDestroyed@HashtableCapacity@container_internal@absl@@SA?AV123@XZ
+    ?CreateError@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH@Z
+    ?CreateFatal@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH0@Z
     ?CreateForSmallNonSooGrowth@RawHashSetLayout@container_internal@absl@@SA?AV123@_K00_N@Z
+    ?CreateInfo@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH@Z
     ?CreateMovedFrom@HashtableCapacity@container_internal@absl@@SA?AV123@XZ
+    ?CreateQuietlyFatal@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH0@Z
+    ?CreateQuietlyFatal@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH@Z
     ?CreateReentrance@HashtableCapacity@container_internal@absl@@SA?AV123@XZ
     ?CreateSelfMovedFrom@HashtableCapacity@container_internal@absl@@SA?AV123@XZ
     ?CreateSlow@CordRepBtree@cord_internal@absl@@CAPEAV123@PEAUCordRep@23@@Z
     ?CreateStatusAndConditionallyLog@StatusBuilder@absl@@CA?AVStatus@2@VSourceLocation@2@V?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@@Z
     ?CreateThreadIdentity@synchronization_internal@absl@@YAPEAUThreadIdentity@base_internal@2@XZ
+    ?CreateWarning@LogMessageData@LogMessage@log_internal@absl@@SAPEAV1234@PEBDH@Z
     ?CreateWithCustomLimit@CordBuffer@absl@@SA?AV12@_K0@Z
     ?CreateWithDefaultLimit@CordBuffer@absl@@SA?AV12@_K@Z
     ?Current@CordRepBtreeNavigator@cord_internal@absl@@QEBAPEAUCordRep@23@XZ
@@ -3543,6 +3550,7 @@ EXPORTS
     ?CurrentValue@FlagImpl@flags_internal@absl@@EEBA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@XZ
     ?CustomAllocate@container_internal@absl@@YAPEAX_KAEIBUAllocPolicy@12@AEAVCommonFields@12@@Z
     ?CustomDeallocate@container_internal@absl@@YAXPEAX_KAEIBUAllocPolicy@12@AEAVCommonFields@12@@Z
+    ?DarwinKernelVersionAtLeast@cpu_detect_internal@base_internal@absl@@YA_NPEBDII@Z
     ?Data@CordRepBtree@cord_internal@absl@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
     ?Data@CordRepFlat@cord_internal@absl@@QEAAPEADXZ
     ?Data@CordRepFlat@cord_internal@absl@@QEBAPEBDXZ
@@ -3585,6 +3593,7 @@ EXPORTS
     ?Destroy@CordRep@cord_internal@absl@@SAXPEAU123@@Z
     ?Destroy@CordRepBtree@cord_internal@absl@@SAXPEAV123@@Z
     ?Destroy@CordRepCrc@cord_internal@absl@@SAXPEAU123@@Z
+    ?Destroy@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
     ?Destroy@StatusBuilder@absl@@CAXV?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@@Z
     ?DestroyContents@?$Storage@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@AEAAXXZ
     ?DestroyCordSlow@Cord@absl@@AEAAXXZ
@@ -3598,7 +3607,7 @@ EXPORTS
     ?DidAllocate@?$AllocationTransaction@V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAA_NXZ
     ?DidAllocate@?$AllocationTransaction@V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAA_NXZ
     ?DidAllocate@?$AllocationTransaction@V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAA_NXZ
-    ?Die@LogMessage@log_internal@absl@@AEAAXXZ
+    ?Die@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?DieBecauseNull@log_internal@absl@@YAXPEBDH0@Z
     ?Digits10@?$BigUnsigned@$03@strings_internal@absl@@SAHXZ
     ?Digits10@?$BigUnsigned@$0FE@@strings_internal@absl@@SAHXZ
@@ -3723,7 +3732,7 @@ EXPORTS
     ?FillParentStack@CordzInfo@cord_internal@absl@@CA_KPEBV123@V?$Span@PEAX@3@@Z
     ?FillWordTable@CRCImpl@crc_internal@absl@@SAXIIHPEAY0BAA@I@Z
     ?FillZeroesTable@CRCImpl@crc_internal@absl@@SAHIPEAY0BAA@I@Z
-    ?FinalizeEncodingAndFormat@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
+    ?FinalizeEncodingAndFormat@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?FinalizeRegistry@flags_internal@absl@@YAXXZ
     ?Find@ByAnyChar@absl@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V345@_K@Z
     ?Find@ByAsciiWhitespace@absl@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V345@_K@Z
@@ -3758,9 +3767,11 @@ EXPORTS
     ?Floor@absl@@YA?AVDuration@1@V21@0@Z
     ?Flush@FormatSinkImpl@str_format_internal@absl@@QEAAXXZ
     ?Flush@LogMessage@log_internal@absl@@QEAAXXZ
+    ?Flush@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
     ?Flush@LogSink@absl@@UEAAXXZ
     ?FlushLogSinks@absl@@YAXXZ
     ?FlushLogSinks@log_internal@absl@@YAXXZ
+    ?FlushSymbolizeAddressMap@debugging_internal@absl@@YAXXZ
     ?ForEachChunkAux@Cord@absl@@CAXPEAUCordRep@cord_internal@2@V?$FunctionRef@$$A6AXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z@2@@Z
     ?ForEachFlag@flags_internal@absl@@YAXV?$function@$$A6AXAEAVCommandLineFlag@absl@@@Z@__Cr@std@@@Z
     ?ForEachPayload@Status@absl@@QEBAXV?$FunctionRef@$$A6AXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEBVCord@absl@@@Z@2@@Z
@@ -3876,7 +3887,7 @@ EXPORTS
     ?GetCharacter@CordRepBtree@cord_internal@absl@@QEBAD_K@Z
     ?GetCond@WinHelper@Win32Waiter@synchronization_internal@absl@@SAPEAU_RTL_CONDITION_VARIABLE@@PEAV234@@Z
     ?GetCordzStatistics@CordzInfo@cord_internal@absl@@QEBA?AUCordzStatistics@23@XZ
-    ?GetCpuType@base_internal@absl@@YA?AW4CpuType@12@XZ
+    ?GetCpuFeatures@base_internal@absl@@YA?AUCpuFeatures@12@XZ
     ?GetCurrentTimeNanos@absl@@YA_JXZ
     ?GetData@?$AllocationTransaction@V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAAEAPEAPEAUCordRep@cord_internal@3@XZ
     ?GetData@?$AllocationTransaction@V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAAEAPEAUPayload@status_internal@3@XZ
@@ -3947,6 +3958,7 @@ EXPORTS
     ?GetSizeAndIsAllocated@?$Storage@VFormatArgImpl@str_format_internal@absl@@$03V?$allocator@VFormatArgImpl@str_format_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEBAAEB_KXZ
     ?GetSizeAndIsAllocated@?$Storage@VSourceLocation@absl@@$00V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAAEA_KXZ
     ?GetSizeAndIsAllocated@?$Storage@VSourceLocation@absl@@$00V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEBAAEB_KXZ
+    ?GetSizeHi@CommonFields@container_internal@absl@@AEBA_KXZ
     ?GetSkipCount@ExponentialBiased@profiling_internal@absl@@QEAA_J_J@Z
     ?GetSourceLocations@StatusRep@status_internal@absl@@QEBA?AV?$Span@$$CBVSourceLocation@absl@@@3@XZ
     ?GetStack@CordzInfo@cord_internal@absl@@QEBA?AV?$Span@QEAX@3@XZ
@@ -3974,7 +3986,6 @@ EXPORTS
     ?GlobalList@CordzInfo@cord_internal@absl@@CAPEAUList@123@XZ
     ?GlobalRegistry@FlagRegistry@flags_internal@absl@@SAAEAV123@XZ
     ?GrowthInfoOverflowAddress@CommonFields@container_internal@absl@@AEBAPEAXXZ
-    ?GrowthInfoSizeForCapacity@container_internal@absl@@YA_K_K@Z
     ?GuaranteedEqual@Condition@absl@@SA_NPEBV12@0@Z
     ?Guard@?$NullGuard@C@log_internal@absl@@SAAEBCAEBC@Z
     ?Guard@?$NullGuard@D@log_internal@absl@@SAAEBDAEBD@Z
@@ -3987,6 +3998,8 @@ EXPORTS
     ?Guard@?$NullGuard@K@log_internal@absl@@SAAEBKAEBK@Z
     ?Guard@?$NullGuard@M@log_internal@absl@@SAAEBMAEBM@Z
     ?Guard@?$NullGuard@N@log_internal@absl@@SAAEBNAEBN@Z
+    ?Guard@?$NullGuard@P6AAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV123@@Z@log_internal@absl@@SAAEBQ6AAEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@AEAV456@@ZAEBQ6AAEAV456@0@Z@Z
+    ?Guard@?$NullGuard@P6AAEAVios_base@__Cr@std@@AEAV123@@Z@log_internal@absl@@SAAEBQ6AAEAVios_base@__Cr@std@@AEAV456@@ZAEBQ6AAEAV456@0@Z@Z
     ?Guard@?$NullGuard@PEAX@log_internal@absl@@SAAEBQEAXAEBQEAX@Z
     ?Guard@?$NullGuard@PEBC@log_internal@absl@@SAPEBCPEBC@Z
     ?Guard@?$NullGuard@PEBD@log_internal@absl@@SAPEBDPEBD@Z
@@ -4002,6 +4015,7 @@ EXPORTS
     ?H2@container_internal@absl@@YAE_K@Z
     ?HandleInvalidStatusCtorArg@Helper@internal_statusor@absl@@SAXPEAVStatus@3@@Z
     ?HandleUsageFlags@flags_internal@absl@@YA?AW4HelpMode@12@AEAV?$basic_ostream@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@56@@Z
+    ?HardeningAssert@base_internal@absl@@YAX_N@Z
     ?HasBeenNotifiedInternal@Notification@absl@@CA_NPEBU?$atomic@_N@__Cr@std@@@Z
     ?HasBeenRead@MaskedPointer@flags_internal@absl@@QEBA_NXZ
     ?HasDeletedAndGrowthLeft@GrowthInfoLowerBound@container_internal@absl@@QEBA_NXZ
@@ -4031,6 +4045,7 @@ EXPORTS
     ?InNanosecondsFromNow@KernelTimeout@synchronization_internal@absl@@AEBA_JXZ
     ?Increment@RefcountAndFlags@cord_internal@absl@@QEAAXXZ
     ?IncrementOverflow@RefcountAndFlags@cord_internal@absl@@SAXXZ
+    ?IncrementSizeAndOverwriteEmptyAsFull@CommonFields@container_internal@absl@@QEAAXXZ
     ?IncrementSynchSem@Mutex@absl@@CAXPEAV12@PEAUPerThreadSynch@base_internal@2@@Z
     ?IndexBefore@CordRepBtree@cord_internal@absl@@AEBA?AUPosition@123@U4123@_K@Z
     ?IndexBeyond@CordRepBtree@cord_internal@absl@@AEBA?AUPosition@123@_K@Z
@@ -4058,7 +4073,7 @@ EXPORTS
     ?Initialize@ExponentialBiased@profiling_internal@absl@@AEAAXXZ
     ?InitializeCordRepExternal@cord_internal@absl@@YAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAUCordRepExternal@12@@Z
     ?InitializeData@Storage@?$FixedArray@D$0?0V?$allocator@D@__Cr@std@@@absl@@AEAAPEADXZ
-    ?InitializeEncodingAndFormat@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
+    ?InitializeEncodingAndFormat@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?InitializeLog@absl@@YAXXZ
     ?InitializeSymbolizer@absl@@YAXPEBD@Z
     ?InlinedRepToCode@Status@absl@@CA?AW4StatusCode@2@_K@Z
@@ -4074,6 +4089,7 @@ EXPORTS
     ?InternalCondVarPoke@StdcppWaiter@synchronization_internal@absl@@AEAAXXZ
     ?InternalCondVarPoke@Win32Waiter@synchronization_internal@absl@@AEAAXXZ
     ?InternalError@absl@@YA?AVStatus@1@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@VSourceLocation@1@@Z
+    ?InternalStream@LogMessage@log_internal@absl@@QEAAAEAV123@XZ
     ?InvalidGraphId@synchronization_internal@absl@@YA?AUGraphId@12@XZ
     ?InvokeCallback@FlagImpl@flags_internal@absl@@QEBAXXZ
     ?IsAborted@absl@@YA_NAEBVStatus@1@@Z
@@ -4093,7 +4109,7 @@ EXPORTS
     ?IsEmptyOrDeleted@container_internal@absl@@YA_NW4ctrl_t@12@@Z
     ?IsExternal@CordRep@cord_internal@absl@@QEBA_NXZ
     ?IsFailedPrecondition@absl@@YA_NAEBVStatus@1@@Z
-    ?IsFatal@LogMessage@log_internal@absl@@AEBA_NXZ
+    ?IsFatal@LogMessageData@LogMessage@log_internal@absl@@AEBA_NXZ
     ?IsFlat@CordRep@cord_internal@absl@@QEBA_NXZ
     ?IsFlat@CordRepBtree@cord_internal@absl@@QEBA_NPEAV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?IsFlat@CordRepBtree@cord_internal@absl@@QEBA_N_K0PEAV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
@@ -4119,7 +4135,6 @@ EXPORTS
     ?IsReentrance@HashtableCapacity@container_internal@absl@@QEBA_NXZ
     ?IsResourceExhausted@absl@@YA_NAEBVStatus@1@@Z
     ?IsRetired@CommandLineFlag@absl@@UEBA_NXZ
-    ?IsSMTEnabled@base_internal@absl@@YA_NXZ
     ?IsSame@InlineRep@Cord@absl@@QEBA_NAEBV123@@Z
     ?IsSampled@HashtablezInfoHandle@container_internal@absl@@QEBA_NXZ
     ?IsSmallCapacity@container_internal@absl@@YA_N_K@Z
@@ -4167,14 +4182,13 @@ EXPORTS
     ?LockWhenWithTimeout@Mutex@absl@@QEAA_NAEBVCondition@2@VDuration@2@@Z
     ?Log2Ceil@CordBuffer@absl@@CA_K_K@Z
     ?Log2Floor@CordBuffer@absl@@CA_K_K@Z
-    ?LogBacktraceIfNeeded@LogMessage@log_internal@absl@@AEAAXXZ
+    ?LogBacktraceIfNeeded@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?LogFatalNodeType@cord_internal@absl@@YAXPEAUCordRep@12@@Z
     ?LogSeverityName@absl@@YAPEBDW4LogSeverity@1@@Z
     ?LogToSinks@log_internal@absl@@YAXAEBVLogEntry@2@V?$Span@PEAVLogSink@absl@@@2@_N@Z
     ?LossyAdd@CordzUpdateTracker@cord_internal@absl@@QEAAXAEBV123@@Z
     ?LossyAdd@CordzUpdateTracker@cord_internal@absl@@QEAAXW4MethodIdentifier@123@_J@Z
     ?LowestBitSet@?$NonIterableBitMask@I$0BA@$0A@@container_internal@absl@@QEBAIXZ
-    ?LowestBitSet@?$NonIterableBitMask@_K$07$02@container_internal@absl@@QEBAIXZ
     ?Make@TimeZoneIf@cctz@time_internal@absl@@SA?AV?$unique_ptr@VTimeZoneIf@cctz@time_internal@absl@@U?$default_delete@VTimeZoneIf@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@AEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@67@@Z
     ?Make@TimeZoneInfo@cctz@time_internal@absl@@SA?AV?$unique_ptr@VTimeZoneInfo@cctz@time_internal@absl@@U?$default_delete@VTimeZoneInfo@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@AEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@67@@Z
     ?Make@TimeZoneLibC@cctz@time_internal@absl@@SA?AV?$unique_ptr@VTimeZoneLibC@cctz@time_internal@absl@@U?$default_delete@VTimeZoneLibC@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@AEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@67@@Z
@@ -4209,7 +4223,6 @@ EXPORTS
     ?MarkInitialized@SequenceLock@flags_internal@absl@@QEAAXXZ
     ?MaskEmpty@GroupSse2Impl@container_internal@absl@@QEBA?AV?$NonIterableBitMask@I$0BA@$0A@@23@XZ
     ?MaskEmptyOrDeleted@GroupSse2Impl@container_internal@absl@@QEBA?AV?$NonIterableBitMask@I$0BA@$0A@@23@XZ
-    ?MaskFull@GroupPortableImpl@container_internal@absl@@QEBA@XZ
     ?MaskFull@GroupSse2Impl@container_internal@absl@@QEBA?AV?$BitMask@I$0BA@$0A@$0A@@23@XZ
     ?MaskNonFull@GroupSse2Impl@container_internal@absl@@QEBA@XZ
     ?Match@GroupSse2Impl@container_internal@absl@@QEBA?AV?$BitMask@I$0BA@$0A@$0A@@23@E@Z
@@ -4242,6 +4255,7 @@ EXPORTS
     ?MultiplyByFiveToTheNth@?$BigUnsigned@$0FE@@strings_internal@absl@@QEAAXH@Z
     ?MultiplyByTenToTheNth@?$BigUnsigned@$03@strings_internal@absl@@QEAAXH@Z
     ?MultiplyByTenToTheNth@?$BigUnsigned@$0FE@@strings_internal@absl@@QEAAXH@Z
+    ?MultiplyHigh@container_internal@absl@@YA_K_K0@Z
     ?MultiplyStep@?$BigUnsigned@$03@strings_internal@absl@@AEAAXHPEBIHH@Z
     ?MultiplyStep@?$BigUnsigned@$0FE@@strings_internal@absl@@AEAAXHPEBIHH@Z
     ?MutexDelay@synchronization_internal@absl@@YAHHH@Z
@@ -4275,11 +4289,12 @@ EXPORTS
     ?NextTransition@TimeZoneInfo@cctz@time_internal@absl@@UEBA_NAEBV?$time_point@Vsystem_clock@chrono@__Cr@std@@V?$duration@_JV?$ratio@$00$00@__Cr@std@@@234@@chrono@__Cr@std@@PEAUcivil_transition@time_zone@234@@Z
     ?NextTransition@TimeZoneLibC@cctz@time_internal@absl@@UEBA_NAEBV?$time_point@Vsystem_clock@chrono@__Cr@std@@V?$duration@_JV?$ratio@$00$00@__Cr@std@@@234@@chrono@__Cr@std@@PEAUcivil_transition@time_zone@234@@Z
     ?NextUp@CordRepBtreeNavigator@cord_internal@absl@@AEAAPEAUCordRep@23@XZ
-    ?NoPrefixImpl@LogMessage@log_internal@absl@@AEAAXXZ
+    ?NoPrefix@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
     ?NominalCPUFrequency@base_internal@absl@@YANXZ
     ?Normalize@CrcCordState@crc_internal@absl@@QEAAXXZ
     ?NormalizeCapacity@container_internal@absl@@YA_K_K@Z
     ?NormalizeLogSeverity@absl@@YA?AW4LogSeverity@1@W421@@Z
+    ?NormalizeReservedCapacity@container_internal@absl@@YA_K_K@Z
     ?NormalizedPrefixCrcAtNthChunk@CrcCordState@crc_internal@absl@@QEBA?AUPrefixCrc@123@_K@Z
     ?Notify@Notification@absl@@QEAAXXZ
     ?Now@CycleClock@base_internal@absl@@SA_JXZ
@@ -4289,7 +4304,6 @@ EXPORTS
     ?NumCPUs@base_internal@absl@@YAHXZ
     ?NumChunks@CrcCordState@crc_internal@absl@@QEBA_KXZ
     ?NumClonedBytes@container_internal@absl@@YA_KXZ
-    ?NumContextsPerCPU@base_internal@absl@@YAHXZ
     ?NumControlBytes@container_internal@absl@@YA_K_K@Z
     ?NumControlBytesForLargeTable@container_internal@absl@@YA_K_K@Z
     ?NumGenerationBytes@container_internal@absl@@YA_KXZ
@@ -4302,14 +4316,16 @@ EXPORTS
     ?OneTimeInitThreadIdentity@synchronization_internal@absl@@YAXPEAUThreadIdentity@base_internal@2@@Z
     ?OneWordValue@FlagImpl@flags_internal@absl@@AEBAAEAU?$atomic@_J@__Cr@std@@XZ
     ?OppositeInfinity@time_internal@absl@@YA?AVDuration@2@V32@@Z
+    ?OverflowMetadataSizeForCapacity@container_internal@absl@@YA_K_K@Z
     ?OverwriteControlAsFull@CommonFields@container_internal@absl@@QEAAXW4ctrl_t@23@@Z
-    ?OverwriteEmptyAsFull@CommonFields@container_internal@absl@@QEAAXXZ
     ?OverwriteFullAsDeleted@CommonFields@container_internal@absl@@QEAAXXZ
     ?OverwriteFullAsEmpty@CommonFields@container_internal@absl@@QEAAXXZ
     ?Package@flags_internal@absl@@YA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V345@@Z
     ?Parse@flags_internal@absl@@YA_NP6APEAXW4FlagOp@12@PEBXPEAX2@ZV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@2PEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@56@@Z
     ?ParseAbseilFlagsOnly@absl@@YAXHQEAPEADAEAV?$vector@PEADV?$allocator@PEAD@__Cr@std@@@__Cr@std@@AEAV?$vector@UUnrecognizedFlag@absl@@V?$allocator@UUnrecognizedFlag@absl@@@__Cr@std@@@34@@Z
     ?ParseAbseilFlagsOnlyImpl@flags_internal@absl@@YA?AW4HelpMode@12@HQEAPEADAEAV?$vector@PEADV?$allocator@PEAD@__Cr@std@@@__Cr@std@@AEAV?$vector@UUnrecognizedFlag@absl@@V?$allocator@UUnrecognizedFlag@absl@@@__Cr@std@@@56@W4UsageFlagsAction@12@@Z
+    ?ParseAuxvStream@cpu_detect_internal@base_internal@absl@@YAXP6A_JPEAXPEAE_K@_E0PEAI4@Z
+    ?ParseAuxvStream@cpu_detect_internal@base_internal@absl@@YAXP6A_JPEAXPEAE_K@_E0PEA_K4@Z
     ?ParseCivilTime@absl@@YA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAV?$civil_time@Uday_tag@time_internal@absl@@@detail@cctz@time_internal@1@@Z
     ?ParseCivilTime@absl@@YA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAV?$civil_time@Uhour_tag@time_internal@absl@@@detail@cctz@time_internal@1@@Z
     ?ParseCivilTime@absl@@YA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAV?$civil_time@Uminute_tag@time_internal@absl@@@detail@cctz@time_internal@1@@Z
@@ -4349,7 +4365,7 @@ EXPORTS
     ?PrepareInsertLarge@container_internal@absl@@YAPEAXAEAVCommonFields@12@AEBUPolicyFunctions@12@_KV?$NonIterableBitMask@I$0BA@$0A@@12@2@Z
     ?PrepareInsertLargeGenerationsEnabled@container_internal@absl@@YAPEAXAEAVCommonFields@12@AEBUPolicyFunctions@12@_KV?$NonIterableBitMask@I$0BA@$0A@@12@2UEncodedHashKey@hash_internal@2@P6A_K42@Z@Z
     ?PrepareInsertSmallNonSoo@container_internal@absl@@YAPEAXAEAVCommonFields@12@AEBUPolicyFunctions@12@UEncodedHashKey@hash_internal@2@P6A_K2_K@Z@Z
-    ?PrepareToDie@LogMessage@log_internal@absl@@AEAAXXZ
+    ?PrepareToDie@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?PrepareToModify@Status@absl@@CAPEAVStatusRep@status_internal@2@_K@Z
     ?Prepend@Cord@absl@@QEAAXAEBV12@@Z
     ?Prepend@Cord@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
@@ -4467,6 +4483,7 @@ EXPORTS
     ?ReportUnrecognizedFlags@absl@@YAXAEBV?$vector@UUnrecognizedFlag@absl@@V?$allocator@UUnrecognizedFlag@absl@@@__Cr@std@@@__Cr@std@@@Z
     ?ReportUsageError@flags_internal@absl@@YAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_N@Z
     ?ReserveTableToFitNewSize@container_internal@absl@@YAXAEAVCommonFields@12@AEBUPolicyFunctions@12@_K@Z
+    ?ReservedSizeToCapacity@container_internal@absl@@YA_K_K@Z
     ?Reset@?$AllocationTransaction@V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@AEAAXXZ
     ?Reset@?$AllocationTransaction@V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@AEAAXXZ
     ?Reset@?$AllocationTransaction@V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@AEAAXXZ
@@ -4482,6 +4499,7 @@ EXPORTS
     ?RoundTripFloatToBuffer@numbers_internal@absl@@YAPEADMPEAD@Z
     ?RoundUp@cord_internal@absl@@YA_K_K0@Z
     ?RoundUpForTag@cord_internal@absl@@YA_K_K@Z
+    ?RoundUpToValidCapacity@container_internal@absl@@YA_K_K@Z
     ?RuntimeTypeId@flags_internal@absl@@YAPEBVtype_info@@P6APEAXW4FlagOp@12@PEBXPEAX2@Z@Z
     ?SafeToDelete@CordzHandle@cord_internal@absl@@QEBA_NXZ
     ?SampleSlow@container_internal@absl@@YAPEAUHashtablezInfo@12@AEAUSamplingState@12@_K11G@Z
@@ -4494,7 +4512,7 @@ EXPORTS
     ?Scramble@CRC32@crc_internal@absl@@UEBAXPEAI@Z
     ?Seek@CordRepBtreeNavigator@cord_internal@absl@@QEAA?AUPosition@123@_K@Z
     ?Seek@CordRepBtreeReader@cord_internal@absl@@QEAA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@_K@Z
-    ?SendToLog@LogMessage@log_internal@absl@@AEAAXXZ
+    ?SendToLog@LogMessageData@LogMessage@log_internal@absl@@AEAAXXZ
     ?SentinelEmptyGeneration@container_internal@absl@@YAEXZ
     ?SeqLock@FlagImpl@flags_internal@absl@@AEBAAEAVSequenceLock@23@XZ
     ?Set@?$Flag@V?$vector@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@@__Cr@std@@@flags_internal@absl@@AEAAXAEBV?$vector@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@23@@__Cr@std@@@Z
@@ -4514,7 +4532,6 @@ EXPORTS
     ?SetCurrentThreadIdentity@base_internal@absl@@YAXPEAUThreadIdentity@12@P6AXPEAX@Z@Z
     ?SetExitOnDFatal@log_internal@absl@@YAX_N@Z
     ?SetExpectedChecksum@Cord@absl@@QEAAXI@Z
-    ?SetFailQuietly@LogMessage@log_internal@absl@@IEAAXXZ
     ?SetFilename@FlagImpl@flags_internal@absl@@QEAAXPEBD@Z
     ?SetFlags@FormatConversionSpecImplFriend@str_format_internal@absl@@SAXW4Flags@23@PEAVFormatConversionSpecImpl@23@@Z
     ?SetFlagsHelpFormat@flags_internal@absl@@YAXW4HelpFormat@12@@Z
@@ -4549,6 +4566,7 @@ EXPORTS
     ?SetProgramInvocationName@flags_internal@absl@@YAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?SetProgramUsageMessage@absl@@YAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?SetSize@?$Storage@VSourceLocation@absl@@$00V?$allocator@VSourceLocation@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAX_K@Z
+    ?SetSizeHi@CommonFields@container_internal@absl@@AEAAX_K@Z
     ?SetStackUnwinder@absl@@YAXP6AHPEAPEAXPEAHHHPEBX1@Z@Z
     ?SetStatusPayloadPrinter@status_internal@absl@@YAXP6A?AV?$optional@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@45@AEBVCord@2@@Z@Z
     ?SetStderrThreshold@absl@@YAXW4LogSeverityAtLeast@1@@Z
@@ -4601,6 +4619,7 @@ EXPORTS
     ?SingleArgStrCat@strings_internal@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@_K@Z
     ?SixDigits@absl@@YA?AU?$AlphaNumBuffer@$0BA@@strings_internal@1@N@Z
     ?SixDigitsToBuffer@numbers_internal@absl@@YA_KNPEAD@Z
+    ?SizeHiAddress@CommonFields@container_internal@absl@@AEBAPEAXXZ
     ?SizeToCapacity@container_internal@absl@@YA_K_K@Z
     ?Sizeof@flags_internal@absl@@YA_KP6APEAXW4FlagOp@12@PEBXPEAX2@Z@Z
     ?SizeofCordRepExternal@CordTestAccess@strings_internal@absl@@SA_KXZ
@@ -4665,6 +4684,8 @@ EXPORTS
     ?StrError@base_internal@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z
     ?StrReplaceAll@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@34@V?$initializer_list@U?$pair@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V123@@__Cr@std@@@4@@Z
     ?StrReplaceAll@absl@@YAHV?$initializer_list@U?$pair@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V123@@__Cr@std@@@std@@PEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@3@@Z
+    ?StreamNullWCharPtr@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEB_W@Z
+    ?StreamSourceLocation@LogMessageData@LogMessage@log_internal@absl@@QEAAXAEBVSourceLocation@4@@Z
     ?StripAsciiWhitespace@absl@@YA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V234@@Z
     ?StripAsciiWhitespace@absl@@YAXPEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@@Z
     ?StripLeadingAsciiWhitespace@absl@@YA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@V234@@Z
@@ -4680,10 +4701,7 @@ EXPORTS
     ?SubtractSize@?$Storage@PEAUCordRep@cord_internal@absl@@$01V?$allocator@PEAUCordRep@cord_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAX_K@Z
     ?SubtractSize@?$Storage@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@inlined_vector_internal@absl@@QEAAX_K@Z
     ?Summarize@str_format_internal@absl@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@VUntypedFormatSpecImpl@12@V?$Span@$$CBVFormatArgImpl@str_format_internal@absl@@@2@@Z
-    ?SupportsArmCRC32PMULL@base_internal@absl@@YA_NXZ
-    ?SupportsArmSHA3@base_internal@absl@@YA_NXZ
-    ?SupportsAvx2@base_internal@absl@@YA_NXZ
-    ?SupportsBmi2@base_internal@absl@@YA_NXZ
+    ?SupportsRandenHwAes@base_internal@absl@@YA_NXZ
     ?SuppressSigabortTrace@log_internal@absl@@YA_NXZ
     ?Symbolize@absl@@YA_NPEBXPEADH@Z
     ?TagToAllocatedSize@cord_internal@absl@@YA_KE@Z
@@ -4691,8 +4709,11 @@ EXPORTS
     ?TakeRep@Cord@absl@@AEGBAPEAUCordRep@cord_internal@2@XZ
     ?TakeRep@Cord@absl@@AEHAAPEAUCordRep@cord_internal@2@XZ
     ?TestOnlyAddNodes@GraphCycles@synchronization_internal@absl@@QEAAXI@Z
+    ?TestOnlyH2Mask@container_internal@absl@@YA_KXZ
+    ?TestOnlyIgnoredBitsMask@container_internal@absl@@YA_KXZ
     ?TestOnlyRefreshSamplingStateForCurrentThread@container_internal@absl@@YAXXZ
     ?TestOnlySetRankStride@GraphCycles@synchronization_internal@absl@@QEAAX_J@Z
+    ?TestOnlyStuckBits@container_internal@absl@@YA_KAEBUHashtablezInfo@12@@Z
     ?ThreadIsLoggingToLogSink@log_internal@absl@@YA_NXZ
     ?ThrowBadStatusOrAccess@internal_statusor@absl@@YAXVStatus@2@@Z
     ?ThrowSeedGenException@random_internal@absl@@YAXXZ
@@ -4758,9 +4779,9 @@ EXPORTS
     ?ToOpResult@CordRepBtree@cord_internal@absl@@AEAA?AUOpResult@123@_N@Z
     ?ToPtr@?$HashEq@PEBVFlagImpl@flags_internal@absl@@X@container_internal@absl@@CAPEBVFlagImpl@flags_internal@3@PEBV453@@Z
     ?ToRawData@GrowthInfoLowerBound@container_internal@absl@@QEBAEXZ
-    ?ToRawData@HashtableCapacity@container_internal@absl@@QEBAEXZ
-    ?ToSinkAlsoImpl@LogMessage@log_internal@absl@@AEAAXPEAVLogSink@3@@Z
-    ?ToSinkOnlyImpl@LogMessage@log_internal@absl@@AEAAXPEAVLogSink@3@@Z
+    ?ToRawData@HashtableCapacity@container_internal@absl@@QEBA_KXZ
+    ?ToSinkAlso@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEAVLogSink@4@@Z
+    ?ToSinkOnly@LogMessageData@LogMessage@log_internal@absl@@QEAAXPEAVLogSink@4@@Z
     ?ToString@?$BigUnsigned@$03@strings_internal@absl@@QEBA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@XZ
     ?ToString@?$BigUnsigned@$0FE@@strings_internal@absl@@QEBA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@XZ
     ?ToString@Status@absl@@QEBA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@W4StatusToStringMode@2@@Z
@@ -4793,11 +4814,11 @@ EXPORTS
     ?TrackCord@CordzInfo@cord_internal@absl@@SAXAEAVInlineData@23@AEBV423@W4MethodIdentifier@CordzUpdateTracker@23@@Z
     ?TrackCord@CordzInfo@cord_internal@absl@@SAXAEAVInlineData@23@W4MethodIdentifier@CordzUpdateTracker@23@_J@Z
     ?TrailingZeros@?$NonIterableBitMask@I$0BA@$0A@@container_internal@absl@@QEBAIXZ
-    ?TrailingZeros@?$NonIterableBitMask@_K$07$02@container_internal@absl@@QEBAIXZ
     ?Trans@Mutex@absl@@AEAAXPEBUMuHowS@2@@Z
     ?TransferSlot@?$RelocatableSlotTransferTraits@$0BA@$0A@$1??$TypeErasedApplyAbslHashToSlotFn@U?$Hash@_K@hash_internal@absl@@$0A@@container_internal@absl@@YA_KPEBXPEAX_K@Z@container_internal@absl@@SAXAEAVCommonFields@23@PEAX1@Z
     ?TransferSlot@?$RelocatableSlotTransferTraits@$0BI@$0A@$1??$TypeErasedApplyAbslHashToSlotFn@U?$Hash@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@hash_internal@absl@@$0A@@container_internal@absl@@YA_KPEBXPEAX_K@Z@container_internal@absl@@SAXAEAVCommonFields@23@PEAX1@Z
     ?Trunc@absl@@YA?AVDuration@1@V21@0@Z
+    ?TryFlat@Cord@absl@@QEBA?AV?$optional@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@__Cr@std@@XZ
     ?TryLockImpl@SpinLock@base_internal@absl@@AEAA_NXZ
     ?TryLockInternal@SpinLock@base_internal@absl@@AEAAIII@Z
     ?TryLockSharedLooping@Mutex@absl@@AEAA_NXZ
@@ -4919,13 +4940,14 @@ EXPORTS
     ?WebSafeBase64Unescape@absl@@YA_NV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@34@@Z
     ?WideToUtf8@strings_internal@absl@@YA_K_WPEADAEAUShiftState@12@@Z
     ?WithContextImpl@Status@absl@@CA_K_KV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
-    ?WithMetadataFromImpl@LogMessage@log_internal@absl@@AEAAXAEBVLogEntry@3@@Z
-    ?WithPerrorImpl@LogMessage@log_internal@absl@@AEAAXXZ
+    ?WithMetadataFrom@LogMessageData@LogMessage@log_internal@absl@@QEAAXAEBVLogEntry@4@@Z
+    ?WithPerror@LogMessageData@LogMessage@log_internal@absl@@QEAAXXZ
     ?WithSourceLocation@Status@absl@@QEHAA$$QEAV12@VSourceLocation@2@@Z
-    ?WithThreadIDImpl@LogMessage@log_internal@absl@@AEAAXI@Z
-    ?WithTimestampImpl@LogMessage@log_internal@absl@@AEAAXVTime@3@@Z
-    ?WithVerbosityImpl@LogMessage@log_internal@absl@@AEAAXH@Z
+    ?WithThreadID@LogMessageData@LogMessage@log_internal@absl@@QEAAXI@Z
+    ?WithTimestamp@LogMessageData@LogMessage@log_internal@absl@@QEAAXVTime@4@@Z
+    ?WithVerbosity@LogMessageData@LogMessage@log_internal@absl@@QEAAXH@Z
     ?Wrap@ProbeCapacity@container_internal@absl@@QEBA_K_K@Z
+    ?WrapOnce@container_internal@absl@@YA_K_K0@Z
     ?Write@BufferRawSink@str_format_internal@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?Write@FILERawSink@str_format_internal@absl@@QEAAXV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@Z
     ?Write@FlagImpl@flags_internal@absl@@QEAAXPEBX@Z
@@ -5578,7 +5600,6 @@ EXPORTS
     ?base@?$move_iterator@PEAUTransition@cctz@time_internal@absl@@@__Cr@std@@QEGBAAEBQEAUTransition@cctz@time_internal@absl@@XZ
     ?base@?$move_iterator@PEAUTransitionType@cctz@time_internal@absl@@@__Cr@std@@QEGBAAEBQEAUTransitionType@cctz@time_internal@absl@@XZ
     ?begin@?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEBA?AV123@XZ
-    ?begin@?$BitMask@_K$07$02$0A@@container_internal@absl@@QEBA?AV123@XZ
     ?begin@?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@QEAAPEAUPayload@status_internal@2@XZ
     ?begin@?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@QEBAPEBUPayload@status_internal@2@XZ
     ?begin@?$Span@$$CBI@absl@@QEBAPEBIXZ
@@ -5622,6 +5643,7 @@ EXPORTS
     ?begin@?$vector@UTransitionType@cctz@time_internal@absl@@V?$allocator@UTransitionType@cctz@time_internal@absl@@@__Cr@std@@@__Cr@std@@QEAA?AV?$__wrap_iter@PEAUTransitionType@cctz@time_internal@absl@@@23@XZ
     ?begin@?$vector@UUnrecognizedFlag@absl@@V?$allocator@UUnrecognizedFlag@absl@@@__Cr@std@@@__Cr@std@@QEAA?AV?$__wrap_iter@PEAUUnrecognizedFlag@absl@@@23@XZ
     ?begin@?$vector@UUnrecognizedFlag@absl@@V?$allocator@UUnrecognizedFlag@absl@@@__Cr@std@@@__Cr@std@@QEBA?AV?$__wrap_iter@PEBUUnrecognizedFlag@absl@@@23@XZ
+    ?begin@?$vector@UViableSubstitution@strings_internal@absl@@V?$allocator@UViableSubstitution@strings_internal@absl@@@__Cr@std@@@__Cr@std@@QEAA?AV?$__wrap_iter@PEAUViableSubstitution@strings_internal@absl@@@23@XZ
     ?begin@?$vector@V?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@V?$allocator@V?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEAA?AV?$__wrap_iter@PEAV?$unique_ptr@VFlagStateInterface@flags_internal@absl@@U?$default_delete@VFlagStateInterface@flags_internal@absl@@@__Cr@std@@@__Cr@std@@@23@XZ
     ?begin@?$vector@Vint128@absl@@V?$allocator@Vint128@absl@@@__Cr@std@@@__Cr@std@@QEBA?AV?$__wrap_iter@PEBVint128@absl@@@23@XZ
     ?begin@?$vector@Vuint128@absl@@V?$allocator@Vuint128@absl@@@__Cr@std@@@__Cr@std@@QEBA?AV?$__wrap_iter@PEBVuint128@absl@@@23@XZ
@@ -5707,8 +5729,11 @@ EXPORTS
     ?code@Status@absl@@QEBA?AW4StatusCode@2@XZ
     ?code@StatusRep@status_internal@absl@@QEBA?AW4StatusCode@3@XZ
     ?combine@?$HashStateBase@VMixingHashState@hash_internal@absl@@@hash_internal@absl@@SA?AVMixingHashState@23@V423@@Z
-    ?combine_contiguous@MixingHashState@hash_internal@absl@@SA?AV123@V123@PEBE_K@Z
-    ?combine_raw@MixingHashState@hash_internal@absl@@CA?AV123@V123@_K@Z
+    ?combine@?$HashStateBase@VStandaloneMixingHashState@hash_internal@absl@@@hash_internal@absl@@SA?AVStandaloneMixingHashState@23@V423@@Z
+    ?combine_contiguous@?$MixingHashStateBase@VMixingHashState@hash_internal@absl@@$0A@@hash_internal@absl@@SA?AVMixingHashState@23@V423@PEBE_K@Z
+    ?combine_contiguous@?$MixingHashStateBase@VStandaloneMixingHashState@hash_internal@absl@@$00@hash_internal@absl@@SA?AVStandaloneMixingHashState@23@V423@PEBE_K@Z
+    ?combine_raw@?$MixingHashStateBase@VMixingHashState@hash_internal@absl@@$0A@@hash_internal@absl@@KA?AVMixingHashState@23@V423@_K@Z
+    ?combine_raw@?$MixingHashStateBase@VStandaloneMixingHashState@hash_internal@absl@@$00@hash_internal@absl@@KA?AVStandaloneMixingHashState@23@V423@_K@Z
     ?common@raw_hash_set_base@container_internal@absl@@IEAAAEAVCommonFields@23@XZ
     ?common@raw_hash_set_base@container_internal@absl@@IEBAAEBVCommonFields@23@XZ
     ?compare_exchange_strong@?$__atomic_base@PEAUArena@LowLevelAlloc@base_internal@absl@@$0A@@__Cr@std@@QEAA_NAEAPEAUArena@LowLevelAlloc@base_internal@absl@@PEAU4567@W4memory_order@23@2@Z
@@ -5839,8 +5864,10 @@ EXPORTS
     ?deallocate@?$allocator_traits@V?$allocator@VSourceLocation@absl@@@__Cr@std@@@__Cr@std@@SAXAEAV?$allocator@VSourceLocation@absl@@@23@PEAVSourceLocation@absl@@_K@Z
     ?deallocate@?$allocator_traits@V?$allocator@Vint128@absl@@@__Cr@std@@@__Cr@std@@SAXAEAV?$allocator@Vint128@absl@@@23@PEAVint128@absl@@_K@Z
     ?deallocate@?$allocator_traits@V?$allocator@Vuint128@absl@@@__Cr@std@@@__Cr@std@@SAXAEAV?$allocator@Vuint128@absl@@@23@PEAVuint128@absl@@_K@Z
+    ?decrement_growth_info_lower_bound@HashtableInlineData@container_internal@absl@@QEAAX_K@Z
     ?decrement_size@CommonFields@container_internal@absl@@QEAAXXZ
-    ?decrement_size@HashtableInlineData@container_internal@absl@@QEAAXXZ
+    ?decrement_size_lo@HashtableInlineData@container_internal@absl@@QEAAXXZ
+    ?decrement_small_size@CommonFields@container_internal@absl@@QEAAXXZ
     ?delimiter@?$Splitter@VByAnyChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBAAEBVByAnyChar@3@XZ
     ?delimiter@?$Splitter@VByAnyChar@absl@@USkipEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBAAEBVByAnyChar@3@XZ
     ?delimiter@?$Splitter@VByChar@absl@@UAllowEmpty@2@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@@strings_internal@absl@@QEBAAEBVByChar@3@XZ
@@ -5893,9 +5920,8 @@ EXPORTS
     ?empty_when_small@HashtableInlineData@container_internal@absl@@QEBA_NXZ
     ?empty_when_small@raw_hash_set_base@container_internal@absl@@IEBA_NXZ
     ?encoded_message@LogEntry@absl@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@XZ
-    ?encoded_remaining@LogMessageData@LogMessage@log_internal@absl@@QEAAAEAV?$Span@D@4@XZ
+    ?encoded_remaining@LogMessageData@LogMessage@log_internal@absl@@AEAAAEAV?$Span@D@4@XZ
     ?end@?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEBA?AV123@XZ
-    ?end@?$BitMask@_K$07$02$0A@@container_internal@absl@@QEBA?AV123@XZ
     ?end@?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@QEBAPEBUPayload@status_internal@2@XZ
     ?end@?$Span@$$CBI@absl@@QEBAPEBIXZ
     ?end@?$Span@$$CBVFormatArgImpl@str_format_internal@absl@@@absl@@QEBAPEBVFormatArgImpl@str_format_internal@2@XZ
@@ -6072,6 +6098,7 @@ EXPORTS
     ?has_parsed_conversion@UntypedFormatSpecImpl@str_format_internal@absl@@QEBA_NXZ
     ?has_show_pos_flag@FormatConversionSpecImpl@str_format_internal@absl@@QEBA_NXZ
     ?has_sign_col_flag@FormatConversionSpecImpl@str_format_internal@absl@@QEBA_NXZ
+    ?has_size_hi@HashtableInlineData@container_internal@absl@@QEBA_NXZ
     ?has_timeout@KernelTimeout@synchronization_internal@absl@@QEBA_NXZ
     ?has_value@?$__optional_storage_base@VCord@absl@@@__Cr@std@@QEBA_NXZ
     ?has_value@?$__optional_storage_base@VStream@status_internal@absl@@@__Cr@std@@QEBA_NXZ
@@ -6095,9 +6122,10 @@ EXPORTS
     ?increment_generation@CommonFieldsGenerationInfoDisabled@container_internal@absl@@QEAAXXZ
     ?increment_growth_info_lower_bound@HashtableInlineData@container_internal@absl@@QEAAX_K@Z
     ?increment_size@CommonFields@container_internal@absl@@QEAAXXZ
-    ?increment_size@CommonFields@container_internal@absl@@QEAAX_K@Z
-    ?increment_size@HashtableInlineData@container_internal@absl@@QEAAXXZ
-    ?increment_size@HashtableInlineData@container_internal@absl@@QEAAX_K@Z
+    ?increment_size_lo@HashtableInlineData@container_internal@absl@@QEAAXXZ
+    ?increment_size_lo_and_overwrite_empty_as_full@HashtableInlineData@container_internal@absl@@QEAA_NXZ
+    ?increment_size_lo_with_carry@HashtableInlineData@container_internal@absl@@QEAA_NXZ
+    ?increment_size_lo_with_delta@HashtableInlineData@container_internal@absl@@AEAA_N_K@Z
     ?index@?$__base@$0A@V?$variant@_K_JIH_N@__Cr@std@@V?$variant@_K_JN@23@V?$Span@$$CBD@absl@@V?$variant@IHM@23@@__variant_detail@__Cr@std@@QEBA_KXZ
     ?index@?$probe_seq@$0BA@@container_internal@absl@@QEBA_KXZ
     ?index@?$variant@V?$variant@_K_JIH_N@__Cr@std@@V?$variant@_K_JN@23@V?$Span@$$CBD@absl@@V?$variant@IHM@23@@__Cr@std@@QEBA_KXZ
@@ -6128,7 +6156,6 @@ EXPORTS
     ?is_short@Rep@CordBuffer@absl@@QEBA_NXZ
     ?is_single_group@container_internal@absl@@YA_N_K@Z
     ?is_small@CommonFields@container_internal@absl@@QEBA_NXZ
-    ?is_small@HashtableCapacity@container_internal@absl@@QEBA_NXZ
     ?is_small@HashtableInlineData@container_internal@absl@@QEBA_NXZ
     ?is_small@raw_hash_set_base@container_internal@absl@@IEBA_NXZ
     ?is_snapshot@CordzHandle@cord_internal@absl@@QEBA_NXZ
@@ -6212,7 +6239,6 @@ EXPORTS
     ?n_mon@impl@detail@cctz@time_internal@absl@@YA?AUfields@2345@_J000CCC@Z
     ?n_sec@impl@detail@cctz@time_internal@absl@@YA?AUfields@2345@_J00000@Z
     ?name@time_zone@cctz@time_internal@absl@@QEBA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@XZ
-    ?next@?$probe_seq@$0BA@@container_internal@absl@@QEAAXXZ
     ?next_transition@time_zone@cctz@time_internal@absl@@QEBA_NAEBV?$time_point@Vsystem_clock@chrono@__Cr@std@@V?$duration@_JV?$ratio@$00$00@__Cr@std@@@234@@chrono@__Cr@std@@PEAUcivil_transition@1234@@Z
     ?next_weekday@detail@cctz@time_internal@absl@@YA?AV?$civil_time@Uday_tag@detail@cctz@time_internal@absl@@@1234@V51234@W4weekday@1234@@Z
     ?non_iterable_iterator_at_slot@?$raw_hash_set@U?$FlatHashMapPolicy@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@container_internal@absl@@$$V@container_internal@absl@@IEAA?AViterator@123@PEAT?$map_slot_type@PEBVFlagImpl@flags_internal@absl@@PEAUFlagCallback@23@@23@@Z
@@ -6221,13 +6247,14 @@ EXPORTS
     ?non_iterable_iterator_at_slot@?$raw_hash_set@U?$FlatHashMapPolicy@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@container_internal@absl@@$$V@container_internal@absl@@IEAA?AViterator@123@PEAT?$map_slot_type@V?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@PEAVCommandLineFlag@absl@@@23@@Z
     ?non_temporal_store_memcpy@crc_internal@absl@@YAPEAXPEIAXPEIBX_K@Z
     ?non_temporal_store_memcpy_avx@crc_internal@absl@@YAPEAXPEIAXPEIBX_K@Z
+    ?num_positions@HashtableCapacity@container_internal@absl@@QEBA_KXZ
+    ?num_positions@ProbeCapacity@container_internal@absl@@QEBA_KXZ
     ?offset@?$probe_seq@$0BA@@container_internal@absl@@QEBA_KXZ
     ?offset@?$probe_seq@$0BA@@container_internal@absl@@QEBA_K_K@Z
     ?ok@Status@absl@@QEBA_NXZ
     ?ok@Utf8ForCodePoint@debugging_internal@absl@@QEBA_NXZ
     ?overflow@Streambuf@OStringStream@strings_internal@absl@@MEAAHH@Z
     ?overwrite_control_as_full@HashtableInlineData@container_internal@absl@@QEAAXW4ctrl_t@23@@Z
-    ?overwrite_empty_as_full@HashtableInlineData@container_internal@absl@@QEAAXXZ
     ?overwrite_full_as_deleted@HashtableInlineData@container_internal@absl@@QEAAXXZ
     ?overwrite_full_as_empty_in_lower_bound@HashtableInlineData@container_internal@absl@@QEAAXXZ
     ?parse@detail@cctz@time_internal@absl@@YA_NAEBV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@0AEBVtime_zone@234@PEAV?$time_point@Vsystem_clock@chrono@__Cr@std@@V?$duration@_JV?$ratio@$00$00@__Cr@std@@@234@@chrono@67@PEAV?$duration@_JV?$ratio@$00$0DINHOKEMGIAAA@@__Cr@std@@@chrono@67@PEAV567@@Z
@@ -6308,7 +6335,6 @@ EXPORTS
     ?reset@?$unique_ptr@PEAUPrefixCrc@CrcCordState@crc_internal@absl@@V?$__allocator_destructor@V?$allocator@UPrefixCrc@CrcCordState@crc_internal@absl@@@__Cr@std@@@__Cr@std@@@__Cr@std@@QEAAXPEAUPrefixCrc@CrcCordState@crc_internal@absl@@@Z
     ?reset@?$unique_ptr@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEAAXPEAU?$__hash_node@PEBUCordRep@cord_internal@absl@@PEAX@23@@Z
     ?reset@?$unique_ptr@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@V?$__hash_node_destructor@V?$allocator@U?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@__Cr@std@@@__Cr@std@@@23@@__Cr@std@@QEAAXPEAU?$__hash_node@U?$__hash_value_type@V?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@PEBVImpl@time_zone@cctz@time_internal@absl@@@__Cr@std@@PEAX@23@@Z
-    ?reset@?$unique_ptr@ULogMessageData@LogMessage@log_internal@absl@@U?$default_delete@ULogMessageData@LogMessage@log_internal@absl@@@__Cr@std@@@__Cr@std@@QEAAXPEAULogMessageData@LogMessage@log_internal@absl@@@Z
     ?reset@?$unique_ptr@URep@StatusBuilder@absl@@U?$default_delete@URep@StatusBuilder@absl@@@__Cr@std@@@__Cr@std@@QEAAXPEAURep@StatusBuilder@absl@@@Z
     ?reset@?$unique_ptr@UThreadIdentity@base_internal@absl@@P6AXPEAX@Z@__Cr@std@@QEAAXPEAUThreadIdentity@base_internal@absl@@@Z
     ?reset@?$unique_ptr@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@U?$default_delete@V?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@__Cr@std@@@__Cr@std@@QEAAXPEAV?$InlinedVector@UPayload@status_internal@absl@@$00V?$allocator@UPayload@status_internal@absl@@@__Cr@std@@@absl@@@Z
@@ -6378,7 +6404,8 @@ EXPORTS
     ?set_sampled_seed@HashtableInlineData@container_internal@absl@@QEAAXXZ
     ?set_seed@HashtableInlineData@container_internal@absl@@AEAAXE@Z
     ?set_short_length@Rep@CordBuffer@absl@@QEAAX_K@Z
-    ?set_size@HashtableInlineData@container_internal@absl@@QEAAX_K@Z
+    ?set_size@CommonFields@container_internal@absl@@QEAAX_K@Z
+    ?set_size_lo@HashtableInlineData@container_internal@absl@@QEAAX_K@Z
     ?set_size_to_zero@CommonFields@container_internal@absl@@QEAAXXZ
     ?set_soo_has_tried_sampling@CommonFields@container_internal@absl@@QEAAXXZ
     ?set_soo_has_tried_sampling@HashtableInlineData@container_internal@absl@@QEAAXXZ
@@ -6451,9 +6478,9 @@ EXPORTS
     ?size@CommonFields@container_internal@absl@@QEBA_KXZ
     ?size@Cord@absl@@QEBA_KXZ
     ?size@CordRepBtree@cord_internal@absl@@QEBA_KXZ
-    ?size@HashtableInlineData@container_internal@absl@@QEBA_KXZ
     ?size@InlineRep@Cord@absl@@QEBA_KXZ
     ?size@Storage@?$FixedArray@D$0?0V?$allocator@D@__Cr@std@@@absl@@QEBA_KXZ
+    ?size_lo@HashtableInlineData@container_internal@absl@@QEBA_KXZ
     ?slot_offset@RawHashSetLayout@container_internal@absl@@QEBA_KXZ
     ?soo_capacity@HashtableTypeInfo@container_internal@absl@@QEBAEXZ
     ?soo_data@CommonFields@container_internal@absl@@QEAAPEAXXZ

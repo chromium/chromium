@@ -95,6 +95,7 @@ cc_test(
         ":hash_testing",
         ":spy_hash_state",
         "//absl/base:config",
+        "//absl/base:core_headers",
         "//absl/container:flat_hash_map",
         "//absl/container:flat_hash_set",
         "//absl/numeric:bits",

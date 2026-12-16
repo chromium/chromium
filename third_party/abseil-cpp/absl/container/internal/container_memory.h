@@ -579,7 +579,7 @@ struct HashElement {
       // TODO(b/384509507): resolve `no header providing
       // "absl::hash_internal::SupportsHashWithSeed" is directly included`.
       // Maybe we should make "internal/hash.h" be a separate library.
-      return absl::hash_internal::HashWithSeed().hash(hash, key, seed);
+      return absl::hash_internal::HashWithSeed().hash(hash, key, 0) ^ seed;
     } else {
       // NOLINTNEXTLINE(clang-diagnostic-sign-conversion)
       return hash(key) ^ seed;
@@ -681,7 +681,8 @@ template <class CanonicalHasher, bool kDerefSlot = false>
 size_t TypeErasedApplyAbslHashToSlotFn(const void*, void* slot, size_t seed) {
   using T = typename CanonicalHasher::KeyType;
   return absl::hash_internal::HashWithSeed().hash(
-      CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), seed);
+             CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), 0) ^
+         seed;
 }
 
 template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,

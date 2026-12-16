@@ -255,7 +255,6 @@ absl_cc_library(
     absl::random_internal_seed_material
     absl::random_seed_gen_exception
     absl::span
-    absl::string_view
 )
 
 absl_cc_test(
@@ -628,6 +627,28 @@ absl_cc_library(
 # Internal-only target, do not depend on directly.
 absl_cc_library(
   NAME
+    random_internal_chacha_impl
+  HDRS
+    "internal/chacha_impl.h"
+  SRCS
+    "internal/chacha_impl.cc"
+  COPTS
+    ${ABSL_DEFAULT_COPTS}
+  LINKOPTS
+    ${ABSL_DEFAULT_LINKOPTS}
+  DEPS
+    absl::base_cpu_detect
+    absl::bits
+    absl::config
+    absl::core_headers
+    absl::endian
+    absl::raw_logging_internal
+    absl::span
+)
+
+# Internal-only target, do not depend on directly.
+absl_cc_library(
+  NAME
     random_internal_entropy_pool
   HDRS
     "internal/entropy_pool.h"
@@ -846,8 +867,10 @@ absl_cc_library(
   LINKOPTS
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
+    absl::base_cpu_detect
+    absl::config
     absl::random_internal_platform
-    absl::random_internal_randen_hwaes
+    absl::random_internal_randen_hwaes_impl
     absl::random_internal_randen_slow
 )
 
@@ -871,12 +894,11 @@ absl_cc_library(
 # Internal-only target, do not depend on directly.
 absl_cc_library(
   NAME
-    random_internal_randen_hwaes
+    random_internal_randen_hwaes_impl
   HDRS
-    "internal/randen_detect.h"
-  SRCS
-    "internal/randen_detect.cc"
     "internal/randen_hwaes.h"
+  SRCS
+    "internal/randen_hwaes.cc"
   COPTS
     ${ABSL_DEFAULT_COPTS}
     ${ABSL_RANDOM_RANDEN_COPTS}
@@ -885,24 +907,7 @@ absl_cc_library(
   DEPS
     absl::config
     absl::core_headers
-    absl::random_internal_platform
-    absl::random_internal_randen_hwaes_impl
-)
-
-# Internal-only target, do not depend on directly.
-absl_cc_library(
-  NAME
-    random_internal_randen_hwaes_impl
-  SRCS
-    "internal/randen_hwaes.cc"
-    "internal/randen_hwaes.h"
-  COPTS
-    ${ABSL_DEFAULT_COPTS}
-    ${ABSL_RANDOM_RANDEN_COPTS}
-  LINKOPTS
-    ${ABSL_DEFAULT_LINKOPTS}
-  DEPS
-    absl::config
+    absl::int128
     absl::random_internal_platform
 )
 
@@ -1099,6 +1104,26 @@ absl_cc_test(
 # Internal-only target, do not depend on directly.
 absl_cc_test(
   NAME
+    random_internal_chacha_impl_test
+  SRCS
+    "internal/chacha_impl_test.cc"
+  COPTS
+    ${ABSL_TEST_COPTS}
+  LINKOPTS
+    ${ABSL_DEFAULT_LINKOPTS}
+  DEPS
+    absl::config
+    absl::random_internal_chacha_impl
+    absl::span
+    absl::string_view
+    absl::strings
+    GTest::gmock
+    GTest::gtest_main
+)
+
+# Internal-only target, do not depend on directly.
+absl_cc_test(
+  NAME
     random_internal_entropy_pool_test
   SRCS
     "internal/entropy_pool_test.cc"
@@ -1194,9 +1219,9 @@ absl_cc_test(
   LINKOPTS
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
+    absl::base_cpu_detect
     absl::log
     absl::random_internal_platform
-    absl::random_internal_randen_hwaes
     absl::random_internal_randen_hwaes_impl
     absl::str_format
     GTest::gmock

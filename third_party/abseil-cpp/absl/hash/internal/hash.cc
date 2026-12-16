@@ -472,10 +472,11 @@ uint64_t CombineLargeContiguousImplOn32BitLengthGt8(uint64_t state,
   return SplitAndCombine<4>(state, first, len);
 }
 
-ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_NOINLINE uint64_t
-CombineLargeContiguousImplOn64BitLengthGt32(uint64_t state,
-                                            const unsigned char* first,
-                                            size_t len) {
+ABSL_INTERNAL_PRESERVE_MOST ABSL_INTERNAL_VISIBILITY_PROTECTED
+    ABSL_ATTRIBUTE_NOINLINE uint64_t
+    CombineLargeContiguousImplOn64BitLengthGt32(uint64_t state,
+                                                const unsigned char* first,
+                                                size_t len) {
   assert(len > 32);
   assert(sizeof(size_t) == 8);  // NOLINT(misc-static-assert)
   if (ABSL_PREDICT_FALSE(len > 64)) {

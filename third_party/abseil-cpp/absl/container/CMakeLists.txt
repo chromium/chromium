@@ -834,13 +834,13 @@ absl_cc_library(
     absl::hashtable_control_bytes
     absl::hashtable_debug_hooks
     absl::hashtablez_sampler
+    absl::int128
     absl::iterator_traits_internal
     absl::memory
     absl::meta
     absl::optional
     absl::prefetch
     absl::raw_logging_internal
-    absl::string_view
     absl::utility
     absl::weakly_mixed_integer
   PUBLIC
@@ -855,6 +855,7 @@ absl_cc_test(
     ${ABSL_TEST_COPTS}
   DEPS
     absl::base
+    absl::bits
     absl::check
     absl::config
     absl::container_memory

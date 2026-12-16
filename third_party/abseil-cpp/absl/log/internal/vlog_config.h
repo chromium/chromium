@@ -127,11 +127,6 @@ class VLogSite final {
 static_assert(std::is_trivially_destructible_v<VLogSite>,
               "VLogSite must be trivially destructible");
 
-#if ABSL_HAVE_CPP_ATTRIBUTE(gnu::visibility)
-#define ABSL_LOG_INTERNAL_HIDDEN [[gnu::visibility("hidden")]]
-#else
-#define ABSL_LOG_INTERNAL_HIDDEN
-#endif
 // Prevents the x86-64 psABI from 16-byte-aligning char arrays of length >= 16.
 #if ABSL_HAVE_CPP_ATTRIBUTE(gnu::aligned)
 #define ABSL_LOG_INTERNAL_ALIGNED_1 [[gnu::aligned(1)]]
@@ -144,14 +139,13 @@ static_assert(std::is_trivially_destructible_v<VLogSite>,
 // 1. Keeps `site` and `kFile` out of `.dynsym`/`.dynstr` in shared libraries.
 // 2. Allows direct PC-relative addressing instead of GOT indirection in PIC.
 template <char... Cs>
-struct ABSL_LOG_INTERNAL_HIDDEN VLogSiteHolder {
+struct ABSL_INTERNAL_VISIBILITY_HIDDEN VLogSiteHolder {
   ABSL_LOG_INTERNAL_ALIGNED_1 static constexpr char kFile[sizeof...(Cs) + 1] =
       {Cs..., '\0'};
   ABSL_CONST_INIT static inline VLogSite site{kFile};
 };
 
 #undef ABSL_LOG_INTERNAL_ALIGNED_1
-#undef ABSL_LOG_INTERNAL_HIDDEN
 
 template <typename F, size_t... Is>
 ABSL_ATTRIBUTE_ALWAYS_INLINE inline auto GetVLogSiteHolderImpl(
