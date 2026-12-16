@@ -138,7 +138,7 @@ class ScopedClipboard {
   void Release() {
     CHECK(opened_);
     // Impersonate the anonymous token during the call to CloseClipboard
-    // This prevents Windows 8+ capturing the broker's access token which
+    // This prevents Windows capturing the broker's access token which
     // could be accessed by lower-privileges chrome processes leading to
     // a risk of EoP
     AnonymousImpersonator impersonator;

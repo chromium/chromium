@@ -52,8 +52,8 @@ void SetAppDetailsForWindow(const std::wstring& app_id,
                             HWND hwnd);
 
 // Sets the application id given as the Application Model ID for the window
-// specified.  This method is used to insure that different web applications
-// do not group together on the Win7 task bar.
+// specified.  This method is used to ensure that different web applications
+// do not group together on the Windows taskbar.
 COMPONENT_EXPORT(UI_BASE)
 void SetAppIdForWindow(const std::wstring& app_id, HWND hwnd);
 

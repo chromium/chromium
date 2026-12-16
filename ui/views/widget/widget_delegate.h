@@ -456,7 +456,7 @@ class VIEWS_EXPORT WidgetDelegate {
   virtual bool ShouldShowCloseButton() const;
 
   // Returns the app icon for the window. On Windows, this is the ICON_BIG used
-  // in Alt-Tab list and Win7's taskbar.
+  // in Alt-Tab list and the taskbar.
   virtual ui::ImageModel GetWindowAppIcon();
 
   // Returns the icon to be displayed in the window.
