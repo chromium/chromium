@@ -4,14 +4,29 @@
 
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 
+#include <optional>
+
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/compose/compose_enabling.h"
+#include "chrome/browser/contextual_cueing/features.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
+#include "chrome/browser/dictation/dictation_keyed_service.h"
+#include "chrome/browser/dictation/features.h"
+#include "chrome/browser/enterprise/browser_management/management_identity.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
+#include "chrome/browser/password_manager/chrome_password_change_service.h"
+#include "chrome/browser/password_manager/password_change_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -20,6 +35,12 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/grit/branded_strings.h"
+#include "components/compose/buildflags.h"
+#include "components/compose/core/browser/compose_features.h"
+#include "components/contextual_tasks/public/features.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/permissions/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
@@ -28,6 +49,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
+#include "components/subscription_eligibility/subscription_eligibility_service.h"
 #include "components/sync/service/sync_service.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
@@ -44,6 +66,7 @@
 #include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/interaction/element_tracker.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -70,7 +93,22 @@
 #include "device/vr/public/cpp/features.h"
 #endif
 
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "chrome/browser/ui/webui/settings/on_device_ai_settings_handler.h"
+#endif
+
 namespace settings_utils {
+
+namespace {
+
+bool HasPaidAiSubscriptionTier(Profile* profile) {
+  auto* subscription_service = subscription_eligibility::
+      SubscriptionEligibilityServiceFactory::GetForProfile(profile);
+  return subscription_service &&
+         subscription_service->GetAiSubscriptionTier() > 0;
+}
+
+}  // namespace
 
 bool IsGuest(const Profile* profile) {
   CHECK(profile);
@@ -248,6 +286,142 @@ bool IsProfileShortcutSettingVisible(const Profile* profile) {
          shortcut_manager->CanCreateProfileShortcut(profile->GetPath());
 }
 #endif
+
+std::string_view GetAiSettingsSection(Profile* profile,
+                                      bool should_show_glic_settings_page) {
+  CHECK(profile);
+  // Profiles without a GlicKeyedService (shown via
+  // kAiSettingsPageForceAvailable) get the Gemini section from
+  // GetGlicProviderSpec()'s fallback.
+  return should_show_glic_settings_page
+             ? glic::GetGlicProviderSpec(profile).GetSettingsSectionId()
+             : "";
+}
+
+bool IsAgentsSettingsEnabled(Profile* profile) {
+  CHECK(profile);
+  return agents::AgentServiceFactory::GetForProfile(profile) != nullptr;
+}
+
+bool ShouldShowInlineCueMenuControl(Profile* profile,
+                                    bool should_show_glic_settings_page) {
+  CHECK(profile);
+  return (glic::GetGlicProviderSpec(profile).SupportsFeature(
+              glic::GlicFeature::kSelectionInlineCue) &&
+          should_show_glic_settings_page) ||
+         base::FeatureList::IsEnabled(
+             optimization_guide::features::kAiSettingsPageForceAvailable);
+}
+
+AiPageVisibility GetAiPageVisibility(Profile* profile,
+                                     bool should_show_glic_settings_page) {
+  CHECK(profile);
+  AiPageVisibility visibility;
+  visibility.ai_settings_section =
+      GetAiSettingsSection(profile, should_show_glic_settings_page);
+
+#if BUILDFLAG(ENABLE_COMPOSE)
+  const bool compose_enabled = ComposeEnabling::IsEnabledForProfile(profile);
+  const bool compose_visible = ComposeEnabling::IsSettingVisible(profile);
+#else
+  const bool compose_enabled = false;
+  const bool compose_visible = false;
+#endif  // BUILDFLAG(ENABLE_COMPOSE)
+  visibility.enable_compose_proactive_nudge =
+      compose_enabled && base::FeatureList::IsEnabled(
+                             compose::features::kEnableComposeProactiveNudge);
+
+  auto* dictation_keyed_service =
+      dictation::DictationKeyedService::Get(profile);
+  const bool dictation_visible =
+      dictation_keyed_service &&
+      dictation_keyed_service->ShouldShowSettingsPage();
+  visibility.show_dictation_on_device_setting =
+      dictation_visible &&
+      base::FeatureList::IsEnabled(dictation::kDictationOnDeviceSetting);
+
+  auto* password_change_service =
+      PasswordChangeServiceFactory::GetForProfile(profile);
+  const bool password_change_visible =
+      password_change_service &&
+      password_change_service->UserIsActivePasswordChangeUser();
+  const bool ai_suggestions_visible =
+      base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2);
+  const bool skills_visible =
+      glic::GetGlicProviderSpec(profile).SupportsFeature(
+          glic::GlicFeature::kSkills);
+  const bool indigo_visible = base::FeatureList::IsEnabled(features::kIndigo);
+  const bool workspace_visible =
+      base::FeatureList::IsEnabled(features::kGoogleSearchAiModeWorkspace);
+
+  const bool force_available = base::FeatureList::IsEnabled(
+      optimization_guide::features::kAiSettingsPageForceAvailable);
+
+  visibility.show_compose_control = compose_visible || force_available;
+  visibility.show_password_change_control =
+      password_change_visible || force_available;
+  visibility.show_ai_suggestions_control =
+      ai_suggestions_visible || force_available;
+  visibility.show_inline_cue_menu_control =
+      ShouldShowInlineCueMenuControl(profile, should_show_glic_settings_page);
+  visibility.show_skills_setting_page = skills_visible || force_available;
+  visibility.show_indigo_control = indigo_visible || force_available;
+  visibility.show_google_search_ai_mode_workspace_control =
+      workspace_visible || force_available;
+  visibility.show_dictation_control = dictation_visible || force_available;
+
+  visibility.enable_ai_mode_search_setting =
+      contextual_tasks::ContextualTasksContextService::
+          GetIsSmartTabSharingEnabled(profile) &&
+      base::FeatureList::IsEnabled(
+          contextual_tasks::
+              kContextualTasksContextSmartTabSharingDefaultOnAvailability);
+
+  bool show_ai_features_section =
+      force_available || compose_visible || password_change_visible ||
+      ai_suggestions_visible || visibility.show_inline_cue_menu_control ||
+      skills_visible || indigo_visible || workspace_visible ||
+      dictation_visible;
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  // The AI features section is always shown on branded builds (it hosts the On
+  // Device AI setting).
+  visibility.show_on_device_ai_advanced_settings =
+      base::FeatureList::IsEnabled(features::kOnDeviceModelAdvancedSettings);
+  show_ai_features_section = true;
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+
+  visibility.show_agents_settings = IsAgentsSettingsEnabled(profile);
+  show_ai_features_section |= visibility.show_agents_settings;
+
+  visibility.show_ai_features_section = show_ai_features_section;
+  visibility.show_ai_page = !visibility.ai_settings_section.empty() ||
+                            show_ai_features_section ||
+                            visibility.enable_ai_mode_search_setting;
+  return visibility;
+}
+
+bool ShouldShowGeminiPersonalContextLink(Profile* profile) {
+  CHECK(profile);
+  return base::FeatureList::IsEnabled(features::kGlicPersonalContext) &&
+         HasPaidAiSubscriptionTier(profile);
+}
+
+bool ShouldShowGeminiInstructionsLink(Profile* profile) {
+  CHECK(profile);
+  if (base::FeatureList::IsEnabled(features::kGlicPersonalContext)) {
+    return !HasPaidAiSubscriptionTier(profile);
+  }
+  return base::FeatureList::IsEnabled(features::kGlicGeminiInstructions);
+}
+
+std::u16string GetGeicDeviceManagerDomain() {
+  std::optional<std::string> device_manager = GetDeviceManagerIdentity();
+  if (device_manager && !device_manager->empty()) {
+    return base::UTF8ToUTF16(*device_manager);
+  }
+  return l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN);
+}
 
 bool FixupAndValidateStartupPage(const std::string& url_string,
                                  GURL* fixed_url) {

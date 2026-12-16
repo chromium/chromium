@@ -70,6 +70,7 @@ source_set("settings") {
   public_deps = [
     ":element_ids",
     "//base",
+    "//build:branding_buildflags",
     "//chrome/browser:shell_integration",
     "//chrome/browser/agents",
     "//chrome/browser/engagement",
@@ -207,6 +208,7 @@ source_set("impl") {
 
   deps = [
     ":settings",
+    "//chrome/app:branded_strings",
     "//chrome/app:command_ids",
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
@@ -617,6 +619,7 @@ if (!is_android) {
       "//chrome/browser/bluetooth",
       "//chrome/browser/browsing_data",
       "//chrome/browser/content_settings",
+      "//chrome/browser/contextual_cueing",
       "//chrome/browser/download",
       "//chrome/browser/engagement",
       "//chrome/browser/enterprise",
@@ -697,6 +700,7 @@ if (!is_android) {
       "//components/media_effects/test:test_support",
       "//components/metrics",
       "//components/metrics:test_support",
+      "//components/optimization_guide/core:features",
       "//components/optimization_guide/core:ondevice",
       "//components/password_manager/core/browser",
       "//components/password_manager/core/browser/password_store:password_store_interface",
@@ -718,8 +722,10 @@ if (!is_android) {
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
       "//components/site_engagement/content",
+      "//components/skills:features",
       "//components/strings:components_strings",
       "//components/subresource_filter/core/browser",
+      "//components/subscription_eligibility",
       "//components/sync:test_support",
       "//components/sync/base",
       "//components/sync/service",

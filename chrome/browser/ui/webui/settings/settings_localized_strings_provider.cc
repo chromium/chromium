@@ -904,11 +904,8 @@ void AddGeicStrings(content::WebUIDataSource* html_source, Profile* profile) {
 
   const std::u16string default_domain =
       l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN);
-  std::optional<std::string> device_manager = GetDeviceManagerIdentity();
   const std::u16string device_manager_domain =
-      device_manager && !device_manager->empty()
-          ? base::UTF8ToUTF16(*device_manager)
-          : default_domain;
+      settings_utils::GetGeicDeviceManagerDomain();
   std::optional<std::string> account_manager =
       GetAccountManagerIdentity(profile);
   const std::u16string account_manager_domain =

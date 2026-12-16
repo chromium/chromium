@@ -12,17 +12,27 @@
 #include "base/functional/bind.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/contextual_cueing/features.h"
+#include "chrome/browser/enterprise/browser_management/management_identity.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/permissions/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
@@ -31,8 +41,10 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/skills/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
+#include "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
@@ -47,7 +59,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "chrome/browser/ui/webui/settings/on_device_ai_settings_handler.h"
+#endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/profiles/profile_manager.h"
@@ -596,5 +613,255 @@ TEST(SettingsUtilsTest, IsProfileShortcutSettingVisible) {
   EXPECT_FALSE(IsProfileShortcutSettingVisible(profile));
 }
 #endif
+
+TEST(SettingsUtilsTest, GetAiSettingsSection) {
+  content::BrowserTaskEnvironment task_environment;
+
+  {
+    glic::ScopedGlicProviderOverride override(glic::GlicProvider::kGemini);
+    TestingProfile profile;
+    EXPECT_EQ("", GetAiSettingsSection(
+                      &profile, /*should_show_glic_settings_page=*/false));
+    EXPECT_EQ("gemini", GetAiSettingsSection(
+                            &profile, /*should_show_glic_settings_page=*/true));
+  }
+  {
+    glic::ScopedGlicProviderOverride override(
+        glic::GlicProvider::kGeminiEnterprise);
+    TestingProfile profile;
+    EXPECT_EQ("geminiEnterprise",
+              GetAiSettingsSection(&profile,
+                                   /*should_show_glic_settings_page=*/true));
+  }
+}
+
+TEST(SettingsUtilsTest, GetAiPageVisibilityForceAvailable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {optimization_guide::features::kAiSettingsPageForceAvailable},
+      {contextual_cueing::kContextualCueingV2, features::kIndigo,
+       features::kGoogleSearchAiModeWorkspace});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  const AiPageVisibility visibility =
+      GetAiPageVisibility(&profile, /*should_show_glic_settings_page=*/false);
+  EXPECT_EQ("", visibility.ai_settings_section);
+  EXPECT_TRUE(visibility.show_compose_control);
+  EXPECT_TRUE(visibility.show_password_change_control);
+  EXPECT_TRUE(visibility.show_ai_suggestions_control);
+  EXPECT_TRUE(visibility.show_inline_cue_menu_control);
+  EXPECT_TRUE(visibility.show_skills_setting_page);
+  EXPECT_TRUE(visibility.show_indigo_control);
+  EXPECT_TRUE(visibility.show_google_search_ai_mode_workspace_control);
+  EXPECT_TRUE(visibility.show_dictation_control);
+  EXPECT_FALSE(visibility.show_dictation_on_device_setting);
+  EXPECT_TRUE(visibility.show_ai_features_section);
+  EXPECT_TRUE(visibility.show_ai_page);
+}
+
+TEST(SettingsUtilsTest, GetAiPageVisibilityFeatureFlags) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {contextual_cueing::kContextualCueingV2, features::kIndigo},
+      {optimization_guide::features::kAiSettingsPageForceAvailable,
+       features::kGoogleSearchAiModeWorkspace});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  const AiPageVisibility visibility =
+      GetAiPageVisibility(&profile, /*should_show_glic_settings_page=*/false);
+  EXPECT_TRUE(visibility.show_ai_suggestions_control);
+  EXPECT_TRUE(visibility.show_indigo_control);
+  EXPECT_FALSE(visibility.show_google_search_ai_mode_workspace_control);
+  EXPECT_FALSE(visibility.show_inline_cue_menu_control);
+  EXPECT_TRUE(visibility.show_ai_features_section);
+  EXPECT_TRUE(visibility.show_ai_page);
+}
+
+TEST(SettingsUtilsTest, IsAgentsSettingsEnabledDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kAgents);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  EXPECT_FALSE(IsAgentsSettingsEnabled(&profile));
+}
+
+TEST(SettingsUtilsTest, IsAgentsSettingsEnabledWhenFeatureOn) {
+  base::test::ScopedFeatureList feature_list(features::kAgents);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  EXPECT_TRUE(IsAgentsSettingsEnabled(&profile));
+}
+
+TEST(SettingsUtilsTest, ShouldShowInlineCueMenuControl) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kGlicSelectionPrompt},
+        {optimization_guide::features::kAiSettingsPageForceAvailable});
+    content::BrowserTaskEnvironment task_environment;
+    glic::ScopedGlicProviderOverride override(glic::GlicProvider::kGemini);
+    TestingProfile profile;
+
+    EXPECT_FALSE(ShouldShowInlineCueMenuControl(
+        &profile, /*should_show_glic_settings_page=*/false));
+    EXPECT_TRUE(ShouldShowInlineCueMenuControl(
+        &profile, /*should_show_glic_settings_page=*/true));
+  }
+  {
+    // Gemini Enterprise does not support the inline cue menu control.
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kGlicSelectionPrompt},
+        {optimization_guide::features::kAiSettingsPageForceAvailable});
+    content::BrowserTaskEnvironment task_environment;
+    glic::ScopedGlicProviderOverride override(
+        glic::GlicProvider::kGeminiEnterprise);
+    TestingProfile profile;
+
+    EXPECT_FALSE(ShouldShowInlineCueMenuControl(
+        &profile, /*should_show_glic_settings_page=*/true));
+  }
+  {
+    // Selection-prompt flags disabled hides the control even when Glic is on.
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {},
+        {optimization_guide::features::kAiSettingsPageForceAvailable,
+         features::kGlicSelectionPrompt, features::kSmartSelectionInlineCue});
+    content::BrowserTaskEnvironment task_environment;
+    glic::ScopedGlicProviderOverride override(glic::GlicProvider::kGemini);
+    TestingProfile profile;
+
+    EXPECT_FALSE(ShouldShowInlineCueMenuControl(
+        &profile, /*should_show_glic_settings_page=*/true));
+  }
+}
+
+TEST(SettingsUtilsTest, GetAiPageVisibilityWithGlicShown) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicSelectionPrompt},
+      {optimization_guide::features::kAiSettingsPageForceAvailable,
+       contextual_cueing::kContextualCueingV2, features::kIndigo,
+       features::kGoogleSearchAiModeWorkspace});
+  content::BrowserTaskEnvironment task_environment;
+  glic::ScopedGlicProviderOverride override(glic::GlicProvider::kGemini);
+  TestingProfile profile;
+
+  const AiPageVisibility visibility =
+      GetAiPageVisibility(&profile, /*should_show_glic_settings_page=*/true);
+  EXPECT_EQ("gemini", visibility.ai_settings_section);
+  EXPECT_TRUE(visibility.show_inline_cue_menu_control);
+  EXPECT_TRUE(visibility.show_ai_features_section);
+  EXPECT_TRUE(visibility.show_ai_page);
+}
+
+TEST(SettingsUtilsTest, GetAiPageVisibilityAllDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {}, {
+              optimization_guide::features::kAiSettingsPageForceAvailable,
+              contextual_cueing::kContextualCueingV2,
+              features::kIndigo,
+              features::kGoogleSearchAiModeWorkspace,
+              features::kSkillsEnabled,
+              features::kAgents,
+              features::kGlicSelectionPrompt,
+              features::kSmartSelectionInlineCue,
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+              features::kOnDeviceModelAdvancedSettings,
+#endif
+          });
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  const AiPageVisibility visibility =
+      GetAiPageVisibility(&profile, /*should_show_glic_settings_page=*/false);
+  EXPECT_EQ("", visibility.ai_settings_section);
+  EXPECT_FALSE(visibility.show_inline_cue_menu_control);
+  EXPECT_FALSE(visibility.show_skills_setting_page);
+  EXPECT_FALSE(visibility.show_agents_settings);
+  EXPECT_FALSE(visibility.enable_ai_mode_search_setting);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_FALSE(visibility.show_on_device_ai_advanced_settings);
+  EXPECT_TRUE(visibility.show_ai_features_section);
+  EXPECT_TRUE(visibility.show_ai_page);
+#else
+  EXPECT_FALSE(visibility.show_ai_features_section);
+  EXPECT_FALSE(visibility.show_ai_page);
+#endif
+}
+
+TEST(SettingsUtilsTest,
+     ShouldShowGeminiPersonalContextAndInstructionsLinksDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {}, {features::kGlicPersonalContext, features::kGlicGeminiInstructions});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  EXPECT_FALSE(ShouldShowGeminiPersonalContextLink(&profile));
+  EXPECT_FALSE(ShouldShowGeminiInstructionsLink(&profile));
+}
+
+TEST(SettingsUtilsTest, ShouldShowGeminiInstructionsLinkOnly) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicGeminiInstructions},
+                                {features::kGlicPersonalContext});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  EXPECT_FALSE(ShouldShowGeminiPersonalContextLink(&profile));
+  EXPECT_TRUE(ShouldShowGeminiInstructionsLink(&profile));
+}
+
+TEST(SettingsUtilsTest, ShouldShowGeminiPersonalContextLinkBySubscriptionTier) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicPersonalContext},
+                                {features::kGlicGeminiInstructions});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  // Free tier (default 0) shows Instructions instead of Personal context.
+  EXPECT_FALSE(ShouldShowGeminiPersonalContextLink(&profile));
+  EXPECT_TRUE(ShouldShowGeminiInstructionsLink(&profile));
+
+  // Paid tier (> 0) swaps to Personal context.
+  profile.GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  EXPECT_TRUE(ShouldShowGeminiPersonalContextLink(&profile));
+  EXPECT_FALSE(ShouldShowGeminiInstructionsLink(&profile));
+}
+
+TEST(SettingsUtilsTest,
+     ShouldShowGeminiPersonalContextTakesPrecedenceOverInstructionsOnPaidTier) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicPersonalContext, features::kGlicGeminiInstructions}, {});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  profile.GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  EXPECT_TRUE(ShouldShowGeminiPersonalContextLink(&profile));
+  EXPECT_FALSE(ShouldShowGeminiInstructionsLink(&profile));
+}
+
+TEST(SettingsUtilsTest, GetGeicDeviceManagerDomain) {
+  {
+    ScopedDeviceManagerForTesting device_manager("example.com");
+    EXPECT_EQ(u"example.com", GetGeicDeviceManagerDomain());
+  }
+  {
+    ScopedDeviceManagerForTesting device_manager("");
+    EXPECT_EQ(
+        l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN),
+        GetGeicDeviceManagerDomain());
+  }
+}
 
 }  // namespace settings_utils

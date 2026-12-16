@@ -6,7 +6,9 @@
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SETTINGS_UTILS_H_
 
 #include <string>
+#include <string_view>
 
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -113,6 +115,64 @@ SyncStatusLabels GetSyncStatusLabelsForPeopleSettings(Profile* profile);
 // `profile`.
 bool IsProfileShortcutSettingVisible(const Profile* profile);
 #endif
+
+// Load-time visibility of the sections and controls on chrome://settings/ai.
+struct AiPageVisibility {
+  // Points to static storage (`kGeminiSettingsSectionId`,
+  // `kGeminiEnterpriseSettingsSectionId`, or `""`).
+  std::string_view ai_settings_section;
+  bool show_compose_control = false;
+  bool enable_compose_proactive_nudge = false;
+  bool show_password_change_control = false;
+  bool show_ai_suggestions_control = false;
+  bool show_inline_cue_menu_control = false;
+  bool show_skills_setting_page = false;
+  bool show_indigo_control = false;
+  bool show_google_search_ai_mode_workspace_control = false;
+  bool show_dictation_control = false;
+  bool show_dictation_on_device_setting = false;
+  bool enable_ai_mode_search_setting = false;
+  bool show_agents_settings = false;
+  bool show_ai_features_section = false;
+  bool show_ai_page = false;
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  bool show_on_device_ai_advanced_settings = false;
+#endif
+};
+
+// Returns which Gemini section ("gemini", "geminiEnterprise", or "") Settings
+// shows on chrome://settings/ai for `profile`, which must not be null.
+std::string_view GetAiSettingsSection(Profile* profile,
+                                      bool should_show_glic_settings_page);
+
+// Returns whether Settings shows the Agents subpage to `profile`, which must
+// not be null.
+bool IsAgentsSettingsEnabled(Profile* profile);
+
+// Returns whether Settings shows the "Select text to ask Gemini" control to
+// `profile`, which must not be null. Includes the
+// `kAiSettingsPageForceAvailable` override.
+bool ShouldShowInlineCueMenuControl(Profile* profile,
+                                    bool should_show_glic_settings_page);
+
+// Computes the load-time visibility of chrome://settings/ai and its feature
+// sections for `profile`, which must not be null.
+AiPageVisibility GetAiPageVisibility(Profile* profile,
+                                     bool should_show_glic_settings_page);
+
+// Returns whether Settings shows the "Personal context" link on the Gemini
+// subpage to `profile`, which must not be null.
+bool ShouldShowGeminiPersonalContextLink(Profile* profile);
+
+// Returns whether Settings shows the "Instructions for Gemini" link on the
+// Gemini subpage to `profile`, which must not be null.
+bool ShouldShowGeminiInstructionsLink(Profile* profile);
+
+// Returns the device manager domain used to format Gemini / Gemini Enterprise
+// provider-switcher strings, falling back to
+// `IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN` when unmanaged or when the
+// manager identity is empty/unavailable.
+std::u16string GetGeicDeviceManagerDomain();
 
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);
