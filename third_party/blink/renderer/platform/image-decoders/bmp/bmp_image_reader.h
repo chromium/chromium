@@ -337,13 +337,13 @@ class PLATFORM_EXPORT BMPImageReader final {
 
   // Masks/offsets for the color values for non-palette formats. These are
   // bitwise, with array entries 0, 1, 2, 3 corresponding to R, G, B, A.
-  // These are uninitialized (and ignored) for images with less than 16bpp.
-  std::array<uint32_t, 4> bit_masks_;
+  // These are ignored for images with less than 16bpp.
+  std::array<uint32_t, 4> bit_masks_ = {};
 
   // Right shift values, meant to be applied after the masks. We need to shift
   // the bitfield values down from their offsets into the 32 bits of pixel
   // data, as well as truncate the least significant bits of > 8-bit fields.
-  std::array<int, 4> bit_shifts_right_;
+  std::array<int, 4> bit_shifts_right_ = {};
 
   // We use a lookup table to convert < 8-bit values into 8-bit values. The
   // values in the table are "round(val * 255.0 / ((1 << n) - 1))" for an

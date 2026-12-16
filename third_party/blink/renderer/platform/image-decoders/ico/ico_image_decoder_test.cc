@@ -11,7 +11,10 @@
 #include <tuple>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/containers/span_writer.h"
 #include "base/files/file_util.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
@@ -31,6 +34,55 @@ std::unique_ptr<ImageDecoder> CreateICODecoder() {
   return std::make_unique<ICOImageDecoder>(
       ImageDecoder::kAlphaNotPremultiplied, ColorBehavior::kTransformToSRGB,
       ImageDecoder::kNoDecodedImageByteLimit);
+}
+
+Vector<uint8_t> MakeBMPInICOWithBitfields(uint32_t header_size,
+                                          uint16_t bit_count,
+                                          uint32_t compression,
+                                          base::span<const uint32_t> masks,
+                                          uint32_t pixel_value) {
+  // Masks are either embedded in a BITMAPV2HEADER/V3 header or follow a
+  // 40-byte BITMAPINFOHEADER.
+  CHECK(header_size == 40 || header_size == 40 + masks.size() * 4);
+  constexpr uint32_t kIcoHeaderSize = 6 + 16;
+  const uint32_t extra_masks_bytes =
+      header_size == 40 ? static_cast<uint32_t>(masks.size() * 4) : 0;
+  constexpr uint32_t kPixelAndMaskBytes = 4 + 4;
+  const uint32_t bmp_bytes =
+      header_size + extra_masks_bytes + kPixelAndMaskBytes;
+
+  Vector<uint8_t> data(kIcoHeaderSize + bmp_bytes);
+  auto writer = base::SpanWriter(base::span(data));
+  // ICONDIR (6 bytes)
+  CHECK(writer.WriteU16LittleEndian(0));
+  CHECK(writer.WriteU16LittleEndian(1));
+  CHECK(writer.WriteU16LittleEndian(1));
+  // ICONDIRENTRY (16 bytes)
+  CHECK(writer.WriteU8LittleEndian(1));
+  CHECK(writer.WriteU8LittleEndian(1));
+  CHECK(writer.WriteU8LittleEndian(0));
+  CHECK(writer.WriteU8LittleEndian(0));
+  CHECK(writer.WriteU16LittleEndian(1));
+  CHECK(writer.WriteU16LittleEndian(bit_count));
+  CHECK(writer.WriteU32LittleEndian(bmp_bytes));
+  CHECK(writer.WriteU32LittleEndian(kIcoHeaderSize));
+  // BITMAPINFOHEADER / V2 / V3 prefix (40 bytes)
+  CHECK(writer.WriteU32LittleEndian(header_size));
+  CHECK(writer.WriteI32LittleEndian(1));
+  CHECK(writer.WriteI32LittleEndian(2));
+  CHECK(writer.WriteU16LittleEndian(1));
+  CHECK(writer.WriteU16LittleEndian(bit_count));
+  CHECK(writer.WriteU32LittleEndian(compression));
+  CHECK(writer.Skip(20u));
+  // Bitmasks (either embedded in V2/V3 header or trailing after 40-byte header)
+  for (uint32_t mask : masks) {
+    CHECK(writer.WriteU32LittleEndian(mask));
+  }
+  // 1x1 XOR pixel row (padded to 4 bytes) + 1x1 AND mask row (4 bytes of 0)
+  CHECK(writer.WriteU32LittleEndian(pixel_value));
+  CHECK(writer.WriteU32LittleEndian(0));
+  CHECK_EQ(writer.remaining(), 0u);
+  return data;
 }
 }  // namespace
 
@@ -115,6 +167,96 @@ TEST(ICOImageDecoderTests, NullData) {
   decoder->ClearCacheExceptFrame(0);
   decoder->SetMemoryAllocator(nullptr);
   EXPECT_FALSE(decoder->Failed());
+}
+
+// Regression test for crbug.com/561634738.
+TEST(ICOImageDecoderTests, BMPBitfieldsAlphaMask) {
+  constexpr uint32_t kCompressionRgb = 0;
+  constexpr uint32_t kCompressionBitfields = 3;
+  constexpr uint32_t kCompressionAlphaBitfields = 6;
+
+  struct TestCase {
+    const char* description;
+    uint32_t header_size;
+    uint16_t bit_count;
+    uint32_t compression;
+    std::array<uint32_t, 4> masks;
+    size_t mask_count;
+    uint32_t pixel_value;
+    SkColor expected_color;
+  };
+  constexpr auto kTestCases = std::to_array<TestCase>({
+      // A 52-byte BITMAPV2HEADER only embeds the R/G/B masks. With
+      // ALPHABITFIELDS, the absent alpha mask must be treated as 0 (no alpha
+      // channel). For 16bpp, the 5-6-5 masks use all 16 bits, so any non-zero
+      // alpha mask would overlap them and fail the decode.
+      {"V2 + ALPHABITFIELDS, 32bpp",
+       52,
+       32,
+       kCompressionAlphaBitfields,
+       {0x00ff0000, 0x0000ff00, 0x000000ff},
+       3,
+       0x80112233,
+       SkColorSetARGB(0xff, 0x11, 0x22, 0x33)},
+      {"V2 + ALPHABITFIELDS, 16bpp",
+       52,
+       16,
+       kCompressionAlphaBitfields,
+       {0xf800, 0x07e0, 0x001f},
+       3,
+       0xf800,
+       SkColorSetARGB(0xff, 0xff, 0x00, 0x00)},
+      // V2 + BITFIELDS has no alpha mask either.
+      {"V2 + BITFIELDS, 32bpp",
+       52,
+       32,
+       kCompressionBitfields,
+       {0x00ff0000, 0x0000ff00, 0x000000ff},
+       3,
+       0x80112233,
+       SkColorSetARGB(0xff, 0x11, 0x22, 0x33)},
+      // V2 + RGB at 32bpp in ICO uses the default 0xff000000 alpha mask.
+      {"V2 + RGB, 32bpp",
+       52,
+       32,
+       kCompressionRgb,
+       {0x00ff0000, 0x0000ff00, 0x000000ff},
+       3,
+       0x80112233,
+       SkColorSetARGB(0x80, 0x11, 0x22, 0x33)},
+      // A 40-byte BITMAPINFOHEADER with ALPHABITFIELDS is followed by 4 masks,
+      // and the alpha mask is applied.
+      {"V1 + ALPHABITFIELDS, 32bpp",
+       40,
+       32,
+       kCompressionAlphaBitfields,
+       {0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000},
+       4,
+       0x80112233,
+       SkColorSetARGB(0x80, 0x11, 0x22, 0x33)},
+  });
+
+  // A lambda, so that ASSERTs only abort the current case.
+  auto CheckCase = [](const TestCase& test_case) {
+    SCOPED_TRACE(test_case.description);
+    Vector<uint8_t> ico = MakeBMPInICOWithBitfields(
+        test_case.header_size, test_case.bit_count, test_case.compression,
+        base::span(test_case.masks).first(test_case.mask_count),
+        test_case.pixel_value);
+    scoped_refptr<SharedBuffer> buffer = SharedBuffer::Create(ico);
+    auto decoder = CreateICODecoder();
+    decoder->SetData(buffer.get(), true);
+
+    ImageFrame* frame = decoder->DecodeFrameBufferAtIndex(0);
+    ASSERT_TRUE(frame);
+    EXPECT_FALSE(decoder->Failed());
+    // Don't read pixels from an incomplete (possibly unallocated) frame.
+    ASSERT_EQ(ImageFrame::kFrameComplete, frame->GetStatus());
+    EXPECT_EQ(test_case.expected_color, frame->Bitmap().getColor(0, 0));
+  };
+  for (const auto& test_case : kTestCases) {
+    CheckCase(test_case);
+  }
 }
 
 class ICOImageDecoderCorpusTest : public ImageDecoderBaseTest {

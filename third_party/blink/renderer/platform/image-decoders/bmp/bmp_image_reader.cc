@@ -322,6 +322,10 @@ bool BMPImageReader::ReadInfoHeader() {
   // that actually want alpha have to specify a valid alpha mask. See comments
   // in ProcessBitmasks().)
   //
+  // BITMAPV2HEADER only contains the R/G/B masks. Its alpha mask is assigned in
+  // ProcessBitmasks(), except with ALPHABITFIELDS compression, where
+  // bit_masks_[3] keeps its zero default (no alpha channel).
+  //
   // For other BMPs, bit_masks_[] et. al will be initialized later during
   // ProcessBitmasks().
   if (HasRGBMasksInHeader()) {
@@ -608,6 +612,11 @@ bool BMPImageReader::ProcessBitmasks() {
   // and we have to choose what to break. Given the paragraph above, we match
   // other browsers and ignore alpha in Windows V3 BMPs except inside ICO
   // files.
+  //
+  // Note that BITMAPV2HEADER + ALPHABITFIELDS skips both this block and the
+  // bitmask read above: the header only contains R/G/B masks, so no alpha mask
+  // is read and bit_masks_[3] keeps its zero default (no alpha channel, i.e.
+  // opaque except for the AND mask in ICO files).
   if (!HasAlphaMaskInHeader() && (info_header_.compression != ALPHABITFIELDS)) {
     const bool use_mask = is_in_ico_ &&
                           (info_header_.compression != BITFIELDS) &&
