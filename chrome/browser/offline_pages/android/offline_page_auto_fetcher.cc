@@ -14,6 +14,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "url/gurl.h"
 
@@ -60,8 +61,13 @@ void OfflinePageAutoFetcher::TrySchedule(bool user_requested,
     return;
   }
 
-  auto_fetcher_service_->TrySchedule(user_requested, last_committed_url_,
-                                     android_tab_id_, std::move(callback));
+  // Mojo requires reply callbacks to be invoked while the pipe is open (or
+  // else DCHECKs on destruction); wrap it in case it is dropped on shutdown.
+  auto_fetcher_service_->TrySchedule(
+      user_requested, last_committed_url_, android_tab_id_,
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback),
+          OfflinePageAutoFetcherScheduleResult::kOtherError));
 }
 
 void OfflinePageAutoFetcher::CancelSchedule() {
