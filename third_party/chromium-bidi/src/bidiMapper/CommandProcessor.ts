@@ -302,6 +302,13 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
         return await this.#browserProcessor.setDownloadBehavior(
           this.#parser.parseSetDownloadBehaviorParameters(command.params),
         );
+      case 'browser.setFileDialogBehavior':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseSetFileDialogBehaviorParameters(command.params);
+        // Reject execution until browser file dialog interception is implemented.
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
       // keep-sorted end
 
       // Browsing Context module

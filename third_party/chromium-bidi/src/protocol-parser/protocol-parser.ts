@@ -102,6 +102,15 @@ export namespace Browser {
       WebDriverBidi.Browser.SetDownloadBehaviorParametersSchema,
     ) as Protocol.Browser.SetDownloadBehaviorParameters;
   }
+  export function parseSetFileDialogBehaviorParameters(
+    params: unknown,
+  ): Protocol.Browser.SetFileDialogBehaviorParameters {
+    // Cast restores non-empty tuples widened by https://github.com/google/cddlconv/issues/19.
+    return parseObject(
+      params,
+      WebDriverBidi.Browser.SetFileDialogBehaviorParametersSchema,
+    ) as Protocol.Browser.SetFileDialogBehaviorParameters;
+  }
   // keep-sorted end
 }
 

@@ -139,6 +139,12 @@ export class BidiNoOpParser implements BidiCommandParameterParser {
   ): Browser.SetDownloadBehaviorParameters {
     return params as Browser.SetDownloadBehaviorParameters;
   }
+  parseSetFileDialogBehaviorParameters(
+    params: unknown,
+  ): Browser.SetFileDialogBehaviorParameters {
+    // Pass trusted caller params through when Zod validation is bypassed.
+    return params as Browser.SetFileDialogBehaviorParameters;
+  }
   // keep-sorted end
 
   // Browsing Context module

@@ -138,6 +138,12 @@ export class BidiParser implements BidiCommandParameterParser {
   ): Browser.SetDownloadBehaviorParameters {
     return Parser.Browser.parseSetDownloadBehaviorParameters(params);
   }
+  parseSetFileDialogBehaviorParameters(
+    params: unknown,
+  ): Browser.SetFileDialogBehaviorParameters {
+    // Validate untrusted wire payloads via the generated Zod schema.
+    return Parser.Browser.parseSetFileDialogBehaviorParameters(params);
+  }
   // keep-sorted end
 
   // Browsing Context module

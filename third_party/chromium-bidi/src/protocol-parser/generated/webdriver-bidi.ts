@@ -743,6 +743,7 @@ export const BrowserCommandSchema: z.ZodLazy<
       typeof Browser.RemoveUserContextSchema,
       typeof Browser.SetClientWindowStateSchema,
       typeof Browser.SetDownloadBehaviorSchema,
+      typeof Browser.SetFileDialogBehaviorSchema,
     ]
   >
 > = z.lazy(() =>
@@ -754,6 +755,7 @@ export const BrowserCommandSchema: z.ZodLazy<
     Browser.RemoveUserContextSchema,
     Browser.SetClientWindowStateSchema,
     Browser.SetDownloadBehaviorSchema,
+    Browser.SetFileDialogBehaviorSchema,
   ]),
 );
 export const BrowserResultSchema: z.ZodLazy<
@@ -766,6 +768,7 @@ export const BrowserResultSchema: z.ZodLazy<
       typeof Browser.RemoveUserContextResultSchema,
       typeof Browser.SetClientWindowStateResultSchema,
       typeof Browser.SetDownloadBehaviorResultSchema,
+      typeof Browser.SetFileDialogBehaviorResultSchema,
     ]
   >
 > = z.lazy(() =>
@@ -777,6 +780,7 @@ export const BrowserResultSchema: z.ZodLazy<
     Browser.RemoveUserContextResultSchema,
     Browser.SetClientWindowStateResultSchema,
     Browser.SetDownloadBehaviorResultSchema,
+    Browser.SetFileDialogBehaviorResultSchema,
   ]),
 );
 export namespace Browser {
@@ -1105,6 +1109,78 @@ export namespace Browser {
 }
 export namespace Browser {
   export const SetDownloadBehaviorResultSchema: z.ZodLazy<
+    typeof EmptyResultSchema
+  > = z.lazy(() => EmptyResultSchema);
+}
+export namespace Browser {
+  export const SetFileDialogBehaviorSchema: z.ZodLazy<
+    z.ZodObject<{
+      method: z.ZodLiteral<'browser.setFileDialogBehavior'>;
+      params: typeof Browser.SetFileDialogBehaviorParametersSchema;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      method: z.literal('browser.setFileDialogBehavior'),
+      params: Browser.SetFileDialogBehaviorParametersSchema,
+    }),
+  );
+}
+export namespace Browser {
+  export const SetFileDialogBehaviorParametersSchema: z.ZodLazy<
+    z.ZodObject<{
+      fileDialogBehavior: z.ZodUnion<
+        readonly [typeof Browser.FileDialogBehaviorSchema, z.ZodNull]
+      >;
+      userContexts: z.ZodOptional<z.ZodArray<typeof Browser.UserContextSchema>>;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      fileDialogBehavior: z.union([Browser.FileDialogBehaviorSchema, z.null()]),
+      userContexts: z.array(Browser.UserContextSchema).nonempty().optional(),
+    }),
+  );
+}
+export namespace Browser {
+  export const FileDialogBehaviorSchema: z.ZodLazy<
+    z.ZodUnion<
+      readonly [
+        typeof Browser.FileDialogBehaviorAcceptSchema,
+        typeof Browser.FileDialogBehaviorDismissSchema,
+      ]
+    >
+  > = z.lazy(() =>
+    z.union([
+      Browser.FileDialogBehaviorAcceptSchema,
+      Browser.FileDialogBehaviorDismissSchema,
+    ]),
+  );
+}
+export namespace Browser {
+  export const FileDialogBehaviorAcceptSchema: z.ZodLazy<
+    z.ZodObject<{
+      type: z.ZodLiteral<'accept'>;
+      paths: z.ZodArray<z.ZodString>;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      type: z.literal('accept'),
+      paths: z.array(z.string()).nonempty(),
+    }),
+  );
+}
+export namespace Browser {
+  export const FileDialogBehaviorDismissSchema: z.ZodLazy<
+    z.ZodObject<{
+      type: z.ZodLiteral<'dismiss'>;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      type: z.literal('dismiss'),
+    }),
+  );
+}
+export namespace Browser {
+  export const SetFileDialogBehaviorResultSchema: z.ZodLazy<
     typeof EmptyResultSchema
   > = z.lazy(() => EmptyResultSchema);
 }

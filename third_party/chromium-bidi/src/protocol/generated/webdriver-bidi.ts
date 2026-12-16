@@ -311,7 +311,8 @@ export type BrowserCommand =
   | Browser.GetUserContexts
   | Browser.RemoveUserContext
   | Browser.SetClientWindowState
-  | Browser.SetDownloadBehavior;
+  | Browser.SetDownloadBehavior
+  | Browser.SetFileDialogBehavior;
 export type BrowserResult =
   | Browser.CloseResult
   | Browser.CreateUserContextResult
@@ -319,7 +320,8 @@ export type BrowserResult =
   | Browser.GetUserContextsResult
   | Browser.RemoveUserContextResult
   | Browser.SetClientWindowStateResult
-  | Browser.SetDownloadBehaviorResult;
+  | Browser.SetDownloadBehaviorResult
+  | Browser.SetFileDialogBehaviorResult;
 export namespace Browser {
   export type ClientWindow = string;
 }
@@ -460,6 +462,36 @@ export namespace Browser {
 }
 export namespace Browser {
   export type SetDownloadBehaviorResult = EmptyResult;
+}
+export namespace Browser {
+  export type SetFileDialogBehavior = {
+    method: 'browser.setFileDialogBehavior';
+    params: Browser.SetFileDialogBehaviorParameters;
+  };
+}
+export namespace Browser {
+  export type SetFileDialogBehaviorParameters = {
+    fileDialogBehavior: Browser.FileDialogBehavior | null;
+    userContexts?: [Browser.UserContext, ...Browser.UserContext[]];
+  };
+}
+export namespace Browser {
+  export type FileDialogBehavior =
+    Browser.FileDialogBehaviorAccept | Browser.FileDialogBehaviorDismiss;
+}
+export namespace Browser {
+  export type FileDialogBehaviorAccept = {
+    type: 'accept';
+    paths: [string, ...string[]];
+  };
+}
+export namespace Browser {
+  export type FileDialogBehaviorDismiss = {
+    type: 'dismiss';
+  };
+}
+export namespace Browser {
+  export type SetFileDialogBehaviorResult = EmptyResult;
 }
 export type BrowsingContextCommand =
   | BrowsingContext.Activate

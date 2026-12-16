@@ -102,6 +102,10 @@ export interface BidiCommandParameterParser {
   parseSetDownloadBehaviorParameters(
     params: unknown,
   ): Browser.SetDownloadBehaviorParameters;
+  // Keep the parser contract aligned with the synced browser CDDL command.
+  parseSetFileDialogBehaviorParameters(
+    params: unknown,
+  ): Browser.SetFileDialogBehaviorParameters;
   // keep-sorted end
 
   // Browsing Context module
