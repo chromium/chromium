@@ -4,23 +4,16 @@
 
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/devtools/device/adb/adb_device_provider.h"
-#include "chrome/browser/devtools/device/adb/mock_adb_server.h"
-#include "chrome/browser/devtools/device/devtools_android_bridge.h"
-#include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/devtools/features.h"
-#include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
-#include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
-#include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/privacy_sandbox/privacy_sandbox_settings.h"
-#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -34,6 +27,20 @@
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/test/base/android/android_ui_test_utils.h"
+#else
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable ADB target tests on
+// Android once DevToolsAndroidBridge is supported.
+#include "chrome/browser/devtools/device/adb/adb_device_provider.h"
+#include "chrome/browser/devtools/device/adb/mock_adb_server.h"
+#include "chrome/browser/devtools/device/devtools_android_bridge.h"
+#include "chrome/browser/devtools/devtools_ui_bindings.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"  // nogncheck
+#include "chrome/test/base/ui_test_utils.h"          // nogncheck
+#include "content/public/browser/devtools_agent_host.h"
+#endif
+
 using content::WebContents;
 
 namespace {
@@ -42,20 +49,31 @@ const char kSharedWorkerTestPage[] = "/workers/workers_ui_shared_worker.html";
 
 class InspectUITest : public WebUIMochaBrowserTest {
  public:
-  InspectUITest() = default;
+  InspectUITest() {
+#if BUILDFLAG(IS_ANDROID)
+    android_devtools_feature_list_.InitAndEnableFeature(
+        features::kAndroidDevToolsInspect);
+#endif
+  }
 
   InspectUITest(const InspectUITest&) = delete;
   InspectUITest& operator=(const InspectUITest&) = delete;
 
+  bool NavigateTo(const GURL& url) {
+    return chrome_test_utils::NavigateToURL(
+        chrome_test_utils::GetActiveWebContents(this), url);
+  }
+
   testing::AssertionResult RunTestCase(const std::string& testCase) {
     return RunTestOnWebContents(
-        browser()->tab_strip_model()->GetActiveWebContents(),
+        chrome_test_utils::GetActiveWebContents(this),
         "inspect/inspect_ui_test.js",
         base::StringPrintf("runMochaTest('InspectUITest', '%s');",
                            testCase.c_str()),
         /* skip_test_loader= */ true);
   }
 
+#if !BUILDFLAG(IS_ANDROID)
   content::WebContents* LaunchUIDevtools(content::WebUI* web_ui) {
     content::TestNavigationObserver new_tab_observer(nullptr);
     new_tab_observer.StartWatchingNewWebContents();
@@ -69,27 +87,42 @@ class InspectUITest : public WebUIMochaBrowserTest {
 
     return browser()->tab_strip_model()->GetActiveWebContents();
   }
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+ private:
+  base::test::ScopedFeatureList android_devtools_feature_list_;
+#endif
 };
 
 IN_PROC_BROWSER_TEST_F(InspectUITest, InspectUIPage) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIInspectURL)));
+  ASSERT_TRUE(NavigateTo(GURL(chrome::kChromeUIInspectURL)));
   ASSERT_TRUE(RunTestCase("InspectUIPage"));
 }
 
 IN_PROC_BROWSER_TEST_F(InspectUITest, SharedWorker) {
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url = embedded_test_server()->GetURL(kSharedWorkerTestPage);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(NavigateTo(url));
 
+#if BUILDFLAG(IS_ANDROID)
+  android_ui_test_utils::OpenUrlInNewTab(
+      chrome_test_utils::GetProfile(this),
+      chrome_test_utils::GetActiveWebContents(this),
+      GURL(chrome::kChromeUIInspectURL));
+#else
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL(chrome::kChromeUIInspectURL),
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+#endif
 
   ASSERT_TRUE(RunTestCase("SharedWorker"));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
+// DevToolsAndroidBridge is supported.
 // Flaky due to failure to bind a hardcoded port. crbug.com/41226327
 IN_PROC_BROWSER_TEST_F(InspectUITest, DISABLED_AndroidTargets) {
   DevToolsAndroidBridge* android_bridge =
@@ -107,15 +140,15 @@ IN_PROC_BROWSER_TEST_F(InspectUITest, DISABLED_AndroidTargets) {
 
   StopMockAdbServer();
 }
+#endif
 
 IN_PROC_BROWSER_TEST_F(InspectUITest, ReloadCrash) {
   ASSERT_TRUE(embedded_test_server()->Start());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIInspectURL)));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIInspectURL)));
+  ASSERT_TRUE(NavigateTo(GURL(chrome::kChromeUIInspectURL)));
+  ASSERT_TRUE(NavigateTo(GURL(chrome::kChromeUIInspectURL)));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Disabled due to excessive flakiness. http://crbug.com/40826687
 #if BUILDFLAG(IS_MAC)
 #define MAYBE_LaunchUIDevtools DISABLED_LaunchUIDevtools
@@ -151,7 +184,50 @@ IN_PROC_BROWSER_TEST_F(InspectUITest, MAYBE_LaunchUIDevtools) {
   ASSERT_TRUE(ExecJs(inspect_ui_contents->GetPrimaryMainFrame(),
                      "assertNativeUIButtonDisabled(false);"));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
+class InspectUIDisabledOnAndroidTest : public PlatformBrowserTest {
+ public:
+  InspectUIDisabledOnAndroidTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kAndroidDevToolsInspect);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(InspectUIDisabledOnAndroidTest,
+                       DisabledWithoutFeatureFlag) {
+  EXPECT_FALSE(chrome_test_utils::NavigateToURL(
+      chrome_test_utils::GetActiveWebContents(this),
+      GURL(chrome::kChromeUIInspectURL)));
+}
+
+IN_PROC_BROWSER_TEST_F(InspectUITest, RemoteDebuggingHiddenOnAndroid) {
+  PrefService* local_state = g_browser_process->local_state();
+  local_state->SetBoolean(prefs::kDevToolsRemoteDebuggingAllowed, true);
+  local_state->SetBoolean(prefs::kDevToolsRemoteDebuggingEnabled, false);
+
+  ASSERT_TRUE(NavigateTo(GURL(chrome::kChromeUIInspectURL)));
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents,
+                      "document.querySelector('#remote-debugging').hidden"));
+
+  base::ListValue args;
+  args.Append(true);
+  web_contents->GetWebUI()->ProcessWebUIMessage(
+      GURL(), "set-remote-debugging-enabled", std::move(args));
+  EXPECT_FALSE(local_state->GetBoolean(prefs::kDevToolsRemoteDebuggingEnabled));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566010658): Enable on Android once DevToolsServer is wired to
+// remote debugging prefs.
 class InspectUIRemoteDebuggingTest : public InspectUITest {
  public:
   InspectUIRemoteDebuggingTest() {
@@ -298,5 +374,6 @@ IN_PROC_BROWSER_TEST_F(InspectTracesRecorderTest,
     })()
   )"));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

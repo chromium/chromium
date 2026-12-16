@@ -17,17 +17,24 @@
 #include "base/timer/timer.h"
 #include "base/values.h"
 #include "base/version.h"
-#include "chrome/browser/devtools/device/devtools_android_bridge.h"
+#include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/serialize_host_descriptions.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "components/media_router/browser/presentation/local_presentation_manager.h"
 #include "components/media_router/browser/presentation/local_presentation_manager_factory.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_observer.h"
 #include "content/public/common/content_features.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable
+// DevToolsAndroidBridge on Android once same-device and remote Android/ADB
+// target discovery are supported.
+#include "chrome/browser/devtools/device/devtools_android_bridge.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"  // nogncheck
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 using content::BrowserThread;
 using content::DevToolsAgentHost;
@@ -36,7 +43,6 @@ namespace {
 
 const char kTargetSourceField[]  = "source";
 const char kTargetSourceLocal[]  = "local";
-const char kTargetSourceRemote[]  = "remote";
 
 const char kTargetIdField[]  = "id";
 const char kTargetTypeField[]  = "type";
@@ -47,6 +53,11 @@ const char kFaviconUrlField[] = "faviconUrl";
 const char kDescriptionField[] = "description";
 
 const char kGuestList[] = "guests";
+
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
+// same-device and remote Android/ADB target discovery are supported.
+const char kTargetSourceRemote[] = "remote";
 
 const char kAdbModelField[] = "adbModel";
 const char kAdbConnectedField[] = "adbConnected";
@@ -67,10 +78,12 @@ const char kAdbScreenHeightField[] = "adbScreenHeight";
 
 const char kPortForwardingPorts[] = "ports";
 const char kPortForwardingBrowserId[] = "browserId";
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Returns the profile whose chrome://inspect lists `host`.
 Profile* GetProfileToListIn(DevToolsAgentHost* host) {
   Profile* profile = Profile::FromBrowserContext(host->GetBrowserContext());
+#if !BUILDFLAG(IS_ANDROID)
   // TopChromeWebUIProfile is shared by the windows of all profiles. When
   // debugging Top Chrome WebUIs, list each of its WebContents in the profile
   // of its window.
@@ -79,6 +92,7 @@ Profile* GetProfileToListIn(DevToolsAgentHost* host) {
     content::WebContents* web_contents = host->GetWebContents();
     return web_contents ? webui::GetUserProfile(web_contents) : nullptr;
   }
+#endif  // !BUILDFLAG(IS_ANDROID)
   return profile;
 }
 
@@ -176,6 +190,9 @@ bool LocalTargetsUIHandler::AllowDevToolsFor(DevToolsAgentHost* host) {
           DevToolsWindow::AllowDevToolsFor(profile_, host));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
+// same-device and remote Android/ADB target discovery are supported.
 // AdbTargetsUIHandler --------------------------------------------------------
 
 class AdbTargetsUIHandler
@@ -297,6 +314,7 @@ void AdbTargetsUIHandler::DeviceListChanged(
   }
   SendSerializedTargets(base::Value(std::move(device_list)));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 } // namespace
 
@@ -317,6 +335,9 @@ DevToolsTargetsUIHandler::CreateForLocal(
       new LocalTargetsUIHandler(callback, profile));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
+// same-device and remote Android/ADB target discovery are supported.
 // static
 std::unique_ptr<DevToolsTargetsUIHandler>
 DevToolsTargetsUIHandler::CreateForAdb(
@@ -325,6 +346,7 @@ DevToolsTargetsUIHandler::CreateForAdb(
   return std::unique_ptr<DevToolsTargetsUIHandler>(
       new AdbTargetsUIHandler(callback, profile));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 scoped_refptr<DevToolsAgentHost> DevToolsTargetsUIHandler::GetTarget(
     const std::string& target_id) {
@@ -363,6 +385,9 @@ void DevToolsTargetsUIHandler::SendSerializedTargets(const base::Value& list) {
 void DevToolsTargetsUIHandler::ForceUpdate() {
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/566012865): Enable on Android once remote device port
+// forwarding is supported.
 // PortForwardingStatusSerializer ---------------------------------------------
 
 PortForwardingStatusSerializer::PortForwardingStatusSerializer(
@@ -403,3 +428,4 @@ void PortForwardingStatusSerializer::PortStatusChanged(
   }
   callback_.Run(base::Value(std::move(result)));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
