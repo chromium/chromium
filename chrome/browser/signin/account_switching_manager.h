@@ -318,6 +318,10 @@ class AccountSwitchingManager : public KeyedService,
 
   std::optional<AccountPair> active_promo_;
   std::optional<AccountPair> active_switch_;
+  // True while a posted `ShowInProfileConfirmationBubble()` task is pending
+  // after a successful in-profile switch, so `Shutdown()` can record
+  // `kNotDisplayed` if the task is dropped before running.
+  bool has_pending_in_profile_confirmation_bubble_ = false;
   // True while `SwitchBackAccount()` is executing
   // `SwitchPrimaryAccountWithinProfile()`. Prevents re-entrancy and stops our
   // `IdentityManager::Observer` callbacks from clearing the switch-back window

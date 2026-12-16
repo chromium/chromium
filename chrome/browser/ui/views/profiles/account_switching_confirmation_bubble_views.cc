@@ -21,6 +21,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/signin/account_switching_confirmation_bubble.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
@@ -430,17 +431,46 @@ class AccountSwitchingConfirmationBubbleDelegate
     identity_manager_observation_.Observe(&identity_manager);
   }
 
-  ~AccountSwitchingConfirmationBubbleDelegate() override { ReleaseAllState(); }
+  ~AccountSwitchingConfirmationBubbleDelegate() override {
+    RecordOutcome(signin::AccountSwitchingConfirmationBubbleEvent::kIgnored);
+    ReleaseAllState();
+  }
 
   void SetIllustrationView(AccountSwitchingConfirmationIllustrationView* view) {
     illustration_view_tracker_.SetView(view);
   }
 
-  void OnPillPressed() { CloseWidget(); }
+  void OnPillPressed() {
+    RecordOutcome(
+        signin::AccountSwitchingConfirmationBubbleEvent::kDismissedAvatarPill);
+    CloseWidget();
+  }
 
-  void OnWidgetClosed() { ReleaseAllState(); }
+  void OnWidgetClosed(views::Widget::ClosedReason reason) {
+    using Event = signin::AccountSwitchingConfirmationBubbleEvent;
+    switch (reason) {
+      case views::Widget::ClosedReason::kAcceptButtonClicked:
+        RecordOutcome(Event::kAcknowledged);
+        break;
+      case views::Widget::ClosedReason::kCloseButtonClicked:
+        RecordOutcome(Event::kDismissedCloseButton);
+        break;
+      case views::Widget::ClosedReason::kEscKeyPressed:
+        RecordOutcome(Event::kDismissedEscapeKey);
+        break;
+      case views::Widget::ClosedReason::kUnspecified:
+      case views::Widget::ClosedReason::kCancelButtonClicked:
+      case views::Widget::ClosedReason::kLostFocus:
+        RecordOutcome(Event::kIgnored);
+        break;
+    }
+    ReleaseAllState();
+  }
 
-  void OnDialogDestroying() { ReleaseAllState(); }
+  void OnDialogDestroying() {
+    RecordOutcome(signin::AccountSwitchingConfirmationBubbleEvent::kIgnored);
+    ReleaseAllState();
+  }
 
   base::WeakPtr<AccountSwitchingConfirmationBubbleDelegate> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
@@ -465,14 +495,14 @@ class AccountSwitchingConfirmationBubbleDelegate
             signin::PrimaryAccountChangeEvent::Type::kNone &&
         event_details.GetCurrentState().primary_account.account_id !=
             account_id_) {
-      CloseWidget();
+      CloseForInvalidation();
     }
   }
 
   void OnRefreshTokenRemovedForAccount(
       const CoreAccountId& account_id) override {
     if (account_id == account_id_) {
-      CloseWidget();
+      CloseForInvalidation();
     }
   }
 
@@ -482,7 +512,7 @@ class AccountSwitchingConfirmationBubbleDelegate
       signin_metrics::SourceForRefreshTokenOperation token_operation_source)
       override {
     if (error.IsPersistentError() && account_info.account_id == account_id_) {
-      CloseWidget();
+      CloseForInvalidation();
     }
   }
 
@@ -492,6 +522,20 @@ class AccountSwitchingConfirmationBubbleDelegate
   }
 
  private:
+  void RecordOutcome(signin::AccountSwitchingConfirmationBubbleEvent event) {
+    if (outcome_recorded_) {
+      return;
+    }
+    outcome_recorded_ = true;
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(event);
+  }
+
+  void CloseForInvalidation() {
+    RecordOutcome(signin::AccountSwitchingConfirmationBubbleEvent::
+                      kClosedAccountInvalidated);
+    CloseWidget();
+  }
+
   void ReleaseAllState() {
     identity_manager_observation_.Reset();
     clear_avatar_button_effects_.RunAndReset();
@@ -518,6 +562,7 @@ class AccountSwitchingConfirmationBubbleDelegate
   }
 
   const CoreAccountId account_id_;
+  bool outcome_recorded_ = false;
   views::ViewTracker illustration_view_tracker_;
   base::ScopedClosureRunner keep_visible_;
   base::ScopedClosureRunner clear_avatar_button_effects_;
@@ -536,7 +581,7 @@ void OnConfirmationBubbleWidgetClosed(
     views::Widget::ClosedCallback on_close,
     views::Widget::ClosedReason reason) {
   if (delegate) {
-    delegate->OnWidgetClosed();
+    delegate->OnWidgetClosed(reason);
   }
   if (on_close) {
     std::move(on_close).Run(reason);
@@ -672,5 +717,7 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingConfirmationBubble(
     bubble_delegate_ptr->SizeToContents();
   }
 
+  signin::RecordAccountSwitchingConfirmationBubbleEvent(
+      signin::AccountSwitchingConfirmationBubbleEvent::kShown);
   return widget;
 }

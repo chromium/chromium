@@ -293,6 +293,10 @@ void AccountSwitchingManager::Shutdown() {
   } else if (active_promo_.has_value()) {
     RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult::kIgnored);
   }
+  if (std::exchange(has_pending_in_profile_confirmation_bubble_, false)) {
+    RecordAccountSwitchingConfirmationBubbleEvent(
+        AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
+  }
   // Intentionally do not record `SwitchSucceeded(false)` for an in-flight
   // `active_switch_` here: in-profile switches complete synchronously, and in
   // the new-profile arm `AccountSwitchingProfileCreationFlow` stops observing
@@ -881,6 +885,7 @@ bool AccountSwitchingManager::StartSwitching(
       if (success) {
         // Post so the accepting prompt bubble finishes its synchronous close
         // before the confirmation bubble replaces it in `SigninViewController`.
+        has_pending_in_profile_confirmation_bubble_ = true;
         base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE,
             base::BindOnce(
@@ -926,8 +931,16 @@ void AccountSwitchingManager::OnNewProfileCreated(
   }
   OnSwitchFinished(static_cast<bool>(result.new_profile));
 
-  if (!result.new_profile || !result.new_browser ||
+  if (!result.new_profile) {
+    // `OnSwitchFinished(false)` above already recorded the failure in
+    // `Signin.AccountSwitchingPromo.SwitchSucceeded`; confirmation bubble
+    // `kNotDisplayed` is only recorded for completed switches.
+    return;
+  }
+  if (!result.new_browser ||
       !IsEligibleConfirmationBrowserWindow(result.new_browser.get())) {
+    RecordAccountSwitchingConfirmationBubbleEvent(
+        AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
   IdentityManager* new_identity_manager =
@@ -935,6 +948,8 @@ void AccountSwitchingManager::OnNewProfileCreated(
   if (!new_identity_manager ||
       new_identity_manager->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia !=
           target_gaia_id) {
+    RecordAccountSwitchingConfirmationBubbleEvent(
+        AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
   ShowConfirmationBubble(result.new_browser.get(), source_gaia_id);
@@ -944,8 +959,11 @@ void AccountSwitchingManager::ShowInProfileConfirmationBubble(
     base::WeakPtr<BrowserWindowInterface> preferred_browser,
     const GaiaId& source_gaia_id,
     const GaiaId& expected_gaia_id) {
+  has_pending_in_profile_confirmation_bubble_ = false;
   if (identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia !=
       expected_gaia_id) {
+    RecordAccountSwitchingConfirmationBubbleEvent(
+        AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
   BrowserWindowInterface* target_browser =
@@ -953,6 +971,8 @@ void AccountSwitchingManager::ShowInProfileConfirmationBubble(
           ? preferred_browser.get()
           : FindEligibleConfirmationBrowserWindow(browser_collection_);
   if (!target_browser) {
+    RecordAccountSwitchingConfirmationBubbleEvent(
+        AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
   ShowConfirmationBubble(target_browser, source_gaia_id);

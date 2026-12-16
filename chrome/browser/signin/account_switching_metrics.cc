@@ -182,6 +182,12 @@ void RecordAccountSwitchingPromoSwitchSucceeded(bool success) {
   base::UmaHistogramBoolean("Signin.AccountSwitchingPromo.SwitchSucceeded",
                             success);
 }
+
+void RecordAccountSwitchingConfirmationBubbleEvent(
+    AccountSwitchingConfirmationBubbleEvent event) {
+  base::UmaHistogramEnumeration(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", event);
+}
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 void MaybeRecordAccountSwitchingActiveProfiles(

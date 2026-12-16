@@ -71,6 +71,7 @@
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/logout_tab_helper.h"
 #include "chrome/browser/signin/signin_promo.h"
@@ -1023,24 +1024,31 @@ void SigninViewController::ShowAccountSwitchingConfirmationBubble(
       provider ? provider->GetAvatarToolbarButtonInterface() : nullptr;
   if (!avatar_button ||
       !AvatarToolbarButtonInterface::CanShowForProfile(GetProfile())) {
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
 
   const CoreAccountInfo primary_account = GetValidPrimaryAccount(
       IdentityManagerFactory::GetForProfile(GetProfile()));
   if (primary_account.IsEmpty()) {
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
 
   CloseActiveBubbles();
   is_pending_account_switching_confirmation_bubble_ = true;
-  // Auto-reset `is_pending_account_switching_confirmation_bubble_` if the
-  // avatar button drops the `RunWhenVisible()` callback without running it
-  // (e.g., WebUI toolbar teardown while `SigninViewController` stays alive).
+  // Auto-reset `is_pending_account_switching_confirmation_bubble_` and record
+  // `kNotDisplayed` if the avatar button drops the `RunWhenVisible()` callback
+  // without running it (e.g., WebUI toolbar teardown while
+  // `SigninViewController` stays alive).
   base::ScopedClosureRunner reset_pending(base::BindOnce(
       [](base::WeakPtr<SigninViewController> controller) {
         if (controller) {
           controller->is_pending_account_switching_confirmation_bubble_ = false;
+          signin::RecordAccountSwitchingConfirmationBubbleEvent(
+              signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
         }
       },
       account_switching_bubble_weak_factory_.GetWeakPtr()));
@@ -1056,7 +1064,8 @@ void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
     base::ScopedClosureRunner reset_pending,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
-  reset_pending.RunAndReset();
+  reset_pending.ReplaceClosure(base::NullCallback());
+  is_pending_account_switching_confirmation_bubble_ = false;
 
   ToolbarButtonProvider* provider =
       ToolbarButtonProvider::From(&browser_.get());
@@ -1066,6 +1075,8 @@ void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
   if (!avatar_button || !IsVisibleAvatarButtonAnchor(anchor)) {
     keep_visible.RunAndReset();
     account_switching_bubble_weak_factory_.InvalidateWeakPtrs();
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
 
@@ -1077,6 +1088,8 @@ void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
       primary_account.account_id != expected_account_id) {
     keep_visible.RunAndReset();
     account_switching_bubble_weak_factory_.InvalidateWeakPtrs();
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
     return;
   }
 
@@ -1356,7 +1369,10 @@ void SigninViewController::CloseBubbleSignin() {
     std::move(flush_closing_qr_bubble_anchor_state_).Run();
   }
   account_switching_bubble_weak_factory_.InvalidateWeakPtrs();
-  is_pending_account_switching_confirmation_bubble_ = false;
+  if (std::exchange(is_pending_account_switching_confirmation_bubble_, false)) {
+    signin::RecordAccountSwitchingConfirmationBubbleEvent(
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed);
+  }
   base::OnceCallback<void(signin::AccountSwitchingPromoResult)>
       account_switching_callback =
           std::move(pending_account_switching_bubble_callback_);

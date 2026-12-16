@@ -52,6 +52,26 @@ enum class AccountSwitchingPromoBubbleDismissReason {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingPromoBubbleDismissReason)
 
+// Lifecycle and outcome events for the Desktop Smart Account Switching
+// post-switch confirmation bubble.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingConfirmationBubbleEvent)
+enum class AccountSwitchingConfirmationBubbleEvent {
+  kShown = 0,
+  kAcknowledged = 1,
+  kDismissedCloseButton = 2,
+  kDismissedEscapeKey = 3,
+  kDismissedAvatarPill = 4,
+  kClosedAccountInvalidated = 5,
+  kIgnored = 6,
+  kNotDisplayed = 7,
+  kMaxValue = kNotDisplayed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingConfirmationBubbleEvent)
+
 // Records the outcome of attempting to present the Desktop Smart Account
 // Switching prompt bubble.
 void RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult result);
@@ -76,6 +96,11 @@ void RecordAccountSwitchingPromoActionAtShownCount(
 // Records whether a switch started by accepting the Desktop Smart Account
 // Switching prompt bubble succeeded.
 void RecordAccountSwitchingPromoSwitchSucceeded(bool success);
+
+// Records a lifecycle or outcome event for the Desktop Smart Account Switching
+// post-switch confirmation bubble.
+void RecordAccountSwitchingConfirmationBubbleEvent(
+    AccountSwitchingConfirmationBubbleEvent event);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Records the `SigninPrefs::AccountSwitchingTag` (`kSwitchedFrom`,
