@@ -30,6 +30,12 @@ class COMPONENT_EXPORT(UI_BASE) WindowEventTarget {
                                      LPARAM l_param,
                                      bool* handled) = 0;
 
+  // Returns true if a child window should suppress mouse activation (returning
+  // `MA_NOACTIVATE`) for a `WM_MOUSEACTIVATE` sent by Windows in response to
+  // `mouse_msg` (`HIWORD(l_param)` within the `WM_MOUSEACTIVATE` event), e.g.,
+  // during touch-to-mouse promotion.
+  virtual bool ShouldPreventMouseActivate(unsigned int mouse_msg) const = 0;
+
   // Handles pointer events like WM_POINTERUP, WM_POINTERDOWN, WM_POINTERUPDATE
   // events.
   // The |message| parameter identifies the message.

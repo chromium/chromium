@@ -338,6 +338,7 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
                              WPARAM w_param,
                              LPARAM l_param,
                              bool* handled) override;
+  bool ShouldPreventMouseActivate(unsigned int mouse_msg) const override;
   LRESULT HandleKeyboardMessage(unsigned int message,
                                 WPARAM w_param,
                                 LPARAM l_param,

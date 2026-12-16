@@ -412,6 +412,10 @@ class MockWindowEventTarget : public ui::WindowEventTarget {
     return S_OK;
   }
 
+  bool ShouldPreventMouseActivate(unsigned int mouse_msg) const override {
+    return false;
+  }
+
   LRESULT HandlePointerMessage(unsigned int message,
                                WPARAM w_param,
                                LPARAM l_param,

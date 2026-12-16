@@ -1481,6 +1481,11 @@ LRESULT HWNDMessageHandler::HandleMouseMessage(unsigned int message,
   return ret;
 }
 
+bool HWNDMessageHandler::ShouldPreventMouseActivate(
+    unsigned int mouse_msg) const {
+  return false;
+}
+
 LRESULT HWNDMessageHandler::HandleKeyboardMessage(unsigned int message,
                                                   WPARAM w_param,
                                                   LPARAM l_param,

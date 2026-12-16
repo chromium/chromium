@@ -187,6 +187,7 @@
 #include "third_party/blink/public/mojom/page/widget.mojom.h"
 #include "ui/base/ime/text_input_client.h"
 #include "ui/base/view_prop.h"
+#include "ui/base/win/internal_constants.h"
 #include "ui/base/win/window_event_target.h"
 #include "ui/display/win/display_info.h"
 #include "ui/display/win/screen_win.h"
@@ -7653,6 +7654,11 @@ class MockWindowEventTarget : public ui::WindowEventTarget {
     return S_OK;
   }
 
+  bool ShouldPreventMouseActivate(unsigned int mouse_msg) const override {
+    last_mouse_activate_msg_ = mouse_msg;
+    return prevent_mouse_activate_;
+  }
+
   LRESULT HandlePointerMessage(unsigned int message,
                                WPARAM w_param,
                                LPARAM l_param,
@@ -7710,6 +7716,8 @@ class MockWindowEventTarget : public ui::WindowEventTarget {
   void ApplyPanGestureScrollEnd(bool tranisitioning_to_pinch) override {}
 
   uint32_t handle_pointer_count_ = 0;
+  bool prevent_mouse_activate_ = false;
+  mutable unsigned int last_mouse_activate_msg_ = 0;
   base::RepeatingCallback<void(unsigned int message)> on_handle_pointer_;
 };
 
@@ -7883,6 +7891,51 @@ TEST_F(RenderWidgetHostViewAuraTest,
   view_->Hide();
   legacy_render_widget_host_HWND()->OnPointer(WM_POINTERUPDATE, pointer_id, 0);
   EXPECT_EQ(4u, event_target.handle_pointer_count_);
+}
+
+TEST_F(RenderWidgetHostViewAuraTest,
+       LegacyRenderWidgetHostHWNDMouseActivateConsultsEventTarget) {
+  MockWindowEventTarget event_target;
+  auto prop_window_target = std::make_unique<ui::ViewProp>(
+      parent_view_->GetHostWindowHWND(),
+      ui::WindowEventTarget::kWin32InputEventTarget,
+      static_cast<ui::WindowEventTarget*>(&event_target));
+
+  InitViewForFrame(nullptr);
+  ParentHostView(view_, parent_view_);
+  view_->ShowWithVisibility(PageVisibilityState::kVisible);
+  ASSERT_TRUE(legacy_render_widget_host_HWND());
+
+  HWND hwnd = legacy_render_widget_host_HWND()->hwnd();
+  EXPECT_EQ(MA_ACTIVATE, ::SendMessage(hwnd, WM_MOUSEACTIVATE, 0,
+                                       MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)));
+  EXPECT_EQ(static_cast<unsigned int>(WM_LBUTTONDOWN),
+            event_target.last_mouse_activate_msg_);
+
+  // When `WindowEventTarget::ShouldPreventMouseActivate()` requests preventing
+  // activation, return `MA_NOACTIVATE` without prematurely removing
+  // `kIgnoreTouchMouseActivateForWindow` (the window property that prevents a
+  // single touch-triggered activation).
+  event_target.prevent_mouse_activate_ = true;
+  ASSERT_TRUE(::SetProp(hwnd, ui::kIgnoreTouchMouseActivateForWindow,
+                        reinterpret_cast<HANDLE>(true)));
+  EXPECT_EQ(MA_NOACTIVATE, ::SendMessage(hwnd, WM_MOUSEACTIVATE, 0,
+                                         MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)));
+  EXPECT_EQ(static_cast<unsigned int>(WM_LBUTTONDOWN),
+            event_target.last_mouse_activate_msg_);
+  EXPECT_NE(nullptr, ::GetProp(hwnd, ui::kIgnoreTouchMouseActivateForWindow));
+
+  // Once `WindowEventTarget::ShouldPreventMouseActivate()` stops preventing
+  // activation, `kIgnoreTouchMouseActivateForWindow` still prevents one
+  // activation and is then removed so normal activation resumes.
+  event_target.prevent_mouse_activate_ = false;
+  EXPECT_EQ(MA_NOACTIVATE, ::SendMessage(hwnd, WM_MOUSEACTIVATE, 0,
+                                         MAKELPARAM(HTCLIENT, WM_RBUTTONDOWN)));
+  EXPECT_EQ(static_cast<unsigned int>(WM_RBUTTONDOWN),
+            event_target.last_mouse_activate_msg_);
+  EXPECT_EQ(nullptr, ::GetProp(hwnd, ui::kIgnoreTouchMouseActivateForWindow));
+  EXPECT_EQ(MA_ACTIVATE, ::SendMessage(hwnd, WM_MOUSEACTIVATE, 0,
+                                       MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)));
 }
 #endif
 

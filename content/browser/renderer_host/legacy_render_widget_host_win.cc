@@ -576,6 +576,11 @@ LRESULT LegacyRenderWidgetHostHWND::OnMouseActivate(UINT message,
   if (::GetWindowLong(GetParent(), GWL_EXSTYLE) & WS_EX_NOACTIVATE) {
     return MA_NOACTIVATE;
   }
+  if (auto* event_target = GetWindowEventTarget(GetParent());
+      event_target &&
+      event_target->ShouldPreventMouseActivate(HIWORD(l_param))) {
+    return MA_NOACTIVATE;
+  }
   // On Windows, if we select the menu item by touch and if the window at the
   // location is another window on the same thread, that window gets a
   // WM_MOUSEACTIVATE message and ends up activating itself, which is not
