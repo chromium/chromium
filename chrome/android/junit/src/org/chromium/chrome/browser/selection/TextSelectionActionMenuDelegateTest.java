@@ -1172,18 +1172,10 @@ public class TextSelectionActionMenuDelegateTest {
         when(mTemplateUrlService.getDefaultSearchEngineTemplateUrl()).thenReturn(mTemplateUrl);
         when(mTemplateUrl.getKeyword()).thenReturn("google");
         when(mTemplateUrlService.getFullNameFromTemplateUrl("google")).thenReturn("Google");
-        PendingSelectionMenu menu = new PendingSelectionMenu(mTab.getContext());
-        SelectActionMenuHelper.populateMenuItems(
-                capabilities,
-                menu,
-                mTab.getContext(),
-                null,
-                menuType,
-                false,
-                true,
-                "selected text",
-                true,
-                mDelegate);
+        PendingSelectionMenu menu =
+                new PendingSelectionMenu(
+                        mTab.getContext(), menuType, false, true, "selected text", mDelegate);
+        SelectActionMenuHelper.populateMenuItems(capabilities, menu, mTab.getContext(), null, true);
         return menu;
     }
 }

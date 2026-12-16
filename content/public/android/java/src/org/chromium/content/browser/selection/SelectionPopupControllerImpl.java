@@ -1195,13 +1195,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
             RecordHistogram.recordBooleanHistogram(USED_CACHED_MENU_HISTOGRAM, false);
             mSelectionMenuCachedResult =
                     new SelectionMenuCachedResult(
-                            mClassificationResult,
-                            isSelectionPassword(),
-                            !isFocusedNodeEditable(),
-                            getSelectedText(),
-                            mLastSelectionOffset,
-                            menuType,
-                            pendingMenu);
+                            mClassificationResult, mLastSelectionOffset, pendingMenu);
         } else {
             RecordHistogram.recordBooleanHistogram(USED_CACHED_MENU_HISTOGRAM, true);
         }
@@ -2092,18 +2086,20 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
     private PendingSelectionMenu populateMenu(
             @MenuType int menuType, SelectionClient.@Nullable Result result) {
         assert mContext != null;
-        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
+        PendingSelectionMenu pendingMenu =
+                new PendingSelectionMenu(
+                        mContext,
+                        menuType,
+                        isSelectionPassword(),
+                        !isFocusedNodeEditable(),
+                        getSelectedText(),
+                        mSelectionActionMenuDelegate);
         SelectActionMenuHelper.populateMenuItems(
                 this,
                 pendingMenu,
                 mContext,
                 result,
-                menuType,
-                isSelectionPassword(),
-                !isFocusedNodeEditable(),
-                getSelectedText(),
-                isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT),
-                mSelectionActionMenuDelegate);
+                isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT));
         return pendingMenu;
     }
 
@@ -2181,17 +2177,9 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
             mClassificationResult = result;
 
             if (!ContentFeatureMap.isEnabled(ContentFeatures.NO_SELECTION_MENU_CACHING)) {
-                @MenuType final int menuType = getMenuTypeForCaching();
-                PendingSelectionMenu pendingMenu = populateMenu(menuType, result);
+                PendingSelectionMenu pendingMenu = populateMenu(getMenuTypeForCaching(), result);
                 mSelectionMenuCachedResult =
-                        new SelectionMenuCachedResult(
-                                result,
-                                isSelectionPassword(),
-                                !isFocusedNodeEditable(),
-                                getSelectedText(),
-                                mLastSelectionOffset,
-                                menuType,
-                                pendingMenu);
+                        new SelectionMenuCachedResult(result, mLastSelectionOffset, pendingMenu);
             }
         }
     }

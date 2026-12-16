@@ -884,7 +884,14 @@ public class SelectionPopupControllerTest {
         // removing them again when building the dropdown menu.
         int numItemsPerGroup = 8;
         HashSet<Integer> ids = new HashSet<>();
-        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
+        PendingSelectionMenu pendingMenu =
+                new PendingSelectionMenu(
+                        mContext,
+                        MenuType.DROPDOWN,
+                        false,
+                        false,
+                        "",
+                        mSelectionActionMenuDelegate);
         for (@ItemGroupOffset
         int group :
                 new int[] {
@@ -1876,21 +1883,15 @@ public class SelectionPopupControllerTest {
             return;
         }
 
-        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
-        SelectActionMenuHelper.addTextProcessingItems(
-                pendingMenu,
-                mContext,
-                MenuType.FLOATING,
-                false,
-                false,
-                "test",
-                true,
-                new SelectActionMenuHelper.ItemBuilder(
-                        mController.getSelectionActionMenuDelegate(),
+        PendingSelectionMenu pendingMenu =
+                new PendingSelectionMenu(
+                        mContext,
                         MenuType.FLOATING,
                         false,
-                        "test"),
-                mController.getSelectionActionMenuDelegate());
+                        false,
+                        "test",
+                        mController.getSelectionActionMenuDelegate());
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
         pendingMenu.getMenuAsActionMode(menu);
     }
 }

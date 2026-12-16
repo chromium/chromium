@@ -11,6 +11,7 @@ import android.view.MenuItem;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.SelectionActionMenuClientWrapper.MenuType;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.browser.selection.SelectActionMenuHelper;
@@ -65,15 +66,34 @@ public final class PendingSelectionMenu {
     private final boolean[] mGroupsWithIcon;
     private final int[] mGroupTotals;
 
-    public PendingSelectionMenu(Context context) {
+    private final @MenuType int mMenuType;
+    private final boolean mIsSelectionPassword;
+    private final boolean mIsSelectionReadOnly;
+    private final String mSelectedText;
+    private final SelectionActionMenuDelegate mDelegate;
+
+    public PendingSelectionMenu(
+            Context context,
+            @MenuType int menuType,
+            boolean isSelectionPassword,
+            boolean isSelectionReadOnly,
+            String selectedText,
+            SelectionActionMenuDelegate delegate) {
         mItems = new ArrayList<>();
         mContext = context;
         mGroupsWithIcon = new boolean[LogicalGroup.NUM_ENTRIES];
         mGroupTotals = new int[LogicalGroup.NUM_ENTRIES];
+        mMenuType = menuType;
+        mIsSelectionPassword = isSelectionPassword;
+        mIsSelectionReadOnly = isSelectionReadOnly;
+        mSelectedText = selectedText;
+        mDelegate = delegate;
     }
 
-    /** Add item to menu if it is non-null. Otherwise, do nothing. */
-    public void maybeAddMenuItem(@Nullable SelectionMenuItem menuItem) {
+    /** Add item to menu if the delegate doesn't filter it out. Otherwise, do nothing. */
+    public void maybeAddMenuItem(SelectionMenuItem.Builder builder) {
+        SelectionMenuItem menuItem =
+                mDelegate.buildItem(getType(), isReadOnly(), getSelectedText(), builder);
         if (menuItem == null) return;
         addMenuItem(menuItem);
     }
@@ -101,6 +121,7 @@ public final class PendingSelectionMenu {
      * @return a model list populated with all items in mItems.
      */
     public MVCListAdapter.ModelList getMenuAsDropdown(SelectionDropdownMenuDelegate delegate) {
+        assert mMenuType == MenuType.DROPDOWN;
         MVCListAdapter.ModelList items = new MVCListAdapter.ModelList();
         // Stable sort the items based on order.
         mItems.sort(Comparator.comparingInt(menuItem -> menuItem.order));
@@ -142,6 +163,7 @@ public final class PendingSelectionMenu {
      * @param menu the menu to populate with the contents of mItems.
      */
     public void getMenuAsActionMode(Menu menu) {
+        assert mMenuType == MenuType.FLOATING;
         SelectActionMenuHelper.removeAllAddedGroupsFromMenu(menu);
         // Stable sort the items based on order.
         mItems.sort(Comparator.comparingInt(menuItem -> menuItem.order));
@@ -160,6 +182,26 @@ public final class PendingSelectionMenu {
                 menuItem.setAlphabeticShortcut(alphabeticShortcut);
             }
         }
+    }
+
+    public @MenuType int getType() {
+        return mMenuType;
+    }
+
+    public boolean isReadOnly() {
+        return mIsSelectionReadOnly;
+    }
+
+    public boolean isPassword() {
+        return mIsSelectionPassword;
+    }
+
+    public String getSelectedText() {
+        return mSelectedText;
+    }
+
+    public SelectionActionMenuDelegate getDelegate() {
+        return mDelegate;
     }
 
     /**
