@@ -5,7 +5,7 @@
 import type {Module, ModulesElement, ModuleWrapperElement, NamedWidth} from 'chrome://new-tab-page/lazy_load.js';
 import {ModuleDescriptor, ModuleRegistry, SUPPORTED_MODULE_WIDTHS, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import type {PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
-import {newTabPageProxyFactory, PageHandlerRemote, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -1377,6 +1377,10 @@ suite('NewTabPageModulesModulesV2Test', () => {
         waitToLoadModules: false,
         modulesReloadable: false,
       });
+      // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
+      // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
+      // changes occur between announcements.
+      getAnnouncerInstance().$.messages.ariaNotify = () => {};
     });
 
     async function createWidgetPlatformModulesElement(
@@ -1562,6 +1566,42 @@ suite('NewTabPageModulesModulesV2Test', () => {
           ['foo', {colSpan: 2, rowSpan: 3}],
           widgetPlatformHandler.getArgs('setWidgetSize')[0]);
     });
+
+    test(
+        'persists widget size when resized from module header menu',
+        async () => {
+          // Arrange.
+          const fooDescriptor = new ModuleDescriptor('foo', initNullModule);
+          const modulesElement = await createWidgetPlatformModulesElement(
+              /*enabledDescriptors=*/[fooDescriptor]);
+          const grid =
+              modulesElement.shadowRoot.querySelector('ntp-widget-platform');
+          assertTrue(!!grid);
+          const wrapper = grid.shadowRoot.querySelector('ntp-module-wrapper');
+          assertTrue(!!wrapper);
+
+          const header = document.createElement('ntp-module-header');
+          header.headerText = 'Foo';
+          wrapper.module!.element.appendChild(header);
+          await microtasksFinished();
+
+          // Act.
+          header.$.menuButton.click();
+          await microtasksFinished();
+          const button2x2 = header.shadowRoot.querySelector<HTMLButtonElement>(
+              'button.size-option[data-col-span="2"][data-row-span="2"]');
+          assertTrue(!!button2x2);
+          button2x2.click();
+          await microtasksFinished();
+
+          // Assert.
+          assertEquals(2, wrapper.colSpan);
+          assertEquals(2, wrapper.rowSpan);
+          assertEquals(1, widgetPlatformHandler.getCallCount('setWidgetSize'));
+          assertDeepEquals(
+              ['foo', {colSpan: 2, rowSpan: 2}],
+              widgetPlatformHandler.getArgs('setWidgetSize')[0]);
+        });
 
     test(
         'loads enabled modules in widgetPlatformState layout order without ' +

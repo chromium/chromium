@@ -402,6 +402,42 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertColumnTracks(grid, 2);
   });
 
+  test(
+      'adapts the columns when a module is resized from its menu', async () => {
+        const prevWidgetPlatformEnabled =
+            loadTimeData.valueExists('widgetPlatformEnabled') ?
+            loadTimeData.getBoolean('widgetPlatformEnabled') :
+            false;
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+        try {
+          const grid = await createGrid(['a', 'b'], 1720);
+          const cardA = getCard(grid, 'a');
+          assertColumnTracks(grid, 2);
+
+          const header = document.createElement('ntp-module-header');
+          header.headerText = 'Module A';
+          cardA.module!.element.appendChild(header);
+          await microtasksFinished();
+
+          header.$.menuButton.click();
+          await microtasksFinished();
+          const button2x1 = header.shadowRoot.querySelector<HTMLButtonElement>(
+              'button.size-option[data-col-span="2"][data-row-span="1"]');
+          assertTrue(!!button2x1);
+          button2x1.click();
+          await microtasksFinished();
+
+          assertEquals(2, cardA.colSpan);
+          assertEquals(1, cardA.rowSpan);
+          assertColumnTracks(grid, 3);
+          assertDeepEquals([['a'], [], ['b']], grid.renderedColumns);
+          assertEquals(1, getDistinctRowTops(grid).length);
+        } finally {
+          loadTimeData.overrideValues(
+              {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+        }
+      });
+
   test('cancels in-flight resize glides when a drag lifts', async () => {
     reducedMotion = false;
     const grid = await createGrid(['a', 'b', 'c'], 1280);

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {calculateSnappedSpan, ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
-import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
+import type {ModuleHeaderElementV2, ModuleInstance, ModuleWrapperElement, WidgetResizeMenuState, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
 import type {File} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, TimeBucket, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -565,9 +565,12 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
           assertEquals(1, committed.length);
 
           // Keyboard resize and double-click reset commit immediately.
-          handle.dispatchEvent(new KeyboardEvent(
-              'keydown',
-              {key: 'ArrowLeft', bubbles: true, composed: true, cancelable: true}));
+          handle.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }));
           assertDeepEquals(
               [{colSpan: 3, rowSpan: 2}, {colSpan: 2, rowSpan: 2}], committed);
 
@@ -995,15 +998,14 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
           const guarded = moduleWrapper as unknown as {
             onResizeHandleKeydown_(e: KeyboardEvent): void,
           };
-          for (const key of [
-                 'ArrowRight',
-                 'ArrowLeft',
-                 'ArrowDown',
-                 'ArrowUp',
-                 'Home',
-               ]) {
-            const event =
-                new KeyboardEvent('keydown', {key, cancelable: true});
+          for (const key
+                   of ['ArrowRight',
+                       'ArrowLeft',
+                       'ArrowDown',
+                       'ArrowUp',
+                       'Home',
+          ]) {
+            const event = new KeyboardEvent('keydown', {key, cancelable: true});
             guarded.onResizeHandleKeydown_(event);
             assertFalse(event.defaultPrevented);
           }
@@ -1013,5 +1015,524 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
           assertEquals(1, moduleWrapper.rowSpan);
           assertDeepEquals([], spanChanges);
         });
+
+    suite('ResizeMenu', () => {
+      let prevWidgetPlatformEnabled: boolean;
+
+      setup(() => {
+        prevWidgetPlatformEnabled =
+            loadTimeData.valueExists('widgetPlatformEnabled') ?
+            loadTimeData.getBoolean('widgetPlatformEnabled') :
+            false;
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      });
+
+      teardown(() => {
+        loadTimeData.overrideValues(
+            {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+      });
+
+      function createModuleWithHeader():
+          {element: HTMLElement, header: ModuleHeaderElementV2} {
+        const element = createElement();
+        const shadowRoot = element.attachShadow({mode: 'open'});
+        const header = document.createElement('ntp-module-header');
+        header.headerText = 'Test module';
+        shadowRoot.appendChild(header);
+        return {element, header};
+      }
+
+      test(
+          'module header menu resizes widget, emits events, and announces',
+          async () => {
+            const {element, header} = createModuleWithHeader();
+            const module: ModuleInstance = {
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element,
+              initialized: false,
+              impressed: false,
+            };
+            const moduleWrapper = createModuleWrapper(module);
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.maxColSpan = 4;
+            document.body.appendChild(moduleWrapper);
+            await microtasksFinished();
+
+            const announcements: string[] = [];
+            getAnnouncerInstance().announce = (message: string) => {
+              announcements.push(message);
+            };
+            const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+            const committed: Array<{colSpan: number, rowSpan: number}> = [];
+            moduleWrapper.addEventListener(
+                'widget-span-changed',
+                (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+            moduleWrapper.addEventListener(
+                'widget-resize-committed', e => committed.push(e.detail));
+
+            // Opening the header menu populates resize options from wrapper.
+            header.$.menuButton.click();
+            await microtasksFinished();
+
+            assertTrue(header.$.actionMenu.open);
+            assertTrue(!!header.shadowRoot.querySelector('#sizeSection'));
+            const sizeButtons = Array.from(
+                header.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                    'button.size-option'));
+            assertDeepEquals(
+                ['true', 'false', 'false', 'false'],
+                sizeButtons.map(b => b.getAttribute('aria-checked')));
+            assertDeepEquals(
+                [false, false, false, false], sizeButtons.map(b => b.disabled));
+
+            // Selecting 2x2 resizes the widget and commits immediately.
+            const button2x2 =
+                header.shadowRoot.querySelector<HTMLButtonElement>(
+                    'button.size-option[data-col-span="2"][data-row-span="2"]');
+            assertTrue(!!button2x2);
+            button2x2.click();
+            await microtasksFinished();
+
+            assertFalse(header.$.actionMenu.open);
+            assertEquals(2, moduleWrapper.colSpan);
+            assertEquals(2, moduleWrapper.rowSpan);
+            assertEquals(2, module.colSpan);
+            assertEquals(2, module.rowSpan);
+            assertEquals(
+                '2', moduleWrapper.style.getPropertyValue('--widget-col-span'));
+            assertEquals(
+                '2', moduleWrapper.style.getPropertyValue('--widget-row-span'));
+            assertEquals('wide', element.getAttribute('format'));
+            assertDeepEquals([{colSpan: 2, rowSpan: 2}], spanChanges);
+            assertDeepEquals([{colSpan: 2, rowSpan: 2}], committed);
+            assertDeepEquals(['Widget resized to 2 by 2'], announcements);
+
+            // Re-opening the menu reflects 2x2 as active; clicking it again is
+            // a no-op.
+            header.$.menuButton.click();
+            await microtasksFinished();
+            const activeButton =
+                header.shadowRoot.querySelector<HTMLButtonElement>(
+                    'button.size-option[aria-checked="true"]');
+            assertTrue(!!activeButton);
+            assertEquals('2×2', activeButton.textContent.trim());
+
+            activeButton.click();
+            await microtasksFinished();
+            assertEquals(1, spanChanges.length);
+            assertEquals(1, committed.length);
+            assertEquals(1, announcements.length);
+          });
+
+      test(
+          'module header menu hides resize options when non-resizable or ' +
+              'legacy',
+          async () => {
+            // Non-resizable module in widget platform mode (e.g. Launchpad).
+            const nonResizable = createModuleWithHeader();
+            const nonResizableWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor(
+                  'foo', initNullModule, {resizable: false}),
+              element: nonResizable.element,
+              initialized: false,
+              impressed: false,
+            });
+            nonResizableWrapper.widgetPlatformEnabled = true;
+            nonResizableWrapper.colSpan = 2;
+            nonResizableWrapper.rowSpan = 1;
+            document.body.appendChild(nonResizableWrapper);
+            await microtasksFinished();
+
+            nonResizable.header.$.menuButton.click();
+            await microtasksFinished();
+            assertEquals(
+                null,
+                nonResizable.header.shadowRoot.querySelector('#sizeSection'));
+            const nonResizableStates: WidgetResizeMenuState[] = [];
+            nonResizable.header.fire('widget-resize-state-request', {
+              setState: (state: WidgetResizeMenuState) => {
+                nonResizableStates.push(state);
+              },
+            });
+            assertDeepEquals([{options: []}], nonResizableStates);
+            const nonResizableButtonRect =
+                nonResizable.header.$.menuButton.getBoundingClientRect();
+            const nonResizableDialogRect =
+                nonResizable.header.$.actionMenu.getDialog()
+                    .getBoundingClientRect();
+            assertTrue(
+                nonResizableDialogRect.top >= nonResizableButtonRect.bottom);
+            nonResizable.header.$.actionMenu.close();
+            await microtasksFinished();
+
+            // Programmatic resize requests are ignored when non-resizable.
+            nonResizable.header.fire(
+                'widget-resize-request', {colSpan: 1, rowSpan: 2});
+            await microtasksFinished();
+            assertEquals(2, nonResizableWrapper.colSpan);
+            assertEquals(1, nonResizableWrapper.rowSpan);
+
+            // Legacy mode (widgetPlatformEnabled = false).
+            loadTimeData.overrideValues({widgetPlatformEnabled: false});
+            const legacy = createModuleWithHeader();
+            const legacyWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('bar', initNullModule),
+              element: legacy.element,
+              initialized: false,
+              impressed: false,
+            });
+            legacyWrapper.widgetPlatformEnabled = false;
+            document.body.appendChild(legacyWrapper);
+            await microtasksFinished();
+
+            legacy.header.$.menuButton.click();
+            await microtasksFinished();
+            assertEquals(
+                null, legacy.header.shadowRoot.querySelector('#sizeSection'));
+
+            const legacyStates: WidgetResizeMenuState[] = [];
+            legacy.header.fire('widget-resize-state-request', {
+              setState: (state: WidgetResizeMenuState) => {
+                legacyStates.push(state);
+              },
+            });
+            assertDeepEquals([{options: []}], legacyStates);
+
+            legacy.header.fire(
+                'widget-resize-request', {colSpan: 2, rowSpan: 2});
+            await microtasksFinished();
+            assertEquals(1, legacyWrapper.colSpan);
+            assertEquals(1, legacyWrapper.rowSpan);
+          });
+
+      test(
+          'module header menu respects maxColSpan and clamps resize requests',
+          async () => {
+            const {element, header} = createModuleWithHeader();
+            const moduleWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element,
+              initialized: false,
+              impressed: false,
+            });
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.maxColSpan = 1;
+            document.body.appendChild(moduleWrapper);
+            await microtasksFinished();
+
+            const announcements: string[] = [];
+            getAnnouncerInstance().announce = (message: string) => {
+              announcements.push(message);
+            };
+            const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+            const committed: Array<{colSpan: number, rowSpan: number}> = [];
+            moduleWrapper.addEventListener(
+                'widget-span-changed',
+                (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+            moduleWrapper.addEventListener(
+                'widget-resize-committed', e => committed.push(e.detail));
+
+            header.$.menuButton.click();
+            await microtasksFinished();
+
+            const buttons = Array.from(
+                header.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                    'button.size-option'));
+            assertDeepEquals(
+                [false, true, false, true], buttons.map(b => b.disabled));
+
+            // Selecting 1x2 succeeds within maxColSpan=1.
+            buttons[2]!.click();
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(2, moduleWrapper.rowSpan);
+            assertDeepEquals([{colSpan: 1, rowSpan: 2}], spanChanges);
+            assertDeepEquals([{colSpan: 1, rowSpan: 2}], committed);
+            assertDeepEquals(['Widget resized to 1 by 2'], announcements);
+
+            // Programmatic request wider than maxColSpan and taller than max
+            // rowSpan clamps both axes.
+            header.fire('widget-resize-request', {colSpan: 2, rowSpan: 5});
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(3, moduleWrapper.rowSpan);
+            assertDeepEquals(
+                [{colSpan: 1, rowSpan: 2}, {colSpan: 1, rowSpan: 3}],
+                spanChanges);
+            assertDeepEquals(
+                [{colSpan: 1, rowSpan: 2}, {colSpan: 1, rowSpan: 3}],
+                committed);
+            assertDeepEquals(
+                ['Widget resized to 1 by 2', 'Widget resized to 1 by 3'],
+                announcements);
+
+            // Clamped request matching current span is a no-op.
+            header.fire('widget-resize-request', {colSpan: 3, rowSpan: 5});
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(3, moduleWrapper.rowSpan);
+            assertEquals(2, spanChanges.length);
+            assertEquals(2, committed.length);
+            assertEquals(2, announcements.length);
+
+            // Non-positive requested spans clamp to 1x1.
+            header.fire('widget-resize-request', {colSpan: 0, rowSpan: -1});
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertDeepEquals({colSpan: 1, rowSpan: 1}, spanChanges[2]);
+            assertDeepEquals({colSpan: 1, rowSpan: 1}, committed[2]);
+            assertEquals('Widget resized to 1 by 1', announcements[2]);
+
+            // colSpan > 4 clamps to MAX_WIDGET_COL_SPAN (4) even with
+            // maxColSpan = 5.
+            moduleWrapper.maxColSpan = 5;
+            await microtasksFinished();
+            header.fire('widget-resize-request', {colSpan: 6, rowSpan: 1});
+            await microtasksFinished();
+            assertEquals(4, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertDeepEquals({colSpan: 4, rowSpan: 1}, spanChanges[3]);
+            assertDeepEquals({colSpan: 4, rowSpan: 1}, committed[3]);
+            assertEquals('Widget resized to 4 by 1', announcements[3]);
+
+            function requestResizeState(): WidgetResizeMenuState[] {
+              const states: WidgetResizeMenuState[] = [];
+              header.fire('widget-resize-state-request', {
+                setState: (state: WidgetResizeMenuState) => {
+                  states.push(state);
+                },
+              });
+              return states;
+            }
+
+            // State request returns options using the clamped effective span.
+            moduleWrapper.colSpan = 3;
+            moduleWrapper.rowSpan = 2;
+            moduleWrapper.maxColSpan = 2;
+            await microtasksFinished();
+            assertDeepEquals(
+                [{
+                  options: [
+                    {colSpan: 1, rowSpan: 1, disabled: false, selected: false},
+                    {colSpan: 2, rowSpan: 1, disabled: false, selected: false},
+                    {colSpan: 1, rowSpan: 2, disabled: false, selected: false},
+                    {colSpan: 2, rowSpan: 2, disabled: false, selected: true},
+                  ],
+                }],
+                requestResizeState());
+
+            // Spans outside the preset options leave every option unselected.
+            moduleWrapper.maxColSpan = 4;
+            await microtasksFinished();
+            assertDeepEquals(
+                [{
+                  options: [
+                    {colSpan: 1, rowSpan: 1, disabled: false, selected: false},
+                    {colSpan: 2, rowSpan: 1, disabled: false, selected: false},
+                    {colSpan: 1, rowSpan: 2, disabled: false, selected: false},
+                    {colSpan: 2, rowSpan: 2, disabled: false, selected: false},
+                  ],
+                }],
+                requestResizeState());
+
+            // maxColSpan <= 1 clamps to 1, disabling wider options and clamping
+            // the selected option.
+            moduleWrapper.colSpan = 2;
+            moduleWrapper.rowSpan = 1;
+            for (const maxColSpan of [1, 0, -1]) {
+              moduleWrapper.maxColSpan = maxColSpan;
+              await microtasksFinished();
+              assertDeepEquals(
+                  [{
+                    options: [
+                      {colSpan: 1, rowSpan: 1, disabled: false, selected: true},
+                      {colSpan: 2, rowSpan: 1, disabled: true, selected: false},
+                      {
+                        colSpan: 1,
+                        rowSpan: 2,
+                        disabled: false,
+                        selected: false,
+                      },
+                      {colSpan: 2, rowSpan: 2, disabled: true, selected: false},
+                    ],
+                  }],
+                  requestResizeState());
+            }
+          });
+
+      test(
+          'module header menu ignores resize requests during pointer drag',
+          async () => {
+            const {element, header} = createModuleWithHeader();
+            const moduleWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element,
+              initialized: false,
+              impressed: false,
+            });
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.maxColSpan = 4;
+            moduleWrapper.style.width = '220px';
+            moduleWrapper.style.height = '276px';
+            document.body.appendChild(moduleWrapper);
+            await microtasksFinished();
+
+            const announcements: string[] = [];
+            getAnnouncerInstance().announce = (message: string) => {
+              announcements.push(message);
+            };
+            const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+            const committed: Array<{colSpan: number, rowSpan: number}> = [];
+            moduleWrapper.addEventListener(
+                'widget-span-changed',
+                (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+            moduleWrapper.addEventListener(
+                'widget-resize-committed', e => committed.push(e.detail));
+
+            const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+                '#resizeHandle')!;
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: 276,
+            }));
+            await microtasksFinished();
+            assertTrue(moduleWrapper.hasAttribute('resizing'));
+
+            header.fire('widget-resize-request', {colSpan: 2, rowSpan: 2});
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertDeepEquals([], spanChanges);
+            assertDeepEquals([], committed);
+            assertDeepEquals([], announcements);
+
+            handle.dispatchEvent(
+                new PointerEvent('lostpointercapture', {pointerId: 1}));
+            await microtasksFinished();
+            assertFalse(moduleWrapper.hasAttribute('resizing'));
+          });
+
+      test(
+          'module header menu ignores non-integer resize requests',
+          async () => {
+            const {element, header} = createModuleWithHeader();
+            const moduleWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element,
+              initialized: false,
+              impressed: false,
+            });
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.maxColSpan = 4;
+            document.body.appendChild(moduleWrapper);
+            await microtasksFinished();
+
+            const announcements: string[] = [];
+            getAnnouncerInstance().announce = (message: string) => {
+              announcements.push(message);
+            };
+            const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+            const committed: Array<{colSpan: number, rowSpan: number}> = [];
+            moduleWrapper.addEventListener(
+                'widget-span-changed',
+                (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+            moduleWrapper.addEventListener(
+                'widget-resize-committed', e => committed.push(e.detail));
+
+            for (const detail
+                     of [{colSpan: 1.5, rowSpan: 1},
+                         {colSpan: 1, rowSpan: 2.5},
+                         {colSpan: Number.NaN, rowSpan: 2},
+                         {colSpan: 2, rowSpan: Number.POSITIVE_INFINITY},
+                         {colSpan: Number.NEGATIVE_INFINITY, rowSpan: 1},
+            ]) {
+              header.fire('widget-resize-request', detail);
+            }
+            await microtasksFinished();
+
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertDeepEquals([], spanChanges);
+            assertDeepEquals([], committed);
+            assertDeepEquals([], announcements);
+          });
+
+      test(
+          'resize menu events stop propagation and follow element lifecycle',
+          async () => {
+            const {element, header} = createModuleWithHeader();
+            const moduleWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element,
+              initialized: false,
+              impressed: false,
+            });
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.maxColSpan = 4;
+
+            const parent = document.createElement('div');
+            let parentStateRequests = 0;
+            let parentResizeRequests = 0;
+            parent.addEventListener('widget-resize-state-request', () => {
+              parentStateRequests++;
+            });
+            parent.addEventListener('widget-resize-request', () => {
+              parentResizeRequests++;
+            });
+            parent.appendChild(moduleWrapper);
+            document.body.appendChild(parent);
+            await microtasksFinished();
+
+            // Connected: wrapper handles both events and stops propagation.
+            const receivedConnected: WidgetResizeMenuState[] = [];
+            header.fire('widget-resize-state-request', {
+              setState: (state: WidgetResizeMenuState) => {
+                receivedConnected.push(state);
+              },
+            });
+            assertEquals(1, receivedConnected.length);
+            header.fire('widget-resize-request', {colSpan: 2, rowSpan: 1});
+            await microtasksFinished();
+            assertEquals(2, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertEquals(0, parentStateRequests);
+            assertEquals(0, parentResizeRequests);
+
+            // Disconnected: listeners are removed.
+            moduleWrapper.remove();
+            const receivedDisconnected: WidgetResizeMenuState[] = [];
+            header.fire('widget-resize-state-request', {
+              setState: (state: WidgetResizeMenuState) => {
+                receivedDisconnected.push(state);
+              },
+            });
+            assertEquals(0, receivedDisconnected.length);
+            header.fire('widget-resize-request', {colSpan: 1, rowSpan: 2});
+            await microtasksFinished();
+            assertEquals(2, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+
+            // Reconnected: listeners attach exactly once and stop propagation.
+            parent.appendChild(moduleWrapper);
+            await microtasksFinished();
+            const receivedReconnected: WidgetResizeMenuState[] = [];
+            header.fire('widget-resize-state-request', {
+              setState: (state: WidgetResizeMenuState) => {
+                receivedReconnected.push(state);
+              },
+            });
+            assertEquals(1, receivedReconnected.length);
+            header.fire('widget-resize-request', {colSpan: 1, rowSpan: 2});
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(2, moduleWrapper.rowSpan);
+            assertEquals(0, parentStateRequests);
+            assertEquals(0, parentResizeRequests);
+          });
+    });
   });
 });
