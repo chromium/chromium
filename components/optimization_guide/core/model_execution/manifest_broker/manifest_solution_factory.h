@@ -127,7 +127,7 @@ class ManifestSolutionFactory {
     int active_count = 0;
   };
 
-  ManifestSolutionFactory(Manifest manifest,
+  ManifestSolutionFactory(const Manifest& manifest,
                           ModelBrokerImpl& broker_impl,
                           UsageTracker& usage_tracker,
                           on_device_model::ServiceClient& service_client,
@@ -153,8 +153,6 @@ class ManifestSolutionFactory {
   // Returns whether any base model, adaptation, or postprocessed model
   // currently has an active loaded model remote.
   bool HasLoadedModel() const;
-
-  const Manifest& manifest() const { return manifest_; }
 
  private:
   class Solution;
@@ -224,13 +222,12 @@ class ManifestSolutionFactory {
                             base::OnceClosure on_complete,
                             bool caches_exist);
 
+  const raw_ref<const Manifest> manifest_;
   const raw_ref<ModelBrokerImpl> broker_impl_;
   const raw_ref<on_device_model::ServiceClient> service_client_;
   const raw_ref<UsageTracker> usage_tracker_;
   const raw_ref<OnDeviceModelAccessController> access_controller_;
   const raw_ref<PerformanceClassifier> performance_classifier_;
-
-  const Manifest manifest_;
 
   base::flat_map<std::string, AssetState> assets_;
   base::flat_map<std::string, BaseModelState> base_models_;

@@ -127,8 +127,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
       base::expected<Manifest, Manifest::ParseError> manifest);
   // Clears initialization disk-check priority and resolves queued init tasks.
   void FinishManifestInitialization();
-  // Called whenever a ManifestSolutionFactory finishes loading its initial
-  // asset states and solution configs.
+  // Called whenever a PerManifestState's solution factory finishes loading its
+  // initial asset states and solution configs.
   void OnSolutionFactoryInit(bool has_assets);
 
   on_device_model::Capabilities GetPossibleOnDeviceCapabilities() const;

@@ -393,6 +393,8 @@ if (build_with_model_execution) {
       "model_execution/manifest_broker/manifest_validation.h",
       "model_execution/manifest_broker/override_manifest_asset_manager_delegate.cc",
       "model_execution/manifest_broker/override_manifest_asset_manager_delegate.h",
+      "model_execution/manifest_broker/per_manifest_state.cc",
+      "model_execution/manifest_broker/per_manifest_state.h",
     ]
     deps = [
       ":core_util",

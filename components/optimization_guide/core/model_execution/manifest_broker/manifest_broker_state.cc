@@ -23,8 +23,8 @@
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
-#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_validation.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/per_manifest_state.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_access_controller.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
@@ -297,8 +297,8 @@ void ManifestBrokerState::OnManifestUpdated(
   // Init will complete the first time we finish loading all available assets
   // for a manifest.
   const bool has_assets = manifest->HasAssets();
-  auto factory = std::make_unique<ManifestSolutionFactory>(
-      std::move(*manifest), model_broker_impl_, usage_tracker_, service_client_,
+  auto manifest_state = std::make_unique<PerManifestState>(
+      std::move(*manifest), usage_tracker_, model_broker_impl_, service_client_,
       access_controller_, performance_classifier_,
       base::BindOnce(&ManifestBrokerState::OnSolutionFactoryInit,
                      weak_ptr_factory_.GetWeakPtr(), has_assets),
@@ -308,9 +308,9 @@ void ManifestBrokerState::OnManifestUpdated(
   if (!asset_manager_) {
     asset_manager_ = std::make_unique<ManifestAssetManager>(
         *local_state_, usage_tracker_, ledger_, *delegate_,
-        component_update_service_, model_observers_, std::move(factory));
+        component_update_service_, model_observers_, std::move(manifest_state));
   } else {
-    asset_manager_->UpdateSolutionFactory(std::move(factory));
+    asset_manager_->UpdateManifestState(std::move(manifest_state));
   }
   NotifyObserversOfBrokerStateChange();
 }

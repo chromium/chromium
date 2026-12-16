@@ -1050,10 +1050,9 @@ TEST_F(ManifestSolutionFactoryTest, MeteredNetworkEligibilityReasonPrecedence) {
   OnDeviceModelAccessController access_controller(fake_.local_state());
   PerformanceClassifier performance_classifier(&fake_.local_state(),
                                                service_client.GetSafeRef());
-  ManifestSolutionFactory factory(*std::move(manifest), broker_impl,
-                                  usage_tracker, service_client,
-                                  access_controller, performance_classifier,
-                                  base::DoNothing(), base::DoNothing());
+  ManifestSolutionFactory factory(
+      *manifest, broker_impl, usage_tracker, service_client, access_controller,
+      performance_classifier, base::DoNothing(), base::DoNothing());
 
   auto get_eligibility = [&]() {
     return broker_impl.GetSolutionProvider(mojom::OnDeviceFeature::kTest)

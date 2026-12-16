@@ -35,6 +35,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/per_manifest_state.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
@@ -127,9 +128,9 @@ class ManifestAssetManager : public UsageTracker::Observer,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelMidSessionLowDiskRecoveryTime)
 
-  // Constructs a ManifestAssetManager, and begins providing assets to the given
-  // `factory`. `ledger`, `model_observers`, and other referenced objects are
-  // retained and must outlive `ManifestAssetManager`.
+  // Constructs a ManifestAssetManager, and begins providing assets for the
+  // given `manifest_state`. `ledger`, `model_observers`, and other referenced
+  // objects are retained and must outlive `ManifestAssetManager`.
   ManifestAssetManager(
       PrefService& local_state,
       UsageTracker& usage_tracker,
@@ -137,7 +138,7 @@ class ManifestAssetManager : public UsageTracker::Observer,
       ManifestAssetManagerDelegate& delegate,
       component_updater::ComponentUpdateService* component_update_service,
       base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
-      std::unique_ptr<ManifestSolutionFactory> factory);
+      std::unique_ptr<PerManifestState> manifest_state);
   ~ManifestAssetManager() override;
 
   ManifestAssetManager(const ManifestAssetManager&) = delete;
@@ -153,17 +154,17 @@ class ManifestAssetManager : public UsageTracker::Observer,
       const std::string& asset_name,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer);
 
-  // Tells the manager to begin providing assets to a new solution factory.
-  // The `solution_factory` must not be null.
+  // Tells the manager to switch to a new per-manifest state.
+  // The `manifest_state` must not be null.
   // The asset manager will take the following actions in order, potentially
   // asynchronously.
   //  1. Stop any prior factory from providing new Solutions.  It *may* defer
   //     this action until some work completes.
-  //  2. Provide the new factory with an initial state by for each asset
+  //  2. Provide the new factory with an initial state for each asset
   //     via UpdateAssetState.
-  void UpdateSolutionFactory(std::unique_ptr<ManifestSolutionFactory> factory);
+  void UpdateManifestState(std::unique_ptr<PerManifestState> manifest_state);
 
-  // Refreshes all solutions for the current factory, if any.
+  // Refreshes all solutions for the current manifest state, if any.
   void RefreshSolutions();
 
   // Ensures disk space status is fresh and registrations are updated before
@@ -326,6 +327,23 @@ class ManifestAssetManager : public UsageTracker::Observer,
       const ComponentContext* context,
       const proto::OnDemandComponent& component) const;
 
+  const Manifest& manifest() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return manifest_state_->manifest();
+  }
+  const AssetPriorities& asset_priorities() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return manifest_state_->asset_priorities();
+  }
+  ManifestSolutionFactory& solution_factory() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return manifest_state_->solution_factory();
+  }
+  const ManifestSolutionFactory& solution_factory() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return manifest_state_->solution_factory();
+  }
+
   const raw_ref<PrefService> local_state_;
   const raw_ref<UsageTracker> usage_tracker_;
   const raw_ref<ManifestAssetManagerDelegate> delegate_;
@@ -368,15 +386,14 @@ class ManifestAssetManager : public UsageTracker::Observer,
       GUARDED_BY_CONTEXT(sequence_checker_) =
           MidSessionLowDiskRecoveryTime::kWithin10Minutes;
 
-  // The solution factory to provide assets to. This provides the manifest.
-  std::unique_ptr<ManifestSolutionFactory> factory_
+  // Per-manifest state (manifest, priorities, and solution factory). Always
+  // non-null after construction.
+  std::unique_ptr<PerManifestState> manifest_state_
       GUARDED_BY_CONTEXT(sequence_checker_);
 
-  AssetPriorities asset_priorities_ GUARDED_BY_CONTEXT(sequence_checker_);
   base::OneShotTimer retry_timer_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<base::TimeTicks> scheduled_retry_time_
       GUARDED_BY_CONTEXT(sequence_checker_);
-
   PrefChangeRegistrar pref_change_registrar_;
   base::ScopedObservation<UsageTracker, UsageTracker::Observer>
       usage_tracker_observation_{this};
