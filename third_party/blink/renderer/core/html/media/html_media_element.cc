@@ -4630,6 +4630,7 @@ void HTMLMediaElement::
   }
 
   is_encrypted_media_ = false;
+  has_cdm_attached_ = false;
   OnWebMediaPlayerCleared();
 }
 
@@ -5075,6 +5076,8 @@ void HTMLMediaElement::SetAudioSourceNode(
     AudioSourceProviderClient* source_node) {
   DCHECK(IsMainThread());
   audio_source_node_ = source_node;
+
+  MaybeReportAudioSourceNodeWithCdm();
 
   // No need to lock the |audio_source_node| because it locks itself when
   // setFormat() is invoked.
@@ -5572,6 +5575,24 @@ void HTMLMediaElement::OnRemotePlaybackDisabled(bool disabled) {
     return;
   is_remote_playback_disabled_ = disabled;
   OnRemotePlaybackMetadataChange();
+}
+
+void HTMLMediaElement::OnCdmAttached(const media::CdmConfig& /*cdm_config*/) {
+  has_cdm_attached_ = true;
+  MaybeReportAudioSourceNodeWithCdm();
+}
+
+void HTMLMediaElement::MaybeReportAudioSourceNodeWithCdm() {
+  if (!audio_source_node_ || !has_cdm_attached_) {
+    return;
+  }
+
+  // Measure MediaElementAudioSourceNode usage when a CDM is attached, ahead of
+  // applying W3C EME section 7.6 media element restrictions.
+  //
+  // https://w3c.github.io/encrypted-media/#media-element-restrictions
+  UseCounter::Count(GetDocument(),
+                    WebFeature::kMediaElementAudioSourceWithEncryptedMedia);
 }
 
 void HTMLMediaElement::OnFrameHidden() {

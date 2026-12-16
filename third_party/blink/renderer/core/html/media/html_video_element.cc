@@ -561,6 +561,7 @@ void HTMLVideoElement::ReportVisibility(bool meets_visibility_threshold) {
 }
 
 void HTMLVideoElement::OnCdmAttached(const media::CdmConfig& cdm_config) {
+  HTMLMediaElement::OnCdmAttached(cdm_config);
   use_hw_secure_codecs_ = cdm_config.use_hw_secure_codecs;
   UpdateHardwareSecureVideoState();
 

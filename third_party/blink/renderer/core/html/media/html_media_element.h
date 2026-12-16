@@ -670,7 +670,7 @@ class CORE_EXPORT HTMLMediaElement
   void DidUseAudioServiceChange(bool uses_audio_service) override;
   void DidPlayerSizeChange(const gfx::Size& size) override;
   void OnRemotePlaybackDisabled(bool disabled) override;
-  void OnCdmAttached(const media::CdmConfig& cdm_config) override {}
+  void OnCdmAttached(const media::CdmConfig& cdm_config) override;
 
   // FrameVisibilityObserver implementation.
   void OnFrameHidden() override;
@@ -834,6 +834,7 @@ class CORE_EXPORT HTMLMediaElement
   // Checks whether the muted content attribute is present but muted_ is false,
   // and triggers a use counter if that is the case.
   void CheckMutedAttributeWouldMute();
+  void MaybeReportAudioSourceNodeWithCdm();
 
   void SetError(MediaError* error);
   void ReportCurrentTimeToMediaSource();
@@ -984,6 +985,9 @@ class CORE_EXPORT HTMLMediaElement
   bool processing_preference_change_ : 1 = false;
 
   bool was_always_muted_ : 1 = true;
+
+  // Whether a CDM has been set on the current player.
+  bool has_cdm_attached_ : 1 = false;
 
   // Set if the user has used the context menu to set the visibility of the
   // controls.

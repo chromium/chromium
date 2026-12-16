@@ -5436,4 +5436,55 @@ TEST_P(HTMLMediaElementTest, WasAlwaysMutedWithZeroVolume) {
   EXPECT_FALSE(WasAlwaysMuted());
 }
 
+TEST_P(HTMLMediaElementTest,
+       AudioSourceUseCounterRecordedWhenCdmAttachedBeforeSourceNode) {
+  Document& document = Media()->GetDocument();
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  NotifyCdmAttached({});
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  EXPECT_TRUE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
+TEST_P(HTMLMediaElementTest,
+       AudioSourceUseCounterRecordedWhenSourceNodeAttachedBeforeCdm) {
+  Document& document = Media()->GetDocument();
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  NotifyCdmAttached({});
+  EXPECT_TRUE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
+TEST_P(HTMLMediaElementTest,
+       AudioSourceUseCounterNotRecordedAfterPlayerCleared) {
+  Document& document = Media()->GetDocument();
+
+  NotifyCdmAttached({});
+  ClearMediaPlayer();
+
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
 }  // namespace blink

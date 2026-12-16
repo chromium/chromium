@@ -121,7 +121,8 @@ class WebAudioSourceProviderImpl::TeeFilter
 
   // Indicates whether the audio source is tainted, and output should be muted.
   // This can happen if the media element source is a cross-origin source which
-  // the page is not allowed to access due to CORS restrictions.
+  // the page is not allowed to access due to CORS restrictions, or if a CDM is
+  // attached while media::kEncryptedMediaWebAudioRestriction is enabled.
   base::AtomicFlag origin_tainted_;
 
   // The vast majority of the time we're operating in passthrough mode. So only

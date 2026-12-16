@@ -184,6 +184,7 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kDocumentPictureInPictureReparenting);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kEnableRtcpReporting);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kEnableTabMuting);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kEncryptedMediaOcclusionTracking);
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kEncryptedMediaWebAudioRestriction);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kExtendedVideoBitstreamValidation);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kExternalClearKeyForTesting);
 MEDIA_EXPORT extern const base::FeatureParam<std::string>

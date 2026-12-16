@@ -6953,6 +6953,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6178" label="LinkRelStyleSheetImport"/>
   <int value="6179" label="HTMLFrameElementSrcdoc"/>
   <int value="6180" label="ToolSourceCreated"/>
+  <int value="6181" label="MediaElementAudioSourceWithEncryptedMedia"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

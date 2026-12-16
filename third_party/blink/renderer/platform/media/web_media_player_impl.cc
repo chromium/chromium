@@ -590,12 +590,6 @@ WebMediaPlayerImpl::WebMediaPlayerImpl(
   media_log_->SetProperty<MediaLogProperty::kFrameTitle>(
       SanitizeUserStringProperty(document_title));
 
-  if (initial_cdm)
-    SetCdmInternal(initial_cdm);
-
-  // Report a false "EncryptedEvent" here as a baseline.
-  RecordEncryptedEvent(false);
-
   auto on_audio_source_provider_set_client_callback =
       ConvertToBaseOnceCallback(CrossThreadBindOnce(
           [](base::WeakPtr<WebMediaPlayerImpl> self,
@@ -613,6 +607,13 @@ WebMediaPlayerImpl::WebMediaPlayerImpl(
   audio_source_provider_ = base::MakeRefCounted<WebAudioSourceProviderImpl>(
       std::move(audio_renderer_sink), media_log_.get(),
       std::move(on_audio_source_provider_set_client_callback));
+
+  if (initial_cdm) {
+    SetCdmInternal(initial_cdm);
+  }
+
+  // Report a false "EncryptedEvent" here as a baseline.
+  RecordEncryptedEvent(false);
 
   if (observer_)
     observer_->SetClient(this);
@@ -1837,6 +1838,14 @@ void WebMediaPlayerImpl::SetCdmInternal(WebContentDecryptionModule* cdm) {
   // Keep the reference to the CDM, as it shouldn't be destroyed until
   // after the pipeline is done with the `cdm_context`.
   pending_cdm_context_ref_ = std::move(cdm_context_ref);
+
+  // Apply W3C EME section 7.6 media element restrictions by tainting audio
+  // output accessible to script once a CDM is set.
+  //
+  // https://w3c.github.io/encrypted-media/#media-element-restrictions
+  if (base::FeatureList::IsEnabled(media::kEncryptedMediaWebAudioRestriction)) {
+    audio_source_provider_->TaintOrigin();
+  }
   pipeline_controller_->SetCdm(
       cdm_context,
       blink::BindOnce(&WebMediaPlayerImpl::OnCdmAttached, weak_this_));
