@@ -961,8 +961,17 @@ TEST_F(ReadAnythingAppControllerTest,
   EXPECT_EQ(0, is_content_translated);
 }
 
+// TODO(crbug.com/597333580): Re-enable once `base::test::RunUntil` under
+// `MOCK_TIME` no longer times out on ASan builds.
+#if defined(ADDRESS_SANITIZER)
+#define MAYBE_RequestCanTranslate_ExecutesOnCanTranslateChanged \
+  DISABLED_RequestCanTranslate_ExecutesOnCanTranslateChanged
+#else
+#define MAYBE_RequestCanTranslate_ExecutesOnCanTranslateChanged \
+  RequestCanTranslate_ExecutesOnCanTranslateChanged
+#endif
 TEST_F(ReadAnythingAppControllerTest,
-       RequestCanTranslate_ExecutesOnCanTranslateChanged) {
+       MAYBE_RequestCanTranslate_ExecutesOnCanTranslateChanged) {
   EnableReadAnythingTranslation();
   ExecuteJavaScriptForTests(
       "var onCanTranslateChangedCalledCount = 0;"
