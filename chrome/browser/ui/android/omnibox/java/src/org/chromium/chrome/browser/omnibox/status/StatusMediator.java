@@ -96,7 +96,6 @@ public class StatusMediator
         StatusIconType.AIM_SPARK,
         StatusIconType.FUSEBOX_PLUS_BUTTON,
         StatusIconType.SEARCH_ENGINE,
-        StatusIconType.FOCUSED_NAVIGATION,
         StatusIconType.CLAPPER_QUIET_PERMISSION,
         StatusIconType.SECURITY,
     })
@@ -110,9 +109,8 @@ public class StatusMediator
         int AIM_SPARK = 4;
         int FUSEBOX_PLUS_BUTTON = 5;
         int SEARCH_ENGINE = 6;
-        int FOCUSED_NAVIGATION = 7;
-        int CLAPPER_QUIET_PERMISSION = 8;
-        int SECURITY = 9;
+        int CLAPPER_QUIET_PERMISSION = 7;
+        int SECURITY = 8;
     }
 
     private final PropertyModel mModel;
@@ -649,15 +647,6 @@ public class StatusMediator
                 // icon.
                 return;
             }
-            case StatusIconType.FOCUSED_NAVIGATION -> {
-                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ true);
-                statusIcon =
-                        new StatusIconResource(
-                                isUrlBarTextSearch()
-                                        ? R.drawable.ic_suggestion_magnifier
-                                        : R.drawable.ic_globe_24dp,
-                                mNavigationIconTintRes);
-            }
             case StatusIconType.CLAPPER_QUIET_PERMISSION -> {
                 mStatusIconTypeSupplier.set(iconType);
                 return;
@@ -747,8 +736,6 @@ public class StatusMediator
             return StatusIconType.FUSEBOX_PLUS_BUTTON;
         } else if (shouldDisplaySearchEngineIcon(isHubOrTabSearch, hasPendingNonNtpNavigation)) {
             return StatusIconType.SEARCH_ENGINE;
-        } else if (isInInputSession() && !isInStandbyOnWebpage()) {
-            return StatusIconType.FOCUSED_NAVIGATION;
         } else if (mPermissionStatusHandler.isClapperQuietIconShowing()) {
             return StatusIconType.CLAPPER_QUIET_PERMISSION;
         } else if (mSecurityIconRes != Resources.ID_NULL) {
@@ -844,16 +831,13 @@ public class StatusMediator
             return false;
         }
 
+        if (isInInputSession()) {
+            return !isInStandbyOnWebpage();
+        }
+
         // Immediately hide the search engine logo if we have started navigating away from the NTP.
         if (hasPendingNonNtpNavigation) {
             return false;
-        }
-
-        if (isInInputSession()) {
-            if (isInStandbyOnWebpage()) {
-                return false;
-            }
-            return true;
         }
 
         return (isNtpVisible() || isIncognitoNtpVisible()) && mProfileSupplier.get() != null;

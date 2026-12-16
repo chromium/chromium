@@ -1557,12 +1557,24 @@ public final class StatusMediatorUnitTest {
         // 4. Assert: Search engine logo is suppressed immediately
         assertFalse(mMediator.shouldDisplaySearchEngineIcon());
 
-        // And it should fall back to the security icon or globe/magnifier (or null if none set)
+        // And it should fall back to the security icon (or null if none set).
         mMediator.updateLocationBarIcon(IconTransitionType.CROSSFADE);
         StatusIconResource icon = mModel.get(StatusProperties.STATUS_ICON_RESOURCE);
         if (icon != null) {
             assertNotEquals(R.drawable.ic_logo_googleg_20dp, icon.getIconRes());
         }
+    }
+
+    @Test
+    public void searchEngineLogo_shownInInputSession_whenPendingNavigationToWebPage() {
+        doReturn(JUnitTestGURLs.BLUE_1).when(mNavigationEntry).getUrl();
+        doReturn(mNavigationEntry).when(mNavigationController).getPendingEntry();
+
+        mMediator.beginInput(mFuseboxSessionState);
+
+        assertEquals(
+                StatusIconType.SEARCH_ENGINE,
+                mMediator.getStatusIconTypeSupplier().get().intValue());
     }
 
     @Test
