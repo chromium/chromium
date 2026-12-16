@@ -1449,7 +1449,11 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
 
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
-  if (_settingsAreDismissed) {
+  // Ignore selections if Settings is being dismissed or another view
+  // controller is already pushed on top (e.g. a rapid second tap during a push
+  // transition).
+  if (_settingsAreDismissed ||
+      self.navigationController.topViewController != self) {
     return;
   }
 

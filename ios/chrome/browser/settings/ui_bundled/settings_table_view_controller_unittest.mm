@@ -7,6 +7,8 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/debug/dump_without_crashing.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -83,6 +85,17 @@
 #import "ui/base/l10n/l10n_util_mac.h"
 
 using web::WebTaskEnvironment;
+
+namespace {
+
+// Number of times `base::debug::DumpWithoutCrashing()` was invoked in a test.
+int g_dump_without_crashing_count = 0;
+
+void CountDumpWithoutCrashing() {
+  ++g_dump_without_crashing_count;
+}
+
+}  // namespace
 
 @interface SettingsTableViewController ()
 - (BOOL)triggerPassivePromoIfNeeded:(const base::Feature&)feature;
@@ -1150,4 +1163,58 @@ TEST_F(SettingsTableViewControllerTest,
   CheckController();
 
   GetLocalState()->SetBoolean(prefs::kShowMemoryDebuggingTools, true);
+}
+
+// Tests that selecting the Privacy row again while the Privacy screen is
+// already pushed onto the navigation stack does not trigger
+// `DumpWithoutCrashing()` or push a duplicate Privacy view controller.
+TEST_F(SettingsTableViewControllerTest,
+       TestSelectPrivacyRowTwiceDoesNotDumpWithoutCrashing) {
+  g_dump_without_crashing_count = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction(&CountDumpWithoutCrashing);
+  base::ScopedClosureRunner reset_dump_function(base::BindOnce(
+      [] { base::debug::SetDumpWithoutCrashingFunction(nullptr); }));
+
+  CreateController();
+  CheckController();
+
+  // Retain command handlers required by `PrivacyCoordinator`.
+  id<SceneCommands> mock_scene_handler =
+      OCMProtocolMock(@protocol(SceneCommands));
+  id<SettingsCommands> mock_settings_handler =
+      OCMProtocolMock(@protocol(SettingsCommands));
+  id<SnackbarCommands> mock_snackbar_handler =
+      OCMProtocolMock(@protocol(SnackbarCommands));
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  [dispatcher stopDispatchingForProtocol:@protocol(SceneCommands)];
+  [dispatcher stopDispatchingForProtocol:@protocol(SettingsCommands)];
+  [dispatcher stopDispatchingForProtocol:@protocol(SnackbarCommands)];
+  [dispatcher startDispatchingToTarget:mock_scene_handler
+                           forProtocol:@protocol(SceneCommands)];
+  [dispatcher startDispatchingToTarget:mock_settings_handler
+                           forProtocol:@protocol(SettingsCommands)];
+  [dispatcher startDispatchingToTarget:mock_snackbar_handler
+                           forProtocol:@protocol(SnackbarCommands)];
+
+  NSIndexPath* privacy_index_path = [controller().tableViewModel
+      indexPathForItemType:SettingsItemTypePrivacy
+         sectionIdentifier:SettingsSectionIdentifierAdvanced];
+  ASSERT_NE(nil, privacy_index_path);
+  ASSERT_EQ(1u, navigation_controller_.viewControllers.count);
+  ASSERT_EQ(controller(), navigation_controller_.topViewController);
+
+  // First selection pushes Privacy onto the navigation stack.
+  [controller() tableView:controller().tableView
+      didSelectRowAtIndexPath:privacy_index_path];
+  ASSERT_EQ(0, g_dump_without_crashing_count);
+  ASSERT_EQ(2u, navigation_controller_.viewControllers.count);
+  ASSERT_NE(controller(), navigation_controller_.topViewController);
+
+  // A second selection while Privacy is already pushed should neither dump
+  // without crashing nor push a duplicate Privacy view controller.
+  [controller() tableView:controller().tableView
+      didSelectRowAtIndexPath:privacy_index_path];
+  EXPECT_EQ(0, g_dump_without_crashing_count);
+  EXPECT_EQ(2u, navigation_controller_.viewControllers.count);
 }
