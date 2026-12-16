@@ -448,6 +448,11 @@ class CONTENT_EXPORT RenderProcessHostImpl
       base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken>& sandbox_origin_token);
 
+  // Returns true if the stored data of a frame token has
+  // `devtools_frame_token`. See TakeStoredDataForFrameToken().
+  bool HasStoredDevToolsFrameToken(
+      const base::UnguessableToken& devtools_frame_token) const;
+
   void AddInternalObserver(RenderProcessHostInternalObserver* observer);
   void RemoveInternalObserver(RenderProcessHostInternalObserver* observer);
 

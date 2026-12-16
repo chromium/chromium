@@ -183,6 +183,7 @@ class CONTENT_EXPORT DevToolsAgentHostImpl : public DevToolsAgentHost {
   friend class DevToolsAgentHost;  // for static methods
   friend class DevToolsSession;
   friend class DevToolsRendererChannel;
+  friend class DevToolsAgentHostImplTestPeer;
 
   bool AttachInternal(std::unique_ptr<DevToolsSession> session);
   void DetachInternal(DevToolsSession* session);

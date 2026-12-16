@@ -97,6 +97,17 @@ bool RenderWidgetHelper::TakeStoredDataForFrameToken(
   return true;
 }
 
+bool RenderWidgetHelper::HasStoredDevToolsFrameToken(
+    const base::UnguessableToken& devtools_frame_token) const {
+  base::AutoLock lock(frame_token_map_lock_);
+  for (const auto& [frame_token, tokens] : frame_storage_map_) {
+    if (tokens.devtools_frame_token == devtools_frame_token) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void RenderWidgetHelper::StoreNextFrameRoutingID(
     int32_t routing_id,
     const blink::LocalFrameToken& frame_token,

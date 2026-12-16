@@ -14,6 +14,7 @@
 #include "content/browser/devtools/protocol/devtools_domain_handler.h"
 #include "content/browser/devtools/worker_devtools_manager.h"
 #include "content/browser/devtools/worklet_devtools_agent_host.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -232,14 +233,23 @@ void DevToolsRendererChannel::ChildTargetCreated(
       break;
     }
     case blink::mojom::DevToolsExecutionContextType::kWorklet:
-      // TODO(crbug.com/574921026): The renderer chooses the token of a worklet,
-      // and the token is the ID of the agent host of the worklet. This check
-      // finds only the agent hosts that exist now. An agent host that the
-      // browser creates later (for example, for a frame) can have the same ID.
-      // Make the DevTools token of a worklet in the browser, as for a
-      // dedicated worker.
+      // The renderer creates the DevTools token of a worklet, and the token is
+      // the ID of the agent host of the worklet. Reject a token that is the ID
+      // of an agent host that exists.
+      //
+      // Also reject a token that the browser created for a frame. The browser
+      // creates the agent host of a frame only when DevTools needs it, so a
+      // frame can have a token and no agent host. The renderer of a different
+      // frame can have that token. Without this check, such a renderer can
+      // give a worklet the ID that the agent host of the frame gets later.
+      //
+      // The DevTools token of a worker needs no check of this type. The
+      // browser creates the agent host of a worker before the renderer can
+      // use the token of the worker.
       if (content::DevToolsAgentHost::GetForId(
-              devtools_worker_token.ToString())) {
+              devtools_worker_token.ToString()) ||
+          RenderFrameHostImpl::IsDevToolsFrameTokenAllocated(
+              devtools_worker_token.value())) {
         mojo::ReportBadMessage("Workers should have unique tokens.");
         return;
       }

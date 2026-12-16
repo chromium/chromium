@@ -3401,6 +3401,11 @@ bool RenderProcessHostImpl::TakeStoredDataForFrameToken(
       devtools_navigation_token, sandbox_origin_token);
 }
 
+bool RenderProcessHostImpl::HasStoredDevToolsFrameToken(
+    const base::UnguessableToken& devtools_frame_token) const {
+  return widget_helper_->HasStoredDevToolsFrameToken(devtools_frame_token);
+}
+
 void RenderProcessHostImpl::AddObserver(RenderProcessHostObserver* observer) {
   observers_.AddObserver(observer);
 }

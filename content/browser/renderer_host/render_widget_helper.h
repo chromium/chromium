@@ -14,6 +14,8 @@
 #include "base/process/process.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
+#include "base/unguessable_token.h"
+#include "content/common/content_export.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/global_request_id.h"
 #include "content/public/common/widget_type.h"
@@ -25,7 +27,7 @@ namespace content {
 // behalf of a RenderWidgetHost.  This class bridges between the IO thread
 // where the RenderProcessHost's MessageFilter lives and the UI thread where
 // the RenderWidgetHost lives.
-class RenderWidgetHelper
+class CONTENT_EXPORT RenderWidgetHelper
     : public base::RefCountedThreadSafe<RenderWidgetHelper,
                                         BrowserThread::DeleteOnIOThread> {
  public:
@@ -48,6 +50,12 @@ class RenderWidgetHelper
       blink::DocumentToken& document_token,
       base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken>& sandbox_origin_token);
+
+  // Returns true if a stored set of frame tokens has `devtools_frame_token`.
+  // The browser created such a token for a child frame that the renderer did
+  // not create yet. This is thread safe.
+  bool HasStoredDevToolsFrameToken(
+      const base::UnguessableToken& devtools_frame_token) const;
 
   // Store a set of frame tokens given a routing id. This is usually called on
   // the IO thread, and |GetFrameTokensForFrameRoutingID| will be called on the
@@ -90,7 +98,7 @@ class RenderWidgetHelper
 
   // Lock that is used to provide access to `frame_storage_map_`
   // from the IO and UI threads.
-  base::Lock frame_token_map_lock_;
+  mutable base::Lock frame_token_map_lock_;
 
   // Map that stores handed out routing IDs and frame tokens. Items
   // will be removed from this table in TakeStoredDataForFrameToken.

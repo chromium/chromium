@@ -390,6 +390,18 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   static RenderFrameHostImpl* FromID(GlobalRenderFrameHostId id);
   static RenderFrameHostImpl* FromID(ChildProcessId process_id, int routing_id);
+
+  // Returns true if the browser created `devtools_frame_token` as the DevTools
+  // token of a frame. This is true if a RenderFrameHostImpl has the token. It
+  // is also true if a renderer got the token for a child frame that it did not
+  // create yet (see RenderProcessHostImpl::TakeStoredDataForFrameToken()).
+  //
+  // The DevTools token of a frame is the ID of the DevTools agent host of the
+  // frame, but the browser creates that agent host only when DevTools needs
+  // it. DevTools uses this function to reject an ID from a renderer that is
+  // equal to the ID that the agent host of a frame can get later.
+  static bool IsDevToolsFrameTokenAllocated(
+      const base::UnguessableToken& devtools_frame_token);
   // Returns the `RenderFrameHostImpl` with the given `blink::LocalFrameToken`,
   // or `nullptr` if no such `RenderFrameHostImpl` exists.
   //

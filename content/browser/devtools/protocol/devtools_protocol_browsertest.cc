@@ -58,6 +58,7 @@
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/devtools_io_context.h"
+#include "content/browser/devtools/devtools_renderer_channel.h"
 #include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/devtools_stream_file.h"
 #include "content/browser/devtools/protocol/browser_handler.h"
@@ -72,8 +73,10 @@
 #include "content/browser/preloading/preloading_decider.h"
 #include "content/browser/preloading/prerender/prerender_features.h"
 #include "content/browser/preloading/prerender/prerender_final_status.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigator.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
@@ -126,6 +129,10 @@
 #include "ipc/constants.mojom.h"
 #include "media/media_buildflags.h"
 #include "mojo/public/cpp/bindings/clone_traits.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/features.h"
 #include "net/dns/dns_test_util.h"
 #include "net/dns/mock_host_resolver.h"
@@ -146,6 +153,8 @@
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/devtools/devtools_agent.mojom.h"
 #include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
 #include "third_party/boringssl/src/include/openssl/nid.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
@@ -10709,6 +10718,148 @@ IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
   ASSERT_TRUE(body);
   EXPECT_EQ(base::Base64Encode(first_part + second_part), *body);
   SendCommandSync("Fetch.disable");
+}
+
+// Gives the tests access to the renderer channel of a DevToolsAgentHostImpl.
+class DevToolsAgentHostImplTestPeer {
+ public:
+  static DevToolsRendererChannel& GetRendererChannel(
+      DevToolsAgentHostImpl& host) {
+    return *host.GetRendererChannel();
+  }
+};
+
+namespace {
+
+// Sends ChildTargetCreated() for a worklet to the browser side of a
+// DevToolsAgentHost, as a renderer does. A protocol client cannot send this
+// message, and a renderer that is not compromised sends only tokens that it
+// created.
+class WorkletReporter {
+ public:
+  // `parent` must be non-null.
+  explicit WorkletReporter(DevToolsAgentHostImpl* parent) : parent_(parent) {
+    CHECK(parent_);
+  }
+
+  // Returns the bad message that the browser reports, or an empty string.
+  std::string Report(const base::UnguessableToken& devtools_worker_token) {
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    WorkletEndpoints& endpoints = endpoints_.emplace_back();
+    mojo::PendingRemote<blink::mojom::DevToolsAgent> agent;
+    endpoints.agent_receiver = agent.InitWithNewPipeAndPassReceiver();
+    mojo::PendingReceiver<blink::mojom::DevToolsAgentHost> agent_host_receiver =
+        endpoints.agent_host.InitWithNewPipeAndPassReceiver();
+    blink::mojom::DevToolsAgentHost& channel =
+        DevToolsAgentHostImplTestPeer::GetRendererChannel(*parent_);
+    channel.ChildTargetCreated(
+        std::move(agent), std::move(agent_host_receiver),
+        GURL("https://a.test/worklet.js"), "worklet",
+        blink::DevToolsWorkerToken(devtools_worker_token),
+        /*waiting_for_debugger=*/false,
+        blink::mojom::DevToolsExecutionContextType::kWorklet);
+    // The browser reports a bad message before ChildTargetCreated() returns.
+    return bad_message_observer.got_bad_message()
+               ? bad_message_observer.WaitForBadMessage()
+               : std::string();
+  }
+
+ private:
+  // The renderer ends of the connection of a reported worklet. The agent host
+  // of a worklet is destroyed when its connection closes.
+  struct WorkletEndpoints {
+    mojo::PendingReceiver<blink::mojom::DevToolsAgent> agent_receiver;
+    mojo::PendingRemote<blink::mojom::DevToolsAgentHost> agent_host;
+  };
+
+  const scoped_refptr<DevToolsAgentHostImpl> parent_;
+  std::vector<WorkletEndpoints> endpoints_;
+};
+
+}  // namespace
+
+// The renderer creates the DevTools token of a worklet, and the token is the
+// ID of the DevTools agent host of the worklet. The browser must reject a
+// token that it created for a frame, also when the frame has no DevTools
+// agent host. If not, a compromised renderer can give a worklet the ID that
+// the agent host of the frame gets later. This is a C++ test because a
+// protocol client cannot send ChildTargetCreated().
+//
+// Regression test for crbug.com/574921026.
+IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsProtocolTest,
+                       WorkletTokenOfFrameIsRejected) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      embedded_test_server()->GetURL(
+          "a.test",
+          "/cross_site_iframe_factory.html?a.test(b.test(),a.test())")));
+  Attach();
+  auto* main_frame = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  RenderFrameHostImpl* cross_process_frame =
+      main_frame->child_at(0)->current_frame_host();
+  RenderFrameHostImpl* same_process_frame =
+      main_frame->child_at(1)->current_frame_host();
+  ASSERT_NE(main_frame->GetProcess(), cross_process_frame->GetProcess());
+  ASSERT_EQ(main_frame->GetProcess(), same_process_frame->GetProcess());
+  // The renderer of the main frame reports the worklets.
+  static constexpr char kDuplicateWorkletTokenMessage[] =
+      "Workers should have unique tokens.";
+  WorkletReporter reporter(
+      static_cast<DevToolsAgentHostImpl*>(agent_host_.get()));
+
+  // The token of a frame of a different process. The renderer of the main
+  // frame has this token. The frame has no agent host.
+  const base::UnguessableToken cross_process_frame_token =
+      cross_process_frame->devtools_frame_token();
+  ASSERT_FALSE(
+      DevToolsAgentHost::GetForId(cross_process_frame_token.ToString()));
+  EXPECT_EQ(kDuplicateWorkletTokenMessage,
+            reporter.Report(cross_process_frame_token));
+  EXPECT_FALSE(
+      DevToolsAgentHost::GetForId(cross_process_frame_token.ToString()));
+
+  // The agent host of that frame gets the ID.
+  scoped_refptr<DevToolsAgentHost> frame_agent_host =
+      RenderFrameDevToolsAgentHost::GetOrCreateFor(
+          cross_process_frame->frame_tree_node());
+  EXPECT_EQ(cross_process_frame_token.ToString(), frame_agent_host->GetId());
+  EXPECT_EQ(DevToolsAgentHost::kTypeFrame, frame_agent_host->GetType());
+  EXPECT_EQ(frame_agent_host,
+            DevToolsAgentHost::GetForId(cross_process_frame_token.ToString()));
+
+  // The token of a frame that never gets an agent host, because the frame is
+  // not a local root.
+  const base::UnguessableToken same_process_frame_token =
+      same_process_frame->devtools_frame_token();
+  ASSERT_FALSE(
+      DevToolsAgentHost::GetForId(same_process_frame_token.ToString()));
+  EXPECT_EQ(kDuplicateWorkletTokenMessage,
+            reporter.Report(same_process_frame_token));
+  EXPECT_FALSE(
+      DevToolsAgentHost::GetForId(same_process_frame_token.ToString()));
+
+  // The token of a frame that has an agent host.
+  EXPECT_EQ(kDuplicateWorkletTokenMessage,
+            reporter.Report(main_frame->devtools_frame_token()));
+  EXPECT_EQ(agent_host_, DevToolsAgentHost::GetForId(
+                             main_frame->devtools_frame_token().ToString()));
+
+  // A token that the renderer created.
+  const base::UnguessableToken worklet_token = base::UnguessableToken::Create();
+  EXPECT_EQ("", reporter.Report(worklet_token));
+  scoped_refptr<DevToolsAgentHost> worklet_agent_host =
+      DevToolsAgentHost::GetForId(worklet_token.ToString());
+  ASSERT_TRUE(worklet_agent_host);
+  EXPECT_EQ(DevToolsAgentHost::kTypeWorklet, worklet_agent_host->GetType());
+  EXPECT_EQ(agent_host_->GetId(), worklet_agent_host->GetParentId());
+
+  // The same token again, while the first worklet exists.
+  EXPECT_EQ(kDuplicateWorkletTokenMessage, reporter.Report(worklet_token));
+  EXPECT_EQ(worklet_agent_host,
+            DevToolsAgentHost::GetForId(worklet_token.ToString()));
 }
 
 }  // namespace content

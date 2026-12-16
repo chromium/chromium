@@ -2569,6 +2569,30 @@ RenderFrameHostImpl* RenderFrameHostImpl::FromOverlayRoutingToken(
 }
 
 // static
+bool RenderFrameHostImpl::IsDevToolsFrameTokenAllocated(
+    const base::UnguessableToken& devtools_frame_token) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  // All RenderFrameHostImpls are in this map, also the speculative ones, the
+  // ones in the back/forward cache or in a prerendered page, and the ones
+  // that wait for deletion.
+  for (const auto& [id, frame] : g_routing_id_frame_map.Get()) {
+    if (frame->devtools_frame_token() == devtools_frame_token) {
+      return true;
+    }
+  }
+  for (auto it = RenderProcessHost::AllHostsIterator(); !it.IsAtEnd();
+       it.Advance()) {
+    RenderProcessHost* host = it.GetCurrentValue();
+    if (!host->IsMock() &&
+        To<RenderProcessHostImpl>(host)->HasStoredDevToolsFrameToken(
+            devtools_frame_token)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// static
 void RenderFrameHostImpl::ClearAllPrefetchedSignedExchangeCache() {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   RoutingIDFrameMap* frames = g_routing_id_frame_map.Pointer();
