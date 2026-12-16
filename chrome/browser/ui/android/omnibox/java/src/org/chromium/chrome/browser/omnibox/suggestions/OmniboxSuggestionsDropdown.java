@@ -606,10 +606,13 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
         if (KeyNavigationUtil.isTabNavigation(event)) {
             boolean maybeProcessed = super.onKeyDown(keyCode, event);
             if (maybeProcessed) return true;
+            // Tab navigation traverses the broader LocationBar cycle rather than wrapping
+            // internally within the suggestions list. Return false at list boundaries so
+            // LocationBarMediator can advance focus to the next/previous LocationBar element.
             boolean ret =
                     event.isShiftPressed()
-                            ? mSelectionController.selectPreviousItem()
-                            : mSelectionController.selectNextItem();
+                            ? mSelectionController.selectPreviousItemWithoutWrapping()
+                            : mSelectionController.selectNextItemWithoutWrapping();
             handleSelectionChange();
             return ret;
         }

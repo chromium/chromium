@@ -122,6 +122,22 @@ public abstract class SelectionController {
      * @return whether selection was applied to the new element.
      */
     public boolean selectNextItem() {
+        return selectNextItem(/* allowWrap= */ true);
+    }
+
+    /**
+     * Advances the counter towards the maxPosition without wrapping directly from the last
+     * selectable item back to the start in {@link TraversalMode#WRAPPING} or {@link
+     * TraversalMode#SENTINEL_THEN_WRAPPING} modes. In sentinel-parking modes, returns {@code false}
+     * and parks at the mode's sentinel upon reaching the end of the list.
+     *
+     * @return whether selection was applied to the new element.
+     */
+    public boolean selectNextItemWithoutWrapping() {
+        return selectNextItem(/* allowWrap= */ false);
+    }
+
+    private boolean selectNextItem(boolean allowWrap) {
         int itemCount = getItemCount();
         if (itemCount == 0) return false;
 
@@ -144,6 +160,15 @@ public abstract class SelectionController {
             return false;
         } else if (mMode == TraversalMode.WRAPPING
                 || mMode == TraversalMode.SENTINEL_THEN_WRAPPING) {
+            if (!allowWrap) {
+                while (newPosition < itemCount) {
+                    if (isSelectableItem(newPosition)) {
+                        return setPosition(newPosition);
+                    }
+                    newPosition++;
+                }
+                return false;
+            }
             // Check full list once, with wrapping, to find the next selectable item.
             for (int i = 0; i < itemCount; i++) {
                 if (newPosition >= itemCount) {
@@ -177,6 +202,22 @@ public abstract class SelectionController {
      * @return whether selection was applied to the new element.
      */
     public boolean selectPreviousItem() {
+        return selectPreviousItem(/* allowWrap= */ true);
+    }
+
+    /**
+     * Advances the counter towards the minPosition without wrapping directly from the first
+     * selectable item back to the end in {@link TraversalMode#WRAPPING} or {@link
+     * TraversalMode#SENTINEL_THEN_WRAPPING} modes. In sentinel-parking modes, returns {@code false}
+     * and parks at the mode's sentinel upon reaching the start of the list.
+     *
+     * @return whether selection was applied to the new element.
+     */
+    public boolean selectPreviousItemWithoutWrapping() {
+        return selectPreviousItem(/* allowWrap= */ false);
+    }
+
+    private boolean selectPreviousItem(boolean allowWrap) {
         int itemCount = getItemCount();
         if (itemCount == 0) return false;
 
@@ -199,6 +240,15 @@ public abstract class SelectionController {
             return false;
         } else if (mMode == TraversalMode.WRAPPING
                 || mMode == TraversalMode.SENTINEL_THEN_WRAPPING) {
+            if (!allowWrap) {
+                while (newPosition >= 0) {
+                    if (isSelectableItem(newPosition)) {
+                        return setPosition(newPosition);
+                    }
+                    newPosition--;
+                }
+                return false;
+            }
             // Check full list once, with wrapping, to find the previous selectable item.
             for (int i = 0; i < itemCount; i++) {
                 if (newPosition < 0) {

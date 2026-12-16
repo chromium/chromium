@@ -1616,6 +1616,101 @@ public class AutocompleteMediatorUnitTest {
     }
 
     @Test
+    public void onSelectionReset_restoresDefaultMatchPreviewWhenPendingSelectionAllowed() {
+        var session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
+        mMediator.beginInput(session);
+
+        AutocompleteMatch defaultSearchMatch = createSearchSuggestMatch();
+        AutocompleteMatch urlMatch = createExactUrlMatch(JUnitTestGURLs.RED_1);
+        mMediator.onSuggestionsReceived(
+                AutocompleteResult.fromCache(List.of(defaultSearchMatch, urlMatch), null),
+                /* isFinal= */ true);
+
+        // Simulate focusing a URL suggestion, which sets previewMatchUrl.
+        mMediator.allowPendingItemSelection();
+        mMediator.onSuggestionFocused(urlMatch);
+        assertEquals(JUnitTestGURLs.RED_1, session.getAutocompleteInput().getPreviewMatchUrl());
+
+        // Simulate exiting the dropdown where view 0 was detached so onSelectionReset runs with
+        // pending selection still allowed.
+        clearInvocations(mAutocompleteDelegate);
+        mMediator.allowPendingItemSelection();
+        mMediator.onSelectionReset(0);
+
+        assertNull(session.getAutocompleteInput().getPreviewMatchUrl());
+        verify(mAutocompleteDelegate).setOmniboxEditingText(defaultSearchMatch.getFillIntoEdit());
+    }
+
+    @Test
+    public void onSelectionReset_ignoresPendingSelectionWhenParkedAtSentinel() {
+        var session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
+        mMediator.beginInput(session);
+
+        mMediator.allowPendingItemSelection();
+        mMediator.onSelectionReset(null);
+
+        // Subsequent spurious focus notifications should be ignored.
+        clearInvocations(mAutocompleteDelegate);
+        mMediator.onSuggestionFocused(createExactUrlMatch(JUnitTestGURLs.RED_1));
+        verify(mAutocompleteDelegate, never()).setOmniboxEditingText(any());
+    }
+
+    @Test
+    public void onSelectionReset_noOpWhenPendingSelectionAlreadyIgnored() {
+        var session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
+        mMediator.beginInput(session);
+        AutocompleteMatch defaultSearchMatch = createSearchSuggestMatch();
+        mMediator.onSuggestionsReceived(
+                AutocompleteResult.fromCache(List.of(defaultSearchMatch), null),
+                /* isFinal= */ true);
+
+        // mIgnoreOmniboxItemSelection is already true (e.g. view 0 already fired callback).
+        clearInvocations(mAutocompleteDelegate);
+        mMediator.onSelectionReset(0);
+        verify(mAutocompleteDelegate, never()).setOmniboxEditingText(any());
+    }
+
+    @Test
+    public void onSelectionReset_fallsBackToFirstSuggestionWhenDefaultMatchIsNull() {
+        var session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
+        mMediator.beginInput(session);
+
+        AutocompleteMatch nonDefaultSearchMatch =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setIsSearch(true)
+                        .setAllowedToBeDefaultMatch(false)
+                        .setFillIntoEdit("fallback query")
+                        .build();
+        AutocompleteMatch urlMatch = createExactUrlMatch(JUnitTestGURLs.RED_1);
+        mMediator.onSuggestionsReceived(
+                AutocompleteResult.fromCache(List.of(nonDefaultSearchMatch, urlMatch), null),
+                /* isFinal= */ true);
+
+        mMediator.allowPendingItemSelection();
+        mMediator.onSuggestionFocused(urlMatch);
+        assertEquals(JUnitTestGURLs.RED_1, session.getAutocompleteInput().getPreviewMatchUrl());
+
+        clearInvocations(mAutocompleteDelegate);
+        mMediator.allowPendingItemSelection();
+        mMediator.onSelectionReset(0);
+
+        assertNull(session.getAutocompleteInput().getPreviewMatchUrl());
+        verify(mAutocompleteDelegate).setOmniboxEditingText("fallback query");
+    }
+
+    @Test
+    public void onSelectionReset_nullAutocompleteResult_isSafeNoOp() {
+        var session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
+        mMediator.beginInput(session);
+        mMediator.allowPendingItemSelection();
+
+        clearInvocations(mAutocompleteDelegate);
+        mMediator.onSelectionReset(0);
+
+        verify(mAutocompleteDelegate, never()).setOmniboxEditingText(any());
+    }
+
+    @Test
     public void onSuggestionClicked_TabsStarterPack() {
         mMediator.onNativeInitialized();
         mMediator.beginInput(createEmptySession());
@@ -3362,6 +3457,7 @@ public class AutocompleteMediatorUnitTest {
         assertEquals(
                 TraversalMode.WRAPPING_WITH_SENTINEL,
                 mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertFalse(mMediator.isFirstItemSelectedByDefault());
 
         // Prefixed -- use WRAPPING_WITH_SENTINEL mode on mobile.
         input.setUserText("test");
@@ -3369,6 +3465,7 @@ public class AutocompleteMediatorUnitTest {
         assertEquals(
                 TraversalMode.WRAPPING_WITH_SENTINEL,
                 mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertFalse(mMediator.isFirstItemSelectedByDefault());
     }
 
     @Test
@@ -3385,6 +3482,7 @@ public class AutocompleteMediatorUnitTest {
         assertEquals(
                 TraversalMode.SENTINEL_THEN_WRAPPING,
                 mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertFalse(mMediator.isFirstItemSelectedByDefault());
 
         input.setPageClassification(PageClassification.OTHER);
         input.setRequestType(AutocompleteRequestType.AI_MODE);
@@ -3392,6 +3490,7 @@ public class AutocompleteMediatorUnitTest {
         assertEquals(
                 TraversalMode.WRAPPING_WITH_SENTINEL,
                 mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertFalse(mMediator.isFirstItemSelectedByDefault());
 
         // Prefixed -- use WRAPPING mode on desktop.
         input.setUserText("test");
@@ -3399,6 +3498,7 @@ public class AutocompleteMediatorUnitTest {
         mMediator.onInputChanged();
         assertEquals(
                 TraversalMode.WRAPPING, mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertTrue(mMediator.isFirstItemSelectedByDefault());
 
         // Tab Search Overlay -- use SATURATING_WITH_SENTINEL mode on desktop.
         input.setPageClassification(PageClassification.ANDROID_TAB_SEARCH_OVERLAY);
@@ -3406,6 +3506,7 @@ public class AutocompleteMediatorUnitTest {
         assertEquals(
                 TraversalMode.SATURATING_WITH_SENTINEL,
                 mListModel.get(SuggestionListProperties.SELECTION_MODE));
+        assertFalse(mMediator.isFirstItemSelectedByDefault());
     }
 
     @Test

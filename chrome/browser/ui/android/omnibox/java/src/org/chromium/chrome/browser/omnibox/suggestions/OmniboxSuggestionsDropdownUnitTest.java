@@ -359,6 +359,77 @@ public class OmniboxSuggestionsDropdownUnitTest {
     }
 
     @Test
+    public void onKeyDown_tabDoesNotWrapInSentinelThenWrappingMode() {
+        mActivity.setContentView(mDropdown);
+        mDropdown.setSelectionMode(TraversalMode.SENTINEL_THEN_WRAPPING);
+
+        KeyEvent tabEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB);
+        KeyEvent shiftTabEvent =
+                new KeyEvent(
+                        0,
+                        0,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_TAB,
+                        0,
+                        KeyEvent.META_SHIFT_ON);
+        KeyEvent downEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN);
+        KeyEvent upEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP);
+
+        // Tab traverses 0 -> 1 -> 2, then returns false at the end instead of wrapping.
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(0), mDropdown.getSelectedIndex());
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(1), mDropdown.getSelectedIndex());
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(2), mDropdown.getSelectedIndex());
+        assertFalse(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(2), mDropdown.getSelectedIndex());
+
+        // DPAD_DOWN still wraps from the last item back to 0.
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, downEvent));
+        assertEquals(Integer.valueOf(0), mDropdown.getSelectedIndex());
+
+        // Shift+Tab at index 0 returns false instead of wrapping.
+        assertFalse(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, shiftTabEvent));
+        assertEquals(Integer.valueOf(0), mDropdown.getSelectedIndex());
+
+        // DPAD_UP still wraps from index 0 to the last item.
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_DPAD_UP, upEvent));
+        assertEquals(Integer.valueOf(2), mDropdown.getSelectedIndex());
+    }
+
+    @Test
+    public void onKeyDown_tabDoesNotWrapInWrappingMode() {
+        mActivity.setContentView(mDropdown);
+        mDropdown.setSelectionMode(TraversalMode.WRAPPING);
+
+        KeyEvent tabEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB);
+        KeyEvent shiftTabEvent =
+                new KeyEvent(
+                        0,
+                        0,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_TAB,
+                        0,
+                        KeyEvent.META_SHIFT_ON);
+        KeyEvent downEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN);
+
+        assertEquals(Integer.valueOf(0), mDropdown.getSelectedIndex());
+        assertFalse(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, shiftTabEvent));
+
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(1), mDropdown.getSelectedIndex());
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(2), mDropdown.getSelectedIndex());
+        assertFalse(mDropdown.onKeyDown(KeyEvent.KEYCODE_TAB, tabEvent));
+        assertEquals(Integer.valueOf(2), mDropdown.getSelectedIndex());
+
+        // DPAD_DOWN still wraps from the last item back to 0.
+        assertTrue(mDropdown.onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, downEvent));
+        assertEquals(Integer.valueOf(0), mDropdown.getSelectedIndex());
+    }
+
+    @Test
     @EnableFeatures(OmniboxFeatureList.RESET_SUGGESTIONS_SCROLL)
     public void testOnLayoutChildren_flagEnabled_scrolledToTop() {
         mListener.onLayoutChildren(null, new RecyclerView.State());

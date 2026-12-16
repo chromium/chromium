@@ -663,4 +663,135 @@ public class SelectionControllerUnitTest {
         c.selectLastItem();
         assertEquals(2, c.getPosition().intValue());
     }
+
+    @Test
+    public void selectNextAndPreviousWithoutWrapping_wrapping() {
+        var c = createTestController(TraversalMode.WRAPPING);
+        c.reset();
+        verifyPositionSet(c, 0);
+
+        // Cannot move before first item without wrapping.
+        assertFalse(c.selectPreviousItemWithoutWrapping());
+        assertEquals(Integer.valueOf(0), c.getPosition());
+
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 0, /* to= */ 1);
+
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 1, /* to= */ 2);
+
+        // Cannot move past last item without wrapping.
+        assertFalse(c.selectNextItemWithoutWrapping());
+        assertEquals(Integer.valueOf(2), c.getPosition());
+
+        // Stepping backwards works until index 0, then stops.
+        assertTrue(c.selectPreviousItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 2, /* to= */ 1);
+
+        assertTrue(c.selectPreviousItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 1, /* to= */ 0);
+
+        assertFalse(c.selectPreviousItemWithoutWrapping());
+        assertEquals(Integer.valueOf(0), c.getPosition());
+    }
+
+    @Test
+    public void selectNextAndPreviousWithoutWrapping_sentinelThenWrapping() {
+        var c = createTestController(TraversalMode.SENTINEL_THEN_WRAPPING);
+        c.reset();
+        assertTrue(c.isParkedAtSentinel());
+
+        // Forward from sentinel selects first item, then stops at last item.
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionSet(c, 0);
+
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 0, /* to= */ 1);
+
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 1, /* to= */ 2);
+
+        assertFalse(c.selectNextItemWithoutWrapping());
+        assertEquals(Integer.valueOf(2), c.getPosition());
+
+        // Backward from sentinel selects last item, then stops at first item.
+        c.reset();
+        verifyPositionReset(c, 2);
+
+        assertTrue(c.selectPreviousItemWithoutWrapping());
+        verifyPositionSet(c, 2);
+
+        assertTrue(c.selectPreviousItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 2, /* to= */ 1);
+
+        assertTrue(c.selectPreviousItemWithoutWrapping());
+        verifyPositionChanged(c, /* from= */ 1, /* to= */ 0);
+
+        assertFalse(c.selectPreviousItemWithoutWrapping());
+        assertEquals(Integer.valueOf(0), c.getPosition());
+    }
+
+    @Test
+    public void selectNextAndPreviousWithoutWrapping_skipsUnselectableItems() {
+        var c = createTestController(TraversalMode.SENTINEL_THEN_WRAPPING);
+        mUnselectablePositions.add(0);
+        mUnselectablePositions.add(2);
+        c.reset();
+
+        assertTrue(c.selectNextItemWithoutWrapping());
+        verifyPositionSet(c, 1);
+
+        // No selectable items after 1 or before 1.
+        assertFalse(c.selectNextItemWithoutWrapping());
+        assertEquals(Integer.valueOf(1), c.getPosition());
+        assertFalse(c.selectPreviousItemWithoutWrapping());
+        assertEquals(Integer.valueOf(1), c.getPosition());
+    }
+
+    @Test
+    public void selectNextAndPreviousWithoutWrapping_otherModesAndEdgeCounts() {
+        // WRAPPING_WITH_SENTINEL parks at sentinel when crossing boundaries.
+        var wrappingWithSentinel = createTestController(TraversalMode.WRAPPING_WITH_SENTINEL);
+        wrappingWithSentinel.reset();
+        assertTrue(wrappingWithSentinel.selectNextItemWithoutWrapping());
+        verifyPositionSet(wrappingWithSentinel, 0);
+        assertFalse(wrappingWithSentinel.selectPreviousItemWithoutWrapping());
+        verifyPositionReset(wrappingWithSentinel, 0);
+        assertTrue(wrappingWithSentinel.selectPreviousItemWithoutWrapping());
+        verifyPositionSet(wrappingWithSentinel, 2);
+        assertFalse(wrappingWithSentinel.selectNextItemWithoutWrapping());
+        verifyPositionReset(wrappingWithSentinel, 2);
+
+        // SATURATING and SATURATING_WITH_SENTINEL behave identically to normal traversal.
+        var saturating = createTestController(TraversalMode.SATURATING);
+        saturating.reset();
+        verifyPositionSet(saturating, 0);
+        assertFalse(saturating.selectPreviousItemWithoutWrapping());
+        assertTrue(saturating.selectNextItemWithoutWrapping());
+        assertTrue(saturating.selectNextItemWithoutWrapping());
+        assertFalse(saturating.selectNextItemWithoutWrapping());
+
+        var saturatingWithSentinel = createTestController(TraversalMode.SATURATING_WITH_SENTINEL);
+        saturatingWithSentinel.reset();
+        assertTrue(saturatingWithSentinel.selectNextItemWithoutWrapping());
+        assertTrue(saturatingWithSentinel.selectNextItemWithoutWrapping());
+        assertTrue(saturatingWithSentinel.selectNextItemWithoutWrapping());
+        assertFalse(saturatingWithSentinel.selectNextItemWithoutWrapping());
+        assertTrue(saturatingWithSentinel.isParkedAtSentinel());
+
+        // Single-item list in WRAPPING mode returns false in both directions.
+        mItemCount = 1;
+        var singleItem = createTestController(TraversalMode.WRAPPING);
+        singleItem.reset();
+        verifyPositionSet(singleItem, 0);
+        assertFalse(singleItem.selectNextItemWithoutWrapping());
+        assertFalse(singleItem.selectPreviousItemWithoutWrapping());
+
+        // Empty list returns false in both directions.
+        mItemCount = 0;
+        var empty = createTestController(TraversalMode.SENTINEL_THEN_WRAPPING);
+        empty.reset();
+        assertFalse(empty.selectNextItemWithoutWrapping());
+        assertFalse(empty.selectPreviousItemWithoutWrapping());
+    }
 }

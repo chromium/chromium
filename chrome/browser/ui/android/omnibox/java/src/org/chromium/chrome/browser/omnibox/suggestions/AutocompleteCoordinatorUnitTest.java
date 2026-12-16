@@ -40,6 +40,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.LocationBarEmbedder;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
@@ -78,6 +79,8 @@ public class AutocompleteCoordinatorUnitTest {
 
     private static class TestOmniboxSuggestionsDropdown extends OmniboxSuggestionsDropdown {
         private boolean mIsShown = true;
+        private @Nullable Integer mSelectedIndex;
+        private boolean mResetSelectionCalled;
 
         TestOmniboxSuggestionsDropdown(Context context) {
             super(context, null);
@@ -86,6 +89,16 @@ public class AutocompleteCoordinatorUnitTest {
         @Override
         public boolean isShown() {
             return mIsShown;
+        }
+
+        @Override
+        public void resetSelection() {
+            mResetSelectionCalled = true;
+        }
+
+        @Override
+        public @Nullable Integer getSelectedIndex() {
+            return mSelectedIndex;
         }
     }
 
@@ -195,6 +208,29 @@ public class AutocompleteCoordinatorUnitTest {
                 mResourceProvider);
 
         verify(mAutocompleteMediator).setAutocompleteProfile(mProfile);
+    }
+
+    @Test
+    public void testIsFirstItemSelectedByDefault_delegatesToMediator() {
+        doReturn(true).when(mAutocompleteMediator).isFirstItemSelectedByDefault();
+        assertTrue(mAutocompleteCoordinator.isFirstItemSelectedByDefault());
+
+        doReturn(false).when(mAutocompleteMediator).isFirstItemSelectedByDefault();
+        assertFalse(mAutocompleteCoordinator.isFirstItemSelectedByDefault());
+    }
+
+    @Test
+    public void testResetSelection_notifiesMediatorWithSelectedIndex() {
+        mSuggestionsDropdown.mSelectedIndex = 0;
+        mAutocompleteCoordinator.resetSelection();
+        assertTrue(mSuggestionsDropdown.mResetSelectionCalled);
+        verify(mAutocompleteMediator).onSelectionReset(0);
+
+        mSuggestionsDropdown.mResetSelectionCalled = false;
+        mSuggestionsDropdown.mSelectedIndex = null;
+        mAutocompleteCoordinator.resetSelection();
+        assertTrue(mSuggestionsDropdown.mResetSelectionCalled);
+        verify(mAutocompleteMediator).onSelectionReset(null);
     }
 
     @Test

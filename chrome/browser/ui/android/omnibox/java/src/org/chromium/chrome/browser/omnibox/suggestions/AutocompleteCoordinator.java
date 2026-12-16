@@ -555,6 +555,14 @@ public class AutocompleteCoordinator implements OmniboxSuggestionsVisualState {
     }
 
     /**
+     * Whether the first item of the suggestions list is selected by default simultaneously with the
+     * URL bar (i.e. the dropdown is in {@link SelectionController.TraversalMode#WRAPPING} mode).
+     */
+    public boolean isFirstItemSelectedByDefault() {
+        return mMediator.isFirstItemSelectedByDefault();
+    }
+
+    /**
      * Whether the first item of the suggestions list is currently keyboard selected. False if
      * parked at the sentinel.
      */
@@ -574,6 +582,7 @@ public class AutocompleteCoordinator implements OmniboxSuggestionsVisualState {
     public void resetSelection() {
         if (mDropdown == null) return;
         mDropdown.resetSelection();
+        mMediator.onSelectionReset(mDropdown.getSelectedIndex());
     }
 
     /**

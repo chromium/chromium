@@ -5013,6 +5013,7 @@ public class LocationBarMediatorUnitTest {
         doReturn(View.VISIBLE).when(mDeleteButton).getVisibility();
         doReturn(View.GONE).when(mActivationChip).getVisibility();
         doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
 
         var input = mSessionState.getAutocompleteInput();
         input.setRequestType(AutocompleteRequestType.SEARCH).setUserText("user text");
@@ -5023,15 +5024,15 @@ public class LocationBarMediatorUnitTest {
                 mMediator.getSelectionControllerForTesting();
         assertEquals(2, selectionController.getPosition().intValue());
         doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+        doReturn(true)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
         assertEquals(4, selectionController.getPosition().intValue());
         verify(mAutocompleteCoordinator).selectFirstItem();
         verify(mAutocompleteCoordinator).handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         assertTrue(selectionController.isAutocompleteListSelected());
 
-        doReturn(true)
-                .when(mAutocompleteCoordinator)
-                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
         assertEquals(4, selectionController.getPosition().intValue());
         assertTrue(selectionController.isAutocompleteListSelected());
@@ -5223,7 +5224,11 @@ public class LocationBarMediatorUnitTest {
         doReturn(View.GONE).when(mDeleteButton).getVisibility();
         doReturn(View.GONE).when(mActivationChip).getVisibility();
         doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
         doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+        doReturn(true)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         doReturn(true).when(mUrlCoordinator).hasAutocomplete();
 
         var input = mSessionState.getAutocompleteInput();
@@ -5258,6 +5263,7 @@ public class LocationBarMediatorUnitTest {
         doReturn(View.GONE).when(mDeleteButton).getVisibility();
         doReturn(View.GONE).when(mActivationChip).getVisibility();
         doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
         doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
         doReturn(true)
                 .when(mAutocompleteCoordinator)
@@ -5344,7 +5350,11 @@ public class LocationBarMediatorUnitTest {
         doReturn(View.GONE).when(mDeleteButton).getVisibility();
         doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
         doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
         doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+        doReturn(true)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
 
         var input = mSessionState.getAutocompleteInput();
         input.setRequestType(AutocompleteRequestType.SEARCH).setUserText("user text");
@@ -5358,9 +5368,6 @@ public class LocationBarMediatorUnitTest {
         verify(mAutocompleteCoordinator).handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         assertTrue(selectionController.isAutocompleteListSelected());
 
-        doReturn(true)
-                .when(mAutocompleteCoordinator)
-                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
         assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
         assertEquals(4, selectionController.getPosition().intValue());
         assertTrue(selectionController.isAutocompleteListSelected());
@@ -5369,7 +5376,289 @@ public class LocationBarMediatorUnitTest {
         doReturn(true).when(mKeyEvent).hasModifiers(KeyEvent.META_SHIFT_ON);
         when(mAutocompleteCoordinator.getSelectedIndex()).thenReturn(1, 0);
         assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).resetSelection();
         assertFalse(selectionController.isAutocompleteListSelected());
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_typedSingleSuggestionSkipsPastAutocomplete() {
+        setUpForwardTabKeyEvent();
+        mPlusButton.setVisibility(View.VISIBLE);
+        doReturn(View.GONE).when(mDeleteButton).getVisibility();
+        doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
+        doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+        doReturn(false)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+
+        // Tab 1: UrlBar -> AIM chip.
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        assertEquals(1, selectionController.getPosition().intValue());
+
+        // Tab 2: AIM chip -> Autocomplete (single suggestion) -> skips directly to Plus button.
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).selectFirstItem();
+        verify(mAutocompleteCoordinator).resetSelection();
+        assertEquals(5, selectionController.getPosition().intValue());
+        assertFalse(selectionController.isAutocompleteListSelected());
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_shiftTabTypedSingleSuggestionSkipsPastAutocomplete() {
+        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
+        doReturn(false).when(mKeyEvent).hasNoModifiers();
+        doReturn(true).when(mKeyEvent).hasModifiers(KeyEvent.META_SHIFT_ON);
+        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
+        mPlusButton.setVisibility(View.VISIBLE);
+        mMicButton.setVisibility(View.GONE);
+        mNavigateButton.setVisibility(View.GONE);
+        doReturn(View.GONE).when(mDeleteButton).getVisibility();
+        doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
+        doReturn(true).when(mAutocompleteCoordinator).selectLastItem();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelected();
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+
+        // Shift+Tab 1: UrlBar (0) -> wraps to Plus button (5).
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        assertEquals(5, selectionController.getPosition().intValue());
+
+        // Shift+Tab 2: Plus button (5) -> Autocomplete (1 item: index 0) -> resets & skips to AIM
+        // chip (1).
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).selectLastItem();
+        verify(mAutocompleteCoordinator).resetSelection();
+        assertEquals(1, selectionController.getPosition().intValue());
+        assertFalse(selectionController.isAutocompleteListSelected());
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_shiftTabEmptyAutocomplete_selectsLastAttachment() {
+        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
+        doReturn(false).when(mKeyEvent).hasNoModifiers();
+        doReturn(true).when(mKeyEvent).hasModifiers(KeyEvent.META_SHIFT_ON);
+        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
+        mPlusButton.setVisibility(View.VISIBLE);
+        mMicButton.setVisibility(View.GONE);
+        mNavigateButton.setVisibility(View.GONE);
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(false).when(mAutocompleteCoordinator).selectLastItem();
+        mHasAttachmentsSupplier.set(true);
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+
+        // Shift+Tab 1: UrlBar (0) -> wraps to Plus button (5).
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        assertEquals(5, selectionController.getPosition().intValue());
+
+        // Shift+Tab 2: Plus button (5) -> empty Autocomplete (4) -> skips to attachments (3).
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        assertEquals(3, selectionController.getPosition().intValue());
+        verify(mFuseboxCoordinator).selectLastAttachment();
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_shiftTabToFirst_resetsSelectionBeforeActivationChip() {
+        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
+        doReturn(false).when(mKeyEvent).hasNoModifiers();
+        doReturn(true).when(mKeyEvent).hasModifiers(KeyEvent.META_SHIFT_ON);
+        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
+        doReturn(View.GONE).when(mDeleteButton).getVisibility();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
+        doReturn(true)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
+
+        // Simulate view 0 being detached so previewMatchUrl initially keeps the AIM chip hidden
+        // until resetSelection() synchronously restores the default match preview.
+        int[] chipVisibility = {View.GONE};
+        doAnswer(invocation -> chipVisibility[0]).when(mActivationChip).getVisibility();
+        doAnswer(
+                        invocation -> {
+                            chipVisibility[0] = View.VISIBLE;
+                            return null;
+                        })
+                .when(mAutocompleteCoordinator)
+                .resetSelection();
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+        selectionController.selectAutocompleteList();
+
+        when(mAutocompleteCoordinator.getSelectedIndex()).thenReturn(1, 0);
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).resetSelection();
+        assertEquals(1, selectionController.getPosition().intValue());
+        verify(mActivationChip).setSelected(true);
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_shiftTabHeaderSkippedToFirst_selectsLastAttachment() {
+        doReturn(KeyEvent.KEYCODE_TAB).when(mKeyEvent).getKeyCode();
+        doReturn(false).when(mKeyEvent).hasNoModifiers();
+        doReturn(true).when(mKeyEvent).hasModifiers(KeyEvent.META_SHIFT_ON);
+        doReturn(KeyEvent.ACTION_DOWN).when(mKeyEvent).getAction();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
+        doReturn(true)
+                .when(mAutocompleteCoordinator)
+                .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
+        mHasAttachmentsSupplier.set(true);
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+        selectionController.selectAutocompleteList();
+        assertTrue(selectionController.isAutocompleteListSelected());
+
+        // Simulate Shift+Tab skipping an unselectable item at index 1 (2 -> 0).
+        when(mAutocompleteCoordinator.getSelectedIndex()).thenReturn(2, 0);
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).resetSelection();
+        assertEquals(3, selectionController.getPosition().intValue());
+        verify(mFuseboxCoordinator).selectLastAttachment();
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_nonDefaultFirstItemSelectionDoesNotSkipFirstItem() {
+        setUpForwardTabKeyEvent();
+        mPlusButton.setVisibility(View.VISIBLE);
+        doReturn(View.GONE).when(mDeleteButton).getVisibility();
+        doReturn(View.GONE).when(mActivationChip).getVisibility();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(false).when(mAutocompleteCoordinator).isFirstItemSelectedByDefault();
+        doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS)
+                .setUserText("user text");
+        mMediator.beginInput(input);
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+
+        // When the first item is not selected by default (e.g. mobile or Tab Search Overlay),
+        // entering autocomplete selects the first item without re-handling Tab.
+        assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+        verify(mAutocompleteCoordinator).selectFirstItem();
+        verify(mAutocompleteCoordinator, never()).handleKeyEvent(anyInt(), any());
+        assertTrue(selectionController.isAutocompleteListSelected());
+        assertEquals(4, selectionController.getPosition().intValue());
+    }
+
+    @Test
+    public void testHandleKeyNavigationEvent_multipleRoundsOfTabbingRevisitActivationChip() {
+        OmniboxCapabilities.setHasDesktopExperienceForTesting(true);
+        setUpForwardTabKeyEvent();
+        mPlusButton.setVisibility(View.VISIBLE);
+        mMicButton.setVisibility(View.GONE);
+        mNavigateButton.setVisibility(View.GONE);
+        doReturn(View.GONE).when(mDeleteButton).getVisibility();
+        doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
+        doReturn(true).when(mAutocompleteCoordinator).isServingSuggestions();
+        doReturn(true).when(mAutocompleteCoordinator).selectFirstItem();
+
+        var input = mSessionState.getAutocompleteInput();
+        input.setRequestType(AutocompleteRequestType.SEARCH)
+                .setDisplayState(DisplayState.SUGGESTIONS);
+        mMediator.beginInput(input);
+        input.setInitialUserText("https://example.com").setUserText("https://example.com");
+        String[] currentUrlText = {"https://example.com"};
+        doAnswer(invocation -> currentUrlText[0])
+                .when(mUrlCoordinator)
+                .getTextWithoutAutocomplete();
+        doAnswer(
+                        invocation -> {
+                            UrlBarData data = invocation.getArgument(0);
+                            currentUrlText[0] = data.editingText != null ? data.editingText : "";
+                            return true;
+                        })
+                .when(mUrlCoordinator)
+                .setUrlBarData(any(), anyInt(), any());
+
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+
+        for (int round = 0; round < 3; round++) {
+            // UrlBar (0) -> AIM chip (1).
+            clearInvocations(mActivationChip);
+            assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+            assertEquals(1, selectionController.getPosition().intValue());
+            verify(mActivationChip).setSelected(true);
+            assertEquals("", input.getUserText());
+            assertEquals("", currentUrlText[0]);
+
+            // AIM chip (1) -> Autocomplete (4), selects first suggestion.
+            assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+            assertTrue(selectionController.isAutocompleteListSelected());
+            currentUrlText[0] = "https://news.example.com";
+            input.setPreviewMatchUrl(JUnitTestGURLs.BLUE_1);
+
+            // Advance through suggestions, then hit end of dropdown (returns false).
+            doReturn(true)
+                    .when(mAutocompleteCoordinator)
+                    .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
+            assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+            assertTrue(selectionController.isAutocompleteListSelected());
+
+            clearInvocations(mAutocompleteCoordinator, mLocationBarLayout);
+            doReturn(false)
+                    .when(mAutocompleteCoordinator)
+                    .handleKeyEvent(KeyEvent.KEYCODE_TAB, mKeyEvent);
+            assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+            verify(mAutocompleteCoordinator).resetSelection();
+            // Clearing previewed suggestion text must also clear previewMatchUrl and refresh
+            // button/AIM-chip state.
+            assertEquals("", currentUrlText[0]);
+            assertNull(input.getPreviewMatchUrl());
+            verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonState(anyInt());
+            assertFalse(selectionController.isAutocompleteListSelected());
+            assertEquals(5, selectionController.getPosition().intValue()); // Plus button.
+
+            // Plus button (5) -> wraps back to UrlBar (0).
+            assertTrue(mMediator.handleKeyNavigationEvent(KeyEvent.KEYCODE_TAB, mKeyEvent));
+            assertEquals(0, selectionController.getPosition().intValue());
+        }
     }
 
     @Test

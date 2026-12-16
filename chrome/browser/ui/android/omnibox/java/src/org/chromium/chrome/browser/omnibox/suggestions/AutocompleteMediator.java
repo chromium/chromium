@@ -496,6 +496,33 @@ class AutocompleteMediator
         mIgnoreOmniboxItemSelection = true;
     }
 
+    /**
+     * Returns whether the suggestions list selects the first (default) item simultaneously with the
+     * URL bar (i.e. uses {@link TraversalMode#WRAPPING}).
+     */
+    boolean isFirstItemSelectedByDefault() {
+        return mListPropertyModel.get(SuggestionListProperties.SELECTION_MODE)
+                == TraversalMode.WRAPPING;
+    }
+
+    /**
+     * Synchronizes omnibox preview state after dropdown selection is reset. When resetting back to
+     * the default match (index 0) while the view is detached (e.g. scrolled offscreen), the view's
+     * selection callback cannot run synchronously, so focus the default match directly to restore
+     * the omnibox editing text and preview match URL.
+     *
+     * @param selectedIndex The dropdown index selected after reset, or null if parked at sentinel.
+     */
+    void onSelectionReset(@Nullable Integer selectedIndex) {
+        if (selectedIndex != null && selectedIndex == 0 && !mIgnoreOmniboxItemSelection) {
+            AutocompleteMatch match = getDefaultMatch();
+            if (match != null) {
+                onSuggestionFocused(match);
+            }
+        }
+        mIgnoreOmniboxItemSelection = true;
+    }
+
     /** Signals that native initialization has completed. */
     void onNativeInitialized() {
         mDropdownViewInfoListManager.onNativeInitialized();

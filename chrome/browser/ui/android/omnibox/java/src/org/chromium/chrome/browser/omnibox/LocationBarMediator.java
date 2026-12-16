@@ -2871,10 +2871,8 @@ public class LocationBarMediator
             if (fuseboxHandled) return true;
         }
 
-        boolean isTypedStateConventionalRequest =
-                mCurrentInput != null
-                        && !mCurrentInput.isInZeroPrefixContext()
-                        && mCurrentInput.isConventionalRequestType();
+        boolean isFirstItemSelectedByDefault =
+                mAutocompleteCoordinator.isFirstItemSelectedByDefault();
         if (mSelectionController.isAutocompleteListSelected()) {
             if (isActivation) {
                 return mAutocompleteCoordinator.handleKeyEvent(keyCode, event);
@@ -2883,19 +2881,27 @@ public class LocationBarMediator
             Integer positionBeforeHandle = mAutocompleteCoordinator.getSelectedIndex();
             boolean autocompleteHandled = mAutocompleteCoordinator.handleKeyEvent(keyCode, event);
             Integer positionAfterHandle = mAutocompleteCoordinator.getSelectedIndex();
-            boolean autocompleteSelectionMovedFromSecondToFirst =
+            boolean autocompleteSelectionMovedToFirst =
                     Objects.requireNonNullElse(positionAfterHandle, -1) == 0
-                            && Objects.requireNonNullElse(positionBeforeHandle, -1) == 1;
+                            && Objects.requireNonNullElse(positionBeforeHandle, -1) > 0;
             if (!autocompleteHandled) {
                 mAutocompleteCoordinator.resetSelection();
                 if (mCurrentInput != null && mCurrentInput.isInZeroPrefixContext()) {
                     mCurrentInput.setUserText("");
                     pushUrlBarDataFromCurrentInput();
+                    mCurrentInput.setPreviewMatchUrl(null);
+                    updateButtonVisibility();
                 }
-            } else if (isTypedStateConventionalRequest
+            } else if (isFirstItemSelectedByDefault
                     && isBackwardsTab
-                    && autocompleteSelectionMovedFromSecondToFirst) {
+                    && autocompleteSelectionMovedToFirst) {
+                // Ensure default-match preview state (e.g. previewMatchUrl / AIM chip visibility)
+                // is synchronized before moving selection if view 0 was scrolled offscreen.
+                mAutocompleteCoordinator.resetSelection();
                 mSelectionController.selectPreviousItem();
+                if (mSelectionController.getSelectedView() == mFuseboxAttachmentsSelectableView) {
+                    mFuseboxCoordinator.selectLastAttachment();
+                }
             }
 
             if (autocompleteHandled) return true;
@@ -2926,14 +2932,17 @@ public class LocationBarMediator
                 // We just moved backwards to the autocomplete list. The last item of that list
                 // should be selected.
                 boolean autocompleteHasSelectableItems = mAutocompleteCoordinator.selectLastItem();
-                // Special case to avoid selecting an empty suggestions list: move past it if it's
-                // empty.
+                // Move past the autocomplete list if it is empty, or if it only contains the first
+                // item when that item is already selected simultaneously with the URL bar.
                 if (!autocompleteHasSelectableItems) {
                     mSelectionController.selectPreviousItem();
+                } else if (isFirstItemSelectedByDefault
+                        && mAutocompleteCoordinator.isFirstItemSelected()) {
+                    mAutocompleteCoordinator.resetSelection();
+                    mSelectionController.selectPreviousItem();
                 }
-                mAutocompleteCoordinator.selectLastItem();
-            } else if (mSelectionController.getSelectedView()
-                    == mFuseboxAttachmentsSelectableView) {
+            }
+            if (mSelectionController.getSelectedView() == mFuseboxAttachmentsSelectableView) {
                 mFuseboxCoordinator.selectLastAttachment();
             }
         } else if (isForwardTab) {
@@ -2946,14 +2955,14 @@ public class LocationBarMediator
                 // empty.
                 if (!autocompleteHasSelectableItems) {
                     mSelectionController.selectNextItem();
-                } else if (isTypedStateConventionalRequest) {
-                    // Special case for the typed state, where we support nested, simultaneous
-                    // selection. The first item of the autocomplete list is selected at the same
-                    // time
-                    // as the url bar. To avoid needing to tab an extra time to go past this view or
-                    // to
-                    // its own nested selection, we re-handle the event.
-                    mAutocompleteCoordinator.handleKeyEvent(keyCode, event);
+                } else if (isFirstItemSelectedByDefault) {
+                    // Special case when the first item of the autocomplete list is selected
+                    // simultaneously with the url bar. To avoid needing to tab an extra time to go
+                    // past this view or to its own nested selection, we re-handle the event.
+                    if (!mAutocompleteCoordinator.handleKeyEvent(keyCode, event)) {
+                        mAutocompleteCoordinator.resetSelection();
+                        mSelectionController.selectNextItem();
+                    }
                 }
             } else if (mSelectionController.getSelectedView()
                     == mFuseboxAttachmentsSelectableView) {
