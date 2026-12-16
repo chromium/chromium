@@ -140,8 +140,9 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   Document& GetDocument() const { return *document_; }
   // The popup document, if showing, otherwise null.
   Document* GetPopupDocumentIfShowing() const { return popup_document_.Get(); }
-  // Get the focused object or an ancestor if that is not possible.
-  // Use this if side effects are not ok, otherwise use EnsureFocusedObject().
+  // Get the focused object or an ancestor if that is not possible, without
+  // side effects. (Internal callers that allow side effects can use
+  // EnsureFocusedObject().)
   // * In rare cases, the focused element might not have an associated a11y
   // object if it's the descendant of a pruned subtree. In this case, return the
   // root as the focus. This is more likely more likely in a fuzzer than in real
@@ -153,15 +154,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // fallback is rare because focusable objects are generally part of the
   // included subtree.
   AXObject* FocusedObject() const;
-  // Always return a focused object, even if it's in an aria-hidden subtree.
-  // Use this method if side effects are ok, otherwise use FocusedObject().
-  // * If the focused element is not in the included subtree and cannot take
-  // focus (for example, `display: none` before focus fixup), do not discard
-  // `aria-hidden` on an ancestor; return the document root instead.
-  // * Otherwise, if the focus is inside an aria-hidden subtree, discard the
-  // illegal `aria-hidden` and restore the subtree, then return the new
-  // AXObject.
-  AXObject* EnsureFocusedObject();
 
   const ui::AXMode& GetAXMode() const override;
   void SetAXMode(const ui::AXMode&) override;
@@ -224,7 +216,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // otherwise, uses the first unignored ancestor. Returns the object that the
   // children changed occurs on.
   AXObject* ChildrenChanged(AXObject*);
-  void ChildrenChangedWithCleanLayout(AXObject*);
   void ChildrenChanged(Node*) override;
   void ChildrenChanged(const LayoutObject*) override;
   void SlotAssignmentWillChange(Node*) override;
@@ -241,10 +232,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // Return true if the node has previously had aria-hidden="true" that was used
   // illegally, e.g. focus went inside of it.
   bool HasBadAriaHidden(const AXObject&) const;
-  // Mark any aria-hidden ancestors of this object as "bad", ignoring their
-  // aria-hidden markup from this point forward, and rebuild the top aria-hidden
-  // element's subtree without the aria-hidden markup.
-  void DiscardBadAriaHiddenBecauseOfFocus(AXObject& focus);
   // Mark an aria-hidden usage as bad/discarded when used on <body>/<html>/etc.
   void DiscardBadAriaHiddenBecauseOfElement(const AXObject& obj);
 
@@ -333,12 +320,10 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   // Called when the anchor(s) of |positioned_obj| change.
   void CSSAnchorChanged(const LayoutObject* positioned_obj) override;
-  void CSSAnchorChangedWithCleanLayout(Node* positioned_node);
 
   // Called by a node when text or a text equivalent (e.g. alt) attribute is
   // changed.
   void TextChanged(const LayoutObject*) override;
-  void TextChangedWithCleanLayout(Node* optional_node, AXObject*);
 
   // Called when fragments in the LayoutBlockFlow associated with
   // `object`changed.
@@ -346,10 +331,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   void DocumentTitleChanged() override;
 
-  // Returns true if we can immediately process tree updates for this node.
-  // The main reason we cannot is lacking enough context to determine the
-  // relevance of a whitespace node.
-  bool IsReadyToProcessTreeUpdatesForNode(const Node*);
   // Called when a node is connected to the document.
   void NodeIsConnected(Node*) override;
   // Called when a node is attached to the layout tree.
@@ -413,10 +394,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   void InlineTextBoxesUpdated(LayoutObject*) override;
 
-  // Get the amount of time, in ms, that event processing should be deferred
-  // in order to more efficiently batch changes.
-  int GetDeferredEventsDelay() const;
-
   // Get the amount of time, in ms, that location serialization should be
   // deferred in order to more efficiently batch changes.
   int GetLocationSerializationDelay();
@@ -470,7 +447,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // be created. For instance, not all HTMLElements can have an AXObject,
   // such as <head> or <script> tags.
   AXObject* GetOrCreate(LayoutObject*, AXObject* parent);
-  AXObject* GetOrCreate(LayoutObject* layout_object);
   AXObject* GetOrCreate(const Node*, AXObject* parent) override;
   AXObject* GetOrCreate(Node*, AXObject* parent);
   AXObject* GetOrCreate(AXBlockFlowIterator::FragmentIndex index,
@@ -510,40 +486,17 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   void MarkAXObjectDirtyWithCleanLayout(AXObject*);
 
-  void MarkAXSubtreeDirtyWithCleanLayout(AXObject*);
   void MarkSubtreeDirty(Node*) override;
-  void NotifySubtreeDirty(AXObject* obj);
 
   // Set the parent of the AXObject associated with |child|. If no parent is
   // possible, this means the child can no longer be in the AXTree, so remove
   // any AXObject subtree associated with the child.
   void RestoreParentOrPrune(Node* child_node);
-  void RestoreParentOrPruneWithCleanLayout(Node* child_node);
 
-  // When an object is created or its id changes, this must be called so that
-  // the relation cache is updated.
-  void MaybeNewRelationTarget(Node& node, AXObject* obj);
-
-  void HandleActiveDescendantChangedWithCleanLayout(Node*);
-  void NameDependentRolesMaybeChangedWithCleanLayout(Node*);
-  void TableCellRoleMaybeChanged(Node* node);
-  void HandleRoleMaybeChangedWithCleanLayout(Node*);
-  void HandleRoleChangeWithCleanLayout(Node*);
-  void HandleAriaExpandedChangeWithCleanLayout(Node*);
   void HandleAriaSelectedChangedWithCleanLayout(Node*);
-  void HandleAriaPressedChangedWithCleanLayout(Node*);
-  void HandleNodeLostFocusWithCleanLayout(Node*);
-  void HandleNodeGainedFocusWithCleanLayout(Node*);
-  void NodeIsAttachedWithCleanLayout(Node*);
-  void HandleValidationMessageVisibilityChangedWithCleanLayout(const Node*);
-  void HandleEditableTextContentChangedWithCleanLayout(Node*);
-  void UpdateAriaOwnsWithCleanLayout(Node*);
-  void UpdateTableRoleWithCleanLayout(Node*);
-  void HandleUpdateMenuListPopupWithCleanLayout(Node*, bool did_show = false);
 
   AXID GenerateAXID() const override;
 
-  void PostNotification(const LayoutObject*, ax::mojom::blink::Event);
   void PostNotification(Node*, ax::mojom::blink::Event);
   void PostNotification(AXObject*, ax::mojom::blink::Event);
 
@@ -564,9 +517,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   void ValidatedAriaOwnedChildren(const AXObject* owner,
                                   HeapVector<Member<AXObject>>& owned_children);
 
-  // Given a <map> element, get the image currently associated with it, if any.
-  AXObject* GetAXImageForMap(const HTMLMapElement& map);
-
   // Adds |object| to |fixed_or_sticky_node_ids_| if it has a fixed or sticky
   // position.
   void AddToFixedOrStickyNodeList(const AXObject* object);
@@ -584,7 +534,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   // Plugin support. These could in (along with the tree source/serializer
   // fields) move to their own subclass of AXObject.
-  void AddPluginTreeToUpdate(ui::AXTreeUpdate* update);
   ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
   GetPluginTreeSource();
   void SetPluginTreeSource(
@@ -623,9 +572,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   static bool IsRelevantSlotElement(const HTMLSlotElement& slot);
   static Node* GetClosestNodeForLayoutObject(const LayoutObject* layout_object);
 
-  // Token to return this token in the next IPC, so that RenderFrameHostImpl
-  // can discard stale data, when the token does not match the expected token.
-  std::optional<uint32_t> reset_token_;
   void SetSerializationResetToken(uint32_t token) override {
     reset_token_ = token;
   }
@@ -641,9 +587,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   bool HasPendingLocationChange(AXID id) const {
     return changed_bounds_ids_.Contains(id);
   }
-
-  // Sends the location changes over mojo to the browser process.
-  void SerializeLocationChanges();
 
   // This method is used to fulfill accessibility tree snapshot requests.
   void SerializeEntireTreeAndDispose(
@@ -690,7 +633,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
     lifecycle_.EnsureStateAtMost(AXObjectCacheLifecycle::kDeferTreeUpdates);
   }
   wtf_size_t PendingPostLayoutCallbacksCountForTesting() const;
-  bool HasPendingPostLayoutDrainForTesting() const;
   bool IsDirty() override;
 
   // The generation ID is used in conjunction with a temporary cache to store
@@ -738,11 +680,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   }
 
   bool EntireDocumentIsDirty() const { return mark_all_dirty_; }
-  // Assert that tree is completely up-to-date.
-  void CheckTreeIsFinalized();
-  void CheckStyleIsComplete(Document& document) const;
-
-  bool SerializeUpdatesAndEvents();
 
   const AXBlockFlowData* GetBlockFlowData(const AXObject* ax_object);
 
@@ -794,7 +731,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // AXObjectCache and AXTreeSerializer.
   void UpdateIncludedNodeCount(const AXObject* obj);
   size_t GetIncludedNodeCount() const { return included_node_count_; }
-  void UpdatePluginIncludedNodeCount();
   size_t GetPluginIncludedNodeCount() const {
     return plugin_included_node_count_;
   }
@@ -807,13 +743,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // as focusable objects requiring a name.
   bool IsInternalUICheckerOn(const AXObject& obj) const;
 #endif  // AX_FAIL_FAST_BUILD()
-
-  // Used to turn on accessibility checks for internal Web UI, e.g. history,
-  // preferences, etc. Will trigger DCHECKS so that WebUI with basic a11y errors
-  // fail tests.
-  // TODO(accessibility) Use for more things that have 0% false positives, such
-  // as focusable objects requiring a name.
-  bool IsInternalUICheckerOn() const { return internal_ui_checker_on_; }
 
   struct TreeUpdateParams final : public GarbageCollected<TreeUpdateParams> {
     TreeUpdateParams(
@@ -1120,7 +1049,9 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // Any popup document except for the popup for <select size=1>.
   Member<Document> popup_document_;
 
+#if AX_FAIL_FAST_BUILD()
   const bool internal_ui_checker_on_;
+#endif
 
   ui::AXMode ax_mode_;
 
@@ -1252,6 +1183,64 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // layout is clean. These callbacks are stored in tree_update_callback_queue_,
   // and have names like FooBarredWithCleanLayout().
   void ProcessCleanLayoutCallbacks(Document&);
+
+  // Always return a focused object, even if it's in an aria-hidden subtree.
+  // Use this method if side effects are ok, otherwise use FocusedObject().
+  // * If the focused element is not in the included subtree and cannot take
+  // focus (for example, `display: none` before focus fixup), do not discard
+  // `aria-hidden` on an ancestor; return the document root instead.
+  // * Otherwise, if the focus is inside an aria-hidden subtree, discard the
+  // illegal `aria-hidden` and restore the subtree, then return the new
+  // AXObject.
+  AXObject* EnsureFocusedObject();
+  void ChildrenChangedWithCleanLayout(AXObject*);
+  // Mark any aria-hidden ancestors of this object as "bad", ignoring their
+  // aria-hidden markup from this point forward, and rebuild the top aria-hidden
+  // element's subtree without the aria-hidden markup.
+  void DiscardBadAriaHiddenBecauseOfFocus(AXObject& focus);
+  void CSSAnchorChangedWithCleanLayout(Node* positioned_node);
+  void TextChangedWithCleanLayout(Node* optional_node, AXObject*);
+  // Returns true if we can immediately process tree updates for this node.
+  // The main reason we cannot is lacking enough context to determine the
+  // relevance of a whitespace node.
+  bool IsReadyToProcessTreeUpdatesForNode(const Node*);
+  // Get the amount of time, in ms, that event processing should be deferred
+  // in order to more efficiently batch changes.
+  int GetDeferredEventsDelay() const;
+  void MarkAXSubtreeDirtyWithCleanLayout(AXObject*);
+  void NotifySubtreeDirty(AXObject* obj);
+  void RestoreParentOrPruneWithCleanLayout(Node* child_node);
+  // When an object is created or its id changes, this must be called so that
+  // the relation cache is updated.
+  void MaybeNewRelationTarget(Node& node, AXObject* obj);
+  void HandleActiveDescendantChangedWithCleanLayout(Node*);
+  void NameDependentRolesMaybeChangedWithCleanLayout(Node*);
+  void TableCellRoleMaybeChanged(Node* node);
+  void HandleRoleMaybeChangedWithCleanLayout(Node*);
+  void HandleRoleChangeWithCleanLayout(Node*);
+  void HandleAriaExpandedChangeWithCleanLayout(Node*);
+  void HandleAriaPressedChangedWithCleanLayout(Node*);
+  void HandleNodeLostFocusWithCleanLayout(Node*);
+  void HandleNodeGainedFocusWithCleanLayout(Node*);
+  void NodeIsAttachedWithCleanLayout(Node*);
+  void HandleValidationMessageVisibilityChangedWithCleanLayout(const Node*);
+  void HandleEditableTextContentChangedWithCleanLayout(Node*);
+  void UpdateAriaOwnsWithCleanLayout(Node*);
+  void UpdateTableRoleWithCleanLayout(Node*);
+  void HandleUpdateMenuListPopupWithCleanLayout(Node*, bool did_show = false);
+  // Given a <map> element, get the image currently associated with it, if any.
+  AXObject* GetAXImageForMap(const HTMLMapElement& map);
+  void AddPluginTreeToUpdate(ui::AXTreeUpdate* update);
+  // Sends the location changes over mojo to the browser process.
+  void SerializeLocationChanges();
+  bool HasPendingPostLayoutDrainForTesting() const;
+  // Assert that tree is completely up-to-date.
+  void CheckTreeIsFinalized();
+  void CheckStyleIsComplete(Document& document) const;
+  bool SerializeUpdatesAndEvents();
+#if AX_FAIL_FAST_BUILD()
+  void UpdatePluginIncludedNodeCount();
+#endif  // AX_FAIL_FAST_BUILD()
 
   // Get the currently focused Node (an element or a document).
   Node* FocusedNode() const;
@@ -1652,6 +1641,10 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   // The ID of the object to fetch image data for.
   AXID image_data_node_id_ = ui::AXNodeData::kInvalidAXID;
+
+  // Token to return in the next IPC, so that RenderFrameHostImpl can discard
+  // stale data when the token does not match the expected token.
+  std::optional<uint32_t> reset_token_;
 
   gfx::Size max_image_data_size_;
 

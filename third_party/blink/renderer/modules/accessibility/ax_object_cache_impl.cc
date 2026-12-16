@@ -935,12 +935,14 @@ AXObjectCacheImpl::AXObjectCacheImpl(Document& document,
                                      const ui::AXMode& ax_mode,
                                      bool for_snapshot_only)
     : document_(document),
+#if AX_FAIL_FAST_BUILD()
 #if DCHECK_IS_ON()
       // TODO(accessibility): turn on the UI checker for devtools.
       internal_ui_checker_on_(GetDocument().Url().Protocol() == "chrome"),
 #else
       internal_ui_checker_on_(false),
 #endif
+#endif  // AX_FAIL_FAST_BUILD()
       ax_mode_(ax_mode),
       validation_message_axid_(0),
       active_aria_modal_dialog_(nullptr),
@@ -4456,13 +4458,6 @@ void AXObjectCacheImpl::ProcessCleanLayoutCallbacks(Document& document) {
       FireTreeUpdatedEventForAXID(tree_update, document);
     }
   }
-}
-
-void AXObjectCacheImpl::PostNotification(const LayoutObject* layout_object,
-                                         ax::mojom::blink::Event notification) {
-  if (!layout_object)
-    return;
-  PostNotification(Get(layout_object), notification);
 }
 
 void AXObjectCacheImpl::PostNotification(Node* node,
