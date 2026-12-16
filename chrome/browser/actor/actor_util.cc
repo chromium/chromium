@@ -161,7 +161,10 @@ bool IsRunningBackgroundActorTask(content::WebContents& source_contents) {
   }
 
   tabs::TabInterface* task_tab =
-      tabs::TabInterface::GetFromContents(&source_contents);
+      tabs::TabInterface::MaybeGetFromContents(&source_contents);
+  if (!task_tab) {
+    return true;
+  }
   if (task_tab->IsActivated()) {
     // The tab in which the task is running is active, so the task isn't in the
     // background.

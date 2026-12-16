@@ -9,14 +9,24 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
+#include "components/actor/core/task_id.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "net/http/http_response_headers.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -413,6 +423,34 @@ TEST_F(ActorUtilTest,
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              allowed_url);
   EXPECT_TRUE(observer.HasUrlChanged());
+}
+
+class ActorUtilHeadlessTest : public ActorUtilTest {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{features::kGlicActor};
+};
+
+TEST_F(ActorUtilHeadlessTest, IsRunningBackgroundActorTask_HeadlessSurface) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  content::WebContents* contents =
+      headless.actor_surface_handle().Get()->GetWebContents();
+  ASSERT_TRUE(contents);
+
+  EXPECT_FALSE(IsRunningBackgroundActorTask(*contents));
+
+  TaskId task_id = actor_service->CreateTask(TestTaskSourceInfo(),
+                                             NoEnterprisePolicyChecker());
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
+  EXPECT_TRUE(IsRunningBackgroundActorTask(*contents));
+
+  actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_FALSE(IsRunningBackgroundActorTask(*contents));
 }
 
 }  // namespace
