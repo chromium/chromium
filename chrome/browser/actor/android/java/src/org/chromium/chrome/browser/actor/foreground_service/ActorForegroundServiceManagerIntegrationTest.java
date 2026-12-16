@@ -60,6 +60,7 @@ import org.chromium.chrome.browser.actor.notifications.ActorNotificationService;
 import org.chromium.chrome.browser.actor.ui.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeNotifier;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
@@ -309,6 +310,53 @@ public class ActorForegroundServiceManagerIntegrationTest {
             }
         }
         return promotedTaskIds;
+    }
+
+    private List<NotificationEntry> getPostsSince(int postCount) {
+        return new ArrayList<>(mPostedNotifications.subList(postCount, mPostedNotifications.size()));
+    }
+
+    @Test
+    public void testNotificationPermissionGranted_RepostsEachActiveTaskOnceSilently() {
+        ActorTask task1 = createTask(1, "Task 1");
+        ActorTask task2 = createTask(2, "Task 2");
+        transitionTask(task1, ActorTaskState.ACTING);
+        transitionTask(task2, ActorTaskState.ACTING);
+        mNotificationService.resendWorkingNotificationLoudly(1);
+        assertEquals(1, mPinnedFgsNotificationId);
+        assertFalse(isSilent(mPostedNotifications.get(mPostedNotifications.size() - 1).notification));
+
+        int postCountBeforeGrant = mPostedNotifications.size();
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(true);
+        ShadowLooper.idleMainLooper();
+
+        List<Integer> postedIds = new ArrayList<>();
+        for (NotificationEntry entry : getPostsSince(postCountBeforeGrant)) {
+            postedIds.add(entry.id);
+            assertTrue("Reposts must not alert again", isSilent(entry.notification));
+        }
+        assertEquals(List.of(1, 2), postedIds.stream().sorted().toList());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING)
+    public void testNotificationPermissionGranted_RepostsPendingTaskPlaceholderSilently() {
+        int placeholderId = ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID;
+        mManager.onPendingTaskCountChanged(1);
+        ShadowLooper.idleMainLooper();
+        assertEquals(placeholderId, mPinnedFgsNotificationId);
+        Notification placeholder = findNotification(/* tag= */ null, placeholderId);
+        assertNotNull(placeholder);
+        assertFalse(isSilent(placeholder));
+
+        int postCountBeforeGrant = mPostedNotifications.size();
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(true);
+        ShadowLooper.idleMainLooper();
+
+        List<NotificationEntry> posts = getPostsSince(postCountBeforeGrant);
+        assertEquals(1, posts.size());
+        assertEquals(placeholderId, posts.get(0).id);
+        assertTrue("The repost must not alert again", isSilent(posts.get(0).notification));
     }
 
     @Test

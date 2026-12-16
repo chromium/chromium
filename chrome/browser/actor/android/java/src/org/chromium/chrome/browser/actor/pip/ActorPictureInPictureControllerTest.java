@@ -20,6 +20,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -70,6 +71,9 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
+import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
+import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeNotifier;
+import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeReceiver;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
@@ -175,7 +179,17 @@ public class ActorPictureInPictureControllerTest {
 
     @After
     public void tearDown() {
+        mController.destroy();
         DeviceInfo.resetIsDesktopForTesting();
+    }
+
+    private static void broadcastChannelBlockState(String channelId, boolean blocked) {
+        Intent intent =
+                new Intent(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED);
+        intent.putExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID, channelId);
+        intent.putExtra(NotificationManager.EXTRA_BLOCKED_STATE, blocked);
+        new NotificationPermissionChangeReceiver()
+                .onReceive(ContextUtils.getApplicationContext(), intent);
     }
 
     private ActorTask createMockActorTask(int taskId, String title, @ActorTaskState int state) {
@@ -251,6 +265,7 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testOnPictureInPictureEvent_Exited_HidesOverview() {
         Runnable mockHideTabSwitcher = mock(Runnable.class);
+        mController.destroy();
         mController =
                 new ActorPictureInPictureController(
                         mActivity,
@@ -286,6 +301,7 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testExitPip_WithNonActorIntent_SkipsTabSelection() {
         Runnable mockHideTabSwitcher = mock(Runnable.class);
+        mController.destroy();
         mController =
                 new ActorPictureInPictureController(
                         mActivity,
@@ -319,6 +335,7 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testExitPip_ManualExpand_PerformsTabSelection() {
         Runnable mockHideTabSwitcher = mock(Runnable.class);
+        mController.destroy();
         mController =
                 new ActorPictureInPictureController(
                         mActivity,
@@ -349,6 +366,7 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testExitPip_WithActorIntent_PerformsTabSelection() {
         Runnable mockHideTabSwitcher = mock(Runnable.class);
+        mController.destroy();
         mController =
                 new ActorPictureInPictureController(
                         mActivity,
@@ -384,6 +402,7 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testEnterPip_CancelsPendingTabSelection() {
         Runnable mockHideTabSwitcher = mock(Runnable.class);
+        mController.destroy();
         mController =
                 new ActorPictureInPictureController(
                         mActivity,
@@ -939,5 +958,103 @@ public class ActorPictureInPictureControllerTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(initialParamsCount, mActivity.mSetPictureInPictureParamsCount);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testNotificationPermissionGranted_DisablesAutoEnterPip() {
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        mController.onTaskStateChanged(101, ActorTaskState.ACTING);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+        assertEquals(1, mActivity.mPictureInPictureParams.getActions().size());
+
+        NotificationProxyUtils.setNotificationEnabledForTest(true);
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertFalse(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+        assertTrue(mActivity.mPictureInPictureParams.getActions().isEmpty());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testNotificationPermissionGrantedInPip_KeepsPipActions() {
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        mController.onTaskStateChanged(101, ActorTaskState.ACTING);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mController.setInActorPiPForTesting(true);
+        int paramsCount = mActivity.mSetPictureInPictureParamsCount;
+
+        NotificationProxyUtils.setNotificationEnabledForTest(true);
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(paramsCount, mActivity.mSetPictureInPictureParamsCount);
+        assertEquals(1, mActivity.mPictureInPictureParams.getActions().size());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testNotificationPermissionRevoked_ReenablesAutoEnterPip() {
+        NotificationProxyUtils.setNotificationEnabledForTest(true);
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        mController.onTaskStateChanged(101, ActorTaskState.ACTING);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(mController.shouldEnterPip());
+
+        NotificationProxyUtils.setNotificationEnabledForTest(false);
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNotNull(mActivity.mPictureInPictureParams);
+        assertTrue(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+        assertEquals(1, mActivity.mPictureInPictureParams.getActions().size());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testOtherChannelChange_DoesNotRefreshPip() {
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        RobolectricUtil.runAllBackgroundAndUi();
+        int paramsCount = mActivity.mSetPictureInPictureParamsCount;
+
+        broadcastChannelBlockState(ChromeChannelDefinitions.ChannelId.BROWSER, /* blocked= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(paramsCount, mActivity.mSetPictureInPictureParamsCount);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testActorChannelChange_RefreshesPip() {
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        broadcastChannelBlockState(ChromeChannelDefinitions.ChannelId.ACTOR, /* blocked= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNotNull(mActivity.mPictureInPictureParams);
+        assertTrue(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testDestroy_StopsObservingNotificationPermission() {
+        createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        mController.destroy();
+        RobolectricUtil.runAllBackgroundAndUi();
+        int paramsCount = mActivity.mSetPictureInPictureParamsCount;
+
+        NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(paramsCount, mActivity.mSetPictureInPictureParamsCount);
     }
 }

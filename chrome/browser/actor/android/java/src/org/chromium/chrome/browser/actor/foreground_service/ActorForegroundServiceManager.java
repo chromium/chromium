@@ -34,6 +34,8 @@ import org.chromium.chrome.browser.actor.notifications.ActorNotificationService;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
+import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
+import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeNotifier;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.browser_ui.notifications.NotificationWrapper;
@@ -78,6 +80,20 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
             };
 
     private final Set<Integer> mActiveTaskIds = new HashSet<>();
+    private final NotificationPermissionChangeNotifier.Observer mNotificationPermissionObserver =
+            new NotificationPermissionChangeNotifier.Observer() {
+                @Override
+                public void onAppNotificationPermissionChanged(boolean enabled) {
+                    if (enabled) onNotificationPermissionGranted();
+                }
+
+                @Override
+                public void onNotificationChannelStateChanged(String channelId, boolean enabled) {
+                    if (enabled && ChromeChannelDefinitions.ChannelId.ACTOR.equals(channelId)) {
+                        onNotificationPermissionGranted();
+                    }
+                }
+            };
     private int mPendingTaskCount;
     private boolean mStopServiceDelayed;
     // This is true when context.bindService has been called and before context.unbindService.
@@ -144,6 +160,7 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
 
     private void setKeyedService(@Nullable ActorKeyedService service) {
         if (mKeyedService != null) {
+            NotificationPermissionChangeNotifier.removeObserver(mNotificationPermissionObserver);
             mKeyedService.removeObserver(this);
             mKeyedService.removeObserver(ActorMetrics.getInstance());
             // If we are switching or clearing, clear state.
@@ -164,6 +181,7 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
             // Otherwise, mode detection would misclassify Foreground tasks due to early cleanup.
             mKeyedService.addObserver(ActorMetrics.getInstance());
             mKeyedService.addObserver(this);
+            NotificationPermissionChangeNotifier.addObserver(mNotificationPermissionObserver);
             mPendingTaskCount = mKeyedService.getPendingTasksCount();
             if (mNotificationService == null) {
                 mNotificationService = new ActorNotificationService(mKeyedService);
@@ -205,6 +223,24 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
         if (mNotificationService == null) return;
         for (int taskId : mActiveTaskIds) {
             mNotificationService.resendWorkingNotificationLoudly(taskId);
+        }
+    }
+
+    // Android drops notifications posted while permission was denied, so the notifications the
+    // user should see are posted again, even when unchanged. They are posted silently because the
+    // notifier may report the same grant more than once.
+    private void onNotificationPermissionGranted() {
+        if (mNotificationService == null) return;
+        for (int taskId : mActiveTaskIds) {
+            mNotificationService.repostNotification(taskId, isWarningMode(taskId));
+        }
+        if (hasPendingTasks()
+                && mPinnedNotificationId
+                        == ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID) {
+            startOrUpdateForegroundService(
+                    ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID,
+                    ActorNotificationFactory.buildTaskStartsSoonNotification(/* isSilent= */ true)
+                            .getNotification());
         }
     }
 
