@@ -18,6 +18,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
+import org.chromium.base.TraceEvent;
 import org.chromium.build.annotations.NonNull;
 import org.chromium.build.annotations.NullUnmarked;
 import org.chromium.build.annotations.Nullable;
@@ -283,41 +284,57 @@ public class X509Util {
     }
 
     /**
-     * Creates a X509TrustManagerExtensions backed up by the given key store. When null is passed as
+     * Pairs an {@link X509TrustManager} (needed by {@link TrustManagersHelper}) with its wrapped
+     * {@link X509TrustManagerExtensions}.
+     */
+    private static final class TrustManagerWithExtensions {
+        final @NonNull X509TrustManager mRaw;
+        final @NonNull X509TrustManagerExtensions mExtensions;
+
+        TrustManagerWithExtensions(@NonNull X509TrustManager raw) {
+            mExtensions = new X509TrustManagerExtensions(raw);
+            mRaw = raw;
+        }
+    }
+
+    /**
+     * Creates a TrustManagerWithExtensions backed up by the given key store. When null is passed as
      * a key store, system default trust store is used. Returns null if no created TrustManager was
      * suitable.
      *
      * @throws KeyStoreException, NoSuchAlgorithmException on error initializing the TrustManager.
      */
-    private static @Nullable X509TrustManagerExtensions createTrustManager(
+    private static @Nullable TrustManagerWithExtensions createTrustManager(
             @Nullable KeyStore keyStore) throws KeyStoreException, NoSuchAlgorithmException {
-        String algorithm = TrustManagerFactory.getDefaultAlgorithm();
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance(algorithm);
-        tmf.init(keyStore);
+        try (TraceEvent e = TraceEvent.scoped("X509Util#createTrustManager")) {
+            String algorithm = TrustManagerFactory.getDefaultAlgorithm();
+            TrustManagerFactory tmf = TrustManagerFactory.getInstance(algorithm);
+            tmf.init(keyStore);
 
-        TrustManager[] trustManagers = null;
-        try {
-            trustManagers = tmf.getTrustManagers();
-        } catch (RuntimeException e) {
-            // https://crbug.com/937354: getTrustManagers() can unexpectedly throw
-            // runtime exceptions, most often while processing the network security
-            // config XML file.
-            Log.e(TAG, "TrustManagerFactory.getTrustManagers() unexpectedly threw: %s", e);
-            throw new KeyStoreException(e);
-        }
+            TrustManager[] trustManagers = null;
+            try {
+                trustManagers = tmf.getTrustManagers();
+            } catch (RuntimeException ex) {
+                // https://crbug.com/937354: getTrustManagers() can unexpectedly throw
+                // runtime exceptions, most often while processing the network security
+                // config XML file.
+                Log.e(TAG, "TrustManagerFactory.getTrustManagers() unexpectedly threw: %s", ex);
+                throw new KeyStoreException(ex);
+            }
 
-        for (TrustManager tm : trustManagers) {
-            if (tm instanceof X509TrustManager) {
-                try {
-                    return new X509TrustManagerExtensions((X509TrustManager) tm);
-                } catch (IllegalArgumentException e) {
-                    String className = tm.getClass().getName();
-                    Log.e(TAG, "Error creating trust manager (" + className + "): " + e);
+            for (TrustManager tm : trustManagers) {
+                if (tm instanceof X509TrustManager) {
+                    try {
+                        return new TrustManagerWithExtensions((X509TrustManager) tm);
+                    } catch (IllegalArgumentException ex) {
+                        String className = tm.getClass().getName();
+                        Log.e(TAG, "Error creating trust manager (" + className + "): " + ex);
+                    }
                 }
             }
+            Log.e(TAG, "Could not find suitable trust manager");
+            return null;
         }
-        Log.e(TAG, "Could not find suitable trust manager");
-        return null;
     }
 
     /** Convert a DER encoded certificate to an X509Certificate. */
@@ -448,6 +465,30 @@ public class X509Util {
     }
 
     /**
+     * Returns the Trust Anchor IDs to advertise in ClientHello for {@code host} (concatenated
+     * non-empty 8-bit length-prefixed binary IDs, matching BoringSSL's wire format), or {@code
+     * null} if the {@code trust_anchors} extension should be omitted (for example, when the API is
+     * unavailable, {@code host} is invalid, or the platform returns no eligible anchors).
+     *
+     * <p>An empty array ({@code byte[0]}) is distinct from {@code null} and signals client support
+     * for the TLS Trust Anchor Identifiers recovery flow (see
+     * https://www.ietf.org/archive/id/draft-ietf-tls-trust-anchor-ids-08.html#name-recovery).
+     * Callers that do not implement the recovery flow should treat an empty array the same as
+     * {@code null} and omit the extension.
+     */
+    static byte @Nullable [] getRequestedTrustAnchorIds(String host) {
+        try (TraceEvent e = TraceEvent.scoped("X509Util#getRequestedTrustAnchorIds")) {
+            if (!TrustManagersHelper.isAvailable()) {
+                return null;
+            }
+            // TODO(crbug.com/546388945): Evaluate moving cold-start sCertVerifier initialization
+            // off the network thread if pre-ClientHello lookup adds noticeable latency.
+            CertificateVerifier certVerifier = sCertVerifier.get();
+            return certVerifier != null ? certVerifier.getRequestedTrustAnchorIds(host) : null;
+        }
+    }
+
+    /**
      * Get the list of user-added roots.
      *
      * @return DER-encoded list of user-added roots.
@@ -524,11 +565,38 @@ public class X509Util {
                 new HashSet<Pair<X500Principal, PublicKey>>();
 
         /** Trust manager backed up by the read-only system certificate store. */
-        private final @Nullable X509TrustManagerExtensions mTrustManager;
+        private final @Nullable TrustManagerWithExtensions mTrustManager;
+
+        /** Lazily cached result of {@link TrustManagersHelper#isSupportedTrustManager}. */
+        private volatile @Nullable Boolean mSupportsTrustAnchorIds;
 
         public CertificateVerifier(@Nullable KeyStore keyStore)
                 throws KeyStoreException, NoSuchAlgorithmException {
             mTrustManager = X509Util.createTrustManager(keyStore);
+        }
+
+        private boolean supportsTrustAnchorIds(@NonNull X509TrustManager trustManager) {
+            Boolean supported = mSupportsTrustAnchorIds;
+            if (supported == null) {
+                supported = TrustManagersHelper.isSupportedTrustManager(trustManager);
+                mSupportsTrustAnchorIds = supported;
+            }
+            return supported;
+        }
+
+        public byte @Nullable [] getRequestedTrustAnchorIds(String host) {
+            if (mTrustManager == null || !supportsTrustAnchorIds(mTrustManager.mRaw)) {
+                return null;
+            }
+            try (TraceEvent ignored =
+                    TraceEvent.scoped("TrustManagersHelper#getRequestedTrustAnchorIds")) {
+                return TrustManagersHelper.getRequestedTrustAnchorIds(mTrustManager.mRaw, host);
+            } catch (IllegalArgumentException e) {
+                // ApplicationConfig#getConfigForHostname throws IllegalArgumentException for
+                // invalid hostnames such as those starting with a dot (see
+                // https://crbug.com/558378904).
+                return null;
+            }
         }
 
         public AndroidCertVerifyResult verifyServerCertificates(
@@ -588,7 +656,7 @@ public class X509Util {
             try {
                 verifiedChain =
                         checkServerTrustedIgnoringRuntimeException(
-                                mTrustManager,
+                                mTrustManager.mExtensions,
                                 serverCertificates,
                                 authType,
                                 host,

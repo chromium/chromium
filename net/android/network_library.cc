@@ -7,6 +7,7 @@
 #include <android/multinetwork.h>
 #include <dlfcn.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,6 +29,7 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
 #include "net/base/cronet_buildflags.h"
 #include "net/base/features.h"
@@ -107,6 +109,21 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
 
   ExtractCertVerifyResult(result, status, is_issued_by_known_root,
                           verified_chain);
+}
+
+std::optional<std::vector<uint8_t>> GetRequestedTrustAnchorIds(
+    std::string_view host) {
+  TRACE_EVENT0("net", "AndroidNetworkLibrary::GetRequestedTrustAnchorIds");
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jbyteArray> java_ids =
+      Java_AndroidNetworkLibrary_getRequestedTrustAnchorIds(env,
+                                                            std::string(host));
+  std::optional<std::vector<uint8_t>> ids;
+  if (!java_ids.is_null()) {
+    ids.emplace();
+    base::android::JavaByteArrayToByteVector(env, java_ids, &*ids);
+  }
+  return ids;
 }
 
 void AddTestRootCertificate(base::span<const uint8_t> cert) {

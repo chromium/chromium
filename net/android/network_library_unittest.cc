@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -304,5 +305,17 @@ TEST(NetworkLibraryTest, SortAddressesNotSupported) {
   EXPECT_FALSE(IsSortAddressesSupported());
 }
 #endif  // BUILDFLAG(CRONET_FOR_AOSP_BUILD)
+
+TEST(NetworkLibraryTest, GetRequestedTrustAnchorIds) {
+  // Verifies that GetRequestedTrustAnchorIds can be called without crashing.
+  (void)GetRequestedTrustAnchorIds("example.com");
+}
+
+TEST(NetworkLibraryTest, GetRequestedTrustAnchorIds_InvalidHostname) {
+  // Verifies that GetRequestedTrustAnchorIds does not crash with an
+  // IllegalArgumentException on hostnames with a leading dot.
+  EXPECT_EQ(std::nullopt, GetRequestedTrustAnchorIds(".example.com"));
+  EXPECT_EQ(std::nullopt, GetRequestedTrustAnchorIds("."));
+}
 
 }  // namespace net::android

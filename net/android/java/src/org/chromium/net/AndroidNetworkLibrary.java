@@ -135,6 +135,19 @@ class AndroidNetworkLibrary {
     }
 
     /**
+     * Returns the TLS wire-encoded Trust Anchor IDs to advertise in ClientHello for {@code host}
+     * (concatenated non-empty 8-bit length-prefixed binary IDs, with no leading 16-bit list
+     * length), or {@code null} if the {@code trust_anchors} extension should be omitted. An empty
+     * array signals client support for the recovery flow (see
+     * https://www.ietf.org/archive/id/draft-ietf-tls-trust-anchor-ids-08.html#name-recovery).
+     */
+    @CalledByNative
+    public static byte @Nullable [] getRequestedTrustAnchorIds(
+            @JniType("std::string") String host) {
+        return X509Util.getRequestedTrustAnchorIds(host);
+    }
+
+    /**
      * Get the list of user-added roots.
      *
      * @return DER-encoded list of user-added roots.

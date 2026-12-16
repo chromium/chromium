@@ -49,6 +49,21 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
                          bool* is_issued_by_known_root,
                          std::vector<std::string>* verified_chain);
 
+// Returns the TLS wire-encoded Trust Anchor IDs to advertise in ClientHello
+// for `host` (a concatenation of non-empty 8-bit length-prefixed binary IDs,
+// without a leading 16-bit list length), or std::nullopt if the
+// `trust_anchors` extension should be omitted. An empty vector signals client
+// support for the recovery flow defined in
+// https://www.ietf.org/archive/id/draft-ietf-tls-trust-anchor-ids-08.html#name-recovery;
+// callers that do not implement recovery should treat it the same as
+// std::nullopt.
+//
+// `host` must be an ASCII (A-label) domain name or an unbracketed IP literal.
+// Safe to call from any thread; the first call may initialize the platform
+// trust manager.
+NET_EXPORT_PRIVATE std::optional<std::vector<uint8_t>>
+GetRequestedTrustAnchorIds(std::string_view host);
+
 // Adds a certificate as a root trust certificate to the trust manager.
 // |cert| is DER encoded certificate, |len| is its length in bytes.
 void AddTestRootCertificate(base::span<const uint8_t> cert);
