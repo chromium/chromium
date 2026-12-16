@@ -4905,10 +4905,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       static_cast<int64_t>(lens::MimeType::kAnnotatedPageContent));
 }
 
-// TODO - crbug.com/400650442: Deflake and re-enable this test.
-IN_PROC_BROWSER_TEST_F(
-    LensOverlayControllerLegacySidePanelBrowserTest,
-    DISABLED_RecordQueryIssuesBeforeZpsShownInSessionHistograms) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+                       RecordQueryIssuesBeforeZpsShownInSessionHistograms) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   WaitForPaint(kDocumentWithNonAsciiCharacters);
@@ -4973,23 +4971,18 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kHidden; }));
 
-  // Issue a follow up after ZPS is shown.
-  auto* test_side_panel_coordinator =
-      static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
-          GetLensOverlaySidePanelCoordinator());
-  int follow_up_query_issued_count =
-      test_side_panel_coordinator->side_panel_loading_set_to_true_;
-
+  // Issue a follow up after ZPS is shown and wait for its text to reach the
+  // query controller, which happens in the same task that records the query
+  // in the session metrics.
   controller->OnZeroSuggestShownForTesting();
   controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "red", omnibox::AutocompleteMatchType::kSearchSuggest,
+      kTestTime, "blue", omnibox::AutocompleteMatchType::kSearchSuggest,
       /*is_zero_prefix_suggestion=*/false,
       std::map<std::string, std::string>());
-
-  // Run until the follow up query is issued.
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->side_panel_loading_set_to_true_ ==
-           follow_up_query_issued_count + 1;
+    return static_cast<lens::TestLensOverlayQueryController*>(
+               GetLensOverlayQueryController())
+               ->last_queried_text() == "blue";
   }));
 
   // Close the overlay.
@@ -5035,24 +5028,15 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kHidden; }));
 
-  // Re-grab the new results side panel coordinator since it was destroyed after
-  // the overlay was turned off.
-  test_side_panel_coordinator =
-      static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
-          GetLensOverlaySidePanelCoordinator());
-
-  // Issue a follow up before ZPS is shown.
-  follow_up_query_issued_count =
-      test_side_panel_coordinator->side_panel_loading_set_to_true_;
+  // Issue a follow up before ZPS is shown and wait for it to be sent.
   controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "red", omnibox::AutocompleteMatchType::kSearchSuggest,
+      kTestTime, "blue", omnibox::AutocompleteMatchType::kSearchSuggest,
       /*is_zero_prefix_suggestion=*/false,
       std::map<std::string, std::string>());
-
-  // Run until the follow up query is issued.
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->side_panel_loading_set_to_true_ ==
-           follow_up_query_issued_count + 1;
+    return static_cast<lens::TestLensOverlayQueryController*>(
+               GetLensOverlayQueryController())
+               ->last_queried_text() == "blue";
   }));
 
   // Close the overlay.
