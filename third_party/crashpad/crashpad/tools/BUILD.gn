@@ -22,7 +22,10 @@ source_set("tool_support") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  deps = [ "$mini_chromium_source_parent:base" ]
+  public_deps = [
+    "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
+  ]
 }
 
 crashpad_executable("dump_minidump_annotations") {
@@ -30,7 +33,9 @@ crashpad_executable("dump_minidump_annotations") {
 
   deps = [
     ":tool_support",
+    "$mini_chromium_source_parent:base",
     "../client",
+    "../client:common",
     "../snapshot",
     "../util",
   ]
@@ -47,8 +52,10 @@ if (!crashpad_is_ios && !crashpad_is_fuchsia) {
     deps = [
       ":tool_support",
       "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
       "../build:default_exe_manifest_win",
       "../client",
+      "../client:common",
       "../compat",
       "../util",
     ]
@@ -60,6 +67,7 @@ if (!crashpad_is_ios && !crashpad_is_fuchsia) {
     deps = [
       ":tool_support",
       "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
       "../build:default_exe_manifest_win",
       "../compat",
       "../util",
@@ -73,6 +81,7 @@ crashpad_executable("base94_encoder") {
   deps = [
     ":tool_support",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../build:default_exe_manifest_win",
     "../util",
   ]
@@ -85,6 +94,7 @@ if (!crashpad_is_fuchsia && !crashpad_is_ios) {
     deps = [
       ":tool_support",
       "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
       "../build:default_exe_manifest_win",
       "../compat",
       "../minidump",
@@ -119,6 +129,7 @@ if (crashpad_is_mac || crashpad_is_fuchsia) {
     deps = [
       ":tool_support",
       "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
       "../client",
       "../compat",
       "../util",

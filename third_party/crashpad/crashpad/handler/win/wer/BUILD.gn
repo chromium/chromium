@@ -43,6 +43,8 @@ source_set("crashpad_wer_test") {
     "../../../client",
     "../../../test",
     "../../../third_party/googletest",
+    "../../../third_party/mini_chromium:base",
+    "../../../util",
     "../../../util:util_registration_protocol",
   ]
 }

@@ -18,12 +18,18 @@ import("../../build/test.gni")
 if (crashpad_is_in_chromium) {
   group("googletest") {
     testonly = true
-    public_deps = [ "//testing/gtest" ]
+    public_deps = [
+      "//testing/gtest",
+      "//third_party/googletest:gtest",
+    ]
   }
 
   group("googlemock") {
     testonly = true
-    public_deps = [ "//testing/gmock" ]
+    public_deps = [
+      "//testing/gmock",
+      "//third_party/googletest:gmock",
+    ]
   }
 } else if (crashpad_is_in_dart || crashpad_is_in_fuchsia) {
   group("googletest") {
@@ -117,6 +123,7 @@ if (crashpad_is_in_chromium) {
   }
 
   test("gtest_all_test") {
+    public = []
     sources = [
       "$googletest_dir/googletest/test/googletest-death-test-test.cc",
       "$googletest_dir/googletest/test/googletest-filepath-test.cc",
@@ -178,6 +185,7 @@ if (crashpad_is_in_chromium) {
   }
 
   test("gtest_param_test") {
+    public = []
     sources = [
       "$googletest_dir/googletest/test/googletest-param-test-test.cc",
       "$googletest_dir/googletest/test/googletest-param-test-test.h",
@@ -281,7 +289,7 @@ if (crashpad_is_in_chromium) {
     public_configs = [ ":googlemock_public_config" ]
     configs -= [ "$mini_chromium_dir/build/config:Wexit_time_destructors" ]
     configs += [ ":googlemock_private_config" ]
-    deps = [ ":googletest" ]
+    public_deps = [ ":googletest" ]
   }
 
   static_library("googlemock_main") {
@@ -296,6 +304,7 @@ if (crashpad_is_in_chromium) {
   }
 
   test("gmock_all_test") {
+    public = []
     sources = [
       "$googletest_dir/googlemock/test/gmock-actions_test.cc",
       "$googletest_dir/googlemock/test/gmock-cardinalities_test.cc",
@@ -349,6 +358,7 @@ if (crashpad_is_in_chromium) {
   }
 
   test("gmock_link_test") {
+    public = []
     sources = [
       "$googletest_dir/googlemock/test/gmock_link2_test.cc",
       "$googletest_dir/googlemock/test/gmock_link_test.cc",

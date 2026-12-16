@@ -33,11 +33,12 @@ static_library("common") {
   }
   public_configs = [ "..:crashpad_config" ]
   public_deps = [
+    "../client:common",
     "../third_party/mini_chromium:base",
+    "../third_party/mini_chromium:build",
     "../util",
   ]
   deps = [
-    "../client:common",
     "../minidump",
     "../snapshot",
     "../util",
@@ -50,23 +51,25 @@ static_library("common") {
 
 if (!crashpad_is_ios) {
   static_library("handler") {
+    public = [ "handler_main.h" ]
+
     sources = [
       "handler_main.cc",
-      "handler_main.h",
       "prune_crash_reports_thread.cc",
       "prune_crash_reports_thread.h",
     ]
 
     if (crashpad_is_mac) {
+      public += [ "mac/exception_handler_server.h" ]
       sources += [
         "mac/crash_report_exception_handler.cc",
         "mac/crash_report_exception_handler.h",
         "mac/exception_handler_server.cc",
-        "mac/exception_handler_server.h",
       ]
     }
 
     if (crashpad_is_linux || crashpad_is_android) {
+      friend = [ ":handler_test" ]
       sources += [
         "linux/capture_snapshot.cc",
         "linux/capture_snapshot.h",
@@ -100,11 +103,13 @@ if (!crashpad_is_ios) {
       ":common",
       "../client",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
       "../util",
     ]
 
     deps = [
       ":common",
+      "../client:common",
       "../minidump",
       "../snapshot",
       "../tools:tool_support",
@@ -143,6 +148,7 @@ if (!crashpad_is_ios) {
     }
 
     deps = [
+      ":common",
       ":handler",
       "../client",
       "../compat",
@@ -151,11 +157,13 @@ if (!crashpad_is_ios) {
       "../test",
       "../third_party/googletest",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
       "../util",
     ]
 
     if (crashpad_is_win) {
       deps += [
+        "../client:common",
         "../minidump:test_support",
         "win/wer:crashpad_wer_test",
       ]
@@ -175,6 +183,7 @@ if (!crashpad_is_ios) {
       "../build:default_exe_manifest_win",
       "../compat",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
       "../tools:tool_support",
     ]
 
@@ -251,6 +260,7 @@ if (!crashpad_is_ios) {
       "../compat",
       "../minidump:test_support",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
       "../tools:tool_support",
     ]
   }
@@ -270,6 +280,7 @@ if (crashpad_is_win) {
       "../build:default_exe_manifest_win",
       "../compat",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
       "../tools:tool_support",
     ]
   }
@@ -290,6 +301,7 @@ if (crashpad_is_win) {
       "../test",
       "../third_party/googletest",
       "../third_party/mini_chromium:base",
+      "../util",
     ]
   }
 
@@ -300,7 +312,10 @@ if (crashpad_is_win) {
 
     deps = [
       "../client",
+      "../client:common",
       "../third_party/mini_chromium:base",
+      "../third_party/mini_chromium:build",
+      "../util",
     ]
   }
 
@@ -330,6 +345,7 @@ if (crashpad_is_win) {
 
     deps = [
       "../client",
+      "../client:common",
       "../third_party/mini_chromium:base",
     ]
   }
@@ -363,6 +379,7 @@ if (crashpad_is_win) {
       "../compat",
       "../snapshot",
       "../third_party/mini_chromium:base",
+      "../util",
     ]
   }
 
@@ -377,6 +394,7 @@ if (crashpad_is_win) {
         "../client",
         "../test",
         "../third_party/mini_chromium:base",
+        "../third_party/mini_chromium:build",
       ]
     }
   }
@@ -395,6 +413,7 @@ if (crashpad_is_win) {
     deps = [
       "../client",
       "../third_party/mini_chromium:base",
+      "../util",
     ]
   }
 }

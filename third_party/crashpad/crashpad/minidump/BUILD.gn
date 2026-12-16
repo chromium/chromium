@@ -72,13 +72,15 @@ crashpad_static_library("minidump") {
 
   public_deps = [
     ":format",
+    "$mini_chromium_source_parent:build",
     "../compat",
+    "../snapshot",
+    "../util",
   ]
 
   deps = [
     "$mini_chromium_source_parent:base",
-    "../snapshot",
-    "../util",
+    "../snapshot:context",
   ]
 
   if (crashpad_is_win) {
@@ -99,10 +101,10 @@ static_library("format") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  public_deps = [ "../compat" ]
-
-  deps = [
+  public_deps = [
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
+    "../compat",
     "../snapshot:context",
     "../util",
   ]
@@ -132,14 +134,18 @@ static_library("test_support") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  public_deps = [ ":minidump" ]
+  public_deps = [
+    ":format",
+    ":minidump",
+    "../snapshot:test_support",
+    "../third_party/googletest",
+    "../util",
+  ]
 
   deps = [
     "$mini_chromium_source_parent:base",
-    "../snapshot:test_support",
+    "../snapshot:context",
     "../test",
-    "../third_party/googletest",
-    "../util",
   ]
 
   if (crashpad_is_win) {
@@ -178,8 +184,12 @@ source_set("minidump_test") {
   configs += [ "../build:crashpad_is_in_fuchsia" ]
 
   deps = [
+    ":format",
+    ":minidump",
     ":test_support",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
+    "../snapshot:context",
     "../snapshot:test_support",
     "../test",
     "../third_party/googletest",

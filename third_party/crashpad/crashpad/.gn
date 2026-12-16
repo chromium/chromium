@@ -14,3 +14,12 @@
 
 buildconfig = "//build/BUILDCONFIG.gn"
 script_executable = "python3"
+
+# Generated Fuchsia CIPD SDK BUILD.gn files (fidl_cpp -> fidl_cpp_base) have
+# transitive header includes, matching Chromium's
+# //build/strict_deps_failures.gni.
+check_includes_strict_exceptions = [
+  {
+    includer = "//third_party/fuchsia/sdk/*"
+  },
+]

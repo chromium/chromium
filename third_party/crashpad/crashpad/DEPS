@@ -14,10 +14,10 @@
 
 vars = {
   'chromium_git': 'https://chromium.googlesource.com',
-  'gn_version': 'git_revision:5e19d2fb166fbd4f6f32147fbb2f497091a54ad8',
+  'gn_version': 'git_revision:8bd5f7a61c5b59296a1826b1a1062cd7d9eb78ae',
   # ninja CIPD package version.
   # https://chrome-infra-packages.appspot.com/p/infra/3pp/tools/ninja
-  'ninja_version': 'version:2@1.8.2.chromium.3',
+  'ninja_version': 'version:3@1.12.1.chromium.4',
   'pull_linux_clang': False,
   'pull_win_toolchain': False,
   # Controls whether crashpad/build/ios/setup-ios-gn.py is run as part of
@@ -29,31 +29,31 @@ vars = {
 deps = {
   'buildtools':
       Var('chromium_git') + '/chromium/src/buildtools.git@' +
-      'efa920ce144e4dc1c1841e73179cd7e23b9f0d5e',
+      '0a2433965b45c89b0ac4d0b5c9910047e4d51389',
   'buildtools/clang_format/script':
       Var('chromium_git') +
       '/external/github.com/llvm/llvm-project/clang/tools/clang-format.git@' +
-      'c912837e0d82b5ca4b6e790b573b3956d3744c1c',
+      '65b9a76faeba5f10c1f331ad729b3bae89defbbb',
   'crashpad/third_party/edo/edo': {
       'url': Var('chromium_git') + '/external/github.com/google/eDistantObject.git@' +
-      '38e71ff183d76f702db6966fa7236c98831acd80',
+      '1fce0389b9c07d97eafeba4a1f3433e236fb9b57',
       'condition': 'checkout_ios',
   },
   'crashpad/third_party/googletest/googletest':
       Var('chromium_git') + '/external/github.com/google/googletest@' +
-      '3983f67e32fb3e9294487b9d4f9586efa6e5d088',
+      'fcf5529f043a9f445af921815a8013577a69ed75',
   'crashpad/third_party/lss/lss':
       Var('chromium_git') + '/linux-syscall-support.git@' +
-      '9719c1e1e676814c456b55f5f070eabad6709d31',
+      'b4205548fe543c342787e15901f3bc7fad83bbb2',
   'crashpad/third_party/mini_chromium/mini_chromium':
       Var('chromium_git') + '/chromium/mini_chromium@' +
-      '97b2155adfa2af55d403454a3da24cf1991ed879',
+      'c0f34f0f19e90353bf684b5f180934aedcf9a59f',
   'crashpad/third_party/libfuzzer/src':
-      Var('chromium_git') + '/chromium/llvm-project/compiler-rt/lib/fuzzer.git@' +
-      'fda403cf93ecb8792cb1d061564d89a6553ca020',
+      Var('chromium_git') + '/external/github.com/llvm/llvm-project/compiler-rt/lib/fuzzer.git@' +
+      'a0f9b3342ad2ff2b106b12ed388772a903d7c3b4',
   'crashpad/third_party/zlib/zlib':
       Var('chromium_git') + '/chromium/src/third_party/zlib@' +
-      'fef58692c1d7bec94c4ed3d030a45a1832a9615d',
+      'bd830471b977da9da42215ca6b2ded1bf0a044a6',
 
   # CIPD packages.
   'buildtools/linux64': {
@@ -100,7 +100,7 @@ deps = {
     'packages': [
       {
         'package': 'fuchsia/third_party/clang/linux-amd64',
-        'version': 'Tpc85d1ZwSlZ6UKl2d96GRUBGNA5JKholOKe24sRDr0C',
+        'version': 'frpHngRWfzNkYiv4QgCY4Jp0tG2oBoifvVuThSW2li0C',
       },
     ],
     'condition': 'checkout_linux and pull_linux_clang',
@@ -130,10 +130,10 @@ deps = {
     'bucket': 'chromium-browser-clang',
     'objects': [
       {
-        'object_name': 'Win/clang-llvmorg-20-init-17108-g29ed6000-2.tar.xz',
-        'sha256sum': '1c71efd923a91480480d4f31c2fd5f1369e01e14f15776a9454abbce0bc13548',
-        'size_bytes': 46357580,
-        'generation': 1737590897363452,
+        'object_name': 'Win/clang-llvmorg-24-init-22876-g87a9299d-3.tar.xz',
+        'sha256sum': 'b2671cbcef618e4d645d0009434707c3a7c4551b2ffc950a890b7df0b2903497',
+        'size_bytes': 53629268,
+        'generation': 1796398763821449,
       },
     ],
     'condition': 'checkout_win and host_os == "win"',

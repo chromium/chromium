@@ -16,7 +16,12 @@ import("../../build/crashpad_buildconfig.gni")
 
 group("base") {
   if (crashpad_is_in_chromium) {
-    public_deps = [ "//base" ]
+    public_deps = [
+      "//base",
+      "//base:base_static",
+      "//base:compiler_specific",
+      "//base/numerics",
+    ]
   } else if (crashpad_is_standalone) {
     public_deps = [ "mini_chromium/base" ]
   } else if (crashpad_is_in_fuchsia) {

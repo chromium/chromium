@@ -133,12 +133,14 @@ static_library("test") {
 
   data = [ "test_paths_test_data_root.txt" ]
 
-  deps = [
+  public_deps = [
     "$mini_chromium_source_parent:base",
-    "../compat",
+    "$mini_chromium_source_parent:build",
     "../third_party/googletest",
     "../util",
   ]
+
+  deps = [ "../compat" ]
 
   if (crashpad_is_mac) {
     libs = [ "bsm" ]
@@ -157,7 +159,7 @@ static_library("test") {
   }
 
   if (crashpad_is_fuchsia) {
-    public_deps = [ "../third_party/fuchsia" ]
+    public_deps += [ "../third_party/fuchsia" ]
     if (crashpad_is_in_fuchsia) {
       deps += [ "//sdk/lib/fdio" ]
     }
@@ -214,6 +216,7 @@ source_set("test_test") {
   deps = [
     ":test",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../compat",
     "../third_party/googletest",
     "../third_party/googletest:googlemock",
@@ -237,7 +240,10 @@ if (!crashpad_is_ios) {
   crashpad_executable("crashpad_test_test_multiprocess_exec_test_child") {
     sources = [ "multiprocess_exec_test_child.cc" ]
 
-    deps = [ "$mini_chromium_source_parent:base" ]
+    deps = [
+      "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
+    ]
   }
 }
 
@@ -250,6 +256,7 @@ static_library("googlemock_main") {
     ":test",
     "$mini_chromium_source_parent:base",
     "$mini_chromium_source_parent:base_test_support",
+    "$mini_chromium_source_parent:build",
     "../third_party/googletest",
     "../third_party/googletest:googlemock",
   ]
@@ -270,6 +277,7 @@ static_library("googletest_main") {
     ":test",
     "$mini_chromium_source_parent:base",
     "$mini_chromium_source_parent:base_test_support",
+    "$mini_chromium_source_parent:build",
     "../third_party/googletest",
   ]
   if (crashpad_is_android) {

@@ -243,15 +243,16 @@ crashpad_static_library("snapshot") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  public_deps = [ ":context" ]
-
-  deps = [
+  public_deps = [
+    ":context",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../client:common",
-    "../compat",
     "../minidump:format",
     "../util",
   ]
+
+  deps = [ "../compat" ]
 
   if (crashpad_is_win) {
     cflags = [ "/wd4201" ]  # nonstandard extension used : nameless struct/union
@@ -269,10 +270,9 @@ static_library("context") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  deps = [
-    "$mini_chromium_source_parent:base",
-    "../util",
-  ]
+  public_deps = [ "../util" ]
+
+  deps = [ "$mini_chromium_source_parent:base" ]
 
   if (crashpad_is_win) {
     cflags = [ "/wd4201" ]  # nonstandard extension used : nameless struct/union
@@ -316,12 +316,15 @@ static_library("test_support") {
 
   public_configs = [ "..:crashpad_config" ]
 
-  public_deps = [ ":snapshot" ]
+  public_deps = [
+    ":context",
+    ":snapshot",
+    "../util",
+  ]
 
   deps = [
     "$mini_chromium_source_parent:base",
     "../compat",
-    "../util",
   ]
 
   if (crashpad_is_win) {
@@ -343,6 +346,7 @@ config("snapshot_test_link") {
 
 source_set("snapshot_test") {
   testonly = true
+  public = []
 
   sources = [
     "cpu_context_test.cc",
@@ -432,8 +436,11 @@ source_set("snapshot_test") {
   public_configs = [ ":snapshot_test_link" ]
 
   deps = [
+    ":context",
+    ":snapshot",
     ":test_support",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../client:common",
     "../compat",
     "../minidump:format",
@@ -507,7 +514,9 @@ crashpad_loadable_module("crashpad_snapshot_test_module") {
   sources = [ "crashpad_info_client_options_test_module.cc" ]
   deps = [
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../client",
+    "../client:common",
   ]
   if (crashpad_is_in_fuchsia) {
     # TODO(fxbug.dev/42059784): Remove this once the underlying issue is
@@ -527,7 +536,10 @@ crashpad_loadable_module("crashpad_snapshot_test_module_large") {
   }
 
   defines = [ "CRASHPAD_INFO_SIZE_TEST_MODULE_LARGE" ]
-  deps += [ "$mini_chromium_source_parent:base" ]
+  deps += [
+    "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
+  ]
 
   if (crashpad_is_in_fuchsia) {
     # TODO(fxbug.dev/42059784): Remove this once the underlying issue is
@@ -547,7 +559,10 @@ crashpad_loadable_module("crashpad_snapshot_test_module_small") {
   }
 
   defines = [ "CRASHPAD_INFO_SIZE_TEST_MODULE_SMALL" ]
-  deps += [ "$mini_chromium_source_parent:base" ]
+  deps += [
+    "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
+  ]
 
   if (crashpad_is_in_fuchsia) {
     # TODO(fxbug.dev/42059784): Remove this once the underlying issue is
@@ -594,7 +609,9 @@ if (crashpad_is_win) {
     deps = [
       "$mini_chromium_source_parent:base",
       "../client",
+      "../client:common",
       "../compat",
+      "../util",
     ]
   }
 
@@ -626,7 +643,9 @@ if (crashpad_is_win) {
     deps = [
       "$mini_chromium_source_parent:base",
       "../client",
+      "../client:common",
       "../compat",
+      "../util",
     ]
   }
 
@@ -636,6 +655,7 @@ if (crashpad_is_win) {
     deps = [
       "$mini_chromium_source_parent:base",
       "../client",
+      "../client:common",
       "../compat",
       "../util",
     ]

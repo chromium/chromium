@@ -30,6 +30,7 @@ source_set("app_shared_sources") {
 
 static_library("app_host_sources") {
   testonly = true
+  public = []
   sources = [
     "cptest_application_delegate.h",
     "cptest_application_delegate.mm",
@@ -42,12 +43,15 @@ static_library("app_host_sources") {
   configs += [ "../../..:crashpad_config" ]
   deps = [
     ":app_shared_sources",
+    "../../$mini_chromium_source_parent:base",
     "../../../build:apple_enable_arc",
     "../../../client",
+    "../../../client:common",
     "../../../minidump:test_support",
     "../../../snapshot",
     "../../../test",
     "../../../third_party/edo",
+    "../../../util",
   ]
   frameworks = [
     "Foundation.framework",

@@ -90,6 +90,7 @@ crashpad_static_library("client") {
   public_deps = [
     ":common",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../util",
   ]
 
@@ -105,11 +106,11 @@ crashpad_static_library("client") {
   }
 
   if (crashpad_is_ios) {
-    deps += [
+    public_deps += [
       "../handler:common",
-      "../minidump",
       "../snapshot",
     ]
+    deps += [ "../minidump" ]
   }
 
   if (crashpad_is_linux || crashpad_is_android) {
@@ -158,6 +159,7 @@ static_library("common") {
   public_configs = [ "..:crashpad_config" ]
   public_deps = [
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../util",
   ]
   deps = [ "../util" ]
@@ -173,8 +175,11 @@ crashpad_executable("ring_buffer_annotation_load_test") {
   sources = [ "ring_buffer_annotation_load_test_main.cc" ]
   deps = [
     ":client",
+    ":common",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../tools:tool_support",
+    "../util",
   ]
 }
 
@@ -217,7 +222,9 @@ source_set("client_test") {
 
   deps = [
     ":client",
+    ":common",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../compat",
     "../snapshot",
     "../test",
@@ -250,6 +257,10 @@ if (crashpad_is_linux || crashpad_is_android) {
   source_set("pthread_create") {
     sources = [ "pthread_create_linux.cc" ]
 
-    deps = [ ":client" ]
+    deps = [
+      ":client",
+      "$mini_chromium_source_parent:base",
+      "../util:no_cfi_icall",
+    ]
   }
 }

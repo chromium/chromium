@@ -72,6 +72,7 @@ source_set("xcuitests") {
   ]
 
   deps = [
+    "../$mini_chromium_source_parent:build",
     "../../build:apple_enable_arc",
     "../../build:ios_xctest",
     "../../client:common",

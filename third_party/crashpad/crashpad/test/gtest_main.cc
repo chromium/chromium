@@ -20,7 +20,7 @@
 #include "test/multiprocess_exec.h"
 
 #if defined(CRASHPAD_TEST_LAUNCHER_GOOGLEMOCK)
-#include "gmock/gmock.h"
+#include "gmock/gmock.h"  // nogncheck
 #endif  // CRASHPAD_TEST_LAUNCHER_GOOGLEMOCK
 
 #if BUILDFLAG(IS_ANDROID)

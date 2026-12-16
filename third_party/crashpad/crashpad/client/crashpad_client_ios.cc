@@ -14,7 +14,7 @@
 
 #include "client/crashpad_client.h"
 
-#include "build/buildflag.h"
+#include "build/build_config.h"
 #include "client/ios_handler/in_process_handler.h"
 
 #if !BUILDFLAG(IS_IOS_TVOS)

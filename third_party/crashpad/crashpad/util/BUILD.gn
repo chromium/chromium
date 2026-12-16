@@ -596,11 +596,13 @@ crashpad_static_library("util") {
 
   public_deps = [
     ":no_cfi_icall",
+    "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../compat",
     "../third_party/zlib",
   ]
 
-  deps = [ "$mini_chromium_source_parent:base" ]
+  deps = []
 
   configs = [ "../build:flock_always_supported_defines" ]
 
@@ -670,9 +672,14 @@ crashpad_static_library("net") {
     "net/url.h",
   ]
 
-  deps = [
+  public_deps = [
     ":util",
     "$mini_chromium_source_parent:base",
+  ]
+
+  deps = [
+    "$mini_chromium_source_parent:build",
+    "../third_party/zlib",
   ]
 
   if (crashpad_is_apple) {
@@ -707,6 +714,7 @@ crashpad_static_library("net") {
     }
   } else if (crashpad_http_transport_impl == "libcurl") {
     sources += [ "net/http_transport_libcurl.cc" ]
+    deps += [ ":no_cfi_icall" ]
   }
 }
 
@@ -719,6 +727,7 @@ if (!crashpad_is_android && !crashpad_is_ios) {
       ":net",
       ":util",
       "$mini_chromium_source_parent:base",
+      "$mini_chromium_source_parent:build",
       "../third_party/cpp-httplib",
       "../third_party/zlib",
       "../tools:tool_support",
@@ -763,6 +772,7 @@ source_set("no_cfi_icall") {
 
 source_set("util_test") {
   testonly = true
+  public = []
 
   configs += [ "../build:flock_always_supported_defines" ]
 
@@ -942,8 +952,10 @@ source_set("util_test") {
 
   deps = [
     ":net",
+    ":no_cfi_icall",
     ":util",
     "$mini_chromium_source_parent:base",
+    "$mini_chromium_source_parent:build",
     "../client",
     "../compat",
     "../test",
