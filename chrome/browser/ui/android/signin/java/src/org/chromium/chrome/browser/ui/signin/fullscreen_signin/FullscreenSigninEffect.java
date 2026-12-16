@@ -52,4 +52,20 @@ sealed interface FullscreenSigninEffect {
             this.slowestLoadPoint = slowestLoadPoint;
         }
     }
+
+    /** Calls {@code Delegate.showInfoPage()} with the Terms of Service URL. */
+    final class ShowTermsOfService implements FullscreenSigninEffect {
+        static final ShowTermsOfService INSTANCE = new ShowTermsOfService();
+
+        private ShowTermsOfService() {}
+    }
+
+    /** Opens {@link UMADialogCoordinator} with the current metrics consent state. */
+    final class ShowUmaDialog implements FullscreenSigninEffect {
+        public final boolean allowMetricsAndCrashUploading;
+
+        ShowUmaDialog(boolean allowMetricsAndCrashUploading) {
+            this.allowMetricsAndCrashUploading = allowMetricsAndCrashUploading;
+        }
+    }
 }

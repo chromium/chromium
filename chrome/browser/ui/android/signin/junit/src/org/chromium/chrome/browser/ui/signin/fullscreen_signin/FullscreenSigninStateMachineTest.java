@@ -19,10 +19,13 @@ import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.ShowTermsOfService;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.ChildAccountStatusLoaded;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.TosLinkClicked;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.UmaLinkClicked;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.ExternalState;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.Phase;
 
@@ -60,5 +63,21 @@ public class FullscreenSigninStateMachineTest {
         assertTrue(mStateMachine.handle(new PoliciesLoaded()).isEmpty());
         assertTrue(mStateMachine.handle(new ChildAccountStatusLoaded()).isEmpty());
         assertEquals(Phase.READY, mStateMachine.getPhase());
+    }
+
+    @Test
+    public void testFooterLinkClicks_ignoredWhileLoadingOrWhenMetricsDisabledByPolicy() {
+        assertTrue(mStateMachine.handle(new TosLinkClicked()).isEmpty());
+        assertTrue(mStateMachine.handle(new UmaLinkClicked()).isEmpty());
+
+        when(mExternalState.getAccountIdsIfLoaded()).thenReturn(List.of());
+        when(mExternalState.isChildAccountStatusLoaded()).thenReturn(true);
+        when(mExternalState.arePoliciesLoaded()).thenReturn(true);
+        when(mExternalState.isMetricsReportingPermittedByPolicy()).thenReturn(false);
+        mStateMachine.handle(new MediatorCreated());
+
+        assertEquals(
+                List.of(ShowTermsOfService.INSTANCE), mStateMachine.handle(new TosLinkClicked()));
+        assertTrue(mStateMachine.handle(new UmaLinkClicked()).isEmpty());
     }
 }

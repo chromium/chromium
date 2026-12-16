@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.text.SpannableString;
 
 import org.chromium.base.Callback;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -30,12 +31,17 @@ import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninE
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyInitialLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordSigninFunnelEvent;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.ShowTermsOfService;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.ShowUmaDialog;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.SubscribeToLoadInputs;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.AccountsUpdated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.ChildAccountStatusLoaded;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MetricsConsentChanged;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.TosLinkClicked;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.UmaLinkClicked;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.Phase;
 import org.chromium.components.externalauth.ExternalAuthUtils;
 import org.chromium.components.signin.SigninFeatureMap;
@@ -49,6 +55,9 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.text.ChromeClickableSpan;
+import org.chromium.ui.text.SpanApplier;
+import org.chromium.ui.util.ColorUtils;
 import org.chromium.ui.util.TokenHolder;
 
 import java.util.ArrayDeque;
@@ -67,10 +76,12 @@ class FullscreenSigninMediator
         implements FullscreenSigninCoordinator.Mediator,
                 FullscreenSigninStateMachine.ExternalState {
     private final Context mContext;
+    private final ModalDialogManager mModalDialogManager;
     private final Delegate mDelegate;
     private final MonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier;
     private final Callback<Boolean> mChildAccountStatusObserver =
             this::onChildAccountStatusAvailable;
+    private final PrivacyPreferencesManager mPrivacyPreferencesManager;
     private final @SigninAccessPoint int mAccessPoint;
     private final PropertyModel mModel;
     private final FullscreenSigninStateMachine mStateMachine;
@@ -102,6 +113,9 @@ class FullscreenSigninMediator
     // re-querying the profile supplier.
     private @Nullable ForcedSigninStatusProvider mForcedSigninStatusProvider;
     private int mForcedSigninToken = TokenHolder.INVALID_TOKEN;
+    // Cached because ChromeClickableSpan lacks equals(); rebuilding would rebind the footer on
+    // every render and reset its visibility to VISIBLE in FullscreenSigninViewBinder.
+    private @Nullable SpannableString mFooter;
     // Events dispatched while another event is being handled, in order.
     private final ArrayDeque<FullscreenSigninEvent> mPendingEvents = new ArrayDeque<>();
     private boolean mIsDispatching;
@@ -116,8 +130,10 @@ class FullscreenSigninMediator
             FullscreenSigninConfig config,
             @SigninAccessPoint int accessPoint) {
         mContext = context;
+        mModalDialogManager = modalDialogManager;
         mDelegate = delegate;
         mChildAccountStatusSupplier = delegate.getChildAccountStatusSupplier();
+        mPrivacyPreferencesManager = privacyPreferencesManager;
         mConfig = config;
         mAccessPoint = accessPoint;
 
@@ -311,6 +327,19 @@ class FullscreenSigninMediator
             case NotifyInitialLoadCompleted _ -> mDelegate.onInitialLoadCompleted();
             case RecordLoadCompleted e ->
                     mDelegate.recordLoadCompletedHistograms(e.slowestLoadPoint);
+            case ShowTermsOfService _ ->
+                    mDelegate.showInfoPage(
+                            ColorUtils.inNightMode(mContext)
+                                    ? R.string.google_terms_of_service_dark_mode_url
+                                    : R.string.google_terms_of_service_url);
+            // TODO(crbug.com/579875669): Dismiss any open UMA dialog before showing a new one to
+            // avoid queuing duplicates on a rapid double-tap.
+            case ShowUmaDialog e ->
+                    new UMADialogCoordinator(
+                            mContext,
+                            mModalDialogManager,
+                            allow -> dispatch(new MetricsConsentChanged(allow)),
+                            e.allowMetricsAndCrashUploading);
         }
     }
 
@@ -350,6 +379,7 @@ class FullscreenSigninMediator
                         : assertNonNull(mProfileDataCache).getById(selectedAccountId));
         mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitle());
         mModel.set(FullscreenSigninProperties.SUBTITLE_STRING, getSubtitle());
+        mModel.set(FullscreenSigninProperties.FOOTER_STRING, getFooter());
         // Always set last so TransitionManager animates into the populated screen.
         mModel.set(FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER, false);
     }
@@ -378,6 +408,34 @@ class FullscreenSigninMediator
             return mContext.getString(R.string.signin_fre_subtitle_without_sync);
         }
         return mConfig.subtitle;
+    }
+
+    private @Nullable SpannableString getFooter() {
+        if (!mDelegate.shouldDisplayFooterText()) {
+            return null;
+        }
+        if (mFooter != null) {
+            return mFooter;
+        }
+        String footerString = mContext.getString(R.string.signin_fre_footer_tos);
+        List<SpanApplier.SpanInfo> spans = new ArrayList<>();
+        spans.add(
+                new SpanApplier.SpanInfo(
+                        "<TOS_LINK>",
+                        "</TOS_LINK>",
+                        new ChromeClickableSpan(mContext, view -> dispatch(new TosLinkClicked()))));
+        if (mStateMachine.isMetricsReportingPermittedByPolicy()) {
+            footerString += " " + mContext.getString(R.string.signin_fre_footer_metrics_reporting);
+            ChromeClickableSpan umaSpan =
+                    new ChromeClickableSpan(
+                            mContext,
+                            view -> dispatch(new UmaLinkClicked()),
+                            mContext.getString(
+                                    R.string.signin_fre_footer_metrics_reporting_settings));
+            spans.add(new SpanApplier.SpanInfo("<UMA_LINK>", "</UMA_LINK>", umaSpan));
+        }
+        mFooter = SpanApplier.applySpans(footerString, spans.toArray(new SpanApplier.SpanInfo[0]));
+        return mFooter;
     }
 
     private boolean isSigninSupportedBeforeNative() {
@@ -460,6 +518,13 @@ class FullscreenSigninMediator
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean isMetricsReportingPermittedByPolicy() {
+        assert mDelegate.getNativeInitializationPromise().isFulfilled();
+        return !hasPolicies()
+                || mPrivacyPreferencesManager.isUsageAndCrashReportingPermittedByPolicy();
     }
 
     private void onSelectedAccountClicked() {

@@ -14,12 +14,17 @@ import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninE
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyInitialLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordSigninFunnelEvent;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.ShowTermsOfService;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.ShowUmaDialog;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.SubscribeToLoadInputs;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.AccountsUpdated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.ChildAccountStatusLoaded;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MetricsConsentChanged;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.TosLinkClicked;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.UmaLinkClicked;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
 import org.chromium.google_apis.gaia.CoreAccountId;
 
@@ -70,6 +75,9 @@ final class FullscreenSigninStateMachine {
 
         /** Whether any sync data type is managed by policy. Needs native and policies loaded. */
         boolean isSyncDataManaged();
+
+        /** Whether metrics reporting is permitted by policy. Needs native and policies loaded. */
+        boolean isMetricsReportingPermittedByPolicy();
     }
 
     private final ExternalState mExternalState;
@@ -79,6 +87,8 @@ final class FullscreenSigninStateMachine {
     private boolean mIsSigninForcedByPolicy;
     private boolean mShouldShowEnterpriseManagementNotice;
     private boolean mIsSyncDataManaged;
+    private boolean mIsMetricsReportingPermittedByPolicy;
+    private boolean mAllowMetricsAndCrashUploading;
 
     FullscreenSigninStateMachine(ExternalState externalState) {
         mExternalState = externalState;
@@ -130,6 +140,12 @@ final class FullscreenSigninStateMachine {
         return mIsSyncDataManaged;
     }
 
+    /** Whether metrics reporting is permitted by policy. Only valid once loading has finished. */
+    boolean isMetricsReportingPermittedByPolicy() {
+        assert mPhase != Phase.LOADING;
+        return mIsMetricsReportingPermittedByPolicy;
+    }
+
     /** Updates the state for {@code event} and returns its effects in order. */
     List<FullscreenSigninEffect> handle(FullscreenSigninEvent event) {
         List<FullscreenSigninEffect> effects = new ArrayList<>();
@@ -146,6 +162,21 @@ final class FullscreenSigninStateMachine {
                     maybeFinishLoading(effects, FullscreenSigninLoadPoint.ACCOUNT_FETCHING);
                 } else {
                     updateSelectedAccount(assertNonNull(mExternalState.getAccountIdsIfLoaded()));
+                }
+            }
+            case TosLinkClicked _ -> {
+                if (mPhase == Phase.READY) {
+                    effects.add(ShowTermsOfService.INSTANCE);
+                }
+            }
+            case UmaLinkClicked _ -> {
+                if (mPhase == Phase.READY && mIsMetricsReportingPermittedByPolicy) {
+                    effects.add(new ShowUmaDialog(mAllowMetricsAndCrashUploading));
+                }
+            }
+            case MetricsConsentChanged e -> {
+                if (mPhase == Phase.READY && mIsMetricsReportingPermittedByPolicy) {
+                    mAllowMetricsAndCrashUploading = e.allowMetricsAndCrashUploading;
                 }
             }
         }
@@ -183,6 +214,8 @@ final class FullscreenSigninStateMachine {
         mIsSigninForcedByPolicy = mExternalState.isSigninForcedByPolicy();
         mShouldShowEnterpriseManagementNotice =
                 mExternalState.shouldShowEnterpriseManagementNotice();
+        mIsMetricsReportingPermittedByPolicy = mExternalState.isMetricsReportingPermittedByPolicy();
+        mAllowMetricsAndCrashUploading = mIsMetricsReportingPermittedByPolicy;
         mIsSyncDataManaged = mIsSigninSupported && mExternalState.isSyncDataManaged();
 
         setPhase(Phase.READY);

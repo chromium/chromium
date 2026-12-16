@@ -26,4 +26,19 @@ sealed interface FullscreenSigninEvent {
      * changed.
      */
     final class AccountsUpdated implements FullscreenSigninEvent {}
+
+    /** The user clicked the Terms of Service link in the footer. */
+    final class TosLinkClicked implements FullscreenSigninEvent {}
+
+    /** The user clicked the UMA link in the footer. */
+    final class UmaLinkClicked implements FullscreenSigninEvent {}
+
+    /** The user toggled metrics and crash reporting in the UMA dialog. */
+    final class MetricsConsentChanged implements FullscreenSigninEvent {
+        public final boolean allowMetricsAndCrashUploading;
+
+        MetricsConsentChanged(boolean allowMetricsAndCrashUploading) {
+            this.allowMetricsAndCrashUploading = allowMetricsAndCrashUploading;
+        }
+    }
 }
