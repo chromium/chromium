@@ -147,13 +147,16 @@ void BrowserActuatorActorTaskDelegate::RequestToShowUserConfirmationDialog(
     UserConfirmationDialogCallback callback) {
   // TODO(crbug.com/591851144): Forward user confirmation request over
   // transport instead of failing the task.
+  // Respond with an error rather than a denied permission: the task isn't
+  // always cancelled by the time the response runs, and an error isn't
+  // recorded as a user decision in `Actor.NavigationGating` metrics.
   FailTaskForUnsupportedRequest(
-      task_id,
-      base::BindOnce(
-          std::move(callback),
-          webui::mojom::UserConfirmationDialogResponse::New(
-              webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
-                  false))));
+      task_id, base::BindOnce(
+                   std::move(callback),
+                   webui::mojom::UserConfirmationDialogResponse::New(
+                       webui::mojom::ConfirmationRequestResult::NewErrorReason(
+                           webui::mojom::ConfirmationRequestErrorReason::
+                               kRequestPromiseNoSubscriber))));
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToConfirmNavigation(
@@ -190,7 +193,7 @@ void BrowserActuatorActorTaskDelegate::RequestToShowAutofillSuggestionsDialog(
               webui::mojom::SelectAutofillSuggestionsDialogResult::
                   NewErrorReason(
                       webui::mojom::SelectAutofillSuggestionsDialogErrorReason::
-                          kNoActorTaskDelegate))));
+                          kDialogPromiseNoSubscriber))));
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToShowGmailOtpOptInDialog(
@@ -241,27 +244,28 @@ void BrowserActuatorActorTaskDelegate::FailTaskForUnsupportedRequest(
     base::OnceClosure respond) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&BrowserActuatorActorTaskDelegate::RespondAndStopTask,
+      base::BindOnce(&BrowserActuatorActorTaskDelegate::StopTaskAndRespond,
                      weak_ptr_factory_.GetWeakPtr(), task_id,
                      std::move(respond)));
 }
 
-void BrowserActuatorActorTaskDelegate::RespondAndStopTask(
+void BrowserActuatorActorTaskDelegate::StopTaskAndRespond(
     TaskId task_id,
     base::OnceClosure respond) {
-  base::WeakPtr<BrowserActuatorActorTaskDelegate> weak_self =
-      weak_ptr_factory_.GetWeakPtr();
-  std::move(respond).Run();
-  if (!weak_self) {
-    return;
-  }
+  // Stage the failure for the flow log before stopping, while the task still
+  // exists.
   if (ActorTask* task = actor_service_->GetTask(task_id);
       task && task->flow_logger() && !task->flow_logger()->pending_failure()) {
     task->flow_logger()->SetPendingFailure(ActuationFlowLogger::FailureDetails{
         .reason = ActuationFlowLogger::ActuationTurnMetadata::
             PERFORM_ACTIONS_FAILED});
   }
+  // Stop first: this cancels the requesting tool, so the decline response
+  // below reaches no one and is not recorded as a user or server decision.
+  // Still run it so the callback contract holds. Stopping the task may destroy
+  // `this`, so nothing below uses it.
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  std::move(respond).Run();
 }
 
 void BrowserActuatorActorTaskDelegate::PostDeclineCredentialSelection(

@@ -123,9 +123,29 @@ class BrowserActuatorActorTaskDelegateTest : public testing::Test {
 
 // The dialog requests below cannot be served over transport yet (or, for
 // credential selection, when no `TabContextItemUploader` is provided). Each one
-// must run its callback with a decline response, so the requesting tool
-// unwinds, and stop the task with kChromeFailure, so the task fails instead of
-// hanging. The response is posted, so the requesting tool is never re-entered.
+// must stop the task with `kChromeFailure`, so the task fails instead of
+// hanging, and still run its callback with a decline response. Both are
+// posted, so the requesting tool is never re-entered.
+
+// The task is stopped before the decline response runs, so the cancelled tool
+// never acts on the response.
+TEST_F(BrowserActuatorActorTaskDelegateTest,
+       DialogRequestStopsTaskBeforeResponding) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::test::TestFuture<bool> task_stopped_when_responding;
+
+  delegate_->RequestToShowUserConfirmationDialog(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      /*for_blocklisted_origin=*/false,
+      base::BindLambdaForTesting(
+          [&](webui::mojom::UserConfirmationDialogResponsePtr) {
+            task_stopped_when_responding.SetValue(
+                !actor_service_->GetTask(task_id));
+          }));
+
+  EXPECT_TRUE(task_stopped_when_responding.Get());
+  ExpectTaskStoppedWithChromeFailure();
+}
 
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        CredentialSelectionDialogDeclinesAndStopsTask) {
@@ -162,8 +182,10 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
     ASSERT_TRUE(future.Wait());
     webui::mojom::UserConfirmationDialogResponsePtr response = future.Take();
     ASSERT_TRUE(response);
-    ASSERT_TRUE(response->result->is_permission_granted());
-    EXPECT_FALSE(response->result->get_permission_granted());
+    ASSERT_TRUE(response->result->is_error_reason());
+    EXPECT_EQ(response->result->get_error_reason(),
+              webui::mojom::ConfirmationRequestErrorReason::
+                  kRequestPromiseNoSubscriber);
     ExpectTaskStoppedWithChromeFailure();
   }
 }
@@ -209,7 +231,7 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   ASSERT_TRUE(response->result->is_error_reason());
   EXPECT_EQ(response->result->get_error_reason(),
             webui::mojom::SelectAutofillSuggestionsDialogErrorReason::
-                kNoActorTaskDelegate);
+                kDialogPromiseNoSubscriber);
   ExpectTaskStoppedWithChromeFailure();
 }
 
@@ -263,7 +285,7 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
 }
 
 // Matches prior ActorKeyedServiceAdapter lifetime semantics: destroying the
-// delegate cancels posted `RespondAndStopTask()` closures via weak pointer so
+// delegate cancels posted `StopTaskAndRespond()` closures via weak pointer so
 // neither the callback nor `StopTask()` runs after teardown.
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        DestructionCancelsPendingUnsupportedRequestStopTask) {
@@ -292,8 +314,10 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   EXPECT_TRUE(actor_service_->GetTask(task_id));
 }
 
+// The task is stopped before `respond` runs, so a callback that destroys the
+// delegate doesn't crash and the task still fails.
 TEST_F(BrowserActuatorActorTaskDelegateTest,
-       RespondDestroyingDelegateDoesNotCrashOrStopTask) {
+       RespondDestroyingDelegateDoesNotCrash) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
   base::test::TestFuture<void> callback_ran;
 
@@ -311,7 +335,33 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
 
   ASSERT_TRUE(callback_ran.Wait());
   EXPECT_EQ(delegate_, nullptr);
-  EXPECT_TRUE(actor_service_->GetTask(task_id));
+  ExpectTaskStoppedWithChromeFailure();
+}
+
+// `StopTaskAndRespond()` stops the task before running `respond`, so the
+// delegate can be destroyed while the task stops. `respond` must still run
+// without the delegate.
+TEST_F(BrowserActuatorActorTaskDelegateTest,
+       DelegateDestroyedDuringStopTaskStillResponds) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::CallbackListSubscription destroy_delegate_on_stop =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == task_id && task.IsCompleted()) {
+              delegate_.reset();
+            }
+          }));
+  base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+      future;
+
+  delegate_->RequestToShowUserConfirmationDialog(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      /*for_blocklisted_origin=*/false, future.GetCallback());
+
+  ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(delegate_, nullptr);
+  EXPECT_TRUE(future.Get());
+  ExpectTaskStoppedWithChromeFailure();
 }
 
 class BrowserActuatorActorTaskDelegateCredentialSelectionTest

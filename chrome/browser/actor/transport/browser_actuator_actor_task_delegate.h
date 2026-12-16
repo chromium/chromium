@@ -101,12 +101,12 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
 
  private:
   // Fails a task whose delegate request cannot be served over transport yet.
-  // Posts a task that runs `respond`, which runs the request's callback with a
-  // decline response so the requesting tool unwinds, and then stops the task
-  // with `kChromeFailure`. Posting keeps the requesting tool from being
-  // re-entered or destroyed while it is still on the stack.
+  // Posts a task that stops the task with `kChromeFailure` and then runs
+  // `respond`, which runs the request's callback with a decline response.
+  // Posting keeps the requesting tool from being re-entered or destroyed while
+  // it is still on the stack.
   void FailTaskForUnsupportedRequest(TaskId task_id, base::OnceClosure respond);
-  void RespondAndStopTask(TaskId task_id, base::OnceClosure respond);
+  void StopTaskAndRespond(TaskId task_id, base::OnceClosure respond);
   void PostDeclineCredentialSelection(TaskId task_id,
                                       CredentialSelectedCallback callback);
   void DeliverDeclineCredentialSelection(TaskId task_id,
