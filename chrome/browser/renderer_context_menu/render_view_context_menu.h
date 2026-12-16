@@ -96,6 +96,10 @@ namespace ui {
 class DataTransferEndpoint;
 }
 
+namespace url {
+class Origin;
+}  // namespace url
+
 #if BUILDFLAG(IS_CHROMEOS)
 namespace ash {
 class SystemWebAppDelegate;
@@ -497,6 +501,10 @@ class RenderViewContextMenu
   // the original page being distilled.
   content::WebContents* GetWebContentsForDataControls() const;
 
+  // Returns the initiator origin for navigations opened from this menu,
+  // sanitizing extension precursor origins when the menu was opened inside a
+  // dedicated PDF process.
+  url::Origin GetInitiatorOrigin() const;
 
   // Returns a list of registered ProtocolHandlers that can handle the clicked
   // on URL.
@@ -691,6 +699,13 @@ class RenderViewContextMenu
 
   // The document the menu was opened on. It can go away while the menu is open.
   const content::WeakDocumentPtr source_document_at_menu_open_;
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Whether the context menu was opened on a document hosted in a dedicated PDF
+  // process, captured at construction in case the process exits while the menu
+  // is open.
+  const bool is_source_pdf_process_;
+#endif
 
   base::WeakPtrFactory<RenderViewContextMenu> weak_pointer_factory_{this};
 };

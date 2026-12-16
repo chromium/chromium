@@ -345,6 +345,10 @@
 #include "extensions/common/extension.h"
 #endif
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/browser/extension_util.h"
+#endif
+
 #if BUILDFLAG(ENABLE_PDF)
 #include "chrome/browser/pdf/pdf_extension_util.h"
 #include "components/pdf/browser/pdf_frame_util.h"
@@ -1182,7 +1186,12 @@ RenderViewContextMenu::RenderViewContextMenu(
       autofill_context_menu_manager_(this, &menu_model_),
       is_paste_enabled_(is_paste_enabled),
       is_paste_and_match_style_enabled_(is_paste_and_match_style_enabled),
-      source_document_at_menu_open_(render_frame_host.GetWeakDocumentPtr()) {
+      source_document_at_menu_open_(render_frame_host.GetWeakDocumentPtr())
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+      ,
+      is_source_pdf_process_(render_frame_host.GetProcess()->IsPdf())
+#endif
+{
   if (!g_custom_id_ranges_initialized) {
     g_custom_id_ranges_initialized = true;
     SetContentCustomCommandIdRange(IDC_CONTENT_CONTEXT_CUSTOM_FIRST,
@@ -4045,7 +4054,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
       }
 
       OpenURLParams params = GetOpenURLParamsWithExtraHeaders(
-          params_.link_url, params_.frame_url, params_.frame_origin,
+          params_.link_url, params_.frame_url, GetInitiatorOrigin(),
           new_tab_disposition, ui::PAGE_TRANSITION_LINK,
           /*extra_headers=*/std::string(), /*started_from_context_menu=*/true);
 
@@ -4066,7 +4075,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
     case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
       CHECK(!IsInProgressiveWebApp(), base::NotFatalUntil::M163);
       OpenURLWithExtraHeaders(
-          params_.link_url, params_.frame_url, params_.frame_origin,
+          params_.link_url, params_.frame_url, GetInitiatorOrigin(),
           ui::mojom::WindowOpenDisposition::kNewWindow,
           ui::PAGE_TRANSITION_LINK,
           /*extra_headers=*/std::string(),
@@ -4082,7 +4091,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
       // Note that PWA app windows are never incognito, we always open an
       // incognito browser tab.
       OpenURLWithExtraHeaders(
-          params_.link_url, params_.frame_url, params_.frame_origin,
+          params_.link_url, params_.frame_url, GetInitiatorOrigin(),
           ui::mojom::WindowOpenDisposition::kOffTheRecord,
           ui::PAGE_TRANSITION_LINK,
           /*extra_headers=*/std::string(),
@@ -4248,7 +4257,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
 
     case IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB:
       OpenURLWithExtraHeaders(
-          params_.src_url, params_.frame_url, params_.frame_origin,
+          params_.src_url, params_.frame_url, GetInitiatorOrigin(),
           ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
           ui::PAGE_TRANSITION_LINK,
           /*extra_headers=*/std::string(), /*started_from_context_menu=*/false,
@@ -4261,7 +4270,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
 
     case IDC_CONTENT_CONTEXT_OPENIMAGENEWTAB:
     case IDC_CONTENT_CONTEXT_OPENAVNEWTAB:
-      OpenURL(params_.src_url, params_.frame_url, params_.frame_origin,
+      OpenURL(params_.src_url, params_.frame_url, GetInitiatorOrigin(),
               ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
               ui::PAGE_TRANSITION_LINK);
       break;
@@ -5189,11 +5198,11 @@ void RenderViewContextMenu::ExecOpenWebApp() {
       *app_id, apps::LaunchContainer::kLaunchContainerWindow, disposition,
       apps::LaunchSource::kFromMenu);
   launch_params.override_url = params_.link_url;
-  // Forwarding `params_.frame_origin`, `params_.frame_url.GetAsReferrer()`, and
+  // Forwarding `GetInitiatorOrigin()`, `params_.frame_url.GetAsReferrer()`, and
   // `params_.referrer_policy` directly mirrors
   // `GetOpenURLParamsWithExtraHeaders()` for other link context menu items
   // (e.g. `IDC_CONTENT_CONTEXT_OPENLINKNEWTAB`).
-  launch_params.initiator_origin = params_.frame_origin;
+  launch_params.initiator_origin = GetInitiatorOrigin();
   launch_params.referrer_url = params_.frame_url.GetAsReferrer();
   launch_params.referrer_policy = params_.referrer_policy;
   apps::AppServiceProxyFactory::GetForProfile(GetProfile())
@@ -5220,7 +5229,7 @@ void RenderViewContextMenu::ExecProtocolHandler(int event_flags,
   ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromEventFlags(
       event_flags, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
   OpenURL(handlers[handler_index].TranslateUrl(params_.link_url),
-          params_.frame_url, params_.frame_origin, disposition,
+          params_.frame_url, GetInitiatorOrigin(), disposition,
           ui::PAGE_TRANSITION_LINK);
 }
 
@@ -5232,7 +5241,7 @@ void RenderViewContextMenu::ExecOpenLinkInProfile(int profile_index) {
   base::FilePath profile_path = profile_link_paths_[profile_index];
   profiles::SwitchToProfile(
       profile_path, false,
-      base::BindOnce(OnBrowserCreated, params_.link_url, params_.frame_origin));
+      base::BindOnce(OnBrowserCreated, params_.link_url, GetInitiatorOrigin()));
 }
 
 #if BUILDFLAG(ENABLE_COMPOSE)
@@ -6255,6 +6264,17 @@ content::WebContents* RenderViewContextMenu::GetWebContentsForDataControls()
   return source_web_contents_;
 }
 
+url::Origin RenderViewContextMenu::GetInitiatorOrigin() const {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (is_source_pdf_process_) {
+    return extensions::util::SanitizeInitiatorOriginForPdfProcess(
+               params_.frame_origin)
+        .value_or(url::Origin());
+  }
+#endif
+  return params_.frame_origin;
+}
+
 BrowserWindowInterface* RenderViewContextMenu::GetBrowser() const {
   return GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
       embedder_web_contents_);
@@ -6385,7 +6405,7 @@ void RenderViewContextMenu::OpenLinkInSplitView() {
         // pending cross-origin navigations cannot spoof the partner tab's
         // omnibox while still allowing link-click context-menu attribution.
         OpenURLParams open_params = GetOpenURLParamsWithExtraHeaders(
-            params_.link_url, params_.frame_url, params_.frame_origin,
+            params_.link_url, params_.frame_url, GetInitiatorOrigin(),
             ui::mojom::WindowOpenDisposition::kCurrentTab,
             ui::PAGE_TRANSITION_LINK,
             /*extra_headers=*/std::string(),
@@ -6412,7 +6432,7 @@ void RenderViewContextMenu::OpenLinkInSplitView() {
   } else {
     // Create new background tab.
     OpenURLParams params = GetOpenURLParamsWithExtraHeaders(
-        params_.link_url, params_.frame_url, params_.frame_origin,
+        params_.link_url, params_.frame_url, GetInitiatorOrigin(),
         ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
         ui::PAGE_TRANSITION_LINK,
         /*extra_headers=*/std::string(), /*started_from_context_menu=*/true);
