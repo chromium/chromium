@@ -7662,6 +7662,11 @@
       "expiry_milestone": 160
   },
   {
+    "name": "omnibox-skip-duplicate-zps-prefetch",
+    "owners": [ "pnoland@chromium.org", "chrome-mobile-search@google.com" ],
+    "expiry_milestone": 168
+  },
+  {
     "name": "omnibox-starter-pack-expansion",
     "owners": [
       "yoangela@chromium.org",

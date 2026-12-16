@@ -6928,6 +6928,11 @@ const FeatureEntry kFeatureEntries[] = {
      kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxPostFrameAutocompleteStart)},
 
+    {"omnibox-skip-duplicate-zps-prefetch",
+     flag_descriptions::kOmniboxSkipDuplicateZpsPrefetchName,
+     flag_descriptions::kOmniboxSkipDuplicateZpsPrefetchDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(omnibox::kOmniboxSkipDuplicateZpsPrefetch)},
+
     {"omnibox-diagnostics", flag_descriptions::kOmniboxDiagnosticsName,
      flag_descriptions::kOmniboxDiagnosticsDescription, kOsAndroid,
      FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kDiagnostics,

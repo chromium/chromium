@@ -668,6 +668,18 @@ public class AutocompleteCoordinator implements OmniboxSuggestionsVisualState {
         AutocompleteMediator.startPrefetch(profile, dataProvider);
     }
 
+    /**
+     * Triggers prewarming on focus when focus-time zero-suggest prefetch is skipped.
+     *
+     * <p>This call is static to guarantee no dependency on AutocompleteMediator's internal state.
+     *
+     * @param profile The profile to prewarm for.
+     * @param dataProvider Context describing page to prewarm for.
+     */
+    public static void maybeStartPrewarm(Profile profile, LocationBarDataProvider dataProvider) {
+        AutocompleteMediator.maybeStartPrewarm(profile, dataProvider);
+    }
+
     /** Stop current suggestions requests and clear the suggestions list. */
     public void stopAutocomplete() {
         mMediator.stopAutocomplete(AutocompleteStopReason.CLOBBERED);

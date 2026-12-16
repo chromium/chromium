@@ -3870,6 +3870,12 @@ inline constexpr char kOmniboxPostFrameAutocompleteStartDescription[] =
     "Starts the Omnibox autocomplete request right after the next frame is "
     "drawn following a keystroke, instead of after a fixed 30ms delay.";
 
+inline constexpr char kOmniboxSkipDuplicateZpsPrefetchName[] =
+    "Omnibox skip duplicate zero-suggest prefetch";
+inline constexpr char kOmniboxSkipDuplicateZpsPrefetchDescription[] =
+    "Skips the duplicate focus-time zero-suggest prefetch when the on-focus "
+    "zero-suggest request is already running.";
+
 inline constexpr char kContextualSearchBoxUsesContextualSearchProviderName[] =
     "Contextual search box uses contextual search provider";
 inline constexpr char

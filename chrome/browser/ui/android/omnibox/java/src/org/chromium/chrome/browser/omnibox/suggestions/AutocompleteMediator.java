@@ -2195,6 +2195,36 @@ class AutocompleteMediator
                 () -> autocomplete.startPrefetch(dataProvider.getWebContents(), input));
     }
 
+    /**
+     * Triggers prewarming on focus when focus-time zero-suggest prefetch is skipped, preserving the
+     * {@code PrewarmZeroSuggestTrigger} experiment behavior without issuing a duplicate ZPS
+     * prefetch.
+     *
+     * <p>This call must be static to guarantee no dependency on AutocompleteMediator's internal
+     * state, specifically this method must not depend on mAutocomplete being available.
+     *
+     * @param profile The profile to prewarm for.
+     * @param dataProvider Context describing page to prewarm for.
+     */
+    static void maybeStartPrewarm(Profile profile, LocationBarDataProvider dataProvider) {
+        if (dataProvider.isLoading()
+                || !PreloadingFeatureMap.getInstance().shouldPrewarmOnZeroSuggest()) {
+            return;
+        }
+
+        var autocomplete = AutocompleteController.getForProfile(profile);
+        if (autocomplete == null) return;
+
+        PostTask.postTask(
+                TaskTraits.UI_BEST_EFFORT,
+                () -> {
+                    WebContents webContents = dataProvider.getWebContents();
+                    if (webContents != null && !webContents.isDestroyed()) {
+                        autocomplete.startPrewarm(webContents);
+                    }
+                });
+    }
+
     /** Update whether the Omnibox session is active. */
     @VisibleForTesting
     void propagateOmniboxSessionStateChange(boolean isActive) {

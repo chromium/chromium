@@ -810,7 +810,11 @@ public class LocationBarMediator
                                     assertNonNull(mProfileSupplier.get()), service);
                         });
             }
-            hintZeroSuggestRefresh();
+            if (shouldSkipDuplicateZeroSuggestPrefetch()) {
+                maybeStartPrewarm();
+            } else {
+                hintZeroSuggestRefresh();
+            }
         }
     }
 
@@ -3162,6 +3166,23 @@ public class LocationBarMediator
         if (mAutocompleteCoordinator == null || !mNativeInitialized) return;
         AutocompleteCoordinator.prefetchZeroSuggestResults(
                 assumeNonNull(mProfileSupplier.get()), mLocationBarDataProvider);
+    }
+
+    private void maybeStartPrewarm() {
+        if (mAutocompleteCoordinator == null || !mNativeInitialized) return;
+        AutocompleteCoordinator.maybeStartPrewarm(
+                assumeNonNull(mProfileSupplier.get()), mLocationBarDataProvider);
+    }
+
+    /**
+     * Returns whether the duplicate focus-time zero-suggest prefetch should be skipped because the
+     * on-focus zero-suggest request is already running.
+     */
+    private boolean shouldSkipDuplicateZeroSuggestPrefetch() {
+        return OmniboxFeatures.isSkipDuplicateZpsPrefetchEnabled()
+                && mCurrentInput != null
+                && mCurrentInput.getAutocompleteState() == AutocompleteState.ENABLED
+                && mCurrentInput.isInZeroPrefixContext();
     }
 
     // TemplateUrlService.TemplateUrlServiceObserver implementation

@@ -340,6 +340,9 @@ BASE_DECLARE_FEATURE(kResetSuggestionsScroll);
 // If enabled, typed-text autocomplete requests are started right after the
 // next frame is drawn, instead of after a fixed 30ms delay.
 BASE_DECLARE_FEATURE(kOmniboxPostFrameAutocompleteStart);
+// If enabled, skips the duplicate focus-time zero-suggest prefetch when the
+// on-focus zero-suggest request is already running.
+BASE_DECLARE_FEATURE(kOmniboxSkipDuplicateZpsPrefetch);
 BASE_DECLARE_FEATURE(kOmniboxSuggestSecureUrls);
 BASE_DECLARE_FEATURE(kOmniboxAndroidIntranetRedirect);
 // If enabled, the Omnibox, New Tab Page and toolbar mic buttons delegate voice

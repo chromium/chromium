@@ -259,6 +259,15 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_POST_FRAME_AUTOCOMPLETE_START,
                     FeatureState.ENABLED_IN_TEST);
 
+    /**
+     * Skips the duplicate focus-time zero-suggest prefetch when the on-focus zero-suggest request
+     * is already running. See b/580965524.
+     */
+    private static final CachedFlag sOmniboxSkipDuplicateZpsPrefetch =
+            newFlag(
+                    OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH,
+                    FeatureState.ENABLED_IN_TEST);
+
     /** Shows a close button on open tab suggestions in the Android Tab Search overlay. */
     public static final CachedFlag sAndroidTabSearchCloseTabButton =
             newFlag(
@@ -538,6 +547,14 @@ public class OmniboxFeatures {
      */
     public static boolean isPostFrameAutocompleteStartEnabled() {
         return sOmniboxPostFrameAutocompleteStart.isEnabled();
+    }
+
+    /**
+     * Returns whether the duplicate focus-time zero-suggest prefetch should be skipped when the
+     * on-focus zero-suggest request is already running.
+     */
+    public static boolean isSkipDuplicateZpsPrefetchEnabled() {
+        return sOmniboxSkipDuplicateZpsPrefetch.isEnabled();
     }
 
     /**

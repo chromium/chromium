@@ -72,6 +72,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -125,6 +126,7 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridgeJni;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
+import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.tab.Tab;
@@ -268,6 +270,7 @@ public class LocationBarMediatorUnitTest {
     @Mock private AutocompleteMatch mAutocompleteMatch;
     @Mock private Tracker mTracker;
     @Mock private LocationBarNavigator mNavigator;
+    @Mock private PreloadingFeatureMap mPreloadingFeatureMap;
 
     @Captor private ArgumentCaptor<OmniboxLoadUrlParams> mOmniboxLoadUrlParamsCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mOnInteractionCompletedCallbackCaptor;
@@ -381,6 +384,8 @@ public class LocationBarMediatorUnitTest {
         lenient().doReturn(true).when(mPrefService).getBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON);
 
         AutocompleteController.setInstanceForTesting(mAutocompleteController);
+        PreloadingFeatureMap.setInstanceForTesting(mPreloadingFeatureMap);
+        ResettersForTesting.register(() -> PreloadingFeatureMap.setInstanceForTesting(null));
         TrackerFactory.setTrackerForTests(mTracker);
         ComposeboxQueryControllerBridge.setInstanceForTesting(mComposeboxBridge);
         ComposeboxQueryControllerBridgeJni.setInstanceForTesting(mComposeboxBridgeJni);
@@ -7787,5 +7792,168 @@ public class LocationBarMediatorUnitTest {
 
         mMediator.endInput();
         verify(mFuseboxGuidedTourController).endInput();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetchWhenEnabled() {
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteCoordinator).beginInput(mSessionState);
+        verify(mAutocompleteController, never()).startPrefetch(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testBeginInput_fakeBoxTap_skipsFocusZpsPrefetchWhenEnabled() {
+        mMediator.onFinishNativeInitialization();
+        stubSynchronousFocusOnRequest();
+
+        mMediator.beginInput(new AutocompleteInput(OmniboxFocusReason.FAKE_BOX_TAP));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteCoordinator).beginInput(mSessionState);
+        verify(mAutocompleteController, never()).startPrefetch(any(), any());
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_runsFocusZpsPrefetchWhenDisabled() {
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController).startPrefetch(eq(mWebContents), any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_preservesZpsPrefetchForStandbyKeyboardFocus() {
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(
+                new UrlBarFocusChangeInfo(/* hasFocus= */ true, View.FOCUS_FORWARD));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertAutocompleteState(AutocompleteState.STANDBY);
+        verify(mAutocompleteController).startPrefetch(eq(mWebContents), any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_preservesZpsPrefetchWhenNotZeroPrefix() {
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+        stubSynchronousFocusOnRequest();
+
+        mMediator.beginInput(
+                new AutocompleteInput(OmniboxFocusReason.OMNIBOX_TAP).setUserText("query"));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController).startPrefetch(eq(mWebContents), any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testHintZeroSuggestRefresh_preservedOutsideFocusWhenEnabled() {
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.hintZeroSuggestRefresh();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController).startPrefetch(eq(mWebContents), any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetch_startsPrewarmWhenEnabled() {
+        doReturn(true).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrefetch(any(), any());
+        verify(mAutocompleteController).startPrewarm(mWebContents);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetch_doesNotPrewarmWhenPrewarmDisabled() {
+        doReturn(false).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        lenient().doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrefetch(any(), any());
+        verify(mAutocompleteController, never()).startPrewarm(any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetch_doesNotPrewarmWhenLoading() {
+        lenient().doReturn(true).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        lenient().doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        doReturn(true).when(mLocationBarDataProvider).isLoading();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrewarm(any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetch_doesNotPrewarmWhenWebContentsNull() {
+        doReturn(true).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        doReturn(null).when(mLocationBarDataProvider).getWebContents();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrewarm(any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void
+            testOnUrlFocusChange_skipsFocusZpsPrefetch_doesNotPrewarmWhenWebContentsDestroyed() {
+        doReturn(true).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        doReturn(true).when(mWebContents).isDestroyed();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrewarm(any());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SKIP_DUPLICATE_ZPS_PREFETCH)
+    public void testOnUrlFocusChange_skipsFocusZpsPrefetch_doesNotPrewarmInIncognito() {
+        lenient().doReturn(true).when(mPreloadingFeatureMap).shouldPrewarmOnZeroSuggest();
+        lenient().doReturn(mWebContents).when(mLocationBarDataProvider).getWebContents();
+        doReturn(true).when(mLocationBarDataProvider).isIncognito();
+        mMediator.onFinishNativeInitialization();
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mAutocompleteController, never()).startPrefetch(any(), any());
+        verify(mAutocompleteController, never()).startPrewarm(any());
     }
 }
