@@ -21,7 +21,7 @@ const CONSENT_KIT_ORIGIN = 'https://consent.google.com';
 const HANDSHAKE_MESSAGE = 'cpw';
 const IFRAME_MESSAGE_KEY = 'base64webEncodedIframeMessage';
 const PRIVACY_FLOW_RESULT_KEY = 'base64webEncodedPrivacyFlowResult';
-export const HANDSHAKE_TIMEOUT_MS = 5000;
+export const HANDSHAKE_TIMEOUT_MS = 10000;
 
 const DrivePickerHostUntrustedAppElementBase = I18nMixinLit(CrLitElement);
 
