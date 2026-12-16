@@ -13,7 +13,7 @@
 #include "components/file_access/scoped_file_access.h"
 #include "content/public/browser/browser_thread.h"
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(FULL_SAFE_BROWSING)
 #include "chrome/browser/file_util_service.h"
 #include "components/enterprise/obfuscation/core/download_obfuscator.h"
 #include "components/enterprise/obfuscation/core/utils.h"
@@ -53,7 +53,7 @@ FileAnalysisRequest::FileAnalysisRequest(
 
 FileAnalysisRequest::~FileAnalysisRequest() = default;
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(FULL_SAFE_BROWSING)
 void FileAnalysisRequest::ProcessZipFile(Data data) {
   auto callback =
       base::BindOnce(&FileAnalysisRequest::OnCheckedForEncryption,
@@ -101,6 +101,22 @@ void FileAnalysisRequest::OnCheckedForEncryption(
       encrypted ? enterprise_connectors::ScanRequestUploadResult::kFileEncrypted
                 : enterprise_connectors::ScanRequestUploadResult::kSuccess;
   CacheResultAndData(result, std::move(data));
+  RunCallback();
+}
+#elif !BUILDFLAG(IS_ANDROID)
+// The sandboxed archive analyzers are only built with full Safe Browsing.
+// Without them, archives are uploaded without being checked for encryption.
+// TODO(crbug.com/390205854): Build the archive analyzers whenever cloud
+// content analysis is enabled, so that this check does not need Safe Browsing.
+void FileAnalysisRequest::ProcessZipFile(Data data) {
+  CacheResultAndData(enterprise_connectors::ScanRequestUploadResult::kSuccess,
+                     std::move(data));
+  RunCallback();
+}
+
+void FileAnalysisRequest::ProcessRarFile(Data data) {
+  CacheResultAndData(enterprise_connectors::ScanRequestUploadResult::kSuccess,
+                     std::move(data));
   RunCallback();
 }
 #endif

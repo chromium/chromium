@@ -9,12 +9,13 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/file_analysis_request_base.h"
 #include "components/enterprise/connectors/core/service_provider_config.h"
 #include "components/file_access/scoped_file_access.h"
+#include "components/safe_browsing/buildflags.h"
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(FULL_SAFE_BROWSING)
 #include "chrome/common/safe_browsing/archive_analyzer_results.h"
 #include "chrome/services/file_util/public/cpp/sandboxed_rar_analyzer.h"
 #include "chrome/services/file_util/public/cpp/sandboxed_zip_analyzer.h"
-#endif  //! BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(FULL_SAFE_BROWSING)
 
 namespace safe_browsing {
 
@@ -44,7 +45,9 @@ class FileAnalysisRequest
 #if !BUILDFLAG(IS_ANDROID)
   void ProcessZipFile(Data data) override;
   void ProcessRarFile(Data data) override;
+#endif
 
+#if BUILDFLAG(FULL_SAFE_BROWSING)
   void OnCheckedForEncryption(Data data,
                               const ArchiveAnalyzerResults& analyzer_result);
 

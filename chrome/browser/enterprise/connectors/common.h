@@ -17,10 +17,12 @@
 #include "content/public/browser/download_manager_delegate.h"
 #include "content/public/browser/global_routing_id.h"
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || \
+    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"  // nogncheck crbug.com/40147906
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) ||
+        // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 class Profile;
 
@@ -95,7 +97,8 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrls(
 content::WebContents* GetTopLevelWebContents(
     content::WebContents* web_contents);
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || \
+    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Returns the appropriate BinaryUploadService for the given `profile` and
 // `settings`. This can be a cloud or local service.
@@ -103,7 +106,8 @@ BinaryUploadService* GetBinaryUploadServiceForConnector(
     Profile* profile,
     const enterprise_connectors::AnalysisSettings& settings);
 
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) ||
+        // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 // Returns whether the download danger type implies the user should be allowed
