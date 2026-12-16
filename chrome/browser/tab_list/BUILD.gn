@@ -49,6 +49,8 @@ source_set("platform_browser_tests") {
 
   deps = [
     ":tab_list",
+    "//base",
+    "//chrome/browser/profiles:profile",
     "//chrome/test/base:platform_browser_test",
     "//components/tabs:public",
     "//content/public/browser",
