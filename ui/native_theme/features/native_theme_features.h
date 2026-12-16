@@ -25,9 +25,6 @@ BASE_DECLARE_FEATURE_PARAM(ScrollbarMode, kScrollbarMode);
 COMPONENT_EXPORT(NATIVE_THEME_FEATURES)
 BASE_DECLARE_FEATURE(kScrollbarAnimations);
 
-COMPONENT_EXPORT(NATIVE_THEME_FEATURES)
-BASE_DECLARE_FEATURE(kOverlayScrollbarFlashWhenMouseEnter);
-
 }  // namespace features
 
 namespace ui {

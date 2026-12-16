@@ -483,11 +483,9 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
     settings.scrollbar_animator = cc::LayerTreeSettings::AURA_OVERLAY;
     // TODO(crbug.com/40487528): This value is still undetermined.
     settings.scrollbar_thinning_duration = base::Milliseconds(200);
-    // Set scrollbar flash behavior based on feature flags
     settings.scrollbar_flash_once_after_scroll_update = true;
     settings.scrollbar_flash_once_visible_on_viewport = true;
-    settings.scrollbar_flash_when_mouse_enter = base::FeatureList::IsEnabled(
-        ::features::kOverlayScrollbarFlashWhenMouseEnter);
+    settings.scrollbar_flash_when_mouse_enter = true;
   } else {
     settings.scrollbar_animator = cc::LayerTreeSettings::ANDROID_OVERLAY;
   }

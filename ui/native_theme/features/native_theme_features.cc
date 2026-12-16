@@ -48,10 +48,6 @@ constinit const base::FeatureParam<ScrollbarMode> kScrollbarMode{
 // screenshot is captured.
 BASE_FEATURE(kScrollbarAnimations, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables will flash scrollbar when user move mouse enter a scrollable area.
-BASE_FEATURE(kOverlayScrollbarFlashWhenMouseEnter,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 }  // namespace features
 
 namespace ui {
