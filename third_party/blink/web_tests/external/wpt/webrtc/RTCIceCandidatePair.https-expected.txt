@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] RTCIceCandidatePair interface and readonly attributes are exposed on Window
+  assert_true: RTCIceCandidatePair is exposed on Window expected true got false
+[FAIL] getSelectedCandidatePair() preserves object identity and [SameObject] attributes
+  promise_test: Unhandled rejection with value: object "ReferenceError: RTCIceCandidatePair is not defined"
+[FAIL] selectedcandidatepairchange invalidates and replaces the cached RTCIceCandidatePair
+  promise_test: Unhandled rejection with value: object "ReferenceError: RTCIceCandidatePair is not defined"
+Harness: the test ran to completion.
+
