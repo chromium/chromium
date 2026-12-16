@@ -55,7 +55,7 @@ public class FragmentElement<FragmentT extends Fragment, ActivityT extends Fragm
 
     private class FragmentExistsCondition extends ConditionWithResult<FragmentT> {
         public FragmentExistsCondition() {
-            super(/* isRunOnUiThread= */ true);
+            super(/* isRunOnUiThread= */ false);
             dependOnSupplier(mActivityElement, "Activity");
         }
 
@@ -146,40 +146,20 @@ public class FragmentElement<FragmentT extends Fragment, ActivityT extends Fragm
 
     private class FragmentNotVisibleCondition extends Condition {
         public FragmentNotVisibleCondition() {
-            super(/* isRunOnUiThread= */ true);
+            super(/* isRunOnUiThread= */ false);
         }
 
         @Override
         protected ConditionStatus checkWithSuppliers() throws Exception {
             ActivityT activity = mActivityElement.value();
             if (activity == null) return fulfilled("Fragment's owning activity is destroyed");
-            FragmentT visibleFragment =
-                    findVisibleFragmentRecursive(activity.getSupportFragmentManager());
-            if (visibleFragment != null) {
-                return error(
-                        "Fragment %s is still visible, although not expected.", visibleFragment);
+            List<Fragment> fragments = activity.getSupportFragmentManager().getFragments();
+            for (Fragment fragment : fragments) {
+                if (mFragmentClass.equals(fragment.getClass()) && fragment.isVisible()) {
+                    return error("Fragment %s is still visible, although not expected.", fragment);
+                }
             }
             return fulfilled("Fragment is destroyed");
-        }
-
-        private @Nullable FragmentT findVisibleFragmentRecursive(FragmentManager fm) {
-            List<Fragment> fragments = fm.getFragments();
-            if (fragments == null) return null;
-
-            for (Fragment fragment : fragments) {
-                if (fragment == null || !fragment.isVisible()) {
-                    continue;
-                }
-                if (mFragmentClass.isInstance(fragment)) {
-                    return mFragmentClass.cast(fragment);
-                }
-                FragmentT childMatch =
-                        findVisibleFragmentRecursive(fragment.getChildFragmentManager());
-                if (childMatch != null) {
-                    return childMatch;
-                }
-            }
-            return null;
         }
 
         @Override

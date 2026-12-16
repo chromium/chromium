@@ -1374,13 +1374,11 @@ android_library("chrome_test_java_org.chromium.chrome.browser.settings") {
   sources = [
     "src/org/chromium/chrome/browser/settings/MainSettingsFragmentTest.java",
     "src/org/chromium/chrome/browser/settings/MultiColumnSettingsTest.java",
-    "src/org/chromium/chrome/browser/settings/MultiProfileSettingsActivityTest.java",
     "src/org/chromium/chrome/browser/settings/SettingsActivityTest.java",
     "src/org/chromium/chrome/browser/settings/SettingsPageBackButtonTest.java",
     "src/org/chromium/chrome/browser/settings/SettingsPageRenderTest.java",
     "src/org/chromium/chrome/browser/settings/SettingsPageSigninTest.java",
     "src/org/chromium/chrome/browser/settings/SettingsPageTest.java",
-    "src/org/chromium/chrome/browser/settings/search/MultiProfileSettingsInTabSearchTest.java",
     "src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistryTest.java",
     "src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinatorTest.java",
     "src/org/chromium/chrome/browser/settings/search/SettingsSearchOrphanTest.java",

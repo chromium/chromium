@@ -76,7 +76,6 @@ android_library("public_transit_java") {
     "ViewPresence.java",
     "ViewSettled.java",
     "ViewSpec.java",
-    "WindowOnTopCondition.java",
   ]
 }
 
@@ -106,6 +105,5 @@ robolectric_library("public_transit_robolectric_tests_java") {
     "ParentStateUnitTest.java",
     "PublicTransitUnitTestRule.java",
     "TransitionTimeoutUnitTest.java",
-    "WindowOnTopConditionUnitTest.java",
   ]
 }
