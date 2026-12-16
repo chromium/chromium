@@ -6,7 +6,7 @@ License File: LICENSE
 Version: 37.0
 CPEPrefix: cpe:/a:google:protobuf:37.0
 Revision: 0ff1aa5eaf4fca1b1c1c6c857182328d02c475b3
-Update Mechanism: Manual
+Update Mechanism: Manual (https://crbug.com/597608960)
 Security Critical: yes
 Shipped: yes
 
