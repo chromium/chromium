@@ -260,8 +260,8 @@ public class TabModelImplTest {
                     assertTrue(
                             willOpenInForeground(
                                     TabLaunchType.FROM_TAB_LIST_INTERFACE,
-                                    tab.isIncognitoBranded(),
-                                    mTabModelJni.isIncognitoBranded()));
+                                    tab.isOffTheRecord(),
+                                    mTabModelJni.isOffTheRecord()));
                 });
     }
 
@@ -291,8 +291,8 @@ public class TabModelImplTest {
                     assertFalse(
                             willOpenInForeground(
                                     TabLaunchType.FROM_TAB_LIST_INTERFACE_BACKGROUND,
-                                    tab.isIncognitoBranded(),
-                                    mTabModelJni.isIncognitoBranded()));
+                                    tab.isOffTheRecord(),
+                                    mTabModelJni.isOffTheRecord()));
                 });
     }
 

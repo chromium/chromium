@@ -201,9 +201,9 @@ public class NextTabSelectionUtilUnitTest {
     }
 
     @Test
-    public void testGetNextTabIfClosed_LastIncognitoTab() {
+    public void testGetNextTabIfClosed_LastOffTheRecordTab() {
         when(mOtherTabModel.isActiveModel()).thenReturn(true);
-        when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
         when(mTabModelDelegate.getCurrentModel()).thenReturn(mOtherTabModel);
 
         Tab incognitoTab0 = createTab(mOtherProfile, 0, Tab.INVALID_TAB_ID);

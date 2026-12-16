@@ -132,8 +132,8 @@ public class NextTabSelectionUtil {
             }
         }
 
-        // If closing the last incognito tab, select the current normal tab.
-        if (modelDelegate != null && model.isIncognitoBranded()) {
+        // If closing the last off-the-record tab, select the current normal tab.
+        if (modelDelegate != null && model.isOffTheRecord()) {
             Tab regularCurrentTab = TabModelUtils.getCurrentTab(modelDelegate.getModel(false));
             if (validNextTab(regularCurrentTab)) {
                 return regularCurrentTab;

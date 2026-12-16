@@ -388,7 +388,7 @@ public abstract class TabModelJniBridge implements TabModelInternal {
             @TabLaunchType int type,
             boolean shouldPin) {
         assert getTabModelType() == TabModelType.ARCHIVED;
-        assert !isIncognito();
+        assert !isOffTheRecord();
 
         TabState state = new TabState();
         state.contentsState = new WebContentsState(buffer, stateVersion);
@@ -448,7 +448,7 @@ public abstract class TabModelJniBridge implements TabModelInternal {
             return;
         }
 
-        boolean incognito = parent.isIncognito();
+        boolean isOffTheRecord = parent.isOffTheRecord();
         @TabLaunchType int tabLaunchType = TabLaunchType.FROM_LONGPRESS_FOREGROUND;
 
         switch (disposition) {
@@ -469,7 +469,7 @@ public abstract class TabModelJniBridge implements TabModelInternal {
                                 : TabLaunchType.FROM_LONGPRESS_BACKGROUND_IN_GROUP;
                 break;
             case WindowOpenDisposition.OFF_THE_RECORD:
-                incognito = true;
+                isOffTheRecord = true;
                 break;
             default:
                 assert false;
@@ -482,13 +482,13 @@ public abstract class TabModelJniBridge implements TabModelInternal {
         loadUrlParams.setIsRendererInitiated(isRendererInitiated);
         loadUrlParams.setHasUserGesture(hasUserGesture);
         if (additionalNavigationParams != null) {
-            if (incognito != parent.isIncognito()) {
+            if (isOffTheRecord != parent.isOffTheRecord()) {
                 additionalNavigationParams.destroy();
             } else {
                 loadUrlParams.setAdditionalNavigationParams(additionalNavigationParams);
             }
         }
-        getTabCreator(incognito)
+        getTabCreator(isOffTheRecord)
                 .createNewTab(loadUrlParams, tabLaunchType, persistParentage ? parent : null);
     }
 
@@ -615,7 +615,7 @@ public abstract class TabModelJniBridge implements TabModelInternal {
             url = UrlConstantResolverFactory.getForProfile(mProfile).getNtpGurl();
         }
         LoadUrlParams loadParams = new LoadUrlParams(url);
-        return getTabCreator(isIncognitoBranded())
+        return getTabCreator(isOffTheRecord())
                 .createNewTab(loadParams, launchType, /* parent= */ null, index);
     }
 
@@ -828,10 +828,10 @@ public abstract class TabModelJniBridge implements TabModelInternal {
     @CalledByNative
     private static boolean isTabLaunchedInForeground(
             @TabLaunchType int type,
-            boolean isNewTabIncognitoBranded,
-            boolean isCurrentModelIncognitoBranded) {
+            boolean isNewTabOffTheRecord,
+            boolean isCurrentModelOffTheRecord) {
         return TabModelOrderControllerImpl.willOpenInForeground(
-                type, isNewTabIncognitoBranded, isCurrentModelIncognitoBranded);
+                type, isNewTabOffTheRecord, isCurrentModelOffTheRecord);
     }
 
     /** Returns whether the model is currently in the process of closing all of its tabs. */

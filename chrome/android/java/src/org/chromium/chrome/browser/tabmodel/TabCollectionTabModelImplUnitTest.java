@@ -811,6 +811,28 @@ public class TabCollectionTabModelImplUnitTest {
     }
 
     @Test
+    public void testOpenTabProgrammatically_nonIncognitoOtr() {
+        doReturn(true).when(mOtrProfile).isOffTheRecord();
+        doReturn(false).when(mOtrProfile).isIncognitoBranded();
+
+        TabCollectionTabModelImpl otrModel =
+                createStandardModel(mOtrProfile, /* supportUndo= */ false);
+
+        otrModel.openTabProgrammatically(
+                JUnitTestGURLs.EXAMPLE_URL, /* index= */ 0, TabLaunchType.FROM_TAB_LIST_INTERFACE);
+
+        verify(mIncognitoTabCreator)
+                .createNewTab(
+                        any(LoadUrlParams.class),
+                        eq(TabLaunchType.FROM_TAB_LIST_INTERFACE),
+                        isNull(),
+                        eq(0));
+        verify(mRegularTabCreator, never())
+                .createNewTab(any(LoadUrlParams.class), anyInt(), any(), anyInt());
+        otrModel.destroy();
+    }
+
+    @Test
     public void testGetMostRecentClosureTime() {
         // With pending closures supported, should return pending closure manager's time.
         when(mPendingTabClosureManager.getMostRecentClosureTime()).thenReturn(10L);
@@ -1813,7 +1835,7 @@ public class TabCollectionTabModelImplUnitTest {
         MockTab firstTab = createMockTab(1, mProfile);
         firstTab.setIsInitialized(true);
         when(mOrderController.willOpenInForeground(
-                        TabLaunchType.FROM_RESTORE, /* isNewTabIncognitoBranded= */ false))
+                        TabLaunchType.FROM_RESTORE, /* isNewTabOffTheRecord= */ false))
                 .thenReturn(false);
 
         mTabModel.addTab(
@@ -2653,8 +2675,7 @@ public class TabCollectionTabModelImplUnitTest {
         MockTab newTab = createMockTab(3, mProfile);
         newTab.setIsInitialized(true);
         // Stub after setUpMultiSelectedTabs so addTabsAndResetObserver() keeps tab 1 active.
-        when(mOrderController.willOpenInForeground(
-                        launchType, /* isNewTabIncognitoBranded= */ false))
+        when(mOrderController.willOpenInForeground(launchType, /* isNewTabOffTheRecord= */ false))
                 .thenReturn(willOpenInForeground);
         mTabModel.addTab(newTab, /* index= */ 2, launchType, creationState);
         return newTab;

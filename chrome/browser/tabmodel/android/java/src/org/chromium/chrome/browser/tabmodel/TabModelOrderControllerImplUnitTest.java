@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
@@ -21,12 +22,15 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAttributeKeys;
 import org.chromium.chrome.browser.tab.TabAttributes;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
+
+import java.util.Collections;
 
 /** Unit tests for {@link TabModelOrderControllerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -35,6 +39,10 @@ public class TabModelOrderControllerImplUnitTest {
 
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
+    @Mock private TabModelSelector mNonIncognitoOtrSelector;
+    @Mock private TabModel mNonIncognitoRegularModel;
+    @Mock private TabModel mNonIncognitoOtrModel;
+    @Mock private Tab mNewOtrTab;
 
     private MockTabModelSelector mTabModelSelector;
     private TabModel mTabModel;
@@ -492,5 +500,64 @@ public class TabModelOrderControllerImplUnitTest {
         assertFalse(TabModelOrderControllerImpl.sameModelType(mTabModel, incognitoTab));
         assertTrue(TabModelOrderControllerImpl.sameModelType(mOtherModel, incognitoTab));
         assertFalse(TabModelOrderControllerImpl.sameModelType(mOtherModel, regularTab));
+    }
+
+    @Test
+    public void testNonIncognitoOtrModel() {
+        // @Mock fields are used because MockTabModel.isIncognitoBranded() returns
+        // mProfile.isOffTheRecord().
+        MockTab otrCurrentTab = new MockTab(1, mProfile);
+        MockTab otrChildTab = new MockTab(2, mProfile);
+        otrChildTab.setParentId(1);
+        TabAttributes.from(otrChildTab).set(TabAttributeKeys.GROUPED_WITH_PARENT, true);
+
+        when(mNonIncognitoOtrSelector.isOffTheRecordModelSelected()).thenReturn(true);
+        when(mNonIncognitoOtrSelector.getModel(true)).thenReturn(mNonIncognitoOtrModel);
+        when(mNonIncognitoOtrSelector.getCurrentModel()).thenReturn(mNonIncognitoOtrModel);
+        lenient()
+                .when(mNonIncognitoOtrSelector.getModel(false))
+                .thenReturn(mNonIncognitoRegularModel);
+        lenient().when(mNonIncognitoRegularModel.getCount()).thenReturn(4);
+
+        when(mNonIncognitoOtrModel.isOffTheRecord()).thenReturn(true);
+        when(mNonIncognitoOtrModel.getCount()).thenReturn(2);
+        when(mNonIncognitoOtrModel.index()).thenReturn(0);
+        when(mNonIncognitoOtrModel.getTabAt(0)).thenReturn(otrCurrentTab);
+        when(mNonIncognitoOtrModel.getTabAtChecked(1)).thenReturn(otrChildTab);
+        when(mNonIncognitoOtrModel.indexOf(otrCurrentTab)).thenReturn(0);
+
+        when(mNewOtrTab.isOffTheRecord()).thenReturn(true);
+
+        TabModelOrderControllerImpl orderController =
+                new TabModelOrderControllerImpl(mNonIncognitoOtrSelector);
+
+        assertFalse(
+                orderController.willOpenInForeground(
+                        TabLaunchType.FROM_LONGPRESS_BACKGROUND, /* isNewTabOffTheRecord= */ true));
+        assertTrue(
+                orderController.willOpenInForeground(
+                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                        /* isNewTabOffTheRecord= */ false));
+
+        assertEquals(
+                2,
+                orderController.determineInsertionIndex(
+                        TabLaunchType.FROM_OMNIBOX_BACKGROUND, /* position= */ 0, mNewOtrTab));
+        assertEquals(
+                2,
+                orderController.determineInsertionIndex(
+                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                        TabList.INVALID_TAB_INDEX,
+                        mNewOtrTab));
+
+        when(mNonIncognitoOtrSelector.getCurrentModel()).thenReturn(mNonIncognitoRegularModel);
+        when(mNonIncognitoOtrSelector.isOffTheRecordModelSelected()).thenReturn(false);
+        when(mNonIncognitoRegularModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+        assertEquals(
+                2,
+                orderController.determineInsertionIndex(
+                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                        TabList.INVALID_TAB_INDEX,
+                        mNewOtrTab));
     }
 }

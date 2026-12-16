@@ -62,14 +62,14 @@ class TabModelOrderControllerImpl implements TabModelOrderController {
         }
 
         if (type == TabLaunchType.FROM_OMNIBOX_BACKGROUND) {
-            position = mTabModelSelector.getModel(newTab.isIncognitoBranded()).getCount();
+            position = mTabModelSelector.getModel(newTab.isOffTheRecord()).getCount();
         } else if (TabLaunchTypeUtils.shouldOpenAdjacent(type)
                 && (position == TabList.INVALID_TAB_INDEX
                         || newTab.getParentId() != Tab.INVALID_TAB_ID)) {
             position = determineInsertionIndexIfMaybeAdjacent(type, newTab);
         }
 
-        if (willOpenInForeground(type, newTab.isIncognitoBranded())) {
+        if (willOpenInForeground(type, newTab.isOffTheRecord())) {
             // Forget any existing relationships, we don't want to make things
             // too confusing by having multiple groups active at the same time.
             forgetAllOpeners();
@@ -94,7 +94,7 @@ class TabModelOrderControllerImpl implements TabModelOrderController {
                 return currentModel.findFirstNonPinnedTabIndex();
             }
 
-            if (willOpenInForeground(type, newTab.isIncognito())) {
+            if (willOpenInForeground(type, newTab.isOffTheRecord())) {
                 // If the tab was opened in the foreground, insert it adjacent to its parent tab if
                 // that exists and that tab is not the current selected tab, else insert the tab
                 // adjacent to the current tab that opened that link.
@@ -116,7 +116,7 @@ class TabModelOrderControllerImpl implements TabModelOrderController {
             }
         } else {
             // If the tab is opening in the other model type, just put it at the end.
-            return mTabModelSelector.getModel(newTab.isIncognito()).getCount();
+            return mTabModelSelector.getModel(newTab.isOffTheRecord()).getCount();
         }
     }
 
@@ -154,27 +154,25 @@ class TabModelOrderControllerImpl implements TabModelOrderController {
     }
 
     @Override
-    public boolean willOpenInForeground(@TabLaunchType int type, boolean isNewTabIncognitoBranded) {
+    public boolean willOpenInForeground(@TabLaunchType int type, boolean isNewTabOffTheRecord) {
         return willOpenInForeground(
-                type,
-                isNewTabIncognitoBranded,
-                mTabModelSelector.isIncognitoBrandedModelSelected());
+                type, isNewTabOffTheRecord, mTabModelSelector.isOffTheRecordModelSelected());
     }
 
     public static boolean willOpenInForeground(
             @TabLaunchType int type,
-            boolean isNewTabIncognitoBranded,
-            boolean isCurrentModelIncognitoBranded) {
+            boolean isNewTabOffTheRecord,
+            boolean isCurrentModelOffTheRecord) {
         // Restore is handling the active index by itself.
         if (TabLaunchTypeUtils.isRestoreLaunch(type)) {
             return false;
         }
         return !TabLaunchTypeUtils.isBackgroundLaunch(type)
-                || isCurrentModelIncognitoBranded != isNewTabIncognitoBranded;
+                || isCurrentModelOffTheRecord != isNewTabOffTheRecord;
     }
 
     /** Returns whether {@code model} and {@code tab} have the same model type. */
     static boolean sameModelType(TabModel model, Tab tab) {
-        return model.isIncognito() == tab.isIncognito();
+        return model.isOffTheRecord() == tab.isOffTheRecord();
     }
 }

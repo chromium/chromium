@@ -420,7 +420,7 @@ public class ChromeTabCreatorJUnitTest {
         assertEquals(DirtinessState.DIRTY, attributes.getDirtinessState());
         verify(orderController)
                 .willOpenInForeground(
-                        TabLaunchType.FROM_UNDO_CLOSURE, /* isNewTabIncognitoBranded= */ false);
+                        TabLaunchType.FROM_UNDO_CLOSURE, /* isNewTabOffTheRecord= */ false);
         verify(mTabModel)
                 .addTab(
                         tab,

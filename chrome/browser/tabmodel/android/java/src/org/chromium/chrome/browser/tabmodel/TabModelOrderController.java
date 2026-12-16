@@ -34,8 +34,8 @@ interface TabModelOrderController {
      * Determine if a launch type will result in the tab being opened in the foreground.
      *
      * @param type The type of opening event.
-     * @param isNewTabIncognitoBranded True if the new opened tab is incognito.
+     * @param isNewTabOffTheRecord True if the new opened tab is off-the-record.
      * @return True if the tab will be in the foreground
      */
-    boolean willOpenInForeground(@TabLaunchType int type, boolean isNewTabIncognitoBranded);
+    boolean willOpenInForeground(@TabLaunchType int type, boolean isNewTabOffTheRecord);
 }
