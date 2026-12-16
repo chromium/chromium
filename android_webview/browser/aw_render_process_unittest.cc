@@ -7,11 +7,14 @@
 #include <memory>
 #include <utility>
 
+#include "android_webview/browser/aw_render_process_keep_alive.h"
+#include "android_webview/common/aw_features.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
@@ -97,6 +100,122 @@ TEST_F(AwRenderProcessTest, HostDestroyedWithoutProcessExitCleansUpObserver) {
   // or MockRenderProcessHost teardown without RenderProcessExited) must remove
   // the observer cleanly before ClearAllUserData() runs.
   render_process_host_.reset();
+}
+
+class AwRenderProcessKeepAliveTest : public testing::Test {
+ protected:
+  content::BrowserTaskEnvironment task_environment_;
+  content::TestBrowserContext browser_context_;
+};
+
+TEST_F(AwRenderProcessKeepAliveTest, UnchangedWithoutShards) {
+  content::MockRenderProcessHost used_host(&browser_context_);
+  used_host.SetIsUsed();
+
+  content::MockRenderProcessHost unused_host(&browser_context_);
+  ASSERT_TRUE(unused_host.IsUnused());
+
+  auto* keep_alive =
+      AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&unused_host);
+  keep_alive->AddAwContents(/*has_shards=*/false);
+  EXPECT_TRUE(unused_host.IsUnused());
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
+}
+
+TEST_F(AwRenderProcessKeepAliveTest,
+       MarksUnusedHostUsedAndReleasesWhenNeverStarted) {
+  content::MockRenderProcessHost used_host(&browser_context_);
+  used_host.SetIsUsed();
+
+  content::MockRenderProcessHost host(&browser_context_);
+  ASSERT_TRUE(host.IsUnused());
+  ASSERT_FALSE(host.IsInitializedAndNotDead());
+
+  auto* keep_alive =
+      AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&host);
+  keep_alive->AddAwContents(/*has_shards=*/true);
+  EXPECT_FALSE(host.IsUnused());
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, host.GetPendingReuseRefCountForTesting());
+
+  // Removing one of two AwContents keeps the host alive until the last leaves.
+  keep_alive->AddAwContents(/*has_shards=*/true);
+  keep_alive->RemoveAwContents();
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, host.GetPendingReuseRefCountForTesting());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_FALSE(keep_alive->kept_alive());
+  EXPECT_EQ(0, host.GetPendingReuseRefCountForTesting());
+}
+
+TEST_F(AwRenderProcessKeepAliveTest, KeepsStartedHostAlive) {
+  content::MockRenderProcessHost used_host(&browser_context_);
+  used_host.SetIsUsed();
+
+  content::MockRenderProcessHost host(&browser_context_);
+  ASSERT_TRUE(host.IsUnused());
+
+  auto* keep_alive =
+      AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&host);
+  keep_alive->AddAwContents(/*has_shards=*/true);
+  EXPECT_FALSE(host.IsUnused());
+
+  ASSERT_TRUE(host.Init());
+  ASSERT_TRUE(host.IsInitializedAndNotDead());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, host.GetPendingReuseRefCountForTesting());
+}
+
+TEST_F(AwRenderProcessKeepAliveTest, KillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kWebViewReuseIsolatedSiteRenderer);
+
+  content::MockRenderProcessHost used_host(&browser_context_);
+  used_host.SetIsUsed();
+
+  content::MockRenderProcessHost unused_host(&browser_context_);
+  ASSERT_TRUE(unused_host.IsUnused());
+
+  auto* keep_alive =
+      AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&unused_host);
+  keep_alive->AddAwContents(/*has_shards=*/true);
+  EXPECT_TRUE(unused_host.IsUnused());
+  EXPECT_TRUE(keep_alive->kept_alive());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
+}
+
+TEST_F(AwRenderProcessKeepAliveTest, MarkUnusedHostAsDefaultShardIfNeeded) {
+  content::MockRenderProcessHost first_unused(&browser_context_);
+  ASSERT_TRUE(first_unused.IsUnused());
+  EXPECT_FALSE(AwRenderProcessKeepAlive::MarkUnusedHostAsDefaultShardIfNeeded(
+      &first_unused, /*has_shards=*/true));
+  EXPECT_TRUE(first_unused.IsUnused());
+
+  content::MockRenderProcessHost used_host(&browser_context_);
+  used_host.SetIsUsed();
+
+  content::MockRenderProcessHost prerender_host(&browser_context_);
+  ASSERT_TRUE(prerender_host.IsUnused());
+  EXPECT_FALSE(AwRenderProcessKeepAlive::MarkUnusedHostAsDefaultShardIfNeeded(
+      &prerender_host, /*has_shards=*/false));
+  EXPECT_TRUE(prerender_host.IsUnused());
+
+  EXPECT_TRUE(AwRenderProcessKeepAlive::MarkUnusedHostAsDefaultShardIfNeeded(
+      &prerender_host, /*has_shards=*/true));
+  EXPECT_FALSE(prerender_host.IsUnused());
+  EXPECT_EQ(0, prerender_host.GetPendingReuseRefCountForTesting());
 }
 
 }  // namespace

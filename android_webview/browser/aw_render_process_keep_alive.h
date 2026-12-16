@@ -20,12 +20,20 @@ class AwRenderProcessKeepAlive : public base::SupportsUserData::Data {
   static AwRenderProcessKeepAlive* GetInstanceForRenderProcessHost(
       content::RenderProcessHost* host);
 
+  // Marks an unused host as used in SiteShard::kDefault when shards are
+  // configured and another renderer is already in use, so kEmbedderSites
+  // navigations swap to the existing kEmbedderSites renderer.
+  // TODO(b/597054870): Remove once the //content fix lands.
+  static bool MarkUnusedHostAsDefaultShardIfNeeded(
+      content::RenderProcessHost* host,
+      bool has_shards);
+
   AwRenderProcessKeepAlive(const AwRenderProcessKeepAlive&) = delete;
   AwRenderProcessKeepAlive& operator=(const AwRenderProcessKeepAlive&) = delete;
 
   ~AwRenderProcessKeepAlive() override;
 
-  void AddAwContents();
+  void AddAwContents(bool has_shards);
   void RemoveAwContents();
 
   bool kept_alive() const { return kept_alive_; }
@@ -40,6 +48,12 @@ class AwRenderProcessKeepAlive : public base::SupportsUserData::Data {
 
   int aw_contents_count_ = 0;
   bool kept_alive_ = false;
+  // True when this class called SetIsUsed() on an unused host to place it in
+  // SiteShard::kDefault. Tracks only that action (not all kDefault hosts) so
+  // RemoveAwContents() can release the keep-alive refcount if the host never
+  // started a process, without changing keep-alive for other hosts.
+  // TODO(b/597054870): Remove once the //content fix lands.
+  bool marked_used_for_default_shard_ = false;
   base::TimeTicks keep_alive_start_time_;
 };
 
