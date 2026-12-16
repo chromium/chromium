@@ -14,6 +14,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/tag_converters.h"
@@ -27,6 +28,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/scoped_feature_list.h"
@@ -6696,80 +6698,261 @@ TEST_F(ViewLayerTest, RecreateRegionLayers) {
                                    above_owner.layer()));
 }
 
-// View::OrphanLayers() captures a bare ui::Layer* `parent` local and loops
-// over GetLayersInOrder() calling parent->Remove(layer) on each iteration.
-// Layer::Remove() synchronously calls StopAnimatingProperty(BOUNDS), which
-// fires LayerAnimationObserver callbacks that may free `parent`.
-// Tests that this does not cause a crash.
-TEST_F(ViewLayerTest, DestroyParentLayerOnLayerAnimationAborted) {
-  // Ensure the BOUNDS animation has non-zero duration so it is still running
-  // when Layer::Remove() calls StopAnimatingProperty().
+namespace {
+
+using ViewLayerDeathTest = ViewLayerTest;
+
+class LayerAnimationCallbackObserver : public ui::LayerAnimationObserver {
+ public:
+  explicit LayerAnimationCallbackObserver(base::OnceClosure callback)
+      : callback_(std::move(callback)) {}
+  LayerAnimationCallbackObserver(const LayerAnimationCallbackObserver&) =
+      delete;
+  LayerAnimationCallbackObserver& operator=(
+      const LayerAnimationCallbackObserver&) = delete;
+
+  // ui::LayerAnimationObserver:
+  void OnLayerAnimationEnded(ui::LayerAnimationSequence* sequence) override {
+    RunCallback();
+  }
+  void OnLayerAnimationAborted(ui::LayerAnimationSequence* sequence) override {
+    RunCallback();
+  }
+  void OnLayerAnimationScheduled(
+      ui::LayerAnimationSequence* sequence) override {}
+
+ private:
+  void RunCallback() {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  base::OnceClosure callback_;
+};
+
+void StartBoundsAnimation(ui::Layer* layer,
+                          ui::LayerAnimationObserver* observer) {
+  ui::LayerAnimator* animator = layer->GetAnimator();
+  animator->set_disable_timer_for_test(true);
+  auto sequence = std::make_unique<ui::LayerAnimationSequence>(
+      ui::LayerAnimationElement::CreateBoundsElement({50, 50},
+                                                     base::Seconds(1)));
+  sequence->AddObserver(observer);
+  animator->StartAnimation(sequence.release());
+  ASSERT_TRUE(animator->is_animating());
+}
+
+enum class OrphanLayersDeathAction {
+  kDestroyParentSingleLayer,
+  kDestroyParent,
+  kDestroySiblingRegionLayer,
+};
+
+void ExpectDeathDuringOrphanLayers(OrphanLayersDeathAction action) {
   gfx::ScopedAnimationDurationScaleMode duration_mode(
       gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
 
-  // The container View only exists so we can call RemoveChildView() to reach
-  // the (private) OrphanLayers(). It has no layer of its own.
   auto container = std::make_unique<View>();
-
-  // The View whose OrphanLayers() will be invoked.
   View* target = container->AddChildView(std::make_unique<View>());
   target->SetPaintToLayer();
 
-  // The parent layer is heap-owned by the test (NOT by any View) so the
-  // observer can free it without a surviving raw_ptr<> quarantining the slot.
   std::unique_ptr<ui::Layer> parent_layer =
       std::make_unique<ui::LayerTextured>();
-  parent_layer->SetName("parent_layer");
   parent_layer->Add(target->layer());
 
-  // A region layer below `target`'s layer makes GetLayersInOrder() return two
-  // entries so OrphanLayers() loops more than once. This mirrors production
-  // ink-drop region layers (InkDropHost::AddInkDropLayer).
-  auto region_layer = std::make_unique<ui::LayerTextured>();
-  region_layer->SetName("region_layer");
-  target->AddLayerToRegion(region_layer.get(), LayerRegion::kBelow);
-  ASSERT_EQ(region_layer->parent(), parent_layer.get());
-  ASSERT_EQ(target->layer()->parent(), parent_layer.get());
-  ASSERT_EQ(target->GetLayersInOrder().size(), 2u);
+  std::unique_ptr<ui::LayerTextured> region_layer1;
+  std::unique_ptr<ui::LayerTextured> region_layer2;
+  ui::Layer* animated_layer = target->layer();
+  if (action != OrphanLayersDeathAction::kDestroyParentSingleLayer) {
+    region_layer1 = std::make_unique<ui::LayerTextured>();
+    region_layer2 = std::make_unique<ui::LayerTextured>();
+    target->AddLayerToRegion(region_layer1.get(), LayerRegion::kBelow);
+    target->AddLayerToRegion(region_layer2.get(), LayerRegion::kBelow);
+    ASSERT_EQ(region_layer1->parent(), parent_layer.get());
+    ASSERT_EQ(region_layer2->parent(), parent_layer.get());
+    animated_layer = region_layer1.get();
+  }
 
-  // Observer that frees `parent_layer` when the BOUNDS animation is aborted.
-  class ParentLayerDestroyer : public ui::LayerAnimationObserver {
-   public:
-    explicit ParentLayerDestroyer(std::unique_ptr<ui::Layer>* parent_layer)
-        : parent_layer_(parent_layer) {}
-    void OnLayerAnimationEnded(ui::LayerAnimationSequence*) override {
-      abortion_observed_ = true;
-      parent_layer_->reset();
+  LayerAnimationCallbackObserver observer(base::BindLambdaForTesting([&]() {
+    switch (action) {
+      case OrphanLayersDeathAction::kDestroyParentSingleLayer:
+      case OrphanLayersDeathAction::kDestroyParent:
+        parent_layer.reset();
+        break;
+      case OrphanLayersDeathAction::kDestroySiblingRegionLayer:
+        region_layer2.reset();
+        break;
     }
-    void OnLayerAnimationAborted(ui::LayerAnimationSequence*) override {
-      abortion_observed_ = true;
-      parent_layer_->reset();
+  }));
+  StartBoundsAnimation(animated_layer, &observer);
+
+  EXPECT_CHECK_DEATH_WITH(container->RemoveChildViewT(target),
+                          "delete_block_count_");
+  animated_layer->GetAnimator()->RemoveObserver(&observer);
+}
+
+enum class SetLayerParentDeathAction {
+  kDestroyNewParent,
+  kDestroyTargetLayer,
+  kDestroyRegionLayer,
+  kDestroySiblingRegionLayer,
+};
+
+void ExpectDeathDuringSetLayerParent(SetLayerParentDeathAction action) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  auto container = std::make_unique<View>();
+  container->SetPaintToLayer();
+  View* mid = container->AddChildView(std::make_unique<View>());
+  View* target = mid->AddChildView(std::make_unique<View>());
+  target->SetPaintToLayer();
+
+  std::unique_ptr<ui::LayerTextured> region_layer1;
+  std::unique_ptr<ui::LayerTextured> region_layer2;
+  ui::Layer* animated_layer = target->layer();
+  if (action != SetLayerParentDeathAction::kDestroyTargetLayer) {
+    region_layer1 = std::make_unique<ui::LayerTextured>();
+    region_layer2 = std::make_unique<ui::LayerTextured>();
+    target->AddLayerToRegion(region_layer1.get(), LayerRegion::kBelow);
+    target->AddLayerToRegion(region_layer2.get(), LayerRegion::kBelow);
+    ASSERT_EQ(region_layer1->parent(), container->layer());
+    ASSERT_EQ(region_layer2->parent(), container->layer());
+    animated_layer = region_layer1.get();
+  }
+
+  LayerAnimationCallbackObserver observer(base::BindLambdaForTesting([&]() {
+    switch (action) {
+      case SetLayerParentDeathAction::kDestroyNewParent:
+        mid->DestroyLayer();
+        break;
+      case SetLayerParentDeathAction::kDestroyTargetLayer:
+        target->DestroyLayer();
+        break;
+      case SetLayerParentDeathAction::kDestroyRegionLayer:
+        region_layer1.reset();
+        break;
+      case SetLayerParentDeathAction::kDestroySiblingRegionLayer:
+        region_layer2.reset();
+        break;
     }
-    void OnLayerAnimationScheduled(ui::LayerAnimationSequence*) override {}
+  }));
+  StartBoundsAnimation(animated_layer, &observer);
 
-    bool abortion_observed() const { return abortion_observed_; }
+  // Calling SetPaintToLayer() on `mid` invokes MoveLayerToParent() ->
+  // SetLayerParent(mid->layer()) on `target`, reparenting `animated_layer`
+  // out of `container->layer()`.
+  EXPECT_CHECK_DEATH_WITH(mid->SetPaintToLayer(), "delete_block_count_");
+  animated_layer->GetAnimator()->RemoveObserver(&observer);
+}
 
-   private:
-    bool abortion_observed_ = false;
-    raw_ptr<std::unique_ptr<ui::Layer>> parent_layer_;
-  };
-  ParentLayerDestroyer observer(&parent_layer);
+enum class DestroyLayerImplDeathAction {
+  kDestroyNewParent,
+  kDestroyChild,
+  kDestroySiblingChild,
+  kDestroyHostLayer,
+};
 
-  // Start a BOUNDS animation on `region_layer` carrying the destructive
-  // observer.
-  ui::LayerAnimator* animator = region_layer->GetAnimator();
-  animator->set_disable_timer_for_test(true);
-  auto sequence = std::make_unique<ui::LayerAnimationSequence>(
-      ui::LayerAnimationElement::CreateBoundsElement(gfx::Rect(0, 0, 50, 50),
-                                                     base::Seconds(1)));
-  sequence->AddObserver(&observer);
-  animator->StartAnimation(sequence.release());
-  ASSERT_TRUE(animator->is_animating());
+void ExpectDeathDuringDestroyLayerImpl(DestroyLayerImplDeathAction action) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
 
-  std::unique_ptr<View> owned_target = container->RemoveChildViewT(target);
-  // Not reached under ASAN if View::OrphanLayers() is not guarded against
-  // destroyed parent layer during layer-removal loop.
-  EXPECT_TRUE(observer.abortion_observed());
+  auto parent = std::make_unique<View>();
+  parent->SetPaintToLayer();
+  View* host = parent->AddChildView(std::make_unique<View>());
+  host->SetPaintToLayer();
+  View* child1 = host->AddChildView(std::make_unique<View>());
+  child1->SetPaintToLayer();
+  View* child2 = host->AddChildView(std::make_unique<View>());
+  child2->SetPaintToLayer();
+  ASSERT_EQ(child1->layer()->parent(), host->layer());
+  ASSERT_EQ(child2->layer()->parent(), host->layer());
+
+  LayerAnimationCallbackObserver observer(base::BindLambdaForTesting([&]() {
+    switch (action) {
+      case DestroyLayerImplDeathAction::kDestroyNewParent:
+        parent->DestroyLayer();
+        break;
+      case DestroyLayerImplDeathAction::kDestroyChild:
+        child1->DestroyLayer();
+        break;
+      case DestroyLayerImplDeathAction::kDestroySiblingChild:
+        child2->DestroyLayer();
+        break;
+      case DestroyLayerImplDeathAction::kDestroyHostLayer:
+        host->DestroyLayer();
+        break;
+    }
+  }));
+  StartBoundsAnimation(child1->layer(), &observer);
+
+  EXPECT_CHECK_DEATH_WITH(host->DestroyLayer(), "delete_block_count_");
+  child1->layer()->GetAnimator()->RemoveObserver(&observer);
+}
+
+}  // namespace
+
+// View::OrphanLayers() blocks deletion of the parent layer and the view's own
+// layers while removing them from `parent`. Deleting any of those layers from
+// a BOUNDS animation observer fired during Layer::Remove() must CHECK-fail.
+TEST_F(ViewLayerDeathTest, OrphanLayersDestroyParentSingleLayer) {
+  ExpectDeathDuringOrphanLayers(
+      OrphanLayersDeathAction::kDestroyParentSingleLayer);
+}
+
+TEST_F(ViewLayerDeathTest, OrphanLayersDestroyParent) {
+  ExpectDeathDuringOrphanLayers(OrphanLayersDeathAction::kDestroyParent);
+}
+
+TEST_F(ViewLayerDeathTest, OrphanLayersDestroySiblingRegionLayer) {
+  ExpectDeathDuringOrphanLayers(
+      OrphanLayersDeathAction::kDestroySiblingRegionLayer);
+}
+
+// View::SetLayerParent() blocks deletion of the new parent layer and the view's
+// own layers while reparenting. Deleting any of those layers from a BOUNDS
+// animation observer fired during Layer::Add() must CHECK-fail.
+TEST_F(ViewLayerDeathTest, SetLayerParentDestroyNewParent) {
+  ExpectDeathDuringSetLayerParent(SetLayerParentDeathAction::kDestroyNewParent);
+}
+
+TEST_F(ViewLayerDeathTest, SetLayerParentDestroyTargetLayer) {
+  ExpectDeathDuringSetLayerParent(
+      SetLayerParentDeathAction::kDestroyTargetLayer);
+}
+
+TEST_F(ViewLayerDeathTest, SetLayerParentDestroyRegionLayer) {
+  ExpectDeathDuringSetLayerParent(
+      SetLayerParentDeathAction::kDestroyRegionLayer);
+}
+
+TEST_F(ViewLayerDeathTest, SetLayerParentDestroySiblingRegionLayer) {
+  ExpectDeathDuringSetLayerParent(
+      SetLayerParentDeathAction::kDestroySiblingRegionLayer);
+}
+
+// View::DestroyLayerImpl() blocks deletion of the view's layer, its parent
+// layer, and all child layers while reparenting children out of the layer being
+// destroyed. Deleting any of them from a BOUNDS animation observer must
+// CHECK-fail.
+TEST_F(ViewLayerDeathTest, DestroyLayerImplDestroyNewParent) {
+  ExpectDeathDuringDestroyLayerImpl(
+      DestroyLayerImplDeathAction::kDestroyNewParent);
+}
+
+TEST_F(ViewLayerDeathTest, DestroyLayerImplDestroyChild) {
+  ExpectDeathDuringDestroyLayerImpl(DestroyLayerImplDeathAction::kDestroyChild);
+}
+
+TEST_F(ViewLayerDeathTest, DestroyLayerImplDestroySiblingChild) {
+  ExpectDeathDuringDestroyLayerImpl(
+      DestroyLayerImplDeathAction::kDestroySiblingChild);
+}
+
+TEST_F(ViewLayerDeathTest, DestroyLayerImplDestroyHostLayer) {
+  ExpectDeathDuringDestroyLayerImpl(
+      DestroyLayerImplDeathAction::kDestroyHostLayer);
 }
 
 TEST_F(ViewLayerTest, LayerBeneathVisibilityUpdated) {

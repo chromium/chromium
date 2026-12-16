@@ -60,6 +60,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/compositor/clip_recorder.h"
 #include "ui/compositor/compositor.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/layer_textured.h"
 #include "ui/compositor/layer_type.h"
 #include "ui/compositor/paint_context.h"
@@ -2583,6 +2584,9 @@ void View::UpdateParentLayer() {
 
 void View::MoveLayerToParent(ui::Layer* parent_layer,
                              const LayerOffsetData& offset_data) {
+  // Ban deleting `parent_layer` from animation or scale-factor callbacks during
+  // recursive reparenting.
+  ui::Layer::ScopedDeleteBlocker parent_blocker(parent_layer);
   LayerOffsetData local_offset_data(offset_data);
   if (parent_layer != layer()) {
     local_offset_data += GetMirroredPosition().OffsetFromOrigin();
@@ -2637,14 +2641,24 @@ void View::DestroyLayerImpl(LayerChangeNotifyBehavior notify_parents) {
     return;
   }
 
-  // Copy children(), since the loop below will mutate its result.
-  std::vector<raw_ptr<ui::Layer, DanglingUntriaged>> children =
-      layer()->children();
   ui::Layer* new_parent = layer()->parent();
-  for (ui::Layer* child : children) {
-    layer()->Remove(child);
+  if (!layer()->children().empty()) {
+    // Copy children(), since the loop below will mutate its result.
+    std::vector<raw_ptr<ui::Layer, DanglingUntriaged>> children =
+        layer()->children();
+    // Ban deleting `layer()`, `new_parent`, or remaining children from
+    // animation or scale-factor callbacks triggered by Remove()/Add().
+    ui::Layer::ScopedDeleteBlocker layer_blocker(layer());
+    std::optional<ui::Layer::ScopedDeleteBlocker> parent_blocker;
     if (new_parent) {
-      new_parent->Add(child);
+      parent_blocker.emplace(new_parent);
+    }
+    ui::Layer::ScopedDeleteBlocker children_blocker(children);
+    for (ui::Layer* child : children) {
+      layer()->Remove(child);
+      if (new_parent) {
+        new_parent->Add(child);
+      }
     }
   }
 
@@ -2785,10 +2799,15 @@ void View::AddLayerToRegionImpl(
   // If painting to a layer already, ensure |new_layer| gets added and stacked
   // correctly. If not, this will happen on layer creation.
   if (layer()) {
+    // Ban deleting `parent_layer`, `layer()`, or `new_layer` from animation or
+    // scale-factor callbacks triggered by `parent_layer->Add(new_layer)`.
+    ui::Layer::ScopedDeleteBlocker layer_blocker(layer());
+    ui::Layer::ScopedDeleteBlocker new_layer_blocker(new_layer);
     ui::Layer* const parent_layer = layer()->parent();
     // Note that |new_layer| may have already been added to the parent, for
     // example when the layer of a LayerOwner is recreated.
     if (parent_layer && parent_layer != new_layer->parent()) {
+      ui::Layer::ScopedDeleteBlocker parent_blocker(parent_layer);
       parent_layer->Add(new_layer);
     }
     new_layer->SetBounds(gfx::Rect(new_layer->size()) +
@@ -2804,10 +2823,18 @@ void View::AddLayerToRegionImpl(
 }
 
 void View::SetLayerParent(ui::Layer* parent_layer) {
+  // Ban deleting `parent_layer`, `layer()`, or region layers from animation or
+  // scale-factor callbacks triggered by `parent_layer->Add()`.
+  ui::Layer::ScopedDeleteBlocker parent_blocker(parent_layer);
+  ui::Layer::ScopedDeleteBlocker layer_blocker(layer());
+  const std::vector<ui::Layer*> extra_layers =
+      GetLayersInOrder(ViewLayer::kExclude);
+  ui::Layer::ScopedDeleteBlocker extra_layers_blocker(extra_layers);
+
   // Adding the main layer can trigger a call to |SnapLayerToPixelBoundary()|.
   // That method assumes layers beneath have already been added. Therefore
   // layers above and below must be added first here. See crbug.com/961212.
-  for (ui::Layer* extra_layer : GetLayersInOrder(ViewLayer::kExclude)) {
+  for (ui::Layer* extra_layer : extra_layers) {
     parent_layer->Add(extra_layer);
   }
   parent_layer->Add(layer());
@@ -3889,14 +3916,12 @@ void View::UpdateParentLayers() {
 void View::OrphanLayers() {
   if (layer()) {
     if (ui::Layer* parent = layer()->parent()) {
-      base::WeakPtr<ui::Layer> weak_parent = layer()->parent()->AsWeakPtr();
-      for (ui::Layer* layer : GetLayersInOrder()) {
-        // Layer::Remove() will stop any layer animation on the parent, notify
-        // LayerAnimationObserver::OnLayerAnimationAborted(). If the observer
-        // deletes the layer, the weak_parent will become null.
-        if (!weak_parent) {
-          break;
-        }
+      // Ban deleting `parent` or this view's layers from BOUNDS animation
+      // observers triggered by `parent->Remove()`.
+      ui::Layer::ScopedDeleteBlocker parent_blocker(parent);
+      const std::vector<ui::Layer*> layers = GetLayersInOrder();
+      ui::Layer::ScopedDeleteBlocker layers_blocker(layers);
+      for (ui::Layer* layer : layers) {
         parent->Remove(layer);
       }
     }
@@ -3913,6 +3938,9 @@ void View::OrphanLayers() {
 
 void View::ReparentLayer(ui::Layer* parent_layer) {
   CHECK_NE(layer(), parent_layer, base::NotFatalUntil::M163);
+  // Ban deleting `layer()` from animation or scale-factor callbacks triggered
+  // by SetLayerParent() or MoveLayerToParent().
+  ui::Layer::ScopedDeleteBlocker layer_blocker(layer());
   if (parent_layer) {
     SetLayerParent(parent_layer);
   }
