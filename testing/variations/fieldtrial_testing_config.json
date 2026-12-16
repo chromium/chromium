@@ -12118,23 +12118,6 @@
             ]
         }
     ],
-    "IOSAppBarAndToolbarPerformance": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_All",
-                    "enable_features": [
-                        "AppBarDisableLongPress",
-                        "AppBarStaticSymbolWhenHidden",
-                        "LocationBarPerformanceImprovements"
-                    ]
-                }
-            ]
-        }
-    ],
     "IOSAppSwitcherAISummarization": [
         {
             "platforms": [
