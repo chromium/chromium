@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsErrorPageElement} from './error_page.js';
 
 export function getHtml(this: ExtensionsErrorPageElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div class="page-container" id="container">
   <div class="page-content">
     <div id="heading" class="cr-title-text">
@@ -99,7 +98,5 @@ export function getHtml(this: ExtensionsErrorPageElement) {
       </div>
     </div>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ActivityLogHistoryElement} from './activity_log_history.js';
 
 export function getHtml(this: ActivityLogHistoryElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div class="activity-subpage-header">
   <cr-search-field label="$i18n{activityLogSearchLabel}"
       @search-changed="${this.onSearchChanged_}">
@@ -53,7 +52,5 @@ export function getHtml(this: ActivityLogHistoryElement) {
   ${this.activityData_.map(item => html`
     <activity-log-history-item .data="${item}"></activity-log-history-item>
   `)}
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

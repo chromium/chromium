@@ -3,14 +3,13 @@
 // found in the LICENSE file.
 
 import {asyncMap} from '//resources/cr_elements/async_map_directive.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsItemListElement} from './item_list.js';
 import type {ServiceInterface} from './service.js';
 
 export function getHtml(this: ExtensionsItemListElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="container">
   <managed-footnote ?hidden="${!!this.filter}"></managed-footnote>
   <div id="content-wrapper" .style="--max-columns: ${this.maxColumns_};">
@@ -34,8 +33,8 @@ export function getHtml(this: ExtensionsItemListElement) {
 
     <div id="no-items" class="empty-list-message"
         ?hidden="${!this.shouldShowEmptyItemsMessage_()}">
-      <span @click="${this.onNoExtensionsClick_}">
-        $i18nRaw{noExtensionsOrApps}
+      <span @click="${this.onNoExtensionsClick_}"
+          .innerHTML="${this.i18nAdvanced('noExtensionsOrApps')}">
       </span>
     </div>
     <div id="no-search-results" class="empty-list-message"
@@ -90,7 +89,5 @@ export function getHtml(this: ExtensionsItemListElement) {
       </div>
     </div>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

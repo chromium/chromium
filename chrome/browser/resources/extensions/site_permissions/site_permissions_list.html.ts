@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsSitePermissionsListElement} from './site_permissions_list.js';
 
 export function getHtml(this: ExtensionsSitePermissionsListElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="site-list-header-container">
   <span>${this.header}</span>
   <cr-button id="addSite" @click="${this.onAddSiteClick_}">
@@ -58,7 +57,5 @@ ${this.showEditSitePermissionsDialog_ ? html`
       .originalSiteSet="${this.siteSet}"
       @close="${this.onEditSitePermissionsDialogClose_}">
   </site-permissions-edit-permissions-dialog>
-` : ''}
-<!--_html_template_end_-->`;
-  // clang-format on
+` : ''}`;
 }

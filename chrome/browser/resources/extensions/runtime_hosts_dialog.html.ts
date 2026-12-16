@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsRuntimeHostsDialogElement} from './runtime_hosts_dialog.js';
 
 export function getHtml(this: ExtensionsRuntimeHostsDialogElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-dialog id="dialog" close-text="$i18n{close}">
   <div slot="title">${this.computeDialogTitle_()}</div>
   <div slot="body">
@@ -34,7 +33,5 @@ export function getHtml(this: ExtensionsRuntimeHostsDialogElement) {
       ${this.computeSubmitButtonLabel_()}
     </cr-button>
   </div>
-</cr-dialog>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-dialog>`;
 }

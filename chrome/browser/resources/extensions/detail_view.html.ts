@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsDetailViewElement} from './detail_view.js';
 import type {ServiceInterface} from './service.js';
 
 export function getHtml(this: ExtensionsDetailViewElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <!-- Invisible instead of hidden because VoiceOver refuses to read text of
 element that's hidden when referenced by an aria label. Unfortunately,
 this text can be found by Ctrl + F because it isn't hidden. -->
@@ -456,7 +455,5 @@ this text can be found by Ctrl + F because it isn't hidden. -->
         label="$i18n{itemRemoveExtension}" @click="${this.onRemoveClick_}">
     </cr-link-row>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

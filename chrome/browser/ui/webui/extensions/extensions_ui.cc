@@ -90,7 +90,8 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUIExtensionsHost);
   webui::SetupWebUIDataSource(source, kExtensionsResources,
-                              IDR_EXTENSIONS_EXTENSIONS_HTML);
+                              IDR_EXTENSIONS_EXTENSIONS_HTML,
+                              /*enable_replace_i18n_in_js=*/false);
 
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       // Add common strings.

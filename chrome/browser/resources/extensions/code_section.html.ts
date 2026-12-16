@@ -7,8 +7,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 import type {ExtensionsCodeSectionElement} from './code_section.js';
 
 export function getHtml(this: ExtensionsCodeSectionElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="scrollContainer" ?hidden="${!this.highlighted_}" dir="ltr">
   <div id="main">
     <!-- Line numbers are not useful to a screenreader -->
@@ -40,7 +39,5 @@ export function getHtml(this: ExtensionsCodeSectionElement) {
 </div>
 <div id="no-code" ?hidden="${!this.shouldShowNoCode_()}">
   ${this.couldNotDisplayCode}
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

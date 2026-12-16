@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsMv2DeprecationPanelElement} from './mv2_deprecation_panel.js';
 
 export function getHtml(this: ExtensionsMv2DeprecationPanelElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <h2 class="panel-title" ?hidden="${!this.showTitle}">
   $i18n{mv2DeprecationPanelTitle}
 </h2>
@@ -63,7 +62,5 @@ export function getHtml(this: ExtensionsMv2DeprecationPanelElement) {
       </button>
     </cr-action-menu>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

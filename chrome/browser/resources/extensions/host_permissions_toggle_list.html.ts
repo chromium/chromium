@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsHostPermissionsToggleListElement} from './host_permissions_toggle_list.js';
 
 export function getHtml(this: ExtensionsHostPermissionsToggleListElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="section-heading" ?hidden="${this.enableEnhancedSiteControls}">
   <span>$i18n{hostPermissionsDescription}</span>
   <a id="linkIconButton" aria-label="$i18n{permissionsLearnMoreLabel}"
@@ -54,7 +53,5 @@ ${this.showMatchingRestrictedSitesDialog_ ? html`
       .firstRestrictedSite="${this.matchingRestrictedSites_[0]!}"
       @close="${this.onMatchingRestrictedSitesDialogClose_}">
   </extensions-restricted-sites-dialog>
-` : ''}
-<!--_html_template_end_-->`;
-  // clang-format on
+` : ''}`;
 }

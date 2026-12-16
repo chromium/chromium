@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsPackDialogElement} from './pack_dialog.js';
 
 export function getHtml(this: ExtensionsPackDialogElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-dialog id="dialog" close-text="$i18n{close}" show-on-attach>
   <div slot="title">$i18n{packDialogTitle}</div>
   <div slot="body">
@@ -44,7 +43,5 @@ ${this.lastResponse_ ? html`
   <extensions-pack-dialog-alert .model="${this.lastResponse_}"
       @close="${this.onAlertClose_}">
   </extensions-pack-dialog-alert>
-` : ''}
-<!--_html_template_end_-->`;
-  // clang-format on
+` : ''}`;
 }

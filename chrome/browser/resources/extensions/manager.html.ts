@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsManagerElement} from './manager.js';
 
 export function getHtml(this: ExtensionsManagerElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <extensions-drop-overlay ?drag-enabled="${this.inDevMode}">
 </extensions-drop-overlay>
 <extensions-toolbar id="toolbar" ?in-dev-mode="${this.inDevMode}"
@@ -125,7 +124,5 @@ ${this.showInstallWarningsDialog_ ? html`
       .installWarnings="${this.installWarnings_!}">
   </extensions-install-warnings-dialog>
 ` : ''}
-<cr-toast-manager></cr-toast-manager>
-<!--_html_template_end_-->`;
-  // clang-format on
+<cr-toast-manager></cr-toast-manager>`;
 }

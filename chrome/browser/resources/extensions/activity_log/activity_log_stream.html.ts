@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {CrInfiniteListElement} from '//resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ActivityLogStreamElement} from './activity_log_stream.js';
 import type {StreamItem} from './activity_log_stream_item.js';
@@ -13,8 +13,7 @@ export interface TemplatizedDomNodes {
 }
 
 export function getHtml(this: ActivityLogStreamElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div class="activity-subpage-header">
   <cr-search-field label="$i18n{activityLogSearchLabel}"
       @search-changed="${this.onSearchChanged_}">
@@ -56,7 +55,5 @@ export function getHtml(this: ActivityLogStreamElement) {
     .template="${(item: StreamItem) => html`
       <activity-log-stream-item .data="${item}"></activity-log-stream-item>
     `}">
-</cr-infinite-list>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-infinite-list>`;
 }

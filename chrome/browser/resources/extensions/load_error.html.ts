@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {LoadErrorElement} from './load_error.js';
 
 export function getHtml(this: LoadErrorElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-dialog id="dialog" close-text="$i18n{close}">
   <div slot="title">$i18n{loadErrorHeading}</div>
   <div slot="body">
@@ -37,7 +36,5 @@ export function getHtml(this: LoadErrorElement) {
       $i18n{loadErrorRetry}
     </cr-button>
   </div>
-</cr-dialog>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-dialog>`;
 }

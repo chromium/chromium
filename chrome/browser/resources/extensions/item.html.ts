@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ItemElement} from './item.js';
 
 export function getHtml(this: ItemElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <!-- Invisible instead of hidden because VoiceOver refuses to read text of
   element that's hidden when referenced by an aria label.  Unfortunately,
   this text can be found by Ctrl + F because it isn't hidden. -->
@@ -172,8 +171,9 @@ export function getHtml(this: ItemElement) {
             class="${
                 this.showErrorsAsWarningsButtonLabel_() ? 'warning' : 'error'}"
             @click="${this.onErrorsClick_}" aria-describedby="a11yAssociation">
-          ${this.showErrorsAsWarningsButtonLabel_() ? '$i18n{itemWarnings}' :
-                                                    '$i18n{itemErrors}'}
+          ${this.showErrorsAsWarningsButtonLabel_() ?
+              this.i18n('itemWarnings') :
+              this.i18n('itemErrors')}
         </cr-button>
       ` : ''}
     </div>
@@ -218,7 +218,5 @@ export function getHtml(this: ItemElement) {
         ?hidden="${!this.showEnableToggle_()}">
     </cr-toggle>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

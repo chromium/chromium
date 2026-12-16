@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ServiceInterface} from './service.js';
 import type {ToolbarElement} from './toolbar.js';
 
 export function getHtml(this: ToolbarElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-toolbar id="toolbar" page-name="$i18n{toolbarTitle}"
     search-prompt="$i18n{search}" clear-label="$i18n{clearSearch}" autofocus
     menu-label="$i18n{mainMenu}" ?narrow="${this.narrow}"
@@ -53,7 +52,5 @@ ${this.showPackDialog_ ? html`
       $i18n{toolbarUpdateNow}
     </cr-button>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

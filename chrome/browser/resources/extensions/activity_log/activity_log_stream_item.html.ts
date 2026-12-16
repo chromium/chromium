@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ActivityLogStreamItemElement} from './activity_log_stream_item.js';
 
 export function getHtml(this: ActivityLogStreamItemElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-expand-button ?expanded="${this.expanded_}"
     ?disabled="${!this.isExpandable_}" @click="${this.onExpandClick_}">
   <div id="activity-call-and-time">
@@ -37,7 +36,5 @@ export function getHtml(this: ActivityLogStreamItemElement) {
     <span class="expanded-data-heading">$i18n{webRequestInfoHeading}</span>
     <span id="web-request-details">${this.data.webRequestInfo}</span>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

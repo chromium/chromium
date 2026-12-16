@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {ExtensionsSidebarElement} from './sidebar.js';
 
 export function getHtml(this: ExtensionsSidebarElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-menu-selector id="sectionMenu" selected-attribute="selected"
     attr-for-selected="data-path" .selected="${this.selectedPath_}">
   <!-- Values for "data-path" attribute must match the "Page" enum. -->
@@ -62,7 +61,5 @@ ${this.showDeveloperPromo_() ? html`
       .innerHTML="${this.computeDiscoverMoreText_()}">
   </span>
   <cr-ripple></cr-ripple>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

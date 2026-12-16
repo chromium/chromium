@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {KeyboardShortcutsElement} from './keyboard_shortcuts.js';
 
 export function getHtml(this: KeyboardShortcutsElement) {
-  // clang-format off
-  return html`<!--_html_template_start_--><div id="container">
+  return html`
+<div id="container">
   ${this.calculateShownItems_().map(item => html`
     <div class="shortcut-card">
       <div class="card-title cr-title-text">
@@ -62,7 +62,5 @@ export function getHtml(this: KeyboardShortcutsElement) {
       </div>
     </div>
   `)}
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }
