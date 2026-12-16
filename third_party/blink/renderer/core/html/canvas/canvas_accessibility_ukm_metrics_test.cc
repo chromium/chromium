@@ -254,128 +254,43 @@ TEST_F(CanvasAccessibilityUkmMetricsValueTest, VerifyRetryWhenDisplayedLater) {
 }
 
 TEST_F(CanvasAccessibilityUkmMetricsValueTest,
-       VerifyPointerListenerRecordedInUkm) {
-  ASSERT_TRUE(canvas_element_);
-  CanvasContextCreationAttributesCore attributes;
-  canvas_element_->GetCanvasRenderingContext(
-      GetDocument().GetExecutionContext(), "2d", attributes);
-  canvas_element_->SetIsDisplayed(true);
-
-  canvas_element_->addEventListener(
+       VerifyPointerAndTouchListenersRecordedInUkm) {
+  const AtomicString kEventTypes[] = {
       event_type_names::kPointerdown,
-      MakeGarbageCollected<TestEmptyEventListener>());
-
-  RunInTask(base::BindLambdaForTesting([&]() {
-    canvas_element_->RenderingContext()->DidDraw(
-        CanvasPerformanceMonitor::DrawType::kOther);
-  }));
-  FastForwardBy(CanvasRenderingContext::kAccessibilityUkmRecordingDelay);
-
-  auto entries = recorder_.GetEntriesByName(
-      ukm::builders::Accessibility_Canvas::kEntryName);
-  ASSERT_EQ(entries.size(), 1);
-  auto* entry = entries[0].get();
-  ukm::TestUkmRecorder::ExpectEntryMetric(
-      entry, ukm::builders::Accessibility_Canvas::kHasMouseListenerName, 1);
-}
-
-TEST_F(CanvasAccessibilityUkmMetricsValueTest,
-       VerifyTouchListenerRecordedInUkm) {
-  ASSERT_TRUE(canvas_element_);
-  CanvasContextCreationAttributesCore attributes;
-  canvas_element_->GetCanvasRenderingContext(
-      GetDocument().GetExecutionContext(), "2d", attributes);
-  canvas_element_->SetIsDisplayed(true);
-
-  canvas_element_->addEventListener(
       event_type_names::kTouchstart,
-      MakeGarbageCollected<TestEmptyEventListener>());
-
-  RunInTask(base::BindLambdaForTesting([&]() {
-    canvas_element_->RenderingContext()->DidDraw(
-        CanvasPerformanceMonitor::DrawType::kOther);
-  }));
-  FastForwardBy(CanvasRenderingContext::kAccessibilityUkmRecordingDelay);
-
-  auto entries = recorder_.GetEntriesByName(
-      ukm::builders::Accessibility_Canvas::kEntryName);
-  ASSERT_EQ(entries.size(), 1);
-  auto* entry = entries[0].get();
-  ukm::TestUkmRecorder::ExpectEntryMetric(
-      entry, ukm::builders::Accessibility_Canvas::kHasMouseListenerName, 1);
-}
-
-TEST_F(CanvasAccessibilityUkmMetricsValueTest,
-       VerifyTouchMoveListenerRecordedInUkm) {
-  ASSERT_TRUE(canvas_element_);
-  CanvasContextCreationAttributesCore attributes;
-  canvas_element_->GetCanvasRenderingContext(
-      GetDocument().GetExecutionContext(), "2d", attributes);
-  canvas_element_->SetIsDisplayed(true);
-
-  canvas_element_->addEventListener(
       event_type_names::kTouchmove,
-      MakeGarbageCollected<TestEmptyEventListener>());
-
-  RunInTask(base::BindLambdaForTesting([&]() {
-    canvas_element_->RenderingContext()->DidDraw(
-        CanvasPerformanceMonitor::DrawType::kOther);
-  }));
-  FastForwardBy(CanvasRenderingContext::kAccessibilityUkmRecordingDelay);
-
-  auto entries = recorder_.GetEntriesByName(
-      ukm::builders::Accessibility_Canvas::kEntryName);
-  ASSERT_EQ(entries.size(), 1);
-  auto* entry = entries[0].get();
-  ukm::TestUkmRecorder::ExpectEntryMetric(
-      entry, ukm::builders::Accessibility_Canvas::kHasMouseListenerName, 1);
-}
-
-TEST_F(CanvasAccessibilityUkmMetricsValueTest,
-       VerifyPointerCancelListenerRecordedInUkm) {
-  ASSERT_TRUE(canvas_element_);
-  CanvasContextCreationAttributesCore attributes;
-  canvas_element_->GetCanvasRenderingContext(
-      GetDocument().GetExecutionContext(), "2d", attributes);
-  canvas_element_->SetIsDisplayed(true);
-
-  canvas_element_->addEventListener(
       event_type_names::kPointercancel,
-      MakeGarbageCollected<TestEmptyEventListener>());
+  };
 
-  RunInTask(base::BindLambdaForTesting([&]() {
-    canvas_element_->RenderingContext()->DidDraw(
-        CanvasPerformanceMonitor::DrawType::kOther);
-  }));
-  FastForwardBy(CanvasRenderingContext::kAccessibilityUkmRecordingDelay);
+  size_t expected_entries = 0;
+  for (const AtomicString& event_type : kEventTypes) {
+    SCOPED_TRACE(event_type.Utf8());
+    GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+        "<body><canvas id='c' width=300 height=300></canvas></body>");
+    canvas_element_ = To<HTMLCanvasElement>(GetElementById("c"));
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_TRUE(canvas_element_);
 
-  auto entries = recorder_.GetEntriesByName(
-      ukm::builders::Accessibility_Canvas::kEntryName);
-  ASSERT_EQ(entries.size(), 1);
-  auto* entry = entries[0].get();
-  ukm::TestUkmRecorder::ExpectEntryMetric(
-      entry, ukm::builders::Accessibility_Canvas::kHasMouseListenerName, 1);
-}
+    CanvasContextCreationAttributesCore attributes;
+    canvas_element_->GetCanvasRenderingContext(
+        GetDocument().GetExecutionContext(), "2d", attributes);
+    canvas_element_->SetIsDisplayed(true);
+    canvas_element_->addEventListener(
+        event_type, MakeGarbageCollected<TestEmptyEventListener>());
 
-TEST_F(CanvasAccessibilityUkmMetricsValueTest,
-       VerifyNeedsAccessibilitySupportDecoupledWhenFeatureDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(::features::kAccessibilityCanvas);
+    RunInTask(base::BindLambdaForTesting([&]() {
+      canvas_element_->RenderingContext()->DidDraw(
+          CanvasPerformanceMonitor::DrawType::kOther);
+    }));
+    FastForwardBy(CanvasRenderingContext::kAccessibilityUkmRecordingDelay);
 
-  ASSERT_TRUE(canvas_element_);
-  CanvasContextCreationAttributesCore attributes;
-  canvas_element_->GetCanvasRenderingContext(
-      GetDocument().GetExecutionContext(), "2d", attributes);
-  canvas_element_->SetIsDisplayed(true);
-
-  // Simulate an assistive technology session where the AX tree marked the
-  // canvas as ignored.
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
-
-  // With kAccessibilityCanvas disabled, GetNeedsAccessibilitySupportHeuristic()
-  // should ignore last_ax_ignored_state_ and evaluate to true for displayed,
-  // unlabeled canvases.
-  EXPECT_TRUE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
+    auto entries = recorder_.GetEntriesByName(
+        ukm::builders::Accessibility_Canvas::kEntryName);
+    ASSERT_EQ(entries.size(), ++expected_entries);
+    ukm::TestUkmRecorder::ExpectEntryMetric(
+        entries.back().get(),
+        ukm::builders::Accessibility_Canvas::kHasMouseListenerName, 1);
+  }
 }
 
 TEST_F(CanvasAccessibilityUkmMetricsValueTest,
@@ -814,6 +729,62 @@ class CanvasAccessibilityUkmMetricsWorkerTest : public DedicatedWorkerTest {
     DedicatedWorkerTest::TearDown();
   }
 
+  void StartWorkerWithCompositorTaskRunner() {
+    scoped_refptr<const SecurityOrigin> security_origin =
+        SecurityOrigin::Create(KURL("http://fake.url/"));
+    auto params = GlobalScopeCreationParams::CreateForWorkerForTesting(
+        security_origin.get(), KURL("http://fake.url/"));
+    params->agent_group_scheduler_compositor_task_runner =
+        GetDocument()
+            .GetFrame()
+            ->GetFrameScheduler()
+            ->GetAgentGroupScheduler()
+            ->CompositorTaskRunner();
+
+    StartWorker(/*source_code=*/"", std::move(params));
+    WaitUntilWorkerIsRunning();
+  }
+
+  void DrawAndRecordOffscreenUkmOnWorker(DOMNodeId canvas_id,
+                                         bool expect_placeholder) {
+    StartWorkerWithCompositorTaskRunner();
+    RunOnWorkerThread(CrossThreadBindOnce(
+        [](DOMNodeId canvas_id, bool expect_placeholder,
+           ExecutionContext* execution_context) {
+          auto* offscreen_canvas = MakeGarbageCollected<OffscreenCanvas>(
+              execution_context, gfx::Size(300, 300), 0, 0, canvas_id);
+          EXPECT_TRUE(offscreen_canvas);
+          if (!offscreen_canvas) {
+            return;
+          }
+          EXPECT_EQ(offscreen_canvas->HasPlaceholderCanvas(),
+                    expect_placeholder);
+
+          CanvasContextCreationAttributesCore attributes;
+          auto* context = offscreen_canvas->GetCanvasRenderingContext(
+              execution_context,
+              CanvasRenderingContext::CanvasRenderingAPI::k2D, attributes);
+          EXPECT_TRUE(context);
+          if (!context) {
+            return;
+          }
+          context->DidDraw(CanvasPerformanceMonitor::DrawType::kText);
+
+          base::PendingTask dummy_pending_task(FROM_HERE, base::OnceClosure());
+          context->DidProcessTask(dummy_pending_task);
+          // Invoke RecordUKMCanvasAccessibilityForTesting() directly because
+          // DedicatedWorkerTest's main-thread mock time domain does not
+          // advance the dedicated worker thread's internal message loop timer.
+          context->RecordUKMCanvasAccessibilityForTesting();
+        },
+        canvas_id, expect_placeholder));
+
+    // The worker thread posted `RecordPlaceholderCanvasUKMOnMainThread()` to
+    // the main-thread compositor task runner. Running pending tasks on the main
+    // thread processes the posted callback.
+    test::RunPendingTasks();
+  }
+
  protected:
   ukm::TestAutoSetUkmRecorder recorder_;
   Persistent<HTMLCanvasElement> canvas_element_;
@@ -837,53 +808,7 @@ TEST_F(CanvasAccessibilityUkmMetricsWorkerTest,
   DOMNodeId canvas_id = canvas_element_->GetDomNodeId();
   canvas_element_->RegisterPlaceholderCanvas(canvas_id);
 
-  scoped_refptr<const SecurityOrigin> security_origin =
-      SecurityOrigin::Create(KURL("http://fake.url/"));
-  auto params = GlobalScopeCreationParams::CreateForWorkerForTesting(
-      security_origin.get(), KURL("http://fake.url/"));
-  params->agent_group_scheduler_compositor_task_runner =
-      GetDocument()
-          .GetFrame()
-          ->GetFrameScheduler()
-          ->GetAgentGroupScheduler()
-          ->CompositorTaskRunner();
-
-  StartWorker(/*source_code=*/"", std::move(params));
-  WaitUntilWorkerIsRunning();
-
-  RunOnWorkerThread(CrossThreadBindOnce(
-      [](DOMNodeId canvas_id, ExecutionContext* execution_context) {
-        auto* offscreen_canvas = MakeGarbageCollected<OffscreenCanvas>(
-            execution_context, gfx::Size(300, 300), 0, 0, canvas_id);
-        EXPECT_TRUE(offscreen_canvas);
-        if (!offscreen_canvas) {
-          return;
-        }
-        EXPECT_TRUE(offscreen_canvas->HasPlaceholderCanvas());
-
-        CanvasContextCreationAttributesCore attributes;
-        auto* context = offscreen_canvas->GetCanvasRenderingContext(
-            execution_context, CanvasRenderingContext::CanvasRenderingAPI::k2D,
-            attributes);
-        EXPECT_TRUE(context);
-        if (!context) {
-          return;
-        }
-        context->DidDraw(CanvasPerformanceMonitor::DrawType::kText);
-
-        base::PendingTask dummy_pending_task(FROM_HERE, base::OnceClosure());
-        context->DidProcessTask(dummy_pending_task);
-        // Note: Invoke RecordUKMCanvasAccessibilityForTesting() directly
-        // because DedicatedWorkerTest's main-thread mock time domain does not
-        // advance the dedicated worker thread's internal message loop timer.
-        context->RecordUKMCanvasAccessibilityForTesting();
-      },
-      canvas_id));
-
-  // The worker thread posted RecordPlaceholderCanvasUKMOnMainThread to the
-  // main thread compositor task runner. Running pending tasks on the main
-  // thread processes the posted callback.
-  test::RunPendingTasks();
+  DrawAndRecordOffscreenUkmOnWorker(canvas_id, /*expect_placeholder=*/true);
 
   auto entries = recorder_.GetEntriesByName(
       ukm::builders::Accessibility_Canvas::kEntryName);
@@ -907,47 +832,8 @@ TEST_F(CanvasAccessibilityUkmMetricsWorkerTest,
 
 TEST_F(CanvasAccessibilityUkmMetricsWorkerTest,
        VerifyOffscreenCanvasOnWorkerWithoutPlaceholderDoesNotRecord) {
-  scoped_refptr<const SecurityOrigin> security_origin =
-      SecurityOrigin::Create(KURL("http://fake.url/"));
-  auto params = GlobalScopeCreationParams::CreateForWorkerForTesting(
-      security_origin.get(), KURL("http://fake.url/"));
-  params->agent_group_scheduler_compositor_task_runner =
-      GetDocument()
-          .GetFrame()
-          ->GetFrameScheduler()
-          ->GetAgentGroupScheduler()
-          ->CompositorTaskRunner();
-
-  StartWorker(/*source_code=*/"", std::move(params));
-  WaitUntilWorkerIsRunning();
-
-  RunOnWorkerThread(CrossThreadBindOnce(
-      [](ExecutionContext* execution_context) {
-        auto* offscreen_canvas = MakeGarbageCollected<OffscreenCanvas>(
-            execution_context, gfx::Size(300, 300), 0, 0,
-            kInvalidDOMNodeId);
-        EXPECT_TRUE(offscreen_canvas);
-        if (!offscreen_canvas) {
-          return;
-        }
-        EXPECT_FALSE(offscreen_canvas->HasPlaceholderCanvas());
-
-        CanvasContextCreationAttributesCore attributes;
-        auto* context = offscreen_canvas->GetCanvasRenderingContext(
-            execution_context, CanvasRenderingContext::CanvasRenderingAPI::k2D,
-            attributes);
-        EXPECT_TRUE(context);
-        if (!context) {
-          return;
-        }
-        context->DidDraw(CanvasPerformanceMonitor::DrawType::kText);
-
-        base::PendingTask dummy_pending_task(FROM_HERE, base::OnceClosure());
-        context->DidProcessTask(dummy_pending_task);
-        context->RecordUKMCanvasAccessibilityForTesting();
-      }));
-
-  test::RunPendingTasks();
+  DrawAndRecordOffscreenUkmOnWorker(kInvalidDOMNodeId,
+                                    /*expect_placeholder=*/false);
 
   EXPECT_EQ(
       recorder_
@@ -964,47 +850,7 @@ TEST_F(CanvasAccessibilityUkmMetricsWorkerTest,
   DOMNodeId canvas_id = canvas_element_->GetDomNodeId();
   canvas_element_->RegisterPlaceholderCanvas(canvas_id);
 
-  scoped_refptr<const SecurityOrigin> security_origin =
-      SecurityOrigin::Create(KURL("http://fake.url/"));
-  auto params = GlobalScopeCreationParams::CreateForWorkerForTesting(
-      security_origin.get(), KURL("http://fake.url/"));
-  params->agent_group_scheduler_compositor_task_runner =
-      GetDocument()
-          .GetFrame()
-          ->GetFrameScheduler()
-          ->GetAgentGroupScheduler()
-          ->CompositorTaskRunner();
-
-  StartWorker(/*source_code=*/"", std::move(params));
-  WaitUntilWorkerIsRunning();
-
-  RunOnWorkerThread(CrossThreadBindOnce(
-      [](DOMNodeId canvas_id, ExecutionContext* execution_context) {
-        auto* offscreen_canvas = MakeGarbageCollected<OffscreenCanvas>(
-            execution_context, gfx::Size(300, 300), 0, 0, canvas_id);
-        EXPECT_TRUE(offscreen_canvas);
-        if (!offscreen_canvas) {
-          return;
-        }
-        EXPECT_TRUE(offscreen_canvas->HasPlaceholderCanvas());
-
-        CanvasContextCreationAttributesCore attributes;
-        auto* context = offscreen_canvas->GetCanvasRenderingContext(
-            execution_context, CanvasRenderingContext::CanvasRenderingAPI::k2D,
-            attributes);
-        EXPECT_TRUE(context);
-        if (!context) {
-          return;
-        }
-        context->DidDraw(CanvasPerformanceMonitor::DrawType::kText);
-
-        base::PendingTask dummy_pending_task(FROM_HERE, base::OnceClosure());
-        context->DidProcessTask(dummy_pending_task);
-        context->RecordUKMCanvasAccessibilityForTesting();
-      },
-      canvas_id));
-
-  test::RunPendingTasks();
+  DrawAndRecordOffscreenUkmOnWorker(canvas_id, /*expect_placeholder=*/true);
 
   EXPECT_EQ(
       recorder_

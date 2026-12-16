@@ -4037,32 +4037,50 @@ TEST_P(CanvasRenderingContext2DTest, DrawFocusWithContextLost) {
   Context2D()->drawFocusIfNeeded(button);
 }
 
+namespace {
+
+class ScopedCanvasAXSerializer {
+ public:
+  ScopedCanvasAXSerializer(Document& document, HTMLCanvasElement& canvas)
+      : ax_context_(document, ui::kAXModeComplete),
+        cache_(document.ExistingAXObjectCache()) {
+    EXPECT_TRUE(cache_);
+    if (!cache_) {
+      return;
+    }
+    document.View()->UpdateAllLifecyclePhasesForTest();
+    ax_canvas_ = To<AXObjectCacheBase>(cache_.Get())->Get(&canvas);
+    EXPECT_TRUE(ax_canvas_);
+  }
+
+  ui::AXNodeData Serialize() {
+    if (!cache_ || !ax_canvas_) {
+      return ui::AXNodeData();
+    }
+    cache_->UpdateAXForAllDocuments();
+    ScopedFreezeAXCache freeze(*cache_);
+    ui::AXNodeData node_data;
+    ax_canvas_->Serialize(&node_data, ax_context_.GetAXMode());
+    return node_data;
+  }
+
+ private:
+  AXContext ax_context_;
+  Persistent<AXObjectCache> cache_;
+  Persistent<AXObject> ax_canvas_;
+};
+
+}  // namespace
+
 TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
 
   CreateContext();
-
-  // Enable accessibility.
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
-  ASSERT_TRUE(cache);
-
-  // Force layout update to ensure AX objects are created.
-  UpdateAllLifecyclePhasesForTest();
-
-  AXObject* ax_canvas = To<AXObjectCacheBase>(cache)->Get(&CanvasElement());
-  ASSERT_TRUE(ax_canvas);
-
-  auto serialize_canvas = [&](ui::AXNodeData* node_data) {
-    cache->UpdateAXForAllDocuments();
-    ScopedFreezeAXCache freeze(*cache);
-    ax_canvas->Serialize(node_data, ax_context.GetAXMode());
-  };
+  ScopedCanvasAXSerializer serializer(GetDocument(), CanvasElement());
 
   // Initially, canvas annotation should be empty.
-  ui::AXNodeData node_data;
-  serialize_canvas(&node_data);
+  ui::AXNodeData node_data = serializer.Serialize();
   EXPECT_FALSE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
 
@@ -4071,8 +4089,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
   // Serialize again.
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
@@ -4083,8 +4100,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
   Context2D()->fillText("World", 50, 0);
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
@@ -4096,8 +4112,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
   Context2D()->clearRect(40, -10, 60, 20);
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
@@ -4108,8 +4123,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
   Context2D()->fillText("Overwrite", 0, 0);
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
@@ -4121,8 +4135,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation) {
                          CanvasElement().height());
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  node_data = serializer.Serialize();
   EXPECT_FALSE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
 }
@@ -4133,39 +4146,18 @@ TEST_P(CanvasRenderingContext2DTest,
   feature_list.InitAndDisableFeature(::features::kAccessibilityCanvas);
 
   CreateContext();
-
-  // Enable accessibility.
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
-  ASSERT_TRUE(cache);
-
-  // Force layout update to ensure AX objects are created.
-  UpdateAllLifecyclePhasesForTest();
-
-  AXObject* ax_canvas = To<AXObjectCacheBase>(cache)->Get(&CanvasElement());
-  ASSERT_TRUE(ax_canvas);
-
-  auto serialize_canvas = [&](ui::AXNodeData* node_data) {
-    cache->UpdateAXForAllDocuments();
-    ScopedFreezeAXCache freeze(*cache);
-    ax_canvas->Serialize(node_data, ax_context.GetAXMode());
-  };
+  ScopedCanvasAXSerializer serializer(GetDocument(), CanvasElement());
 
   // Initially, canvas annotation should be empty.
-  ui::AXNodeData node_data;
-  serialize_canvas(&node_data);
-  EXPECT_FALSE(node_data.HasStringAttribute(
+  EXPECT_FALSE(serializer.Serialize().HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
 
   // Draw some text.
   Context2D()->fillText("Hello", 0, 0);
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
-  // Serialize again. Canvas annotation should STILL be empty because feature is
-  // disabled.
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
-  EXPECT_FALSE(node_data.HasStringAttribute(
+  // Canvas annotation remains empty because the feature is disabled.
+  EXPECT_FALSE(serializer.Serialize().HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
 }
 
@@ -4174,28 +4166,10 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation_StrokeText) {
   feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
 
   CreateContext();
-
-  // Enable accessibility.
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
-  ASSERT_TRUE(cache);
-
-  // Force layout update to ensure AX objects are created.
-  UpdateAllLifecyclePhasesForTest();
-
-  AXObject* ax_canvas = To<AXObjectCacheBase>(cache)->Get(&CanvasElement());
-  ASSERT_TRUE(ax_canvas);
-
-  auto serialize_canvas = [&](ui::AXNodeData* node_data) {
-    cache->UpdateAXForAllDocuments();
-    ScopedFreezeAXCache freeze(*cache);
-    ax_canvas->Serialize(node_data, ax_context.GetAXMode());
-  };
+  ScopedCanvasAXSerializer serializer(GetDocument(), CanvasElement());
 
   // Initially, canvas annotation should be empty.
-  ui::AXNodeData node_data;
-  serialize_canvas(&node_data);
-  EXPECT_FALSE(node_data.HasStringAttribute(
+  EXPECT_FALSE(serializer.Serialize().HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
 
   // Draw some text.
@@ -4203,8 +4177,7 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation_StrokeText) {
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
   // Serialize again.
-  node_data = ui::AXNodeData();
-  serialize_canvas(&node_data);
+  ui::AXNodeData node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
@@ -4217,31 +4190,14 @@ TEST_P(CanvasRenderingContext2DTest, AccessibilityCanvasAnnotation_MaxWidth) {
   feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
 
   CreateContext();
-
-  // Enable accessibility.
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
-  ASSERT_TRUE(cache);
-
-  // Force layout update to ensure AX objects are created.
-  UpdateAllLifecyclePhasesForTest();
-
-  AXObject* ax_canvas = To<AXObjectCacheBase>(cache)->Get(&CanvasElement());
-  ASSERT_TRUE(ax_canvas);
-
-  auto serialize_canvas = [&](ui::AXNodeData* node_data) {
-    cache->UpdateAXForAllDocuments();
-    ScopedFreezeAXCache freeze(*cache);
-    ax_canvas->Serialize(node_data, ax_context.GetAXMode());
-  };
+  ScopedCanvasAXSerializer serializer(GetDocument(), CanvasElement());
 
   // Draw some text with max_width.
   Context2D()->fillText("Hello World", 0, 0, 10);
   CanvasElement().PostFinalizeFrame(FlushReason::kOther);
 
   // Serialize.
-  ui::AXNodeData node_data;
-  serialize_canvas(&node_data);
+  ui::AXNodeData node_data = serializer.Serialize();
   EXPECT_TRUE(node_data.HasStringAttribute(
       ax::mojom::StringAttribute::kCanvasAnnotation));
   EXPECT_EQ(node_data.GetStringAttribute(
