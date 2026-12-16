@@ -6263,6 +6263,24 @@
             ]
         }
     ],
+    "ComposeboxPersonalizedHintText": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261215",
+                    "enable_features": [
+                        "ComposeboxPersonalizedHintText"
+                    ]
+                }
+            ]
+        }
+    ],
     "ComposeboxUrlInput": [
         {
             "platforms": [
