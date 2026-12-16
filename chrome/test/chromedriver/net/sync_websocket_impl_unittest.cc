@@ -442,3 +442,56 @@ TEST_F(SyncWebSocketImplTest, DestructionReleasesCdpSessionHandlers) {
   // The destructor destroyed the callback on this thread.
   EXPECT_TRUE(destroyed);
 }
+
+// The session teardown starts on a different thread while the session thread
+// waits in ReceiveNextMessage().
+TEST_F(SyncWebSocketImplTest, AbortWakesReceiveNextMessage) {
+  SyncWebSocketImpl sock(context_getter_.get());
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+
+  base::Thread teardown_thread("TeardownThread");
+  ASSERT_TRUE(teardown_thread.Start());
+  teardown_thread.task_runner()->PostDelayedTask(
+      FROM_HERE, sock.GetAbortCallback(), base::Milliseconds(100));
+
+  // No message arrives. Without the abort this call waits for one minute.
+  std::string message;
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_FALSE(sock.IsConnected());
+  // The closed flag stays set.
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+}
+
+// After Abort(), HasNextMessage() and ReceiveNextMessage() agree: the queued
+// messages are not available. A loop on HasNextMessage() then ends.
+TEST_F(SyncWebSocketImplTest, AbortWithQueuedMessage) {
+  SyncWebSocketImpl sock(context_getter_.get());
+  ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+  // The server echoes the message.
+  ASSERT_TRUE(sock.Send(R"({"method":"Page.loadEventFired"})"));
+  Timeout timeout(base::Minutes(1));
+  while (!sock.HasNextMessage()) {
+    ASSERT_FALSE(timeout.IsExpired());
+    base::PlatformThread::Sleep(base::Milliseconds(1));
+  }
+
+  sock.GetAbortCallback().Run();
+  EXPECT_FALSE(sock.HasNextMessage());
+  EXPECT_FALSE(sock.IsConnected());
+  std::string message;
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            sock.ReceiveNextMessage(&message, long_timeout()));
+}
+
+TEST_F(SyncWebSocketImplTest, AbortCallbackAfterDestruction) {
+  base::RepeatingClosure abort;
+  {
+    SyncWebSocketImpl sock(context_getter_.get());
+    ASSERT_TRUE(sock.Connect(server_.web_socket_url()));
+    ASSERT_NO_FATAL_FAILURE(WaitForConnectTaskOnIOThread(sock));
+    abort = sock.GetAbortCallback();
+  }
+  abort.Run();
+}

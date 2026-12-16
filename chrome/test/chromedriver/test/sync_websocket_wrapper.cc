@@ -62,3 +62,7 @@ void SyncWebSocketWrapper::UnregisterCdpSessionHandler(
     const std::string& cdp_session_id) {
   wrapped_socket_->UnregisterCdpSessionHandler(cdp_session_id);
 }
+
+base::RepeatingClosure SyncWebSocketWrapper::GetAbortCallback() {
+  return wrapped_socket_->GetAbortCallback();
+}

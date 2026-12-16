@@ -42,6 +42,8 @@ class SyncWebSocketWrapper : public SyncWebSocket {
 
   void UnregisterCdpSessionHandler(const std::string& cdp_session_id) override;
 
+  base::RepeatingClosure GetAbortCallback() override;
+
  protected:
   std::unique_ptr<SyncWebSocket> wrapped_socket_;
 };

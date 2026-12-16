@@ -27,6 +27,7 @@
 #include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
+#include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -782,4 +783,62 @@ TEST_F(PipeConnectionTest, RoutesCdpSessionToHandler) {
   ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
             connection->ReceiveNextMessage(&message, long_timeout()));
   EXPECT_EQ(client_message, message);
+}
+
+// The session teardown starts on a different thread while the session thread
+// waits in ReceiveNextMessage().
+TEST_F(PipeConnectionTest, AbortWakesReceiveNextMessage) {
+  std::unique_ptr<PipeConnection> connection;
+  base::ScopedPlatformFile read_pipe;
+  base::ScopedPlatformFile write_pipe;
+  ASSERT_TRUE(CreatePipeConnection(&connection, &read_pipe, &write_pipe));
+  ASSERT_TRUE(Start(connection.get()));
+
+  base::Thread teardown_thread("TeardownThread");
+  ASSERT_TRUE(teardown_thread.Start());
+  teardown_thread.task_runner()->PostDelayedTask(
+      FROM_HERE, connection->GetAbortCallback(), base::Milliseconds(100));
+
+  // No message arrives. Without the abort this call waits for one minute.
+  std::string message;
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            connection->ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_FALSE(connection->IsConnected());
+  // The closed flag stays set.
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            connection->ReceiveNextMessage(&message, long_timeout()));
+}
+
+// After Abort(), HasNextMessage() and ReceiveNextMessage() agree: the queued
+// messages are not available. A loop on HasNextMessage() then ends.
+TEST_F(PipeConnectionTest, AbortWithQueuedMessage) {
+  std::unique_ptr<PipeConnection> connection;
+  base::ScopedPlatformFile read_pipe;
+  base::ScopedPlatformFile write_pipe;
+  ASSERT_TRUE(CreatePipeConnection(&connection, &read_pipe, &write_pipe));
+  ASSERT_TRUE(Start(connection.get()));
+  SendResponse(write_pipe.get(), R"({"method":"Page.loadEventFired"})");
+  Timeout timeout(base::Minutes(1));
+  while (!connection->HasNextMessage()) {
+    ASSERT_FALSE(timeout.IsExpired());
+    base::PlatformThread::Sleep(base::Milliseconds(1));
+  }
+
+  connection->GetAbortCallback().Run();
+  EXPECT_FALSE(connection->HasNextMessage());
+  EXPECT_FALSE(connection->IsConnected());
+  std::string message;
+  EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
+            connection->ReceiveNextMessage(&message, long_timeout()));
+}
+
+TEST_F(PipeConnectionTest, AbortCallbackAfterDestruction) {
+  std::unique_ptr<PipeConnection> connection;
+  base::ScopedPlatformFile read_pipe;
+  base::ScopedPlatformFile write_pipe;
+  ASSERT_TRUE(CreatePipeConnection(&connection, &read_pipe, &write_pipe));
+  ASSERT_TRUE(Start(connection.get()));
+  base::RepeatingClosure abort = connection->GetAbortCallback();
+  connection.reset();
+  abort.Run();
 }

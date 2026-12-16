@@ -14,6 +14,10 @@ SyncWebSocket::PostMessageCallback SyncWebSocket::GetPostMessageCallback() {
   return base::DoNothing();
 }
 
+base::RepeatingClosure SyncWebSocket::GetAbortCallback() {
+  return base::DoNothing();
+}
+
 void SyncWebSocket::RegisterCdpSessionHandler(std::string cdp_session_id,
                                               MessageCallback callback) {}
 

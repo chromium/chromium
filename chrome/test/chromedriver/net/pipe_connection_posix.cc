@@ -44,13 +44,17 @@ class PipeReader {
             std::make_unique<base::Thread>("PipeConnectionPosixReadThread")) {
     DETACH_FROM_THREAD(io_thread_checker_);
     read_buffer_->SetCapacity(kMinReadBufferCapacity);
+    // base::Unretained is safe: Shutdown() detaches the handle before the
+    // destruction of this object.
+    abort_handle_ = base::MakeRefCounted<ReceiveAbortHandle>(
+        base::BindRepeating(&PipeReader::Abort, base::Unretained(this)));
   }
 
   ~PipeReader() = default;
 
   bool IsConnected() const {
     base::AutoLock lock(lock_);
-    return is_connected_;
+    return is_connected_ && !aborted_;
   }
 
   void RegisterCdpSessionHandler(std::string cdp_session_id,
@@ -64,6 +68,17 @@ class PipeReader {
     demux_.UnregisterHandler(cdp_session_id);
   }
 
+  // Thread-safe. Sets the closed flag and wakes ReceiveNextMessage().
+  void Abort() {
+    base::AutoLock lock(lock_);
+    aborted_ = true;
+    on_update_event_.Signal();
+  }
+
+  base::RepeatingClosure GetAbortCallback() {
+    return abort_handle_->GetCallback();
+  }
+
   void SetNotificationCallback(base::RepeatingClosure callback) {
     DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
     base::AutoLock lock(lock_);
@@ -73,19 +88,22 @@ class PipeReader {
   bool HasNextMessage() const {
     DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
     base::AutoLock lock(lock_);
-    return !received_queue_.empty();
+    return !aborted_ && !received_queue_.empty();
   }
 
   SyncWebSocket::StatusCode ReceiveNextMessage(std::string* message,
                                                const Timeout& timeout) {
     DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
     base::AutoLock lock(lock_);
-    while (received_queue_.empty() && is_connected_) {
+    while (received_queue_.empty() && is_connected_ && !aborted_) {
       base::TimeDelta next_wait = timeout.GetRemainingTime();
       if (next_wait <= base::TimeDelta()) {
         return SyncWebSocket::StatusCode::kTimeout;
       }
       on_update_event_.TimedWait(next_wait);
+    }
+    if (aborted_) {
+      return SyncWebSocket::StatusCode::kDisconnected;
     }
     if (!received_queue_.empty()) {
       *message = received_queue_.front();
@@ -204,6 +222,8 @@ class PipeReader {
     }
     auto thread = std::move(pipe_io->thread_);
     pipe_io->shutting_down_.Set();
+    // The abort callbacks that other threads hold do nothing from now on.
+    pipe_io->abort_handle_->Detach();
     pipe_io->ClosePipe();
     // Post self destruction on the custom thread if it's running.
     // `thread` is null if Start() failed.
@@ -221,8 +241,13 @@ class PipeReader {
   mutable base::Lock lock_;
   // Protected by |lock_|.
   bool is_connected_ = false;
+  // Protected by `lock_`.
+  // Abort() sets this flag. The flag is never reset.
+  bool aborted_ = false;
   // Routes the messages of the registered CDP sessions to their handlers.
   CdpSessionDemux demux_;
+  // Lets other threads call Abort() while this object exists.
+  scoped_refptr<ReceiveAbortHandle> abort_handle_;
   base::AtomicFlag shutting_down_;
   THREAD_CHECKER(session_thread_checker_);
   THREAD_CHECKER(io_thread_checker_);
@@ -561,6 +586,13 @@ void PipeConnectionPosix::UnregisterCdpSessionHandler(
     return;
   }
   pipe_reader_->UnregisterCdpSessionHandler(cdp_session_id);
+}
+
+base::RepeatingClosure PipeConnectionPosix::GetAbortCallback() {
+  if (!pipe_reader_) {
+    return base::DoNothing();
+  }
+  return pipe_reader_->GetAbortCallback();
 }
 
 void PipeConnectionPosix::Shutdown() {

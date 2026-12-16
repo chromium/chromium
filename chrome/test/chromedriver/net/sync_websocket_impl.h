@@ -55,6 +55,7 @@ class SyncWebSocketImpl : public SyncWebSocket {
   void RegisterCdpSessionHandler(std::string cdp_session_id,
                                  MessageCallback callback) override;
   void UnregisterCdpSessionHandler(const std::string& cdp_session_id) override;
+  base::RepeatingClosure GetAbortCallback() override;
 
   void SendNotification();
 
@@ -81,6 +82,8 @@ class SyncWebSocketImpl : public SyncWebSocket {
                                    SyncWebSocket::MessageCallback callback);
     void UnregisterCdpSessionHandler(const std::string& cdp_session_id);
     void ClearCdpSessionHandlers();
+    // Thread-safe.
+    void Abort();
 
     // Overriden from WebSocketListener:
     void OnMessageReceived(std::string message) override;
@@ -122,6 +125,10 @@ class SyncWebSocketImpl : public SyncWebSocket {
     // Protected by |lock_|.
     bool is_connected_;
 
+    // Protected by `lock_`.
+    // Abort() sets this flag. The flag is never reset.
+    bool aborted_ = false;
+
     // Routes the messages of the registered CDP sessions to their handlers.
     CdpSessionDemux demux_;
 
@@ -147,6 +154,9 @@ class SyncWebSocketImpl : public SyncWebSocket {
   };
 
   scoped_refptr<Core> core_;
+
+  // Lets other threads abort ReceiveNextMessage() while this object exists.
+  scoped_refptr<ReceiveAbortHandle> abort_handle_;
 
   // Notifies that the queue is not empty.
   // Always called in the owning sequence.

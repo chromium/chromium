@@ -101,6 +101,20 @@ class SyncWebSocket {
   //
   // The default implementation does nothing.
   virtual void UnregisterCdpSessionHandler(const std::string& cdp_session_id);
+
+  // Returns a thread-safe callback that aborts the socket. The abort sets the
+  // closed flag and wakes the thread that waits in ReceiveNextMessage(). After
+  // the abort, ReceiveNextMessage() returns StatusCode::kDisconnected, and
+  // IsConnected() and HasNextMessage() return false. The messages that are in
+  // the queue at that time are not available.
+  //
+  // The callback does nothing after the destruction of the socket. Call this
+  // method on the thread that owns the socket. The socket has no direct abort
+  // method: the thread that owns the socket is the thread that waits, so the
+  // abort always comes from a different thread.
+  //
+  // The default implementation returns a callback that does nothing.
+  virtual base::RepeatingClosure GetAbortCallback();
 };
 
 #endif  // CHROME_TEST_CHROMEDRIVER_NET_SYNC_WEBSOCKET_H_

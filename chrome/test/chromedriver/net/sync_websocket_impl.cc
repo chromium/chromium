@@ -27,6 +27,8 @@ SyncWebSocketImpl::SyncWebSocketImpl(
     : core_(new Core(context_getter)) {
   core_->SetNotificationCallback(base::BindRepeating(
       &SyncWebSocketImpl::SendNotification, weak_factory_.GetWeakPtr()));
+  abort_handle_ = base::MakeRefCounted<ReceiveAbortHandle>(
+      base::BindRepeating(&Core::Abort, core_));
 }
 
 SyncWebSocketImpl::~SyncWebSocketImpl() {
@@ -35,6 +37,9 @@ SyncWebSocketImpl::~SyncWebSocketImpl() {
   // thread finds no handler for a new message, and the bound state of the
   // callbacks is destroyed on this thread.
   core_->ClearCdpSessionHandlers();
+  // The abort callbacks that other threads hold do nothing from now on, and
+  // they do not keep `core_` alive.
+  abort_handle_->Detach();
 }
 
 bool SyncWebSocketImpl::IsConnected() {
@@ -82,6 +87,10 @@ void SyncWebSocketImpl::UnregisterCdpSessionHandler(
   core_->UnregisterCdpSessionHandler(cdp_session_id);
 }
 
+base::RepeatingClosure SyncWebSocketImpl::GetAbortCallback() {
+  return abort_handle_->GetCallback();
+}
+
 void SyncWebSocketImpl::SendNotification() {
   if (notify_) {
     notify_.Run();
@@ -98,7 +107,7 @@ SyncWebSocketImpl::Core::Core(net::URLRequestContextGetter* context_getter)
 
 bool SyncWebSocketImpl::Core::IsConnected() {
   base::AutoLock lock(lock_);
-  return is_connected_;
+  return is_connected_ && !aborted_;
 }
 
 bool SyncWebSocketImpl::Core::Connect(const GURL& url) {
@@ -164,14 +173,15 @@ SyncWebSocket::StatusCode SyncWebSocketImpl::Core::ReceiveNextMessage(
     std::string* message,
     const Timeout& timeout) {
   base::AutoLock lock(lock_);
-  while (received_queue_.empty() && is_connected_) {
+  while (received_queue_.empty() && is_connected_ && !aborted_) {
     base::TimeDelta next_wait = timeout.GetRemainingTime();
     if (next_wait <= base::TimeDelta())
       return SyncWebSocket::StatusCode::kTimeout;
     on_update_event_.TimedWait(next_wait);
   }
-  if (!is_connected_)
+  if (!is_connected_ || aborted_) {
     return SyncWebSocket::StatusCode::kDisconnected;
+  }
   *message = received_queue_.front();
   received_queue_.pop_front();
 
@@ -180,7 +190,7 @@ SyncWebSocket::StatusCode SyncWebSocketImpl::Core::ReceiveNextMessage(
 
 bool SyncWebSocketImpl::Core::HasNextMessage() {
   base::AutoLock lock(lock_);
-  return !received_queue_.empty();
+  return !aborted_ && !received_queue_.empty();
 }
 
 void SyncWebSocketImpl::Core::RegisterCdpSessionHandler(
@@ -196,6 +206,12 @@ void SyncWebSocketImpl::Core::UnregisterCdpSessionHandler(
 
 void SyncWebSocketImpl::Core::ClearCdpSessionHandlers() {
   demux_.ClearHandlers();
+}
+
+void SyncWebSocketImpl::Core::Abort() {
+  base::AutoLock lock(lock_);
+  aborted_ = true;
+  on_update_event_.Signal();
 }
 
 // TODO(johnchen) : Send messages with negative command ids to client.

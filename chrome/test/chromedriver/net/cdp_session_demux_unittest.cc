@@ -249,3 +249,19 @@ TEST(CdpSessionDemuxTest, DestroysUnregisteredHandlerWithoutLock) {
   demux.UnregisterHandler("CLIENT");
   EXPECT_TRUE(destroyed);
 }
+
+TEST(ReceiveAbortHandleTest, AbortRunsClosureUntilDetach) {
+  int abort_count = 0;
+  scoped_refptr<ReceiveAbortHandle> handle =
+      base::MakeRefCounted<ReceiveAbortHandle>(
+          base::BindLambdaForTesting([&abort_count]() { ++abort_count; }));
+  base::RepeatingClosure callback = handle->GetCallback();
+
+  callback.Run();
+  EXPECT_EQ(1, abort_count);
+
+  handle->Detach();
+  callback.Run();
+  handle->Abort();
+  EXPECT_EQ(1, abort_count);
+}

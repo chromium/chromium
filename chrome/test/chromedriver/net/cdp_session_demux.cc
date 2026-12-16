@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/synchronization/lock.h"
 #include "base/values.h"
@@ -102,4 +103,29 @@ CdpSessionDemux::Recipient CdpSessionDemux::Route(std::string& message) {
   }
   return info.send_to_chromedriver ? Recipient::kChromeDriver
                                    : Recipient::kNone;
+}
+
+ReceiveAbortHandle::ReceiveAbortHandle(base::RepeatingClosure abort)
+    : abort_(std::move(abort)) {}
+
+ReceiveAbortHandle::~ReceiveAbortHandle() = default;
+
+void ReceiveAbortHandle::Abort() {
+  base::AutoLock lock(lock_);
+  if (abort_) {
+    abort_.Run();
+  }
+}
+
+void ReceiveAbortHandle::Detach() {
+  base::RepeatingClosure abort;
+  {
+    base::AutoLock lock(lock_);
+    abort = std::exchange(abort_, base::RepeatingClosure());
+  }
+}
+
+base::RepeatingClosure ReceiveAbortHandle::GetCallback() {
+  return base::BindRepeating(&ReceiveAbortHandle::Abort,
+                             scoped_refptr<ReceiveAbortHandle>(this));
 }

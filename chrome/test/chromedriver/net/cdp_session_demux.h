@@ -8,6 +8,8 @@
 #include <map>
 #include <string>
 
+#include "base/functional/callback.h"
+#include "base/memory/ref_counted.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
@@ -69,6 +71,36 @@ class CdpSessionDemux {
   base::Lock lock_;
   std::map<std::string, SyncWebSocket::MessageCallback> handlers_
       GUARDED_BY(lock_);
+};
+
+// Thread-safe switch that aborts a blocking receive of a transport.
+// The transport creates the handle and calls Detach() before its destruction.
+// A different thread can keep the handle and call Abort() at any time.
+class ReceiveAbortHandle
+    : public base::RefCountedThreadSafe<ReceiveAbortHandle> {
+ public:
+  // `abort` must be thread-safe. It runs under the lock of the handle.
+  explicit ReceiveAbortHandle(base::RepeatingClosure abort);
+
+  ReceiveAbortHandle(const ReceiveAbortHandle&) = delete;
+  ReceiveAbortHandle& operator=(const ReceiveAbortHandle&) = delete;
+
+  // Runs the abort closure. Does nothing after Detach().
+  void Abort();
+
+  // Drops the abort closure. When this method returns, the abort closure is
+  // not running and does not run again.
+  void Detach();
+
+  // Returns a thread-safe callback that calls Abort().
+  base::RepeatingClosure GetCallback();
+
+ private:
+  friend class base::RefCountedThreadSafe<ReceiveAbortHandle>;
+  ~ReceiveAbortHandle();
+
+  base::Lock lock_;
+  base::RepeatingClosure abort_ GUARDED_BY(lock_);
 };
 
 #endif  // CHROME_TEST_CHROMEDRIVER_NET_CDP_SESSION_DEMUX_H_
