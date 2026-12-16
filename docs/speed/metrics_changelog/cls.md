@@ -2,6 +2,8 @@
 
 This is a list of changes to [Cumulative Layout Shift](https://web.dev/cls).
 
+* Chrome 158
+  * Metric bug fix: Return `null` from `LayoutShiftAttribution.node` if the shifted element belongs to or was adopted into a different document ([8575497](https://chromium-review.googlesource.com/c/chromium/src/+/8575497)).
 * Chrome 145
   * Metric definition improvement: [Layout Instability attribution reports in CSS pixels](2026_02_cls.md)
   * Metric definition improvement: [Sort LayoutShift.sources array by per-source impact area](2026_02_cls.md)

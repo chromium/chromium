@@ -2,6 +2,15 @@
 
 This is a list of changes to [Interaction to Next Paint](https://web.dev/inp).
 
+* Chrome 161
+  * Metric definition improvement: [Compute PerformanceEventTiming duration from coarsened timestamps](2027_01_inp.md)
+  * Metric bug fix: [Stop counting compositor-dropped touchstart events in performance.eventCounts](2027_01_inp.md)
+* Chrome 160
+  * Metric definition improvement: Use `SurfaceControl` completion callbacks for more accurate presentation timestamps on Android WebView (no CrUX impact) ([8816065](https://chromium-review.googlesource.com/c/chromium/src/+/8816065)).
+* Chrome 159
+  * Metric bug fix: Clear buffered `first-input` and paint timing state when a same-origin navigation reuses an initial empty `about:blank` document's `Window` ([8688069](https://chromium-review.googlesource.com/c/chromium/src/+/8688069)).
+* Chrome 158
+  * Metric bug fix: [Attribute pointer and mouse Event Timing entries to the target frame and enforce same-window node exposure](2026_11_inp.md)
 * Chrome 150
   * Metric bug fix: Nested clicks (such as `<label>` clicks forwarding to form controls) assigned `interactionId = 0` to align with web standards ([7870025](https://chromium-review.googlesource.com/c/chromium/src/+/7870025)).
 * Chrome 148

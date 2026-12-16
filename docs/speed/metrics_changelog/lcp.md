@@ -2,6 +2,24 @@
 
 This is a list of changes to [Largest Contentful Paint](https://web.dev/lcp).
 
+* Chrome 160
+  * Metric bug fix: Reset text paint timing aggregation across synchronous child frame paints and CSS text clip masks so text is attributed to the correct container ([8808179](https://chromium-review.googlesource.com/c/chromium/src/+/8808179)).
+  * Metric bug fix: Retain element and media timing references between paint and presentation so attached image and video candidates whose media source changes mid-frame are not dropped ([8813257](https://chromium-review.googlesource.com/c/chromium/src/+/8813257)).
+  * Metric bug fix: Preserve Android WebView default video poster suppression when a `<video>` element is adopted into another document ([8804264](https://chromium-review.googlesource.com/c/chromium/src/+/8804264)).
+  * Metric definition improvement: Use `SurfaceControl` completion callbacks for more accurate presentation timestamps on Android WebView (no CrUX impact) ([8816065](https://chromium-review.googlesource.com/c/chromium/src/+/8816065)).
+* Chrome 159
+  * Metric bug fix: Clear buffered paint timing and LCP state when a same-origin navigation reuses an initial empty `about:blank` document's `Window` ([8688069](https://chromium-review.googlesource.com/c/chromium/src/+/8688069)).
+* Chrome 158
+  * Metric bug fix: Return `null` from `LargestContentfulPaint.element` if the element belongs to or was adopted into a different document ([8575497](https://chromium-review.googlesource.com/c/chromium/src/+/8575497)).
+* Chrome 157
+  * Metric bug fix: Fix removal tracking for CSS pseudo-element background images so removed pseudo-element images are not leaked or reused as stale LCP candidates ([8490990](https://chromium-review.googlesource.com/c/chromium/src/+/8490990)).
+* Chrome 156
+  * Metric definition improvement: [Bypass LCP and `InteractionContentfulPaint` minimum entropy check for non-CORS cross-origin images](2026_10_lcp_soft_navigations.md)
+  * Metric definition improvement: [Exclude Android WebView default video poster images from Paint Timing](2026_10_lcp_soft_navigations.md)
+  * Metric bug fix: Stop exposing pseudo-elements through `LargestContentfulPaint.element` ([8545831](https://chromium-review.googlesource.com/c/chromium/src/+/8545831); backported to Chrome 156 Stable refresh `156.0.8078.42` via [8583283](https://chromium-review.googlesource.com/c/chromium/src/+/8583283) and ChromeOS Chrome 150 LTS `150.0.7871.287` via [8595540](https://chromium-review.googlesource.com/c/chromium/src/+/8595540)).
+  * Metric bug fix: Defer reporting content previously ignored under `opacity: 0` on the document root until the start of paint so nodes removed before painting are not reported ([8464216](https://chromium-review.googlesource.com/c/chromium/src/+/8464216)).
+* Chrome 154
+  * Metric bug fix: Ignore out-of-lifecycle paints (such as printing and drag-image rendering) during paint timing so they do not emit spurious LCP candidates ([8262301](https://chromium-review.googlesource.com/c/chromium/src/+/8262301)).
 * Chrome 153
   * Metric bug fix: Fixed race conditions in presentation timestamp attribution for animated images and first video frames ([8178904](https://chromium-review.googlesource.com/c/chromium/src/+/8178904), [8177704](https://chromium-review.googlesource.com/c/chromium/src/+/8177704)).
 * Chrome 151
@@ -10,7 +28,7 @@ This is a list of changes to [Largest Contentful Paint](https://web.dev/lcp).
 * Chrome 147
   * Metric definition improvement: [Emit LCP candidates based on largest painted image instead of largest pending image](2026_02_lcp.md)
 * Chrome 145
-  * Launch feature: Shipped `PaintTimingMixin` exposing standard paint timing properties across entry types ([7224616](https://chromium-review.googlesource.com/c/chromium/src/+/7224616)).
+  * Launch feature: [Ship PaintTimingMixin exposing paintTime and presentationTime](2026_02_fcp_lcp_loaf.md)
 * Chrome 144
   * Metric bug fix: Corrected LCP and FCP handling when document opacity changes from zero to non-zero ([7137609](https://chromium-review.googlesource.com/c/chromium/src/+/7137609), [7164696](https://chromium-review.googlesource.com/c/chromium/src/+/7164696)).
 * Chrome 143

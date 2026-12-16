@@ -2,7 +2,23 @@
 
 This is a list of changes to [Soft Navigation Heuristics](https://developer.chrome.com/docs/web-platform/soft-navigations-experiment).
 
+* Chrome 160
+  * Metric bug fix: Retain element and media timing references between paint and presentation so `InteractionContentfulPaint` candidates are not dropped if their node or media source would otherwise be garbage collected before presentation ([8813257](https://chromium-review.googlesource.com/c/chromium/src/+/8813257)).
+  * Metric bug fix: Reset text paint timing aggregation across synchronous child frame paints and CSS text clip masks so text is attributed to the correct container ([8808179](https://chromium-review.googlesource.com/c/chromium/src/+/8808179)).
+  * Metric bug fix: Preserve Android WebView default video poster suppression when a `<video>` element is adopted into another document ([8804264](https://chromium-review.googlesource.com/c/chromium/src/+/8804264)).
+* Chrome 158
+  * Metric bug fix: Return `null` from `InteractionContentfulPaint.largestContentfulPaint.element` if the element belongs to or was adopted into a different document ([8575497](https://chromium-review.googlesource.com/c/chromium/src/+/8575497)).
+* Chrome 157
+  * Metric bug fix: Fix removal tracking for CSS pseudo-element background images so removed pseudo-element images do not produce stale `InteractionContentfulPaint` candidates ([8490990](https://chromium-review.googlesource.com/c/chromium/src/+/8490990)).
+* Chrome 156
+  * Metric definition improvement: [Bypass LCP and `InteractionContentfulPaint` minimum entropy check for non-CORS cross-origin images](2026_10_lcp_soft_navigations.md)
+  * Metric definition improvement: [Exclude Android WebView default video poster images from Paint Timing](2026_10_lcp_soft_navigations.md)
+  * Metric bug fix: Stop exposing pseudo-elements through `InteractionContentfulPaint.largestContentfulPaint.element` ([8545831](https://chromium-review.googlesource.com/c/chromium/src/+/8545831); backported to Chrome 156 Stable refresh `156.0.8078.42` via [8583283](https://chromium-review.googlesource.com/c/chromium/src/+/8583283) and ChromeOS Chrome 150 LTS `150.0.7871.287` via [8595540](https://chromium-review.googlesource.com/c/chromium/src/+/8595540)).
+* Chrome 154
+  * Metric bug fix: Ignore out-of-lifecycle paints (such as printing and drag-image rendering) during paint timing so they do not emit spurious `InteractionContentfulPaint` entries ([8262301](https://chromium-review.googlesource.com/c/chromium/src/+/8262301)).
 * Chrome 151
+  * Launch feature: [Enable Soft Navigation Heuristics and InteractionContentfulPaint by default](2026_07_soft_navigations.md)
+  * Metric bug fix: Attribute `CharacterData` mutations (`insertData()`, `appendData()`, `replaceData()`, `deleteData()`) so `<textarea>` typing and in-place text edits consistently trigger `InteractionContentfulPaint` entries ([7997463](https://chromium-review.googlesource.com/c/chromium/src/+/7997463)).
   * Metric bug fix: Directly attribute text node changes instead of marking their parent nodes, avoiding over-attribution of soft navigation paint context to unrelated sibling elements ([7906298](https://chromium-review.googlesource.com/c/chromium/src/+/7906298), [7907938](https://chromium-review.googlesource.com/c/chromium/src/+/7907938)).
   * Other implementation changes:
     * Added UKM collection for prerendered page loads and back-forward cache restores prior to soft navigation detection to improve Core Web Vitals blending ([7888147](https://chromium-review.googlesource.com/c/chromium/src/+/7888147), [7930830](https://chromium-review.googlesource.com/c/chromium/src/+/7930830)).
