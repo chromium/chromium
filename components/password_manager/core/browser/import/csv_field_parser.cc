@@ -18,6 +18,7 @@ CSVFieldParser::CSVFieldParser(std::string_view row) : rest_(row) {}
 
 CSVFieldParser::~CSVFieldParser() = default;
 
+// LINT.IfChange(NextField)
 std::optional<base::expected<std::string_view, CSVFieldParser::SyntaxError>>
 CSVFieldParser::NextField() {
   std::optional<std::string_view> row = std::exchange(rest_, std::nullopt);
@@ -63,5 +64,6 @@ CSVFieldParser::NextField() {
   }
   return quoted.substr(0, quoted.size() - 1);
 }
+// LINT.ThenChange(//components/password_manager/core/browser/import/rust/field_parser.rs:NextField)
 
 }  // namespace password_manager

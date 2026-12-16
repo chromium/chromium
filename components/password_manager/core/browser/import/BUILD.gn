@@ -79,7 +79,10 @@ source_set("csv") {
 rust_static_library("csv_password_parser_rust") {
   visibility = [ ":*" ]
   crate_root = "rust/lib.rs"
-  sources = [ crate_root ]
+  sources = [
+    "rust/field_parser.rs",
+    crate_root,
+  ]
 
   cpp_api_from_rust = {
     target_name = "csv_password_parser_rust_bindings"
@@ -93,7 +96,10 @@ rust_static_library("csv_password_parser_rust_unittests") {
   visibility = [ ":*" ]
   is_gtest_unittests = true
   crate_root = "rust/csv_password_parser_rust_unittests.rs"
-  sources = [ crate_root ]
+  sources = [
+    "rust/field_parser_unittest.rs",
+    crate_root,
+  ]
   deps = [
     ":csv_password_parser_rust",
     "//testing/rust_gtest_interop",

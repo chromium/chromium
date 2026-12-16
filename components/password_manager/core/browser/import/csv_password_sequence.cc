@@ -29,6 +29,7 @@ enum class Label {
   kPassword,
 };
 
+// LINT.IfChange(UnescapeField)
 // Unescapes a CSV field |str|. |str| is assumed to exclude the outer pair of
 // quotation marks, if originally present.
 std::string UnescapeCSVField(std::string_view str) {
@@ -36,6 +37,7 @@ std::string UnescapeCSVField(std::string_view str) {
   base::ReplaceSubstringsAfterOffset(&str_copy, 0, "\"\"", "\"");
   return str_copy;
 }
+// LINT.ThenChange(//components/password_manager/core/browser/import/rust/field_parser.rs:UnescapeField)
 
 // Given a CSV column |name|, returns a pointer to the matching Label or nullptr
 // if the column name is not recognised.

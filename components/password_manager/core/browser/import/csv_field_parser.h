@@ -25,7 +25,9 @@ class CSVFieldParser {
   struct SyntaxError {};
 
   // Maximum number of fields accepted.
+  // LINT.IfChange(MaxFields)
   static constexpr size_t kMaxFields = 100;
+  // LINT.ThenChange(//components/password_manager/core/browser/import/rust/field_parser.rs:MaxFields)
 
   explicit CSVFieldParser(std::string_view row LIFETIME_BOUND);
   ~CSVFieldParser();
