@@ -53,11 +53,13 @@ constexpr std::string_view kSegmentationPlatformSignalName =
     "SegmentationPlatform";
 constexpr std::string_view kSwitcherInfoSignalName = "SwitcherInfo";
 
+// LINT.IfChange(DefaultBrowserSignalStatus)
 // Classification status recorded for Default Browser signal histograms.
 enum class SignalStatus {
   kAndroidSwitcher,
   kNotAndroidSwitcher,
   kUnknown,
+  kNoSignal,
   kServiceError,
 };
 
@@ -70,10 +72,14 @@ std::string_view SignalStatusToString(SignalStatus status) {
       return "NotAndroidSwitcher";
     case SignalStatus::kUnknown:
       return "Unknown";
+    case SignalStatus::kNoSignal:
+      return "NoSignal";
     case SignalStatus::kServiceError:
       return "ServiceError";
   }
+  NOTREACHED();
 }
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/histograms.xml:DefaultBrowserSignalStatus)
 
 // Captures a base Default Browser histogram name and its boolean sample at log
 // creation time.
@@ -198,6 +204,7 @@ SignalStatus ResolveSwitcherInfoSignalStatus(
     const std::vector<std::optional<ios::provider::SwitcherInfoResult>>&
         results) {
   bool has_not_android_switcher = false;
+  bool has_no_signal = false;
   for (const std::optional<ios::provider::SwitcherInfoResult>& result :
        results) {
     if (!result.has_value()) {
@@ -210,11 +217,14 @@ SignalStatus ResolveSwitcherInfoSignalStatus(
         has_not_android_switcher = true;
         break;
       case ios::provider::SwitcherStatus::kUnknown:
+        has_no_signal = true;
         break;
     }
   }
-  return has_not_android_switcher ? SignalStatus::kNotAndroidSwitcher
-                                  : SignalStatus::kServiceError;
+  if (has_not_android_switcher) {
+    return SignalStatus::kNotAndroidSwitcher;
+  }
+  return has_no_signal ? SignalStatus::kNoSignal : SignalStatus::kServiceError;
 }
 
 // Records `{sample.histogram_name}.{signal_name}.{signal_status}` for each

@@ -4858,11 +4858,11 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records whether the user was deemed to have set Chrome as the device's
     default browser (opened a link in Chrome in the last {NumberOfDays} days),
-    sliced by the {Signal} signal and its status ({SignalStatus}). Logged once
-    per metrics log upload alongside IOS.IsDefaultBrowser{NumberOfDays} to
-    measure the precision and recall of segmentation signals. For SwitcherInfo,
-    the resolved status (including failures) is cached in memory per session for
-    the current set of on-device accounts and invalidated when that set changes.
+    sliced by the {Signal} signal when {SignalStatus}. Logged once per metrics
+    log upload alongside IOS.IsDefaultBrowser{NumberOfDays} to measure the
+    precision and recall of segmentation signals. For SwitcherInfo, the resolved
+    status (including failures) is cached in memory per session for the current
+    set of on-device accounts and invalidated when that set changes.
   </summary>
   <token key="NumberOfDays">
     <variant name="" summary="7"/>
@@ -4877,18 +4877,27 @@ chromium-metrics-reviews@google.com.
         summary="segmentation platform device switcher"/>
     <variant name="SwitcherInfo" summary="switcher info provider API"/>
   </token>
+<!-- LINT.IfChange(DefaultBrowserSignalStatus) -->
+
   <token key="SignalStatus">
     <variant name="AndroidSwitcher"
-        summary="classified as an Android phone switcher"/>
+        summary="the user is classified as an Android phone switcher"/>
+    <variant name="NoSignal"
+        summary="the signal service returns no classification, such as when
+                 there is no recent new-device sign-in record within the
+                 retention window (SwitcherInfo only)"/>
     <variant name="NotAndroidSwitcher"
-        summary="classified as not an Android phone switcher"/>
+        summary="the user is classified as not an Android phone switcher"/>
     <variant name="ServiceError"
-        summary="signal service failed or returned an unknown classification"/>
+        summary="the signal service fails (SwitcherInfo) or has no ready
+                 classification (SegmentationPlatform)"/>
     <variant name="Unknown"
-        summary="no applicable user account (no syncing primary account for
-                 SegmentationPlatform, or no on-device account for
-                 SwitcherInfo)"/>
+        summary="there is no applicable user account (no syncing primary
+                 account for SegmentationPlatform, or no on-device account
+                 for SwitcherInfo)"/>
   </token>
+<!-- LINT.ThenChange(//ios/chrome/browser/metrics/model/ios_chrome_default_browser_metrics_provider.mm:DefaultBrowserSignalStatus) -->
+
 </histogram>
 
 <histogram name="IOS.IsEnabled.Password.BottomSheet" enum="Boolean"

@@ -484,9 +484,10 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
 }
 
 // Tests that when the signed-in user's switcher info returns `kUnknown`, the
-// `.SwitcherInfo.ServiceError` variants are recorded.
+// `.SwitcherInfo.NoSignal` variants are recorded and cached rather than
+// `.SwitcherInfo.ServiceError`.
 TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
-       RecordsSwitcherInfoServiceErrorVariantWhenUnknownStatus) {
+       RecordsSwitcherInfoNoSignalVariantWhenUnknownStatus) {
   ios::provider::test::SetSwitcherInfoResult(ios::provider::SwitcherInfoResult{
       .switcher_status = ios::provider::SwitcherStatus::kUnknown,
       .is_chrome_user = false});
@@ -496,15 +497,30 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
       metrics::MetricsLogUploader::MetricServiceType::UMA);
   provider.OnDidCreateMetricsLog();
   task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 1);
   for (const char* histogram : kDefaultBrowserHistograms) {
-    histogram_tester_.ExpectBucketCount(
-        base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), false, 1);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), false, 1);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
+  }
+
+  LogOpenHTTPURLFromExternalURL();
+  provider.OnDidCreateMetricsLog();
+  EXPECT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 1);
+  for (const char* histogram : kDefaultBrowserHistograms) {
+    histogram_tester_.ExpectBucketCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), false, 1);
+    histogram_tester_.ExpectBucketCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), true, 1);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 2);
   }
 }
 
@@ -522,6 +538,8 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
   for (const char* histogram : kDefaultBrowserHistograms) {
     histogram_tester_.ExpectBucketCount(
         base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), false, 1);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
     histogram_tester_.ExpectTotalCount(
@@ -689,6 +707,44 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), 0);
+  }
+}
+
+// Tests that when the primary identity fails (`std::nullopt`) and a secondary
+// identity returns `kUnknown`, `.SwitcherInfo.NoSignal` takes precedence over
+// `.SwitcherInfo.ServiceError`.
+TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
+       RecordsSwitcherInfoNoSignalFromSecondaryIdentity) {
+  FakeSystemIdentity* primary_identity = [FakeSystemIdentity fakeIdentity1];
+  FakeSystemIdentity* secondary_identity = [FakeSystemIdentity fakeIdentity2];
+
+  ios::provider::test::SetSwitcherInfoResultForIdentity(primary_identity,
+                                                        std::nullopt);
+  ios::provider::test::SetSwitcherInfoResultForIdentity(
+      secondary_identity,
+      ios::provider::SwitcherInfoResult{
+          .switcher_status = ios::provider::SwitcherStatus::kUnknown,
+          .is_chrome_user = false});
+
+  AddSignedInProfile({primary_identity, secondary_identity});
+
+  IOSChromeDefaultBrowserMetricsProvider provider(
+      metrics::MetricsLogUploader::MetricServiceType::UMA);
+  provider.OnDidCreateMetricsLog();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  for (const char* histogram : kDefaultBrowserHistograms) {
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), false, 1);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), 0);
@@ -716,6 +772,8 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
         base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
     histogram_tester_.ExpectTotalCount(
@@ -753,8 +811,8 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
 }
 
 // Tests that a failed `GetSwitcherInfo()` fetch is cached for the session so
-// subsequent metrics logs emit `.SwitcherInfo.ServiceError` without re-querying
-// the provider.
+// subsequent metrics logs emit `.SwitcherInfo.ServiceError` without
+// re-querying the provider.
 TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
        CachesSwitcherInfoServiceErrorAcrossMetricsLogs) {
   ios::provider::test::SetSwitcherInfoResult(std::nullopt);
@@ -780,6 +838,8 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
         base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
   }
@@ -887,6 +947,8 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
         base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.NoSignal"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
     histogram_tester_.ExpectTotalCount(
