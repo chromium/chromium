@@ -273,7 +273,8 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
   // Called when a GetAssertion has completed, either because an allow_list was
   // used and so an answer is returned directly, or because the user selected an
   // account from the options.
-  void OnAccountSelected(device::AuthenticatorGetAssertionResponse response);
+  void OnAccountSelected(device::AuthenticatorType authenticator_type,
+                         device::AuthenticatorGetAssertionResponse response);
 
   // Signals to the request delegate that the request has failed for |reason|.
   // The request delegate decides whether to present the user with a visual

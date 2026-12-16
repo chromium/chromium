@@ -854,6 +854,21 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="WebAuthentication.GetAssertion{Authenticator}.AssertionAlgorithm"
+    enum="WebAuthenticationCoseAlgorithm" expires_after="2027-12-08">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records the inferred COSE algorithm identifier of a WebAuthn assertion
+    signature for {Authenticator}, heuristically derived from the signature's
+    byte length (0 if unrecognized). All RSA signatures (256, 384, or 512 bytes)
+    are grouped under RS256 (-257). Recorded upon a successful get assertion
+    response. Excludes virtual authenticators.
+  </summary>
+  <token key="Authenticator" variants="WebAuthenticationAuthenticator"/>
+</histogram>
+
+<histogram
     name="WebAuthentication.GetCredentials.Immediate.CombinedSelectorActions"
     enum="CombinedSelectorAction" expires_after="2027-05-09">
   <owner>derinel@google.com</owner>

@@ -20,6 +20,8 @@ component("fido") {
     "authenticator_data.h",
     "cbor_util.cc",
     "cbor_util.h",
+    "cose_algorithm_inference.cc",
+    "cose_algorithm_inference.h",
     "fido_user_verification_requirement.cc",
     "fido_user_verification_requirement.h",
     "opaque_attestation_statement.cc",

@@ -4364,6 +4364,100 @@ TEST_F(AuthenticatorImplTest, MakeCredentialAlgorithmMetric) {
   }
 }
 
+TEST_F(AuthenticatorImplTest, GetAssertionAlgorithmMetric) {
+  NavigateAndCommit(GURL(kTestOrigin1));
+
+  static constexpr struct {
+    device::FidoTransportProtocol transport;
+    device::CoseAlgorithmIdentifier algo;
+    const char* expected_per_authenticator_histogram;
+  } kCases[] = {
+      {
+          device::FidoTransportProtocol::kUsbHumanInterfaceDevice,
+          device::CoseAlgorithmIdentifier::kEs256,
+          "WebAuthentication.GetAssertion.SecurityKey.AssertionAlgorithm",
+      },
+      {
+          device::FidoTransportProtocol::kUsbHumanInterfaceDevice,
+          device::CoseAlgorithmIdentifier::kMlDsa44,
+          "WebAuthentication.GetAssertion.SecurityKey.AssertionAlgorithm",
+      },
+      {
+          device::FidoTransportProtocol::kHybrid,
+          device::CoseAlgorithmIdentifier::kEs256,
+          "WebAuthentication.GetAssertion.Phone.AssertionAlgorithm",
+      },
+  };
+
+  device::VirtualCtap2Device::Config config;
+  config.advertised_algorithms = {device::CoseAlgorithmIdentifier::kEs256,
+                                  device::CoseAlgorithmIdentifier::kMlDsa44};
+  virtual_device_factory_->SetCtap2Config(config);
+
+  for (const auto& test_case : kCases) {
+    base::HistogramTester histogram_tester;
+    virtual_device_factory_->SetTransport(test_case.transport);
+
+    const int32_t algo = static_cast<int32_t>(test_case.algo);
+    PublicKeyCredentialCreationOptionsPtr create_options =
+        GetTestPublicKeyCredentialCreationOptions();
+    create_options->public_key_parameters =
+        GetTestPublicKeyCredentialParameters(algo);
+    MakeCredentialResult create_result =
+        AuthenticatorMakeCredential(std::move(create_options));
+    ASSERT_EQ(create_result.status, AuthenticatorStatus::SUCCESS);
+
+    PublicKeyCredentialRequestOptionsPtr get_options =
+        GetTestPublicKeyCredentialRequestOptions();
+    get_options->allow_credentials = {device::PublicKeyCredentialDescriptor(
+        device::CredentialType::kPublicKey,
+        create_result.response->info->raw_id)};
+    GetAssertionResult get_result =
+        AuthenticatorGetAssertion(std::move(get_options));
+    ASSERT_EQ(get_result.status, AuthenticatorStatus::SUCCESS);
+
+    histogram_tester.ExpectUniqueSample(
+        "WebAuthentication.GetAssertion.AssertionAlgorithm", algo, 1);
+    histogram_tester.ExpectUniqueSample(
+        test_case.expected_per_authenticator_histogram, algo, 1);
+  }
+
+  // Virtual authenticators (DevTools / WebDriver) are excluded.
+  {
+    base::HistogramTester histogram_tester;
+    auto* frame_tree_node =
+        static_cast<RenderFrameHostImpl*>(main_rfh())->frame_tree_node();
+    AuthenticatorEnvironment* environment =
+        AuthenticatorEnvironment::GetInstance();
+    environment->EnableVirtualAuthenticatorFor(frame_tree_node,
+                                               /*enable_ui=*/false);
+    VirtualAuthenticator::Options virt_auth_options;
+    virt_auth_options.protocol = device::ProtocolVersion::kCtap2;
+    virt_auth_options.transport =
+        device::FidoTransportProtocol::kUsbHumanInterfaceDevice;
+    environment->MaybeGetVirtualAuthenticatorManager(frame_tree_node)
+        ->AddAuthenticatorAndReturnNonOwningPointer(virt_auth_options);
+
+    MakeCredentialResult create_result = AuthenticatorMakeCredential(
+        GetTestPublicKeyCredentialCreationOptions());
+    ASSERT_EQ(create_result.status, AuthenticatorStatus::SUCCESS);
+
+    PublicKeyCredentialRequestOptionsPtr get_options =
+        GetTestPublicKeyCredentialRequestOptions();
+    get_options->allow_credentials = {device::PublicKeyCredentialDescriptor(
+        device::CredentialType::kPublicKey,
+        create_result.response->info->raw_id)};
+    GetAssertionResult get_result =
+        AuthenticatorGetAssertion(std::move(get_options));
+    ASSERT_EQ(get_result.status, AuthenticatorStatus::SUCCESS);
+
+    histogram_tester.ExpectTotalCount(
+        "WebAuthentication.GetAssertion.AssertionAlgorithm", 0);
+    histogram_tester.ExpectTotalCount(
+        "WebAuthentication.GetAssertion.SecurityKey.AssertionAlgorithm", 0);
+  }
+}
+
 TEST_F(AuthenticatorImplTest, GetPublicKey) {
   NavigateAndCommit(GURL(kTestOrigin1));
 

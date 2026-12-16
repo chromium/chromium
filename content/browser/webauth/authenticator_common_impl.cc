@@ -80,6 +80,7 @@
 #include "device/fido/authenticator_data.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/authenticator_make_credential_response.h"
+#include "device/fido/cose_algorithm_inference.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/ctap_make_credential_request.h"
 #include "device/fido/fido_authenticator.h"
@@ -672,6 +673,24 @@ void RecordMakeCredentialAlgorithm(
         base::StrCat({"WebAuthentication.MakeCredential.", *authenticator,
                       ".CredentialAlgorithm"}),
         public_key_algo);
+  }
+}
+
+void RecordGetAssertionAlgorithm(
+    device::AuthenticatorType type,
+    std::optional<device::FidoTransportProtocol> transport_used,
+    base::span<const uint8_t> signature) {
+  const std::optional<device::CoseAlgorithmIdentifier> algo =
+      device::InferCoseAlgorithmFromSignature(signature);
+  const int32_t sample = algo ? static_cast<int32_t>(*algo) : 0;
+  base::UmaHistogramSparse("WebAuthentication.GetAssertion.AssertionAlgorithm",
+                           sample);
+  if (std::optional<std::string_view> authenticator =
+          AuthenticatorNameForAlgorithmMetric(type, transport_used)) {
+    base::UmaHistogramSparse(
+        base::StrCat({"WebAuthentication.GetAssertion.", *authenticator,
+                      ".AssertionAlgorithm"}),
+        sample);
   }
 }
 
@@ -3139,7 +3158,8 @@ void AuthenticatorCommonImpl::OnSignResponse(
     if (!req_state_->discoverable_credential_request ||
         response.user_selected || !response.user_entity ||
         !response.user_entity->name || !response.user_entity->display_name) {
-      OnAccountSelected(std::move(response_data->at(0)));
+      OnAccountSelected(authenticator->GetType(),
+                        std::move(response_data->at(0)));
       return;
     }
   }
@@ -3156,11 +3176,19 @@ void AuthenticatorCommonImpl::OnSignResponse(
   req_state_->request_delegate->SelectAccount(
       std::move(*response_data),
       base::BindOnce(&AuthenticatorCommonImpl::OnAccountSelected,
-                     weak_factory_.GetWeakPtr()));
+                     weak_factory_.GetWeakPtr(), authenticator->GetType()));
 }
 
 void AuthenticatorCommonImpl::OnAccountSelected(
+    device::AuthenticatorType authenticator_type,
     device::AuthenticatorGetAssertionResponse response) {
+  if (!AuthenticatorEnvironment::GetInstance()
+           ->MaybeGetVirtualAuthenticatorManager(
+               static_cast<RenderFrameHostImpl*>(GetRenderFrameHost())
+                   ->frame_tree_node())) {
+    RecordGetAssertionAlgorithm(authenticator_type, response.transport_used,
+                                response.signature);
+  }
   CompleteGetAssertionRequest(blink::mojom::AuthenticatorStatus::SUCCESS,
                               CreateGetAssertionResponse(std::move(response)));
 }

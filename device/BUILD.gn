@@ -184,6 +184,7 @@ test("device_unittests") {
       "fido/cable/v2_discovery_unittest.cc",
       "fido/cable/v2_handshake_unittest.cc",
       "fido/cbor_util_unittest.cc",
+      "fido/cose_algorithm_inference_unittest.cc",
       "fido/credential_management_handler_unittest.cc",
       "fido/ctap_request_unittest.cc",
       "fido/ctap_response_unittest.cc",
