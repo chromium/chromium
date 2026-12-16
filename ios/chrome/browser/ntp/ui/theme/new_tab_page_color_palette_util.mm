@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette_util.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette_util.h"
 
 #import <Foundation/Foundation.h>
 
 #import "base/memory/raw_ptr.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/color_palette_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"

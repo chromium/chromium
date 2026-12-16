@@ -20,39 +20,6 @@ source_set("ui_bundled") {
   ]
 }
 
-source_set("theme") {
-  sources = [
-    "new_tab_page_color_palette.h",
-    "new_tab_page_color_palette.mm",
-    "new_tab_page_color_palette_util.h",
-    "new_tab_page_color_palette_util.mm",
-    "new_tab_page_color_updating.h",
-    "new_tab_page_image_background_trait.h",
-    "new_tab_page_image_background_trait.mm",
-    "new_tab_page_trait.h",
-    "new_tab_page_trait.mm",
-    "ntp_card_background_view.h",
-    "ntp_card_background_view.mm",
-    "theme_utils.h",
-    "theme_utils.mm",
-  ]
-  deps = [
-    ":feature_flags",
-    "//base",
-    "//components/sync/protocol",
-    "//ios/chrome/browser/shared/public/features",
-    "//ios/chrome/browser/shared/ui/util",
-    "//ios/chrome/browser/shared/ui/util/color_palette",
-    "//ios/chrome/common/ui/colors",
-    "//ios/chrome/common/ui/util",
-    "//skia",
-    "//skia:skia_core_public_headers",
-    "//third_party/material_color_utilities",
-    "//ui/color:color_provider_key",
-    "//ui/color/dynamic_color",
-  ]
-}
-
 source_set("logo") {
   sources = [ "logo_animation_controller.h" ]
   frameworks = [ "UIKit.framework" ]
@@ -135,7 +102,6 @@ source_set("coordinator") {
     ":feature_flags",
     ":ntp_internal",
     ":shortcuts_handler",
-    ":theme",
     ":ui_bundled",
     "//base",
     "//components/contextual_search:public",
@@ -300,7 +266,6 @@ source_set("ntp_internal") {
     ":constants",
     ":feature_flags",
     ":shortcuts_handler",
-    ":theme",
     ":ui_bundled",
     ":utils",
     "//base",
@@ -359,12 +324,14 @@ source_set("ntp_internal") {
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:set_up_list_item_type",
     "//ios/chrome/browser/ntp/model:set_up_list_prefs",
+    "//ios/chrome/browser/ntp/model:theme_utils",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
     "//ios/chrome/browser/ntp/shared/metrics",
     "//ios/chrome/browser/ntp/shared/metrics:constants",
     "//ios/chrome/browser/ntp/shared/metrics:home_metrics",
     "//ios/chrome/browser/ntp/ui/resources:animation_files",
+    "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/browser/omnibox/model/placeholder_service",
     "//ios/chrome/browser/overscroll_actions/ui_bundled",
     "//ios/chrome/browser/policy/model:policy_util",
@@ -433,9 +400,7 @@ source_set("unit_tests") {
     "new_tab_page_mediator_unittest.mm",
     "new_tab_page_quick_actions_view_controller_unittest.mm",
     "new_tab_page_redesign_view_controller_unittest.mm",
-    "new_tab_page_trait_unittest.mm",
     "new_tab_page_utils_unittest.mm",
-    "theme_utils_unittest.mm",
   ]
   deps = [
     ":component_factory",
@@ -444,7 +409,6 @@ source_set("unit_tests") {
     ":feature_flags",
     ":ntp_internal",
     ":shortcuts_handler",
-    ":theme",
     ":ui_bundled",
     ":utils",
     "//base",
@@ -503,6 +467,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/ntp/shared/metrics:constants",
     "//ios/chrome/browser/ntp/shared/metrics:home_metrics",
     "//ios/chrome/browser/ntp/ui/incognito",
+    "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/browser/omnibox/model/omnibox_focus",
     "//ios/chrome/browser/policy/model:policy_util",
     "//ios/chrome/browser/regional_capabilities/model",
@@ -554,7 +519,6 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",
-    "//ui/color:color_provider_key",
     "//ui/strings",
   ]
 }
@@ -583,12 +547,12 @@ source_set("utils") {
   deps = [
     ":constants",
     ":feature_flags",
-    ":theme",
     "//components/lens:lens_url_utils",
     "//components/search_engines",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/public",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
     "//ios/chrome/browser/first_run/public:utils",
+    "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
     "//third_party/omnibox_proto",

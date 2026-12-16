@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/ntp_card_background_view.h"
+#import "ios/chrome/browser/ntp/ui/theme/ntp_card_background_view.h"
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette_util.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_image_background_trait.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_trait.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette_util.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_image_background_trait.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_trait.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
 @implementation NTPCardBackgroundView {

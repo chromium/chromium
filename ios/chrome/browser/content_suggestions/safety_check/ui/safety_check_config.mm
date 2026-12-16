@@ -12,7 +12,7 @@
 #import "ios/chrome/browser/content_suggestions/safety_check/ui/safety_check_audience.h"
 #import "ios/chrome/browser/content_suggestions/safety_check/ui/safety_check_item_type.h"
 #import "ios/chrome/browser/content_suggestions/ui/cells/icon_view_configuration.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_constants.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/channel_info.h"

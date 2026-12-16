@@ -5,7 +5,7 @@
 #import "ios/chrome/browser/ntp/ui_bundled/ntp_tools_menu_button.h"
 
 #import "ios/chrome/browser/content_suggestions/public/ntp_home_constants.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_palette.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_constants.h"

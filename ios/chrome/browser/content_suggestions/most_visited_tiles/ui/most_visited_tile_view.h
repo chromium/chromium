@@ -7,7 +7,7 @@
 
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/ui/most_visited_item.h"
 #import "ios/chrome/browser/content_suggestions/ui/cells/content_suggestions_tile_view.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_updating.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_updating.h"
 
 @protocol ContentSuggestionsActionsProvider;
 @class FaviconView;

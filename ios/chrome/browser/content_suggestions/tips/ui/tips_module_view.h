@@ -7,8 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_updating.h"
-
 @protocol MagicStackModuleContentViewDelegate;
 @protocol TipsModuleAudience;
 @class TipsModuleConfig;

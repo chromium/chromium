@@ -7,7 +7,7 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_updating.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_updating.h"
 
 enum class ContentSuggestionsModuleType;
 @class MagicStackContextMenuInteractionHandler;

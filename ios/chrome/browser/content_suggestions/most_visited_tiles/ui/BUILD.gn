@@ -25,7 +25,7 @@ source_set("ui") {
   ]
   public_deps = [
     "//components/ntp_tiles",
-    "//ios/chrome/browser/ntp/ui_bundled:theme",
+    "//ios/chrome/browser/ntp/ui/theme",
   ]
   deps = [
     "//components/favicon_base",

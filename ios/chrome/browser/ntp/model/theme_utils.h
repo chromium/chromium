@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_THEME_UTILS_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_THEME_UTILS_H_
+#ifndef IOS_CHROME_BROWSER_NTP_MODEL_THEME_UTILS_H_
+#define IOS_CHROME_BROWSER_NTP_MODEL_THEME_UTILS_H_
 
 #import "components/sync/protocol/theme_types.pb.h"
 #import "ui/color/color_provider_key.h"
@@ -19,4 +19,4 @@ ui::ColorProviderKey::SchemeVariant ProtoEnumToSchemeVariant(
 sync_pb::UserColorTheme::BrowserColorVariant SchemeVariantToProtoEnum(
     ui::ColorProviderKey::SchemeVariant scheme_variant);
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_THEME_UTILS_H_
+#endif  // IOS_CHROME_BROWSER_NTP_MODEL_THEME_UTILS_H_

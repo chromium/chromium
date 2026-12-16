@@ -500,6 +500,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/ntp/search_engine_logo/mediator:unit_tests",
     "//ios/chrome/browser/ntp/search_engine_logo/ui:unit_tests",
     "//ios/chrome/browser/ntp/shared/metrics:unit_tests",
+    "//ios/chrome/browser/ntp/ui/theme:unit_tests",
     "//ios/chrome/browser/ntp/ui_bundled:unit_tests",
     "//ios/chrome/browser/omaha/model:unit_tests",
     "//ios/chrome/browser/omnibox/coordinator:unit_tests",

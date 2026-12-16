@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/theme_utils.h"
+#import "ios/chrome/browser/ntp/model/theme_utils.h"
 
 #import "components/sync/protocol/theme_types.pb.h"
 #import "ui/color/color_provider_key.h"

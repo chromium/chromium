@@ -8,7 +8,7 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/content_suggestions/set_up_list/ui/set_up_list_consumer.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_updating.h"
+#import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_updating.h"
 
 @protocol ContentSuggestionsViewControllerAudience;
 enum class SetUpListItemType;

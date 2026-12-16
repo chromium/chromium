@@ -1,7 +1,7 @@
 include_rules = [
   # keep-sorted start
   "+ios/chrome/browser/content_suggestions",
-  "+ios/chrome/browser/ntp/ui_bundled",
+  "+ios/chrome/browser/ntp/ui/theme",
   "+third_party/material_color_utilities/src/cpp",
   # keep-sorted end
 ]
