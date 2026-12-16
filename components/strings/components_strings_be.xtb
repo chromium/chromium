@@ -1400,7 +1400,6 @@
 <translation id="3308006649705061278">Арганізацыйная адзінка (АА)</translation>
 <translation id="3310946375819654151">Chrome спрабуе ўвесці вашу канфідэнцыяльную інфармацыю ў праграме "<ph name="APP_NAME" />".</translation>
 <translation id="3312952471765023168">Запампоўванне завершана</translation>
-<translation id="3323135197619890621">Уключыце аўтазапаўненне, каб спрасціць працэс куплі</translation>
 <translation id="3324687287337751929">4 x 6 цаляў</translation>
 <translation id="3325568918769906282">па ўбыванні</translation>
 <translation id="3325662270238538525">Інфармацыя пра доступ да файлаў і іх змяненне, у тым ліку назвы файлаў, лічбавыя адбіткі змесціва файлаў, крыніцы спампавання, а таксама метаданыя</translation>
@@ -1762,7 +1761,6 @@
 <translation id="3928806096717999469">Рэдагаваць, адкрыецца ў новым акне</translation>
 <translation id="393417216277380082">Датчыкі руху і святла</translation>
 <translation id="3937640725563832867">Альтэрнатыўнае імя выдаўца сертыфіката</translation>
-<translation id="3938243129430544357">Бяспечная аплата заказу з дапамогай аўтазапаўнення</translation>
 <translation id="3939773374150895049">Выкарыстоўваць WebAuthn замест CVC?</translation>
 <translation id="3941630233824954464">Уключыць абавязковую паўторную аўтэнтыфікацыю</translation>
 <translation id="3942048175062210325">Паспрабуйце адкрыць файлы яшчэ раз</translation>
@@ -3300,6 +3298,7 @@
 <translation id="6446608382365791566">Дадаць болей звестак</translation>
 <translation id="6447842834002726250">Файлы cookie</translation>
 <translation id="6448371595882710519">Даведацца больш пра налады даных</translation>
+<translation id="6449111415641327648">Задайце сваё пытанне</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Канверт Chou 40</translation>
 <translation id="6451458296329894277">Пацвердзіце паўторную адпраўку формы</translation>

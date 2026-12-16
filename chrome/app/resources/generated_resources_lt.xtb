@@ -2064,7 +2064,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="3228962656492373217">Uždaryti skirtukus apačioje</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Pašalinkite arba pakeiskite panašiais plėtiniais iš <ph name="BEGIN_LINK" />„Chrome“ internetinės parduotuvės<ph name="END_LINK" />.}one{Pašalinkite arba pakeiskite panašiais plėtiniais iš <ph name="BEGIN_LINK" />„Chrome“ internetinės parduotuvės<ph name="END_LINK" />.}few{Pašalinkite arba pakeiskite panašiais plėtiniais iš <ph name="BEGIN_LINK" />„Chrome“ internetinės parduotuvės<ph name="END_LINK" />.}many{Pašalinkite arba pakeiskite panašiais plėtiniais iš <ph name="BEGIN_LINK" />„Chrome“ internetinės parduotuvės<ph name="END_LINK" />.}other{Pašalinkite arba pakeiskite panašiais plėtiniais iš <ph name="BEGIN_LINK" />„Chrome“ internetinės parduotuvės<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Patikrinkite datą</translation>
-<translation id="3232168089952388105">Bendrinti informaciją apie įrenginį?</translation>
 <translation id="3232217591415188687">„Chrome“ įgūdžių galerija šiuo metu nepalaikoma „Gemini Enterprise“. Vis tiek galite kurti įgūdžius ir naršyti tuos, kuriuos tvarko jūsų organizacija, „Gemini Enterprise“ programėlėje.</translation>
 <translation id="323251815203765852">Kūrybiška</translation>
 <translation id="323262942975422760">Daugiau redagavimo arba ištrynimo parinkčių, skirtų <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6165,9 +6164,6 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="7678588695732963732">Iš naujo nustatyti visus USB įrenginio leidimus?</translation>
 <translation id="7681095912841365527">Svetainė gali naudoti „Bluetooth“</translation>
 <translation id="7681597159868843240">Paprastai svetainėse naudojami įrenginio judesio jutikliai vykdant tokias funkcijas kaip virtualioji realybė ar mankštos stebėjimas</translation>
-<translation id="7681757571815416227">Kad galėtumėte naudoti įrenginį su <ph name="DOMAIN" /> profiliu, organizacijai reikia informacijos apie įrenginį.
-
-Tai gali būti informacija apie įdiegtą programinę įrangą, failus, naršyklę, įrenginio operacinę sistemą ir IP adresus.</translation>
 <translation id="7684212569183643648">Įdiegė jūsų administratorius</translation>
 <translation id="7684547908663093354">Prisijunkite, kad gautumėte slaptažodžius ir kt. <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">Jūsų organizacija užblokavo vietinį šio failo atsisiuntimą.</translation>
@@ -7090,7 +7086,6 @@ Rakto failą laikykite saugioje vietoje. Jo reikės, kai norėsite sukurti nauja
 <translation id="8685882652128627032">Spustelėkite, kad atidarytumėte dialogo langą „Pridėti svetainių paiešką“</translation>
 <translation id="8687103160920393343">Atšaukti <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Visada blokuoti „<ph name="HOST" />“ galimybę naudoti identifikatorius apsaugotam turiniui leisti</translation>
-<translation id="8689811383248488428">Atmesti ir uždaryti profilį</translation>
 <translation id="8689957514193802371">Leisti „Chromium“ automatiškai pakeisti <ph name="WEBSITE" /> slaptažodį</translation>
 <translation id="8690129572193755009">Svetainės gali prašyti apdoroti protokolus</translation>
 <translation id="869144235543261764">Šiame skirtuke vaizdo įrašas leidžiamas vaizdo vaizde režimu</translation>
@@ -7176,9 +7171,6 @@ Rakto failą laikykite saugioje vietoje. Jo reikės, kai norėsite sukurti nauja
 <translation id="8767621466733104912">Automatiškai atnaujinti „Chrome“ visiems naudotojams</translation>
 <translation id="8767731819450513349">Nutildyti dešiniąją svetainę</translation>
 <translation id="8768559850883798245">Įjungti automatiškai išskleidžiamus skirtukus</translation>
-<translation id="8769047324653576116">Kad galėtumėte naudoti įrenginį su organizacijos profiliu, organizacijai reikia informacijos apie įrenginį.
-
-Tai gali būti informacija apie įdiegtą programinę įrangą, failus, naršyklę, įrenginio operacinę sistemą ir IP adresus.</translation>
 <translation id="8770406935328356739">Plėtinio šakninis katalogas</translation>
 <translation id="8772460977477465365">Kita versija: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Nuoroda nukopijuota, kad būtų paryškinta</translation>

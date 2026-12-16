@@ -1399,7 +1399,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="3308006649705061278">Kuruluş Birimi (OU)</translation>
 <translation id="3310946375819654151">Chrome tarayıcı, <ph name="APP_NAME" /> adresinde hassas bilgilerinizi doldurmaya çalışıyor.</translation>
 <translation id="3312952471765023168">Yükleme başarılı</translation>
-<translation id="3323135197619890621">Alışverişi kolaylaştırmak için otomatik doldurmayı etkinleştirin</translation>
 <translation id="3324687287337751929">4 x 6 inç</translation>
 <translation id="3325568918769906282">azalan sırada</translation>
 <translation id="3325662270238538525">Dosya adları, dosya içeriğinin dijital parmak izleri, indirme kaynağı ve meta veriler dahil olmak üzere son dosya erişimi ve değişiklikleri</translation>
@@ -1762,7 +1761,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="3928806096717999469">Düzenle, yeni pencerede açılır</translation>
 <translation id="393417216277380082">Hareket ve ışık sensörleri</translation>
 <translation id="3937640725563832867">Sertifikayı Verenin Alternatif Adı</translation>
-<translation id="3938243129430544357">Otomatik doldurma ile güvenli bir şekilde ödeme yapın</translation>
 <translation id="3939773374150895049">CVC yerine WebAuthn kullanılsın mı?</translation>
 <translation id="3941630233824954464">Zorunlu yeniden kimlik doğrulamayı etkinleştir</translation>
 <translation id="3942048175062210325">Dosyalarınızı tekrar açmayı deneyin</translation>

@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">साइन इन करू शकत नाही</translation>
 <translation id="4338650699862464074">तुम्ही भेट दिलेल्या पेजच्या URL Google ला पाठवते.</translation>
 <translation id="4342946437867096381">तुम्ही तुमच्या Google खाते मध्ये या साइटसाठी आधीच पासवर्ड सेव्ह केला आहे. Google हे तुमच्यासाठी सर्वात अलीकडील पासवर्ड निवडू शकते.</translation>
+<translation id="4352287748243729941">तुमचा <ph name="PROVIDER" /> पासवर्ड वापरायचा आहे का?</translation>
 <translation id="4355702523442402731">सुलभ क्रॉस-अ‍ॅप ब्राउझिंग</translation>
 <translation id="4365121137632832185">टॅब गट. विस्तार केला आहे.</translation>
 <translation id="4365685757967464989">फोटो घेण्यासाठी Gemini ला तुमचा कॅमेरा वापरू द्या</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager" वर जा</translation>
 <translation id="4585751637295612750">तुमच्या प्रश्नामध्ये जोडण्यासाठी नवीन टॅब उघडा</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> आणि <ph name="DOMAIN" /> हे एकमेकांशी संबंधित असल्याचे आढळते. तुमचा पासवर्ड वापरण्यापूर्वी <ph name="DOMAIN" /> वर विश्वास असल्याची खात्री करा.</translation>
 <translation id="4592672037257622855">{count,plural, =1{पेज तुमच्या वाचन सूचीमध्ये जोडले आहे}other{{count} पेज तुमच्या वाचन सूचीमध्ये जोडली आहेत}}</translation>
 <translation id="459644946100970322">किमतीविषयी सूचना सुरू करायच्या आहेत का?</translation>
 <translation id="4597892826846980979">टॅबची नोटिफिकेशन मिळवा</translation>

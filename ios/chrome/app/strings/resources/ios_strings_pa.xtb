@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">ਸਾਈਨ-ਇਨ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ</translation>
 <translation id="4338650699862464074">Google ਨੂੰ ਤੁਹਾਡੇ ਦੇਖੇ ਪੰਨਿਆਂ ਦੇ URL ਭੇਜੇ ਜਾਂਦੇ ਹਨ।</translation>
 <translation id="4342946437867096381">ਤੁਸੀਂ ਆਪਣੇ Google ਖਾਤੇ ਵਿੱਚ ਇਸ ਸਾਈਟ ਲਈ ਪਾਸਵਰਡ ਪਹਿਲਾਂ ਹੀ ਰੱਖਿਅਤ ਕੀਤਾ ਹੋਇਆ ਹੈ। Google ਤੁਹਾਡੇ ਲਈ ਸਭ ਤੋਂ ਹਾਲੀਆ ਪਾਸਵਰਡ ਚੁਣ ਸਕਦਾ ਹੈ।</translation>
+<translation id="4352287748243729941">ਕੀ ਆਪਣੇ <ph name="PROVIDER" /> ਪਾਸਵਰਡ ਨੂੰ ਵਰਤਣਾ ਹੈ?</translation>
 <translation id="4355702523442402731">ਲਚਕਦਾਰ ਕਰਾਸ-ਐਪ ਬ੍ਰਾਊਜ਼ਿੰਗ</translation>
 <translation id="4365121137632832185">ਟੈਬ ਗਰੁੱਪ। ਵਿਸਤਾਰ ਕੀਤਾ ਗਿਆ।</translation>
 <translation id="4365685757967464989">Gemini ਨੂੰ ਫ਼ੋਟੋਆਂ ਖਿੱਚਣ ਲਈ ਤੁਹਾਡੇ ਕੈਮਰੇ ਦੀ ਵਰਤੋਂ ਕਰਨ ਦਿਓ</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager" 'ਤੇ ਜਾਓ</translation>
 <translation id="4585751637295612750">ਇਸਨੂੰ ਆਪਣੇ ਸਵਾਲ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਇੱਕ ਨਵੀਂ ਟੈਬ ਖੋਲ੍ਹੋ</translation>
 <translation id="4587589328781138893">ਸਾਈਟਾਂ</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> ਅਤੇ <ph name="DOMAIN" /> ਸੰਬੰਧਿਤ ਲੱਗਦੇ ਹਨ। ਆਪਣੇ ਪਾਸਵਰਡ ਦੀ ਵਰਤੋਂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਇਹ ਪੱਕਾ ਕਰੋ ਕਿ ਤੁਹਾਨੂੰ <ph name="DOMAIN" /> 'ਤੇ ਭਰੋਸਾ ਹੈ।</translation>
 <translation id="4592672037257622855">{count,plural, =1{ਪੰਨੇ ਨੂੰ ਤੁਹਾਡੀ ਪੜ੍ਹਨ-ਸੂਚੀ ਵਿੱਚ ਸ਼ਾਮਲ ਕੀਤਾ ਗਿਆ}one{{count} ਪੰਨੇ ਨੂੰ ਤੁਹਾਡੀ ਪੜ੍ਹਨ-ਸੂਚੀ ਵਿੱਚ ਸ਼ਾਮਲ ਕੀਤਾ ਗਿਆ}other{{count} ਪੰਨਿਆਂ ਨੂੰ ਤੁਹਾਡੀ ਪੜ੍ਹਨ-ਸੂਚੀ ਵਿੱਚ ਸ਼ਾਮਲ ਕੀਤਾ ਗਿਆ}}</translation>
 <translation id="459644946100970322">ਕੀ ਕੀਮਤ ਬਾਰੇ ਅਲਰਟਾਂ ਨੂੰ ਚਾਲੂ ਕਰਨਾ ਹੈ?</translation>
 <translation id="4597892826846980979">ਟੈਬ ਸੂਚਨਾਵਾਂ ਪ੍ਰਾਪਤ ਕਰੋ</translation>

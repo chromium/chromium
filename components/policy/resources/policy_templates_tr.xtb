@@ -686,6 +686,7 @@ Bu politika, 0'dan büyük ve 2147483647'den küçük bir değere ayarlanırsa c
 
 Sürüm sabitleme (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), güncellemeleri devre dışı bırakma (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) veya sürüm kanalı ayarları (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />) gibi diğer cihaz güncelleme ayarlarının, burada bir hedef tarih ayarlanmış olsa bile cihazın taşıma işlemini başlatmak için gerekli güncellemeleri almasını engelleyebileceğini unutmayın. Politikanın sürekli yayınlanması amaçlanmıştır. Değeri, cihaz güncelleme politikalarının işlenmesini etkileyebileceğinden, ayarlanmamış olması Google varsayılanına karşılık gelir.</translation>
 <translation id="1447252610864877219">Gemini uygulamasının, web sayfalarında işlem yapmasına izin ver.</translation>
+<translation id="1448532609997015362">WebRTC için RTP başlık şifrelemesini (cryptex) etkinleştir</translation>
 <translation id="1449083855104537880">Politikayı True (Doğru) değerine ayarlamak, erişilebilirlik seçeneklerini sistem tepsisi menüsünde görüntüler. Politikayı False (Yanlış) değerine ayarlarsanız seçenekler menüde görünmez.
 
       Bu politikayı ayarlarsanız kullanıcılar değiştiremez. Ayarlanmazsa erişebilirlik seçenekleri menüde görünmez, ancak kullanıcılar bunları, Ayarlar sayfası aracılığıyla görünür hale getirebilir.
@@ -1116,6 +1117,17 @@ Politika devre dışı bırakılır veya ayarlanmazsa hizmet, şifrelerini deği
 Yönetilen cihazlarda <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> politikası ayarlanmadan bırakıldığında veya devre dışı değerine ayarlandığında bu politikalar tarayıcı düzeyinde yoksayılır. <ph name="PRODUCT_OS_NAME" /> dışındaki platformlarda bu politika yalnızca <ph name="PRODUCT_NAME" /> için <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> ile kaydedilen tarayıcılarda desteklenir.
 
 Yönetilen profillerde <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> politikası ayarlanmadan bırakıldığında veya devre dışı değerine ayarlandığında bu politikalar profil düzeyinde yoksayılır.</translation>
+<translation id="167696939740943514">Bu politika, WebRTC için RFC 9335'te ("cryptex") tanımlandığı şekliyle RTP başlık şifrelemesini kontrol eder.
+
+Bu politika, Etkin değerine ayarlanırsa site, rtpHeaderEncryptionPolicy politikasını "devre dışı" olarak ayarlamadığı sürece, WebRTC için RTP başlık şifrelemesi üzerinde anlaşma sağlanır.
+
+Bu politika, Devre Dışı değerine ayarlanırsa site, rtpHeaderEncryptionPolicy'yi
+"require" olarak ayarlamadığı sürece WebRTC için RTP başlık şifrelemesi sunulmaz veya
+kabul edilmez.
+
+Bu politika ayarlanmazsa değer, WebRTC için RTP başlık şifrelemeyle ilgili varsayılan kullanıma sunma süreci tarafından ayarlanır.
+
+Bu politika geçici bir çözüm olup birkaç aşamadan sonra kaldırılacaktır.</translation>
 <translation id="1678137412645922426">Destekleniyorsa kullanıcı depolama alanı şifrelemesi için <ph name="AES_KL_NAME" /> kullanımını kontrol eder</translation>
 <translation id="1682063842123336408"><ph name="PLUGIN_VM_NAME" /> eklentisini yüklemek için boş alan (GB cinsinden) gerektir.
 
@@ -4119,6 +4131,7 @@ Bu API, Chrome 145'te kaldırıldığından bunun yerine requestStorageAccess y�
       Geçerli site URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterprise.google/policies/url-patterns adresine bakabilirsiniz. Joker karakterlere (<ph name="WILDCARD_VALUE" />) izin verilir. Bu politika, yalnızca kaynağa göre eşleşir. Dolayısıyla, URL kalıbındaki yollar yok sayılır.
 
       Bu politikanın ayarlanmadığı siteler için, ayarlanmışsa <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> politikası geçerli olur. Aksi takdirde ilgili izin, tarayıcının varsayılan ayarına uyarak kullanıcıların site bazında bu izni belirlemesine imkan verir.</translation>
+<translation id="3435774311504119791">WebRTC için RTP başlık şifrelemesinde varsayılan değeri kullan</translation>
 <translation id="3435796032110614169">Yazdırma işleri geçmişinin silinmesine izin ver</translation>
 <translation id="3435849940943480491">Zorunlu yüklenmiş uzantılar, İzole Mod'da her zaman etkindir ve devre dışı bırakılamaz</translation>
 <translation id="3436217793443508863">Pil gücüyle çalışırken, ekran kilitlenmeden önce kullanıcı girişi olmadan geçecek süre (milisaniye olarak)</translation>
@@ -10563,6 +10576,7 @@ Listede yer almayan bir alan için <ph name="PASSWORD_MANAGER_NAME" /> kullanıl
 Politika ayarlanmadan bırakılırsa <ph name="PASSWORD_MANAGER_NAME" /> tüm alanlar için kullanılabilir.
 
 Geçerli <ph name="URL_LABEL" /> kalıpları hakkında ayrıntılı bilgi için https://support.google.com/chrome/a?p=url_blocklist_filter_format adresine bakabilirsiniz.</translation>
+<translation id="7350486684289471921">WebRTC için RTP başlık şifrelemesini etkinleştir</translation>
 <translation id="7357148531287978404">Ses girişini devre dışı bırak</translation>
 <translation id="7358299261566939984">ServiceWorkerAutoPreload'u etkinleştir</translation>
 <translation id="7358359585412734876"><ph name="LACROS_NAME" /> tarayıcısını etkinleştir</translation>
@@ -10968,6 +10982,7 @@ Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterp
 <translation id="7635106595080609261">Politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa dosya seçimi iletişim kutuları Chrome tarafından görüntülenebilir ve kullanıcılar tarafından açılabilir.
 
       Politika, Devre Dışı değerine ayarlanırsa kullanıcılar yer işareti içe aktarma, dosya yükleme ve bağlantı kaydetme gibi dosya seçimi iletişim kutusunun açılmasını sağlayan işlemler yaptıklarında bir mesaj görüntülenir. Kullanıcının dosya seçimi iletişim kutusunda İptal'i tıklamış olduğu varsayılır.</translation>
+<translation id="7636125652726482842">WebRTC için RTP başlığı şifrelemesini devre dışı bırak</translation>
 <translation id="7637522465980672147">Yüzle kumandayı etkinleştir</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Sistem bildirimlerinin kullanılmasına izin ver</translation>

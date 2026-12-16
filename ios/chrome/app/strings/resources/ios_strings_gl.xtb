@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">Non se puido iniciar sesión</translation>
 <translation id="4338650699862464074">Envía a Google os URL das páxinas que visitas.</translation>
 <translation id="4342946437867096381">Xa gardaches un contrasinal para este sitio na túa Conta de Google. Google pode seleccionar o contrasinal máis recente por ti.</translation>
+<translation id="4352287748243729941">Queres utilizar o teu contrasinal de <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Navegación fluída entre aplicacións</translation>
 <translation id="4365121137632832185">Grupo de pestanas. Despregado.</translation>
 <translation id="4365685757967464989">Permite que Gemini use a cámara para facer fotos</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">Vai ao xestor de contrasinais</translation>
 <translation id="4585751637295612750">Abre unha pestana nova para engadila á túa pregunta</translation>
 <translation id="4587589328781138893">Sitios</translation>
+<translation id="4589197033939192905">Parece que <ph name="PASSWORD_DOMAIN" /> e <ph name="DOMAIN" /> están relacionados. Comproba que <ph name="DOMAIN" /> é de confianza antes de usar o teu contrasinal.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Engadiuse a páxina á túa lista de lectura}other{Engadíronse {count} páxinas á túa lista de lectura}}</translation>
 <translation id="459644946100970322">Queres activar as alertas de prezos?</translation>
 <translation id="4597892826846980979">Recibe notificacións de pestanas</translation>

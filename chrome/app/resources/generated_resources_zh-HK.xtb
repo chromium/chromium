@@ -2068,7 +2068,6 @@
 <translation id="3228962656492373217">關閉下方的分頁</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{請移除擴充程式，或前往「<ph name="BEGIN_LINK" />Chrome 網上應用程式商店<ph name="END_LINK" />」尋找可取代的類似擴充程式。}other{請移除擴充程式，或前往「<ph name="BEGIN_LINK" />Chrome 網上應用程式商店<ph name="END_LINK" />」尋找可取代的類似擴充程式}}</translation>
 <translation id="3229254977651514276">檢查日期</translation>
-<translation id="3232168089952388105">要分享裝置相關資料嗎？</translation>
 <translation id="3232217591415188687">Gemini Enterprise 目前不支援 Chrome 技能庫。你仍可在 Gemini Enterprise 應用程式中建立技能，並探索由機構管理的技能。</translation>
 <translation id="323251815203765852">創意</translation>
 <translation id="323262942975422760">更多編輯或者刪除「<ph name="ENTITY_INSTANCE_LABEL" />」，「<ph name="ENTITY_INSTANCE_SUBLABEL" />」嘅選項</translation>
@@ -6181,7 +6180,6 @@
 <translation id="7678588695732963732">要重設所有 USB 裝置權限嗎？</translation>
 <translation id="7681095912841365527">網站可以使用藍牙</translation>
 <translation id="7681597159868843240">網站通常會使用裝置的動作感應器，以提供虛擬實境或追蹤健身狀況等功能</translation>
-<translation id="7681757571815416227">如要配合 <ph name="DOMAIN" /> 設定檔使用你的裝置，機構需要取得裝置相關資料。這類資料可能包括已安裝的軟件、檔案、瀏覽器、裝置作業系統和 IP 位址等相關資料。</translation>
 <translation id="7684212569183643648">已由管理員安裝</translation>
 <translation id="7684547908663093354">登入即可取用<ph name="DEVICE" />上的密碼及其他內容</translation>
 <translation id="7684803937028953000">你的機構禁止在本機下載此檔案。</translation>
@@ -7106,7 +7104,6 @@
 <translation id="8685882652128627032">㩒一下打開「新增站內搜尋」對話框</translation>
 <translation id="8687103160920393343">取消下載 <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">一律禁止 <ph name="HOST" /> 使用識別碼來播放受保護的內容</translation>
-<translation id="8689811383248488428">拒絕並關閉個人檔案</translation>
 <translation id="8689957514193802371">讓 Chromium 自動變更 <ph name="WEBSITE" /> 的密碼</translation>
 <translation id="8690129572193755009">網站可要求處理通訊協定</translation>
 <translation id="869144235543261764">此分頁正在以畫中畫模式播放影片</translation>
@@ -7192,7 +7189,6 @@
 <translation id="8767621466733104912">自動為所有使用者更新 Chrome</translation>
 <translation id="8767731819450513349">將右側網站靜音</translation>
 <translation id="8768559850883798245">開啟自動展開分頁功能</translation>
-<translation id="8769047324653576116">如要配合機構設定檔使用裝置，機構需要取得裝置相關資料。這類資料可能包括已安裝的軟件、檔案、瀏覽器、裝置作業系統和 IP 位址等相關資料。</translation>
 <translation id="8770406935328356739">擴充程式根目錄</translation>
 <translation id="8772460977477465365">下個版本：<ph name="VERSION" /></translation>
 <translation id="8773535891252326047">已複製連結並突顯文字</translation>

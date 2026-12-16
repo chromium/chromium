@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Hindi makapag-sign in</translation>
 <translation id="4338650699862464074">Magpadala ng mga URL ng mga page na binibisita mo sa Google.</translation>
 <translation id="4342946437867096381">May na-save ka nang password para sa site na ito sa iyong Google Account. Puwedeng piliin ng Google ang pinakakamakailang password para sa iyo.</translation>
+<translation id="4352287748243729941">Gamitin ang iyong password sa <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Fluid na cross-app na pag-browse</translation>
 <translation id="4365121137632832185">Grupo ng tab. Naka-expand.</translation>
 <translation id="4365685757967464989">Hayaang gamitin ng Gemini ang iyong camera para kumuha ng mga larawan</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Pumunta sa "Password Manager"</translation>
 <translation id="4585751637295612750">Magbukas ng bagong tab para idagdag ito sa iyong tanong</translation>
 <translation id="4587589328781138893">Mga Site</translation>
+<translation id="4589197033939192905">Mukhang magkaugnay ang <ph name="PASSWORD_DOMAIN" /> at <ph name="DOMAIN" />. Tiyaking pinagkakatiwalaan mo ang <ph name="DOMAIN" /> bago mo gamitin ang iyong password.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Naidagdag ang page sa iyong listahan ng babasahin}one{Naidagdag ang {count} page sa iyong listahan ng babasahin}other{Naidagdag ang {count} na page sa iyong listahan ng babasahin}}</translation>
 <translation id="459644946100970322">I-on ang mga alerto sa presyo?</translation>
 <translation id="4597892826846980979">Makatanggap ng Mga Notification sa Mga Tab</translation>

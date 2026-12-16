@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Tidak boleh log masuk</translation>
 <translation id="4338650699862464074">Menghantar URL halaman yang anda lawati kepada Google.</translation>
 <translation id="4342946437867096381">Anda telah menyimpan kata laluan untuk laman ini pada Google Account anda. Google boleh memilih kata laluan terbaharu untuk anda.</translation>
+<translation id="4352287748243729941">Gunakan kata laluan <ph name="PROVIDER" /> anda?</translation>
 <translation id="4355702523442402731">Penyemakan imbas merentas apl yang lancar</translation>
 <translation id="4365121137632832185">Kumpulan tab. Dikembangkan.</translation>
 <translation id="4365685757967464989">Benarkan Gemini menggunakan kamera anda untuk mengambil foto</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Akses "Password Manager"</translation>
 <translation id="4585751637295612750">Buka tab baharu untuk menambahkan imej pada soalan anda</translation>
 <translation id="4587589328781138893">Tapak</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> dan <ph name="DOMAIN" /> nampaknya berkaitan. Pastikan anda mempercayai <ph name="DOMAIN" /> sebelum menggunakan kata laluan anda.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Halaman ditambahkan pada senarai bacaan anda}other{{count} halaman ditambahkan pada senarai bacaan anda}}</translation>
 <translation id="459644946100970322">Hidupkan makluman harga?</translation>
 <translation id="4597892826846980979">Dapatkan Pemberitahuan Tab</translation>

@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">로그인할 수 없음</translation>
 <translation id="4338650699862464074">방문한 페이지의 URL을 Google에 전송합니다.</translation>
 <translation id="4342946437867096381">이미 Google 계정에 이 사이트의 비밀번호를 저장했습니다. Google에서 최근 비밀번호를 선택할 수 있습니다.</translation>
+<translation id="4352287748243729941"><ph name="PROVIDER" /> 비밀번호를 사용하시겠습니까?</translation>
 <translation id="4355702523442402731">원활하게 앱 간에 탐색하세요</translation>
 <translation id="4365121137632832185">탭 그룹. 펼쳐져 있습니다.</translation>
 <translation id="4365685757967464989">Gemini가 카메라를 사용하여 사진을 찍도록 허용합니다.</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">'비밀번호 관리자'로 이동합니다.</translation>
 <translation id="4585751637295612750">새 탭을 열어 질문에 추가하세요.</translation>
 <translation id="4587589328781138893">사이트</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> 및 <ph name="DOMAIN" /> 도메인이 관련이 있는 것으로 보입니다. <ph name="DOMAIN" /> 도메인을 신뢰하는 경우에만 이 비밀번호를 사용하세요.</translation>
 <translation id="4592672037257622855">{count,plural, =1{페이지가 읽기 목록에 추가됨}other{페이지 {count}장이 읽기 목록에 추가됨}}</translation>
 <translation id="459644946100970322">가격 알림을 사용하시겠습니까?</translation>
 <translation id="4597892826846980979">탭 알림 받기</translation>

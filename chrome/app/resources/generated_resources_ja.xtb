@@ -2047,7 +2047,6 @@
 <translation id="3228962656492373217">下のタブを閉じる</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{削除するか、<ph name="BEGIN_LINK" />Chrome ウェブストア<ph name="END_LINK" />にある同様の拡張機能に置き換えてください。}other{削除するか、<ph name="BEGIN_LINK" />Chrome ウェブストア<ph name="END_LINK" />にある同様の拡張機能に置き換えてください。}}</translation>
 <translation id="3229254977651514276">日付を確認してください</translation>
-<translation id="3232168089952388105">デバイスに関する情報を共有しますか？</translation>
 <translation id="3232217591415188687">Chrome スキル ギャラリーは現在、Gemini Enterprise ではサポートされていません。Gemini Enterprise アプリでは、引き続きスキルを作成したり、組織によって管理されているスキルを確認したりできます。</translation>
 <translation id="323251815203765852">独創的</translation>
 <translation id="323262942975422760"><ph name="ENTITY_INSTANCE_LABEL" /> の <ph name="ENTITY_INSTANCE_SUBLABEL" /> の編集または削除のその他のオプション</translation>
@@ -6141,9 +6140,6 @@
 <translation id="7678588695732963732">USB デバイスの権限をすべてリセットしますか？</translation>
 <translation id="7681095912841365527">サイトに Bluetooth の使用が許可されています</translation>
 <translation id="7681597159868843240">通常、バーチャル リアリティやフィットネス トラッキングなどの機能を使用するため、サイトがデバイスのモーション センサーを使用する場合があります</translation>
-<translation id="7681757571815416227"><ph name="DOMAIN" /> プロフィールでデバイスを使用するには、デバイスに関する情報を組織に提供する必要があります。
-
-これには、インストールしたソフトウェア、ファイル、ブラウザ、デバイスのオペレーティング システム、IP アドレスに関する情報が含まれます。</translation>
 <translation id="7684212569183643648">管理者によりインストールされています</translation>
 <translation id="7684547908663093354">ログインすると、<ph name="DEVICE" /> のパスワードなどの設定を使用できます</translation>
 <translation id="7684803937028953000">このファイルのローカル ダウンロードは組織によってブロックされています。</translation>
@@ -7066,7 +7062,6 @@
 <translation id="8685882652128627032">クリックすると [サイト内検索を追加] ダイアログが開きます</translation>
 <translation id="8687103160920393343"><ph name="FILE_NAME" /> をキャンセル</translation>
 <translation id="8687774873995698516"><ph name="HOST" /> による識別子の使用と保護されたコンテンツの再生を常にブロックする</translation>
-<translation id="8689811383248488428">承認せずプロフィールを閉じる</translation>
 <translation id="8689957514193802371">Chromium で <ph name="WEBSITE" /> のパスワードを自動的に変更する</translation>
 <translation id="8690129572193755009">サイトがプロトコルの処理を要求できるようにする</translation>
 <translation id="869144235543261764">このタブはピクチャー イン ピクチャー モードで動画を再生しています</translation>
@@ -7152,9 +7147,6 @@
 <translation id="8767621466733104912">すべてのユーザーに対して Chrome を自動的に更新</translation>
 <translation id="8767731819450513349">右のサイトをミュート</translation>
 <translation id="8768559850883798245">タブの自動展開をオンにする</translation>
-<translation id="8769047324653576116">組織のプロフィールでデバイスを使用するには、デバイスに関する情報を組織に提供する必要があります。
-
-これには、インストールしたソフトウェア、ファイル、ブラウザ、デバイスのオペレーティング システム、IP アドレスに関する情報が含まれます。</translation>
 <translation id="8770406935328356739">拡張機能のルート ディレクトリ</translation>
 <translation id="8772460977477465365">次のバージョン: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">選択箇所のリンクをコピーしました</translation>

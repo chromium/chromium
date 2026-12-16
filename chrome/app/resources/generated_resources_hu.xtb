@@ -95,6 +95,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1086486568852410168">Keresés a Google Lens segítségével</translation>
 <translation id="1090126737595388931">Nincs háttérben futó alkalmazás</translation>
 <translation id="109038914521989341">Adja meg az adat másolásának okát:</translation>
+<translation id="1092336815781089546">Kapcsolja ki, ha az oldalt Fókusz módra szeretné váltani</translation>
 <translation id="1094158807129647987">Kérdés feltevése erről: „<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Google Jelszókezelő az interneten</translation>
 <translation id="1097016918605049747">Nem sikerült lefordítani ezt az oldalt</translation>
@@ -1926,6 +1927,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3088052000289932193">A webhely MIDI-eszközt használ</translation>
 <translation id="3088325635286126843">Át&amp;nevezés...</translation>
 <translation id="3089137131053189723">Keresés törölve</translation>
+<translation id="3089311951553368322">Promóció elvetve</translation>
 <translation id="3093714882666365141">A webhelyek nem telepíthetnek fizetéskezelőket</translation>
 <translation id="3094521107841754472">Az ár megváltozott. Korábbi ár: <ph name="PREVIOUS_PRICE" />, jelenlegi ár: <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Próbálja ki az új stílust a beállításokban. Bármikor visszaválthat a klasszikus megjelenésre.</translation>
@@ -2059,7 +2061,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3228962656492373217">Az alábbi lapok bezárása</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Távolítsa el vagy cserélje le hasonló bővítményre a <ph name="BEGIN_LINK" />Chrome Webáruházban<ph name="END_LINK" />.}other{Távolítsa el vagy cserélje le őket hasonló bővítményekre a <ph name="BEGIN_LINK" />Chrome Webáruházban<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Ellenőrizze a dátumot</translation>
-<translation id="3232168089952388105">Megosztja a szükséges információkat az eszközéről?</translation>
 <translation id="3232217591415188687">A Chrome-készségek galériája jelenleg nem támogatott a Gemini Enterprise szolgáltatásban. A Gemini Enterprise alkalmazásban továbbra is létrehozhat készségeket, és felfedezheti a szervezete által kezelteket.</translation>
 <translation id="323251815203765852">Kreatív</translation>
 <translation id="323262942975422760">További lehetőségek a(z) <ph name="ENTITY_INSTANCE_LABEL" /> (<ph name="ENTITY_INSTANCE_SUBLABEL" />) szerkesztésére vagy törlésére</translation>
@@ -2939,6 +2940,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4135370802895537423">Link megnyitása a jobb oldali nézetben</translation>
 <translation id="4137923333452716643">Jelölje ki azt a szöveget, amelyet olvasási módban szeretne megnyitni</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-eszköz csatlakoztatva</translation>
+<translation id="4142827529465076053">Megtartva: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Megnyitás mindig a rendszer megtekintőjével</translation>
 <translation id="4148957013307229264">Telepítés...</translation>
 <translation id="4150201353443180367">Megjelenítés</translation>
@@ -4514,6 +4516,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
   Nyilvános kitevő (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Adatok mentésének engedélyezése</translation>
+<translation id="5915683862610989323">Ütemezés későbbre</translation>
 <translation id="5916664084637901428">Be</translation>
 <translation id="59174027418879706">Engedélyezve</translation>
 <translation id="5922493635960054020">A JavaScript-optimalizálóhoz való hozzáférés letiltása az újonnan felkeresett webhelyeken. A Biztonságos Böngészés szükséges hozzá.</translation>
@@ -6022,6 +6025,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7517292544534877198">A Google alapértelmezett titkosításának használata a Google-fiókjában tárolt jelszavakhoz</translation>
 <translation id="7517959947270534934">Családtagja jelenleg nem tud jelszavakat fogadni. Kérje meg, hogy frissítse a Chrome-ot, és szinkronizálja a jelszavait.</translation>
 <translation id="7518079994230200553">Ez a beállítás jelenleg nem áll rendelkezésre.</translation>
+<translation id="7518369641379048523">Átváltott függőleges lapokra</translation>
 <translation id="752021853309481824">Ha az összes eszközén hozzá szeretne férni mentett adataihoz és egyéb tartalmaihoz, jelentkezzen be a következő fiókkal: <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Parancsikonok megjelenítése</translation>
 <translation id="7521805955117875767">A könyvjelzősáv el lett rejtve, mert mostanában nem használta</translation>
@@ -6149,9 +6153,6 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7678588695732963732">Visszaállítja az összes USB-eszközengedélyt?</translation>
 <translation id="7681095912841365527">A webhely használhat Bluetooth-t</translation>
 <translation id="7681597159868843240">A webhelyek általában bizonyos funkciókhoz (például virtuális valósághoz vagy edzéskövetéshez) használják az eszköz mozgásérzékelőit.</translation>
-<translation id="7681757571815416227">Ha az eszközt <ph name="DOMAIN" />-profiljával szeretné használni, szervezetének szüksége van bizonyos információkra az eszközről.
-
-Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngészővel, az eszköz operációs rendszerével és az IP-címekkel kapcsolatos információk.</translation>
 <translation id="7684212569183643648">A rendszergazda telepítette</translation>
 <translation id="7684547908663093354">Jelentkezzen be, hogy hozzáférhessen a <ph name="DEVICE" /> származó jelszavakhoz és sok máshoz</translation>
 <translation id="7684803937028953000">Szervezete letiltotta ennek a fájlnak a helyi letöltését.</translation>
@@ -6470,6 +6471,7 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="803639495237134713">Billentyűparancs személyre szabása</translation>
 <translation id="8036504271468642248">Előző mondat</translation>
 <translation id="8037117027592400564">Az összes szöveg felolvasása szintetizált beszéddel kimondva</translation>
+<translation id="8037262207035689217">Átváltott <ph name="PRESET_NAME" /> nyelvre</translation>
 <translation id="8037357227543935929">Kérdezzen rá (alapértelmezés szerint)</translation>
 <translation id="803771048473350947">Fájl</translation>
 <translation id="8037801708772278989">Most volt ellenőrizve</translation>
@@ -7072,7 +7074,6 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="8685882652128627032">Kattintson a Webhelyről indított keresés hozzáadása párbeszédpanel megnyitásához</translation>
 <translation id="8687103160920393343">A következő fájl letöltésének megszakítása: <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">A(z) <ph name="HOST" /> sosem használhat azonosítókat a védett tartalmak lejátszásához</translation>
-<translation id="8689811383248488428">Elutasítás és profil bezárása</translation>
 <translation id="8689957514193802371">A Chromium automatikusan módosíthatja a jelszót a következőnél: <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">A webhelyek engedélyt kérhetnek a protokollok kezelésére</translation>
 <translation id="869144235543261764">A videó lejátszása a lapon kép a képben módban történik</translation>
@@ -7158,9 +7159,6 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="8767621466733104912">A Chrome automatikus frissítése az összes felhasználó számára</translation>
 <translation id="8767731819450513349">Jobb oldali webhely némítása</translation>
 <translation id="8768559850883798245">Lapok automatikus kibontásának bekapcsolása</translation>
-<translation id="8769047324653576116">Ha eszközét a szervezeti profiljával szeretné használni, szervezetének szüksége van bizonyos információkra az eszközről.
-
-Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngészővel, az eszköz operációs rendszerével és az IP-címekkel kapcsolatos információk.</translation>
 <translation id="8770406935328356739">A bővítmény gyökérkönyvtára</translation>
 <translation id="8772460977477465365">Következő verzió: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Link a kiemelésbe másolva</translation>

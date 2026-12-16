@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Não é possível iniciar sessão</translation>
 <translation id="4338650699862464074">Envia para a Google os URLs das páginas que visita.</translation>
 <translation id="4342946437867096381">Já guardou uma palavra-passe para este site na sua Conta Google. A Google pode escolher a palavra-passe mais recente para si.</translation>
+<translation id="4352287748243729941">Usar a sua palavra-passe de <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Navegação fluida entre apps</translation>
 <translation id="4365121137632832185">Grupo de separadores Expandido.</translation>
 <translation id="4365685757967464989">Permita que o Gemini use a sua câmara para tirar fotos</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Aceda ao "Gestor de Palavras-passe"</translation>
 <translation id="4585751637295612750">Abra um novo separador para o adicionar à sua pergunta</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> e <ph name="DOMAIN" /> parecem estar relacionados. Certifique-se de que confia em <ph name="DOMAIN" /> antes de usar a sua palavra-passe.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Página adicionada à sua Lista de leitura}other{{count} páginas adicionadas à sua Lista de leitura}}</translation>
 <translation id="459644946100970322">Ativar alertas de preços?</translation>
 <translation id="4597892826846980979">Receba notificações de separadores</translation>

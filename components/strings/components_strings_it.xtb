@@ -1396,7 +1396,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="3308006649705061278">Unità organizzativa (OU)</translation>
 <translation id="3310946375819654151">Chrome sta cercando di inserire le tue informazioni sensibili su <ph name="APP_NAME" />.</translation>
 <translation id="3312952471765023168">Caricamento riuscito</translation>
-<translation id="3323135197619890621">Attiva la compilazione automatica per semplificare gli acquisti</translation>
 <translation id="3324687287337751929">4 x 6 in</translation>
 <translation id="3325568918769906282">in ordine decrescente</translation>
 <translation id="3325662270238538525">Accessi e modifiche recenti ai file, inclusi nomi dei file, impronte digitali dei contenuti dei file, origine del download e metadati</translation>
@@ -1759,7 +1758,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="3928806096717999469">Modifica, si apre in una nuova finestra</translation>
 <translation id="393417216277380082">Sensori di movimento e della luce</translation>
 <translation id="3937640725563832867">Nome alternativo dell'autorità emittente del certificato</translation>
-<translation id="3938243129430544357">Fai il checkout in tutta sicurezza con la compilazione automatica</translation>
 <translation id="3939773374150895049">Usare WebAuthn anziché CVC?</translation>
 <translation id="3941630233824954464">Abilita riautenticazione obbligatoria</translation>
 <translation id="3942048175062210325">Prova a riaprire i file</translation>

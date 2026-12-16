@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">సైన్ ఇన్ చేయలేరు</translation>
 <translation id="4338650699862464074">మీరు సందర్శించే పేజీల URLలను Googleకు పంపుతుంది.</translation>
 <translation id="4342946437867096381">మీరు ఇప్పటికే మీ Google ఖాతాలో ఈ సైట్ కోసం పాస్‌వర్డ్‌ను సేవ్ చేశారు. Google మీ కోసం అత్యంత ఇటీవలి పాస్‌వర్డ్‌ను ఎంపిక చేయగలదు.</translation>
+<translation id="4352287748243729941">మీ <ph name="PROVIDER" /> పాస్‌వర్డ్‌ను ఉపయోగించాలనుకుంటున్నారా?</translation>
 <translation id="4355702523442402731">ఫ్లూయిడ్ క్రాస్-యాప్ బ్రౌజింగ్</translation>
 <translation id="4365121137632832185">ట్యాబ్ గ్రూప్. విస్తరించబడింది.</translation>
 <translation id="4365685757967464989">ఫోటోలు తీయడానికి మీ కెమెరాను ఉపయోగించడానికి Geminiని అనుమతించండి</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager"కు వెళ్లండి</translation>
 <translation id="4585751637295612750">మీ ప్రశ్నకు జోడించడానికి కొత్త ట్యాబ్‌ను తెరవండి</translation>
 <translation id="4587589328781138893">సైట్‌లు</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" />, <ph name="DOMAIN" />‌కు సంబంధం ఉన్నట్లు కనిపిస్తోంది. మీ పాస్‌వర్డ్‌ను ఉపయోగించే ముందు మీరు <ph name="DOMAIN" />‌ను ట్రస్ట్ చేస్తున్నారని నిర్ధారించుకోండి.</translation>
 <translation id="4592672037257622855">{count,plural, =1{మీ చదవాల్సిన లిస్ట్‌కు పేజీ జోడించబడింది}other{మీ చదవాల్సిన లిస్ట్‌కు {count} పేజీలు జోడించబడ్డాయి}}</translation>
 <translation id="459644946100970322">ప్రైస్ అలర్ట్‌లను ఆన్ చేయాలా?</translation>
 <translation id="4597892826846980979">Tabల నోటిఫికేషన్‌లను పొందండి</translation>

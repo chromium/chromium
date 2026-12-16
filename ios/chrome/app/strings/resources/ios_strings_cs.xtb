@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Nelze se přihlásit</translation>
 <translation id="4338650699862464074">Odesílá do Googlu adresy URL navštívených stránek.</translation>
 <translation id="4342946437867096381">Heslo pro tento web jste již uložili do svého účtu Google. Google za vás může vybrat nejnovější heslo.</translation>
+<translation id="4352287748243729941">Použít heslo <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Plynulé procházení napříč aplikacemi</translation>
 <translation id="4365121137632832185">Skupina karet. Rozbaleno.</translation>
 <translation id="4365685757967464989">Nechte Gemini používat fotoaparát k focení</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Přejděte do Správce hesel</translation>
 <translation id="4585751637295612750">Otevřete novou kartu a přidejte ji do otázky</translation>
 <translation id="4587589328781138893">Weby</translation>
+<translation id="4589197033939192905">Weby <ph name="PASSWORD_DOMAIN" /> a <ph name="DOMAIN" /> spolu pravděpodobně souvisejí. Před použitím hesla zvažte, zda webu <ph name="DOMAIN" /> důvěřujete.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Stránka byla přidána do vašeho seznamu četby}few{Do vašeho seznamu četby byly přidány {count} stránky}many{Do vašeho seznamu četby bylo přidáno {count} stránky}other{Do vašeho seznamu četby bylo přidáno {count} stránek}}</translation>
 <translation id="459644946100970322">Zapnout upozornění na ceny?</translation>
 <translation id="4597892826846980979">Aktivujte si oznámení o kartách</translation>

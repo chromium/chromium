@@ -2050,7 +2050,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3228962656492373217">Fechar separadores abaixo</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Remova-a ou substitua-a por extensões semelhantes da <ph name="BEGIN_LINK" />Web Store do Chrome<ph name="END_LINK" />.}other{Remova-as ou substitua-as por extensões semelhantes da <ph name="BEGIN_LINK" />Web Store do Chrome<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Verifique a data</translation>
-<translation id="3232168089952388105">Partilhar informações sobre o seu dispositivo?</translation>
 <translation id="3232217591415188687">Atualmente, a galeria de competências do Chrome não é compatível com o Gemini Enterprise. Continua a poder criar competências e explorar as que são geridas pela sua organização na app Gemini Enterprise.</translation>
 <translation id="323251815203765852">Criativo</translation>
 <translation id="323262942975422760">Mais opções para editar ou eliminar <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6148,9 +6147,6 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7678588695732963732">Repor todas as autorizações dos dispositivos USB?</translation>
 <translation id="7681095912841365527">O site pode utilizar o Bluetooth.</translation>
 <translation id="7681597159868843240">Normalmente, os sites utilizam os sensores de movimentos do seu dispositivo para funcionalidades como realidade virtual ou monitorização de fitness</translation>
-<translation id="7681757571815416227">Para usar o dispositivo com o perfil de <ph name="DOMAIN" />, a sua organização precisa de informações sobre o dispositivo.
-
-Pode incluir informações sobre o software instalado, os ficheiros, o navegador, o sistema operativo do dispositivo e os endereços IP.</translation>
 <translation id="7684212569183643648">Instalada pelo gestor</translation>
 <translation id="7684547908663093354">Inicie sessão para ter acesso às suas palavras-passe e muito mais do <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">A sua organização bloqueou a transferência local deste ficheiro.</translation>
@@ -7073,7 +7069,6 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8685882652128627032">Clicar para abrir a caixa de diálogo Adicione a pesquisa no site</translation>
 <translation id="8687103160920393343">Cancelar <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Impedir sempre que <ph name="HOST" /> use identificadores para reproduzir conteúdo protegido</translation>
-<translation id="8689811383248488428">Recusar e fechar perfil</translation>
 <translation id="8689957514193802371">Permita que o Chromium altere automaticamente a palavra-passe de <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">Os sites podem solicitar o processamento de protocolos</translation>
 <translation id="869144235543261764">Este separador está a reproduzir um vídeo no modo ecrã no ecrã</translation>
@@ -7159,9 +7154,6 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8767621466733104912">Atualizar automaticamente o Chrome para todos os utilizadores</translation>
 <translation id="8767731819450513349">Desativar som do site do lado direito</translation>
 <translation id="8768559850883798245">Ativar separadores de expansão automática</translation>
-<translation id="8769047324653576116">Para usar o dispositivo com o perfil da sua organização, esta precisa de informações sobre o dispositivo.
-
-Pode incluir informações sobre o software instalado, os ficheiros, o navegador, o sistema operativo do dispositivo e os endereços IP.</translation>
 <translation id="8770406935328356739">Diretório raiz da extensão</translation>
 <translation id="8772460977477465365">Versão seguinte: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Link copiado para realçar</translation>

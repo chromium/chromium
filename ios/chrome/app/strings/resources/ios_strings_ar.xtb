@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">يتعذّر تسجيل الدخول</translation>
 <translation id="4338650699862464074">‏إرسال عناوين URL للصفحات التي تزورها إلى Google</translation>
 <translation id="4342946437867096381">‏سبق أن حفظت كلمة مرور لهذا الموقع الإلكتروني في حسابك على Google. يمكن أن تختار Google أحدث كلمة مرور لاستخدامها.</translation>
+<translation id="4352287748243729941">هل تريد استخدام كلمة مرور <ph name="PROVIDER" />؟</translation>
 <translation id="4355702523442402731">تصفُّح سلس بين التطبيقات</translation>
 <translation id="4365121137632832185">مجموعة علامات تبويب موسَّعة</translation>
 <translation id="4365685757967464989">‏يُرجى السماح لـ Gemini باستخدام الكاميرا لالتقاط الصور</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">الانتقال إلى "مدير كلمات المرور"</translation>
 <translation id="4585751637295612750">يمكنك فتح علامة تبويب جديدة لإضافتها إلى سؤالك</translation>
 <translation id="4587589328781138893">المواقع</translation>
+<translation id="4589197033939192905">يبدو أنّ <ph name="PASSWORD_DOMAIN" /> و<ph name="DOMAIN" /> مرتبطان. يُرجى التأكّد من أنّك تثق في <ph name="DOMAIN" /> قبل استخدام كلمة المرور.</translation>
 <translation id="4592672037257622855">{count,plural, =1{تمّت إضافة صفحة واحدة إلى "قائمة القراءة"}zero{تمّت إضافة {count} صفحة إلى "قائمة القراءة"}two{تمّت إضافة صفحتَين ({count}) إلى "قائمة القراءة"}few{تمّت إضافة {count} صفحات إلى "قائمة القراءة"}many{تمّت إضافة {count} صفحة إلى "قائمة القراءة"}other{تمّت إضافة {count} صفحة إلى "قائمة القراءة"}}</translation>
 <translation id="459644946100970322">هل تريد تلقِّي تنبيهات عن تغيير الأسعار؟</translation>
 <translation id="4597892826846980979">تلقّي إشعارات علامات التبويب</translation>

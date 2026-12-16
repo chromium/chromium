@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Det går inte att logga in</translation>
 <translation id="4338650699862464074">Skickar webbadresser till sidor du besöker till Google.</translation>
 <translation id="4342946437867096381">Du har redan sparat ett lösenord för den här webbplatsen i Google-kontot. Google kan välja det senaste lösenordet åt dig.</translation>
+<translation id="4352287748243729941">Vill du använda lösenordet för <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Smidig surfning mellan olika appar</translation>
 <translation id="4365121137632832185">Flikgrupp. Utökad.</translation>
 <translation id="4365685757967464989">Låt Gemini använda kameran för att ta foton</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Öppna Lösenordshantering</translation>
 <translation id="4585751637295612750">Öppna en ny flik för att lägga till den i din fråga</translation>
 <translation id="4587589328781138893">Webbplatser</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> och <ph name="DOMAIN" /> verkar vara relaterade. Se till att du litar på <ph name="DOMAIN" /> innan du använder lösenordet.</translation>
 <translation id="4592672037257622855">{count,plural, =1{En sida har lagts till i läslistan}other{{count} sidor har lagts till i läslistan}}</translation>
 <translation id="459644946100970322">Vill du aktivera prisaviseringar?</translation>
 <translation id="4597892826846980979">Få flikaviseringar</translation>

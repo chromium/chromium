@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">સાઇન ઇન કરી શકતા નથી</translation>
 <translation id="4338650699862464074">તમે મુલાકાત લો તે પેજના URLs Googleને મોકલે છે.</translation>
 <translation id="4342946437867096381">તમે પહેલેથી આ સાઇટ માટેનો પાસવર્ડ તમારા Google એકાઉન્ટમાં સાચવ્યો છે. Google તમારા માટે સૌથી તાજેતરનો પાસવર્ડ પસંદ કરી શકે છે.</translation>
+<translation id="4352287748243729941">તમારા <ph name="PROVIDER" /> પાસવર્ડનો ઉપયોગ કરીએ?</translation>
 <translation id="4355702523442402731">સરળ ક્રૉસ-ઍપ બ્રાઉઝિંગ</translation>
 <translation id="4365121137632832185">ટૅબનું ગ્રૂપ. મોટું કરેલું.</translation>
 <translation id="4365685757967464989">ફોટા લેવા માટે Geminiને તમારા કૅમેરાનો ઉપયોગ કરવાની મંજૂરી આપો</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager" પર જાઓ</translation>
 <translation id="4585751637295612750">તેને તમારા પ્રશ્નમાં ઉમેરવા માટે નવું ટૅબ ખોલો</translation>
 <translation id="4587589328781138893">સાઇટ</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> અને <ph name="DOMAIN" /> એકબીજાથી સંબંધિત હોય એવું લાગે છે. તમારા પાસવર્ડનો ઉપયોગ કરતા પહેલાં તમને <ph name="DOMAIN" /> પર વિશ્વાસ હોય તેની ખાતરી કરો.</translation>
 <translation id="4592672037257622855">{count,plural, =1{તમારી વાંચન સૂચિમાં પેજ ઉમેરવામાં આવ્યું}one{તમારી વાંચન સૂચિમાં {count} પેજ ઉમેરવામાં આવ્યું}other{તમારી વાંચન સૂચિમાં {count} પેજ ઉમેરવામાં આવ્યા}}</translation>
 <translation id="459644946100970322">'કિંમતમાં ફેરફાર'ની સુવિધા ચાલુ કરીએ?</translation>
 <translation id="4597892826846980979">ટૅબના નોટિફિકેશન મેળવો</translation>

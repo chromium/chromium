@@ -1065,6 +1065,7 @@
 <translation id="4338258232580025606">လက်မှတ်ထိုးဝင်၍မရပါ</translation>
 <translation id="4338650699862464074">သင်ဝင်ကြည့်သည့် စာမျက်နှာများ၏ URL များကို Google သို့ ပို့သည်။</translation>
 <translation id="4342946437867096381">သင့် Google Account တွင် ဤဝဘ်ဆိုက်အတွက် စကားဝှက် သိမ်းထားပြီးဖြစ်သည်။ Google က သင့်အတွက် နောက်ဆုံးစကားဝှက်ကို ရွေးပေးနိုင်သည်။</translation>
+<translation id="4352287748243729941">သင့် <ph name="PROVIDER" /> စကားဝှက် သုံးမလား။</translation>
 <translation id="4355702523442402731">အက်ပ်များအကြား ချောမွေ့စွာ ဘရောက်စ်လုပ်ပါ</translation>
 <translation id="4365121137632832185">တဘ်အုပ်စု။ ချဲ့ထားသည်။</translation>
 <translation id="4365685757967464989">ဓာတ်ပုံရိုက်ရန် Gemini အား သင့်ကင်မရာ သုံးခွင့်ပြုပါ</translation>
@@ -1130,6 +1131,7 @@
 <translation id="4580716718466706433">“Password Manager” သို့ သွားပါ</translation>
 <translation id="4585751637295612750">၎င်းကို သင့်မေးခွန်းတွင် ထည့်ရန် တဘ်အသစ်ဖွင့်ပါ</translation>
 <translation id="4587589328781138893">ဝဘ်ဆိုက်များ</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> နှင့် <ph name="DOMAIN" /> တို့ ဆက်စပ်ပုံရသည်။ သင့်စကားဝှက်မသုံးမီ <ph name="DOMAIN" /> ကို ယုံကြည်ကြောင်း သေချာပါစေ။</translation>
 <translation id="4592672037257622855">{count,plural, =1{သင်၏ ဖတ်ရန် စာရင်းတွင် စာမျက်နှာ ထည့်လိုက်ပါပြီ}other{သင်၏ ဖတ်ရန် စာရင်းတွင် စာမျက်နှာ {count} မျက်နှာ ထည့်လိုက်ပါပြီ}}</translation>
 <translation id="459644946100970322">ဈေးနှုန်းသတိပေးချက်များ ဖွင့်မလား။</translation>
 <translation id="4597892826846980979">တဘ်အကြောင်းကြားချက် ရယူခြင်း</translation>

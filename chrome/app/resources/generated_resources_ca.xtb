@@ -2053,7 +2053,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3228962656492373217">Tanca les pestanyes de sota</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Suprimeix-la o substitueix-la per una extensió similar de <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}other{Suprimeix-les o substitueix-les per extensions similars de <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Comprova la data</translation>
-<translation id="3232168089952388105">Vols compartir informació sobre el dispositiu?</translation>
 <translation id="3232217591415188687">Actualment, la galeria d'habilitats de Chrome no és compatible amb Gemini Enterprise. Pots continuar creant habilitats i explorant les que gestiona la teva organització a l'aplicació Gemini Enterprise.</translation>
 <translation id="323251815203765852">Creatiu</translation>
 <translation id="323262942975422760">Més opcions per editar o suprimir <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6153,9 +6152,6 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7678588695732963732">Vols restablir tots els permisos del dispositiu USB?</translation>
 <translation id="7681095912841365527">El lloc web pot utilitzar el Bluetooth</translation>
 <translation id="7681597159868843240">Els llocs web solen utilitzar els sensors de moviment del dispositiu per a funcions com ara la realitat virtual o el seguiment de fitnes</translation>
-<translation id="7681757571815416227">Per utilitzar el dispositiu amb el perfil de <ph name="DOMAIN" />, la teva organització necessita informació del dispositiu,
-
-que pot incloure dades del programari instal·lat, de fitxers, del navegador, del sistema operatiu i de les adreces IP.</translation>
 <translation id="7684212569183643648">Extensió instal·lada per l'administrador</translation>
 <translation id="7684547908663093354">Inicia la sessió per obtenir les teves contrasenyes i altres dades <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">La teva organització ha bloquejat la baixada local d'aquest fitxer.</translation>
@@ -7077,7 +7073,6 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8685882652128627032">Fes clic per obrir el quadre de diàleg Afegeix una cerca al lloc web</translation>
 <translation id="8687103160920393343">Cancel·la <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Impedeix sempre que <ph name="HOST" /> utilitzi identificadors per reproduir contingut protegit</translation>
-<translation id="8689811383248488428">Rebutja i tanca el perfil</translation>
 <translation id="8689957514193802371">Deixa que Chromium canviï automàticament la contrasenya de <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">Els llocs web poden demanar permís per gestionar protocols</translation>
 <translation id="869144235543261764">En aquesta pestanya s'està reproduint un vídeo en mode d'imatge sobre imatge</translation>
@@ -7163,9 +7158,6 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8767621466733104912">Actualitza Chrome automàticament per a tots els usuaris</translation>
 <translation id="8767731819450513349">Silencia el lloc web de la dreta</translation>
 <translation id="8768559850883798245">Activa les pestanyes que s'amplien automàticament</translation>
-<translation id="8769047324653576116">Per utilitzar el dispositiu amb el perfil de l'organització, la teva organització necessita informació sobre el dispositiu,
-
-que pot incloure dades del programari instal·lat, de fitxers, del navegador, del sistema operatiu i de les adreces IP.</translation>
 <translation id="8770406935328356739">Directori arrel de l'extensió</translation>
 <translation id="8772460977477465365">Versió següent: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">L'enllaç s'ha copiat al text marcat</translation>

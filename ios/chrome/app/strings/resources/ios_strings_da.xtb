@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Kan ikke logge ind</translation>
 <translation id="4338650699862464074">Sender webadresser på de sider, du besøger, til Google.</translation>
 <translation id="4342946437867096381">Du har allerede gemt en adgangskode til dette website på din Google-konto. Google kan vælge den seneste adgangskode for dig.</translation>
+<translation id="4352287748243729941">Vil du bruge din adgangskode til <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Problemfri browsing på tværs af apps</translation>
 <translation id="4365121137632832185">Fanegruppe. Udvidet.</translation>
 <translation id="4365685757967464989">Lad Gemini bruge dit kamera til at tage billeder</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Gå til "Adgangskodeadministrator"</translation>
 <translation id="4585751637295612750">Åbn en ny fane for at føje den til dit spørgsmål</translation>
 <translation id="4587589328781138893">Websites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> og <ph name="DOMAIN" /> ser ud til at være relateret. Det er vigtigt, at du har tillid til <ph name="DOMAIN" />, før du bruger din adgangskode.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Siden blev føjet til din læseliste}one{{count} side blev føjet til din læseliste}other{{count} sider blev føjet til din læseliste}}</translation>
 <translation id="459644946100970322">Vil du aktivere prisunderretninger?</translation>
 <translation id="4597892826846980979">Få notifikationer om faner</translation>

@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">ಸೈನ್ ಇನ್ ಆಗಲು ಸಾಧ್ಯವಿಲ್ಲ</translation>
 <translation id="4338650699862464074">ನೀವು ಭೇಟಿ ನೀಡುವ ಪುಟಗಳ URL ಗಳನ್ನು Google ಗೆ ಕಳುಹಿಸಿ.</translation>
 <translation id="4342946437867096381">ನೀವು ಈಗಾಗಲೇ ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ ಈ ಸೈಟ್‌ಗಾಗಿ ಪಾಸ್‌ವರ್ಡ್ ಒಂದನ್ನು ಉಳಿಸಿದ್ದೀರಿ. Google ನಿಮಗಾಗಿ ಇತ್ತೀಚಿನ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಆಯ್ಕೆ ಮಾಡಬಹುದು.</translation>
+<translation id="4352287748243729941">ನಿಮ್ಮ <ph name="PROVIDER" /> ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಬೇಕೆ?</translation>
 <translation id="4355702523442402731">ಆ್ಯಪ್‌ಗಳ ನಡುವೆ ಸುಗಮ ಬ್ರೌಸಿಂಗ್</translation>
 <translation id="4365121137632832185">ಟ್ಯಾಬ್‌ ಗುಂಪು. ವಿಸ್ತೃತಗೊಳಿಸಲಾಗಿದೆ.</translation>
 <translation id="4365685757967464989">ಫೋಟೋಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳಲು Gemini ಗೆ ನಿಮ್ಮ ಕ್ಯಾಮರಾವನ್ನು ಬಳಸಲು ಅನುಮತಿಸಿ</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager" ಗೆ ಹೋಗಿ</translation>
 <translation id="4585751637295612750">ನಿಮ್ಮ ಪ್ರಶ್ನೆಗೆ ಅದನ್ನು ಸೇರಿಸಲು ಹೊಸ ಟ್ಯಾಬ್ ತೆರೆಯಿರಿ</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> ಮತ್ತು <ph name="DOMAIN" /> ಸಂಬಂಧಿಸಿವೆ ಎಂದು ತೋರುತ್ತಿದೆ. ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಬಳಸುವ ಮೊದಲು <ph name="DOMAIN" /> ಮೇಲೆ ನಂಬಿಕೆಯಿದೆ ಎಂಬುದನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.</translation>
 <translation id="4592672037257622855">{count,plural, =1{ನಿಮ್ಮ ಓದುವ ಪಟ್ಟಿಗೆ ಪುಟವನ್ನು ಸೇರಿಸಲಾಗಿದೆ}one{ನಿಮ್ಮ ಓದುವ ಪಟ್ಟಿಗೆ {count} ಪುಟಗಳನ್ನು ಸೇರಿಸಲಾಗಿದೆ}other{ನಿಮ್ಮ ಓದುವ ಪಟ್ಟಿಗೆ {count} ಪುಟಗಳನ್ನು ಸೇರಿಸಲಾಗಿದೆ}}</translation>
 <translation id="459644946100970322">ದರಗಳ ಕುರಿತಾದ ಅಲರ್ಟ್‌ಗಳನ್ನು ಆನ್ ಮಾಡಬೇಕೇ?</translation>
 <translation id="4597892826846980979">ಟ್ಯಾಬ್‌ಗಳ ನೋಟಿಫಿಕೇಶನ್‌ಗಳನ್ನು ಪಡೆಯಿರಿ</translation>

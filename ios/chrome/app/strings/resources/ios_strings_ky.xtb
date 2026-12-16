@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Ылакап ат</translation>
 <translation id="169048873465870056">Өтмөктү алып салып, топту өчүрөсүзбү?</translation>
 <translation id="1692115862433274081">Башка аккаунтту колдонуу</translation>
+<translation id="1692775886887472370">Авто серептөө тарифтик планын карап чыгыңыз</translation>
 <translation id="1698090540708020240">Сырсөздөрдү өткөрүп алуу…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> тандалды</translation>
 <translation id="1702583479431863204">Сайт бошотулду</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1 айдан кийин өчүрүү</translation>
 <translation id="2161446265348023004">Ачык терезеге которулуңуз</translation>
 <translation id="2164946989711475905">Кирүү…</translation>
+<translation id="2169879829959363619">Gemini тапшырманы аткаруу үчүн кайсы сайттарды колдонууну өзү тандайт жана жеке маалыматыңызды бөлүшүшү мүмкүн. Тапшырманы аткаруу учурунда Gemini жасаган аракеттер үчүн өзүңүз жооптуу болосуз.</translation>
 <translation id="2175927920773552910">QR код</translation>
 <translation id="2180338296831857171">Даректерди өчүрүү</translation>
 <translation id="218350106843433823">Сырсөздөрдү жана киргизүүчү ачкычтарды автотолтуруу</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Бардык түзмөктөрдө ачылган акыркы өтмөк</translation>
 <translation id="325717987950204592">"Купуялык жана коопсуздук" параметрин таптап коюңуз</translation>
 <translation id="3259451381796379533">Бул аккаунт Gemini менен иштебейт. Башка Google аккаунту менен кириңиз.</translation>
+<translation id="3265340268770723962">План бекитилсин</translation>
 <translation id="3265736395246760288">Шайкештирилген түзмөктөрүңүздөн тезирээк кириңиз.</translation>
 <translation id="3268166994745151153">Ушуну менен жетишкендиктериңиз жоюлат</translation>
 <translation id="3272527697863656322">Жокко чыгаруу</translation>
@@ -1067,6 +1070,7 @@
 <translation id="4338258232580025606">Кирүү мүмкүн эмес</translation>
 <translation id="4338650699862464074">Баш баккан барактарыңыздын URL'дерин Google'га жөнөтөт.</translation>
 <translation id="4342946437867096381">Бул сайт үчүн Google аккаунтуңузда сакталган сырсөз мурунтан эле бар. Google эң акыркы сырсөздү сиз үчүн тандай алат.</translation>
+<translation id="4352287748243729941"><ph name="PROVIDER" /> cырсөзүн колдоносузбу?</translation>
 <translation id="4355702523442402731">Колдонмолордун арасында оңой которулуу</translation>
 <translation id="4365121137632832185">Өтмөктөр тобу. Жайылып көрсөтүлдү.</translation>
 <translation id="4365685757967464989">Gemini'га сүрөткө тартуу үчүн камераны колдонууга уруксат бериңиз</translation>
@@ -1132,6 +1136,7 @@
 <translation id="4580716718466706433">"Сырсөздөрдү башкаргычка" өтүү</translation>
 <translation id="4585751637295612750">Cурооңузга кошуу үчүн жаңы өтмөк ачыңыз</translation>
 <translation id="4587589328781138893">Сайттар</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> менен <ph name="DOMAIN" /> бири-бирине байланышкан окшойт. Cырсөзүңүздү <ph name="DOMAIN" /> сайтына ишенсеңиз гана колдонуңуз.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Барак окуу тизмеңизге кошулду}other{{count} барак окуу тизмеңизге кошулду}}</translation>
 <translation id="459644946100970322">Баалардын өзгөрүшү тууралуу кабарлоону күйгүзүлсүнбү?</translation>
 <translation id="4597892826846980979">Өтмөктөр тууралуу билдирмелерди алыңыз</translation>
@@ -1496,6 +1501,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Байланган колдонмолорду тескөө</translation>
 <translation id="567881659373499783">Версия <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gemini'ды <ph name="BEGIN_LINK" />этият<ph name="END_LINK" /> колдонуңуз. Тапшырманы аткарып жаткан Gemini'дын аракеттерине, каталарга жана ойдо жок жерден бир нерсе сатып алуу сыяктуу <ph name="BEGIN_LINK" />күтүлбөгөн натыйжаларга<ph name="END_LINK" /> өзүңүз жооптуу болосуз.</translation>
 <translation id="5683499062697987550">Google аккаунтуңузда сырсөздөрдү колдонуп жана сактоо үчүн бул өзүңүз экениңизди ырастаңыз.</translation>
 <translation id="5684761169742812828">Бул сырсөздү кимдир бирөө билип алды. Эгер аны азыр өзгөртүүгө убактыңыз болбосо, кийинчерээк эстөө үчүн Google бул эскертүүнү сактап коюуну сунуштайт.</translation>
 <translation id="5691020463738411542">Коопсуз серептөө параметрлерин түзмөктөрдө шайкештирүү</translation>
@@ -2567,6 +2573,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="8900845556227858314">Серепчи колдонмосу</translation>
 <translation id="8903042868629070803">Эгер 18 жаштан улуу болсоңуз, Google таржымалыңызды <ph name="BEGIN_LINK" />генеративдик ЖИ үлгүлөрүн үйрөтүү<ph name="END_LINK" /> үчүн да колдонот. Келечектеги сүйлөшүүлөр үчүн муну каалаган убакта <ph name="BEGIN_LINK" />өчүрө аласыз<ph name="END_LINK" />.</translation>
 <translation id="890565330728586731">Артка</translation>
+<translation id="8907218563710492903">Ар дайым</translation>
 <translation id="8907722425137681851">Барактан табуу…</translation>
 <translation id="8909135823018751308">Бөлүшүү…</translation>
 <translation id="8909459547399237818">Сырсөздөрдү башкаргычты тандап, "Виджет кошуу" дегенди таптаңыз</translation>

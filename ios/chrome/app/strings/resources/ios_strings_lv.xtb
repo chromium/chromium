@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Nevar pierakstīties</translation>
 <translation id="4338650699862464074">Nosūta Google serveriem apmeklēto lapu vietrāžus URL.</translation>
 <translation id="4342946437867096381">Jūs jau esat saglabājis paroli šai vietnei savā Google kontā. Google var izvēlēties jaunāko paroli jūsu vietā.</translation>
+<translation id="4352287748243729941">Vai izmantot jūsu <ph name="PROVIDER" /> paroli?</translation>
 <translation id="4355702523442402731">Vienmērīga pāreja starp lietotnēm</translation>
 <translation id="4365121137632832185">Ciļņu grupa. Izvērsta.</translation>
 <translation id="4365685757967464989">Ļaujiet Gemini izmantot jūsu kameru, lai uzņemtu fotoattēlus.</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Pārejiet uz sadaļu “Paroļu pārvaldnieks”.</translation>
 <translation id="4585751637295612750">Atveriet jaunu cilni, lai to pievienotu savam jautājumam</translation>
 <translation id="4587589328781138893">Vietnes</translation>
+<translation id="4589197033939192905">Šķiet, ka domēni <ph name="PASSWORD_DOMAIN" /> un <ph name="DOMAIN" /> ir saistīti. Pirms paroles izmantošanas pārliecinieties, vai domēns <ph name="DOMAIN" /> ir uzticams.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Lapa tika pievienota jūsu lasīšanas sarakstam.}zero{{count} lapas tika pievienotas jūsu lasīšanas sarakstam.}one{{count} lapa tika pievienota jūsu lasīšanas sarakstam.}other{{count} lapas tika pievienotas jūsu lasīšanas sarakstam.}}</translation>
 <translation id="459644946100970322">Vai ieslēgt brīdinājumus par cenu?</translation>
 <translation id="4597892826846980979">Saņemiet paziņojumus par cilnēm</translation>

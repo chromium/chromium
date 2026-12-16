@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">无法登录</translation>
 <translation id="4338650699862464074">将您访问的网页网址发送给 Google。</translation>
 <translation id="4342946437867096381">您已在 Google 账号中保存了一个用于登录此网站的密码。Google 可为您选择保存最新的密码。</translation>
+<translation id="4352287748243729941">要使用您的 <ph name="PROVIDER" /> 密码吗？</translation>
 <translation id="4355702523442402731">跨应用浏览，顺畅无阻</translation>
 <translation id="4365121137632832185">标签页分组，已展开。</translation>
 <translation id="4365685757967464989">允许 Gemini 使用摄像头拍照</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">前往“密码管理工具”</translation>
 <translation id="4585751637295612750">打开新标签页，并将其添加到问题中</translation>
 <translation id="4587589328781138893">网站</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> 和 <ph name="DOMAIN" /> 似乎相关。请先确认您信任 <ph name="DOMAIN" />，然后再使用此密码。</translation>
 <translation id="4592672037257622855">{count,plural, =1{此页面已添加到您的阅读清单中}other{{count} 个页面已添加到您的阅读清单中}}</translation>
 <translation id="459644946100970322">开启票价变更提醒？</translation>
 <translation id="4597892826846980979">接收标签页通知</translation>

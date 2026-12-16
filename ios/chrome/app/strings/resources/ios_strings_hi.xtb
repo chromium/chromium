@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">साइन इन नहीं किया जा सकता</translation>
 <translation id="4338650699862464074">आपके विज़िट किए गए पेजों के यूआरएल Google को भेजे जाएंगे</translation>
 <translation id="4342946437867096381">आपने इस साइट के लिए, अपने Google खाते में पहले ही पासवर्ड सेव किया है. Google आपके लिए सबसे हाल का पासवर्ड चुन सकता है.</translation>
+<translation id="4352287748243729941">क्या आपको <ph name="PROVIDER" /> पासवर्ड का इस्तेमाल करना है?</translation>
 <translation id="4355702523442402731">अलग-अलग ऐप्लिकेशन के बीच आसानी से ब्राउज़ करने की सुविधा</translation>
 <translation id="4365121137632832185">टैब ग्रुप. बड़ा किया गया.</translation>
 <translation id="4365685757967464989">Gemini को फ़ोटो लेने के लिए, अपने डिवाइस का कैमरा इस्तेमाल करने की अनुमति दें</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">"Password Manager" पर जाएं</translation>
 <translation id="4585751637295612750">सवाल में जोड़ने के लिए, नया टैब खोलें</translation>
 <translation id="4587589328781138893">साइटें</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> और <ph name="DOMAIN" /> मिलते-जुलते लगते हैं. अपना पासवर्ड इस्तेमाल करने से पहले, पक्का करें कि आपको <ph name="DOMAIN" /> पर भरोसा है.</translation>
 <translation id="4592672037257622855">{count,plural, =1{आपकी रीडिंग लिस्ट में पेज जोड़ा गया}one{आपकी रीडिंग लिस्ट में {count} पेज जोड़ा गया}other{आपकी रीडिंग लिस्ट में {count} पेज जोड़े गए}}</translation>
 <translation id="459644946100970322">क्या कीमत में बदलाव के अलर्ट पाने की सुविधा चालू करनी है?</translation>
 <translation id="4597892826846980979">टैब की सूचनाएं पाएं</translation>

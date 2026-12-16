@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Não consigo logar</translation>
 <translation id="4338650699862464074">Envia URLs das páginas que você visita para o Google.</translation>
 <translation id="4342946437867096381">Você já salvou uma senha para esse site na sua Conta do Google. O Google pode escolher a senha mais recente para você.</translation>
+<translation id="4352287748243729941">Usar sua senha de <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Navegação fluida entre apps</translation>
 <translation id="4365121137632832185">Grupo de guias. Aberto.</translation>
 <translation id="4365685757967464989">Permite que o Gemini use sua câmera para tirar fotos</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Acesse o Gerenciador de senhas</translation>
 <translation id="4585751637295612750">Abra uma nova guia para adicioná-la à sua pergunta</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> e <ph name="DOMAIN" /> parecem estar relacionados. Confira se o site <ph name="DOMAIN" /> é confiável antes de usar sua senha.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Página adicionada à Lista de leitura}one{{count} página adicionada à Lista de leitura}other{{count} páginas adicionadas à Lista de leitura}}</translation>
 <translation id="459644946100970322">Ativar os alertas de preço?</translation>
 <translation id="4597892826846980979">Receber notificações de guias</translation>

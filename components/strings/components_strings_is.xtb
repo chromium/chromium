@@ -1399,7 +1399,6 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="3308006649705061278">Skipulagseining (OU)</translation>
 <translation id="3310946375819654151">Google Chrome er að reyna að fylla út viðkvæmar upplýsingar í <ph name="APP_NAME" />.</translation>
 <translation id="3312952471765023168">Tókst að hlaða upp</translation>
-<translation id="3323135197619890621">Kveiktu á sjálfvirkri útfyllingu til að auðvelda þér verslun</translation>
 <translation id="3324687287337751929">4 x 6 to.</translation>
 <translation id="3325568918769906282">í lækkandi röð</translation>
 <translation id="3325662270238538525">Nýlegur aðgangur og breytingar á skrá, þ.m.t. skráarheiti, stafræn fingraför skráarefnis, uppruni niðurhals og lýsigögn</translation>
@@ -1762,7 +1761,6 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="3928806096717999469">Breyta, opnast í nýjum glugga</translation>
 <translation id="393417216277380082">Hreyfi- og birtuskynjarar</translation>
 <translation id="3937640725563832867">Annað heiti vottorðsútgefanda</translation>
-<translation id="3938243129430544357">Gakktu á öruggan hátt frá kaupum með sjálfvirkri útfyllingu</translation>
 <translation id="3939773374150895049">Nota WebAuthn í stað CVC-númers?</translation>
 <translation id="3941630233824954464">Virkja áskilda endurauðkenningu</translation>
 <translation id="3942048175062210325">Prófaðu að opna skrárnar þínar aftur</translation>
@@ -3300,6 +3298,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="6446608382365791566">Bæta við fleiri upplýsingum</translation>
 <translation id="6447842834002726250">Fótspor</translation>
 <translation id="6448371595882710519">Nánar um gagnastillingar</translation>
+<translation id="6449111415641327648">Spyrðu þinnar eigin spurningar</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Umslag: chou 40</translation>
 <translation id="6451458296329894277">Staðfesta endursendingu eyðublaðs</translation>

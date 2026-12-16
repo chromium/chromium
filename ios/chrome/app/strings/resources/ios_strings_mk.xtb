@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">Не може да се најави</translation>
 <translation id="4338650699862464074">Ги испраќа URL-адресите на страниците што ги посетувате во Google.</translation>
 <translation id="4342946437867096381">Веќе зачувавте лозинка за сајтов во сметката на Google. Google може да ја избере најновата лозинка за вас.</translation>
+<translation id="4352287748243729941">Да се користи лозинката за <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Непречено прелистување меѓу апликациите</translation>
 <translation id="4365121137632832185">Група картички. Проширена.</translation>
 <translation id="4365685757967464989">Дозволете му на Gemini да ја користи камерата за да фотографира</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">Одете во „Password Manager“</translation>
 <translation id="4585751637295612750">Отворете нова картичка за да ја додадете во вашето прашање</translation>
 <translation id="4587589328781138893">Сајтови</translation>
+<translation id="4589197033939192905">Се чини дека <ph name="PASSWORD_DOMAIN" /> и <ph name="DOMAIN" /> се поврзани. Погрижете се да имате доверба во <ph name="DOMAIN" /> пред да ја искористите лозинката.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Додадена е страница во вашиот „Список за читање“}one{Додадени се {count} страница во вашиот „Список за читање“}other{Додадени се {count} страници во вашиот „Список за читање“}}</translation>
 <translation id="459644946100970322">Да се вклучат известувањата за цени?</translation>
 <translation id="4597892826846980979">Добивајте известувања во картичките</translation>

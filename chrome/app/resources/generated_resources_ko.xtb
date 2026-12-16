@@ -2063,7 +2063,6 @@
 <translation id="3228962656492373217">아래 탭 닫기</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{<ph name="BEGIN_LINK" />Chrome 웹 스토어<ph name="END_LINK" />의 유사한 확장 프로그램으로 대체하거나 삭제하세요}other{<ph name="BEGIN_LINK" />Chrome 웹 스토어<ph name="END_LINK" />의 유사한 확장 프로그램으로 대체하거나 삭제하세요}}</translation>
 <translation id="3229254977651514276">날짜를 확인하세요.</translation>
-<translation id="3232168089952388105">기기 정보를 공유하시겠습니까?</translation>
 <translation id="3232217591415188687">현재 Gemini Enterprise에서는 Chrome 스킬 갤러리가 지원되지 않습니다. Gemini Enterprise 앱에서 계속해서 스킬을 만들고 조직에서 관리하는 스킬을 살펴볼 수 있습니다.</translation>
 <translation id="323251815203765852">창의적임</translation>
 <translation id="323262942975422760"><ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /> 수정 또는 삭제 옵션 더보기</translation>
@@ -6154,9 +6153,6 @@
 <translation id="7678588695732963732">모든 USB 기기 권한을 재설정하시겠습니까?</translation>
 <translation id="7681095912841365527">사이트에서 블루투스를 사용할 수 있습니다.</translation>
 <translation id="7681597159868843240">사이트에서는 주로 가상 현실 또는 피트니스 추적과 같은 기능을 지원하기 위해 기기의 움직임 감지 센서를 사용합니다.</translation>
-<translation id="7681757571815416227"><ph name="DOMAIN" /> 프로필을 통해 기기를 사용하려면 조직에 이 기기와 관련된 정보가 필요합니다.
-
-이러한 정보에는 설치된 소프트웨어, 파일, 브라우저, 기기 운영체제, IP 주소에 관한 정보 등이 포함될 수 있습니다.</translation>
 <translation id="7684212569183643648">관리자가 설치함</translation>
 <translation id="7684547908663093354">로그인하여 <ph name="DEVICE" />에서 비밀번호 등의 항목을 가져오세요</translation>
 <translation id="7684803937028953000">조직에서 이 파일의 로컬 다운로드를 차단했습니다.</translation>
@@ -7078,7 +7074,6 @@
 <translation id="8685882652128627032">클릭하여 사이트 검색 추가 대화상자 열기</translation>
 <translation id="8687103160920393343"><ph name="FILE_NAME" /> 다운로드 취소</translation>
 <translation id="8687774873995698516"><ph name="HOST" />에서 보호된 콘텐츠를 재생하기 위해 식별자를 사용하지 못하도록 항상 차단</translation>
-<translation id="8689811383248488428">거부하고 프로필 닫기</translation>
 <translation id="8689957514193802371">Chromium에서 <ph name="WEBSITE" />의 비밀번호를 자동으로 변경하도록 허용</translation>
 <translation id="8690129572193755009">사이트에서 프로토콜 처리를 요청할 수 있음</translation>
 <translation id="869144235543261764">이 탭에서는 PIP 모드로 동영상이 재생되고 있습니다</translation>
@@ -7164,9 +7159,6 @@
 <translation id="8767621466733104912">모든 사용자의 Chrome 자동 업데이트</translation>
 <translation id="8767731819450513349">오른쪽 사이트 음소거</translation>
 <translation id="8768559850883798245">탭 자동 펼치기 사용 설정</translation>
-<translation id="8769047324653576116">조직 프로필을 통해 기기를 사용하려면 조직에 이 기기와 관련된 정보가 필요합니다.
-
-이러한 정보에는 설치된 소프트웨어, 파일, 브라우저, 기기 운영체제, IP 주소에 관한 정보 등이 포함될 수 있습니다.</translation>
 <translation id="8770406935328356739">확장 프로그램 루트 디렉터리</translation>
 <translation id="8772460977477465365">다음 버전: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">하이라이트에 링크 복사됨</translation>

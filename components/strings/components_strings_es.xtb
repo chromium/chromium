@@ -1399,7 +1399,6 @@ Para ocultar las opciones de pago aplazado, ve a la <ph name="BEGIN_LINK" />conf
 <translation id="3308006649705061278">Unidad organizativa (OU)</translation>
 <translation id="3310946375819654151">Chrome está intentando rellenar tu información sensible en <ph name="APP_NAME" />.</translation>
 <translation id="3312952471765023168">Subida completada</translation>
-<translation id="3323135197619890621">Activa Autocompletar para hacer compras más fácilmente</translation>
 <translation id="3324687287337751929">4x6 pulgadas</translation>
 <translation id="3325568918769906282">en orden descendente</translation>
 <translation id="3325662270238538525">Acceso a archivos y modificaciones recientes, incluidos nombres de archivo, huellas digitales del contenido de los archivos, fuentes de descarga y metadatos</translation>
@@ -1762,7 +1761,6 @@ Para ocultar las opciones de pago aplazado, ve a la <ph name="BEGIN_LINK" />conf
 <translation id="3928806096717999469">Editar (se abre en una ventana nueva)</translation>
 <translation id="393417216277380082">Sensores de luz y de movimiento</translation>
 <translation id="3937640725563832867">Nombre alternativo del emisor del certificado</translation>
-<translation id="3938243129430544357">Paga de forma segura con Autocompletar</translation>
 <translation id="3939773374150895049">¿Usar WebAuthn en lugar de CVC?</translation>
 <translation id="3941630233824954464">Habilitar reautenticación obligatoria</translation>
 <translation id="3942048175062210325">Prueba a abrir tus archivos de nuevo</translation>

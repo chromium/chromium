@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Ayikwazi ukungena ngemvume</translation>
 <translation id="4338650699862464074">Ithumela ama-URL amakhasi owavakashelayo ku-Google.</translation>
 <translation id="4342946437867096381">Usuvele ulondoloze iphasiwedi yaleli sayithi ku-Google Account yakho. I-Google ingakukhethela iphasiwedi yakamuva.</translation>
+<translation id="4352287748243729941">Usebenzisa iphasiwedi yakho ye-<ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Ukubhrawuza okushelelayo kwama-app amaningi</translation>
 <translation id="4365121137632832185">Iqembu lethebhu. Kunwetshiwe.</translation>
 <translation id="4365685757967464989">Vumela iGemini ukuthi isebenzise ikhamera yakho ukuze ithathe izithombe</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Iya kokuthi "Isiphathi Sephasiwedi"</translation>
 <translation id="4585751637295612750">Vula ithebhu entsha ukuze uyinezele embuzweni wakho</translation>
 <translation id="4587589328781138893">Amasayithi</translation>
+<translation id="4589197033939192905">Okuthi <ph name="PASSWORD_DOMAIN" /> kanye nokuthi <ph name="DOMAIN" /> kubonakala kuhlobene. Qiniseka ukuthi uyayethemba i-<ph name="DOMAIN" /> ngaphambi kokusebenzisa iphasiwedi yakho.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Ikhasi lengezwe ohlwini lwakho lokufunda}one{Amakhasi angu-{count} engezwe ohlwini lwakho lokufunda}other{Amakhasi angu-{count} engezwe ohlwini lwakho lokufunda}}</translation>
 <translation id="459644946100970322">Vula izixwayiso zentengo?</translation>
 <translation id="4597892826846980979">Thola Amathebhu Ezaziso</translation>

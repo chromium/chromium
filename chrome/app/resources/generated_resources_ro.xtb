@@ -2049,7 +2049,6 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3228962656492373217">Închide filele de mai jos</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Elimin-o sau înlocuiește-o cu extensii similare din <ph name="BEGIN_LINK" />Magazinul web Chrome<ph name="END_LINK" />.}few{Elimină-le sau înlocuiește-le cu extensii similare din <ph name="BEGIN_LINK" />Magazinul web Chrome<ph name="END_LINK" />.}other{Elimină-le sau înlocuiește-le cu extensii similare din <ph name="BEGIN_LINK" />Magazinul web Chrome<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Verifică data</translation>
-<translation id="3232168089952388105">Permiți accesul la informațiile despre dispozitivul tău?</translation>
 <translation id="3232217591415188687">Galeria de abilități Chrome nu este acceptată momentan pentru Gemini Enterprise. Poți în continuare să creezi abilități și să le explorezi pe cele gestionate de organizația ta în aplicația Gemini Enterprise.</translation>
 <translation id="323251815203765852">Creativ</translation>
 <translation id="323262942975422760">Mai multe opțiuni pentru a edita sau a șterge <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6142,9 +6141,6 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7678588695732963732">Resetezi toate permisiunile pentru dispozitivul USB?</translation>
 <translation id="7681095912841365527">Site-ul poate folosi Bluetooth</translation>
 <translation id="7681597159868843240">Site-urile folosesc de obicei senzorii de mișcare ai dispozitivului pentru funcții cum ar fi realitatea virtuală sau monitorizarea activității de fitness</translation>
-<translation id="7681757571815416227">Ca să folosești dispozitivul cu profilul <ph name="DOMAIN" />, organizația are nevoie de informații despre dispozitiv.
-
-Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, sistemul de operare al dispozitivului și adresele IP.</translation>
 <translation id="7684212569183643648">Instalată de administrator</translation>
 <translation id="7684547908663093354">Conectează-te pentru a accesa parolele și alte date de pe <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">Organizația ta a blocat descărcarea locală a acestui fișier.</translation>
@@ -7066,7 +7062,6 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8685882652128627032">Dă clic pentru a deschide caseta de dialog Adaugă o căutare pe site</translation>
 <translation id="8687103160920393343">Anulează <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Blochează întotdeauna <ph name="HOST" />, astfel încât să nu poată folosi identificatori pentru a reda conținut protejat</translation>
-<translation id="8689811383248488428">Refuză și închide profilul</translation>
 <translation id="8689957514193802371">Permite browserului Chromium să schimbe automat parola pentru <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">Site-urile pot solicita permisiunea de a gestiona protocoale</translation>
 <translation id="869144235543261764">Această filă redă un videoclip în modul picture-in-picture</translation>
@@ -7152,9 +7147,6 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8767621466733104912">Actualizează automat Chrome pentru toți utilizatorii</translation>
 <translation id="8767731819450513349">Dezactivează sunetul pentru site-ul din dreapta</translation>
 <translation id="8768559850883798245">Activează extinderea automată a filelor</translation>
-<translation id="8769047324653576116">Ca să folosești dispozitivul cu profilul organizației, organizația are nevoie de informații despre dispozitiv.
-
-Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, sistemul de operare al dispozitivului și adresele IP.</translation>
 <translation id="8770406935328356739">Director rădăcină pentru extensie</translation>
 <translation id="8772460977477465365">Versiunea următoare: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Linkul a fost copiat în evidențieri</translation>

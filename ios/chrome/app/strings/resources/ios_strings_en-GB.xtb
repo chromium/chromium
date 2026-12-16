@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">Cannot sign in</translation>
 <translation id="4338650699862464074">Sends URLs of pages that you visit to Google.</translation>
 <translation id="4342946437867096381">You already saved a password for this site in your Google Account. Google can choose the most recent password for you.</translation>
+<translation id="4352287748243729941">Use your <ph name="PROVIDER" /> password?</translation>
 <translation id="4355702523442402731">Fluid cross-app browsing</translation>
 <translation id="4365121137632832185">Tab group. Expanded.</translation>
 <translation id="4365685757967464989">Let Gemini use your camera to take photos</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">Go to 'Password Manager'</translation>
 <translation id="4585751637295612750">Open a new tab to add it to your question</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> and <ph name="DOMAIN" /> seem to be related. Make sure that you trust <ph name="DOMAIN" /> before using your password.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Page added to your reading list}other{{count} pages added to your reading list}}</translation>
 <translation id="459644946100970322">Turn on price alerts?</translation>
 <translation id="4597892826846980979">Get tabs notifications</translation>

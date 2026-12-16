@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">ସାଇନ ଇନ କରାଯାଇପାରିବ ନାହିଁ</translation>
 <translation id="4338650699862464074">ଆପଣ Googleକୁ ଯାଇଥିବା ପୃଷ୍ଠାଗୁଡ଼ିକର URLଗୁଡ଼ିକୁ ପଠାଇଥାଏ।</translation>
 <translation id="4342946437867096381">ଆପଣ ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟରେ ଏହି ସାଇଟ ପାଇଁ ପୂର୍ବରୁ ଏକ ପାସୱାର୍ଡ ସେଭ କରିଛନ୍ତି। Google ଆପଣଙ୍କ ପାଇଁ ବର୍ତ୍ତମାନର ପାସୱାର୍ଡ ବାଛିପାରିବ।</translation>
+<translation id="4352287748243729941">ଆପଣଙ୍କ <ph name="PROVIDER" /> ପାସୱାର୍ଡ ବ୍ୟବହାର କରିବେ?</translation>
 <translation id="4355702523442402731">ଫ୍ଲୁଇଡ କ୍ରସ-ଆପ ବ୍ରାଉଜିଂ</translation>
 <translation id="4365121137632832185">ଟାବ ଗ୍ରୁପ। ବିସ୍ତାର କରାଯାଇଛି।</translation>
 <translation id="4365685757967464989">ଫଟୋ ଉଠାଇବା ପାଇଁ Geminiକୁ ଆପଣଙ୍କ କେମେରା ବ୍ୟବହାର କରିବାକୁ ଦିଅନ୍ତୁ</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">"Password Manager"କୁ ଯାଆନ୍ତୁ</translation>
 <translation id="4585751637295612750">ଏହାକୁ ଆପଣଙ୍କ ପ୍ରଶ୍ନରେ ଯୋଗ କରିବା ପାଇଁ ଏକ ନୂଆ ଟାବ ଖୋଲନ୍ତୁ</translation>
 <translation id="4587589328781138893">ସାଇଟଗୁଡ଼ିକ</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> ଏବଂ <ph name="DOMAIN" /> ସମ୍ବନ୍ଧିତ ଥିବା ପରି ଜଣାପଡ଼ୁଛି। ଆପଣଙ୍କ ପାସୱାର୍ଡ ବ୍ୟବହାର କରିବା ପୂର୍ବରୁ ଆପଣ <ph name="DOMAIN" />କୁ ବିଶ୍ୱାସ କରୁଥିବା ସୁନିଶ୍ଚିତ କରନ୍ତୁ।</translation>
 <translation id="4592672037257622855">{count,plural, =1{ଆପଣଙ୍କ ପଢ଼ିବା ତାଲିକାରେ ପୃଷ୍ଠା ଯୋଗ କରାଯାଇଛି}other{ଆପଣଙ୍କ ପଢ଼ିବା ତାଲିକାରେ {count} ପୃଷ୍ଠା ଯୋଗ କରାଯାଇଛି}}</translation>
 <translation id="459644946100970322">ମୂଲ୍ୟ ଆଲର୍ଟଗୁଡ଼ିକୁ ଚାଲୁ କରିବେ?</translation>
 <translation id="4597892826846980979">ଟାବ ବିଜ୍ଞପ୍ତି ପାଇବା</translation>

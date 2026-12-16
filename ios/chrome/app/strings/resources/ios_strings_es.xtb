@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">No puedo acceder</translation>
 <translation id="4338650699862464074">Envía las URLs de las páginas que visitas a Google.</translation>
 <translation id="4342946437867096381">Ya has guardado una contraseña para este sitio en tu cuenta de Google. Google puede elegir la contraseña más reciente por ti.</translation>
+<translation id="4352287748243729941">¿Usar tu contraseña de <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Navegación fluida entre aplicaciones</translation>
 <translation id="4365121137632832185">Grupo de pestañas. Desplegado.</translation>
 <translation id="4365685757967464989">Permite que Gemini use tu cámara para hacer fotos</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Ve al Gestor de contraseñas</translation>
 <translation id="4585751637295612750">Abre una pestaña nueva para añadirla a tu pregunta</translation>
 <translation id="4587589328781138893">Sitios web</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> y <ph name="DOMAIN" /> parecen estar relacionados. Asegúrate de que <ph name="DOMAIN" /> es de confianza antes de usar tu contraseña.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Página añadida a tu lista de lectura}other{{count} páginas añadidas a tu lista de lectura}}</translation>
 <translation id="459644946100970322">¿Activar las alertas de precios?</translation>
 <translation id="4597892826846980979">Recibir notificaciones de pestañas</translation>

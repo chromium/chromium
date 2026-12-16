@@ -1399,7 +1399,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="3308006649705061278">Organisasjonsenhet (OU)</translation>
 <translation id="3310946375819654151">Chrome prøver å fylle ut sensitiv info på <ph name="APP_NAME" />.</translation>
 <translation id="3312952471765023168">Opplasting fullført</translation>
-<translation id="3323135197619890621">Slå på autofyll for å gjøre det enklere å handle</translation>
 <translation id="3324687287337751929">4 x 6 tommer</translation>
 <translation id="3325568918769906282">i synkende rekkefølge</translation>
 <translation id="3325662270238538525">nylige filtilganger og -endringer, inkludert filnavn, digitale fingeravtrykk av filinnholdet, nedlastingskilder og metadata</translation>
@@ -1762,7 +1761,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="3928806096717999469">Rediger, åpner et nytt vindu</translation>
 <translation id="393417216277380082">Bevegelses- og lyssensorer</translation>
 <translation id="3937640725563832867">Alternativt navn på sertifikatutsteder</translation>
-<translation id="3938243129430544357">Betal trygt med autofyll</translation>
 <translation id="3939773374150895049">Vil du bruke WebAuthn i stedet for CVC?</translation>
 <translation id="3941630233824954464">Slå på obligatorisk gjenautentisering</translation>
 <translation id="3942048175062210325">Prøv å åpne filene på nytt</translation>

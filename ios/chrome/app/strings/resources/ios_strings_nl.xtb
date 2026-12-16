@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Inloggen lukt niet</translation>
 <translation id="4338650699862464074">Verzendt de URL's van pagina's die je bezoekt naar Google.</translation>
 <translation id="4342946437867096381">Je hebt al een wachtwoord voor deze site opgeslagen in je Google-account. Google kan het meest recente wachtwoord voor je kiezen.</translation>
+<translation id="4352287748243729941">Je wachtwoord van <ph name="PROVIDER" /> gebruiken?</translation>
 <translation id="4355702523442402731">Soepel browsen tussen apps</translation>
 <translation id="4365121137632832185">Tabbladgroep. Uitgevouwen.</translation>
 <translation id="4365685757967464989">Gemini toestemming geven om je camera te gebruiken om foto's te maken</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Ga naar Wachtwoordmanager</translation>
 <translation id="4585751637295612750">Open een nieuw tabblad om dit toe te voegen aan je vraag</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> en <ph name="DOMAIN" /> lijken gerelateerd. Ga na of je <ph name="DOMAIN" /> vertrouwt voordat je je wachtwoord gebruikt.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Pagina toegevoegd aan je leeslijst}other{{count} pagina's toegevoegd aan je leeslijst}}</translation>
 <translation id="459644946100970322">Prijsmeldingen aanzetten?</translation>
 <translation id="4597892826846980979">Meldingen voor tabbladen krijgen</translation>

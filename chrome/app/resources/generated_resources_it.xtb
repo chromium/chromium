@@ -2049,7 +2049,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3228962656492373217">Chiudi le schede in basso</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Rimuovila o sostituiscila con estensioni simili dal <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}other{Rimuovile o sostituiscile con estensioni simili dal <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />}}</translation>
 <translation id="3229254977651514276">Controlla la data</translation>
-<translation id="3232168089952388105">Vuoi condividere informazioni sul tuo dispositivo?</translation>
 <translation id="3232217591415188687">La galleria delle skill di Chrome non è attualmente supportata per Gemini Enterprise. Puoi comunque creare skill ed esplorare quelle gestite dalla tua organizzazione nell'app Gemini Enterprise.</translation>
 <translation id="323251815203765852">Creativo</translation>
 <translation id="323262942975422760">Altre opzioni per modificare o eliminare <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6138,9 +6137,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7678588695732963732">Vuoi reimpostare tutte le autorizzazioni del dispositivo USB?</translation>
 <translation id="7681095912841365527">Il sito può usare il Bluetooth</translation>
 <translation id="7681597159868843240">In genere, i siti usano i sensori di movimento del dispositivo per funzionalità come la realtà virtuale o il monitoraggio dell'attività fisica</translation>
-<translation id="7681757571815416227">Per utilizzare il dispositivo con il profilo <ph name="DOMAIN" />, la tua organizzazione ha bisogno di informazioni sul dispositivo.
-
-Potrebbero essere incluse informazioni su software installati, file, browser, sistema operativo del dispositivo e indirizzi IP.</translation>
 <translation id="7684212569183643648">Installata dall'amministratore</translation>
 <translation id="7684547908663093354">Accedi per trovare le password e altri dati del <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">La tua organizzazione ha bloccato il download locale di questo file.</translation>
@@ -7062,7 +7058,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8685882652128627032">Fai clic per aprire la finestra di dialogo Aggiungi ricerca su sito</translation>
 <translation id="8687103160920393343">Cancella <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Impedisci sempre a <ph name="HOST" /> di usare identificatori per riprodurre contenuti protetti</translation>
-<translation id="8689811383248488428">Rifiuta e chiudi il profilo</translation>
 <translation id="8689957514193802371">Consenti a Chromium di cambiare automaticamente la password per <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">I siti possono chiedere di gestire protocolli</translation>
 <translation id="869144235543261764">Questa scheda sta riproducendo un video in modalità Picture in picture</translation>
@@ -7148,9 +7143,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8767621466733104912">Aggiorna automaticamente Chrome per tutti gli utenti</translation>
 <translation id="8767731819450513349">Disattiva l'audio del sito a destra</translation>
 <translation id="8768559850883798245">Attiva l'espansione automatica delle schede</translation>
-<translation id="8769047324653576116">Per utilizzare il dispositivo con il profilo della tua organizzazione, quest'ultima ha bisogno di informazioni sul dispositivo.
-
-Potrebbero essere incluse informazioni su software installati, file, browser, sistema operativo del dispositivo e indirizzi IP.</translation>
 <translation id="8770406935328356739">Directory principale dell'estensione</translation>
 <translation id="8772460977477465365">Versione successiva: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Link al testo evidenziato copiato</translation>

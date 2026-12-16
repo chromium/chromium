@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Ei saa sisse logida</translation>
 <translation id="4338650699862464074">Saadab Google'ile teie külastatud lehtede URL-id.</translation>
 <translation id="4342946437867096381">Salvestasite selle saidi parooli juba oma Google'i kontole. Google saab teie jaoks valida kõige hiljutisema parooli.</translation>
+<translation id="4352287748243729941">Kas kasutada teenusekasutaja <ph name="PROVIDER" /> parooli?</translation>
 <translation id="4355702523442402731">Sujuv rakendusteülene sirvimine</translation>
 <translation id="4365121137632832185">Vahelehegrupp. Laiendatud.</translation>
 <translation id="4365685757967464989">Lubage Geminil teie kaamera abil fotosid jäädvustada.</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Avage „Paroolihaldur“</translation>
 <translation id="4585751637295612750">Avage uus vaheleht, et see oma küsimusele lisada.</translation>
 <translation id="4587589328781138893">Saidid</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> ja <ph name="DOMAIN" /> tunduvad olema seotud. Enne oma parooli kasutamist veenduge, et usaldaksite saiti <ph name="DOMAIN" />.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Teie lugemisloendisse lisati üks leht}other{Teie lugemisloendisse lisati {count} lehte}}</translation>
 <translation id="459644946100970322">Kas lülitada hinnamärguanded sisse?</translation>
 <translation id="4597892826846980979">Hankige vahelehemärguandeid</translation>

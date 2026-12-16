@@ -2062,7 +2062,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3228962656492373217">Fechar guias abaixo</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Remova ou substitua por extensões semelhantes da <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />}one{Remova ou substitua por extensões semelhantes da <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />}other{Remova ou substitua por extensões semelhantes da <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />}}</translation>
 <translation id="3229254977651514276">Confira a data</translation>
-<translation id="3232168089952388105">Compartilhar informações sobre o dispositivo?</translation>
 <translation id="3232217591415188687">No momento, a galeria de habilidades do Chrome não é compatível com o Gemini Enterprise. Você ainda pode criar habilidades e explorar as que são gerenciadas pela sua organização no app do Gemini Enterprise.</translation>
 <translation id="323251815203765852">Criativo</translation>
 <translation id="323262942975422760">Mais opções para editar ou excluir <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6159,9 +6158,6 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7678588695732963732">Redefinir todas as permissões de dispositivos USB?</translation>
 <translation id="7681095912841365527">O site pode usar o Bluetooth</translation>
 <translation id="7681597159868843240">Os sites geralmente usam os sensores de movimento do dispositivo para recursos como realidade virtual ou monitoramento de atividade física</translation>
-<translation id="7681757571815416227">Sua organização precisa de informações sobre o dispositivo para que ele possa ser usado com o perfil do <ph name="DOMAIN" />.
-
-Isso pode incluir informações sobre softwares instalados, arquivos, seu navegador, o sistema operacional do dispositivo e endereços IP.</translation>
 <translation id="7684212569183643648">Instalada pelo administrador</translation>
 <translation id="7684547908663093354">Faça login para acessar suas senhas e muito mais do <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">Sua organização bloqueou o download local deste arquivo.</translation>
@@ -7083,7 +7079,6 @@ Mantenha a sua chave de arquivo em um local seguro. Você precisará dela para c
 <translation id="8685882652128627032">Clique para abrir a caixa de diálogo "Adicionar pesquisa do site"</translation>
 <translation id="8687103160920393343">Cancelar <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Sempre impedir que <ph name="HOST" /> use identificadores para abrir conteúdo protegido</translation>
-<translation id="8689811383248488428">Recusar e encerrar o perfil</translation>
 <translation id="8689957514193802371">Permita que o Chromium mude a senha de <ph name="WEBSITE" /> de forma automática</translation>
 <translation id="8690129572193755009">Os sites podem pedir para gerenciar protocolos</translation>
 <translation id="869144235543261764">Esta guia está reproduzindo um vídeo no modo picture-in-picture</translation>
@@ -7169,9 +7164,6 @@ Mantenha a sua chave de arquivo em um local seguro. Você precisará dela para c
 <translation id="8767621466733104912">Atualizar automaticamente o Chrome para todos os usuários</translation>
 <translation id="8767731819450513349">Desativar som do site à direita</translation>
 <translation id="8768559850883798245">Ativar a expansão automática das guias</translation>
-<translation id="8769047324653576116">Sua organização precisa de informações sobre o dispositivo para que ele possa ser usado com o perfil dela.
-
-Isso pode incluir informações sobre softwares instalados, arquivos, seu navegador, o sistema operacional do dispositivo e endereços IP.</translation>
 <translation id="8770406935328356739">Diretório raiz da extensão</translation>
 <translation id="8772460977477465365">Próxima versão: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Link copiado para o destaque</translation>

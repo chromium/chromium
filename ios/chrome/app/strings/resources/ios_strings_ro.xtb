@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Nu mă pot conecta</translation>
 <translation id="4338650699862464074">Trimite la Google adresele URL ale paginilor pe care le accesezi.</translation>
 <translation id="4342946437867096381">Ai salvat deja o parolă pentru acest site în Contul Google. Google poate alege cea mai recentă parolă pentru tine.</translation>
+<translation id="4352287748243729941">Folosești parola <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Navigare fluidă în mai multe aplicații</translation>
 <translation id="4365121137632832185">Grup de file. Extins.</translation>
 <translation id="4365685757967464989">Permite ca Gemini să utilizeze camera pentru a face fotografii</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Accesează Managerul de parole</translation>
 <translation id="4585751637295612750">Deschide o filă nouă pentru a o adăuga la întrebare</translation>
 <translation id="4587589328781138893">Site-uri</translation>
+<translation id="4589197033939192905"><ph name="PASSWORD_DOMAIN" /> și <ph name="DOMAIN" /> par să fie asociate. Asigură-te că <ph name="DOMAIN" /> este de încredere înainte să folosești parola.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Pagina a fost adăugată în lista ta de lecturi}few{{count} pagini au fost adăugate în lista ta de lecturi}other{{count} de pagini au fost adăugate în lista ta de lecturi}}</translation>
 <translation id="459644946100970322">Activezi alertele de prețuri?</translation>
 <translation id="4597892826846980979">Primește notificări privind filele</translation>

@@ -529,6 +529,13 @@ Hinweis: Diese Richtlinie verhindert nur das manuelle Löschen über die Benutze
 <translation id="1392703142209771447">Regulärer Ausdruck für die Suche nach der Drucker-ID.</translation>
 <translation id="1393485621820363363">Aktivierte, an Geräte gebundene Unternehmensdrucker</translation>
 <translation id="1395505489889158859">Senden von Nutzer- und Dateinamen an native Drucker aktivieren</translation>
+<translation id="1395535539622745621">Der Wert des Headers, der Platzhalter enthalten kann, die der Browser dynamisch erweitert:
+
+* „${profile_id}“: Wird zu einer stabilen, eindeutigen Kennung erweitert, die das jeweilige Browserprofil auf dem Gerät darstellt (wie vom Browser-Profil-ID-Dienst generiert).
+
+* „${accept_language}“: Wird zu den aktuellen bevorzugten Sprachen des Browsers erweitert.
+
+* „${is_isolated_mode}“: Wird zu „true“ erweitert, wenn die Anfrage von einem Profil im isolierten Unternehmensmodus stammt, andernfalls zu „false“. Verfügbar ab Version 161.</translation>
 <translation id="1395988776118675626">Funktion zum Speichern des Passworts für Kerberos aktivieren</translation>
 <translation id="1396119629372155901">Funktion „ThrottleDisplayNoneAndViewableHiddenCrossOriginIframes“ deaktiviert</translation>
 <translation id="1397855852561539316">Vorschlags-URL für die Standardsuchmaschine</translation>
@@ -2938,6 +2945,17 @@ Wenn die Richtlinie deaktiviert oder nicht konfiguriert ist, können Nutzer Date
       Wenn diese Richtlinie nicht konfiguriert oder auf „true“ gesetzt ist, können mit dem PDF-Viewer PDFs mit Anmerkungen versehen werden.
 
       Wenn diese Richtlinie auf „false“ gesetzt ist, können mit dem PDF-Viewer PDFs nicht mit Anmerkungen versehen werden.</translation>
+<translation id="2768760584140302840">Mit dieser Richtlinie wird festgelegt, ob Nutzer vorhandene Browserdaten in ein verwaltetes Profil importieren dürfen, das nach der Anmeldung mit einem verwalteten Konto im Inhaltsbereich erstellt wurde.
+
+Wenn diese Richtlinie nicht konfiguriert oder auf <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (Wert 1) gesetzt ist, kann der Nutzer auswählen, ob vorhandene Browserdaten in das verwaltete Profil übernommen werden sollen. Das entsprechende Kästchen im Dialogfeld zur Profilerstellung ist standardmäßig sichtbar und nicht markiert.
+
+Ist diese Richtlinie auf <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (Wert 2) gesetzt, kann der Nutzer auswählen, ob vorhandene Browserdaten in das verwaltete Profil übernommen werden sollen. Das entsprechende Kästchen im Dialogfeld zur Profilerstellung ist standardmäßig sichtbar und markiert. Diese Option ist nur auf verwalteten Geräten zulässig und nur dann wirksam, wenn sie auf Geräteebene konfiguriert ist. Das Konfigurieren dieser Option auf Nutzerebene für das Konto, mit dem die Anmeldung erfolgt, hat keine Auswirkungen.
+
+Ist diese Richtlinie auf <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (Wert 3) gesetzt, kann der Nutzer keine vorhandenen Browserdaten in das verwaltete Profil importieren. Das entsprechende Kästchen im Dialogfeld zur Profilerstellung ist dann nicht sichtbar.
+
+Wenn Nutzer vorhandene Browserdaten in das verwaltete Profil importieren, wird das aktuelle Profil zu einem verwalteten Profil. Es wird dann kein neues Profil erstellt.
+
+Wenn vorhandene Browserdaten nicht in das verwaltete Profil übernommen werden, wird ein neues Profil erstellt. Die vorhandenen Browserdaten verbleiben in einem nicht verwalteten Profil, auf das der Nutzer weiterhin über die Profilauswahl zugreifen kann.</translation>
 <translation id="2769952903507981510">Erforderlichen Domainnamen für Remote-Zugriff-Hosts konfigurieren</translation>
 <translation id="2770376586681635746">Damit wird festgelegt, ob Nutzer Kerberos-Konten hinzufügen können.
 
@@ -5221,6 +5239,13 @@ Ausführliche Informationen zu gültigen Website-URL‑Mustern findest du unter 
 
 Wenn diese Richtlinie nicht konfiguriert ist, wird für alle Websites der globale Standardwert verwendet, der durch die Richtlinie „<ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" />“ (Standardeinstellung für die Inaktivitätserkennung) konfiguriert wird, sofern diese konfiguriert ist, oder andernfalls durch die persönliche Konfiguration des Nutzers.</translation>
 <translation id="4248277954659222481">Autoplay von Medien für eine Zulassungsliste mit URL-Mustern erlauben</translation>
+<translation id="4248722430554973477">Wenn die Richtlinie auf „True“ gesetzt ist, prüft der <ph name="PRODUCT_NAME" />-Browser beim Start immer, ob er der Standardbrowser ist. Nach Möglichkeit registriert er sich dann automatisch. Ist die Richtlinie auf „False“ gesetzt, prüft der <ph name="PRODUCT_NAME" />-Browser nie, ob er der Standardbrowser ist. Außerdem werden alle Nutzersteuerelemente für diese Option deaktiviert.
+
+      Wenn die Richtlinie nicht konfiguriert ist, kann der Nutzer festlegen, ob der <ph name="PRODUCT_NAME" />-Browser der Standardbrowser ist und ob entsprechende Benachrichtigungen angezeigt werden sollen, falls er es nicht ist.
+
+      Hinweis für Admins von <ph name="MS_WIN_NAME" />: Diese Einstellung funktioniert nur auf Computern mit Windows 7. Bei neueren Versionen ist es erforderlich, eine Datei mit Standardanwendungszuordnungen anzugeben, die <ph name="PRODUCT_NAME" /> zum Handler für die <ph name="HTTPS_PROTOCOL" />- und <ph name="HTTP_PROTOCOL" />-Protokolle sowie optional für das <ph name="FTP_PROTOCOL" />-Protokoll und weitere Dateiformate macht. Weitere Informationen findest du in der Chrome-Hilfe ( https://support.google.com/chrome?p=make_chrome_default_win).
+
+      Unter <ph name="ANDROID_NAME" /> kann sich <ph name="PRODUCT_NAME" /> nicht automatisch als Standardbrowser registrieren. Wenn die Richtlinie auf „True“ gesetzt ist, zeigt <ph name="PRODUCT_NAME" /> nach dem ersten Start nicht mehr automatisch Aufforderungen an, ihn als Standardbrowser einzurichten. Ist die Richtlinie auf „False“ gesetzt, werden alle Aufforderungen, <ph name="PRODUCT_NAME" /> als Standardbrowser einzurichten, deaktiviert, auch beim ersten Start. Außerdem werden die Nutzersteuerelemente für diese Option in den Einstellungen und im App-Menü ausgeblendet. Verwende die Richtlinien für Standard-Apps deiner <ph name="ANDROID_NAME" />-Verwaltungslösung, um den Standardbrowser auf verwalteten Geräten festzulegen.</translation>
 <translation id="4250680216510889253">Nein</translation>
 <translation id="4251370222792468420">Chrome versucht, einige Unterressourcentypen für gemischte Inhalte (HTTP auf einer HTTPS-Website) auf iOS-Geräten upzugraden.
 Weitere Informationen findest du unter https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md.
@@ -5497,6 +5522,23 @@ Wenn diese Richtlinie konfiguriert ist, kann sie von Nutzern in <ph name="PRODUC
 <translation id="4447668084338250480">Verhalten zur Intranet-Weiterleitung</translation>
 <translation id="4449469846627734399">Tageskonfiguration für das Umschalten bei Leistungsspitzen festlegen</translation>
 <translation id="4449545651113180484">Bildschirm um 270 Grad im Uhrzeigersinn drehen</translation>
+<translation id="4451614606665615389">Konfiguriert eine Liste von Bereitstellungsdomains (Provisioning Domains, PvDs), die <ph name="PRODUCT_NAME" /> zum dynamischen Abrufen von Proxykonfigurationen verwendet.
+
+Mit dieser Richtlinie kann eine Liste von Domainnamen (optional mit einem Port, z. B. „api.prod.securegateway.goog:443“) angegeben werden, die Bereitstellungsdomains gemäß RFC 8801 („Discovering Provisioning Domain Names and Data“) darstellen. Für jede PvD löst der Browser die entsprechende JSON-Konfiguration auf, indem er eine HTTPS-Anfrage an den bekannten Endpunktpfad „https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd“ sendet.
+
+Jeder Eintrag in der Liste gibt Folgendes an:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: Die Kennung der Bereitstellungsdomain als Domainname (optional mit dem Suffix „:port“), ohne URL-Schema (z. B. „https://“) oder Pfad.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: Die optionale Authentifizierungskonfiguration. Wenn sie nicht konfiguriert oder auf „none“ gesetzt ist, wird keine Authentifizierung durchgeführt. Wenn die Einstellung „profile_bearer_token“ lautet, weist sie den Browser an, ein OAuth2-Zugriffstoken mit dem angegebenen Bereich für das angemeldete primäre Konto abzurufen und es im „Authorization“-Header als „Bearer“-Token anzuhängen.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Eine optionale Liste benutzerdefinierter HTTP-Header, die beim Abfragen des PvD-Endpunkts enthalten sein sollen. Dynamische Werte können eingefügt werden, z. B. „profile_id“ (steht für eine stabile, eindeutige Kennung des Browserprofils auf dem Gerät, die Targeting nach Profilkonfiguration ermöglicht), „accept_language“ (steht für die bevorzugten Sprachen des Browsers) oder „is_isolated_mode“ (verfügbar ab Version 161; wird zu „true“ oder „false“ erweitert, je nachdem, ob die Anfrage von einem Profil im isolierten Unternehmensmodus stammt).
+
+Die abgerufenen Konfigurationen werden gemäß dem RFC-8801-Schema geparst. Es werden nur Routingregeln und Proxys aus der JSON-Nutzlast der PvD angewendet, die sich auf die Proxykonfiguration beziehen. Wenn diese Richtlinie nicht konfiguriert ist, werden keine Bereitstellungsdomains abgefragt oder zum Abrufen von Proxykonfigurationen verwendet.
+
+Diese Richtlinie kann nur dann auf Nutzerebene festgelegt werden, wenn der Nutzer mit dem Browser verknüpft ist, der Browser nicht verwaltet wird oder die Richtlinie „<ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" />“ auf Geräteebene auf „1“ festgelegt ist. Auf plattformverwalteten Android-Geräten (Arbeitsprofil oder vollständig über EMM verwaltete Geräte) und iOS-Geräten (über MDM verwaltet) erfordert die auf Nutzerebene befindliche Richtlinie <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> entweder die Zugehörigkeit des Nutzers zur Chrome-Verwaltung über die Cloud oder die Einstellung von <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> auf „1“ auf Geräteebene.
+
+Diese Richtlinie gilt für reguläre Profile und Profile im isolierten Unternehmensmodus, aber nicht für den Inkognitomodus, Gastprofile oder flüchtige benutzerdefinierte Tabs unter Android, einschließlich Konfigurationen, die die Authentifizierung „profile_bearer_token“ verwenden. Um zu verhindern, dass Nutzer konfigurierte Bereitstellungsdomains umgehen, können Admins <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> konfigurieren, um den Inkognitomodus zu deaktivieren (wichtig: blockiert keine flüchtigen benutzerdefinierten Tabs unter Android), und <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />, um Gastprofile zu deaktivieren.</translation>
 <translation id="4452653762766030431">Steuert die Verfügbarkeit von Netzwerkfreigaben unter Chrome OS</translation>
 <translation id="445270821089253489">Legt fest, welche Art von Nutzer- und Geräteinformationen gesendet wird.</translation>
 <translation id="4453913621209182880">Drucken nur mit Hintergrundgrafiken zulassen</translation>
@@ -8165,6 +8207,7 @@ Ist er auf „false“ gesetzt, können sie nicht auf die Funktion zugreifen.</t
 <translation id="6075316301208933536">Wenn „<ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" />“ auf „<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />“ gesetzt ist, passt die Einstellung „<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />“ basierend auf dem Prozentsatz des Akkustands an, wann der Ladevorgang endet. „<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" />“ muss mindestens fünf Prozentpunkte unter „<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />“ liegen.
 
       Wenn die Richtlinie nicht konfiguriert ist, wird der Akkulademodus „<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />“ verwendet.</translation>
+<translation id="6075775203983932320">Die PvD-ID der Bereitstellungsdomain als Domainname (optional mit „:port“), ohne URL-Schema oder -Pfad. Die vollständige URL der PvD lautet https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Wenn die Richtlinie aktiviert ist, vertraut Safe Browsing den Domains, die du festlegst. Es findet keine Prüfung auf gefährliche Ressourcen wie Phishing, Malware oder unerwünschte Software statt. Der Downloadschutz von Safe Browsing (unter iOS nicht unterstützt) prüft keine Downloads, die auf diesen Domains gehostet werden. Eine Wiederverwendung von Passwörtern wird nicht durch den Passwortschutzdienst geprüft.
 
 Wenn diese Richtlinie nicht konfiguriert ist, wird der Safe Browsing-Standardschutz auf alle Ressourcen angewendet.
@@ -8459,6 +8502,13 @@ Weitere Informationen findest du unter https://developer.chrome.com/blog/immutab
 <translation id="626942726350419209">Websites gestatten, automatisch mehrere Dateien herunterzuladen</translation>
 <translation id="6270615143812355589">Audioeingabe aktivieren</translation>
 <translation id="6270791075656665237">QUIC-Protokoll nicht zulassen</translation>
+<translation id="627113547395002135">Diese Richtlinie bestimmt, wie viel Arbeitsspeicher eine einzelne Instanz von <ph name="PRODUCT_NAME" /> verbrauchen darf, bevor Tabs verworfen werden, um den Arbeitsspeicher zu schonen. Der vom jeweiligen Tab verbrauchte Arbeitsspeicher wird freigegeben und er wird neu geladen, wenn er wieder aufgerufen wird.
+
+      Wenn diese Richtlinie konfiguriert ist, verwirft der Browser Tabs, um Arbeitsspeicher freizugeben, sobald das Limit überschritten wird. Es gibt jedoch keine Garantie dafür, dass der Browser immer unterhalb des Limits bleibt. Jeder Wert unter 1.024 wird auf 1.024 aufgerundet.
+
+      Wenn diese Richtlinie nicht konfiguriert ist, versucht der Browser, Arbeitsspeicher freizugeben, wenn der verfügbare Arbeitsspeicher auf dem jeweiligen Gerät gering ist.
+
+      Unter <ph name="LINUX_OS_NAME" /> wird die Arbeitsspeichernutzung als der gesamte private Speicherbedarf über alle Prozesse hinweg gemessen (entspricht dem Task-Manager von <ph name="PRODUCT_NAME" />). Unter <ph name="MS_WIN_NAME" /> und <ph name="MAC_OS_NAME" /> wird sie als Summe des belegten physischen Arbeitsspeichers ermittelt.</translation>
 <translation id="6273015149273504999">Hierdurch wird eine Liste von Apps und Erweiterungen festgelegt, die automatisch auf dem Anmeldebildschirm installiert werden, also ohne Interaktion des Nutzers, und die vom Nutzer weder deinstalliert noch deaktiviert werden können.
 
       Von den Apps und Erweiterungen angeforderte Berechtigungen werden implizit, ohne Eingriff durch den Nutzer, gewährt. Dazu gehören auch alle weiteren Berechtigungen, die von künftigen Versionen der Apps oder Erweiterungen angefordert werden. <ph name="PRODUCT_NAME" /> schränkt das Set von Berechtigungen ein, das von Erweiterungen angefragt werden kann.

@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="hu">
+<translation id="1074351264807130949">A Gemini a Chrome-ban az automatikus böngészés funkciót használja a lapokon való munkavégzéshez, és hogy segítsen a különféle dolgok elintézésében, például időpontok foglalásában, bevásárlókosarak létrehozásában és egyebekben. Megmutatja az elvégzendő lépéseit, és megpróbál megerősítést kérni az érzékeny lépésekhez, mielőtt végrehajtaná őket. Bármikor leállíthatja, vagy átveheti az irányítást.</translation>
 <translation id="1076643793026027628">A Chrome automatikusan inkognitó módban nyitja meg a YouTube inkognitó linkjeit.</translation>
 <translation id="1081114897601629648">A következő jelszavakat nem importálta a rendszer a Google Jelszókezelőbe, mert nem felelnek meg a követelményeknek.</translation>
 <translation id="1086486568852410168">Keresés a Google Lens segítségével</translation>
@@ -245,6 +246,7 @@ A fiókváltás előtt várjon néhány percet. Ha most vált fiókot, akkor eze
 <translation id="6373751563207403289">A biztonsági ellenőrzés megvédi Önt az adatvédelmi incidensektől, a nem biztonságos webhelyektől és még sok minden mástól. Értesítéseket kaphat a Chrome által észlelt adatvédelmi és biztonsági problémákról.</translation>
 <translation id="6389317667633680932">Fedezze fel az új funkciókat, amelyek segítségével a legtöbbet hozhatja ki a Chrome-ból.</translation>
 <translation id="6427126399757991875">A szervezete beállítja a Chrome-ot…</translation>
+<translation id="6453685805545451386">Intézze el dolgait a Chrome automatikus böngészés funkciójával</translation>
 <translation id="6481963882741794338">A Chrome és más Google-szolgáltatások összekapcsolása személyre szabási és egyéb célokból</translation>
 <translation id="6484712497741564393">Bejelentkezve a következőként: <ph name="EMAIL" />.
 

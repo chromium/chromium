@@ -1067,6 +1067,7 @@
 <translation id="4338258232580025606">Пријављивање није могуће</translation>
 <translation id="4338650699862464074">Шаље URL-ове страница које посећујете Google-у.</translation>
 <translation id="4342946437867096381">Већ сте сачували лозинку за овај сајт на Google налогу. Google може да изабере најновију лозинку за вас.</translation>
+<translation id="4352287748243729941">Желите да користите лозинку за <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Једноставно прегледање у више апликација</translation>
 <translation id="4365121137632832185">Група картица. Проширено.</translation>
 <translation id="4365685757967464989">Дозволите Gemini-ју да користи камеру за снимање слика</translation>
@@ -1132,6 +1133,7 @@
 <translation id="4580716718466706433">Идите у Менаџер лозинки</translation>
 <translation id="4585751637295612750">Отворите нову картицу да бисте је додали у питање</translation>
 <translation id="4587589328781138893">Сајтови</translation>
+<translation id="4589197033939192905">Изгледа да су <ph name="PASSWORD_DOMAIN" /> и <ph name="DOMAIN" /> повезани. Уверите се да је <ph name="DOMAIN" /> поуздан пре коришћења лозинке.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Страница је додата на листу за читање}one{{count} страница је додата на листу за читање}few{{count} странице су додате на листу за читање}other{{count} страница је додато на листу за читање}}</translation>
 <translation id="459644946100970322">Желите да укључите обавештења о ценама?</translation>
 <translation id="4597892826846980979">Добијајте обавештења о картицамa</translation>

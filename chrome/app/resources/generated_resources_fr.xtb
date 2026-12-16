@@ -2048,7 +2048,6 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3228962656492373217">Fermer les onglets en dessous</translation>
 <translation id="3228985231489269630">{NUM_EXTENSIONS,plural, =1{Supprimez-la ou remplacez-la par des extensions similaires du <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}one{Supprimez-la ou remplacez-la par des extensions similaires du <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}other{Supprimez-les ou remplacez-les par des extensions similaires du <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.}}</translation>
 <translation id="3229254977651514276">Vérifiez la date</translation>
-<translation id="3232168089952388105">Partager les informations concernant votre appareil ?</translation>
 <translation id="3232217591415188687">La galerie de compétences Chrome n'est actuellement pas prise en charge pour Gemini Enterprise. Vous pouvez toujours créer des compétences et explorer celles gérées par votre organisation dans l'application Gemini Enterprise.</translation>
 <translation id="323251815203765852">Créatif</translation>
 <translation id="323262942975422760">Plus d'options pour modifier ou supprimer <ph name="ENTITY_INSTANCE_LABEL" />, <ph name="ENTITY_INSTANCE_SUBLABEL" /></translation>
@@ -6142,9 +6141,6 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7678588695732963732">Réinitialiser toutes les autorisations de périphérique USB ?</translation>
 <translation id="7681095912841365527">Le site peut utiliser le Bluetooth</translation>
 <translation id="7681597159868843240">Les sites utilisent généralement les capteurs de mouvement de votre appareil pour proposer des fonctionnalités comme la réalité virtuelle ou le suivi de vos activités de remise en forme</translation>
-<translation id="7681757571815416227">Vous devez fournir à votre organisation des informations sur cet appareil pour pouvoir l'utiliser avec votre profil <ph name="DOMAIN" />.
-
-Cela peut inclure des informations sur les logiciels installés, les fichiers, votre navigateur, le système d'exploitation de l'appareil et les adresses IP.</translation>
 <translation id="7684212569183643648">Installée par votre administrateur</translation>
 <translation id="7684547908663093354">Connectez-vous pour accéder à vos mots de passe et à d'autres données de <ph name="DEVICE" /></translation>
 <translation id="7684803937028953000">Votre organisation a bloqué le téléchargement local de ce fichier.</translation>
@@ -7066,7 +7062,6 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8685882652128627032">Cliquer pour ouvrir la boîte de dialogue "Ajouter une recherche sur un site"</translation>
 <translation id="8687103160920393343">Annuler le téléchargement de <ph name="FILE_NAME" /></translation>
 <translation id="8687774873995698516">Toujours empêcher <ph name="HOST" /> d'utiliser des identifiants pour lire du contenu protégé</translation>
-<translation id="8689811383248488428">Refuser et fermer le profil</translation>
 <translation id="8689957514193802371">Autoriser Chromium à modifier automatiquement le mot de passe pour <ph name="WEBSITE" /></translation>
 <translation id="8690129572193755009">Les sites peuvent demander à gérer des protocoles</translation>
 <translation id="869144235543261764">Une vidéo est diffusée en mode Picture-in-picture dans cet onglet</translation>
@@ -7152,9 +7147,6 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8767621466733104912">Mettre à jour Chrome automatiquement pour tous les utilisateurs</translation>
 <translation id="8767731819450513349">Couper le son du site de droite</translation>
 <translation id="8768559850883798245">Activer le développement automatique des onglets</translation>
-<translation id="8769047324653576116">Vous devez fournir des informations sur cet appareil pour pouvoir l'utiliser avec le profil de votre organisation.
-
-Cela peut inclure des informations sur les logiciels installés, les fichiers, votre navigateur, le système d'exploitation de l'appareil et les adresses IP.</translation>
 <translation id="8770406935328356739">Répertoire racine de l'extension</translation>
 <translation id="8772460977477465365">Version suivante : <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Lien copié vers le texte en surbrillance</translation>

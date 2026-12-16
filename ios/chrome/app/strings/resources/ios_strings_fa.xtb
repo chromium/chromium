@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">نام مستعار</translation>
 <translation id="169048873465870056">زبانه برداشته و گروه حذف شود؟</translation>
 <translation id="1692115862433274081">استفاده از یک حساب دیگر</translation>
+<translation id="1692775886887472370">بررسی کردن طرح «مرور خودکار»</translation>
 <translation id="1698090540708020240">وارد کردن گذرواژه‌ها…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> نشانک انتخاب شده است</translation>
 <translation id="1702583479431863204">سنجاق سایت برداشته شد</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">حذف بعداز ۱ ماه</translation>
 <translation id="2161446265348023004">رفتن به پنجره باز</translation>
 <translation id="2164946989711475905">ورود به سیستم…</translation>
+<translation id="2169879829959363619">‏‫Gemini انتخاب می‌کند از کدام سایت‌ها برای تکمیل تکلیف استفاده کند و ممکن است اطلاعات شخصی‌تان را هم‌رسانی کند. شما مسئول کنش‌های Gemini درطول انجام تکالیف هستید.</translation>
 <translation id="2175927920773552910">رمزینه پاسخ‌سریع</translation>
 <translation id="2180338296831857171">حذف نشانی‌ها</translation>
 <translation id="218350106843433823">تکمیل خودکار گذرواژه‌ها و گذرکلیدها</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">آخرین زبانه باز شما در دستگاه‌های مختلف</translation>
 <translation id="325717987950204592">روی «حریم خصوصی و امنیت» تک‌ضرب بزنید</translation>
 <translation id="3259451381796379533">‏این حساب با Gemini کار نخواهد کرد. با «حساب Google» دیگری به سیستم وارد شوید.</translation>
+<translation id="3265340268770723962">تأیید کردن طرح</translation>
 <translation id="3265736395246760288">از هریک از دستگاه‌های همگام‌سازی‌شده‌تان سریع‌تر به سیستم وارد شوید.</translation>
 <translation id="3268166994745151153">این یعنی پیشرفت کنونی را ازدست خواهید داد</translation>
 <translation id="3272527697863656322">لغو</translation>
@@ -1067,6 +1070,7 @@
 <translation id="4338258232580025606">نمی‌توان به سیستم وارد شد</translation>
 <translation id="4338650699862464074">‏نشانی وب صفحه‌هایی را که بازدید می‌کنید برای Google ارسال می‌کند.</translation>
 <translation id="4342946437867096381">‏قبلاً گذرواژه‌ای برای این سایت در «حساب Google» خود ذخیره کرده‌اید. Google می‌تواند جدیدترین گذرواژه را برای شما انتخاب کند.</translation>
+<translation id="4352287748243729941">از گذرواژه <ph name="PROVIDER" /> استفاده شود؟</translation>
 <translation id="4355702523442402731">مرور روان میان‌برنامه‌ای</translation>
 <translation id="4365121137632832185">گروه زبانه. ازهم بازشده.</translation>
 <translation id="4365685757967464989">‏به Gemini اجازه دهید برای عکس گرفتن از دوربینتان استفاده کند</translation>
@@ -1132,6 +1136,7 @@
 <translation id="4580716718466706433">به «مدیر گذرواژه» بروید</translation>
 <translation id="4585751637295612750">زبانه جدیدی باز کنید تا به سؤالتان اضافه شود</translation>
 <translation id="4587589328781138893">سایت‌ها</translation>
+<translation id="4589197033939192905">به‌نظر می‌رسد <ph name="PASSWORD_DOMAIN" /> و <ph name="DOMAIN" /> مرتبط باشند. پیش‌از استفاده از گذرواژه‌تان، مطمئن شوید به <ph name="DOMAIN" /> اعتماد دارید.</translation>
 <translation id="4592672037257622855">{count,plural, =1{صفحه به «فهرست خواندن» شما اضافه شد}one{‫{count} صفحه به «فهرست خواندن» شما اضافه شد}other{‫{count} صفحه به «فهرست خواندن» شما اضافه شد}}</translation>
 <translation id="459644946100970322">هشدارهای قیمت روشن شود؟</translation>
 <translation id="4597892826846980979">دریافت اعلان‌های زبانه‌ها</translation>
@@ -1496,6 +1501,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">مدیریت کردن «برنامه‌های متصل‌شده»</translation>
 <translation id="567881659373499783">نسخه <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">‏از Gemini با دقت و <ph name="BEGIN_LINK" />به‌طور ایمن<ph name="END_LINK" /> استفاده کنید. مسئولیت کنش‌های Gemini درطول انجام تکلیف، ازجمله اشتباهات و <ph name="BEGIN_LINK" />نتایج غیرمنتظره<ph name="END_LINK" /> مانند خرید، برعهده شما است.</translation>
 <translation id="5683499062697987550">‏برای استفاده از گذرواژه‌ها و ذخیره آن‌ها در «حساب Google» خود، هویتتان را درستی‌سنجی کنید.</translation>
 <translation id="5684761169742812828">‏این گذرواژه در اثر سرقت اطلاعات شبکه در اینترنت لو رفته است. اگر اکنون فرصت تغییر دادن آن را ندارید، Google توصیه می‌کند این هشدار را حفظ کنید تا بعداً به خودتان یادآوری کنید.</translation>
 <translation id="5691020463738411542">همگام‌سازی اولویت‌های مرور ایمن در همه دستگاه‌ها</translation>
@@ -2567,6 +2573,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="8900845556227858314">برنامه مرورگر</translation>
 <translation id="8903042868629070803">‏اگر ۱۸ سال یا بیشتر دارید، Google از سابقه شما برای <ph name="BEGIN_LINK" />آموزش مدل‌های هوشواره‌ای زایا<ph name="END_LINK" /> نیز استفاده می‌کند. همیشه می‌توانید <ph name="BEGIN_LINK" />این تنظیم را برای گپ‌های آینده خاموش کنید<ph name="END_LINK" />.</translation>
 <translation id="890565330728586731">برگشتن</translation>
+<translation id="8907218563710492903">همیشه</translation>
 <translation id="8907722425137681851">پیدا کردن در صفحه…</translation>
 <translation id="8909135823018751308">هم‌رسانی…</translation>
 <translation id="8909459547399237818">«مدیر گذرواژه» را انتخاب کنید، سپس روی «افزودن ابزاره» تک‌ضرب بزنید</translation>

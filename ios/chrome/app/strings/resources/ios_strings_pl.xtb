@@ -1070,6 +1070,7 @@
 <translation id="4338258232580025606">Nie mogę się zalogować</translation>
 <translation id="4338650699862464074">Adresy URL odwiedzanych stron będą wysyłane do Google.</translation>
 <translation id="4342946437867096381">Na koncie Google masz już zapisane hasło do tej witryny Google może wybrać najnowsze hasło.</translation>
+<translation id="4352287748243729941">Użyć hasła do usługi <ph name="PROVIDER" />?</translation>
 <translation id="4355702523442402731">Płynne przeglądanie między aplikacjami</translation>
 <translation id="4365121137632832185">Grupa kart. Rozwinięta.</translation>
 <translation id="4365685757967464989">Zezwól Gemini na używanie aparatu do robienia zdjęć</translation>
@@ -1135,6 +1136,7 @@
 <translation id="4580716718466706433">Otwórz „Menedżera haseł”</translation>
 <translation id="4585751637295612750">Otwórz nową kartę, aby dodać ją do pytania</translation>
 <translation id="4587589328781138893">Witryny</translation>
+<translation id="4589197033939192905">Wygląda na to, że witryny <ph name="PASSWORD_DOMAIN" /> i <ph name="DOMAIN" /> są powiązane. Zanim użyjesz tego hasła, upewnij się, że witryna <ph name="DOMAIN" /> jest godna zaufania.</translation>
 <translation id="4592672037257622855">{count,plural, =1{Dodano stronę do listy Do przeczytania}few{Dodano {count} strony do listy Do przeczytania}many{Dodano {count} stron do listy Do przeczytania}other{Dodano {count} strony do listy Do przeczytania}}</translation>
 <translation id="459644946100970322">Włączyć powiadomienia o cenie?</translation>
 <translation id="4597892826846980979">Otrzymuj powiadomienia o kartach</translation>
