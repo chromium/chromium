@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Luk kortet.</translation>
 <translation id="4861953997778766866">Alle kan ændre dine delte fanegrupper</translation>
 <translation id="4871719318659334896">Luk gruppe</translation>
+<translation id="4873349390401707819">Føj faner til din søgning</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Gendan og åbn fanegruppen <ph name="TITLE_OF_GROUP" /> med <ph name="TABS_COUNT_ONE" /> fane i farven <ph name="COLOR_NAME" />.}one{Gendan og åbn fanegruppen <ph name="TITLE_OF_GROUP" /> med <ph name="TABS_COUNT_MANY" /> fane i farven <ph name="COLOR_NAME" />.}other{Gendan og åbn fanegruppen <ph name="TITLE_OF_GROUP" /> med <ph name="TABS_COUNT_MANY" /> faner i farven <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Åbn</translation>
 <translation id="4894777338623123366">Deler skærm på fane</translation>

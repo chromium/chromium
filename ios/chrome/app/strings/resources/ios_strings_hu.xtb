@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Egyedi név</translation>
 <translation id="169048873465870056">Eltávolítja a lapot és törli a csoportot?</translation>
 <translation id="1692115862433274081">Másik fiók használata</translation>
+<translation id="1692775886887472370">Automatikus böngészési terv áttekintése</translation>
 <translation id="1698090540708020240">Jelszavak importálása…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> kiválasztva</translation>
 <translation id="1702583479431863204">Webhely kitűzése megszüntetve</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Törlés egy hónap múlva</translation>
 <translation id="2161446265348023004">Váltás megnyitott ablakra</translation>
 <translation id="2164946989711475905">Bejelentkezés…</translation>
+<translation id="2169879829959363619">A Gemini választja ki, hogy mely webhelyeket használja a feladat elvégzéséhez, és megoszthatja az Ön személyes adatait. Ön a felelős a Gemini által a feladatok során végzett műveletekért.</translation>
 <translation id="2175927920773552910">QR-kód</translation>
 <translation id="2180338296831857171">Címek törlése</translation>
 <translation id="218350106843433823">Jelszavak és azonosítókulcsok automatikus kitöltése</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">A legutóbb megnyitott lap az összes eszközén</translation>
 <translation id="325717987950204592">Koppintson az „Adatvédelem és biztonság” lehetőségre.</translation>
 <translation id="3259451381796379533">Ez a fiók nem fog működni a Geminivel. Jelentkezzen be egy másik Google-fiókkal.</translation>
+<translation id="3265340268770723962">Terv jóváhagyása</translation>
 <translation id="3265736395246760288">Gyorsabban jelentkezhet be bármelyik szinkronizált eszközéről.</translation>
 <translation id="3268166994745151153">Ez azt jelenti, hogy elveszíti az eddigi előrehaladását</translation>
 <translation id="3272527697863656322">Mégse</translation>
@@ -1496,6 +1499,7 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Összekapcsolt alkalmazások kezelése</translation>
 <translation id="567881659373499783">Verzió: <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">A Geminit óvatosan és <ph name="BEGIN_LINK" />biztonságosan<ph name="END_LINK" /> használja. Ön a felelős a Gemini által a feladat során végzett műveletekért, beleértve a hibákat és a <ph name="BEGIN_LINK" />váratlan eredményeket<ph name="END_LINK" /> (például a vásárlásokat).</translation>
 <translation id="5683499062697987550">A jelszavak Google-fiókban való használatához és mentéséhez igazolja személyazonosságát.</translation>
 <translation id="5684761169742812828">A jelszó nyilvánosságra került egy adatvédelmi incidens során az interneten. Ha jelenleg nincs ideje a módosításra, a Google azt javasolja, hogy tartsa meg ezt a figyelmeztetést, hogy később is emlékezzen rá.</translation>
 <translation id="5691020463738411542">A Biztonságos Böngészés beállításainak szinkronizálása az eszközök között</translation>
@@ -2567,6 +2571,7 @@ Bármikor újraindíthatja.</translation>
 <translation id="8900845556227858314">Böngészőalkalmazás</translation>
 <translation id="8903042868629070803">Ha Ön legalább 18 éves, a Google az előzményeit is felhasználja <ph name="BEGIN_LINK" />generatív AI-modellek betanítására<ph name="END_LINK" />. Ezt bármikor <ph name="BEGIN_LINK" />kikapcsolhatja<ph name="END_LINK" /> a jövőbeli csevegésekre vonatkozóan.</translation>
 <translation id="890565330728586731">Vissza</translation>
+<translation id="8907218563710492903">Mindig</translation>
 <translation id="8907722425137681851">Keresés az oldalon…</translation>
 <translation id="8909135823018751308">Megosztás...</translation>
 <translation id="8909459547399237818">Válassza ki a Jelszókezelőt, majd koppintson a Modul hozzáadása lehetőségre.</translation>

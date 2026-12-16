@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">נבחר</translation>
 <translation id="1356944128023012143">נסגרה רשימת המכשירים המסונכרנים והכרטיסיות שנבחרו לשחזור מהמכשירים האלה בתהליך העבודה לשחזור חדש.</translation>
 <translation id="1816430105422765050">בחירה במכשירים מסונכרנים אחרים באפשרות הזו בתפריט.</translation>
+<translation id="2279895109976596821">בחירת קבוצת הכרטיסיות "<ph name="GROUP_TITLE" />"</translation>
 <translation id="2575169127313449202">אפשר לשחזר כרטיסיות מהמכשיר שלמטה</translation>
 <translation id="3575801299326994724">עליך לבדוק את הכרטיסיות שבחרת לשחזור מהמכשיר שמסומן כרגע.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{כרטיסייה אחת (<ph name="TABS_COUNT_ONE" />), העדכון האחרון: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> כרטיסיות, העדכון האחרון: <ph name="TIME_SINCE_MODIFIED" />}two{<ph name="TABS_COUNT_MANY" /> כרטיסיות, העדכון האחרון: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> כרטיסיות, העדכון האחרון: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">לא נבחר</translation>
 <translation id="8003146088970081079">בחירת המכשיר שממנו ישוחזרו כרטיסיות</translation>
 <translation id="8019269305087157499">פתיחה דרך</translation>
+<translation id="8534376667493353823">כבר פתוחה</translation>
 </translationbundle>

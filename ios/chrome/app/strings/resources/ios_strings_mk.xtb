@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Прекар</translation>
 <translation id="169048873465870056">Да се отстрани картичката и да се избрише групата?</translation>
 <translation id="1692115862433274081">Користете друга сметка</translation>
+<translation id="1692775886887472370">Прегледајте го планот за „Автоматско прелистување“</translation>
 <translation id="1698090540708020240">Увези ги лозинките…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> избрани</translation>
 <translation id="1702583479431863204">Сајтот е откачен</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Избриши по 1 месец</translation>
 <translation id="2161446265348023004">Префрлете се на отворениот прозорец</translation>
 <translation id="2164946989711475905">Најавете се…</translation>
+<translation id="2169879829959363619">Gemini избира кои сајтови ќе ги користи за да ја заврши задачата и може да ги сподели вашите лични податоци. Вие сте одговорни за дејствата на Gemini во текот на задачите.</translation>
 <translation id="2175927920773552910">QR-код</translation>
 <translation id="2180338296831857171">Избриши ги адресите</translation>
 <translation id="218350106843433823">Автоматски пополнувајте лозинки и криптографски клучеви</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Вашата последна отворена картичка на сите ваши уреди</translation>
 <translation id="325717987950204592">Допрете „Приватност и безбедност“</translation>
 <translation id="3259451381796379533">Сметкава нема да функционира со Gemini. Најавете се со друга сметка на Google.</translation>
+<translation id="3265340268770723962">Одобри го планот</translation>
 <translation id="3265736395246760288">Најавувајте се побрзо од кој било од синхронизираните уреди.</translation>
 <translation id="3268166994745151153">Ова значи дека ќе го изгубите тековниот напредок</translation>
 <translation id="3272527697863656322">Откажи</translation>
@@ -1496,6 +1499,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Управувајте со поврзаните апликации</translation>
 <translation id="567881659373499783">Верзија <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Користете го Gemini внимателно и <ph name="BEGIN_LINK" />безбедно<ph name="END_LINK" />. Вие сте одговорни за дејствата на Gemini во текот на некоја задача, вклучително и грешките и <ph name="BEGIN_LINK" />неочекуваните резултати<ph name="END_LINK" />, како купувања.</translation>
 <translation id="5683499062697987550">За да користите и зачувувате лозинки во вашата сметка на Google, потврдете го вашиот идентитет.</translation>
 <translation id="5684761169742812828">Лозинкава се изложи во упад во податоци на интернет. Ако немате време да ја промените сега, Google препорачува да го чувате предупредувањево за да се потсетите подоцна.</translation>
 <translation id="5691020463738411542">Синхронизирајте ги претпочитањата за „Безбедно прелистување“ на уредите</translation>
@@ -2567,6 +2571,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8900845556227858314">Browser App</translation>
 <translation id="8903042868629070803">Ако имате најмалку 18 години, Google ја користи вашата историја и за <ph name="BEGIN_LINK" />обучување на моделите на генеративната AI<ph name="END_LINK" />. Ова може <ph name="BEGIN_LINK" />да го исклучите<ph name="END_LINK" /> за идните разговори во секое време.</translation>
 <translation id="890565330728586731">Назад</translation>
+<translation id="8907218563710492903">Секогаш</translation>
 <translation id="8907722425137681851">Најди на страницата…</translation>
 <translation id="8909135823018751308">Сподели…</translation>
 <translation id="8909459547399237818">Изберете Password Manager, па допрете „Додај виџет“</translation>

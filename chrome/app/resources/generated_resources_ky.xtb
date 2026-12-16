@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google Lens аркылуу издөө</translation>
 <translation id="1090126737595388931">Фондо иштеп жаткан колдонмо жок</translation>
 <translation id="109038914521989341">Бул маалыматты көчүрүп алуy үчүн себепти көрсөтүңүз:</translation>
+<translation id="1092336815781089546">Focus режимине өтүү үчүн өчүрүңүз</translation>
 <translation id="1094158807129647987">"<ph name="SELECTION" />" жөнүндө суроо</translation>
 <translation id="1095879482467973146">Интернеттеги Сырсөздөрдү башкаргыч</translation>
 <translation id="1097016918605049747">Бул барак которулган жок</translation>
@@ -1927,6 +1928,7 @@
 <translation id="3088052000289932193">Сайт MIDI'ни колдонууда</translation>
 <translation id="3088325635286126843">&amp;Аталышын өзгөртүү…</translation>
 <translation id="3089137131053189723">Изделген нерселер өчүрүлдү</translation>
+<translation id="3089311951553368322">Промокод жабылды</translation>
 <translation id="3093714882666365141">Сайттар төлөм иштеткичтерди орното албасын</translation>
 <translation id="3094521107841754472">Баасы <ph name="PREVIOUS_PRICE" /> ордуна <ph name="CURRENT_PRICE" /> болуп калды.</translation>
 <translation id="3099754485438181407">Параметрлерден жаңы стилди байкап көрүңүз. Каалаган убакта классикалык көрүнүшкө кайта аласыз.</translation>
@@ -2941,6 +2943,7 @@
 <translation id="4135370802895537423">Шилтемени оң жактагы терезеде ачуу</translation>
 <translation id="4137923333452716643">Окуу режиминде ачкыңыз келген текстти бөлүп көрсөтүңүз</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID түзмөгү туташты</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> сакталды</translation>
 <translation id="4146026355784316281">Ар дайым тутум көрсөткүч менен ачуу</translation>
 <translation id="4148957013307229264">Орнотулууда…</translation>
 <translation id="4150201353443180367">Көрсөтүү</translation>
@@ -4514,6 +4517,7 @@
   Ачык экспонент (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> бит):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Маалыматты сактоого уруксат берүү</translation>
+<translation id="5915683862610989323">Кийинки көрсөтүүлөрдүн убактысы</translation>
 <translation id="5916664084637901428">Күйүк</translation>
 <translation id="59174027418879706">Иштетилген</translation>
 <translation id="5922493635960054020">Жаңы кирген сайттарда JavaScript оптималдаштыргычын бөгөттөө. Коопсуз карап чыгууну талап кылат</translation>
@@ -6021,6 +6025,7 @@
 <translation id="7517292544534877198">Google аккаунтуңуздагы сырсөздөр үчүн Google'дун демейки шифрлөөсүн колдонуңуз</translation>
 <translation id="7517959947270534934">Үй-бүлөлүк тобуңуздун мүчөсү учурда сырсөздөрдү ала албайт. Андан Chrome'ду жаңыртуусун жана сырсөздөрдү шайкештирүүсүн сураныңыз.</translation>
 <translation id="7518079994230200553">Бул параметр учурда жеткиликсиз.</translation>
+<translation id="7518369641379048523">Тик өтмөктөргө которулду</translation>
 <translation id="752021853309481824">Бардык түзмөктөрүңүздө сакталган маалыматты жана башка нерселерди алуу үчүн <ph name="EMAIL" /> аккаунту менен кириңиз</translation>
 <translation id="752098910262610337">Ыкчам баскычтарды көрсөтүү</translation>
 <translation id="7521805955117875767">Акыркы убакта колдонулбагандыктан, кыстармалар тилкеси жашырылды</translation>
@@ -6469,6 +6474,7 @@
 <translation id="803639495237134713">Ыкчам баскычтардын айкалышын ыңгайлаштыруу</translation>
 <translation id="8036504271468642248">Мурунку сүйлөм</translation>
 <translation id="8037117027592400564">Кеп синтезаторунун жардамы менен, бардык айтылган текстти окуңуз</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> тилине которулду</translation>
 <translation id="8037357227543935929">Суроо (демейки)</translation>
 <translation id="803771048473350947">Файл</translation>
 <translation id="8037801708772278989">Жаңы эле текшерилди</translation>

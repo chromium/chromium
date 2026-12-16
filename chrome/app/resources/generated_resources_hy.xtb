@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Որոնել Google Տեսապակու միջոցով</translation>
 <translation id="1090126737595388931">Հետնաշերտում աշխատող հավելվածներ չկան</translation>
 <translation id="109038914521989341">Նշեք, թե որն է այս տվյալները պատճենելու պատճառը՝</translation>
+<translation id="1092336815781089546">Անջատեք՝ Focus ռեժիմին անցնելու համար</translation>
 <translation id="1094158807129647987">Հարց տալ «<ph name="SELECTION" />» թեմայով</translation>
 <translation id="1095879482467973146">Google գաղտնաբառերի կառավարչի վեբ տարբերակը</translation>
 <translation id="1097016918605049747">Չհաջողվեց թարգմանել այս էջը</translation>
@@ -1912,6 +1913,7 @@
 <translation id="3088052000289932193">Կայքը MIDI սարք է օգտագործում</translation>
 <translation id="3088325635286126843">&amp;Վերանվանել...</translation>
 <translation id="3089137131053189723">Որոնման դաշտը մաքրվեց</translation>
+<translation id="3089311951553368322">Պրոմոհուշումը փակվեց</translation>
 <translation id="3093714882666365141">Թույլ չտալ կայքերին տեղադրել վճարումների մշակիչներ</translation>
 <translation id="3094521107841754472">Գինը <ph name="PREVIOUS_PRICE" />-ից դարձել է <ph name="CURRENT_PRICE" />։</translation>
 <translation id="3099754485438181407">Փորձեք նոր ոճը կարգավորումներում։ Դուք միշտ կարող եք վերադառնալ դասական տեսքին։</translation>
@@ -2924,6 +2926,7 @@
 <translation id="4135370802895537423">Բացել հղումն աջ դիտակերպում</translation>
 <translation id="4137923333452716643">Ընդգծեք տեքստը, որն ուզում եք բացել ընթերցման ռեժիմում</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – միացված է HID սարք</translation>
+<translation id="4142827529465076053">«<ph name="PRESET_NAME" />» կարգավորումների հավաքածուն պահվեց</translation>
 <translation id="4146026355784316281">Միշտ բացել համակարգի դիտման ծրագրի միջոցով</translation>
 <translation id="4148957013307229264">Տեղադրում…</translation>
 <translation id="4150201353443180367">Էկրան</translation>
@@ -4494,6 +4497,7 @@
   Հանրային աստիճանացույցը (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> բիթ)՝
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Թույլատրել տվյալներ պահել</translation>
+<translation id="5915683862610989323">Պատվիրել ավելի ուշ</translation>
 <translation id="5916664084637901428">Միացնել</translation>
 <translation id="59174027418879706">Միացված</translation>
 <translation id="5922493635960054020">Արգելափակել JavaScript-ի լավարկիչի հասանելիությունը կայքերում, որոնք առաջին անգամ եք այցելում։ Անհրաժեշտ է միացնել Անվտանգ դիտարկումը</translation>
@@ -6002,6 +6006,7 @@
 <translation id="7517292544534877198">Օգտագործել Google-ի կանխադրված գաղտնագրումը գաղտնաբառերի համար ձեր Google հաշվում</translation>
 <translation id="7517959947270534934">Ձեր ընտանիքի անդամն այս պահին չի կարող գաղտնաբառեր ստանալ։ Խնդրեք նրան թարմացնել Chrome-ը և համաժամացնել իր գաղտնաբառերը։</translation>
 <translation id="7518079994230200553">Այս եղանակը ներկայումս հասանելի չէ։</translation>
+<translation id="7518369641379048523">Անցում կատարվեց ուղղաձիգ ներդիրների</translation>
 <translation id="752021853309481824">Ձեր պահված տեղեկությունները և մյուս տվյալները բոլոր սարքերում օգտագործելու համար մուտք գործեք <ph name="EMAIL" /> հաշիվ</translation>
 <translation id="752098910262610337">Ցույց տալ դյուրանցումները</translation>
 <translation id="7521805955117875767">Ձեր էջանիշների գոտին թաքցվել է, քանի որ դուք վերջերս չեք օգտագործել այն</translation>
@@ -6450,6 +6455,7 @@
 <translation id="803639495237134713">Անհատականացնել ստեղնային դյուրանցումը</translation>
 <translation id="8036504271468642248">Նախորդ նախադասությունը</translation>
 <translation id="8037117027592400564">Տեքստի ընթերցում սինթեզված խոսքի միջոցով</translation>
+<translation id="8037262207035689217">Անցում կատարվեց <ph name="PRESET_NAME" /> կարգավորումների հավաքածուին</translation>
 <translation id="8037357227543935929">Հարցնել (կանխադրված)</translation>
 <translation id="803771048473350947">Ֆայլ</translation>
 <translation id="8037801708772278989">Ստուգվել է հենց նոր</translation>

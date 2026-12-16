@@ -95,6 +95,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1086486568852410168">Soek met Google Lens</translation>
 <translation id="1090126737595388931">Geen agtergrondprogramme wat loop nie</translation>
 <translation id="109038914521989341">Voer asseblief ’n rede in hoekom jy hierdie data kopieer:</translation>
+<translation id="1092336815781089546">Skakel dit af om jou bladsy na Fokus oor te skakel</translation>
 <translation id="1094158807129647987">Vra oor “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Google Wagwoordbestuurder op die web</translation>
 <translation id="1097016918605049747">Hierdie bladsy kon nie vertaal word nie.</translation>
@@ -1927,6 +1928,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="3088052000289932193">Werf gebruik tans MIDI</translation>
 <translation id="3088325635286126843">Hernoem …</translation>
 <translation id="3089137131053189723">Soektog is uitgevee</translation>
+<translation id="3089311951553368322">Promosie is toegemaak</translation>
 <translation id="3093714882666365141">Moenie werwe toelaat om betalinghanteerders te installeer nie</translation>
 <translation id="3094521107841754472">Prys het verander van <ph name="PREVIOUS_PRICE" /> na <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Probeer die nuwe styl in instellings. Jy kan altyd terugskakel na die klassieke voorkoms.</translation>
@@ -2941,6 +2943,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="4135370802895537423">Maak skakel in regteraansig oop</translation>
 <translation id="4137923333452716643">Kleurmerk die teks wat jy in leesmodus wil oopmaak</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-toestel is gekoppel</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> is behou</translation>
 <translation id="4146026355784316281">Altyd oop met die stelselkyker</translation>
 <translation id="4148957013307229264">Installeer tans …</translation>
 <translation id="4150201353443180367">Vertoon</translation>
@@ -4515,6 +4518,7 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
   Publieke eksponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bisse):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Laat toe om data te stoor</translation>
+<translation id="5915683862610989323">Skeduleer vir later</translation>
 <translation id="5916664084637901428">Aan</translation>
 <translation id="59174027418879706">Geaktiveer</translation>
 <translation id="5922493635960054020">Blokkeer toegang tot die JavaScript-optimeerder op werwe wat nuut besoek word. Vereis Veiligblaai</translation>
@@ -6022,6 +6026,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7517292544534877198">Gebruik Google se verstekenkripsie vir die wagwoorde in jou Google-rekening</translation>
 <translation id="7517959947270534934">Jou gesinslede kan nie nou wagwoorde ontvang nie. Vra hulle om Chrome op te dateer en hul wagwoorde te sinkroniseer.</translation>
 <translation id="7518079994230200553">Hierdie opsie is nie tans beskikbaar nie.</translation>
+<translation id="7518369641379048523">Oorgeskakel na vertikale oortjies</translation>
 <translation id="752021853309481824">Meld aan as <ph name="EMAIL" /> om jou gestoorde inligting en meer op al jou toestelle te kry</translation>
 <translation id="752098910262610337">Wys kortpaaie</translation>
 <translation id="7521805955117875767">Jou boekmerkbalk is versteek omdat jy dit nie onlangs gebruik het nie</translation>
@@ -6470,6 +6475,7 @@ Hou jou sleutellêer op 'n veilige plek. Jy gaan dit nodig hê om nuwe weergawes
 <translation id="803639495237134713">Pasmaak kortpadsleutel</translation>
 <translation id="8036504271468642248">Vorige sin</translation>
 <translation id="8037117027592400564">Lees alle teks uitgespreek met gesintetiseerde spraak</translation>
+<translation id="8037262207035689217">Oorgeskakel na <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Vra (verstek)</translation>
 <translation id="803771048473350947">Lêer</translation>
 <translation id="8037801708772278989">Sopas nagegaan</translation>

@@ -96,6 +96,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1090126737595388931">Nema pokrenutih pozadinskih aplikacija</translation>
 <translation id="109038914521989341">Unesite razlog za kopiranje tih podataka:</translation>
 <translation id="1092336815781089546">Isključite da biste stranicu prebacili na način rada Fokus</translation>
+<translation id="1092750063697752984">Na vašem telefonu upotrebljava se drugi račun s više spremljenih podataka. Kako biste prenijeli taj račun na ovo računalo, izradite profil u novom prozoru. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="1094158807129647987">Postavite pitanje o odabranom tekstu: <ph name="SELECTION" /></translation>
 <translation id="1095879482467973146">Google upravitelj zaporki na webu</translation>
 <translation id="1097016918605049747">Stranica nije prevedena</translation>
@@ -111,6 +112,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1108938384783527433">Sinkronizacija povijesti</translation>
 <translation id="1109482864356262001">Značajke kojima su potrebni senzori kretanja ili svjetlosni senzori neće raditi</translation>
 <translation id="1110155001042129815">Čekaj</translation>
+<translation id="1110313526420181175">Prijeđite na račun na drugom uređaju</translation>
 <translation id="111168944932507021">Fokusiraj grupu kartica</translation>
 <translation id="1112227834592480032">Odaberite gumb Google objektiva, a zatim kliknite i povucite preko problema</translation>
 <translation id="1112420131909513020">Pozadinska kartica upotrebljava Bluetooth</translation>
@@ -388,6 +390,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Ukloni aplikaciju}one{Ukloni aplikacije}few{Ukloni aplikacije}other{Ukloni aplikacije}}</translation>
 <translation id="1419086691207546433">Dodajte proširenja da biste se lakše organizirali, pojednostavili zadatke i poboljšali pregledavanje</translation>
 <translation id="1419274664315195766">Posljednja provjera ažuriranja:</translation>
+<translation id="14201241782450007">Na vašem tabletu upotrebljava se drugi račun s više spremljenih podataka. Taj račun možete upotrebljavati i na ovom računalu. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="1421334842435688311">Informacije o mobilnom telefonu</translation>
 <translation id="1421514190500081936">Unesite razlog za preuzimanje podataka:</translation>
 <translation id="1422159345171879700">Učitaj nesigurne skripte</translation>
@@ -2250,6 +2253,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3429174588714165399">Izrada prečaca do ove stranice</translation>
 <translation id="343084100869297747">Izolirane web-aplikacije automatski primjenjuju ovu postavku</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> – oslobodili ste <ph name="MEMORY_VALUE" /></translation>
+<translation id="3433226814703931041">Prijeđite na račun na telefonu</translation>
 <translation id="3434025015623587566">Google upravitelj zaporki treba više pristupa</translation>
 <translation id="3434512374684753970">Slika i zvuk</translation>
 <translation id="3435738964857648380">Sigurnost</translation>
@@ -2353,6 +2357,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="354949590254473526">Unesite URL upita za prilagođeni DNS</translation>
 <translation id="3549827561154008969">Preuzimanje je nastavljeno</translation>
 <translation id="3551320343578183772">Zatvori karticu</translation>
+<translation id="3552587109852915854">Na vašem tabletu upotrebljava se drugi račun s više spremljenih podataka. Kako biste prenijeli taj račun na ovo računalo, izradite profil u novom prozoru. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="3553442438687311630">Microsoftova autentifikacija</translation>
 <translation id="3554493885489666172">Vašim uređajem upravlja <ph name="PROFILE_NAME" />. Administratori mogu pristupati podacima na svim profilima na ovom uređaju.</translation>
 <translation id="3555812735919707620">Ukloni proširenje</translation>
@@ -2806,6 +2811,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3980708588513986958">Prikažite vještine i upravljajte njima</translation>
 <translation id="398095528354975981">Sakrij ove kartice</translation>
 <translation id="3981760180856053153">Unesena je nevažeća vrsta spremanja.</translation>
+<translation id="398335557938868146">Promijeni račun</translation>
 <translation id="3983586614702900908">uređaji nepoznatog dobavljača</translation>
 <translation id="3984135167056005094">Nemojte uključiti e-adresu</translation>
 <translation id="398477389655464998">Kopiraj vezu na istaknuti tekst</translation>
@@ -3265,6 +3271,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4510195992002502722">Slanje povratnih informacija nije uspjelo. Pokušavamo ponovo...</translation>
 <translation id="4511344327646819192">Da biste drugima onemogućili da upotrebljavaju vašu zaporku, promijenite je na web-lokaciji <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">Povratne informacije</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# zaporka}one{# zaporka}few{# zaporke}other{# zaporki}}</translation>
 <translation id="4516395361210407049">Gumbi na alatnoj traci vraćeni su na zadano</translation>
 <translation id="4519331665958994620">Web-lokacije mogu tražiti dopuštenje za upotrebu kamere</translation>
 <translation id="452039078290142656">nepoznati uređaji dobavljača <ph name="VENDOR_NAME" /></translation>
@@ -3321,6 +3328,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4580596421317071374">Zaporke se spremaju u <ph name="GOOGLE_PASSWORD_MANAGER" /> na ovom uređaju.</translation>
 <translation id="4582297591746054421">Web-lokacije obično čitaju vaš međuspremnik radi značajki poput zadržavanja formatiranja kopiranog teksta</translation>
 <translation id="4582563038311694664">Vraćanje svih postavki na zadano</translation>
+<translation id="458270732699112320">Izradite profil za račun na drugom uređaju</translation>
 <translation id="4584094413232466841">Želite li ukloniti te podatke iz automatskog popunjavanja u Chromeu?</translation>
 <translation id="4584770411839426377">Prozor</translation>
 <translation id="4584836561445313300">Vaša organizacija moći će vidjeti sve postojeće podatke o pregledavanju, kao što su zaporke i drugo te upravljati njima</translation>
@@ -3445,6 +3453,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4710347732286177840">Odaberite dio zaslona za koji želite dodatne informacije</translation>
 <translation id="4711638718396952945">Vrati postavke</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">Prijeđite na račun na tabletu</translation>
 <translation id="4713409221649555176">Izbriši nakon zatvaranja svih prozora</translation>
 <translation id="4714414859110184926">Zatražite pristupne ključeve</translation>
 <translation id="4715398813921022332">Obavlja mnoge zadatke, pa jedno preuzimanje obuhvaća više značajki</translation>
@@ -3715,6 +3724,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4992066212339426712">Uključi zvuk</translation>
 <translation id="4994754230098574403">Postavljanje</translation>
 <translation id="4995676741161760215">Uključeno, omogućeno je proširenje</translation>
+<translation id="4996127101220660414">Na vašem telefonu upotrebljava se drugi račun s više spremljenih podataka. Taj račun možete upotrebljavati i na ovom računalu. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="4997086284911172121">Nema internetske veze.</translation>
 <translation id="4999850761179946438">Pitajte Gemini o ovoj slici</translation>
 <translation id="5001526427543320409">Kolačići trećih strana</translation>
@@ -3860,6 +3870,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5163910114647549394">Kartica je premještena na kraj vrpce kartica</translation>
 <translation id="5166614864040402649">Vratite se na usporedni prikaz tako da otvorite Postavke, zatim Prikaz i odaberete Bočna ploča.</translation>
 <translation id="5170568018924773124">Pokaži u mapi</translation>
+<translation id="5170728736029349208">Izradite profil za račun na tabletu</translation>
 <translation id="5171045022955879922">Pretražite ili upišite URL</translation>
 <translation id="5171343362375269016">Zamijenjena memorija</translation>
 <translation id="5173668317844998239">Dodavanje i brisanje otisaka prstiju spremljenih na sigurnosnom ključu</translation>
@@ -4238,6 +4249,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5587592231724900065">Ovom postavkom upravlja proširenje</translation>
 <translation id="5588712142463367677">Filtriranje web-lokacija na stranici</translation>
 <translation id="5591465468509111843">Vrlo široko</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">Mikrofon je isključen u Postavkama sustava na Macu</translation>
 <translation id="5594899180331219722">Odaberite datoteku</translation>
 <translation id="5595307023264033512">Ukupna pohrana koju upotrebljavaju web-lokacije: <ph name="TOTAL_USAGE" /></translation>
@@ -6087,6 +6099,7 @@ Imate još # ugroženih zaporki. Google upravitelj zaporki preporučuje da odmah
 <translation id="7620616707541471029">Odaberite račun da biste nastavili</translation>
 <translation id="762200934554267613">Web-lokacije mogu tražiti dopuštenje za pristup drugim aplikacijama i uslugama na ovom uređaju</translation>
 <translation id="7622768823216805500">Web-lokacije obično instaliraju rukovatelje plaćanjem radi značajki kupnje poput jednostavnije naplate</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# unos automatskog popunjavanja}one{# unos automatskog popunjavanja}few{# unosa automatskog popunjavanja}other{# unosa automatskog popunjavanja}}</translation>
 <translation id="7625568159987162309">Pregledajte dopuštenja i podatke pohranjene na web-lokacijama</translation>
 <translation id="7625823789272218216">Nova kartica s lijeve strane</translation>
 <translation id="762730429396410864">Ručno postavite razinu izvedbe procesora koja se prijavljuje web-lokacijama</translation>
@@ -6172,6 +6185,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="7716648931428307506">Odaberite gdje će se spremiti zaporka</translation>
 <translation id="7716781361494605745">URL pravila tijela za izdavanje Netscape certifikata</translation>
 <translation id="7719367874908701697">Zumiranje stranice</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# stavka na popisu za čitanje}one{# stavka na popisu za čitanje}few{# stavke na popisu za čitanje}other{# stavki na popisu za čitanje}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, pogledajte pojedinosti</translation>
 <translation id="7721258531237831532">Vaša organizacija zahtijeva profil</translation>
 <translation id="7724603315864178912">Izreži</translation>
@@ -6252,6 +6266,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="7810202088502699111">Na ovoj su stranici blokirani skočni prozori.</translation>
 <translation id="7810951505946824824">Chrome omogućuju Chromium, projekt utemeljen na otvorenom kôdu, i drugi softveri utemeljeni na <ph name="BEGIN_HIGHLIGHT" />otvorenom kôdu<ph name="END_HIGHLIGHT" />.</translation>
 <translation id="7811263553491007091">Pokušajte ponovo ili odaberite jednu od prethodno generiranih tema u nastavku.</translation>
+<translation id="7811562792995120469">Trenutačno ste prijavljeni kao <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">Kliknite ovdje desnom tipkom i odaberite Prikaži kartice okomito</translation>
 <translation id="7811986034759500329">Postavite u postavkama sustava</translation>
 <translation id="7812170317334653156">Google kalendar je skriven</translation>
@@ -7240,6 +7255,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="8871043459130124414">Pokreće se samo nakon što kliknete proširenje</translation>
 <translation id="8871696467337989339">Koristite nepodržanu oznaku naredbenog retka: <ph name="BAD_FLAG" />. Ugrožena je stabilnost i sigurnost.</translation>
 <translation id="8871974300055371298">Postavke sadržaja</translation>
+<translation id="8872391180696784709">Na nekom drugom uređaju upotrebljava se drugi račun s više spremljenih podataka. Taj račun možete upotrebljavati i na ovom računalu. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="8872506776304248286">Otvori u aplikaciji</translation>
 <translation id="887292602123626481">Saznajte više o zadanim tražilicama</translation>
 <translation id="8873075098103007382">Ostanite organizirani pomoću grupa kartica</translation>
@@ -7318,6 +7334,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="8970887620466824814">Nešto nije u redu.</translation>
 <translation id="8972513834460200407">Obratite se administratoru mreže i provjerite blokira li vatrozid preuzimanja s Googleovih poslužitelja.</translation>
 <translation id="8973263196882835828">&amp;Omogući automatske titlove</translation>
+<translation id="8973364424200579960">Izradite profil za račun na telefonu</translation>
 <translation id="8973557916016709913">Ukloni razinu zuma</translation>
 <translation id="897414447285476047">Odredišna datoteka bila je nepotpuna zbog problema s vezom.</translation>
 <translation id="8974261761101622391">Pronađite alternativu za proširenje <ph name="EXTENSION_NAME" /></translation>
@@ -7480,6 +7497,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="9133568201369135151">Dovršeno je prikupljanje dijagnostičkih podataka. Neki od vaših osobnih podataka uključeni su u te podatke.</translation>
 <translation id="9133985615769429248">Ako ovaj uređaj dijelite s drugima, pomoću zaključavanja zaslona možete potvrditi da ste to vi svaki put kad koristite spremljenu zaporku</translation>
 <translation id="9134066738478820307">Web-lokacije mogu koristiti identifikatore za reprodukciju zaštićenog sadržaja</translation>
+<translation id="9137727811098628699">Na drugom uređaju upotrebljava se drugi račun s više spremljenih podataka. Kako biste prenijeli taj račun na ovo računalo, izradite profil u novom prozoru. Vaše trenutačne kartice ostat će otvorene.</translation>
 <translation id="9137916601698928395">Otvori vezu kao <ph name="USER" /></translation>
 <translation id="9138978632494473300">Dodajte prečace na sljedećim mjestima:</translation>
 <translation id="9140050311673642960">Uronite u nešto novo</translation>

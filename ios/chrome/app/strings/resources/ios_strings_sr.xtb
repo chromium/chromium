@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Надимак</translation>
 <translation id="169048873465870056">Желите да уклоните картицу и избришете групу?</translation>
 <translation id="1692115862433274081">Користи други налог</translation>
+<translation id="1692775886887472370">Прегледајте план за аутоматско прегледање</translation>
 <translation id="1698090540708020240">Увези лозинке…</translation>
 <translation id="1700629756560807968">Број изабраних ставки је <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Сајт је откачен</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Избриши за 1 месец</translation>
 <translation id="2161446265348023004">Пређи на отворен прозор</translation>
 <translation id="2164946989711475905">Пријави ме…</translation>
+<translation id="2169879829959363619">Gemini бира које сајтове ће да користи за обављање задатка и може да дели ваше личне податке. Ви сте одговорни за радње које Gemini обавља док су задаци у току.</translation>
 <translation id="2175927920773552910">QR кôд</translation>
 <translation id="2180338296831857171">Избриши адресе</translation>
 <translation id="218350106843433823">Аутоматски попуњавајте лозинке и приступне кључеве</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Последња отворена картица на свим уређајима</translation>
 <translation id="325717987950204592">Додирните Приватност и безбедност</translation>
 <translation id="3259451381796379533">Овај налог неће радити са Gemini-јем. Пријавите се помоћу другог Google налога.</translation>
+<translation id="3265340268770723962">Одобри план</translation>
 <translation id="3265736395246760288">Брже се пријављујте са било ког синхронизованог уређаја.</translation>
 <translation id="3268166994745151153">То значи да ћете изгубити тренутни напредак</translation>
 <translation id="3272527697863656322">Откажи</translation>
@@ -1496,6 +1499,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Управљајте Повезаним апликацијама</translation>
 <translation id="567881659373499783">Верзија <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Користите Gemini пажљиво и <ph name="BEGIN_LINK" />безбедно<ph name="END_LINK" />. Ви сте одговорни за радње које Gemini предузме током обављања задатка, укључујући грешке и <ph name="BEGIN_LINK" />неочекиване исходе<ph name="END_LINK" /> попут куповина.</translation>
 <translation id="5683499062697987550">Да бисте користили и чували лозинке на Google налогу, потврдите свој идентитет.</translation>
 <translation id="5684761169742812828">Ова лозинка је откривена при повреди података на интернету. Ако тренутно немате времена да је промените, Google препоручује да задржите ово упозорење да бисте се касније подсетили.</translation>
 <translation id="5691020463738411542">Синхронизујте подешавања безбедног прегледања на свим уређајима</translation>
@@ -2567,6 +2571,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8900845556227858314">Browser App (апликација прегледача)</translation>
 <translation id="8903042868629070803">Ако имате 18 или више година, Google користи историју и за <ph name="BEGIN_LINK" />обучавање модела генеративне вештачке интелигенције<ph name="END_LINK" />. То можете да <ph name="BEGIN_LINK" />искључите<ph name="END_LINK" /> за будуће четове у било ком тренутку.</translation>
 <translation id="890565330728586731">Назад</translation>
+<translation id="8907218563710492903">Увек</translation>
 <translation id="8907722425137681851">Пронађите на страници…</translation>
 <translation id="8909135823018751308">Дели...</translation>
 <translation id="8909459547399237818">Изаберите Менаџер лозинки, па додирните Додај виџет</translation>

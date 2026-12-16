@@ -2621,6 +2621,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3786224729726357296">Eyða vefsvæðagögnum og heimildum fyrir <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Föst lína</translation>
 <translation id="3787434344076711519">Bíður eftir þýðingu</translation>
+<translation id="378881628763859478">Næsti fundur þinn er á morgun kl. <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint- og OneDrive-skrár</translation>
 <translation id="3789493399245366422">allur skjárinn, hámarka, umlykjandi, fela tækjastika, kynning, F11</translation>
 <translation id="3789841737615482174">Setja upp</translation>
@@ -2902,6 +2903,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Stillingar vistaðar. Samstilling hafin.</translation>
+<translation id="4090539374356483788">Engir fundir í dag</translation>
 <translation id="4091346685368677743">Deila með kerfishljóði. Slökkt verður á hljóði tækisins til að koma í veg fyrir hljóðtruflanir.</translation>
 <translation id="4092709865241032354">Bættu við notandanafni þínu fyrir þetta vefsvæði til að hjálpa Google-aðgangsorðastjórnun að vista innskráningarupplýsingarnar þínar</translation>
 <translation id="4093955363990068916">Staðbundin skrá:</translation>
@@ -4035,6 +4037,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5357010010552553606">Ekki heimilt að nota allan skjáinn sjálfkrafa</translation>
 <translation id="5359910752122114278">1 niðurstaða</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> flipi</translation>
+<translation id="5361178654165527562">Fundir næstu sjö daga birtast hér</translation>
 <translation id="5362741141255528695">Veldu einkalykilsskrá.</translation>
 <translation id="536278396489099088">Kerfisstaða og skýrslur ChromeOS</translation>
 <translation id="5362916924854054326">Ekki sýna SharePoint- og OneDrive-skrár</translation>
@@ -5640,6 +5643,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="71200494435060621">Taka þátt sem <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Sjálfvirk bandstrik</translation>
 <translation id="7123030151043029868">Mega sækja margar skrár sjálfkrafa</translation>
+<translation id="7123552243137865079">Fundir dagsins í dag og morgundagsins birtast hér</translation>
 <translation id="7124712201233930202">Þetta stenst ekki reglur fyrirtækisins</translation>
 <translation id="7125576351373654452">Skráðu þig inn til að sækja viðbæturnar þínar og fleira í öllum tækjunum þínum</translation>
 <translation id="7127980134843952133">Niðurhalsferill</translation>
@@ -6587,6 +6591,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8160775796528709999">Fáðu skjátexta við hljóð og myndskeið með því að virkja skjátexta í rauntíma í stillingunum</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Halda vefskoðun áfram</translation>
+<translation id="8162119658466024976">Næsti fundur er: <ph name="DAY" /> kl. <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Færa flipa í nýjan glugga}one{Færa flipa í nýjan glugga}other{Færa flipa í nýjan glugga}}</translation>
 <translation id="8163152278172770963">Ekki leyfa vefsvæðum að fara sjálfkrafa í mynd í mynd</translation>
 <translation id="8163708146810922598">elst</translation>

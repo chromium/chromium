@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Karte schließen.</translation>
 <translation id="4861953997778766866">Jeder kann Änderungen an deinen freigegebenen Tabgruppen vornehmen</translation>
 <translation id="4871719318659334896">Gruppe schließen</translation>
+<translation id="4873349390401707819">Tabs zur Suche hinzufügen</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Tabgruppe „<ph name="TITLE_OF_GROUP" />“ mit <ph name="TABS_COUNT_ONE" /> Tab und der Farbe <ph name="COLOR_NAME" /> wiederherstellen und öffnen.}other{Tabgruppe „<ph name="TITLE_OF_GROUP" />“ mit <ph name="TABS_COUNT_MANY" /> Tabs und der Farbe <ph name="COLOR_NAME" /> wiederherstellen und öffnen.}}</translation>
 <translation id="4881695831933465202">Öffnen</translation>
 <translation id="4894777338623123366">Tab-Bildschirm wird geteilt</translation>

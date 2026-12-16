@@ -859,6 +859,7 @@ Nye bogmærker kan ikke gemmes på din konto, før du sletter nogle. Hvis du log
 <translation id="93760716455950538">Genstart ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Stop med at dele fane med Google Søgning}one{Ophæv deling af # fane med Google Søgning}other{Ophæv deling af # faner med Google Søgning}}</translation>
 <translation id="945522503751344254">Send feedback</translation>
+<translation id="977913350136942227">Luk Google Lens</translation>
 <translation id="983803489796659991">Installationen mislykkedes, fordi opdateringsserveren ikke har nogen hash-data for appen.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> kan skifte mellem Chrome-profiler</translation>
 </translationbundle>

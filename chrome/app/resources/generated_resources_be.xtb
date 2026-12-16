@@ -2609,6 +2609,7 @@
 <translation id="3786224729726357296">Выдаліць даныя і дазволы сайта <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Статычны радок</translation>
 <translation id="3787434344076711519">Выконваецца пераклад</translation>
+<translation id="378881628763859478">Наступная сустрэча заўтра ў <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Файлы SharePoint і OneDrive</translation>
 <translation id="3789493399245366422">поўнаэкранны рэжым, поўнаэкранны, разгарнуць, разгарнуць на ўвесь экран, імерсіўны, схаваць панэль інструментаў, прэзентацыя, F11</translation>
 <translation id="3789841737615482174">Усталяваць</translation>
@@ -2890,6 +2891,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Налады захаваныя. Сінхранізацыя пачалася.</translation>
+<translation id="4090539374356483788">Сёння сустрэч няма</translation>
 <translation id="4091346685368677743">Абагуліць разам з сістэмным аўдыя. Каб гук з прылады не быў абагулены, ён будзе выключаны.</translation>
 <translation id="4092709865241032354">Укажыце сваё імя карыстальніка для гэтага сайта, каб захаваць у Менеджары пароляў Google усе даныя для ўваходу</translation>
 <translation id="4093955363990068916">Лакальны файл:</translation>
@@ -4023,6 +4025,7 @@
 <translation id="5357010010552553606">Сайты, якім забаронена аўтаматычна запускаць поўнаэкранны рэжым</translation>
 <translation id="5359910752122114278">1 вынік</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> укладка</translation>
+<translation id="5361178654165527562">Тут будуць паказвацца сустрэчы на наступныя 7 дзён</translation>
 <translation id="5362741141255528695">Выберыце файл закрытага ключа.</translation>
 <translation id="536278396489099088">Справаздачы і стан сістэмы ChromeOS</translation>
 <translation id="5362916924854054326">Не паказваць файлы SharePoint і OneDrive</translation>
@@ -5633,6 +5636,7 @@
 <translation id="71200494435060621">Далучыцца як <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Пераўтварэнне працяжнікаў</translation>
 <translation id="7123030151043029868">Дазволена аўтаматычна спампоўваць некалькі файлаў</translation>
+<translation id="7123552243137865079">Тут будуць паказвацца сустрэчы на сёння і заўтра</translation>
 <translation id="7124712201233930202">Гэта змесціва не адпавядае палітыкам вашай арганізацыі</translation>
 <translation id="7125576351373654452">Увайдзіце, каб атрымаць доступ да пашырэнняў і іншых даных на ўсіх сваіх прыладах</translation>
 <translation id="7127980134843952133">Гісторыя спампоўвання</translation>
@@ -6582,6 +6586,7 @@
 <translation id="8160775796528709999">Дазвольце ствараць субцітры для аўдыя і відэа, уключыўшы функцыю "Імгненныя субцітры" ў наладах</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Узнавіць прагляд</translation>
+<translation id="8162119658466024976">Наступная сустрэча: <ph name="DAY" />, <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Перамясціць укладку ў новае акно}one{Перамясціць укладкі ў новае акно}few{Перамясціць укладкі ў новае акно}many{Перамясціць укладкі ў новае акно}other{Перамясціць укладкі ў новае акно}}</translation>
 <translation id="8163152278172770963">Сайты не могуць аўтаматычна запускаць рэжым "відарыс у відарысе"</translation>
 <translation id="8163708146810922598">самыя старыя</translation>

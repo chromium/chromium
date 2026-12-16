@@ -646,6 +646,7 @@
 <translation id="2965594942405840553">Diese Aktion kann nicht rückgängig gemacht werden</translation>
 <translation id="2969979262385602596">Anmeldefehler, bitte später erneut versuchen</translation>
 <translation id="2975761176769946178">Es ist eine URL erforderlich</translation>
+<translation id="2976021065742004496">Einkaufen, Pläne machen und Fragen zu allem auf der Seite stellen</translation>
 <translation id="297667759942911166">In Tabgruppen gemeinsam arbeiten</translation>
 <translation id="2986080119218811913">Zurück zu <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Wenn du Gemini in Chrome verwenden möchtest, melde dich mit deinem Google-Konto in Chrome an</translation>
@@ -1024,6 +1025,7 @@
 <translation id="422477017457571619">KI-basierter Schutz in Echtzeit vor gefährlichen Websites, Downloads und Erweiterungen auf der Grundlage deiner Browserdaten, die an Google gesendet werden</translation>
 <translation id="4231395118547300571">„Sicherheitscheck“-Benachrichtigungen aktiviert</translation>
 <translation id="4232817129213135694">Passkeys für dieses Gerät einrichten</translation>
+<translation id="4235373062340853035">Fragen zu allem auf der Seite stellen</translation>
 <translation id="4237377247299956313">Tippe auf <ph name="BEGIN_BOLD" />Standard-Browser-App<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Known Traveler Number speichern</translation>
 <translation id="4241893428331130998">Du hast keine gespeicherten Passwörter oder Passkeys</translation>
@@ -1471,6 +1473,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="5613297089029360427">Neueste zuerst</translation>
 <translation id="561349411957324076">Abgeschlossen</translation>
 <translation id="5614553682702429503">Passwort speichern?</translation>
+<translation id="5614666236296939157">Automatische Suche</translation>
 <translation id="5617769621178348890">In der App „Dateien“ öffnen</translation>
 <translation id="5619871095170816857">Auf dieser Karte wird der Tab angezeigt, den du zuletzt auf einem deiner synchronisierten Geräte in den letzten 24 Stunden verwendest hast.</translation>
 <translation id="5624120631404540903">Passwörter verwalten</translation>
@@ -1983,6 +1986,7 @@ Wenn du auf deinem Computer fortfahren möchtest, wechsle zu <ph name="OTHER_EMA
 <translation id="7154417656353909837">Adressen entfernen</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Lesezeichen, Verlauf und mehr auf allen Geräten synchronisieren</translation>
+<translation id="7164359352230417740">Inhalte von mehreren Tabs vergleichen und zusammenfassen</translation>
 <translation id="7165323152084385463">FIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> darf deine Kamera verwenden, wenn du diese Website besuchst</translation>
 <translation id="7173114856073700355">Einstellungen öffnen</translation>
@@ -2339,6 +2343,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8233237502828137700">Werbebanner schließen</translation>
 <translation id="823339794112333264">Mikrofon einschalten</translation>
 <translation id="8244387390464017490">„Neuer Tab“ anpassen</translation>
+<translation id="824542549449245880">Gemini schließen</translation>
 <translation id="8250920743982581267">Dokumente</translation>
 <translation id="8258734532103758067">Ich habe meine Daten exportiert</translation>
 <translation id="8258999165172757081">Hinzugefügt</translation>

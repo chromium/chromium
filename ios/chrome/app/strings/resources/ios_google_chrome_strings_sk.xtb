@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="sk">
+<translation id="1074351264807130949">Služba Gemini v prehliadači Chrome využíva automatickú navigáciu na prácu s otvorenými kartami a pomáha vám vybavovať rôzne úlohy, napríklad rezervovať termíny či vytvárať nákupné košíky. Zobrazuje svoje kroky a pred vykonaním každej citlivej akcie sa snaží získať vaše potvrdenie. Kedykoľvek ju môžete zastaviť alebo prevziať kontrolu.</translation>
 <translation id="1076643793026027628">Chrome automaticky otvára odkazy na YouTube v režime inkognito.</translation>
 <translation id="1081114897601629648">Nasledujúce heslá neboli importované do Správcu hesiel Google, pretože nespĺňajú požiadavky.</translation>
 <translation id="1086486568852410168">Vyhľadávať pomocou funkcie Google Lens</translation>
@@ -164,6 +165,7 @@ Nové záložky sa nebudú môcť ukladať do vášho účtu, kým niektoré neo
 <translation id="4647910807533196601">Otvorenie najnovšej karty v Chrome.</translation>
 <translation id="4693084815234024320">Ste v režime inkognito Chromu</translation>
 <translation id="4713740144985377441">Ak chcete nahrať súbor, vráťte sa do Chromu</translation>
+<translation id="472030797110265740">Gemini v Chrome používa automatickú navigáciu, aby mohol pracovať vo vašich kartách a plniť zadané úlohy. <ph name="BEGIN_LINK" />Ďalšie informácie<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Používajte Chrome kdekoľvek</translation>
 <translation id="4733290155432110050">Prejdite priamo do Chromu</translation>
 <translation id="4738647308035481133">Stránka prehliadača Google Chrome</translation>
@@ -245,6 +247,7 @@ Pred prepnutím účtov skúste počkať niekoľko minút. Ak ich prepnete teraz
 <translation id="6373751563207403289">Kontrola bezpečnosti vás chráni pred porušeniami ochrany údajov, nebezpečnými webmi a ďalšími hrozbami. Dostávajte upozornenia na všetky problémy s ochranou súkromia alebo zabezpečením, ktoré pre vás Chrome zistí.</translation>
 <translation id="6389317667633680932">Preskúmajte nové funkcie, ktoré vám pomôžu využívať Chrome naplno.</translation>
 <translation id="6427126399757991875">Vaša organizácia nastavuje Chrome…</translation>
+<translation id="6453685805545451386">Plňte úlohy pomocou automatickej navigácie v prehliadači Chrome</translation>
 <translation id="6481963882741794338">Prepojte Chrome a ďalšie služby Googlu na prispôsobenie a ďalšie účely</translation>
 <translation id="6484712497741564393">Prihlásili ste sa ako <ph name="EMAIL" />.
 

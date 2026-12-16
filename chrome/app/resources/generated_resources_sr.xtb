@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Претражите помоћу Google објектива</translation>
 <translation id="1090126737595388931">Није покренута ниједна позадинска апликација</translation>
 <translation id="109038914521989341">Унесите разлог за копирање ових података:</translation>
+<translation id="1092336815781089546">Искључите да бисте пребацили страницу на Фокус</translation>
 <translation id="1094158807129647987">Упитајте о: <ph name="SELECTION" /></translation>
 <translation id="1095879482467973146">Google менаџер лозинки на вебу</translation>
 <translation id="1097016918605049747">Превођење ове странице није успело</translation>
@@ -1914,6 +1915,7 @@
 <translation id="3088052000289932193">Сајт користи MIDI</translation>
 <translation id="3088325635286126843">&amp;Преименуј...</translation>
 <translation id="3089137131053189723">Претрага је обрисана</translation>
+<translation id="3089311951553368322">Промоција је одбачена</translation>
 <translation id="3093714882666365141">Не дозвољавај сајтовима да инсталирају обрађиваче плаћања</translation>
 <translation id="3094521107841754472">Цена је промењена из <ph name="PREVIOUS_PRICE" /> у <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Испробајте нови стил у подешавањима. Увек можете да се вратите на класичан изглед.</translation>
@@ -2608,6 +2610,7 @@
 <translation id="3786224729726357296">Избриши податке о сајту и дозволе за <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Статични ред</translation>
 <translation id="3787434344076711519">Чека се превод</translation>
+<translation id="378881628763859478">Следећи састанак је сутра у <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint и OneDrive фајлови</translation>
 <translation id="3789493399245366422">преко целог екрана, цео екран, увећај, стапајући режим, сакриј траку с алаткама, презентација, F11</translation>
 <translation id="3789841737615482174">Инсталирај</translation>
@@ -2889,6 +2892,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Подешавања су сачувана. Синхронизација је почела.</translation>
+<translation id="4090539374356483788">Нема састанака данас</translation>
 <translation id="4091346685368677743">Дели са системским звуком. Звук на овом уређају ће бити искључен да би се спречило стварање еха.</translation>
 <translation id="4092709865241032354">Да бисте помогли Google менаџеру лозинки да чува информације о пријављивању, додајте корисничко име за овај сајт</translation>
 <translation id="4093955363990068916">Локална датотека:</translation>
@@ -2928,6 +2932,7 @@
 <translation id="4135370802895537423">Отвори линк у десном приказу</translation>
 <translation id="4137923333452716643">Истакните текст за који желите да се отвара у режиму читања</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID уређај је повезан</translation>
+<translation id="4142827529465076053">Задржано: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Увек отварај помоћу системског приказивача</translation>
 <translation id="4148957013307229264">Инсталирање...</translation>
 <translation id="4150201353443180367">Екран</translation>
@@ -4021,6 +4026,7 @@
 <translation id="5357010010552553606">Није им дозвољено да аутоматски уђу у режим целог екрана</translation>
 <translation id="5359910752122114278">1 резултат</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> картица</translation>
+<translation id="5361178654165527562">Састанци за наредних 7 дана приказују се овде</translation>
 <translation id="5362741141255528695">Изаберите датотеку приватног кључа.</translation>
 <translation id="536278396489099088">Статус и извештаји система ChromeOS</translation>
 <translation id="5362916924854054326">Не приказуј SharePoint и OneDrive фајлове</translation>
@@ -4501,6 +4507,7 @@
   Јавни експонент (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> бит(ов)а):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Дозволи чување података</translation>
+<translation id="5915683862610989323">Закажи за касније</translation>
 <translation id="5916664084637901428">Укључено</translation>
 <translation id="59174027418879706">Омогућено</translation>
 <translation id="5922493635960054020">Блокирај приступ оптимизатору JavaScript-а на сајтовима које први пут посећујем. Захтева Безбедно прегледање</translation>
@@ -5630,6 +5637,7 @@
 <translation id="71200494435060621">Придружите се као <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Паметне црте</translation>
 <translation id="7123030151043029868">Дозвољено им је да аутоматски преузимају више фајлова</translation>
+<translation id="7123552243137865079">Састанци за данас и сутра приказују се овде</translation>
 <translation id="7124712201233930202">Смернице организације нису испоштоване</translation>
 <translation id="7125576351373654452">Пријавите се да бисте преузели додатке и друго на свим уређајима</translation>
 <translation id="7127980134843952133">Историја преузимања</translation>
@@ -6013,6 +6021,7 @@
 <translation id="7517292544534877198">Користите Google подразумевано шифровање за лозинке на Google налогу</translation>
 <translation id="7517959947270534934">Члан породице тренутно не може да прима лозинке. Затражите му да ажурира Chrome и синхронизује лозинке.</translation>
 <translation id="7518079994230200553">Ова опција тренутно није доступна.</translation>
+<translation id="7518369641379048523">Прешли сте на вертикалне картице</translation>
 <translation id="752021853309481824">Да би вам сачуване информације и други садржај били доступни на свим уређајима, пријавите се као <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Прикажи пречице</translation>
 <translation id="7521805955117875767">Трака са обележивачима је скривена јер је нисте скоро користили</translation>
@@ -6461,6 +6470,7 @@
 <translation id="803639495237134713">Прилагоди тастерску пречицу</translation>
 <translation id="8036504271468642248">Претходна реченица</translation>
 <translation id="8037117027592400564">Читање свог текста изговореног помоћу синтетизованог говора</translation>
+<translation id="8037262207035689217">Прешли сте на <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Питај (подразумевано)</translation>
 <translation id="803771048473350947">Датотека</translation>
 <translation id="8037801708772278989">Проверено малопре</translation>
@@ -6577,6 +6587,7 @@
 <translation id="8160775796528709999">Омогућите титл уживо у подешавањима да бисте преузимали титл за аудио и видео</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Настави прегледање</translation>
+<translation id="8162119658466024976">Следећи састанак је: <ph name="DAY" /> у <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Премести картицу у нов прозор}one{Премести картице у нов прозор}few{Премести картице у нов прозор}other{Премести картице у нов прозор}}</translation>
 <translation id="8163152278172770963">Не дозвољавајте сајтовима да аутоматски улазе у слику у слици</translation>
 <translation id="8163708146810922598">најстарије</translation>
