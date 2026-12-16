@@ -10,12 +10,14 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Point;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -327,6 +329,17 @@ class BookmarkBarButton extends LinearLayout {
      */
     public void setTitle(@Nullable String title) {
         mTitle.setText(title);
+
+        // Untitled buttons show only their icon, so drop the gap between the icon and the title.
+        int iconMarginEnd =
+                TextUtils.isEmpty(title)
+                        ? 0
+                        : getResources()
+                                .getDimensionPixelSize(R.dimen.bookmark_bar_button_icon_margin_end);
+        MarginLayoutParams iconParams = (MarginLayoutParams) mIcon.getLayoutParams();
+        if (iconParams.getMarginEnd() == iconMarginEnd) return;
+        iconParams.setMarginEnd(iconMarginEnd);
+        mIcon.setLayoutParams(iconParams);
     }
 
     /**

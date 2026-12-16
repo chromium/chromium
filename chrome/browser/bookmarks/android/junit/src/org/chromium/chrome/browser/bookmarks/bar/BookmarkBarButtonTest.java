@@ -23,6 +23,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup.MarginLayoutParams;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
@@ -373,6 +374,29 @@ public class BookmarkBarButtonTest {
                 TimeUnit.MILLISECONDS);
         verify(mClickCallback).onClickWithMeta(KeyEvent.META_CTRL_ON, /* buttonState= */ 0);
         verify(mLongClickListener, never()).onLongClick(any());
+    }
+
+    @Test
+    public void testSetTitle_EmptyTitleRemovesIconMarginEnd() {
+        int titledIconMarginEnd =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.bookmark_bar_button_icon_margin_end);
+        assertTrue(titledIconMarginEnd > 0);
+
+        mButton.setTitle("");
+        assertEquals(0, getIconMarginEnd());
+
+        mButton.setTitle("Title");
+        assertEquals(titledIconMarginEnd, getIconMarginEnd());
+
+        mButton.setTitle(null);
+        assertEquals(0, getIconMarginEnd());
+    }
+
+    private int getIconMarginEnd() {
+        View icon = mButton.findViewById(R.id.bookmark_bar_button_icon);
+        return ((MarginLayoutParams) icon.getLayoutParams()).getMarginEnd();
     }
 
     private boolean dispatchKey(int action, int keyCode, int metaState) {
