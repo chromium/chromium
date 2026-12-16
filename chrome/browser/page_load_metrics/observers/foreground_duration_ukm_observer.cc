@@ -67,14 +67,9 @@ void ForegroundDurationUKMObserver::OnComplete(
   // When a navigation replaces this page, the page end time is the start of
   // that navigation. Ending the session there counts the time between
   // navigation start and commit for the new page only (see `OnStart()`).
-  // `END_STOP` is the exception: stopping a load sets a page end time, but the
-  // page stays open, so that time does not end the session.
-  const page_load_metrics::PageEndReason page_end_reason =
-      GetDelegate().GetPageEndReason();
-  const bool use_page_end_time =
-      page_end_reason != page_load_metrics::END_NONE &&
-      page_end_reason != page_load_metrics::END_STOP;
-  if (!use_page_end_time) {
+  if (GetDelegate().GetPageEndReason() == page_load_metrics::END_NONE) {
+    // The page end time is expected to be set by now. Fall back to the current
+    // time if it is not.
     RecordUkmIfInForeground(base::TimeTicks::Now());
     return;
   }

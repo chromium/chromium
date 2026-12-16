@@ -274,7 +274,6 @@ PageLoadTracker::PageLoadTracker(
       visibility_tracker_(base::DefaultTickClock::GetInstance(),
                           *in_foreground),
       did_commit_(false),
-      page_end_reason_(END_NONE),
       page_end_user_initiated_info_(UserInitiatedInfo::NotUserInitiated()),
       started_in_foreground_(in_foreground),
       prerendering_state_(navigation_handle->IsInPrerenderedMainFrame()
@@ -487,6 +486,11 @@ void PageLoadTracker::Commit(content::NavigationHandle* navigation_handle) {
   url_ = navigation_handle->GetURL();
   // Some transitions (like CLIENT_REDIRECT) are only known at commit time.
   user_initiated_info_.user_gesture = navigation_handle->HasUserGesture();
+
+  // A page end that was notified while this load was provisional does not
+  // apply to the page that has now committed. For example, a stop does not
+  // cancel a navigation that is already committing.
+  ResetPageEnd();
 
   if (navigation_handle->IsInMainFrame()) {
     largest_contentful_paint_handler_.RecordMainFrameTreeNodeId(
@@ -880,8 +884,7 @@ void PageLoadTracker::UpdatePageEndInternal(
   // for details.
   if (timestamp < navigation_start_) {
     RecordInternalError(ERR_END_BEFORE_NAVIGATION_START);
-    page_end_reason_ = END_NONE;
-    page_end_time_ = base::TimeTicks();
+    ResetPageEnd();
     return;
   }
   page_end_reason_ = page_end_reason;
@@ -906,6 +909,12 @@ void PageLoadTracker::UpdatePageEndInternal(
       observer->OnPrimaryPageRenderProcessGone();
     }
   }
+}
+
+void PageLoadTracker::ResetPageEnd() {
+  page_end_reason_ = END_NONE;
+  page_end_user_initiated_info_ = UserInitiatedInfo::NotUserInitiated();
+  page_end_time_ = base::TimeTicks();
 }
 
 void PageLoadTracker::MediaStartedPlaying(
@@ -1334,11 +1343,9 @@ void PageLoadTracker::OnRestoreFromBackForwardCache(
                                             navigation_handle);
   }
 
-  // Reset the page end reason to END_NONE. The page has been restored, its
-  // previous end reason is no longer relevant. Similarly, its page end time is
-  // no longer accurate, so reset that as well.
-  page_end_reason_ = END_NONE;
-  page_end_time_ = base::TimeTicks();
+  // Reset the page end state. The page has been restored, so its previous end
+  // reason, user-initiated info, and end time are no longer relevant.
+  ResetPageEnd();
 }
 
 void PageLoadTracker::AddCustomUserTimings(

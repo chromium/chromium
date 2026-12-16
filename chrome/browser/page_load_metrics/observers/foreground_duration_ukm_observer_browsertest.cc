@@ -196,9 +196,9 @@ IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest, TabSwitching) {
   ExpectMetricCountForUrl(url2, "ForegroundDuration", 3);
 }
 
-// Regression test for crbug.com/40223827. Stopping a load sets the page end
-// time, but the page stays open. A session that starts after the stop must not
-// record a negative duration when the tab closes.
+// Regression test for crbug.com/40223827. A stop used to set the page end time
+// while the page stayed open, so a session that started after the stop
+// recorded a negative duration when the tab closed.
 IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest,
                        NonNegativeAfterStopAndTabSwitch) {
   StartHttpsServer(net::EmbeddedTestServer::CERT_OK);
@@ -206,7 +206,7 @@ IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest,
   GURL url2 = https_test_server()->GetURL("/form.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
 
-  // Set the page end time while the page stays open.
+  // Stop the load. The page stays open.
   web_contents()->Stop();
 
   // Open a second foreground tab, which hides tab 0, then switch back so that

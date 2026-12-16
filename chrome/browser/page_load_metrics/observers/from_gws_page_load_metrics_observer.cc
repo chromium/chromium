@@ -59,12 +59,6 @@ const char kHistogramFromGWSAbortNewNavigationBeforeInteraction[] =
 const char kHistogramFromGWSAbortStopBeforeCommit[] =
     "PageLoad.Clients.FromGoogleSearch.Experimental.AbortTiming.Stop."
     "BeforeCommit";
-const char kHistogramFromGWSAbortStopBeforePaint[] =
-    "PageLoad.Clients.FromGoogleSearch.Experimental.AbortTiming.Stop."
-    "AfterCommit.BeforePaint";
-const char kHistogramFromGWSAbortStopBeforeInteraction[] =
-    "PageLoad.Clients.FromGoogleSearch.Experimental.AbortTiming.Stop."
-    "AfterPaint.BeforeInteraction";
 const char kHistogramFromGWSAbortCloseBeforeCommit[] =
     "PageLoad.Clients.FromGoogleSearch.Experimental.AbortTiming.Close."
     "BeforeCommit";
@@ -135,10 +129,6 @@ namespace {
 void LogCommittedAbortsBeforePaint(PageAbortReason abort_reason,
                                    base::TimeDelta page_end_time) {
   switch (abort_reason) {
-    case PageAbortReason::ABORT_STOP:
-      PAGE_LOAD_HISTOGRAM(internal::kHistogramFromGWSAbortStopBeforePaint,
-                          page_end_time);
-      break;
     case PageAbortReason::ABORT_CLOSE:
       PAGE_LOAD_HISTOGRAM(internal::kHistogramFromGWSAbortCloseBeforePaint,
                           page_end_time);
@@ -173,10 +163,6 @@ void LogCommittedAbortsBeforePaint(PageAbortReason abort_reason,
 void LogAbortsAfterPaintBeforeInteraction(
     const page_load_metrics::PageAbortInfo& abort_info) {
   switch (abort_info.reason) {
-    case PageAbortReason::ABORT_STOP:
-      PAGE_LOAD_HISTOGRAM(internal::kHistogramFromGWSAbortStopBeforeInteraction,
-                          abort_info.time_to_abort);
-      break;
     case PageAbortReason::ABORT_CLOSE:
       PAGE_LOAD_HISTOGRAM(
           internal::kHistogramFromGWSAbortCloseBeforeInteraction,

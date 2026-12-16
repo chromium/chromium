@@ -20,6 +20,7 @@
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "components/page_load_metrics/browser/test_metrics_web_contents_observer_embedder.h"
 #include "components/page_load_metrics/common/features.h"
+#include "components/page_load_metrics/common/page_end_reason.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
 #include "content/public/browser/back_forward_cache.h"
@@ -1324,6 +1325,21 @@ TEST_P(MetricsWebContentsObserverTest, CustomUserTimingFromSubFrame) {
     EXPECT_TRUE(bad_message_observer.got_bad_message());
   }
   EXPECT_EQ(0, CountUpdatedCustomUserTimingReported());
+}
+
+// A stop does not cancel a navigation that is already committing. When that
+// navigation commits, the stop does not count as the end of its page.
+TEST_P(MetricsWebContentsObserverTest,
+       StopBeforeCommitDoesNotEndCommittedPage) {
+  std::unique_ptr<NavigationSimulator> navigation =
+      NavigationSimulator::CreateBrowserInitiated(GURL(kDefaultTestUrl),
+                                                  web_contents());
+  navigation->ReadyToCommit();
+  observer()->NavigationStopped();
+  navigation->Commit();
+
+  EXPECT_EQ(observer()->GetDelegateForCommittedLoad().GetPageEndReason(),
+            END_NONE);
 }
 
 class MetricsWebContentsObserverBackForwardCacheTest

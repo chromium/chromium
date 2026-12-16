@@ -66,8 +66,8 @@ TEST_F(ForegroundDurationUKMObserverTest, SessionEndsWhenNextNavigationStarts) {
   EXPECT_THAT(ForegroundDurations(), ElementsAre(5000, 5000));
 }
 
-// Stopping a load sets the page end time, but the page stays open. The session
-// runs until the tab closes.
+// Stopping a load does not end the page, which stays open. The session runs
+// until the tab closes.
 TEST_F(ForegroundDurationUKMObserverTest, StoppedPageRunsUntilClose) {
   NavigateAndCommit(GURL(kUrl1));
   task_environment()->FastForwardBy(base::Seconds(1));
@@ -78,8 +78,8 @@ TEST_F(ForegroundDurationUKMObserverTest, StoppedPageRunsUntilClose) {
   EXPECT_THAT(ForegroundDurations(), ElementsAre(5000));
 }
 
-// Regression test for crbug.com/40223827. The page end time set by a stop
-// precedes a later show, which used to produce a negative duration.
+// Regression test for crbug.com/40223827. A stop used to set the page end
+// time, which then preceded a later show and produced a negative duration.
 TEST_F(ForegroundDurationUKMObserverTest, StopThenHideShowThenClose) {
   NavigateAndCommit(GURL(kUrl1));
   task_environment()->FastForwardBy(base::Seconds(1));

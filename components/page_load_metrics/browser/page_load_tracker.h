@@ -459,6 +459,10 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
                              base::TimeTicks timestamp,
                              bool is_certainly_browser_timestamp);
 
+  // Resets the page end reason, user-initiated info, and time to their initial
+  // unset state.
+  void ResetPageEnd();
+
   // Given a |time|, returns the duration between |navigation_start_| and
   // |time|. |time| must be greater than or equal to |navigation_start_|.
   // Returns nullopt if and only if the |time| passed is nullopt.
@@ -495,8 +499,9 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   std::unique_ptr<FailedProvisionalLoadInfo> failed_provisional_load_info_;
 
   // Will be END_NONE if we have not ended this load yet. Otherwise will
-  // be the first page end reason encountered.
-  PageEndReason page_end_reason_;
+  // be the first page end reason encountered. Reset when the load commits,
+  // because an end notified before the commit does not apply to the page.
+  PageEndReason page_end_reason_ = END_NONE;
 
   // Whether the page end cause for this page load was user initiated. For
   // example, if this page load was ended by a new navigation, this field tracks

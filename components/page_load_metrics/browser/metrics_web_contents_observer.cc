@@ -906,8 +906,12 @@ void MetricsWebContentsObserver::FinalizeCurrentlyCommittedLoad(
 }
 
 void MetricsWebContentsObserver::NavigationStopped() {
+  // A stop ends the navigations that have not committed. It does not end the
+  // committed page, which stays open.
   // TODO(csharrison): Use a more user-initiated signal for STOP.
-  NotifyPageEndAllLoads(END_STOP, UserInitiatedInfo::NotUserInitiated());
+  NotifyPageEndProvisionalLoadsWithTimestamp(
+      END_STOP, UserInitiatedInfo::NotUserInitiated(), base::TimeTicks::Now(),
+      /*is_certainly_browser_timestamp=*/true);
 }
 
 void MetricsWebContentsObserver::OnInputEvent(
@@ -1049,6 +1053,16 @@ void MetricsWebContentsObserver::NotifyPageEndAllLoadsWithTimestamp(
     primary_page_->NotifyPageEnd(page_end_reason, user_initiated_info,
                                  timestamp, is_certainly_browser_timestamp);
   }
+  NotifyPageEndProvisionalLoadsWithTimestamp(page_end_reason,
+                                             user_initiated_info, timestamp,
+                                             is_certainly_browser_timestamp);
+}
+
+void MetricsWebContentsObserver::NotifyPageEndProvisionalLoadsWithTimestamp(
+    PageEndReason page_end_reason,
+    UserInitiatedInfo user_initiated_info,
+    base::TimeTicks timestamp,
+    bool is_certainly_browser_timestamp) {
   for (const auto& kv : provisional_loads_) {
     kv.second->NotifyPageEnd(page_end_reason, user_initiated_info, timestamp,
                              is_certainly_browser_timestamp);

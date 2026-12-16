@@ -320,6 +320,14 @@ class MetricsWebContentsObserver
                                           base::TimeTicks timestamp,
                                           bool is_certainly_browser_timestamp);
 
+  // Notifies only the loads that have not committed, provisional and aborted,
+  // that we performed an action that might abort them.
+  void NotifyPageEndProvisionalLoadsWithTimestamp(
+      PageEndReason page_end_reason,
+      UserInitiatedInfo user_initiated_info,
+      base::TimeTicks timestamp,
+      bool is_certainly_browser_timestamp);
+
   // Register / Unregister input event callback to given RenderFrameHost
   void RegisterInputEventObserver(content::RenderFrameHost* host);
   void UnregisterInputEventObserver(content::RenderFrameHost* host);

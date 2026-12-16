@@ -24,8 +24,6 @@ extern const char kHistogramFromGWSLargestContentfulPaint[];
 extern const char kHistogramFromGWSParseStartToFirstContentfulPaint[];
 extern const char kHistogramFromGWSParseStart[];
 extern const char kHistogramFromGWSFirstInputDelay[];
-extern const char kHistogramFromGWSAbortStopBeforePaint[];
-extern const char kHistogramFromGWSAbortStopBeforeInteraction[];
 extern const char kHistogramFromGWSAbortStopBeforeCommit[];
 extern const char kHistogramFromGWSAbortCloseBeforePaint[];
 extern const char kHistogramFromGWSAbortCloseBeforeInteraction[];

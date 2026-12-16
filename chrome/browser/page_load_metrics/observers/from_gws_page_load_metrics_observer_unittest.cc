@@ -863,17 +863,18 @@ TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforeCommitSearchToSearch) {
       internal::kHistogramFromGWSAbortStopBeforeCommit, 0);
 }
 
-TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforePaint) {
+// A stop does not end a page that has committed, so it is not an abort of that
+// page. The page is aborted when the tab is closed.
+TEST_F(FromGWSPageLoadMetricsObserverTest, StopThenCloseBeforePaint) {
   NavigateAndCommit(GURL(kGoogleSearchResultsUrl));
   NavigateAndCommit(GURL("http://example.test"));
   SimulateTimingWithoutPaint();
   // Simulate the user pressing the stop button.
   web_contents()->Stop();
-  // Now close the tab. This will trigger logging for the prior navigation which
-  // was stopped above.
+  // Now close the tab. This will trigger logging for the prior navigation.
   DeleteContents();
   tester()->histogram_tester().ExpectTotalCount(
-      internal::kHistogramFromGWSAbortStopBeforePaint, 1);
+      internal::kHistogramFromGWSAbortCloseBeforePaint, 1);
 }
 
 TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforeCommitAndBeforePaint) {
@@ -883,8 +884,8 @@ TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforeCommitAndBeforePaint) {
   SimulateTimingWithoutPaint();
   // Now start a second navigation, but don't commit it.
   tester()->StartNavigation(GURL("https://www.google.com"));
-  // Simulate the user pressing the stop button. This should cause us to record
-  // stop metrics for the FromGWS committed load, too.
+  // Simulate the user pressing the stop button. This stops the second
+  // navigation, but does not end the FromGWS committed load.
   web_contents()->Stop();
   // Simulate closing the tab.
   DeleteContents();
@@ -892,7 +893,7 @@ TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforeCommitAndBeforePaint) {
   tester()->histogram_tester().ExpectTotalCount(
       internal::kHistogramFromGWSAbortStopBeforeCommit, 0);
   tester()->histogram_tester().ExpectTotalCount(
-      internal::kHistogramFromGWSAbortStopBeforePaint, 1);
+      internal::kHistogramFromGWSAbortCloseBeforePaint, 1);
 }
 
 TEST_F(FromGWSPageLoadMetricsObserverTest, CloseBeforeCommit) {
@@ -994,17 +995,16 @@ TEST_F(FromGWSPageLoadMetricsObserverTest, NewNavigationBeforeInteraction) {
       internal::kHistogramFromGWSAbortNewNavigationBeforeInteraction, 1);
 }
 
-TEST_F(FromGWSPageLoadMetricsObserverTest, StopBeforeInteraction) {
+TEST_F(FromGWSPageLoadMetricsObserverTest, StopThenCloseBeforeInteraction) {
   NavigateAndCommit(GURL(kGoogleSearchResultsUrl));
   NavigateAndCommit(GURL("http://example.test"));
   SimulateTimingWithFirstPaint();
   // Simulate the user pressing the stop button.
   web_contents()->Stop();
-  // Now close the tab. This will trigger logging for the prior navigation which
-  // was stopped above.
+  // Now close the tab. This will trigger logging for the prior navigation.
   DeleteContents();
   tester()->histogram_tester().ExpectTotalCount(
-      internal::kHistogramFromGWSAbortStopBeforeInteraction, 1);
+      internal::kHistogramFromGWSAbortCloseBeforeInteraction, 1);
 }
 
 TEST_F(FromGWSPageLoadMetricsObserverTest, CloseBeforeInteraction) {

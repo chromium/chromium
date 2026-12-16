@@ -79,7 +79,8 @@ enum PageAbortReason {
   // clicks, typing in the omnibox (not a reload), and form submissions.
   ABORT_NEW_NAVIGATION,
 
-  // The page load was stopped (e.g. the user presses the stop X button).
+  // The navigation was stopped before it committed (e.g. the user presses the
+  // stop X button).
   ABORT_STOP,
 
   // Page load ended due to closing the tab or browser.
@@ -212,7 +213,7 @@ PageAbortInfo GetPageAbortInfo(const PageLoadMetricsObserverDelegate& delegate);
 // Get the duration of time that the page spent in the foreground, from
 // navigation start until one of the following events:
 // * the load of the main resource fails
-// * the page load is stopped
+// * the page load is stopped before it commits
 // * the tab hosting the page is closed
 // * the render process hosting the page goes away
 // * a new navigation which later commits is initiated in the same tab

@@ -35,7 +35,9 @@ enum PageEndReason {
   // clicks, typing in the omnibox (not a reload), and form submissions.
   END_NEW_NAVIGATION = 4,
 
-  // The page load was stopped (e.g. the user presses the stop X button).
+  // The navigation was stopped before it committed (e.g. the user presses the
+  // stop X button). Stopping the load of a page that has already committed
+  // does not end the page, which stays open.
   END_STOP = 5,
 
   // Page load ended due to closing the tab or browser.
