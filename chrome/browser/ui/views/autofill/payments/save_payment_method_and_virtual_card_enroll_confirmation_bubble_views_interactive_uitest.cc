@@ -467,7 +467,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_NE(BubbleView(), nullptr);
   EXPECT_NE(BubbleView()->GetBubbleFrameView()->title(), nullptr);
 
-  EXPECT_EQ(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
+  EXPECT_NE(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
                 DialogViewId::BUBBLE_TITLE_ICON),
             nullptr);
 }
@@ -531,6 +531,23 @@ IN_PROC_BROWSER_TEST_F(
   GetController()->HideIconAndBubble();
   EXPECT_EQ(BubbleView(), nullptr);
   EXPECT_FALSE(GetIconAccessor().GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    VirtualCardEnrollConfirmationBubbleViewsInteractiveUiTest,
+    ShowFailureBubbleView_TitleIcon) {
+  VirtualCardEnrollmentFields enrollment_fields;
+  enrollment_fields.credit_card = test::GetCreditCard();
+  test_api(*GetController())
+      .SetUiModel(
+          std::make_unique<VirtualCardEnrollUiModel>(enrollment_fields));
+
+  ShowBubble(/*is_vcn_enrolled=*/false);
+
+  EXPECT_NE(BubbleView(), nullptr);
+  EXPECT_NE(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
+                DialogViewId::BUBBLE_TITLE_ICON),
+            nullptr);
 }
 
 }  // namespace autofill

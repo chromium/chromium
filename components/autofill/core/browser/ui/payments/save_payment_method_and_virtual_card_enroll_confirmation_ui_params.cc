@@ -111,9 +111,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForVirtualCardSuccess() {
+  // Virtual card enrollment is a server-side action with no local fallback,
+  // so the Google Wallet logo is shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/true,
-      /*should_display_wallet_logo=*/false,
+      /*should_display_wallet_logo=*/true,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_VIRTUAL_CARD_ENROLL_CONFIRMATION_SUCCESS_TITLE_TEXT),
@@ -174,11 +176,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForVirtualCardFailure(const std::u16string card_label) {
-  // The Google Wallet logo is not shown, consistent with the virtual card
-  // enrollment success bubble.
+  // There is no local fallback for a failed virtual card enrollment, so the
+  // Google Wallet logo is still shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/false,
+      /*should_display_wallet_logo=*/true,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_VIRTUAL_CARD_ENROLL_CONFIRMATION_FAILURE_TITLE_TEXT),
