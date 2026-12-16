@@ -11,6 +11,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/commerce/core/mock_shopping_service.h"
@@ -38,6 +39,7 @@
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_commands.h"
@@ -93,12 +95,15 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_coordinator.h"
+#import "ios/chrome/browser/side_swipe/ui_bundled/swipe_view.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_recent_tab_browser_agent.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/tabs/model/tab_helper_util.h"
 #import "ios/chrome/browser/tabs/ui_bundled/foreground_tab_animation_view.h"
+#import "ios/chrome/browser/tabs/ui_bundled/switch_to_tab_animation_view.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
@@ -252,6 +257,7 @@ class BrowserViewControllerTest : public BlockCleanupTest {
     AutocompleteBrowserAgent::CreateForBrowser(browser_.get());
     BrowserViewVisibilityNotifierBrowserAgent::CreateForBrowser(browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+    SnapshotBrowserAgent::CreateForBrowser(browser_.get());
     DiscoverFeedVisibilityBrowserAgent::CreateForBrowser(browser_.get());
     BrowserViewVisibilityNotifierBrowserAgent::CreateForBrowser(browser_.get());
 
@@ -402,6 +408,8 @@ class BrowserViewControllerTest : public BlockCleanupTest {
     dependencies.bookmarksCoordinator = bookmarks_coordinator_;
     dependencies.fullscreenBrowserAgent =
         FullscreenBrowserAgent::FromBrowser(browser_.get());
+    dependencies.snapshotBrowserAgent =
+        SnapshotBrowserAgent::FromBrowser(browser_.get());
     dependencies.tabUsageRecorderBrowserAgent =
         tab_usage_recorder_browser_agent_;
     dependencies.layoutGuideCenter =
@@ -1531,4 +1539,84 @@ TEST_F(BrowserViewControllerTest,
   EXPECT_TRUE(bvc_.canBecomeFirstResponder);
   EXPECT_TRUE(bvc_.isFirstResponder);
   EXPECT_EQ(bvc_.nextResponder, key_commands_provider_);
+}
+
+namespace {
+
+// Observer that injects fixed obscured insets into `FullscreenBrowserAgent`
+// during inset invalidation.
+class FixedInsetsFullscreenObserver : public FullscreenBrowserAgentObserver {
+ public:
+  FixedInsetsFullscreenObserver(CGFloat top, CGFloat bottom)
+      : top_(top), bottom_(bottom) {}
+
+  void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
+    agent->AddObscuredInsetRange(UIRectEdgeTop, 0.0, top_);
+    agent->AddObscuredInsetRange(UIRectEdgeBottom, 0.0, bottom_);
+  }
+
+  void WillUpdateState(FullscreenBrowserAgent* agent) override {
+    agent->AddObscuredInset(UIRectEdgeTop, top_);
+    agent->AddObscuredInset(UIRectEdgeBottom, bottom_);
+  }
+
+ private:
+  CGFloat top_;
+  CGFloat bottom_;
+};
+
+}  // namespace
+
+// Verifies that switching tabs on compact screens sizes `SwipeView` margins
+// from `FullscreenBrowserAgent::insets()` for web pages and the safe-area top
+// inset for regular NTPs, rather than passing 0.
+TEST_F(BrowserViewControllerTest, SwitchToTabUsesFullscreenInsetsForSwipeView) {
+  if (CanShowTabStrip(bvc_)) {
+    return;
+  }
+
+  constexpr CGFloat kTopInset = 88.0;
+  constexpr CGFloat kBottomInset = 54.0;
+  constexpr CGFloat kTestSafeAreaTop = 47.0;
+
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  FixedInsetsFullscreenObserver observer(kTopInset, kBottomInset);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      scoped_observation(&observer);
+  scoped_observation.Observe(fullscreen_agent);
+  fullscreen_agent->InvalidateInsetRange();
+
+  UIView* root_view = bvc_.view;
+  web::WebState* web_state = ActiveWebState();
+  [bvc_ switchToTabWithWebState:web_state
+              animationPosition:SwitchToTabAnimationPositionAfter
+                topToolbarImage:nil
+             bottomToolbarImage:nil];
+
+  SwipeView* swipe_view =
+      chrome_test_util::FindViewByClass<SwipeView>(root_view);
+  ASSERT_TRUE(swipe_view);
+  EXPECT_EQ(swipe_view.topMargin, fullscreen_agent->insets().top);
+  EXPECT_EQ(swipe_view.bottomMargin, fullscreen_agent->insets().bottom);
+
+  // Clean up the animation view before testing the NTP case.
+  UIView* animation_view =
+      chrome_test_util::FindViewByClass<SwitchToTabAnimationView>(root_view);
+  [animation_view removeFromSuperview];
+
+  safe_area_provider_.fakeSafeArea =
+      UIEdgeInsetsMake(kTestSafeAreaTop, 0, 0, 0);
+  LoadNTP(web_state);
+  [bvc_ switchToTabWithWebState:web_state
+              animationPosition:SwitchToTabAnimationPositionAfter
+                topToolbarImage:nil
+             bottomToolbarImage:nil];
+
+  SwipeView* ntp_swipe_view =
+      chrome_test_util::FindViewByClass<SwipeView>(root_view);
+  ASSERT_TRUE(ntp_swipe_view);
+  EXPECT_EQ(ntp_swipe_view.topMargin, kTestSafeAreaTop);
+  EXPECT_EQ(ntp_swipe_view.bottomMargin, 0.0);
 }

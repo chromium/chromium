@@ -2350,6 +2350,18 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   }
 }
 
+// Returns the top and bottom margins for `SwipeView` so its toolbar snapshots
+// align with the snapshot insets used by `BrowserCoordinator`.
+- (UIEdgeInsets)swipeViewMarginsForWebState:(web::WebState*)webState {
+  if (IsVisibleURLNewTabPage(webState)) {
+    if (!IsSplitToolbarMode(self) || _isOffTheRecord) {
+      return UIEdgeInsetsZero;
+    }
+    return UIEdgeInsetsMake(self.safeAreaProvider.safeArea.top, 0, 0, 0);
+  }
+  return _fullscreenBrowserAgent->insets();
+}
+
 - (void)switchToTabWithWebState:(web::WebState*)webState
               animationPosition:(SwitchToTabAnimationPosition)position
                 topToolbarImage:(UIImage*)topToolbarImage
@@ -2368,10 +2380,11 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
                             afterScreenUpdates:NO
                                  withCapInsets:UIEdgeInsetsZero];
 
+  UIEdgeInsets swipeMargins = [self swipeViewMarginsForWebState:webState];
   SwipeView* swipeView =
       [[SwipeView alloc] initWithFrame:CGRect{CGPointZero, contentFrame.size}
-                             topMargin:0
-                          bottomMargin:0];
+                             topMargin:swipeMargins.top
+                          bottomMargin:swipeMargins.bottom];
 
   [swipeView setTopToolbarImage:topToolbarImage];
   [swipeView setBottomToolbarImage:bottomToolbarImage];
