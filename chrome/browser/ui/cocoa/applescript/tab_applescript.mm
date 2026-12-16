@@ -53,18 +53,6 @@ using content::WebContents;
 
 namespace {
 
-void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
-                                  base::Value result_value) {
-  NSAppleEventDescriptor* result_descriptor =
-      AppleScript::ValueToAppleEventDescriptor(result_value);
-
-  NSAppleEventManager* manager = [NSAppleEventManager sharedAppleEventManager];
-  NSAppleEventDescriptor* reply_event =
-      [manager replyAppleEventForSuspensionID:suspension_id];
-  [reply_event setParamDescriptor:result_descriptor forKeyword:keyDirectObject];
-  [manager resumeWithSuspensionID:suspension_id];
-}
-
 struct TabStripLocation {
   const raw_ref<BrowserWindowInterface> browser;
   const raw_ref<TabStripModel> tab_strip;
@@ -553,11 +541,23 @@ std::optional<TabStripLocation> FindTabStripLocation(
     return nil;
   }
 
-  NSAppleEventManager* manager = [NSAppleEventManager sharedAppleEventManager];
   NSAppleEventManagerSuspensionID suspensionID =
-      [manager suspendCurrentAppleEvent];
-  content::RenderFrameHost::JavaScriptResultCallback callback =
-      base::BindOnce(&ResumeAppleEventAndSendReply, suspensionID);
+      [NSAppleEventManager.sharedAppleEventManager suspendCurrentAppleEvent];
+  content::RenderFrameHost::JavaScriptResultCallback callback = base::BindOnce(
+      [](NSAppleEventManagerSuspensionID suspensionID,
+         base::Value resultValue) {
+        NSAppleEventDescriptor* resultDescriptor =
+            AppleScript::ValueToAppleEventDescriptor(resultValue);
+
+        NSAppleEventManager* manager =
+            NSAppleEventManager.sharedAppleEventManager;
+        NSAppleEventDescriptor* replyEvent =
+            [manager replyAppleEventForSuspensionID:suspensionID];
+        [replyEvent setParamDescriptor:resultDescriptor
+                            forKeyword:keyDirectObject];
+        [manager resumeWithSuspensionID:suspensionID];
+      },
+      suspensionID);
 
   std::u16string script =
       base::SysNSStringToUTF16(command.evaluatedArguments[@"javascript"]);
