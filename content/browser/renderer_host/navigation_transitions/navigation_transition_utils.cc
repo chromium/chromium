@@ -18,25 +18,21 @@
 #include "components/viz/common/resources/release_callback.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/compositor/surface_utils.h"
+#include "content/browser/renderer_host/compositor_impl_android.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_cache.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_transition_config.h"
-#include "content/browser/renderer_host/render_widget_host_view_base.h"
+#include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
 #include "content/public/common/content_features.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-#include "ui/gfx/animation/animation.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/renderer_host/compositor_impl_android.h"
-#include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
-#endif
+#include "ui/gfx/animation/animation.h"
 
 namespace content {
 
@@ -92,15 +88,11 @@ void InvokeTestCallback(int index,
 }
 
 bool SupportsETC1NonPowerOfTwo(const NavigationRequest& navigation_request) {
-#if BUILDFLAG(IS_ANDROID)
   auto* rfh = navigation_request.frame_tree_node()->current_frame_host();
   auto* rwhv = rfh->GetView();
   auto* window_android = rwhv->GetNativeView()->GetWindowAndroid();
   auto* compositor = window_android->GetCompositor();
   return static_cast<CompositorImpl*>(compositor)->SupportsETC1NonPowerOfTwo();
-#else
-  return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Returns the first entry that matches `destination_token`. Returns null if no
@@ -544,7 +536,6 @@ bool NavigationTransitionUtils::
     return false;
   }
 
-#if BUILDFLAG(IS_ANDROID)
   if (!rwhv->GetNativeView() || !rwhv->GetNativeView()->GetWindowAndroid() ||
       !rwhv->GetNativeView()->GetWindowAndroid()->GetCompositor()) {
     InvokeTestCallbackForNoScreenshot(navigation_request);
@@ -553,7 +544,6 @@ bool NavigationTransitionUtils::
             CacheHitOrMissReason::kNoRootWindowOrCompositor);
     return false;
   }
-#endif
 
   if (!rwhv->IsSurfaceAvailableForCopy()) {
     // See https://crbug.com/368289857: If we hide the WebContents after a
@@ -615,7 +605,6 @@ bool NavigationTransitionUtils::
   // meaning we will capture at full-size, unless specified by tests.
   const gfx::Size output_size = g_output_size_for_test;
 
-#if BUILDFLAG(IS_ANDROID)
   auto context_provider = GetRasterContextProviderOrSetMissReason(
       rwhv, navigation_request, last_committed_entry);
   if (!context_provider) {
@@ -631,19 +620,6 @@ bool NavigationTransitionUtils::
               last_committed_entry->navigation_transition_data().unique_id(),
               /*is_copied_from_embedder=*/false, request_sequence,
               SupportsETC1NonPowerOfTwo(navigation_request)));
-#else
-  static_cast<RenderWidgetHostViewBase*>(rwhv)->CopyFromExactSurface(
-      /*src_rect=*/gfx::Rect(), output_size,
-      base::BindOnce([](const viz::CopyOutputBitmapWithMetadata& result) {
-        return result.bitmap;
-      })
-          .Then(base::BindOnce(
-              &CacheScreenshotImpl, navigation_controller.GetWeakPtr(),
-              navigation_request.GetWeakPtr(),
-              last_committed_entry->navigation_transition_data().unique_id(),
-              /*is_copied_from_embedder=*/false, request_sequence,
-              SupportsETC1NonPowerOfTwo(navigation_request))));
-#endif
 
   ++g_num_copy_requests_issued_for_testing;
 
@@ -702,7 +678,6 @@ void NavigationTransitionUtils::SetSameDocumentNavigationEntryScreenshotToken(
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
   RenderFrameHostImpl* current_rfh =
       navigation_request.frame_tree_node()->current_frame_host();
   RenderWidgetHostView* rwhv = current_rfh->GetView();
@@ -713,7 +688,6 @@ void NavigationTransitionUtils::SetSameDocumentNavigationEntryScreenshotToken(
             CacheHitOrMissReason::kNoRootWindowOrCompositor);
     return;
   }
-#endif
 
   // NOTE: `destination_token` is to set on the last committed entry (the
   // screenshot's destination), instead of the destination entry of this
