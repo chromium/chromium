@@ -104,6 +104,11 @@ bool CocoaWindowMoveLoop::IsActive() {
   return g_move_loop_active;
 }
 
+// static
+base::AutoReset<bool> CocoaWindowMoveLoop::SetActiveForTesting(bool active) {
+  return base::AutoReset<bool>(&g_move_loop_active, active);
+}
+
 CocoaWindowMoveLoop::CocoaWindowMoveLoop(NativeWidgetNSWindowBridge* owner,
                                          const NSPoint& initial_mouse_in_screen)
     : owner_(owner),

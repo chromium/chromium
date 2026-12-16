@@ -47,7 +47,9 @@ interface WebContentsNSView {
   // iteration direction is in |reverse|.
   TakeFocus(bool reverse);
 
-  // Initiate a drag from the web contents area.
+  // Initiate a drag from the web contents area. Replies with whether a
+  // dragging session started (`false` if initiation was refused or AppKit
+  // failed to create an `NSDraggingSession`).
   //
   // /!\ The last argument on this IPC does not use the term "privileged" in the
   // sense of a privileged process. (This message is sent between two non-render
@@ -61,9 +63,10 @@ interface WebContentsNSView {
             uint32 operation_mask,
             gfx.mojom.ImageSkia? image,
             gfx.mojom.Vector2d image_offset,
-            bool is_privileged);
+            bool is_privileged) => (bool started);
 
-  // Cancel an ongoing drag if it was initiated by the view.
+  // Cancel an ongoing drag initiated by the view and clear any recorded left
+  // mouse press for drag on the view.
   CancelDrag();
 
   // TODO(crbug.com/40226213): This is a work around for a bug in mojo
@@ -160,7 +163,7 @@ interface WebContentsNSViewHost {
                      content.mojom.DropData drop_data)
       => (mojo_base.mojom.FilePath file_path);
 
-  // Called in to the -draggedImage: method being called on the NSView.
+  // Called when a drag initiated by the NSView ends.
   EndDrag(uint32 drag_operation,
           gfx.mojom.PointF local_point,
           gfx.mojom.PointF screen_point);

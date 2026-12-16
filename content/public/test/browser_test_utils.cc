@@ -171,6 +171,10 @@
 #include "ash/webui/grit/ash_webui_common_resources.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "content/test/browser_test_utils_internal_mac.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include <combaseapi.h>
 #include <wrl/client.h>
@@ -1258,6 +1262,8 @@ void SimulateMouseEvent(WebContents* web_contents,
           .SetInputStateLookup(std::move(*g_saved_input_state_lookup));
     }
   }
+#elif BUILDFLAG(IS_MAC)
+  UpdateSimulatedMousePressForDragForTesting(web_contents, type, button);
 #endif
 
   web_contents_impl->GetInputEventRouter()->RouteMouseEvent(rwhvb, &mouse_event,

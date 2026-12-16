@@ -98,14 +98,15 @@ CONTENT_EXPORT
 - (void)finishDropWithData:(std::optional<content::DropData>)dropData
                    context:(const content::DropContext)context;
 
-// Called to indicate that the owning WebContents has initiated a drag.
-- (void)initiateDragWithRenderWidgetHost:(content::RenderWidgetHostImpl*)rwhi
-                                dropData:(const content::DropData&)dropData;
-
 // Returns whether the owning WebContents has an in-progress drag (i.e.
-// `initiateDragWithRenderWidgetHost:dropData:` has been called without a
-// matching `endDrag:`).
+// `initiateDragWithSecurityInfo:` has been called without a matching
+// `endDrag:`).
 - (bool)didInitiateDrag;
+
+// Applies drag security info captured at drag initiation once the NSView
+// confirms that a dragging session has started.
+- (void)initiateDragWithSecurityInfo:
+    (const content::WebContentsViewDragSecurityInfo&)securityInfo;
 
 // Called to indicate that, if the owning WebContents has initiated a drag, that
 // drag has ended. The closure will be called synchronously if the "dragend"

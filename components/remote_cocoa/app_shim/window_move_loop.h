@@ -7,6 +7,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "base/auto_reset.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -31,6 +32,9 @@ class REMOTE_COCOA_APP_SHIM_EXPORT CocoaWindowMoveLoop {
   // move loop tracks the held mouse button, so callers that would otherwise
   // start a dragging session should refuse to do so while this returns true.
   static bool IsActive();
+
+  // Overrides `IsActive()` for the lifetime of the returned resetter.
+  [[nodiscard]] static base::AutoReset<bool> SetActiveForTesting(bool active);
 
   // Initiates the drag until a mouse up event is observed, or End() is called.
   // Returns true if a mouse up event ended the loop.

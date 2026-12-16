@@ -9,14 +9,17 @@
 
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "content/browser/renderer_host/popup_menu_helper_mac.h"
 #include "content/browser/renderer_host/render_view_host_delegate_view.h"
 #include "content/browser/web_contents/web_contents_view.h"
+#include "content/browser/web_contents/web_contents_view_drag_security_info.h"
 #include "content/common/content_export.h"
 #include "content/common/web_contents_ns_view_bridge.mojom.h"
 #include "content/public/browser/clipboard_types.h"
@@ -31,6 +34,7 @@
 @class WebDragDest;
 
 namespace content {
+class RenderWidgetHostImpl;
 class RenderWidgetHostViewMac;
 class WebContentsImpl;
 class WebContentsViewDelegate;
@@ -38,6 +42,7 @@ class WebContentsViewMac;
 }
 
 namespace gfx {
+class PointF;
 class Vector2d;
 }
 
@@ -208,6 +213,18 @@ class CONTENT_EXPORT WebContentsViewMac
                           const DropData& drop_data,
                           DragPromisedFileToCallback callback) override;
 
+  // Handles the reply from `WebContentsNSView::StartDrag()`. Commits
+  // `pending_drag_security_info_` to `drag_dest_` when `started` is true, or
+  // clears pending drag state and notifies the source host of the abort when
+  // `started` is false.
+  void OnStartDragResult(bool started);
+
+  // Notifies `source_rwh` directly that drag initiation aborted with omitted
+  // coordinates, without invoking `WebContentsDelegate::HandleDragEnded()`.
+  // `source_rwh` may be `nullptr` (for example if the source host was
+  // destroyed), in which case this is a no-op.
+  void NotifyDragAborted(RenderWidgetHostImpl* source_rwh);
+
   // Return the list of child RenderWidgetHostViewMacs. This will remove any
   // destroyed instances before returning.
   std::list<RenderWidgetHostViewMac*> GetChildViews();
@@ -220,6 +237,11 @@ class CONTENT_EXPORT WebContentsViewMac
 
   // Tracks the RenderWidgetHost where the current drag started.
   base::WeakPtr<content::RenderWidgetHostImpl> drag_source_start_rwh_;
+
+  // Security info captured in `StartDragging()` while awaiting confirmation
+  // from the NSView that a dragging session started. Kept off `drag_dest_`
+  // until confirmed so a refused drag cannot disturb incoming drop hit-tests.
+  std::optional<WebContentsViewDragSecurityInfo> pending_drag_security_info_;
 
   // Our optional delegate.
   std::unique_ptr<WebContentsViewDelegate> delegate_;
@@ -267,6 +289,10 @@ class CONTENT_EXPORT WebContentsViewMac
 
   // Used by CloseTabAfterEventTrackingIfNeeded.
   base::WeakPtrFactory<WebContentsViewMac> deferred_close_weak_ptr_factory_;
+
+  // Lifetime-only weak pointer factory (never invalidated explicitly, unlike
+  // `deferred_close_weak_ptr_factory_`). Must remain the last member.
+  base::WeakPtrFactory<WebContentsViewMac> weak_ptr_factory_{this};
 };
 
 }  // namespace content

@@ -734,13 +734,13 @@ void OnWebContentsViewDelegatePerformingDropComplete(
   }
 }
 
-- (void)initiateDragWithRenderWidgetHost:(content::RenderWidgetHostImpl*)rwhi
-                                dropData:(const content::DropData&)dropData {
-  _dragSecurityInfo.OnDragInitiated(rwhi, dropData);
-}
-
 - (bool)didInitiateDrag {
   return _dragSecurityInfo.did_initiate();
+}
+
+- (void)initiateDragWithSecurityInfo:
+    (const content::WebContentsViewDragSecurityInfo&)securityInfo {
+  _dragSecurityInfo = securityInfo;
 }
 
 - (void)endDrag:(base::OnceClosure)closure {

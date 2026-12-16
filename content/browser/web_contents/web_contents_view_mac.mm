@@ -9,13 +9,17 @@
 #include <sys/stat.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #import "base/mac/mac_util.h"
 #import "base/mac/scoped_sending_event.h"
+#include "base/memory/weak_ptr.h"
 #import "base/message_loop/message_pump_apple.h"
 #include "base/task/current_thread.h"
 #include "base/task/thread_pool.h"
@@ -31,8 +35,10 @@
 #include "content/browser/renderer_host/popup_menu_helper_mac.h"
 #include "content/browser/renderer_host/render_view_host_factory.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_mac.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/browser/web_contents/web_contents_view_drag_security_info.h"
 #import "content/browser/web_contents/web_drag_dest_mac.h"
 #include "content/common/web_contents_ns_view_bridge.mojom-shared.h"
 #include "content/public/browser/browser_context.h"
@@ -44,6 +50,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/display/display_util.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -234,20 +241,25 @@ void WebContentsViewMac::StartDragging(
       static_cast<RenderWidgetHostImpl*>(source_rfh.GetRenderWidgetHost());
   // Disallow reentrant drags. This uses the destination's state because
   // the source frame might be destroyed during an active drag session.
-  if ([drag_dest_ didInitiateDrag] || drag_source_start_rwh_) {
+  if ([drag_dest_ didInitiateDrag] || pending_drag_security_info_ ||
+      drag_source_start_rwh_) {
     return;
   }
   // A window move loop already owns the held mouse button; refuse to start a
   // dragging session that would interfere with it.
   if (remote_cocoa::CocoaWindowMoveLoop::IsActive()) {
-    web_contents_->SystemDragEnded(source_rwh);
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
+    NotifyDragAborted(source_rwh);
     return;
   }
   // Likewise, a widget holding mouse capture (e.g. a tab strip during a tab
   // drag, or an open menu) owns the held mouse button; refuse to start a
   // dragging session that would interfere with its gesture.
   if (remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow()) {
-    web_contents_->SystemDragEnded(source_rwh);
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
+    NotifyDragAborted(source_rwh);
     return;
   }
   url::Origin source_origin = source_rfh.GetLastCommittedOrigin();
@@ -267,13 +279,16 @@ void WebContentsViewMac::StartDragging(
   // Checks if the drag operation is allowed by enterprise policies
   if (!GetContentClient()->browser()->IsDragAllowedByPolicy(source_endpoint,
                                                             drop_data)) {
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
     web_contents_->SystemDragEnded(source_rwh);
     return;
   }
 
   NSDragOperation mask = static_cast<NSDragOperation>(allowed_operations);
 
-  [drag_dest_ initiateDragWithRenderWidgetHost:source_rwh dropData:drop_data];
+  pending_drag_security_info_.emplace();
+  pending_drag_security_info_->OnDragInitiated(source_rwh, drop_data);
   drag_source_start_rwh_ = source_rwh->GetWeakPtr();
 
   WebContentsDelegate* contents_delegate = web_contents_->GetDelegate();
@@ -286,14 +301,20 @@ void WebContentsViewMac::StartDragging(
       source_rfh.GetProcess()->GetID();
   const blink::DocumentToken& document_token =
       static_cast<RenderFrameHostImpl&>(source_rfh).GetDocumentToken();
+  auto on_start_drag_result = base::BindOnce(
+      &WebContentsViewMac::OnStartDragResult, weak_ptr_factory_.GetWeakPtr());
   if (remote_ns_view_) {
+    if (!remote_ns_view_.is_connected()) {
+      OnStartDragResult(/*started=*/false);
+      return;
+    }
     remote_ns_view_->StartDrag(render_process_id, document_token, source_origin,
                                drop_data, mask, image, cursor_offset,
-                               is_privileged);
+                               is_privileged, std::move(on_start_drag_result));
   } else {
-    in_process_ns_view_bridge_->StartDrag(render_process_id, document_token,
-                                          source_origin, drop_data, mask, image,
-                                          cursor_offset, is_privileged);
+    in_process_ns_view_bridge_->StartDrag(
+        render_process_id, document_token, source_origin, drop_data, mask,
+        image, cursor_offset, is_privileged, std::move(on_start_drag_result));
   }
 }
 
@@ -700,10 +721,41 @@ bool WebContentsViewMac::DragPromisedFileTo(
 void WebContentsViewMac::EndDrag(uint32_t drag_operation,
                                  const gfx::PointF& local_point,
                                  const gfx::PointF& screen_point) {
+  if (![drag_dest_ didInitiateDrag]) {
+    return;
+  }
   [drag_dest_
       endDrag:base::BindOnce(&WebContentsViewMac::PerformEndDrag,
                              deferred_close_weak_ptr_factory_.GetWeakPtr(),
                              drag_operation, local_point, screen_point)];
+}
+
+void WebContentsViewMac::OnStartDragResult(bool started) {
+  if (!pending_drag_security_info_) {
+    return;
+  }
+  WebContentsViewDragSecurityInfo security_info =
+      *std::exchange(pending_drag_security_info_, std::nullopt);
+  if (started) {
+    [drag_dest_ initiateDragWithSecurityInfo:security_info];
+    return;
+  }
+  base::WeakPtr<RenderWidgetHostImpl> source_rwh =
+      std::exchange(drag_source_start_rwh_, nullptr);
+  NotifyDragAborted(source_rwh.get());
+}
+
+void WebContentsViewMac::NotifyDragAborted(RenderWidgetHostImpl* source_rwh) {
+  // Notify `source_rwh` directly rather than calling
+  // `WebContentsImpl::SystemDragEnded()`, so an aborted initiation that never
+  // started a dragging session does not invoke `delegate_->HandleDragEnded()`
+  // and dismiss an active sibling drag's window-level drop target.
+  if (source_rwh) {
+    source_rwh->DragSourceEndedAt(
+        /*client_pt=*/std::nullopt, /*screen_pt=*/std::nullopt,
+        ui::mojom::DragOperation::kNone, base::DoNothing());
+    source_rwh->DragSourceSystemDragEnded();
+  }
 }
 
 void WebContentsViewMac::PerformEndDrag(uint32_t drag_operation,
@@ -728,7 +780,7 @@ void WebContentsViewMac::PerformEndDrag(uint32_t drag_operation,
     content::RenderWidgetHostViewBase* dragStartViewBase =
         static_cast<content::RenderWidgetHostViewBase*>(
             drag_source_start_rwh_->GetView());
-    if (dragStartViewBase) {
+    if (dragStartViewBase && contentsViewBase != dragStartViewBase) {
       contentsViewBase->TransformPointToCoordSpaceForView(
           local_point, dragStartViewBase, &transformed_point);
       contentsViewBase->TransformPointToCoordSpaceForView(
@@ -794,6 +846,11 @@ void WebContentsViewMac::ViewsHostableAttach(
         host.InitWithNewEndpointAndPassReceiver());
     mojo::PendingAssociatedReceiver<remote_cocoa::mojom::WebContentsNSView>
         ns_view_receiver = remote_ns_view_.BindNewEndpointAndPassReceiver();
+    // Abort any pending `StartDrag()` if the remote app shim crashes or
+    // unexpectedly closes the associated pipe.
+    remote_ns_view_.set_disconnect_handler(base::BindOnce(
+        &WebContentsViewMac::OnStartDragResult, weak_ptr_factory_.GetWeakPtr(),
+        /*started=*/false));
 
     // Cast from mojo::PendingAssociatedRemote<mojom::WebContentsNSViewHost> and
     // mojo::PendingAssociatedReceiver<remote_cocoa::mojom::WebContentsNSView>
@@ -836,6 +893,7 @@ void WebContentsViewMac::ViewsHostableDetach() {
   DCHECK(views_host_);
   // Disconnect from the remote bridge, if it exists. This will have the effect
   // of destroying the associated bridge instance with its NSView.
+  const bool had_remote_ns_view = remote_ns_view_.is_bound();
   if (remote_ns_view_) {
     remote_ns_view_->SetVisible(false);
     remote_ns_view_->ResetParentNSView();
@@ -854,6 +912,11 @@ void WebContentsViewMac::ViewsHostableDetach() {
     rwhv_mac->MigrateNSViewBridge(nullptr, 0);
     rwhv_mac->SetParentUiLayer(nullptr);
     rwhv_mac->SetParentAccessibilityElement(nil);
+  }
+  if (had_remote_ns_view) {
+    // Abort any pending remote `StartDrag()` after detach completes so
+    // `GetInProcessNSView()`'s host and `views_host_` are already restored.
+    OnStartDragResult(/*started=*/false);
   }
 }
 
