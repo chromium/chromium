@@ -50,6 +50,7 @@
 #include "net/test/test_with_task_environment.h"
 #include "sql/database.h"
 #include "sql/meta_table.h"
+#include "sql/sqlite_result_code_values.h"
 #include "sql/statement.h"
 #include "sql/test/test_helpers.h"
 #include "sql/transaction.h"
@@ -1641,14 +1642,15 @@ TEST_P(SQLitePersistentCookieStoreExclusiveAccessTest, LockedStoreAlreadyOpen) {
                NetLogWithSource());
   run_loop.Run();
 
-  // Note: The non-exclusive path is verified in the TearDown for the fixture.
   if (ShouldBeExclusive()) {
-    expect_init_errors_ = true;
-    histograms.ExpectUniqueSample("Cookie.ErrorInitializeDB",
-                                  sql::SqliteLoggedResultCode::kCantOpen, 1);
-    histograms.ExpectUniqueSample("Cookie.WinGetLastErrorInitializeDB",
-                                  ERROR_SHARING_VIOLATION, 1);
+    histograms.ExpectUniqueSample(
+        "Sql.Database.Open.FirstAttempt.Error.Cookie",
+        static_cast<int>(sql::SqliteResultCode::kCantOpen), 1);
+  } else {
+    histograms.ExpectTotalCount("Sql.Database.Open.FirstAttempt.Error.Cookie",
+                                0);
   }
+  histograms.ExpectTotalCount("Cookie.WinGetLastErrorInitializeDB", 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

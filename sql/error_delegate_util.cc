@@ -67,19 +67,6 @@ bool IsErrorCatastrophic(int sqlite_error_code) {
       // Some form of database corruption was detected. The sql::Recovery code
       // may be able to recover some of the data.
       [[fallthrough]];
-    case SQLITE_CANTOPEN:
-      // Failed to open the database, for a variety of reasons. All the reasons
-      // come down to some form of corruption. Here are some known reasons:
-      // * One of the file names (database, journal, WAL, etc.) points to a
-      //   directory, not a file. This indicates filesystem corruption. Most
-      //   likely, some app messed with the user's Chrome file. It's also
-      //   possible that the inode was corrupted and the is_dir bit flipped.
-      // * One of the file names is a symlink, and SQLite was instructed not to
-      //   follow symlinks. This should not occur in Chrome, we let SQLite use
-      //   its default symlink handling.
-      // * The WAL file has a format version that SQLite can't understand. This
-      //   should not occur in Chrome, as we don't use WAL yet.
-      [[fallthrough]];
     case SQLITE_MISMATCH:
       // SQLite was forced to perform an operation that involves incompatible
       // data types. An example is attempting to store a non-integer value in a
@@ -196,6 +183,13 @@ bool IsErrorCatastrophic(int sqlite_error_code) {
       // indicate any database corruption. While it's true that the user will be
       // stuck in this state until some action is taken, we're unlikely to help
       // the user if we run our recovery code or delete our databases.
+      [[fallthrough]];
+    case SQLITE_CANTOPEN:
+      // SQLite failed to open the database or one of its associated files
+      // (journal, WAL, shared memory). Most causes are environmental rather
+      // than corruption. Chrome's SandboxedVfs also returns this for a few
+      // cases like single-connection lock contention, unregistered paths, and
+      // paths over its 512-byte limit.
       [[fallthrough]];
     case SQLITE_PROTOCOL:
       // Gave up while attempting to grab a lock on a WAL database at the

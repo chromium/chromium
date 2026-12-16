@@ -4255,13 +4255,13 @@ TEST_F(HistoryBackendTest, DatabaseError) {
   base::HistogramTester histogram_tester;
 
   backend_->DatabaseErrorCallback(
-      static_cast<int>(sql::SqliteResultCode::kCantOpen), nullptr);
+      static_cast<int>(sql::SqliteResultCode::kCorrupt), nullptr);
   // Run loop to let any posted callbacks run before TearDown().
   base::RunLoop().RunUntilIdle();
 
   histogram_tester.ExpectUniqueSample(
       "History.DatabaseSqliteError",
-      static_cast<int>(sql::SqliteLoggedResultCode::kCantOpen), 1);
+      static_cast<int>(sql::SqliteLoggedResultCode::kCorrupt), 1);
 }
 
 // Tests that calling DatabaseErrorCallback results in killing the database and
