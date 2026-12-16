@@ -8,6 +8,7 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import '../controls/settings_toggle_button.js';
+import '../icons.html.js';
 import '../settings_page/settings_section.js';
 import './ai_site_add_dialog.js';
 import '/shared/settings/controls/cr_policy_pref_indicator.js';
@@ -16,20 +17,18 @@ import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {loadTimeData} from '../i18n_setup.js';
+
 import {getCss} from './ai_mode_search_page.css.js';
 import {getHtml} from './ai_mode_search_page.html.js';
+import {openGoogleSearchAiModeWorkspaceUrl} from './ai_workspace_util.js';
 
 const SettingsAiModeSearchPageElementBase =
     PrefServiceObserverMixinLit(CrLitElement);
-
-export interface SettingsAiModeSearchPageElement {
-  $: {
-    menu: CrLazyRenderLitElement<CrActionMenuElement>,
-  };
-}
 
 export class SettingsAiModeSearchPageElement extends
     SettingsAiModeSearchPageElementBase {
@@ -60,13 +59,26 @@ export class SettingsAiModeSearchPageElement extends
   protected accessor enterprisePref_: chrome.settingsPrivate.PrefObject|
       undefined;
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
+  private readonly enableAiModeSearchSetting_: boolean =
+      loadTimeData.getBoolean('enableAiModeSearchSetting');
+  protected readonly showGoogleSearchAiModeWorkspaceControl_: boolean =
+      loadTimeData.getBoolean('showGoogleSearchAiModeWorkspaceControl');
+
   override connectedCallback() {
     super.connectedCallback();
-    this.mirrorPref(
-        'contextual_tasks.smart_tab_sharing_settings', 'enterprisePref_');
-    this.addPrefObserver(
-        'contextual_tasks.site_exclusions',
-        () => this.onSiteExclusionsChanged_());
+    if (this.shouldShowSmartTabSharing_()) {
+      this.mirrorPref(
+          'contextual_tasks.smart_tab_sharing_settings', 'enterprisePref_');
+      this.addPrefObserver(
+          'contextual_tasks.site_exclusions',
+          () => this.onSiteExclusionsChanged_());
+    }
+  }
+
+  protected shouldShowSmartTabSharing_(): boolean {
+    return !this.settingsRefresh2026Enabled_ || this.enableAiModeSearchSetting_;
   }
 
   protected isDisabledByPolicy_(): boolean {
@@ -82,6 +94,15 @@ export class SettingsAiModeSearchPageElement extends
     return this.siteList_.length > 0;
   }
 
+  private getMenu_(): CrLazyRenderLitElement<CrActionMenuElement> {
+    const menu =
+        this.shadowRoot
+            .querySelector<CrLazyRenderLitElement<CrActionMenuElement>>(
+                '#menu');
+    assert(menu);
+    return menu;
+  }
+
   protected onAddSiteClick_() {
     this.siteToEdit_ = '';
     this.showAddSiteDialog_ = true;
@@ -90,16 +111,16 @@ export class SettingsAiModeSearchPageElement extends
   protected onMenuClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     this.siteToEdit_ = target.dataset['site']!;
-    this.$.menu.get().showAt(target);
+    this.getMenu_().get().showAt(target);
   }
 
   protected onEditClick_() {
-    this.$.menu.get().close();
+    this.getMenu_().get().close();
     this.showAddSiteDialog_ = true;
   }
 
   protected onRemoveSiteClick_() {
-    this.$.menu.get().close();
+    this.getMenu_().get().close();
     this.removeSiteExclusion(this.siteToEdit_);
   }
 
@@ -128,6 +149,10 @@ export class SettingsAiModeSearchPageElement extends
   removeSiteExclusion(domain: string) {
     PrefService.getInstance().deletePrefDictEntry(
         'contextual_tasks.site_exclusions', domain);
+  }
+
+  protected onGoogleSearchAiModeWorkspaceRowClick_() {
+    openGoogleSearchAiModeWorkspaceUrl();
   }
 
   protected onLearnMoreRowClick_() {

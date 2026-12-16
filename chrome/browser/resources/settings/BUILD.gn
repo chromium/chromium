@@ -86,6 +86,7 @@ build_webui("build") {
     "ai_page/ai_site_add_dialog.ts",
     "ai_page/ai_suggestions_page.html.ts",
     "ai_page/ai_suggestions_page.ts",
+    "ai_page/ai_workspace_util.ts",
     "ai_page/constants.ts",
     "ai_page/dictation_browser_proxy.ts",
     "ai_page/dictation_page.html.ts",

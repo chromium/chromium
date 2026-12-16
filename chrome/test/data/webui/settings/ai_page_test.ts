@@ -2,12 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/settings.js';
-
 // <if expr="_google_chrome">
 import {OnDeviceAiBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 // </if>
-import type {CrLinkRowElement, SettingsAiPageElement} from 'chrome://settings/settings.js';
+import type {CrLinkRowElement, SettingsAiPageElement, SettingsSectionElement} from 'chrome://settings/settings.js';
 import {AiPageInteractions, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
@@ -56,6 +54,21 @@ suite('AiPage', function() {
   });
 
   setup(async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      showComposeControl: false,
+      showPasswordChangeControl: false,
+      showAiSuggestionsControl: false,
+      showInlineCueMenuControl: false,
+      showSkillsSettingPage: false,
+      showDictationControl: false,
+      showAgentsSettings: false,
+      showIndigoControl: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
+
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
@@ -64,6 +77,20 @@ suite('AiPage', function() {
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      showComposeControl: false,
+      showPasswordChangeControl: false,
+      showAiSuggestionsControl: false,
+      showInlineCueMenuControl: false,
+      showSkillsSettingPage: false,
+      showDictationControl: false,
+      showAgentsSettings: false,
+      showIndigoControl: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
     Router.getInstance().resetRouteForTesting();
     metricsBrowserProxy.reset();
     openWindowProxy.reset();
@@ -458,4 +485,81 @@ suite('AiPage', function() {
     assertEquals(routes.AI_AGENTS, currentRoute);
     assertEquals(routes.AI, currentRoute.parent);
   });
+
+  test('SkillsRowAfterAiSuggestionsWhenRefreshDisabled', () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      showAiPage: true,
+      showSkillsSettingPage: true,
+      showAiSuggestionsControl: true,
+    });
+    resetRouterForTesting();
+    createPage();
+
+    const skillsRow = page.shadowRoot.querySelector<HTMLElement>('#skillsRow');
+    const aiSuggestionsRow =
+        page.shadowRoot.querySelector<HTMLElement>('#aiSuggestionsRow');
+    assertTrue(!!skillsRow);
+    assertTrue(!!aiSuggestionsRow);
+    assertTrue(isVisible(skillsRow));
+    assertTrue(isVisible(aiSuggestionsRow));
+    assertTrue(
+        !!(aiSuggestionsRow.compareDocumentPosition(skillsRow) &
+           Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+
+  test('SettingsRefresh2026RowsMovedAndReordered', () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      showGoogleSearchAiModeWorkspaceControl: true,
+      showSkillsSettingPage: true,
+      showAiSuggestionsControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    createPage();
+
+    assertFalse(
+        !!page.shadowRoot.querySelector('#googleSearchAiModeWorkspaceRow'));
+
+    const skillsRow = page.shadowRoot.querySelector<HTMLElement>('#skillsRow');
+    const aiSuggestionsRow =
+        page.shadowRoot.querySelector<HTMLElement>('#aiSuggestionsRow');
+    assertTrue(!!skillsRow);
+    assertTrue(!!aiSuggestionsRow);
+    assertTrue(isVisible(skillsRow));
+    assertTrue(isVisible(aiSuggestionsRow));
+    assertTrue(
+        !!(skillsRow.compareDocumentPosition(aiSuggestionsRow) &
+           Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+
+  test(
+      'SettingsRefresh2026FeaturesSectionHiddenWhenOnlyWorkspaceControl',
+      () => {
+        loadTimeData.overrideValues({
+          settingsRefresh2026: 'settings-refresh-2026',
+          showAiPage: true,
+          showPasswordChangeControl: false,
+          showComposeControl: false,
+          showAiSuggestionsControl: false,
+          showInlineCueMenuControl: false,
+          showSkillsSettingPage: false,
+          showDictationControl: false,
+          showIndigoControl: false,
+          showGoogleSearchAiModeWorkspaceControl: true,
+        });
+        document.documentElement.toggleAttribute('settings-refresh-2026', true);
+        resetRouterForTesting();
+        createPage();
+
+        const featuresSection =
+            page.shadowRoot.querySelector<SettingsSectionElement>(
+                'settings-section');
+        assertTrue(!!featuresSection);
+        assertEquals(
+            loadTimeData.getString('aiPageTitle'), featuresSection.pageTitle);
+        assertFalse(isVisible(featuresSection));
+      });
 });

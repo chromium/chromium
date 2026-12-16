@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/lazy_load.js';
-import 'chrome://settings/settings.js';
-
 import {OnDeviceAiBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import type {CrLinkRowElement, SettingsAiPageElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
@@ -37,14 +34,23 @@ suite('settings ai page official', function() {
     testBrowserProxy = new TestOnDeviceAiBrowserProxy();
     OnDeviceAiBrowserProxyImpl.setInstance(testBrowserProxy);
     loadTimeData.overrideValues({
+      settingsRefresh2026: '',
       showOnDeviceAiAdvancedSettings: false,
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
     createPage();
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      showOnDeviceAiAdvancedSettings: false,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
     openWindowProxy.reset();
+    testBrowserProxy.reset();
   });
 
   function queryOnDeviceAiToggle(): SettingsToggleButtonElement|null {
@@ -174,5 +180,22 @@ suite('settings ai page official', function() {
 
     feedbackButton.click();
     await testBrowserProxy.whenCalled('openFeedbackDialog');
+  });
+
+  test('onDeviceAi send feedback hidden in SettingsRefresh2026', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    testBrowserProxy.reset();
+    createPage();
+    await microtasksFinished();
+
+    const toggle = getOnDeviceAiToggle();
+    const section = toggle.closest('settings-section');
+    assertTrue(!!section);
+    assertFalse(section.showSendFeedbackButton);
+    assertNull(section.shadowRoot.querySelector('#feedback'));
   });
 });

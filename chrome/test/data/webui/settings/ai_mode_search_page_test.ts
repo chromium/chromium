@@ -5,15 +5,22 @@
 import 'chrome://settings/lazy_load.js';
 
 import type {SettingsAiModeSearchPageElement} from 'chrome://settings/lazy_load.js';
-import {OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
+import type {CrLinkRowElement} from 'chrome://settings/settings.js';
+import {AiPageInteractions, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
 function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
   return [
+    {
+      key: 'contextual_search.drive_consent_state',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: 0,
+    },
     {
       key: 'contextual_tasks.share_open_tabs_every_thread',
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
@@ -33,22 +40,39 @@ function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
 }
 
 suite('AiModeSearchSubpage', function() {
+  let metricsBrowserProxy: TestMetricsBrowserProxy;
   let openWindowProxy: TestOpenWindowProxy;
   let subpage: SettingsAiModeSearchPageElement;
   let prefService: PrefService;
 
   setup(async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: false,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
     prefService = PrefService.getInstance();
     await prefService.whenInitialized();
 
+    metricsBrowserProxy = new TestMetricsBrowserProxy();
+    MetricsBrowserProxyImpl.setInstance(metricsBrowserProxy);
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: false,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    metricsBrowserProxy.reset();
     openWindowProxy.reset();
   });
 
@@ -267,5 +291,117 @@ suite('AiModeSearchSubpage', function() {
     items = siteList.querySelectorAll('.list-item');
     assertEquals(1, items.length);
     assertTrue(items[0]!.textContent.includes('zebra.com'));
+  });
+
+  test('googleSearchAiModeWorkspaceRowRefresh2026', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    assertFalse(
+        !!subpage.shadowRoot.querySelector('#shareTabsEveryThreadToggle'));
+    assertFalse(!!subpage.shadowRoot.querySelector('#siteList'));
+
+    const workspaceRow = subpage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#googleSearchAiModeWorkspaceRow');
+    assertTrue(!!workspaceRow);
+    assertTrue(isVisible(workspaceRow));
+    assertEquals('settings20:search-spark', workspaceRow.startIcon);
+
+    const startIcon = workspaceRow.shadowRoot.querySelector('cr-icon');
+    assertTrue(!!startIcon);
+    assertTrue(!!startIcon.shadowRoot.querySelector('svg'));
+
+    await prefService.setPrefValue('contextual_search.drive_consent_state', 0);
+    workspaceRow.click();
+    assertEquals(
+        AiPageInteractions.GOOGLE_SEARCH_AI_MODE_WORKSPACE_CLICK,
+        await metricsBrowserProxy.whenCalled('recordAiPageInteractions'));
+    assertEquals(
+        1, metricsBrowserProxy.getCallCount('recordAiPageInteractions'));
+    assertEquals(
+        'Settings.AiPage.GoogleSearchAiModeWorkspaceEntryPointClick',
+        await metricsBrowserProxy.whenCalled('recordAction'));
+    assertEquals(1, metricsBrowserProxy.getCallCount('recordAction'));
+    assertEquals(
+        loadTimeData.getString('googleSearchAiModeWorkspaceUrl'),
+        await openWindowProxy.whenCalled('openUrl'));
+    assertEquals(1, openWindowProxy.getCallCount('openUrl'));
+  });
+
+  test('googleSearchAiModeWorkspaceRowRefresh2026Restricted', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    const workspaceRow = subpage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#googleSearchAiModeWorkspaceRow');
+    assertTrue(!!workspaceRow);
+    assertTrue(isVisible(workspaceRow));
+
+    await prefService.setPrefValue('contextual_search.drive_consent_state', 1);
+    workspaceRow.click();
+    assertEquals(
+        AiPageInteractions.GOOGLE_SEARCH_AI_MODE_WORKSPACE_CLICK,
+        await metricsBrowserProxy.whenCalled('recordAiPageInteractions'));
+    assertEquals(
+        1, metricsBrowserProxy.getCallCount('recordAiPageInteractions'));
+    assertEquals(
+        'Settings.AiPage.GoogleSearchAiModeWorkspaceEntryPointClick',
+        await metricsBrowserProxy.whenCalled('recordAction'));
+    assertEquals(1, metricsBrowserProxy.getCallCount('recordAction'));
+    assertEquals(
+        loadTimeData.getString('googleSearchAiModeRestrictedUrl'),
+        await openWindowProxy.whenCalled('openUrl'));
+    assertEquals(1, openWindowProxy.getCallCount('openUrl'));
+  });
+
+  test('googleSearchAiModeWorkspaceAndSmartTabSharingRefresh2026', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      enableAiModeSearchSetting: true,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    assertTrue(isVisible(
+        subpage.shadowRoot.querySelector('#googleSearchAiModeWorkspaceRow')));
+    assertTrue(isVisible(
+        subpage.shadowRoot.querySelector('#shareTabsEveryThreadToggle')));
+    assertFalse(!!subpage.shadowRoot.querySelector('.hr'));
+
+    const siteList = subpage.shadowRoot.querySelector('#siteList');
+    assertTrue(!!siteList);
+    assertFalse(isVisible(siteList));
+
+    const settingsSection =
+        subpage.shadowRoot.querySelector('settings-section');
+    assertTrue(!!settingsSection);
+    assertTrue(!!subpage.shadowRoot.querySelector('#menu'));
+    assertFalse(!!settingsSection.querySelector('#menu'));
+  });
+
+  test('googleSearchAiModeWorkspaceRowHiddenWhenRefreshDisabled', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    await createPage();
+
+    assertFalse(
+        !!subpage.shadowRoot.querySelector('#googleSearchAiModeWorkspaceRow'));
+    assertTrue(isVisible(
+        subpage.shadowRoot.querySelector('#shareTabsEveryThreadToggle')));
   });
 });

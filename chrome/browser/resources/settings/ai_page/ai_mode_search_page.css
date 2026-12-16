@@ -23,3 +23,13 @@
 cr-policy-pref-indicator {
   margin-inline-end: var(--cr-icon-button-margin-start);
 }
+
+:host-context([settings-refresh-2026]) {
+  .separator {
+    display: none;
+  }
+
+  .separator + settings-toggle-button {
+    margin-inline-end: 0;
+  }
+}

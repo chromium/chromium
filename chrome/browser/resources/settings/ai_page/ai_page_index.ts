@@ -64,12 +64,17 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
   protected accessor routes_: SettingsRoutes = routes;
   protected accessor aiSettingsSection_: AiSettingsSection =
       loadTimeData.getString('aiSettingsSection') as AiSettingsSection;
+
+  private readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   protected readonly showAiPageAiFeatureSection_: boolean =
       loadTimeData.getBoolean('showAiPageAiFeatureSection');
   protected readonly showComposeControl_: boolean =
       loadTimeData.getBoolean('showComposeControl');
-  protected readonly enableAiModeSearchSetting_: boolean =
+  private readonly enableAiModeSearchSetting_: boolean =
       loadTimeData.getBoolean('enableAiModeSearchSetting');
+  private readonly showGoogleSearchAiModeWorkspaceControl_: boolean =
+      loadTimeData.getBoolean('showGoogleSearchAiModeWorkspaceControl');
   private readonly actorLoginFederatedLoginSupportEnabled_: boolean =
       loadTimeData.getBoolean('actorLoginFederatedLoginSupportEnabled');
   protected readonly showAiSuggestionsControl_: boolean =
@@ -87,6 +92,12 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
       loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings');
   // </if>
 
+  protected shouldShowAiModeSearch_(): boolean {
+    return this.enableAiModeSearchSetting_ ||
+        (this.settingsRefresh2026Enabled_ &&
+         this.showGoogleSearchAiModeWorkspaceControl_);
+  }
+
   private showDefaultViews_() {
     const defaultViews: string[] = ['aiInfoCard'];
 
@@ -94,7 +105,7 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
       defaultViews.push('parent');
     }
 
-    if (this.enableAiModeSearchSetting_) {
+    if (this.shouldShowAiModeSearch_()) {
       defaultViews.push('aiModeSearch');
     }
 

@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
 // <if expr="_google_chrome">
@@ -42,11 +41,13 @@ suite('AiPageIndex', function() {
     OnDeviceAiBrowserProxyImpl.setInstance(new TestOnDeviceAiBrowserProxy());
     // </if>
     loadTimeData.overrideValues({
+      settingsRefresh2026: '',
       showAiPage: true,
       showAiPageAiFeatureSection: true,
       showComposeControl: true,
       aiSettingsSection: AiSettingsSection.GEMINI,
       enableAiModeSearchSetting: true,
+      showGoogleSearchAiModeWorkspaceControl: false,
       actorLoginFederatedLoginSupportEnabled: true,
       showAiSuggestionsControl: true,
       showInlineCueMenuControl: true,
@@ -56,8 +57,20 @@ suite('AiPageIndex', function() {
       showOnDeviceAiAdvancedSettings: true,
       // </if>
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
     return createAiPageIndex();
+  });
+
+  teardown(function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      aiSettingsSection: AiSettingsSection.GEMINI,
+      enableAiModeSearchSetting: true,
+      showGoogleSearchAiModeWorkspaceControl: false,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
   });
 
   test('Routing', async function() {
@@ -283,5 +296,53 @@ suite('AiPageIndex', function() {
           'glic',
         ],
         []);
+  });
+
+  test('aiModeSearchSectionVisibilityRefresh2026', async function() {
+    // With SettingsRefresh2026 disabled, #aiModeSearch is hidden when
+    // enableAiModeSearchSetting is false even if the workspace control is
+    // enabled.
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      showAiPage: true,
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+    resetRouterForTesting();
+    await createAiPageIndex();
+    assertFalse(
+        !!index.$.viewManager.querySelector('#aiModeSearch[slot=view]'));
+
+    // With SettingsRefresh2026 enabled, #aiModeSearch is hidden when both
+    // flags are false.
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: false,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    await createAiPageIndex();
+    assertFalse(
+        !!index.$.viewManager.querySelector('#aiModeSearch[slot=view]'));
+
+    // With SettingsRefresh2026 enabled, #aiModeSearch is included in default
+    // views when only showGoogleSearchAiModeWorkspaceControl is true.
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      enableAiModeSearchSetting: false,
+      showGoogleSearchAiModeWorkspaceControl: true,
+      aiSettingsSection: AiSettingsSection.GEMINI,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    await createAiPageIndex();
+
+    Router.getInstance().navigateTo(routes.AI);
+    await microtasksFinished();
+    assertActiveViews(['aiInfoCard', 'aiModeSearch', 'glic', 'parent']);
   });
 });
