@@ -13,7 +13,7 @@ import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/re
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, FocusRequestTarget, PageActionAnimationStyle, PageActionId, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, FocusRequestTarget, PageActionAnimationStyle, PageActionId, PinnedToolbarAction, PinnedToolbarActionEngagedIndicatorStyle, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {FocusRequestListener, GlicActorTaskIconElement, GlicButtonElement, ToolbarAppElement, ToolbarStateListener} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy as BaseTestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -240,6 +240,10 @@ suite('ToolbarAppTest', () => {
       splitTabsIndicatorSpacing: 10,
       webUIToolbarFullyEnabled: false,
     });
+  });
+
+  teardown(() => {
+    AnimationTracker.resetForTesting();
   });
 
   test('Sync Disabled (Initial Sync Feature is False)', async () => {
@@ -812,6 +816,141 @@ suite('ToolbarAppTest', () => {
       assertEquals(fits, app.toolbarWidthFitsInWindow(), message);
       assertEquals(matches, app.toolbarWidthMatchesWindowWidth(), message);
     }
+  });
+
+  // While a control's width transitions, the toolbar should be laid out on
+  // every animation frame, before the frame is rendered, so the toolbar always
+  // matches the window's width in rendered frames.
+  test('LayoutOnEveryFrameDuringWidthAnimations', async () => {
+    // Transitions are disabled with reduced motion, which the C++ test fixture
+    // forces off.
+    assertFalse(
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        'Test requires reduced motion to be disabled');
+    AnimationTracker.showAnimations = true;
+    // Disable most optional controls, so the toolbar fits in the window, and
+    // doesn't need to hide pinned toolbar actions due to overflow, which would
+    // cancel their transitions.
+    loadTimeData.overrideValues({
+      webUIToolbarFullyEnabled: true,
+      enableReloadButton: false,
+      enableSplitTabsButton: false,
+      enableHomeButton: false,
+      enableBackForwardButtons: false,
+      enableAvatarButton: false,
+      enableGlicButton: false,
+    });
+    app = document.createElement('toolbar-app');
+    document.body.appendChild(app);
+
+    const createPinnedActionState = (action: PinnedToolbarAction) => ({
+      action,
+      highlighted: false,
+      enabled: true,
+      reorderable: true,
+      activated: false,
+      tooltip: '',
+      accessibilityText: '',
+      elementId: null,
+      icon: {handleId: 0n},
+      progressRing: null,
+      badgeNumber: null,
+      engagedIndicatorStyle:
+          PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
+      iconSizeDelta: 0,
+      isContextMenuVisible: false,
+    });
+    // Waits for the next animation frame. Animation frame callbacks run in the
+    // order they were requested, and ones requested while callbacks are running
+    // run in the next frame, so this also waits for any layout the toolbar
+    // scheduled before it was called. Such layouts are scheduled synchronously
+    // by state updates (via request-layout events fired from Lit's updated()),
+    // and, while width animations run, by the toolbar's own animation frame
+    // callback for the following frame.
+    const waitForAnimationFrame = () =>
+        new Promise(resolve => requestAnimationFrame(resolve));
+
+    browserProxy.fireToolbarStateListener([], {
+      ...createMockToolbarState(),
+      pinnedToolbarActionsState: [
+        createPinnedActionState(PinnedToolbarAction.kNewIncognitoWindow),
+        createPinnedActionState(PinnedToolbarAction.kDivider),
+      ],
+    });
+    await microtasksFinished();
+    await waitForAnimationFrame();
+    assertTrue(app.toolbarWidthMatchesWindowWidth());
+
+    // Add an action, which slides in.
+    browserProxy.fireToolbarStateListener([], {
+      ...createMockToolbarState(),
+      pinnedToolbarActionsState: [
+        createPinnedActionState(PinnedToolbarAction.kNewIncognitoWindow),
+        createPinnedActionState(PinnedToolbarAction.kPrint),
+        createPinnedActionState(PinnedToolbarAction.kDivider),
+      ],
+    });
+    await app.updateComplete;
+    const pinnedActions =
+        app.shadowRoot.querySelector('pinned-toolbar-actions')!;
+    // Await Lit updates rather than microtasksFinished() (setTimeout), so a
+    // slow frame can't finish the transitions before they're inspected.
+    await pinnedActions.updateComplete;
+    const newAction = pinnedActions.shadowRoot.querySelector(
+        `pinned-toolbar-action[data-key="${PinnedToolbarAction.kPrint}"]`)!;
+    assertTrue(!!newAction);
+
+    // Take control of the transitions' progress. getAnimations() updates
+    // style, so the transitions have started by the time it returns. A
+    // playback rate of 0 keeps them running, unlike pausing them, so the
+    // toolbar continues to lay out on every frame.
+    const transitions = newAction.getAnimations();
+    assertTrue(transitions.some(
+        t => t instanceof CSSTransition && t.transitionProperty === 'width'));
+    const setTransitionTimes = (time: number) => {
+      for (const transition of transitions) {
+        transition.playbackRate = 0;
+        transition.currentTime = time;
+      }
+    };
+
+    setTransitionTimes(50);
+    await waitForAnimationFrame();
+    assertTrue(app.toolbarWidthMatchesWindowWidth());
+    const width = newAction.getBoundingClientRect().width;
+    assertTrue(width > 0, `Width: ${width}`);
+
+    // The toolbar's own animation frame callback was requested before this
+    // test's, so it lays out the toolbar first, without a request-layout
+    // event, ResizeObserver notification, or another frame.
+    setTransitionTimes(150);
+    await waitForAnimationFrame();
+    const newWidth = newAction.getBoundingClientRect().width;
+    assertTrue(newWidth > width, `Width: ${width}, new width: ${newWidth}`);
+    assertTrue(app.toolbarWidthMatchesWindowWidth());
+
+    // Finish the transitions. Transitions with a playback rate of 0 can't be
+    // finished, so restore the default rate first.
+    for (const transition of transitions) {
+      transition.playbackRate = 1;
+      transition.finish();
+    }
+    assertFalse(pinnedActions.hasRunningWidthAnimation());
+    await waitForAnimationFrame();
+    assertTrue(app.toolbarWidthMatchesWindowWidth());
+
+    // Verify that the toolbar stops scheduling a layout on every frame once
+    // the animations stop, rather than doing so indefinitely.
+    // `layoutIfNeededRafId_` is the ID of the toolbar's pending animation frame
+    // callback that runs layoutIfNeeded_(), or null if none is pending. Other
+    // updates caused by the transitions finishing (e.g., ResizeObserver
+    // notifications) may still schedule a layout, so allow a few frames for
+    // pending callbacks to run.
+    const layoutScheduled = () => (app as any).layoutIfNeededRafId_ !== null;
+    for (let i = 0; i < 5 && layoutScheduled(); ++i) {
+      await waitForAnimationFrame();
+    }
+    assertFalse(layoutScheduled());
   });
 
   test('AvatarButtonAnchorHighlightDoesNotPulse', async () => {

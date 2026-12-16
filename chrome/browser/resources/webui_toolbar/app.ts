@@ -1036,7 +1036,8 @@ export class ToolbarAppElement extends AppElementBase {
    *
    * Called on window resize, toolbar-app resize, or when something happens that
    * may result in resizing the toolbar-app. Also used by
-   * scheduleLayoutResponsiveControls_().
+   * scheduleLayoutResponsiveControls_(), and by layoutIfNeeded_() itself while
+   * any ResponsiveControl has a running width animation.
    */
   private scheduleLayoutIfNeeded_() {
     if (!this.webUIToolbarFullyEnabled_ || this.layoutIfNeededRafId_ !== null) {
@@ -1071,6 +1072,17 @@ export class ToolbarAppElement extends AppElementBase {
     this.scheduleLayoutIfNeeded_();
   }
 
+  /**
+   * Lays out the ResponsiveControls if `pendingLayout_` is true or the toolbar
+   * doesn't match the window's width. If any control has a running width
+   * animation, schedules another call on the next animation frame.
+   *
+   * Generally shouldn't be called directly, since layouts can be expensive. Use
+   * scheduleLayoutIfNeeded_() or scheduleLayoutResponsiveControls_() instead,
+   * which consolidate multiple requests into one layout. Only call this (or
+   * layoutResponsiveControls(), to force a layout) when a layout is needed
+   * immediately.
+   */
   private layoutIfNeeded_() {
     if (!this.isConnected || !this.webUIToolbarFullyEnabled_) {
       this.pendingLayout_ = false;
@@ -1080,10 +1092,36 @@ export class ToolbarAppElement extends AppElementBase {
       return;
     }
 
+    // layoutResponsiveControls() clears `pendingLayout_`, but doesn't cancel a
+    // pending animation frame callback. The width animation logic below
+    // depends on that: direct calls to layoutResponsiveControls() (e.g., on
+    // `layout-now`) don't reschedule the per-frame layout themselves.
     if (this.pendingLayout_ || !this.toolbarWidthMatchesWindowWidth()) {
-      // Note that this will set `pendingLayout_` to false.
       this.layoutResponsiveControls();
     }
+
+    // Width animations change controls' widths on every animation frame without
+    // requesting a layout. The ResizeObserver catches that, but only schedules
+    // a layout for the next frame, so layoutResponsiveControls() would only be
+    // called after the render, and so would effectively lag one frame behind
+    // the animations.
+    //
+    // Instead, check for a new layout on every animation frame until all
+    // animations have completed. Animation frame callbacks run after
+    // animations are updated for the frame, but before the frame is rendered,
+    // so this keeps the layout in sync with the animations.
+    if (this.hasRunningWidthAnimation_()) {
+      this.scheduleLayoutIfNeeded_();
+    }
+  }
+
+  /**
+   * Returns true if any ResponsiveControl has a running animation that affects
+   * its width.
+   */
+  private hasRunningWidthAnimation_(): boolean {
+    return this.getResponsiveControls().some(
+        control => control.hasRunningWidthAnimation?.() ?? false);
   }
 
   /**

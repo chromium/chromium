@@ -433,6 +433,19 @@ export const ToolbarActionContainerMixin =
                   Math.min(originalIndex, newKeyedStates.length);
               newKeyedStates.splice(insertIndex, 0, exitingState);
             }
+
+            // Items that start exiting start transitioning to 0 width without
+            // changing the set of children, so request a layout to make the
+            // toolbar also lay out on the transitions' first frames. See
+            // ResponsiveControl.hasRunningWidthAnimation(). Some of these items
+            // may already have been exiting, but then the toolbar is already
+            // laying out on every frame, so this costs little. Other changes
+            // that start width transitions add children, which requests a
+            // layout in OverflowableToolbarActionContainerMixin, and items that
+            // stop exiting only reverse already running transitions.
+            if (missingOldStates.length > 0) {
+              this.fire('request-layout');
+            }
           }
 
           this.keyedStates = newKeyedStates;

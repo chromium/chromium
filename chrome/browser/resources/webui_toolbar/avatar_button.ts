@@ -21,6 +21,7 @@ import {getHtml} from './avatar_button.html.js';
 import {BrowserProxyImpl} from './browser_proxy.js';
 import type {OverflowableButtonState} from './overflowable_button.js';
 import {OverflowableButtonMixin} from './overflowable_button.js';
+import {elementHasRunningWidthTransition} from './responsive_control.js';
 import type {ToolbarChipButtonElement} from './toolbar_chip_button.js';
 
 export interface AvatarButtonElement {
@@ -229,6 +230,15 @@ export class AvatarButtonElement extends AvatarButtonElementBase {
     this.$.button.style.width = '';
     this.setLabelMode_(this.state.text ? 'text' : 'no-text');
     super.setToPreferredWidth();
+  }
+
+  /**
+   * ResponsiveControl override. The label's width transitions when label text
+   * is added or removed. updated() requests a layout when the text changes,
+   * which covers the transition's first frame.
+   */
+  override hasRunningWidthAnimation(): boolean {
+    return elementHasRunningWidthTransition(this.$.text);
   }
 
   private getToolbarApp_(): ToolbarAppElement {
