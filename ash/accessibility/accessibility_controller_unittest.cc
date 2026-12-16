@@ -33,9 +33,11 @@
 #include "ash/public/cpp/ash_prefs.h"
 #include "ash/public/cpp/event_rewriter_controller.h"
 #include "ash/public/cpp/session/session_observer.h"
+#include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/test/test_system_tray_client.h"
 #include "ash/root_window_controller.h"
 #include "ash/session/session_controller_impl.h"
+#include "ash/session/test_session_controller_client.h"
 #include "ash/shell.h"
 #include "ash/system/accessibility/hover_text_bubble_controller.h"
 #include "ash/system/accessibility/hover_text_bubble_view.h"
@@ -61,11 +63,14 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/session_manager/session_manager_types.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/user_names.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/aura/aura_window_properties.h"
+#include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/display/display.h"
 #include "ui/events/devices/device_data_manager_test_api.h"
 #include "ui/events/devices/touchpad_device.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -108,6 +113,12 @@ void SimulateOnlyInternalTouchpadConnected() {
 void SimulateExternalMouseConnected() {
   ui::DeviceDataManagerTestApi().SetMouseDevices({GetSampleMouseUsb()});
   SimulateOnlyInternalTouchpadConnected();
+}
+
+bool IsNonLockContainerHiddenForAccessibility(const aura::Window* root_window) {
+  return Shell::GetContainer(root_window,
+                             kShellWindowId_NonLockScreenContainersContainer)
+      ->GetProperty(ui::kAXConsiderInvisibleAndIgnoreChildren);
 }
 
 }  // namespace
@@ -2379,6 +2390,100 @@ TEST_P(AccessibilityControllerSigninTest,
   BlockUserSession(BLOCKED_BY_USER_ADDING_SCREEN);
   EXPECT_TRUE(
       container->GetProperty(ui::kAXConsiderInvisibleAndIgnoreChildren));
+}
+
+namespace {
+
+class AccessibilityControllerNonLockContainerTest
+    : public NoSessionAshTestBase {
+ protected:
+  aura::Window* GetSecondaryRootWindow() {
+    return Shell::GetRootWindowForDisplayId(GetSecondaryDisplay().id());
+  }
+};
+
+}  // namespace
+
+TEST_F(AccessibilityControllerNonLockContainerTest,
+       UpdatesNonLockContainerVisibilityAcrossDisplays) {
+  UpdateDisplay("800x600,800x600");
+  aura::Window* primary_root = Shell::GetPrimaryRootWindow();
+  aura::Window* secondary_root = GetSecondaryRootWindow();
+
+  // Starts hidden before a session is active (`UNKNOWN`).
+  EXPECT_TRUE(IsNonLockContainerHiddenForAccessibility(primary_root));
+  EXPECT_TRUE(IsNonLockContainerHiddenForAccessibility(secondary_root));
+
+  constexpr struct {
+    session_manager::SessionState state;
+    bool expected_hidden;
+  } kTransitions[] = {
+      {session_manager::SessionState::ACTIVE, false},
+      {session_manager::SessionState::LOCKED, true},
+      {session_manager::SessionState::ACTIVE, false},
+      {session_manager::SessionState::LOGIN_PRIMARY, true},
+      {session_manager::SessionState::LOGGED_IN_NOT_ACTIVE, false},
+      {session_manager::SessionState::LOGIN_SECONDARY, true},
+  };
+
+  for (const auto& [state, expected_hidden] : kTransitions) {
+    SCOPED_TRACE(static_cast<int>(state));
+    GetSessionControllerClient()->SetSessionState(state);
+    EXPECT_EQ(expected_hidden,
+              IsNonLockContainerHiddenForAccessibility(primary_root));
+    EXPECT_EQ(expected_hidden,
+              IsNonLockContainerHiddenForAccessibility(secondary_root));
+  }
+}
+
+TEST_F(AccessibilityControllerNonLockContainerTest,
+       InitializesNonLockContainerVisibilityForDisplayAddedWhileBlocked) {
+  UnblockUserSession();
+  BlockUserSession(BLOCKED_BY_LOCK_SCREEN);
+
+  UpdateDisplay("800x600,800x600");
+  EXPECT_TRUE(
+      IsNonLockContainerHiddenForAccessibility(GetSecondaryRootWindow()));
+}
+
+TEST_F(
+    AccessibilityControllerNonLockContainerTest,
+    InitializesNonLockContainerVisibilityForDisplayAddedDuringUnlockAnimation) {
+  UnblockUserSession();
+  BlockUserSession(BLOCKED_BY_LOCK_SCREEN);
+
+  SessionControllerImpl* session_controller =
+      Shell::Get()->session_controller();
+  base::RunLoop run_loop;
+  session_controller->RunUnlockAnimation(base::BindLambdaForTesting(
+      [&run_loop](bool /*aborted*/) { run_loop.Quit(); }));
+  run_loop.Run();
+
+  // Session stays `LOCKED` even though `IsUserSessionBlocked()` is now false.
+  ASSERT_EQ(session_manager::SessionState::LOCKED,
+            session_controller->GetSessionState());
+  ASSERT_FALSE(session_controller->IsUserSessionBlocked());
+
+  UpdateDisplay("800x600,800x600");
+  EXPECT_TRUE(
+      IsNonLockContainerHiddenForAccessibility(GetSecondaryRootWindow()));
+}
+
+TEST_F(AccessibilityControllerNonLockContainerTest,
+       PreservesNonLockContainerVisibilityOnDisplaySwapAndRemoval) {
+  UpdateDisplay("800x600,800x600");
+  UnblockUserSession();
+  BlockUserSession(BLOCKED_BY_LOCK_SCREEN);
+
+  SwapPrimaryDisplay();
+  EXPECT_TRUE(
+      IsNonLockContainerHiddenForAccessibility(Shell::GetPrimaryRootWindow()));
+  EXPECT_TRUE(
+      IsNonLockContainerHiddenForAccessibility(GetSecondaryRootWindow()));
+
+  UpdateDisplay("800x600");
+  EXPECT_TRUE(
+      IsNonLockContainerHiddenForAccessibility(Shell::GetPrimaryRootWindow()));
 }
 
 class AccessibilityControllerSelectToSpeakKeyboardShortcutTest

@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "ash/accessibility/accessibility_controller.h"
 #include "ash/accessibility/chromevox/touch_exploration_controller.h"
 #include "ash/accessibility/chromevox/touch_exploration_manager.h"
 #include "ash/accessibility/ui/accessibility_panel_layout_manager.h"
@@ -1156,6 +1157,11 @@ void RootWindowController::CreateContainers() {
   // Clip all windows inside this container, as half pixel of the window's
   // texture may become visible when the screen is scaled. crbug.com/368591.
   non_lock_screen_containers->layer()->SetMasksToBounds(true);
+  // Initialize accessibility visibility for newly created root windows to match
+  // the current session state.
+  AccessibilityController::UpdateNonLockScreenContainerAccessibility(
+      non_lock_screen_containers,
+      Shell::Get()->session_controller()->GetSessionState());
 
   aura::Window* lock_wallpaper_container =
       CreateContainer(kShellWindowId_LockScreenWallpaperContainer,

@@ -166,9 +166,11 @@ bool SessionControllerImpl::IsUserSessionBlocked() const {
   //   unlock animation, IsUserSessionBlocked needs to return unblocked so that
   //   user windows are deemed activatable and ash correctly restores the active
   //   window before locking.
+  // LINT.IfChange(IsUserSessionBlocked)
   return state_ != SessionState::ACTIVE &&
          state_ != SessionState::LOGGED_IN_NOT_ACTIVE &&
          !(state_ == SessionState::LOCKED && is_unlocking_);
+  // LINT.ThenChange(//ash/accessibility/accessibility_controller.cc:IsUserSessionBlocked)
 }
 
 bool SessionControllerImpl::IsInSecondaryLoginScreen() const {

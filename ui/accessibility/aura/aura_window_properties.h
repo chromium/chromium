@@ -24,8 +24,16 @@ AX_EXPORT extern const aura::WindowProperty<std::string*>* const kChildAXTreeID;
 AX_EXPORT extern const aura::WindowProperty<ax::mojom::Role>* const
     kAXRoleOverride;
 
-// Whether to force a window to be invisible with its children ignored. Used
-// to hide the non-lock screen contents when the lock screen is shown.
+// Forces an Aura window to be hidden from accessibility even while
+// `aura::Window::IsVisible()` remains true. This is needed for windows that
+// stay Aura-visible despite not belonging in the accessibility tree, such as
+// non-lock-screen containers hidden via layer opacity while the session is
+// blocked, or overlay and Exo augmented surfaces.
+//
+// Consumed by `views::AXWindowObjWrapper`, which marks the window with
+// `ax::mojom::State::kInvisible`, skips its child windows, associated widgets,
+// and `kChildAXTreeID` subtree, and fires `ax::mojom::Event::kChildrenChanged`
+// when the property changes.
 AX_EXPORT extern const aura::WindowProperty<bool>* const
     kAXConsiderInvisibleAndIgnoreChildren;
 

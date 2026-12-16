@@ -1575,6 +1575,21 @@ void AccessibilityController::RegisterProfilePrefs(
       prefs::kAccessibilityAlwaysShowScrollbarsEnabled, false);
 }
 
+// static
+void AccessibilityController::UpdateNonLockScreenContainerAccessibility(
+    aura::Window* non_lock_screen_containers,
+    session_manager::SessionState state) {
+  // Ignores `is_unlocking_` so newly created root windows match existing ones
+  // during an unlock animation.
+  // LINT.IfChange(IsUserSessionBlocked)
+  const bool hide_for_accessibility =
+      state != SessionState::ACTIVE &&
+      state != SessionState::LOGGED_IN_NOT_ACTIVE;
+  // LINT.ThenChange(//ash/session/session_controller_impl.cc:IsUserSessionBlocked)
+  non_lock_screen_containers->SetProperty(
+      ui::kAXConsiderInvisibleAndIgnoreChildren, hide_for_accessibility);
+}
+
 void AccessibilityController::Shutdown() {
   // Log metrics at shutdown.
   for (auto& feature : features_) {
@@ -2536,12 +2551,11 @@ void AccessibilityController::OnSessionStateChanged(
   // everything in that window should be made invisible for accessibility.
   // This keeps a11y features from being able to access parts of the tree
   // that are visibly hidden behind the lock screen.
-  aura::Window* container =
-      Shell::GetContainer(Shell::GetPrimaryRootWindow(),
-                          kShellWindowId_NonLockScreenContainersContainer);
-  container->SetProperty(
-      ui::kAXConsiderInvisibleAndIgnoreChildren,
-      Shell::Get()->session_controller()->IsUserSessionBlocked());
+  for (aura::Window* root_window : Shell::GetAllRootWindows()) {
+    aura::Window* container = Shell::GetContainer(
+        root_window, kShellWindowId_NonLockScreenContainersContainer);
+    UpdateNonLockScreenContainerAccessibility(container, state);
+  }
 }
 
 void AccessibilityController::OnFirstSessionReady() {

@@ -25,6 +25,7 @@
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "components/session_manager/session_manager_types.h"
 #include "ui/display/display_observer.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
@@ -258,6 +259,12 @@ class ASH_EXPORT AccessibilityController
 
   // See Shell::RegisterProfilePrefs().
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
+
+  // Updates `ui::kAXConsiderInvisibleAndIgnoreChildren` on
+  // `non_lock_screen_containers`, which must be non-null, to reflect `state`.
+  static void UpdateNonLockScreenContainerAccessibility(
+      aura::Window* non_lock_screen_containers,
+      session_manager::SessionState state);
 
   void Shutdown();
 
