@@ -330,12 +330,6 @@ void GlobalFeatures::PreMainMessageLoopRun() {
         GetUserDataFactory().CreateInstance<GlassFrameService>(
             *g_browser_process, *g_browser_process);
   }
-  // This runs after the process singleton is acquired, so a browser process
-  // that hands off to a running one and exits never registers the service.
-  // Unlike the profile registry, the service also starts for a non-default
-  // user data directory, under that directory's own name.
-  local_actuation_service_ =
-      browser_actuator::LocalActuationService::MaybeCreate();
 #endif
 
   if (base::FeatureList::IsEnabled(
@@ -351,6 +345,16 @@ void GlobalFeatures::PreMainMessageLoopRun() {
     account_manager_facade_android_ = CreateAccountManagerFacadeAndroid();
   }
 #endif  // BUILDFLAG(IS_ANDROID)
+}
+
+void GlobalFeatures::PostBrowserStart() {
+#if BUILDFLAG(IS_MAC)
+  // Start after `PreProfileInit()`, startup cloud policy enrollment, and
+  // `ProcessSingleton` unlock so Mach requests cannot observe profiles or
+  // Local State before enterprise policies are applied.
+  local_actuation_service_ =
+      browser_actuator::LocalActuationService::MaybeCreate();
+#endif
 }
 
 void GlobalFeatures::PostMainMessageLoopRun() {

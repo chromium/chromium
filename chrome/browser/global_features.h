@@ -177,6 +177,10 @@ class GlobalFeatures {
   void Init();
   void PreMainMessageLoopRun();
 
+  // Runs once browser startup, policy enrollment, initial profile
+  // initialization, and `ProcessSingleton` unlock have completed.
+  void PostBrowserStart();
+
   // Each of these is called exactly once when the browser starts to shutdown,
   // in the named browser shutdown lifecycle phases. Importantly,
   // `PostMainMessageLoopRun()` must be called before the `ProfileManager` is

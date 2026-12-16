@@ -42,6 +42,7 @@
 #include "chrome/browser/enterprise/chrome_browser_main_extra_parts_enterprise.h"
 #include "chrome/browser/first_run/bookmark_importer.h"
 #include "chrome/browser/first_run/first_run_features.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/gpu/chrome_browser_main_extra_parts_gpu.h"
 #include "chrome/browser/language/url_language_histogram_factory.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -1820,6 +1821,8 @@ void ChromeBrowserMainParts::PostBrowserStart() {
   ChromeProcessSingleton::GetInstance()->Unlock(
       base::BindRepeating(&ProcessSingletonNotificationCallback));
 #endif
+
+  browser_process_->GetFeatures()->PostBrowserStart();
 
   // Set up a task to delete old WebRTC log files for all profiles. Use a delay
   // to reduce the impact on startup time.

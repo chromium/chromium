@@ -106,6 +106,7 @@ source_set("local_actuation") {
   ]
 
   public_deps = [
+    ":ensure_profile_window",
     ":mach_server",
     "//base",
   ]
@@ -114,6 +115,7 @@ source_set("local_actuation") {
     ":names",
     ":peer_verifier",
     ":service_name",
+    "//chrome/browser/headless",
     "//chrome/common:constants",
     "//components/browser_actuator/local_actuation/proto",
     "//components/browser_actuator/public:feature_list",
@@ -168,6 +170,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
+    "//chrome/browser/headless",
     "//chrome/browser/lifetime",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_manager",
@@ -188,5 +191,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base:test_support",
+    "//ui/gfx",
   ]
 }

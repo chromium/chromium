@@ -21,11 +21,14 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "chrome/browser/browser_actuator/local_actuation/ensure_profile_window_handler.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_peer_verifier.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/local_actuation/mach_request_server.h"
+#include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/chrome_paths_internal.h"
 #include "components/browser_actuator/local_actuation/proto/local_actuation_ipc.pb.h"
 #include "components/browser_actuator/public/features.h"
 #include "crypto/apple/keychain_util.h"
@@ -69,11 +72,15 @@ class LocalActuationService::ServerHost {
 
 // static
 std::unique_ptr<LocalActuationService> LocalActuationService::MaybeCreate() {
+  if (!base::FeatureList::IsEnabled(kBrowserActuatorLocalActuationService) ||
+      !chrome::IsUsingDefaultDataDirectory().value_or(false) ||
+      headless::IsHeadlessMode()) {
+    return nullptr;
+  }
   // Peers accept only an official Google Chrome, so any other build would
   // register a name that no caller trusts. The access group entitlement
   // checks for that signing identity.
-  if (!base::FeatureList::IsEnabled(kBrowserActuatorLocalActuationService) ||
-      !crypto::apple::ExecutableHasKeychainAccessGroupEntitlement(
+  if (!crypto::apple::ExecutableHasKeychainAccessGroupEntitlement(
           kLocalActuationKeychainAccessGroup)) {
     return nullptr;
   }
@@ -113,8 +120,6 @@ LocalActuationService::LocalActuationService(
            base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
   MachRequestServer::RequestCallback on_request = base::BindRepeating(
       &LocalActuationService::HandleRequest, weak_ptr_factory_.GetWeakPtr());
-  // TODO(b/534995082): Retry if a browser that is still shutting down holds
-  // the bootstrap name.
   server_host_.emplace(std::move(server_task_runner), std::move(factory),
                        std::move(user_data_dir),
                        base::SequencedTaskRunner::GetCurrentDefault(),
@@ -132,22 +137,32 @@ void LocalActuationService::HandleRequest(
     LocalActuationRequest request,
     MachRequestServer::ReplyCallback reply) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  LocalActuationResponse response;
   switch (request.request_case()) {
-    case LocalActuationRequest::kHello:
+    case LocalActuationRequest::kHello: {
+      LocalActuationResponse response;
       response.mutable_hello();
+      std::move(reply).Run(std::move(response));
       break;
+    }
     case LocalActuationRequest::kEnsureProfileWindow:
-    case LocalActuationRequest::kFocusActuatedTab:
-      // TODO(b/534995082): Handle `EnsureProfileWindow` and `FocusActuatedTab`.
-      response.set_error(LocalActuationResponse::UNSUPPORTED_REQUEST);
+      ensure_profile_window_handler_.Handle(request.ensure_profile_window(),
+                                            std::move(reply));
       break;
-    case LocalActuationRequest::REQUEST_NOT_SET:
+    case LocalActuationRequest::kFocusActuatedTab: {
+      // TODO(b/534995082): Handle `FocusActuatedTab`.
+      LocalActuationResponse response;
+      response.set_error(LocalActuationResponse::UNSUPPORTED_REQUEST);
+      std::move(reply).Run(std::move(response));
+      break;
+    }
+    case LocalActuationRequest::REQUEST_NOT_SET: {
       // `MachRequestServer` answers a request with no case set itself.
+      LocalActuationResponse response;
       response.set_error(LocalActuationResponse::UNSUPPORTED_REQUEST);
+      std::move(reply).Run(std::move(response));
       break;
+    }
   }
-  std::move(reply).Run(std::move(response));
 }
 
 }  // namespace browser_actuator

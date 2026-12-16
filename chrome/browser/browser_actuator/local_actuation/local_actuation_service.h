@@ -12,6 +12,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/threading/sequence_bound.h"
+#include "chrome/browser/browser_actuator/local_actuation/ensure_profile_window_handler.h"
 #include "chrome/browser/browser_actuator/local_actuation/mach_request_server.h"
 
 namespace base {
@@ -34,8 +35,10 @@ class LocalActuationService {
       MachRequestServer::RequestCallback on_request)>;
 
   // Returns a service that starts the Mach server asynchronously, or nullptr
-  // unless `kBrowserActuatorLocalActuationService` is enabled and this
-  // executable carries the local-actuation Keychain access group entitlement.
+  // unless `kBrowserActuatorLocalActuationService` is enabled, the browser is
+  // using the default user data directory and is not running in headless
+  // mode, and this executable carries the local-actuation Keychain access
+  // group entitlement.
   static std::unique_ptr<LocalActuationService> MaybeCreate();
 
   // Creates a service unconditionally, using `factory` to build the
@@ -68,6 +71,8 @@ class LocalActuationService {
   // Creates and destroys the `MachRequestServer` on one sequence that may
   // block, as the server requires.
   base::SequenceBound<ServerHost> server_host_;
+
+  EnsureProfileWindowHandler ensure_profile_window_handler_;
 
   base::WeakPtrFactory<LocalActuationService> weak_ptr_factory_{this};
 };
