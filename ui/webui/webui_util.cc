@@ -4,11 +4,16 @@
 
 #include "ui/webui/webui_util.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -109,7 +114,7 @@ void SetupWebUIDataSource(content::WebUIDataSource* source,
                           bool enable_replace_i18n_in_js) {
   SetJSModuleDefaults(source, enable_replace_i18n_in_js);
   EnableTrustedTypesCSP(source);
-  EnableImportMapCSP(source, default_resource);
+  EnableImportMapCSP(source, base::span_from_ref(default_resource));
   source->AddResourcePaths(resources);
   source->SetDefaultResource(default_resource);
 }
@@ -126,8 +131,7 @@ void EnableTrustedTypesCSP(content::WebUIDataSource* source) {
       base::StrCat({kDefaultTrustedTypesPolicies, ";"}));
 }
 
-void EnableImportMapCSP(content::WebUIDataSource* source,
-                        int html_resource_id) {
+std::optional<std::string> GetImportMapCSPHash(int html_resource_id) {
   std::string html =
       ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
           html_resource_id);
@@ -135,7 +139,7 @@ void EnableImportMapCSP(content::WebUIDataSource* source,
   static constexpr std::string_view kEndTag = "</script>";
   size_t start = html.find(kStartTag);
   if (start == std::string::npos) {
-    return;
+    return std::nullopt;
   }
   start += kStartTag.size();
   size_t end = html.find(kEndTag, start);
@@ -143,12 +147,28 @@ void EnableImportMapCSP(content::WebUIDataSource* source,
 
   std::string_view script_content =
       std::string_view(html).substr(start, end - start);
-  std::string hash_base64 =
-      base::Base64Encode(crypto::hash::Sha256(script_content));
+  return base::StrCat({"'sha256-",
+                       base::Base64Encode(crypto::hash::Sha256(script_content)),
+                       "'"});
+}
+
+void EnableImportMapCSP(content::WebUIDataSource* source,
+                        base::span<const int> html_resource_ids) {
+  std::vector<std::string> hashes;
+  for (int id : html_resource_ids) {
+    if (std::optional<std::string> hash = GetImportMapCSPHash(id);
+        hash.has_value() && !std::ranges::contains(hashes, *hash)) {
+      hashes.push_back(std::move(*hash));
+    }
+  }
+  if (hashes.empty()) {
+    return;
+  }
+
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::ScriptSrc,
-      base::StrCat({GetBaseScriptSrc(GetScheme(source)), " 'sha256-",
-                    hash_base64, "';"}));
+      base::StrCat({GetBaseScriptSrc(GetScheme(source)), " ",
+                    base::JoinString(hashes, " "), ";"}));
 }
 
 void AddLocalizedString(content::WebUIDataSource* source,
