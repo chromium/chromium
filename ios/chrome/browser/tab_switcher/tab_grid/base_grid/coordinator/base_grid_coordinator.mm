@@ -136,13 +136,17 @@
                        message:confirmationMessage
                 preferredStyle:UIAlertControllerStyleActionSheet];
 
-  closeAllConfirmation.popoverPresentationController.sourceView =
-      self.gridViewController.view;
-  closeAllConfirmation.popoverPresentationController.sourceRect =
-      [sourceView convertRect:sourceView.bounds
-                       toView:self.gridViewController.view];
-  closeAllConfirmation.popoverPresentationController.permittedArrowDirections =
-      UIPopoverArrowDirectionUp;
+  UIPopoverPresentationController* popover =
+      closeAllConfirmation.popoverPresentationController;
+  UIView* baseView = self.baseViewController.view;
+  UIWindow* sourceWindow = sourceView.window;
+  if (sourceWindow && sourceWindow == baseView.window) {
+    popover.sourceItem = sourceView;
+    popover.permittedArrowDirections = UIPopoverArrowDirectionUp;
+  } else {
+    popover.sourceView = baseView;
+    popover.permittedArrowDirections = 0;
+  }
 
   __weak BaseGridCoordinator* weakSelf = self;
 
