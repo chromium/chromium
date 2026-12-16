@@ -192,6 +192,7 @@ void Clean(UpdaterScope scope) {
 
   if (IsSystemInstall(scope)) {
     ASSERT_NO_FATAL_FAILURE(UninstallEnterpriseCompanionApp());
+    DMCleanup(scope);
   }
 }
 
@@ -240,6 +241,7 @@ void ExpectClean(UpdaterScope scope) {
   }
   if (IsSystemInstall(scope)) {
     ASSERT_NO_FATAL_FAILURE(ExpectEnterpriseCompanionAppNotInstalled());
+    ExpectDMClean(scope);
   }
 }
 

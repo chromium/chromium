@@ -466,8 +466,6 @@ class IntegrationTest : public ::testing::Test {
     PrintLog();
     CopyLog();
 
-    DMCleanup();
-
     // Updater process must not be running for `Clean()` to succeed.
     ASSERT_TRUE(WaitForUpdaterExit());
     Clean();
@@ -5527,6 +5525,65 @@ TEST_P(IntegrationLegacyPolicyStatusTest, Test) {
   ASSERT_NO_FATAL_FAILURE(ExpectAppVersion(kAppId, v1));
 
   ASSERT_NO_FATAL_FAILURE(ExpectLegacyPolicyStatusSucceeds(GetParam().version));
+}
+
+TEST_F(IntegrationTest, CleanRemovesDeviceManagementState) {
+  if (!::IsUserAnAdmin()) {
+    GTEST_SKIP()
+        << "Requires administrator privileges to write system DM state.";
+  }
+
+  scoped_refptr<device_management_storage::DMStorage> storage =
+      device_management_storage::GetDefaultDMStorage();
+  ASSERT_NE(storage, nullptr);
+
+  absl::Cleanup cleanup = [&] {
+    storage->DeleteEnrollmentToken();
+    storage->DeleteDMToken();
+    base::DeletePathRecursively(storage->policy_cache_folder());
+    for (const wchar_t* key :
+         {kRegKeyCompanyCloudManagement, kRegKeyCompanyEnrollment,
+          UPDATER_POLICIES_KEY}) {
+      base::win::RegKey(HKEY_LOCAL_MACHINE, L"", Wow6432(DELETE))
+          .DeleteKey(key);
+      base::win::RegKey(HKEY_LOCAL_MACHINE, L"", KEY_WOW64_64KEY | DELETE)
+          .DeleteKey(key);
+    }
+  };
+
+  ASSERT_TRUE(storage->StoreEnrollmentToken("test-enrollment-token"));
+  ASSERT_TRUE(storage->StoreDmToken("test-dm-token"));
+  ASSERT_TRUE(base::CreateDirectory(storage->policy_cache_folder()));
+  ASSERT_TRUE(base::WriteFile(storage->policy_cache_folder().Append(
+                                  FILE_PATH_LITERAL("CachedPolicyInfo")),
+                              "stale-policy"));
+  for (const wchar_t* key : {kRegKeyCompanyCloudManagement,
+                             kRegKeyCompanyEnrollment, UPDATER_POLICIES_KEY}) {
+    ASSERT_EQ(
+        base::win::RegKey(HKEY_LOCAL_MACHINE, key, KEY_WOW64_64KEY | KEY_WRITE)
+            .WriteValue(L"TestValue", 1),
+        ERROR_SUCCESS);
+  }
+  ASSERT_FALSE(storage->GetEnrollmentToken().empty());
+  ASSERT_TRUE(storage->IsValidDMToken());
+  ASSERT_TRUE(base::PathExists(storage->policy_cache_folder()));
+
+  // `Clean()` clears system DM state both in system-scope runs and in elevated
+  // user-scope runs on Windows (`IntegrationTestCommandsUser::Clean()` also
+  // invokes `Clean(UpdaterScope::kSystem)` when `::IsUserAnAdmin()` is true).
+  ASSERT_NO_FATAL_FAILURE(Clean());
+  EXPECT_EQ(storage->GetEnrollmentToken(), "");
+  EXPECT_EQ(storage->GetDmToken(), "");
+  EXPECT_FALSE(storage->IsValidDMToken());
+  EXPECT_FALSE(base::PathExists(storage->policy_cache_folder()))
+      << storage->policy_cache_folder();
+  for (const wchar_t* key : {kRegKeyCompanyCloudManagement,
+                             kRegKeyCompanyEnrollment, UPDATER_POLICIES_KEY}) {
+    EXPECT_FALSE(
+        base::win::RegKey(HKEY_LOCAL_MACHINE, key, KEY_WOW64_64KEY | KEY_READ)
+            .Valid());
+  }
+  ASSERT_NO_FATAL_FAILURE(ExpectClean());
 }
 
 TEST_F(IntegrationTest, UninstallCmdLine) {

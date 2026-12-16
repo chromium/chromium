@@ -633,6 +633,10 @@ void DMDeregisterDevice(UpdaterScope scope);
 
 void DMCleanup(UpdaterScope scope);
 
+// Expects device management state (enrollment token, DM token, and policy
+// cache) to be clean when `scope` is a system install.
+void ExpectDMClean(UpdaterScope scope);
+
 // Installs the enterprise companion app from the test's data deps, always at
 // the system scope.
 void InstallEnterpriseCompanionApp();

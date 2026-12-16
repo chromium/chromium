@@ -244,6 +244,7 @@ void CheckInstallation(UpdaterScope scope,
         for (const wchar_t* key :
              {kRegKeyCompanyCloudManagement, UPDATER_POLICIES_KEY}) {
           EXPECT_FALSE(RegKeyExists(HKEY_LOCAL_MACHINE, key));
+          EXPECT_FALSE(RegKeyExists64(HKEY_LOCAL_MACHINE, key));
         }
       }
       if (!IsSystemInstall(scope)) {
@@ -826,6 +827,7 @@ void Clean(UpdaterScope scope) {
          {kRegKeyCompanyCloudManagement, kRegKeyCompanyEnrollment,
           UPDATER_POLICIES_KEY}) {
       EXPECT_TRUE(DeleteRegKey(HKEY_LOCAL_MACHINE, key));
+      EXPECT_TRUE(DeleteRegKey64(HKEY_LOCAL_MACHINE, key));
     }
   }
 
@@ -904,6 +906,7 @@ void Clean(UpdaterScope scope) {
 
   if (IsSystemInstall(scope)) {
     ASSERT_NO_FATAL_FAILURE(UninstallEnterpriseCompanionApp());
+    DMCleanup(scope);
   }
 }
 
@@ -950,6 +953,7 @@ void ExpectClean(UpdaterScope scope) {
              FILE_PATH_LITERAL(","));
   if (IsSystemInstall(scope)) {
     ASSERT_NO_FATAL_FAILURE(ExpectEnterpriseCompanionAppNotInstalled());
+    ExpectDMClean(scope);
   }
 }
 

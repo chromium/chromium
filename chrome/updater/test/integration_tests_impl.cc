@@ -1963,19 +1963,22 @@ void DMPushEnrollmentToken(const std::string& enrollment_token) {
 }
 
 void DMDeregisterDevice(UpdaterScope scope) {
-  if (!IsSystemInstall(GetUpdaterScopeForTesting())) {
-    return;
-  }
-  EXPECT_TRUE(
-      device_management_storage::GetDefaultDMStorage()->InvalidateDMToken());
-}
-
-void DMCleanup(UpdaterScope scope) {
-  if (!IsSystemInstall(GetUpdaterScopeForTesting())) {
+  if (!IsSystemInstall(scope)) {
     return;
   }
   scoped_refptr<device_management_storage::DMStorage> storage =
       device_management_storage::GetDefaultDMStorage();
+  ASSERT_NE(storage, nullptr);
+  EXPECT_TRUE(storage->InvalidateDMToken());
+}
+
+void DMCleanup(UpdaterScope scope) {
+  if (!IsSystemInstall(scope)) {
+    return;
+  }
+  scoped_refptr<device_management_storage::DMStorage> storage =
+      device_management_storage::GetDefaultDMStorage();
+  ASSERT_NE(storage, nullptr);
   EXPECT_TRUE(storage->DeleteEnrollmentToken());
   EXPECT_TRUE(storage->DeleteDMToken());
   EXPECT_TRUE(base::DeletePathRecursively(storage->policy_cache_folder()));
@@ -1986,6 +1989,26 @@ void DMCleanup(UpdaterScope scope) {
   RegDeleteKey(HKEY_LOCAL_MACHINE, UPDATER_POLICIES_KEY);
   RegDeleteKey(HKEY_LOCAL_MACHINE, COMPANY_POLICIES_KEY);
 #endif
+}
+
+void ExpectDMClean(UpdaterScope scope) {
+  if (!IsSystemInstall(scope)) {
+    return;
+  }
+  scoped_refptr<device_management_storage::DMStorage> storage =
+      device_management_storage::GetDefaultDMStorage();
+  ASSERT_NE(storage, nullptr);
+#if !BUILDFLAG(IS_MAC)
+  // On macOS, `GetEnrollmentToken()` also reads read-only MDM-forced
+  // `CFPreferences` that test cleanup cannot remove.
+  EXPECT_EQ(storage->GetEnrollmentToken(), "");
+#endif
+  // Check `IsValidDMToken()` rather than `GetDmToken().empty()` because
+  // `IntegrationTest::SetUp()` calls `DMDeregisterDevice()` (storing an
+  // invalid token) before `TearDown()` invokes `ExpectClean()`.
+  EXPECT_FALSE(storage->IsValidDMToken()) << storage->GetDmToken();
+  EXPECT_FALSE(base::PathExists(storage->policy_cache_folder()))
+      << storage->policy_cache_folder();
 }
 
 void InstallEnterpriseCompanionApp() {
