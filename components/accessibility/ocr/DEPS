@@ -3,12 +3,15 @@ include_rules = [
   "+components/keyed_service/content",
   "+mojo/public",
   "+services/screen_ai/public",
+  "+third_party/skia/include/core/SkBitmap.h",
   "+ui/accessibility",
 ]
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
     "+content/public/test",
-    "+third_party/skia/include/core/SkBitmap.h",
+  ],
+  "fake_optical_character_recognizer\\.cc": [
+    "+ui/gfx/geometry/rect_f.h",
   ],
 }

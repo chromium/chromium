@@ -18,24 +18,27 @@ approaches.
    `screen_ai::mojom::OcrClientType`, otherwise choose an appropriate one for it
    in the next steps.
 1. Join `chrome-ocr-clients@` group to get notifications on major updates.
-1. Using `OpticalCharacterRecognizer:CreateWithStatusCallback`, create an OCR
-   object, and wait until the callback is called. This will trigger download
-   and startup of the service (if needed) and reports the result.\
+1. Using `OpticalCharacterRecognizer::CreateWithStatusCallback`, create an OCR
+   object, and wait until the callback is called. Give it the
+   `OcrServiceHandler` of the profile, from
+   `screen_ai::OcrServiceHandlerFactory::GetForBrowserContext`. This will
+   trigger download and startup of the service (if needed) and reports the
+   result.\
    Once the callback is called with `true` value, use
-   `OpticalCharacterRecognizer:PerformOCR`.\
+   `OpticalCharacterRecognizer::PerformOCR`.\
    Creation of the object can only be done in the UI thread.
 1. If you cannot use the callback, create the object using
-   `OpticalCharacterRecognizer:Create` and keep calling
-   `OpticalCharacterRecognizer:is_ready` until it tells you that the service
+   `OpticalCharacterRecognizer::Create` with the same handler and keep calling
+   `OpticalCharacterRecognizer::is_ready` until it tells you that the service
    is ready.\
-   Then use `OpticalCharacterRecognizer:PerformOCR` as above.\
+   Then use `OpticalCharacterRecognizer::PerformOCR` as above.\
    Creation of the object can only be done in the UI thread.
 1. If neither of the above work, in the browser process call
-   `screen_ai:OcrServiceHandlerFactory:GetForBrowserContext:GetServiceStateAsync`
+   `screen_ai::OcrServiceHandlerFactory::GetForBrowserContext()->GetServiceStateAsync()`
    to trigger library download and service initialization and receive the result
    in a callback.\
    Once you know the service is ready, trigger connection to it in your process
-   by connecting to `screen_ai:mojom:ScreenAIAnnotator` interface.\
+   by connecting to `screen_ai::mojom::ScreenAIAnnotator` interface.\
    Before calling any of the `PerformOCR` functions, call `SetClientType` once
    to set the client type.\
    For an example see `components/pdf/renderer/pdf_view_web_plugin_client.cc`.
@@ -44,11 +47,11 @@ approaches.
 If you are adding a new client for MCE, add a new enum value to
 `screen_ai::mojom::MceClientType`.
 In the browser process call
-`screen_ai:MainContentExtractionServiceHandlerFactory:GetForBrowserContext:GetServiceStateAsync`
+`screen_ai::MainContentExtractionServiceHandlerFactory::GetForBrowserContext()->GetServiceStateAsync()`
 to trigger library download and service initialization and receive the result in
 a callback.\
 Once you know the service is ready, trigger connection to it in your process by
-connecting to `screen_ai:mojom:Screen2xMainContentExtractor` interface.\
+connecting to `screen_ai::mojom::Screen2xMainContentExtractor` interface.\
 Call `SetClientType` once to set the client type.\
 For an example see `chrome/renderer/accessibility/ax_tree_distiller.cc`.
 

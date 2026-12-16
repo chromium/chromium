@@ -22,12 +22,13 @@ source_set("ocr") {
     "//components/keyed_service/content",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom",
+    "//ui/accessibility:ax_base",
   ]
 
   deps = [
     "//components/accessibility/screen_ai:library_provider",
     "//content/public/browser",
-    "//ui/accessibility:ax_base",
+    "//skia",
   ]
 }
 
@@ -42,7 +43,14 @@ source_set("test_support") {
     "//base",
     "//services/screen_ai/public/mojom",
   ]
-  public_deps = [ ":ocr" ]
+  public_deps = [
+    ":ocr",
+    "//ui/accessibility:ax_base",
+  ]
+
+  if (is_chromeos) {
+    deps += [ "//ui/gfx/geometry" ]
+  }
 }
 
 source_set("unit_tests") {

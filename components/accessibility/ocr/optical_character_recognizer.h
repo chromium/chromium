@@ -5,17 +5,28 @@
 #ifndef COMPONENTS_ACCESSIBILITY_OCR_OPTICAL_CHARACTER_RECOGNIZER_H_
 #define COMPONENTS_ACCESSIBILITY_OCR_OPTICAL_CHARACTER_RECOGNIZER_H_
 
+#include <stdint.h>
+
 #include <atomic>
 #include <optional>
 
 #include "base/callback_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/task/sequenced_task_runner_helpers.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/accessibility/ax_tree_update_forward.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+class SkBitmap;
 
 namespace screen_ai {
 

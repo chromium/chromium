@@ -6,10 +6,20 @@
 
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_node_data.h"
+#include "ui/accessibility/ax_tree_update.h"
+#include "ui/gfx/geometry/rect_f.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace screen_ai {
 

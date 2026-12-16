@@ -11,9 +11,16 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "build/build_config.h"
 #include "components/accessibility/ocr/optical_character_recognizer.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "ui/accessibility/ax_node_id_forward.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/accessibility/ax_tree_update_forward.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+class SkBitmap;
 
 namespace screen_ai {
 
@@ -22,16 +29,15 @@ class FakeOpticalCharacterRecognizer : public OpticalCharacterRecognizer {
   static scoped_refptr<screen_ai::FakeOpticalCharacterRecognizer> Create(
       bool empty_ax_tree_update_result);
 
+  // OpticalCharacterRecognizer:
   void PerformOCR(
       const SkBitmap& image,
       base::OnceCallback<void(mojom::VisualAnnotationPtr)> callback) override;
-
 #if BUILDFLAG(IS_CHROMEOS)
   void PerformOCR(const SkBitmap& image,
                   base::OnceCallback<void(const ui::AXTreeUpdate& tree_update)>
                       callback) override;
 #endif
-
   void FlushForTesting() override;
 
   void set_ready(std::optional<bool> ready) { ready_ = ready; }

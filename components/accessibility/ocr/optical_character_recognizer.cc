@@ -16,9 +16,13 @@
 #include "base/sequence_checker.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/time/time.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/accessibility/ax_tree_update.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
