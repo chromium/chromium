@@ -10,6 +10,7 @@
 #include <iterator>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -18,13 +19,14 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
-#include "base/uuid.h"
 #include "chrome/browser/sync_file_system/file_change.h"
 #include "chrome/browser/sync_file_system/local/local_file_change_tracker.h"
 #include "chrome/browser/sync_file_system/local/local_file_sync_context.h"
 #include "chrome/browser/sync_file_system/local/sync_file_system_backend.h"
 #include "chrome/browser/sync_file_system/syncable_file_system_util.h"
-#include "storage/browser/blob/blob_storage_context.h"
+#include "mojo/public/cpp/system/data_pipe.h"
+#include "mojo/public/cpp/system/data_pipe_producer.h"
+#include "mojo/public/cpp/system/string_data_source.h"
 #include "storage/browser/blob/scoped_file.h"
 #include "storage/browser/file_system/copy_or_move_hook_delegate.h"
 #include "storage/browser/file_system/external_mount_points.h"
@@ -34,7 +36,6 @@
 #include "storage/browser/file_system/file_system_operation_runner.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
-#include "storage/browser/test/mock_blob_util.h"
 #include "storage/browser/test/mock_quota_manager.h"
 #include "storage/browser/test/mock_special_storage_policy.h"
 #include "storage/browser/test/test_file_system_options.h"
@@ -49,7 +50,6 @@ using storage::FileSystemOperationRunner;
 using storage::FileSystemURL;
 using storage::FileSystemURLSet;
 using storage::QuotaManager;
-using storage::ScopedTextBlob;
 
 namespace sync_file_system {
 
@@ -162,45 +162,6 @@ class DirectoryHelper {
 
  private:
   CannedSyncableFileSystem::StatusCallback callback_;
-};
-
-class WriteHelper {
- public:
-  WriteHelper() : bytes_written_(0) {}
-  WriteHelper(std::unique_ptr<storage::BlobStorageContext> blob_storage_context,
-              const std::string& blob_data)
-      : bytes_written_(0),
-        blob_storage_context_(std::move(blob_storage_context)),
-        blob_data_(new ScopedTextBlob(
-            blob_storage_context_.get(),
-            base::Uuid::GenerateRandomV4().AsLowercaseString(),
-            blob_data)) {}
-
-  WriteHelper(const WriteHelper&) = delete;
-  WriteHelper& operator=(const WriteHelper&) = delete;
-
-  ~WriteHelper() = default;
-
-  ScopedTextBlob* scoped_text_blob() const { return blob_data_.get(); }
-
-  void DidWrite(base::OnceCallback<void(int64_t result)> completion_callback,
-                File::Error error,
-                int64_t bytes,
-                bool complete) {
-    if (error == base::File::FILE_OK) {
-      bytes_written_ += bytes;
-      if (!complete)
-        return;
-    }
-    std::move(completion_callback)
-        .Run(error == base::File::FILE_OK ? bytes_written_
-                                          : static_cast<int64_t>(error));
-  }
-
- private:
-  int64_t bytes_written_;
-  std::unique_ptr<storage::BlobStorageContext> blob_storage_context_;
-  std::unique_ptr<ScopedTextBlob> blob_data_;
 };
 
 void DidGetUsageAndQuota(storage::StatusCallback callback,
@@ -447,15 +408,6 @@ File::Error CannedSyncableFileSystem::ReadDirectory(
                      base::Unretained(this), url, entries));
 }
 
-int64_t CannedSyncableFileSystem::Write(
-    const FileSystemURL& url,
-    std::unique_ptr<storage::BlobDataHandle> blob_data_handle) {
-  return RunOnThread<int64_t>(
-      io_task_runner_.get(), FROM_HERE,
-      base::BindOnce(&CannedSyncableFileSystem::DoWrite, base::Unretained(this),
-                     url, std::move(blob_data_handle)));
-}
-
 int64_t CannedSyncableFileSystem::WriteString(const FileSystemURL& url,
                                               const std::string& data) {
   return RunOnThread<int64_t>(
@@ -650,30 +602,42 @@ void CannedSyncableFileSystem::DoReadDirectory(const FileSystemURL& url,
                                std::move(directory_helper), entries));
 }
 
-void CannedSyncableFileSystem::DoWrite(
-    const FileSystemURL& url,
-    std::unique_ptr<storage::BlobDataHandle> blob_data_handle,
-    WriteCallback callback) {
-  EXPECT_TRUE(io_task_runner_->RunsTasksInCurrentSequence());
-  EXPECT_TRUE(is_filesystem_opened_);
-  WriteHelper* helper = new WriteHelper;
-  operation_runner()->Write(
-      url, std::move(blob_data_handle), 0,
-      base::BindRepeating(&WriteHelper::DidWrite, base::Owned(helper),
-                          std::move(callback)));
-}
-
 void CannedSyncableFileSystem::DoWriteString(const FileSystemURL& url,
                                              const std::string& data,
                                              WriteCallback callback) {
   EXPECT_TRUE(io_task_runner_->RunsTasksInCurrentSequence());
   EXPECT_TRUE(is_filesystem_opened_);
-  auto blob_storage_context = std::make_unique<storage::BlobStorageContext>();
-  WriteHelper* helper = new WriteHelper(std::move(blob_storage_context), data);
-  operation_runner()->Write(
-      url, helper->scoped_text_blob()->GetBlobDataHandle(), 0,
-      base::BindRepeating(&WriteHelper::DidWrite, base::Owned(helper),
-                          std::move(callback)));
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  CHECK_EQ(mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle),
+           MOJO_RESULT_OK);
+
+  auto data_producer =
+      std::make_unique<mojo::DataPipeProducer>(std::move(producer_handle));
+  mojo::DataPipeProducer* producer_ptr = data_producer.get();
+  producer_ptr->Write(
+      std::make_unique<mojo::StringDataSource>(
+          data, mojo::StringDataSource::AsyncWritingMode::
+                    STRING_MAY_BE_INVALIDATED_BEFORE_COMPLETION),
+      base::BindOnce([](std::unique_ptr<mojo::DataPipeProducer>, MojoResult) {},
+                     std::move(data_producer)));
+
+  operation_runner()->WriteStream(
+      url, std::move(consumer_handle), 0,
+      base::BindRepeating(
+          [](int64_t* bytes_written, WriteCallback completion_callback,
+             File::Error error, int64_t bytes, bool complete) {
+            if (error == base::File::FILE_OK) {
+              *bytes_written += bytes;
+              if (!complete) {
+                return;
+              }
+            }
+            completion_callback.Run(error == base::File::FILE_OK
+                                        ? *bytes_written
+                                        : static_cast<int64_t>(error));
+          },
+          base::Owned(std::make_unique<int64_t>(0)), std::move(callback)));
 }
 
 void CannedSyncableFileSystem::DoGetUsageAndQuota(

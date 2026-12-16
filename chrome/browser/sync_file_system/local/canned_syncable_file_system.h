@@ -17,7 +17,6 @@
 #include "base/observer_list_threadsafe.h"
 #include "chrome/browser/sync_file_system/local/local_file_sync_status.h"
 #include "chrome/browser/sync_file_system/sync_status_code.h"
-#include "storage/browser/blob/blob_data_handle.h"
 #include "storage/browser/file_system/file_system_operation.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/quota/quota_callbacks.h"
@@ -126,8 +125,6 @@ class CannedSyncableFileSystem
                                   FileEntryList* entries);
 
   // Returns the # of bytes written (>=0) or an error code (<0).
-  int64_t Write(const storage::FileSystemURL& url,
-                std::unique_ptr<storage::BlobDataHandle> blob_data_handle);
   int64_t WriteString(const storage::FileSystemURL& url,
                       const std::string& data);
 
@@ -186,9 +183,6 @@ class CannedSyncableFileSystem
   void DoReadDirectory(const storage::FileSystemURL& url,
                        FileEntryList* entries,
                        StatusCallback callback);
-  void DoWrite(const storage::FileSystemURL& url,
-               std::unique_ptr<storage::BlobDataHandle> blob_data_handle,
-               WriteCallback callback);
   void DoWriteString(const storage::FileSystemURL& url,
                      const std::string& data,
                      WriteCallback callback);

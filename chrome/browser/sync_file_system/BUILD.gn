@@ -250,6 +250,7 @@ source_set("unit_tests") {
     "//google_apis/common",
     "//google_apis/common:test_support",
     "//google_apis/drive",
+    "//mojo/public/cpp/system",
     "//net",
     "//storage/browser",
     "//storage/browser:test_support",

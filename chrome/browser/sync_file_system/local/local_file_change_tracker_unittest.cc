@@ -20,18 +20,14 @@
 #include "chrome/browser/sync_file_system/syncable_file_system_util.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_utils.h"
-#include "storage/browser/blob/blob_storage_context.h"
 #include "storage/browser/file_system/file_system_context.h"
 #include "storage/browser/quota/quota_manager.h"
-#include "storage/browser/test/mock_blob_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/leveldatabase/leveldb_chrome.h"
 
-using storage::BlobStorageContext;
 using storage::FileSystemContext;
 using storage::FileSystemURL;
 using storage::FileSystemURLSet;
-using storage::ScopedTextBlob;
 
 namespace sync_file_system {
 
@@ -282,8 +278,6 @@ TEST_F(LocalFileChangeTrackerTest, RestoreCreateAndModifyChanges) {
   ASSERT_EQ(0U, urls.size());
 
   const std::string kData("Lorem ipsum.");
-  BlobStorageContext blob_storage_context;
-  ScopedTextBlob blob(&blob_storage_context, "blob_id:test", kData);
 
   // Create files and nested directories.
   EXPECT_EQ(base::File::FILE_OK,
@@ -299,7 +293,7 @@ TEST_F(LocalFileChangeTrackerTest, RestoreCreateAndModifyChanges) {
   EXPECT_EQ(base::File::FILE_OK,
             file_system_.CreateFile(URL(kPath4)));    // Creates another file.
   EXPECT_EQ(static_cast<int64_t>(kData.size()),       // Modifies the file.
-            file_system_.Write(URL(kPath4), blob.GetBlobDataHandle()));
+            file_system_.WriteString(URL(kPath4), kData));
 
   // Verify the changes.
   file_system_.GetChangedURLsInTracker(&urls);
@@ -432,8 +426,6 @@ TEST_F(LocalFileChangeTrackerTest, RestoreCopyChanges) {
   ASSERT_EQ(0U, urls.size());
 
   const std::string kData("Lorem ipsum.");
-  BlobStorageContext blob_storage_context;
-  ScopedTextBlob blob(&blob_storage_context, "blob_id:test", kData);
 
   // Create files and nested directories.
   EXPECT_EQ(base::File::FILE_OK,
@@ -448,9 +440,9 @@ TEST_F(LocalFileChangeTrackerTest, RestoreCopyChanges) {
             file_system_.TruncateFile(URL(kPath3), 1));  // Modifies the file.
   EXPECT_EQ(base::File::FILE_OK,
             file_system_.CreateFile(URL(kPath4)));    // Creates another file.
-  EXPECT_EQ(static_cast<int64_t>(kData.size()),
-            file_system_.Write(URL(kPath4),  // Modifies the file.
-                               blob.GetBlobDataHandle()));
+  EXPECT_EQ(
+      static_cast<int64_t>(kData.size()),
+      file_system_.WriteString(URL(kPath4), kData));  // Modifies the file.
 
   // Verify we have 5 changes for preparation.
   file_system_.GetChangedURLsInTracker(&urls);
