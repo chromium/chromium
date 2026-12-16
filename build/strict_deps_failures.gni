@@ -170,9 +170,6 @@ check_includes_strict_exceptions = [
     includer = "//third_party/coremltools/*"
   },
   {
-    includer = "//third_party/crashpad/*"
-  },
-  {
     includer = "//third_party/crc32c/*"
   },
   {
