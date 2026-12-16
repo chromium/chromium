@@ -11,7 +11,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/win/scoped_handle.h"
-#include "base/win/windows_version.h"
 #include "components/winhttp/net_util.h"
 #include "components/winhttp/proxy_info.h"
 #include "components/winhttp/scoped_winhttp_proxy_info.h"

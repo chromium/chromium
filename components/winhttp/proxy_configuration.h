@@ -20,16 +20,15 @@ class GURL;
 
 namespace winhttp {
 
-// On Windows 8.1 and above, we can use Auto Proxy mode in WinHTTP and let
-// the OS configure the proxy.
+// We can use Auto Proxy mode in WinHTTP and let the OS configure the proxy.
 // This is represented by the AutoProxyConfiguration class.
-// When a proxy related policy is set or when using Windows 8 or below,
-// we'd set proxy manually using ProxyConfiguration class.
+// When a proxy related policy is set, we set proxy manually using
+// ProxyConfiguration class.
 //
 // Default WinHTTP proxy strategy - provide proxy server info to WinHTTP.
-// Used when policy is set or on Windows 8 and below.
+// Used when policy is set.
 // This class can use either provided proxy information from the
-// IE Config or a policy policy setting or query per request proxy info
+// IE Config or a policy setting or query per request proxy info
 // with WPAD (Web Proxy Auto Discovery).
 class ProxyConfiguration : public base::RefCounted<ProxyConfiguration> {
  public:
@@ -59,7 +58,6 @@ class ProxyConfiguration : public base::RefCounted<ProxyConfiguration> {
 };
 
 // Auto proxy strategy - let WinHTTP detect proxy settings.
-// This is only available on Windows 8.1 and above.
 class AutoProxyConfiguration final : public ProxyConfiguration {
  protected:
   ~AutoProxyConfiguration() override = default;
