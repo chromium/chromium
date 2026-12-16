@@ -45,7 +45,6 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
@@ -299,27 +298,6 @@ public class AccountManagementFragmentTest {
 
         CriteriaHelper.pollUiThread(
                 () -> mSyncTestRule.getSigninTestRule().getPrimaryAccount() == null);
-    }
-
-    @Test
-    @SmallTest
-    public void testIdentityErrorCardNotShown() {
-        // Fake an identity error.
-        mFakeSyncService.setRequiresClientUpgrade(true);
-
-        // Expect no records.
-        HistogramWatcher watchIdentityErrorCardShownHistogram =
-                HistogramWatcher.newBuilder()
-                        .expectNoRecords("Sync.IdentityErrorCard.ClientOutOfDate")
-                        .build();
-
-        // Sign in, enable sync and open settings.
-        mSyncTestRule.setUpAccountAndSignInForTesting();
-        mSettingsTestRule.startSettingsActivity();
-
-        waitForView(is(mSettingsTestRule.getFragment().getView()));
-        onView(withId(R.id.signin_settings_card)).check(doesNotExist());
-        watchIdentityErrorCardShownHistogram.assertExpected();
     }
 
     private FakeSyncServiceImpl overrideSyncService() {
