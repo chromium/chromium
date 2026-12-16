@@ -91,8 +91,13 @@ class FakeMediaStreamUI : public MediaStreamUI {
   raw_ptr<FakeMediaStreamUIState> state_;
 };
 
+// Use kNullId (0), which is guaranteed never to be a valid window handle on
+// Windows (nullptr HWND), macOS (kCGNullWindowID), or X11 (None). A small
+// non-zero ID like 42 can match a live window on 32-bit Windows (where
+// IsWindow() treats a zero high word as a Win16 handle-table index wildcard)
+// or a real CGWindowID on macOS.
 DesktopMediaID WindowId() {
-  return DesktopMediaID(DesktopMediaID::TYPE_WINDOW, 42);
+  return DesktopMediaID(DesktopMediaID::TYPE_WINDOW, DesktopMediaID::kNullId);
 }
 
 }  // namespace
@@ -117,6 +122,10 @@ class MediaRecorderBrowserTest : public ContentBrowserTest {
   MediaRecorder* recorder() { return recorder_.get(); }
 
   DevToolsIOContext io_context_;
+  // Declared before `recorder_` so `FakeMediaStreamUI` cannot outlive it even
+  // if a test fails before the UI is released and `TearDownOnMainThread()`
+  // destroys `recorder_`.
+  FakeMediaStreamUIState ui_state_;
   std::unique_ptr<MediaRecorder> recorder_;
 };
 
@@ -174,38 +183,39 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStartAndStop) {
 // Checks that a device error removes the UI, as Stop in the UI does. The
 // window ID does not exist, so the launch fails.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureErrorRemovesUI) {
-  FakeMediaStreamUIState state;
-  recorder()->StartDisplayCapture(WindowId(), shell()->web_contents(),
-                                  std::make_unique<FakeMediaStreamUI>(&state),
-                                  /*audio=*/false,
-                                  /*max_width=*/800, /*max_height=*/600,
-                                  /*frame_rate=*/30, base::DoNothing());
-  ASSERT_TRUE(state.started);
-  EXPECT_TRUE(base::test::RunUntil([&] { return state.destroyed; }));
-  EXPECT_EQ(1, state.device_stopped_count);
-  EXPECT_EQ(state.label, state.device_stopped_label);
+  recorder()->StartDisplayCapture(
+      WindowId(), shell()->web_contents(),
+      std::make_unique<FakeMediaStreamUI>(&ui_state_),
+      /*audio=*/false,
+      /*max_width=*/800, /*max_height=*/600,
+      /*frame_rate=*/30, base::DoNothing());
+  ASSERT_TRUE(ui_state_.started);
+  EXPECT_TRUE(base::test::RunUntil([&] { return ui_state_.destroyed; }));
+  EXPECT_EQ(1, ui_state_.device_stopped_count);
+  EXPECT_EQ(ui_state_.label, ui_state_.device_stopped_label);
 }
 
 // Checks that the UI gets a unique label, the captured window, and the
 // callbacks that DLP needs.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStartsUI) {
-  FakeMediaStreamUIState state;
-  recorder()->StartDisplayCapture(WindowId(), shell()->web_contents(),
-                                  std::make_unique<FakeMediaStreamUI>(&state),
-                                  /*audio=*/false,
-                                  /*max_width=*/800, /*max_height=*/600,
-                                  /*frame_rate=*/30, base::DoNothing());
-  ASSERT_TRUE(state.started);
-  EXPECT_TRUE(state.stop);
-  EXPECT_TRUE(state.state_change);
-  EXPECT_FALSE(state.label.empty());
-  EXPECT_EQ(std::vector<DesktopMediaID>{WindowId()}, state.screen_capture_ids);
+  recorder()->StartDisplayCapture(
+      WindowId(), shell()->web_contents(),
+      std::make_unique<FakeMediaStreamUI>(&ui_state_),
+      /*audio=*/false,
+      /*max_width=*/800, /*max_height=*/600,
+      /*frame_rate=*/30, base::DoNothing());
+  ASSERT_TRUE(ui_state_.started);
+  EXPECT_TRUE(ui_state_.stop);
+  EXPECT_TRUE(ui_state_.state_change);
+  EXPECT_FALSE(ui_state_.label.empty());
+  EXPECT_EQ(std::vector<DesktopMediaID>{WindowId()},
+            ui_state_.screen_capture_ids);
 
   // Pausing and resuming must not crash, also before the device launched.
-  state.state_change.Run(WindowId(),
-                         blink::mojom::MediaStreamStateChange::PAUSE);
-  state.state_change.Run(WindowId(),
-                         blink::mojom::MediaStreamStateChange::PLAY);
+  ui_state_.state_change.Run(WindowId(),
+                             blink::mojom::MediaStreamStateChange::PAUSE);
+  ui_state_.state_change.Run(WindowId(),
+                             blink::mojom::MediaStreamStateChange::PLAY);
   // Run the posted state changes.
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -221,49 +231,48 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStartsUI) {
       /*max_width=*/800, /*max_height=*/600, /*frame_rate=*/30,
       base::DoNothing());
   ASSERT_TRUE(other_state.started);
-  EXPECT_NE(state.label, other_state.label);
+  EXPECT_NE(ui_state_.label, other_state.label);
 
-  // Destroy the UIs while their states still exist.
+  // Destroy `other_recorder` while `other_state` still exists.
   other_recorder.reset();
-  recorder_.reset();
 }
 
 // Checks that Stop in the UI does not destroy the UI while the UI runs the
 // callback, and that the UI learns that the device stopped.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStopFromUI) {
-  FakeMediaStreamUIState state;
-  recorder()->StartDisplayCapture(WindowId(), shell()->web_contents(),
-                                  std::make_unique<FakeMediaStreamUI>(&state),
-                                  /*audio=*/false,
-                                  /*max_width=*/800, /*max_height=*/600,
-                                  /*frame_rate=*/30, base::DoNothing());
-  ASSERT_TRUE(state.started);
+  recorder()->StartDisplayCapture(
+      WindowId(), shell()->web_contents(),
+      std::make_unique<FakeMediaStreamUI>(&ui_state_),
+      /*audio=*/false,
+      /*max_width=*/800, /*max_height=*/600,
+      /*frame_rate=*/30, base::DoNothing());
+  ASSERT_TRUE(ui_state_.started);
 
-  state.stop.Run();
-  EXPECT_FALSE(state.destroyed);
-  EXPECT_EQ(0, state.device_stopped_count);
+  ui_state_.stop.Run();
+  EXPECT_FALSE(ui_state_.destroyed);
+  EXPECT_EQ(0, ui_state_.device_stopped_count);
 
-  EXPECT_TRUE(base::test::RunUntil([&] { return state.destroyed; }));
-  EXPECT_EQ(1, state.device_stopped_count);
-  EXPECT_EQ(state.label, state.device_stopped_label);
-  EXPECT_EQ(WindowId(), state.device_stopped_media_id);
+  EXPECT_TRUE(base::test::RunUntil([&] { return ui_state_.destroyed; }));
+  EXPECT_EQ(1, ui_state_.device_stopped_count);
+  EXPECT_EQ(ui_state_.label, ui_state_.device_stopped_label);
+  EXPECT_EQ(WindowId(), ui_state_.device_stopped_media_id);
 }
 
 // Checks that Page.stopScreenRecording tells the UI that the device stopped
 // before it destroys the UI.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStopTellsUI) {
-  FakeMediaStreamUIState state;
-  recorder()->StartDisplayCapture(WindowId(), shell()->web_contents(),
-                                  std::make_unique<FakeMediaStreamUI>(&state),
-                                  /*audio=*/false,
-                                  /*max_width=*/800, /*max_height=*/600,
-                                  /*frame_rate=*/30, base::DoNothing());
-  ASSERT_TRUE(state.started);
+  recorder()->StartDisplayCapture(
+      WindowId(), shell()->web_contents(),
+      std::make_unique<FakeMediaStreamUI>(&ui_state_),
+      /*audio=*/false,
+      /*max_width=*/800, /*max_height=*/600,
+      /*frame_rate=*/30, base::DoNothing());
+  ASSERT_TRUE(ui_state_.started);
 
   recorder()->Stop(base::DoNothing());
-  EXPECT_TRUE(state.destroyed);
-  EXPECT_EQ(1, state.device_stopped_count);
-  EXPECT_EQ(state.label, state.device_stopped_label);
+  EXPECT_TRUE(ui_state_.destroyed);
+  EXPECT_EQ(1, ui_state_.device_stopped_count);
+  EXPECT_EQ(ui_state_.label, ui_state_.device_stopped_label);
 }
 
 // Checks that a capture error after the first frame removes the UI, as Stop in
@@ -271,15 +280,14 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStopTellsUI) {
 // test delivers a frame.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest,
                        DisplayCaptureErrorAfterFirstFrameRemovesUI) {
-  FakeMediaStreamUIState state;
   bool started = false;
   recorder()->StartDisplayCapture(
       WindowId(), shell()->web_contents(),
-      std::make_unique<FakeMediaStreamUI>(&state), /*audio=*/false,
+      std::make_unique<FakeMediaStreamUI>(&ui_state_), /*audio=*/false,
       /*max_width=*/800, /*max_height=*/600, /*frame_rate=*/30,
       base::BindLambdaForTesting(
           [&](Response response) { started = response.IsSuccess(); }));
-  ASSERT_TRUE(state.started);
+  ASSERT_TRUE(ui_state_.started);
 
   // Deliver a frame before the launch fails on the IO thread.
   const int kBufferId = 1;
@@ -300,9 +308,9 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest,
   // The start answer is posted.
   EXPECT_TRUE(base::test::RunUntil([&] { return started; }));
 
-  EXPECT_TRUE(base::test::RunUntil([&] { return state.destroyed; }));
-  EXPECT_EQ(1, state.device_stopped_count);
-  EXPECT_EQ(state.label, state.device_stopped_label);
+  EXPECT_TRUE(base::test::RunUntil([&] { return ui_state_.destroyed; }));
+  EXPECT_EQ(1, ui_state_.device_stopped_count);
+  EXPECT_EQ(ui_state_.label, ui_state_.device_stopped_label);
 }
 #endif  // BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 #endif  // BUILDFLAG(ENABLE_LIBAOM)
