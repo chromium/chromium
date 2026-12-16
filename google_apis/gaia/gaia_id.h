@@ -14,6 +14,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/scoped_java_ref.h"
+#include "google_apis/gaia/android/jni_headers/GaiaId_shared_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_IOS) && defined(__OBJC__)
@@ -106,18 +107,22 @@ GaiaId ConvertFromJavaGaiaId(JNIEnv* env,
                              const base::android::JavaRef<jobject>& j_gaia_id);
 
 namespace jni_zero {
-template <>
-inline GaiaId FromJniType<GaiaId>(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_gaia_id) {
-  return ConvertFromJavaGaiaId(env, j_gaia_id);
-}
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
+struct FromJniTrait<GaiaId, JGaiaId> {
+  static GaiaId Convert(JNIEnv* env, JavaRef<JGaiaId> j_gaia_id) {
+    return ConvertFromJavaGaiaId(env, j_gaia_id);
+  }
+};
+
+template <>
+struct ToJniTrait<JGaiaId, GaiaId> {
+  static ScopedJavaLocalRef<JGaiaId> Convert(JNIEnv* env,
                                              const GaiaId& gaia_id) {
-  return ConvertToJavaGaiaId(env, gaia_id);
-}
+    return ConvertToJavaGaiaId(env, gaia_id);
+  }
+};
+
 }  // namespace jni_zero
 #endif  // BUILDFLAG(IS_ANDROID)
 

@@ -204,7 +204,7 @@ component("google_apis") {
       "gaia/android_device_management_error_details.cc",
       "gaia/android_device_management_error_details.h",
     ]
-    deps += [ "gaia/android:jni_headers" ]
+    public_deps += [ "gaia/android:jni_headers" ]
   }
 
   defines = [ "IS_GOOGLE_APIS_IMPL" ]

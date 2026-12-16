@@ -15,6 +15,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/scoped_java_ref.h"
+#include "google_apis/gaia/android/jni_headers/CoreAccountId_shared_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Represent the id of an account for interaction with GAIA.
@@ -128,19 +129,24 @@ CoreAccountId ConvertFromJavaCoreAccountId(
     const base::android::JavaRef<jobject>& j_core_account_id);
 
 namespace jni_zero {
-template <>
-inline CoreAccountId FromJniType<CoreAccountId>(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_core_account_id) {
-  return ConvertFromJavaCoreAccountId(env, j_core_account_id);
-}
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    const CoreAccountId& core_account_id) {
-  return ConvertToJavaCoreAccountId(env, core_account_id);
-}
+struct FromJniTrait<CoreAccountId, JCoreAccountId> {
+  static CoreAccountId Convert(JNIEnv* env,
+                               JavaRef<JCoreAccountId> j_core_account_id) {
+    return ConvertFromJavaCoreAccountId(env, j_core_account_id);
+  }
+};
+
+template <>
+struct ToJniTrait<JCoreAccountId, CoreAccountId> {
+  static ScopedJavaLocalRef<JCoreAccountId> Convert(
+      JNIEnv* env,
+      const CoreAccountId& core_account_id) {
+    return ConvertToJavaCoreAccountId(env, core_account_id);
+  }
+};
+
 }  // namespace jni_zero
 #endif  // BUILDFLAG(IS_ANDROID)
 
