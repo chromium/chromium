@@ -7,11 +7,13 @@
 
 #include <memory>
 
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
+#include "chrome/browser/enterprise/connectors/common.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
@@ -65,7 +67,9 @@ class FilesRequestHandler : public FilesRequestHandlerBase::Delegate {
       const std::string& content_transfer_method,
       DeepScanAccessPoint access_point,
       const std::vector<base::FilePath>& paths,
-      CompletionCallback callback);
+      CompletionCallback callback,
+      base::flat_map<base::FilePath, ObfuscatedFileMetadata> obfuscated_files =
+          {});
 
   // In tests, sets a factory function for creating fake FilesRequestHandlers.
   static void SetFactoryForTesting(Factory factory);
@@ -75,7 +79,9 @@ class FilesRequestHandler : public FilesRequestHandlerBase::Delegate {
                       const std::string& source,
                       const std::string& destination,
                       const std::vector<base::FilePath>& paths,
-                      CompletionCallback callback);
+                      CompletionCallback callback,
+                      base::flat_map<base::FilePath, ObfuscatedFileMetadata>
+                          obfuscated_files = {});
 
   ~FilesRequestHandler() override;
 
@@ -134,6 +140,7 @@ class FilesRequestHandler : public FilesRequestHandlerBase::Delegate {
   std::string source_;
   std::string destination_;
   CompletionCallback callback_;
+  base::flat_map<base::FilePath, ObfuscatedFileMetadata> obfuscated_files_;
 
   std::vector<base::TimeTicks> start_times_;
 

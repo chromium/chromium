@@ -2364,13 +2364,13 @@ void ExecutionEngine::OnDeferredActionCompletionFinished(
     uint64_t expected_request_id,
     std::optional<mojom::ActionResultCode> failure_reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (pending_async_completions_ == 0) {
+  if (executing_request_id_ != expected_request_id ||
+      pending_async_completions_ == 0) {
     return;
   }
   --pending_async_completions_;
   if (failure_reason.has_value() &&
       *failure_reason != mojom::ActionResultCode::kOk && executing_request_ &&
-      executing_request_id_ == expected_request_id &&
       !external_tool_failure_reason_.has_value()) {
     external_tool_failure_reason_ = *failure_reason;
   }

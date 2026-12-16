@@ -11,8 +11,11 @@
 
 #include "base/callback_list.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -592,6 +595,30 @@ TEST_F(FilePickerInterceptorTest, LogsJournalOnHandledAndUnhandledReasons) {
   EXPECT_EQ("false", entries[5].details.at("handled"));
   EXPECT_EQ("no_valid_file_urls", entries[5].details.at("reason"));
   EXPECT_EQ("1", entries[5].details.at("staged_file_count"));
+}
+
+TEST_F(FilePickerInterceptorTest, CleanupOrphanedScanDirs) {
+  base::ScopedTempDir profile_dir;
+  ASSERT_TRUE(profile_dir.CreateUniqueTempDir());
+
+  const base::FilePath crashed_dir =
+      profile_dir.GetPath().AppendASCII("chrome_actor_scan_deadbeef_1234");
+  const base::FilePath legacy_dir =
+      profile_dir.GetPath().AppendASCII("chrome_actor_scan_legacy");
+  const base::FilePath unrelated_dir =
+      profile_dir.GetPath().AppendASCII("other_profile_dir");
+  ASSERT_TRUE(base::CreateDirectory(crashed_dir));
+  ASSERT_TRUE(base::CreateDirectory(legacy_dir));
+  ASSERT_TRUE(base::CreateDirectory(unrelated_dir));
+  ASSERT_TRUE(base::WriteFile(crashed_dir.AppendASCII("secret.txt"), "secret"));
+  ASSERT_TRUE(base::WriteFile(legacy_dir.AppendASCII("old.txt"), "old"));
+  ASSERT_TRUE(base::WriteFile(unrelated_dir.AppendASCII("keep.txt"), "keep"));
+
+  FilePickerInterceptor::CleanupOrphanedScanDirs(profile_dir.GetPath());
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(base::PathExists(crashed_dir));
+  EXPECT_FALSE(base::PathExists(legacy_dir));
+  EXPECT_TRUE(base::PathExists(unrelated_dir.AppendASCII("keep.txt")));
 }
 
 }  // namespace

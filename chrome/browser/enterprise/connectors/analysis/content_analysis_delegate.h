@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -94,6 +95,11 @@ class ContentAnalysisDelegate : public ContentAnalysisDelegateBase,
     // ID of the frame initiating the action. If provided, frame URL chain
     // collection starts from this frame instead of the currently focused frame.
     std::optional<content::GlobalRenderFrameHostId> initiating_frame_id;
+
+    // Files in `paths` that are stored obfuscated on disk with
+    // `enterprise_obfuscation::DownloadObfuscator` (cloud analysis only);
+    // absent entries are plaintext.
+    base::flat_map<base::FilePath, ObfuscatedFileMetadata> obfuscated_files;
 
     // Optional cleanup action run when the scan finishes and this Data is
     // destroyed, e.g. to delete temporary files created for the scan.

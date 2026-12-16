@@ -101,12 +101,14 @@ FilesRequestHandler::FilesRequestHandler(
     const std::string& source,
     const std::string& destination,
     const std::vector<base::FilePath>& paths,
-    CompletionCallback callback)
+    CompletionCallback callback,
+    base::flat_map<base::FilePath, ObfuscatedFileMetadata> obfuscated_files)
     : profile_(profile),
       paths_(paths),
       source_(source),
       destination_(destination),
-      callback_(std::move(callback)) {
+      callback_(std::move(callback)),
+      obfuscated_files_(std::move(obfuscated_files)) {
   results_.resize(paths_.size());
   file_info_.resize(paths_.size());
   start_times_.resize(paths_.size(), base::TimeTicks::Min());
@@ -126,13 +128,15 @@ std::unique_ptr<FilesRequestHandlerBase> FilesRequestHandler::Create(
     const std::string& content_transfer_method,
     DeepScanAccessPoint access_point,
     const std::vector<base::FilePath>& paths,
-    CompletionCallback callback) {
+    CompletionCallback callback,
+    base::flat_map<base::FilePath, ObfuscatedFileMetadata> obfuscated_files) {
   if (GetFactoryStorage()->is_null()) {
     return std::make_unique<FilesRequestHandlerBase>(
         content_analysis_info, upload_service, url, content_transfer_method,
         access_point,
         std::make_unique<FilesRequestHandler>(profile, source, destination,
-                                              paths, std::move(callback)));
+                                              paths, std::move(callback),
+                                              std::move(obfuscated_files)));
   } else {
     // Use the factory to create a fake FilesRequestHandler.
     return GetFactoryStorage()->Run(content_analysis_info, upload_service,
@@ -259,13 +263,18 @@ std::unique_ptr<FileAnalysisRequestBase> FilesRequestHandler::CreateFileRequest(
         request_start_callback) {
   CHECK_LT(index, paths_.size(), base::NotFatalUntil::M161);
   base::FilePath path = paths_[index];
-  return std::make_unique<safe_browsing::FileAnalysisRequest>(
-      settings, path, path.BaseName(),
-      /*mime_type*/ "",
+  auto obfuscated_it = obfuscated_files_.find(path);
+  const bool is_obfuscated = obfuscated_it != obfuscated_files_.end();
+  std::string mime_type = is_obfuscated ? obfuscated_it->second.mime_type : "";
+  auto request = std::make_unique<safe_browsing::FileAnalysisRequest>(
+      settings, path, path.BaseName(), std::move(mime_type),
       /* delay_opening_file */ true, std::move(callback),
-      std::move(request_start_callback),
-      /* is_obfuscated */ false,
+      std::move(request_start_callback), is_obfuscated,
       /* force_sync_hash_computation */ false);
+  if (is_obfuscated && !obfuscated_it->second.sha256_hex.empty()) {
+    request->set_precomputed_hash(obfuscated_it->second.sha256_hex);
+  }
+  return request;
 }
 
 void FilesRequestHandler::UpdateRequestHandlerResult(

@@ -425,6 +425,8 @@ source_set("impl") {
       "//chrome/browser/enterprise",
       "//components/enterprise/common/proto:connectors_proto",
       "//components/enterprise/connectors/core",
+      "//components/enterprise/obfuscation/core:enterprise_obfuscation",
+      "//crypto",
     ]
   }
 }
@@ -778,6 +780,8 @@ source_set("browser_tests") {
       "//chrome/browser/enterprise",
       "//chrome/browser/enterprise/connectors/test:test_support",
       "//components/enterprise/connectors/core",
+      "//components/enterprise/obfuscation/core:enterprise_obfuscation",
+      "//crypto",
     ]
   }
 

@@ -6,6 +6,8 @@
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_FILE_ANALYSIS_REQUEST_BASE_H_
 
 #include <atomic>
+#include <string>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/sequence_checker.h"
@@ -45,6 +47,12 @@ class FileAnalysisRequestBase : public BinaryUploadRequest {
 
   void set_file_opening_job(
       scoped_refptr<safe_browsing::FileOpeningJob> file_opening_job);
+
+  // Sets a precomputed uppercase hex SHA-256 digest for the file. Must be
+  // called before the file is opened.
+  void set_precomputed_hash(std::string hash) {
+    precomputed_hash_ = std::move(hash);
+  }
 
   // BinaryUploadRequest implementation. If |delay_opening_file_| is false,
   // OnGotFileData is called by posting after GetFileDataBlocking runs a
@@ -128,6 +136,9 @@ class FileAnalysisRequestBase : public BinaryUploadRequest {
   // Controls whether OpenFile tasks can compute hash after notifying
   // OnGotFileInfo.
   bool force_sync_hash_computation_ = true;
+
+  // Optional precomputed SHA-256 hex digest of the unobfuscated file contents.
+  std::string precomputed_hash_;
 
   std::deque<enterprise_connectors::OnGotHashCallback> hash_notify_callbacks_;
 
