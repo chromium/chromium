@@ -49,11 +49,44 @@ WHERE
 -- input-associated (before inputs are coalesced into a frame) stages of a
 -- scroll.
 CREATE PERFETTO TABLE _scroll_update_input_timestamps_and_metadata AS
+WITH
+  compositor_steps AS MATERIALIZED (
+    SELECT
+      step.latency_id,
+      step.slice_id,
+      step.ts,
+      step.dur,
+      step.utid,
+      step.step,
+      step.task_start_time_ts,
+      thread.upid
+    FROM chrome_input_pipeline_steps AS step
+    LEFT JOIN thread
+      USING (utid)
+    WHERE
+      step.step IN (
+        'STEP_HANDLE_INPUT_EVENT_IMPL',
+        'STEP_DID_HANDLE_INPUT_AND_OVERSCROLL'
+      )
+      AND step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT'
+  )
 SELECT
   refs.scroll_update_latency_id AS id,
   refs.presentation_latency_id AS presented_in_frame_id,
   -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
   chrome_event_latency.scroll_id,
+  -- Prefer the EventLatency's renderer process. When the matching EventLatency
+  -- slice is absent from the trace (e.g. trace-end cutoff or dropped before
+  -- EventLatency emission), fall back to renderer compositor input pipeline
+  -- steps so downstream joins on `renderer_upid` stay scoped to this process.
+  iif(
+    chrome_event_latency.id IS NOT NULL,
+    chrome_event_latency.upid,
+    coalesce(
+      compositor_dispatch_step.upid,
+      compositor_coalesced_input_handled_step.upid
+    )
+  ) AS renderer_upid,
   chrome_event_latency.is_presented,
   chrome_event_latency.is_janky,
   chrome_event_latency.event_type = 'INERTIAL_GESTURE_SCROLL_UPDATE' AS is_inertial,
@@ -107,15 +140,30 @@ LEFT JOIN chrome_input_pipeline_steps AS scroll_update_created_step
   AND scroll_update_created_step.step = 'STEP_SEND_INPUT_EVENT_UI'
   AND scroll_update_created_step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT'
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
-LEFT JOIN chrome_input_pipeline_steps AS compositor_dispatch_step
+LEFT JOIN compositor_steps AS compositor_dispatch_step
   ON compositor_dispatch_step.latency_id = refs.scroll_update_latency_id
   AND compositor_dispatch_step.step = 'STEP_HANDLE_INPUT_EVENT_IMPL'
-  AND compositor_dispatch_step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT'
+  -- Isolate cross-process `latency_id` collisions by matching the
+  -- EventLatency's renderer process (`IS` still matches if process metadata
+  -- is missing on both). When the EventLatency slice is absent from the
+  -- trace (e.g. trace-end cutoff or unpresented/dropped scroll update),
+  -- `chrome_event_latency.id` is NULL; allow the join so compositor step
+  -- timestamps are still preserved.
+  AND (
+    chrome_event_latency.id IS NULL
+    OR compositor_dispatch_step.upid IS chrome_event_latency.upid
+  )
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
-LEFT JOIN chrome_input_pipeline_steps AS compositor_coalesced_input_handled_step
+LEFT JOIN compositor_steps AS compositor_coalesced_input_handled_step
   ON compositor_coalesced_input_handled_step.latency_id = refs.scroll_update_latency_id
   AND compositor_coalesced_input_handled_step.step = 'STEP_DID_HANDLE_INPUT_AND_OVERSCROLL'
-  AND compositor_coalesced_input_handled_step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT';
+  -- Match renderer process when EventLatency exists, or fall back when
+  -- EventLatency is absent from the trace (see `compositor_dispatch_step`
+  -- above).
+  AND (
+    chrome_event_latency.id IS NULL
+    OR compositor_coalesced_input_handled_step.upid IS chrome_event_latency.upid
+  );
 
 -- Timestamps and durations for the input-associated (before coalescing inputs
 -- into a frame) stages of a scroll.
@@ -124,6 +172,11 @@ CREATE PERFETTO TABLE chrome_scroll_update_input_pipeline (
   id LONG,
   -- Id of the scroll this scroll update belongs to.
   scroll_id LONG,
+  -- Unique process ID of the renderer process for this scroll update, taken
+  -- from its EventLatency slice or, when EventLatency is absent from the
+  -- trace, from its renderer compositor input pipeline steps. NULL if
+  -- neither has process metadata in the trace.
+  renderer_upid JOINID(process.id),
   -- Id of the frame that this input was presented in. Can be joined with
   -- `chrome_scroll_update_frame_pipeline.id`.
   presented_in_frame_id LONG,
@@ -201,12 +254,16 @@ WITH
     SELECT
       id,
       scroll_id,
+      renderer_upid,
       presented_in_frame_id,
       is_presented,
       is_janky,
       is_inertial,
       is_first_scroll_update_in_scroll,
-      row_number() OVER (PARTITION BY presented_in_frame_id ORDER BY generation_ts ASC) = 1 AS is_first_scroll_update_in_frame,
+      row_number() OVER (
+        PARTITION BY coalesce(renderer_upid, -1), presented_in_frame_id
+        ORDER BY generation_ts ASC
+      ) = 1 AS is_first_scroll_update_in_frame,
       -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
       -- Ids
       browser_utid,
@@ -250,6 +307,7 @@ WITH
 SELECT
   id,
   scroll_id,
+  renderer_upid,
   presented_in_frame_id,
   is_presented,
   is_janky,
@@ -313,26 +371,58 @@ WITH
   -- `surface_frame_trace_id` column is nullable and unsorted).
   surface_frame_steps AS MATERIALIZED (
     SELECT
-      id,
-      ts,
-      dur,
-      step,
-      surface_frame_trace_id,
-      utid,
-      task_start_time_ts
-    FROM chrome_graphics_pipeline_surface_frame_steps
+      step.id,
+      step.ts,
+      step.dur,
+      step.step,
+      step.surface_frame_trace_id,
+      step.utid,
+      step.task_start_time_ts,
+      thread.upid
+    FROM chrome_graphics_pipeline_surface_frame_steps AS step
+    LEFT JOIN thread
+      USING (utid)
     WHERE
-      surface_frame_trace_id IS NOT NULL
-      AND step IN (
+      step.surface_frame_trace_id IS NOT NULL
+      AND step.step IN (
         'STEP_RECEIVE_BEGIN_FRAME',
         'STEP_GENERATE_COMPOSITOR_FRAME',
         'STEP_SUBMIT_COMPOSITOR_FRAME',
         'STEP_RECEIVE_COMPOSITOR_FRAME'
       )
+  ),
+  compositor_resample_steps AS MATERIALIZED (
+    SELECT
+      step.latency_id,
+      step.slice_id,
+      step.ts,
+      step.task_start_time_ts,
+      thread.upid
+    FROM chrome_input_pipeline_steps AS step
+    LEFT JOIN thread
+      USING (utid)
+    WHERE
+      step.step = 'STEP_RESAMPLE_SCROLL_EVENTS'
+      AND step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT'
   )
 SELECT
   refs.scroll_update_latency_id AS id,
   refs.display_trace_id,
+  -- Prefer the EventLatency's renderer process. When the matching EventLatency
+  -- slice is absent from the trace (e.g. trace-end cutoff or dropped before
+  -- EventLatency emission), fall back to renderer-side compositor steps so
+  -- downstream joins on `renderer_upid` stay scoped to this process. Excludes
+  -- `viz_receive_compositor_frame_step`, which runs in the Viz process.
+  iif(
+    chrome_event_latency.id IS NOT NULL,
+    chrome_event_latency.upid,
+    coalesce(
+      compositor_resample_step.upid,
+      compositor_submit_compositor_frame_step.upid,
+      compositor_generate_compositor_frame_step.upid,
+      compositor_receive_begin_frame_step.upid
+    )
+  ) AS renderer_upid,
   -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
   chrome_event_latency.vsync_interval_ms AS vsync_interval_ms,
   -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
@@ -379,10 +469,18 @@ FROM chrome_scroll_update_refs AS refs
 LEFT JOIN chrome_event_latencies AS chrome_event_latency
   ON chrome_event_latency.scroll_update_id = refs.presentation_latency_id
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
-LEFT JOIN chrome_input_pipeline_steps AS compositor_resample_step
+LEFT JOIN compositor_resample_steps AS compositor_resample_step
   ON compositor_resample_step.latency_id = refs.presentation_latency_id
-  AND compositor_resample_step.step = 'STEP_RESAMPLE_SCROLL_EVENTS'
-  AND compositor_resample_step.input_type = 'GESTURE_SCROLL_UPDATE_EVENT'
+  -- Isolate cross-process `latency_id` collisions by matching the
+  -- EventLatency's renderer process (`IS` still matches if process metadata
+  -- is missing on both). When the EventLatency slice is absent from the
+  -- trace (e.g. trace-end cutoff or unpresented/dropped scroll update),
+  -- `chrome_event_latency.id` is NULL; allow the join so the resample
+  -- timestamp is still preserved.
+  AND (
+    chrome_event_latency.id IS NULL
+    OR compositor_resample_step.upid IS chrome_event_latency.upid
+  )
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 LEFT JOIN surface_frame_steps AS compositor_receive_begin_frame_step
   ON compositor_receive_begin_frame_step.surface_frame_trace_id = refs.surface_frame_id
@@ -423,6 +521,11 @@ CREATE PERFETTO TABLE chrome_scroll_update_frame_pipeline (
   id LONG,
   -- Id of the aggregated frame this scroll update was presented in.
   display_trace_id LONG,
+  -- Unique process ID of the renderer process for this frame, taken from its
+  -- EventLatency slice or, when EventLatency is absent from the trace, from
+  -- its renderer compositor pipeline steps. NULL if neither has process
+  -- metadata in the trace.
+  renderer_upid JOINID(process.id),
   -- Vsync interval (in milliseconds).
   vsync_interval_ms DOUBLE,
   -- Slice id for the `STEP_RESAMPLE_SCROLL_EVENTS` slice.
@@ -509,6 +612,7 @@ WITH
     SELECT
       id,
       display_trace_id,
+      renderer_upid,
       vsync_interval_ms,
       -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
       -- Ids
@@ -569,6 +673,7 @@ WITH
 SELECT
   id,
   display_trace_id,
+  renderer_upid,
   -- TODO(b:381062412): This is sometimes unexpectedly 0; check/fix this.
   vsync_interval_ms,
   -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
@@ -657,18 +762,23 @@ CREATE PERFETTO TABLE chrome_scrolls (
   -- mid-scroll). For the first scroll in the trace, this requires
   -- FIRST_GESTURE_SCROLL_UPDATE to be present; for the last scroll, this requires
   -- a corresponding gesture scroll end event to be present.
-  is_fully_captured BOOL
+  is_fully_captured BOOL,
+  -- Unique process ID of the renderer process that emitted this scroll's
+  -- EventLatency slices. NULL if process track metadata is missing from the
+  -- trace (e.g. due to ring-buffer eviction of the `TrackDescriptor`).
+  upid JOINID(process.id)
 ) AS
 WITH
   scroll_updates_summary AS (
     SELECT
       scroll_id AS id,
+      min(upid) AS upid,
       min(ts) AS ts,
       cast_int!(MAX(ts + dur) - MIN(ts)) AS dur,
       min(coalesce(arrived_in_renderer_compositor_ts, ts)) AS min_arrival_ts,
       MAX(event_type = 'FIRST_GESTURE_SCROLL_UPDATE') = 1 AS has_first_scroll_update,
-      LAG(scroll_id) OVER (ORDER BY scroll_id) AS prev_scroll_id,
-      LEAD(scroll_id) OVER (ORDER BY scroll_id) AS next_scroll_id
+      LAG(scroll_id) OVER (PARTITION BY coalesce(min(upid), -1) ORDER BY scroll_id) AS prev_scroll_id,
+      LEAD(scroll_id) OVER (PARTITION BY coalesce(min(upid), -1) ORDER BY scroll_id) AS next_scroll_id
     FROM chrome_gesture_scroll_updates
     GROUP BY
       scroll_id
@@ -677,6 +787,7 @@ WITH
     SELECT
       ts,
       coalesce(arrived_in_renderer_compositor_ts, ts) AS arrival_ts,
+      upid,
       TRUE AS is_event_latency
     FROM chrome_event_latencies
     WHERE
@@ -686,6 +797,7 @@ WITH
     SELECT
       ts,
       NULL AS arrival_ts,
+      NULL AS upid,
       FALSE AS is_event_latency
     FROM slice
     WHERE
@@ -706,10 +818,20 @@ SELECT
         SELECT 1
         FROM scroll_ends e
         WHERE
-          iif(e.is_event_latency, e.arrival_ts >= s.min_arrival_ts, e.ts >= s.ts)
+          -- `EventLatency` scroll ends are emitted by the renderer, so match
+          -- by arrival timestamp and renderer `upid` (`IS` still matches if
+          -- process track metadata is missing on both).
+          -- `InputLatency::GestureScrollEnd` slices are emitted by the browser
+          -- (no renderer `upid` or arrival timestamp), so match by `ts`.
+          iif(
+            e.is_event_latency,
+            e.arrival_ts >= s.min_arrival_ts AND e.upid IS s.upid,
+            e.ts >= s.ts
+          )
       )
     )
-  ) AS is_fully_captured
+  ) AS is_fully_captured,
+  s.upid
 FROM scroll_updates_summary s;
 
 -- Timestamps and durations for the critical path stages during scrolling.
@@ -744,6 +866,11 @@ CREATE PERFETTO TABLE chrome_scroll_update_info (
   id LONG,
   -- Id of the scroll this scroll update belongs to.
   scroll_id LONG,
+  -- Unique process ID of the renderer process for this scroll update, taken
+  -- from its EventLatency slice or, when EventLatency is absent from the
+  -- trace, from its renderer compositor input pipeline steps. NULL if
+  -- neither has process metadata in the trace.
+  renderer_upid JOINID(process.id),
   -- Id (`LatencyInfo.ID`) of the previous input in this scroll.
   previous_input_id LONG,
   -- Id (`display_trace_id`) of the aggregated frame which this scroll update
@@ -903,6 +1030,7 @@ CREATE PERFETTO TABLE chrome_scroll_update_info (
 SELECT
   input.id,
   input.scroll_id,
+  input.renderer_upid,
   lag(input.id) OVER (PARTITION BY input.scroll_id ORDER BY input.generation_ts) AS previous_input_id,
   frame.display_trace_id AS frame_display_id,
   -- TODO(b:381062412): This is sometimes unexpectedly 0; check/fix this.
@@ -1019,6 +1147,11 @@ SELECT
 FROM chrome_scroll_update_input_pipeline AS input
 LEFT JOIN chrome_scroll_update_frame_pipeline AS frame
   ON input.presented_in_frame_id = frame.id
+  -- Match renderer process (`IS` still matches if process metadata is
+  -- missing on both). Both tables populate `renderer_upid` from EventLatency
+  -- and fall back to renderer compositor pipeline steps when EventLatency is
+  -- absent from the trace.
+  AND input.renderer_upid IS frame.renderer_upid
 LEFT JOIN thread AS browser_main_thread
   ON browser_utid = browser_main_thread.utid
 LEFT JOIN process AS browser_process
@@ -1033,7 +1166,7 @@ RETURNS Expr AS
 iif(
   info.is_first_scroll_update_in_scroll,
   NULL,
-  $name - lag($name) OVER (ORDER BY generation_ts)
+  $name - lag($name) OVER (PARTITION BY info.scroll_id ORDER BY generation_ts)
 );
 
 -- A list of all presented Chrome frames which contain scroll updates and associated
