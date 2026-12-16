@@ -2230,6 +2230,79 @@ IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, IssueHvt) {
       testing::IsEmpty());
 }
 
+class WebIdDelegationIdPRegistryBrowserTest
+    : public WebIdDelegationBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kFedCm, features::kFedCmDelegation,
+         features::kFedCmIdPRegistration, features::kFedCmLightweightMode},
+        {});
+  }
+
+ protected:
+  base::HistogramTester histogram_tester_;
+};
+
+// Test that an RP can get an HVT from a registered IdP, without naming the
+// IdP: the user agent requests it from the VC issuance endpoint because the
+// IdP's config lists "hvt+jwt" in its formats.
+IN_PROC_BROWSER_TEST_F(WebIdDelegationIdPRegistryBrowserTest, IssueHvt) {
+  SetHvtIssuanceConfigDetails();
+
+  // The IdP registers itself, and pushes its accounts, since the user agent
+  // doesn't fetch the accounts of registered IdPs.
+  GURL config_url(BaseIdpUrl());
+  EXPECT_TRUE(NavigateToURL(shell(), config_url));
+  EXPECT_TRUE(ExecJs(shell(), R"(
+        (async () => {
+          await IdentityProvider.register(')" +
+                                  config_url.spec() + R"(');
+          await navigator.login.setStatus("logged-in", {accounts: [
+            {id: "not_real_account", name: "Test Name",
+             email: "test@idp.example"}
+          ]});
+        }) ()
+    )"));
+
+  EXPECT_TRUE(NavigateToURL(
+      shell(), https_server().GetURL(kRpHostName, "/fedcm/sd_jwt.html")));
+  SetTestIdentityRequestDialogController("not_real_account");
+
+  std::string script = R"(
+        (async () => {
+          var x = (await navigator.credentials.get({
+            identity: {
+              providers: [{
+                configURL: 'any',
+                clientId: 'client_id_1',
+                nonce: '12345',
+                fields: [],
+              }],
+            },
+          }));
+          return x.token;
+        }) ()
+    )";
+
+  std::string token = EvalJs(shell(), script).ExtractString();
+
+  std::optional<sdjwt::Jwk> public_key = sdjwt::ExportPublicKey(private_key_);
+  ASSERT_TRUE(public_key);
+
+  ASSERT_TRUE(ExecJs(shell(), "var token = '" + token + "';"));
+  ASSERT_TRUE(ExecJs(shell(), "var key = " + *public_key->Serialize() + ";"));
+  ASSERT_TRUE(ExecJs(shell(), "var aud = '" + BaseRpUrl() + "';"));
+
+  EXPECT_THAT(
+      EvalJs(shell(), "main(token, key, aud, '12345')").TakeValue().TakeList(),
+      testing::IsEmpty());
+
+  // The accounts that the IdP pushed were used, without fetching its accounts
+  // endpoint.
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.AccountsRequestSent", 0);
+}
+
 IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, ConditionalMediation) {
   auto mock =
       std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
