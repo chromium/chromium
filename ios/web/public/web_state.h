@@ -55,6 +55,7 @@ class NavigationManager;
 enum Permission : NSUInteger;
 enum PermissionState : NSUInteger;
 class SessionCertificatePolicyCache;
+enum class SustainedPageMode;
 class WebFramesManager;
 class WebStateDelegate;
 class WebStateObserver;
@@ -585,6 +586,17 @@ class WebState : public base::SupportsUserData {
 
   // Returns the under page background color.
   virtual UIColor* GetUnderPageBackgroundColor() = 0;
+
+  // Sets the sustained page mode of this `WebState`. The mode is kept in
+  // memory only: it is not serialized, so a `WebState` restored from storage or
+  // cloned starts in `kDefault`. On an unrealized `WebState`, the mode is
+  // stored without realizing it.
+  //
+  // Does nothing and returns false if `mode` is `kActive` and
+  // `web::IsSustainedPageModeSupported()` returns false.
+  //
+  // Returns whether this started a reload of the page.
+  virtual bool SetSustainedPageMode(SustainedPageMode mode);
 
   // Helper that calls ForceRealizedWithPolicy() with default policy.
   WebState* ForceRealized();

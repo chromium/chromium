@@ -30,6 +30,7 @@ source_set("public") {
     "browser_state.h",
     "browser_state_utils.h",
     "content_type_util.h",
+    "sustained_page_mode.h",
     "web_client.h",
     "web_state.h",
     "web_state_delegate.h",

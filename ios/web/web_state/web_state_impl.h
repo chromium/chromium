@@ -26,6 +26,7 @@
 #import "ios/web/navigation/navigation_manager_impl.h"
 #import "ios/web/public/navigation/form_warning_type.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_delegate.h"
 #import "ios/web/web_state/web_view_pass_key.h"
@@ -262,6 +263,9 @@ class WebStateImpl final : public WebState {
   // Returns true if a javascript dialog is running.
   bool IsJavaScriptDialogRunning();
 
+  // Returns the mode last set with `SetSustainedPageMode()`.
+  SustainedPageMode GetSustainedPageMode() const;
+
   // Instructs the delegate to create a new web state. Called when this WebState
   // wants to open a new window. `url` is the URL of the new window;
   // `opener_url` is the URL of the page which requested a window to be open;
@@ -407,6 +411,7 @@ class WebStateImpl final : public WebState {
   void SetCustomOpenPanelSupported(bool supports) final;
   UIColor* GetThemeColor() final;
   UIColor* GetUnderPageBackgroundColor() final;
+  bool SetSustainedPageMode(SustainedPageMode mode) final;
 
  protected:
   // WebState:
@@ -434,6 +439,10 @@ class WebStateImpl final : public WebState {
   // stored in RealizedWebState/SerializedData as a WebState can be destroyed
   // before becoming realized.
   bool is_being_destroyed_ = false;
+
+  // Sustained page mode. Kept here, not in RealizedWebState, so that it can be
+  // set on an unrealized WebState.
+  SustainedPageMode sustained_page_mode_ = SustainedPageMode::kDefault;
 
   // A list of observers notified when page state changes. Weak references.
   // This is not stored in RealizedWebState/SerializedData to allow adding

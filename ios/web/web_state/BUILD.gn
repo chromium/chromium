@@ -12,6 +12,7 @@ source_set("web_state") {
     "//base",
     "//build:blink_buildflags",
     "//components/security_state/core",
+    "//ios/public/provider/web:sustained_page",
     "//ios/third_party/webkit",
     "//ios/web/common",
     "//ios/web/js_messaging",
@@ -42,6 +43,7 @@ source_set("web_state") {
   }
 
   sources = [
+    "sustained_page_mode.mm",
     "web_state.mm",
     "web_state_delegate.mm",
     "web_state_delegate_bridge.mm",

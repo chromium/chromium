@@ -1078,6 +1078,33 @@ UIColor* WebStateImpl::GetUnderPageBackgroundColor() {
   return [GetWebController() underPageBackgroundColor];
 }
 
+SustainedPageMode WebStateImpl::GetSustainedPageMode() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  return sustained_page_mode_;
+}
+
+bool WebStateImpl::SetSustainedPageMode(SustainedPageMode mode) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // No need to change modes when being destroyed.
+  if (is_being_destroyed_) {
+    return false;
+  }
+
+  // Reverting to `kDefault` is always allowed, even if
+  // `IsSustainedPageModeSupported()` is no longer true.
+  const bool can_set_mode =
+      mode == SustainedPageMode::kDefault || IsSustainedPageModeSupported();
+  if (!can_set_mode) {
+    return false;
+  }
+
+  sustained_page_mode_ = mode;
+
+  // TODO(crbug.com/587358758): Replace a web view created in the other mode.
+  return false;
+}
+
 #pragma mark - WebStateImpl private methods
 
 WebStateImpl::RealizedWebState* WebStateImpl::RealizedState() {

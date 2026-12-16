@@ -19,8 +19,10 @@
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/gmock_callback_support.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/trace_event/named_trigger.h"
 #import "components/sessions/core/session_id.h"
+#import "ios/web/common/features.h"
 #import "ios/web/common/uikit_ui_util.h"
 #import "ios/web/js_messaging/web_frames_manager_impl.h"
 #import "ios/web/navigation/navigation_context_impl.h"
@@ -31,6 +33,7 @@
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/session/proto/proto_util.h"
 #import "ios/web/public/session/proto/storage.pb.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/fakes/async_web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_java_script_dialog_presenter.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
@@ -1540,6 +1543,59 @@ TEST_F(WebStateImplTest, InterfaceBinderScopedToWebUILifetime) {
   web_state->CreateWebUI(GURL("testwebui://host3/"));
   ASSERT_NE(nullptr, web_state->GetInterfaceBinderForMainFrame());
   web_state.reset();
+}
+
+// Tests that a newly created `WebStateImpl` starts in
+// `SustainedPageMode::kDefault`.
+TEST_F(WebStateImplTest, SustainedPageModeDefaultsToDefault) {
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+
+  EXPECT_EQ(web_state->GetSustainedPageMode(), SustainedPageMode::kDefault);
+}
+
+// Tests that `SetSustainedPageMode(kActive)` is ignored when
+// `kSustainedPageMode` is disabled.
+TEST_F(WebStateImplTest, SetSustainedPageModeIgnoredWhenFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kActive));
+  EXPECT_EQ(web_state->GetSustainedPageMode(), SustainedPageMode::kDefault);
+}
+
+// Tests that `SetSustainedPageMode(kActive)` is ignored when the provider says
+// the mode is unsupported.
+TEST_F(WebStateImplTest, SetSustainedPageModeIgnoredWhenUnsupported) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  // Runs when the linked provider reports the mode unsupported; skip otherwise.
+  if (IsSustainedPageModeSupported()) {
+    GTEST_SKIP() << "Sustained page mode is supported by the linked provider.";
+  }
+
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kActive));
+  EXPECT_EQ(web_state->GetSustainedPageMode(), SustainedPageMode::kDefault);
+}
+
+// Tests that `SetSustainedPageMode()` does not realize an unrealized
+// `WebStateImpl`.
+TEST_F(WebStateImplTest, SetSustainedPageModeDoesNotRealize) {
+  proto::WebStateStorage storage;
+  proto::WebStateMetadataStorage metadata;
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateImpl(
+      GetBrowserState(), WebStateID::NewUnique(), metadata,
+      base::ReturnValueOnce(std::make_optional(std::move(storage))),
+      base::ReturnValueOnce<NSData*>(nil));
+  ASSERT_FALSE(web_state->IsRealized());
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_FALSE(web_state->IsRealized());
 }
 
 }  // namespace web

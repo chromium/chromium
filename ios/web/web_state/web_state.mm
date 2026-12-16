@@ -105,6 +105,10 @@ WebState::InterfaceBinder* WebState::GetInterfaceBinderForMainFrame() {
   return nullptr;
 }
 
+bool WebState::SetSustainedPageMode(SustainedPageMode mode) {
+  return false;
+}
+
 WebState* WebState::ForceRealized() {
   return ForceRealizedWithPolicy(RealizationPolicy::kDefault);
 }
