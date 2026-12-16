@@ -2064,6 +2064,11 @@ inline constexpr char kGlicContextualCuesHandleTravelName[] =
 inline constexpr char kGlicContextualCuesHandleTravelDescription[] =
     "Enables Glic contextual cues for travel pages.";
 
+inline constexpr char kGlicContextualCuesWebMcpName[] =
+    "Glic Contextual Cues WebMCP";
+inline constexpr char kGlicContextualCuesWebMcpDescription[] =
+    "Includes active-tab WebMCP script tools in Glic contextual cue requests.";
+
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffName[] =
     "Glic Contextual Cueing v2 Active User Backoff";
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffDescription[] =

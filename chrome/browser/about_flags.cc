@@ -3449,8 +3449,19 @@ const FeatureEntry::FeatureVariation kContextualCueingEnabledOptions[] = {
 const FeatureEntry::FeatureParam kContextualCueingV2DisableCueBackoff[] = {
     {"ContextualCueingV2DisableCueBackoff", "true"}};
 
+const FeatureEntry::FeatureParam kContextualCueingV2Max10HistoricalTabs[] = {
+    {"ContextualCueingV2MaxNumHistoricalTabs", "10"}};
+
+const FeatureEntry::FeatureParam
+    kContextualCueingV2DisableCueBackoffAndMax10HistoricalTabs[] = {
+        {"ContextualCueingV2DisableCueBackoff", "true"},
+        {"ContextualCueingV2MaxNumHistoricalTabs", "10"}};
+
 const FeatureEntry::FeatureVariation kContextualCueingV2Options[] = {
     {"disable backoff", kContextualCueingV2DisableCueBackoff, nullptr},
+    {"max 10 historical tabs", kContextualCueingV2Max10HistoricalTabs, nullptr},
+    {"disable backoff and max 10 historical tabs",
+     kContextualCueingV2DisableCueBackoffAndMax10HistoricalTabs, nullptr},
 };
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
@@ -10649,6 +10660,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicContextualCuesHandleTravelName,
      flag_descriptions::kGlicContextualCuesHandleTravelDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kGlicContextualCuesHandleTravel)},
+    {"glic-contextual-cues-web-mcp",
+     flag_descriptions::kGlicContextualCuesWebMcpName,
+     flag_descriptions::kGlicContextualCuesWebMcpDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(features::kGlicContextualCuesWebMcp)},
     {"glic-contextual-cue-v2-active-user-backoff",
      flag_descriptions::kGlicContextualCueV2ActiveUserBackoffName,
      flag_descriptions::kGlicContextualCueV2ActiveUserBackoffDescription,
