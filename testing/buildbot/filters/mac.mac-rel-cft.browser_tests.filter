@@ -113,8 +113,3 @@ BrowserRootViewBrowserTest.*
 -ReadAnythingModelTest.*
 -ThreadControllerWithMessagePumpTest.ThreadControllerActiveAdvancedNesting
 -TranslateManagerRenderViewHostTest.*
-
-# https://crbug.com/337761971
--DistilledPageJsTest.*
--DomDistillerDistillablePageUtilsTest.*
--DistillerPageWebContentsTest.*
