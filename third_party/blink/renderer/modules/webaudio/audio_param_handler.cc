@@ -165,17 +165,39 @@ float ExponentialRampAtTime(double t,
                             double time1,
                             float value2,
                             double time2) {
-  DCHECK(!std::isnan(value1) && std::isfinite(value1));
-  DCHECK(!std::isnan(value2) && std::isfinite(value2));
+  DCHECK(std::isfinite(value1));
+  DCHECK(std::isfinite(value2));
 
+  // If t is outside or overlapping the time interval endpoints, return the
+  // value corresponding to the nearest endpoint.  Check `time2` first since if
+  // both endpoints are the same we should return the value at the end of the
+  // ramp.
   if (t >= time2) {
     return value2;
   }
-  if (t <= time1 || value1 == 0.0f || value2 == 0.0f ||
-      std::signbit(value1) != std::signbit(value2)) {
+  if (t <= time1) {
     return value1;
   }
-  return value1 * fdlibm::pow(value2 / value1, (t - time1) / (time2 - time1));
+
+  // https://webaudio.github.io/web-audio-api/#dom-audioparam-exponentialramptovalueattime
+  if (std::signbit(value1) != std::signbit(value2) || value1 == 0.0f) {
+    return value1;
+  }
+
+  const double delta_time = time2 - time1;
+
+  // Guard against subnormal `time2 - time1` flushing to `0.0` under
+  // `DenormalDisabler` (which would otherwise divide `0.0 / 0.0`).  In this
+  // case the ramp duration is essentially 0, so return the end value.
+  if (delta_time == 0.0) {
+    return value2;
+  }
+
+  // Compute the ratio in `double` precision so extreme `float` endpoints cannot
+  // overflow or underflow `value2 / value1`.  Do not attempt to optimize `pow`
+  // to `powf`.  See crbug.com/771306.
+  const double ratio = value2 / double{value1};
+  return ClampTo<float>(value1 * fdlibm::pow(ratio, (t - time1) / delta_time));
 }
 
 // Compute the value of a set curve event at time t with the given event
@@ -1952,67 +1974,76 @@ std::tuple<size_t, float, size_t> AudioParamHandler::ProcessExponentialRamp(
     float value,
     size_t write_index) {
   DCHECK_GE(fill_to_frame, write_index);
-  if (value1 * value2 <= 0 || time1 >= time2) {
-    // It's an error 1) if `value1` and `value2` have opposite signs or if one
-    // of them is zero, or 2) if `time1` is greater than or equal to `time2`.
-    // Handle this by propagating the previous value.
-    value = value1;
-    std::ranges::fill(values.subspan(write_index, fill_to_frame - write_index),
-                      value);
-    current_frame += fill_to_frame - write_index;
-    write_index = fill_to_frame;
-  } else {
-    double delta_time = time2 - time1;
-    double num_sample_frames = delta_time * sample_rate;
-    // The value goes exponentially from value1 to value2 in a duration of
-    // deltaTime seconds according to
-    //
-    //  v(t) = v1*(v2/v1)^((t-t1)/(t2-t1))
-    //
-    // Let c be currentFrame and F be the sampleRate.  Then we want to
-    // sample v(t) at times t = (c + k)/F for k = 0, 1, ...:
-    //
-    //   v((c+k)/F) = v1*(v2/v1)^(((c/F+k/F)-t1)/(t2-t1))
-    //              = v1*(v2/v1)^((c/F-t1)/(t2-t1))
-    //                  *(v2/v1)^((k/F)/(t2-t1))
-    //              = v1*(v2/v1)^((c/F-t1)/(t2-t1))
-    //                  *[(v2/v1)^(1/(F*(t2-t1)))]^k
-    //
-    // Thus, this can be written as
-    //
-    //   v((c+k)/F) = V*m^k
-    //
-    // where
-    //   V = v1*(v2/v1)^((c/F-t1)/(t2-t1))
-    //   m = (v2/v1)^(1/(F*(t2-t1)))
 
-    // Compute the per-sample multiplier.
-    double multiplier = fdlibm::pow(value2 / value1, 1.0 / num_sample_frames);
-    // Clamp to [`time1`, `time2`] because frame-vs-seconds rounding can place
-    // `current_frame / sample_rate` slightly outside the event domain.
-    const double sample_time =
-        std::clamp(current_frame / sample_rate, time1, time2);
-    // Set the starting value of the exponential ramp.  Do not attempt
-    // to optimize pow to powf.  See crbug.com/771306.
-    value = value1 * fdlibm::pow(value2 / double{value1},
-                                 (sample_time - time1) / delta_time);
-    double accumulator = value;
-    std::ranges::generate(
-        values.subspan(write_index, fill_to_frame - write_index), [&]() {
-          value = accumulator;
-          accumulator *= multiplier;
-          ++current_frame;
-          return value;
-        });
-    write_index = fill_to_frame;
-    // Due to roundoff it's possible that value exceeds value2.  Clip value
-    // to value2 if we are within 1/2 frame of time2.
-    if (current_frame > time2 * sample_rate - 0.5) {
-      value = value2;
-    }
+  const size_t frames_to_write = fill_to_frame - write_index;
+
+  // https://webaudio.github.io/web-audio-api/#dom-audioparam-exponentialramptovalueattime
+  if (std::signbit(value1) != std::signbit(value2) || value1 == 0.0f) {
+    std::ranges::fill(values.subspan(write_index, frames_to_write), value1);
+    return std::make_tuple(current_frame + frames_to_write, value1,
+                           fill_to_frame);
   }
 
-  return std::make_tuple(current_frame, value, write_index);
+  const double delta_time = time2 - time1;
+
+  // Guard against subnormal `time2 - time1` flushing to `0.0` under
+  // `DenormalDisabler` (which would otherwise divide `0.0 / 0.0`).  In this
+  // case the ramp duration is essentially 0, so return the end value.
+  if (delta_time <= 0.0) {
+    std::ranges::fill(values.subspan(write_index, frames_to_write), value2);
+    return std::make_tuple(current_frame + frames_to_write, value2,
+                           fill_to_frame);
+  }
+
+  // The value goes exponentially from value1 to value2 in a duration of
+  // deltaTime seconds according to
+  //
+  //  v(t) = v1*(v2/v1)^((t-t1)/(t2-t1))
+  //
+  // Let c be currentFrame and F be the sampleRate.  Then we want to
+  // sample v(t) at times t = (c + k)/F for k = 0, 1, ...:
+  //
+  //   v((c+k)/F) = v1*(v2/v1)^(((c/F+k/F)-t1)/(t2-t1))
+  //              = v1*(v2/v1)^((c/F-t1)/(t2-t1))
+  //                  *(v2/v1)^((k/F)/(t2-t1))
+  //              = v1*(v2/v1)^((c/F-t1)/(t2-t1))
+  //                  *[(v2/v1)^(1/(F*(t2-t1)))]^k
+  //
+  // Thus, this can be written as
+  //
+  //   v((c+k)/F) = V*m^k
+  //
+  // where
+  //   V = v1*(v2/v1)^((c/F-t1)/(t2-t1))
+  //   m = (v2/v1)^(1/(F*(t2-t1)))
+
+  // Compute the per-sample multiplier in `double` precision so extreme `float`
+  // endpoints cannot overflow or underflow `value2 / value1`.
+  const double multiplier =
+      fdlibm::pow(value2 / double{value1}, 1.0 / (delta_time * sample_rate));
+
+  // Clamp to [`time1`, `time2`] because frame-vs-seconds rounding can place
+  // `current_frame / sample_rate` slightly outside the event domain.
+  float end_value = ExponentialRampAtTime(
+      std::clamp(current_frame / sample_rate, time1, time2), value1, time1,
+      value2, time2);
+  double accumulator = end_value;
+  std::ranges::generate(values.subspan(write_index, frames_to_write), [&]() {
+    end_value = ClampTo<float>(accumulator);
+    accumulator *= multiplier;
+    return end_value;
+  });
+
+  const size_t end_frame = current_frame + frames_to_write;
+
+  // Snap `value` to `value2` if we have reached or are within 1/2 frame of
+  // `time2`, preventing accumulated roundoff from overshooting or falling short
+  // of the target.
+  if (end_frame > time2 * sample_rate - 0.5) {
+    end_value = value2;
+  }
+
+  return std::make_tuple(end_frame, end_value, fill_to_frame);
 }
 
 std::tuple<size_t, float, size_t> AudioParamHandler::ProcessSetTarget(
