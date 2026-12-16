@@ -533,7 +533,7 @@ int GetContextualPromoDismissCountPerAccount(Profile& profile,
 
 bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
                                                       SignInPromoType type) {
-  // Footer sign in promos are always shown.
+  // Footer and user-triggered sign in promos are always shown.
   if (type == signin::SignInPromoType::kExtension ||
       type == signin::SignInPromoType::kSendTabToSelf ||
       type == signin::SignInPromoType::kComposeboxDriveContextMenuOption) {
@@ -748,6 +748,7 @@ bool IsBubbleSigninPromo(signin_metrics::AccessPoint access_point) {
   return access_point == signin_metrics::AccessPoint::kPasswordBubble ||
          access_point == signin_metrics::AccessPoint::kAddressBubble ||
          access_point == signin_metrics::AccessPoint::kBookmarkBubble ||
+         access_point == signin_metrics::AccessPoint::kSendTabToSelfPromo ||
          (base::FeatureList::IsEnabled(
               switches::kEnableSearchAIModeSigninPromo) &&
           access_point == signin_metrics::AccessPoint::kSearchAIModeBubble) ||
@@ -761,21 +762,8 @@ bool IsBubbleSigninPromo(signin_metrics::AccessPoint access_point) {
 }
 
 bool IsSignInPromo(signin_metrics::AccessPoint access_point) {
-  if (IsBubbleSigninPromo(access_point)) {
-    return true;
-  }
-
-  if (access_point == signin_metrics::AccessPoint::kExtensionInstallBubble) {
-    return true;
-  }
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  if (access_point == signin_metrics::AccessPoint::kSendTabToSelfPromo) {
-    return true;
-  }
-#endif
-
-  return false;
+  return IsBubbleSigninPromo(access_point) ||
+         access_point == signin_metrics::AccessPoint::kExtensionInstallBubble;
 }
 
 SignInPromoType GetSignInPromoTypeFromAccessPoint(

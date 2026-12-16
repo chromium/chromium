@@ -254,11 +254,11 @@ void IncrementContextualPromoDismissCountPerSignedOutProfile(
               1);
       return;
     case signin::SignInPromoType::kComposeboxDriveContextMenuOption:
-      // Composebox Drive signin promo does not track dismiss counts as it is
-      // explicitly triggered by the user from the context menu.
+    case signin::SignInPromoType::kSendTabToSelf:
+      // These promos do not track dismiss counts as they are explicitly
+      // triggered by the user.
       return;
     case signin::SignInPromoType::kExtension:
-    case signin::SignInPromoType::kSendTabToSelf:
       NOTREACHED();
   }
 }
@@ -281,11 +281,11 @@ void IncrementContextualPromoDismissCountPerAccount(
           .IncrementSearchAIModeSigninPromoDismissCount(account.GetGaiaId());
       break;
     case signin::SignInPromoType::kComposeboxDriveContextMenuOption:
-      // Composebox Drive signin promo does not track dismiss counts as it is
-      // explicitly triggered by the user from the context menu.
+    case signin::SignInPromoType::kSendTabToSelf:
+      // These promos do not track dismiss counts as they are explicitly
+      // triggered by the user.
       break;
     case signin::SignInPromoType::kExtension:
-    case signin::SignInPromoType::kSendTabToSelf:
       NOTREACHED();
   }
 }

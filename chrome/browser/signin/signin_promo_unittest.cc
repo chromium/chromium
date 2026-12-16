@@ -438,6 +438,15 @@ TEST(SigninPromoTest, IsSignInPromo_AutofillTypes) {
 TEST(SigninPromoTest, IsSignInPromo_SendTabToSelf) {
   EXPECT_TRUE(IsSignInPromo(signin_metrics::AccessPoint::kSendTabToSelfPromo));
 }
+
+// The Send Tab to Self sign in promo is shown in its own bubble rather than in
+// another bubble's footer, unlike the extension install promo.
+TEST(SigninPromoTest, IsBubbleSigninPromo_SendTabToSelf) {
+  EXPECT_TRUE(
+      IsBubbleSigninPromo(signin_metrics::AccessPoint::kSendTabToSelfPromo));
+  EXPECT_FALSE(IsBubbleSigninPromo(
+      signin_metrics::AccessPoint::kExtensionInstallBubble));
+}
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_CHROMEOS)

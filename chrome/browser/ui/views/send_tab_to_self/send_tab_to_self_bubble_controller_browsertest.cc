@@ -22,6 +22,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_page_handler.h"
+#include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -53,6 +54,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/metrics_util.h"
@@ -62,6 +64,8 @@
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync_device_info/remote_device_info.h"
@@ -90,6 +94,7 @@
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/ui/signin/promos/bubble_signin_promo_signin_button_view.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_view.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
@@ -128,22 +133,54 @@ constexpr char kSecondDeviceId[] = "device_0";
 constexpr char kSecondDeviceName[] = "device_name_0";
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-// Simulates clicking the primary sign-in button in `promo_bubble` and waits
-// until the promo widget is destroyed.
+// Waits until a sign-in promo button receives its pressed callback, which is
+// attached after a short delay to prevent accidental double clicks. Must be
+// created before the promo is shown.
+class SignInPromoButtonReadyWaiter {
+ public:
+  SignInPromoButtonReadyWaiter()
+      : subscription_(
+            ui::ElementTracker::GetElementTracker()
+                ->AddCustomEventInAnyContextCallback(
+                    kBubbleSignInPromoSignInButtonHasCallback,
+                    base::BindRepeating(&SignInPromoButtonReadyWaiter::OnReady,
+                                        base::Unretained(this)))) {}
+
+  bool is_ready() const { return is_ready_; }
+
+  [[nodiscard]] bool Wait() {
+    return base::test::RunUntil([&]() { return is_ready_; });
+  }
+
+ private:
+  void OnReady(ui::TrackedElement* element) { is_ready_ = true; }
+
+  bool is_ready_ = false;
+  base::CallbackListSubscription subscription_;
+};
+
+// Simulates a mouse click on `button`.
+void ClickButton(views::Button* button) {
+  views::test::ButtonTestApi(button).NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                     ui::EF_LEFT_MOUSE_BUTTON));
+}
+
+// Waits until the primary sign-in button in `promo_bubble` is clickable, then
+// clicks it and waits until the promo widget is destroyed.
 void ClickSignInPromoButtonAndWaitForClose(
-    LocationBarBubbleDelegateView* promo_bubble) {
+    LocationBarBubbleDelegateView* promo_bubble,
+    SignInPromoButtonReadyWaiter& button_ready_waiter) {
   ASSERT_TRUE(promo_bubble);
   views::Widget* promo_widget = promo_bubble->GetWidget();
   ASSERT_TRUE(promo_widget);
   views::Button* sign_in_button =
       views::Button::AsButton(promo_bubble->GetInitiallyFocusedView());
   ASSERT_TRUE(sign_in_button);
+  ASSERT_TRUE(button_ready_waiter.Wait());
   views::test::WidgetDestroyedWaiter promo_destroyed_waiter(promo_widget);
-  views::test::ButtonTestApi(sign_in_button)
-      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
-                                  gfx::Point(), ui::EventTimeForNow(),
-                                  ui::EF_LEFT_MOUSE_BUTTON,
-                                  ui::EF_LEFT_MOUSE_BUTTON));
+  ClickButton(sign_in_button);
   promo_destroyed_waiter.Wait();
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -364,6 +401,24 @@ class SendTabToSelfBubbleControllerBrowserTest : public SigninBrowserTestBase {
         tab_index, TabStripModel::CommandSendTabToSelf));
     tab_strip_model->ExecuteContextMenuCommand(
         tab_index, TabStripModel::CommandSendTabToSelf);
+  }
+
+  // Shows the Send Tab to Self bubble for the display reason configured on the
+  // stub sync service, then closes it with `reason` and waits until the bubble
+  // widget is destroyed.
+  void ShowPromoAndCloseWithReason(views::Widget::ClosedReason reason) {
+    SendTabToSelfBubbleController* controller =
+        NavigateToUrlAndGetController(empty_url());
+    ASSERT_TRUE(controller);
+    ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+    LocationBarBubbleDelegateView* bubble_view =
+        controller->send_tab_to_self_bubble_view();
+    ASSERT_TRUE(bubble_view);
+    views::Widget* bubble_widget = bubble_view->GetWidget();
+    ASSERT_TRUE(bubble_widget);
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    bubble_widget->CloseWithReason(reason);
+    destroyed_waiter.Wait();
   }
 
   base::CallbackListSubscription create_services_subscription_;
@@ -976,6 +1031,95 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
   EXPECT_EQ(sign_in_button->GetText(),
             l10n_util::GetStringUTF16(IDS_PROFILES_VERIFY_ACCOUNT_BUTTON));
 }
+
+// Verifies that clicking the sign-in promo button before its short delay has
+// elapsed is ignored, so a double click on the entry point that opened the
+// promo cannot accidentally start the sign-in flow.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       IgnoresSigninPromoButtonClickBeforeDelay) {
+  GetStubSyncService()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  SignInPromoButtonReadyWaiter button_ready_waiter;
+  ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  // Keep the promo open while waiting for the delay to elapse.
+  bubble_view->set_close_on_deactivate(false);
+  views::LabelButton* sign_in_button = GetSignInPromoButton(bubble_view);
+  ASSERT_TRUE(sign_in_button);
+  ASSERT_FALSE(button_ready_waiter.is_ready());
+
+  ClickButton(sign_in_button);
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), bubble_view);
+  EXPECT_FALSE(bubble_view->GetWidget()->IsClosed());
+  EXPECT_TRUE(button_ready_waiter.Wait());
+}
+
+// Verifies that closing the signed-out sign-in promo with the close button
+// records the dismiss metric without affecting the autofill promo dismiss
+// count, since the Send Tab to Self promo is triggered by the user.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       ClosingSigninPromoWithCloseButtonRecordsDismissal) {
+  base::HistogramTester histogram_tester;
+  GetStubSyncService()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+
+  ASSERT_NO_FATAL_FAILURE(ShowPromoAndCloseWithReason(
+      views::Widget::ClosedReason::kCloseButtonClicked));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignInPromo.DismissedCloseButton",
+      signin_metrics::AccessPoint::kSendTabToSelfPromo, 1);
+  histogram_tester.ExpectTotalCount("Signin.SignInPromo.DismissedEscapeKey", 0);
+  EXPECT_EQ(browser()->GetProfile()->GetPrefs()->GetInteger(
+                prefs::kAutofillSignInPromoDismissCountPerProfile),
+            0);
+}
+
+// Verifies that closing the reauth promo with the escape key records the
+// dismiss metric without affecting the account's autofill promo dismiss count.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       ClosingReauthPromoWithEscapeKeyRecordsDismissal) {
+  base::HistogramTester histogram_tester;
+  AccountInfo account = identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  GetStubSyncService()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferReauth);
+
+  ASSERT_NO_FATAL_FAILURE(
+      ShowPromoAndCloseWithReason(views::Widget::ClosedReason::kEscKeyPressed));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignInPromo.DismissedEscapeKey",
+      signin_metrics::AccessPoint::kSendTabToSelfPromo, 1);
+  histogram_tester.ExpectTotalCount("Signin.SignInPromo.DismissedCloseButton",
+                                    0);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAutofillSigninPromoDismissCount(account.GetGaiaId()),
+            0);
+}
+
+// Verifies that closing the sign-in promo without an explicit user dismissal
+// (e.g. when it loses focus) does not record any dismiss metric.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       ClosingSigninPromoOnFocusLossDoesNotRecordDismissal) {
+  base::HistogramTester histogram_tester;
+  GetStubSyncService()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+
+  ASSERT_NO_FATAL_FAILURE(
+      ShowPromoAndCloseWithReason(views::Widget::ClosedReason::kLostFocus));
+
+  histogram_tester.ExpectTotalCount("Signin.SignInPromo.DismissedCloseButton",
+                                    0);
+  histogram_tester.ExpectTotalCount("Signin.SignInPromo.DismissedEscapeKey", 0);
+}
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class SendTabToSelfAvatarPillPromoBrowserTest
@@ -1270,6 +1414,7 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
       NavigateToUrlAndGetController(empty_url());
   ASSERT_TRUE(controller);
 
+  SignInPromoButtonReadyWaiter button_ready_waiter;
   ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
   LocationBarBubbleDelegateView* promo_bubble =
       controller->send_tab_to_self_bubble_view();
@@ -1284,7 +1429,8 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   sync_service->SetEntryPointDisplayReason(
       EntryPointDisplayReason::kOfferFeature);
 
-  ASSERT_NO_FATAL_FAILURE(ClickSignInPromoButtonAndWaitForClose(promo_bubble));
+  ASSERT_NO_FATAL_FAILURE(
+      ClickSignInPromoButtonAndWaitForClose(promo_bubble, button_ready_waiter));
   ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
 
   EXPECT_TRUE(
@@ -1310,6 +1456,7 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
       NavigateToUrlAndGetController(empty_url());
   ASSERT_TRUE(controller);
 
+  SignInPromoButtonReadyWaiter button_ready_waiter;
   ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
   LocationBarBubbleDelegateView* promo_bubble =
       controller->send_tab_to_self_bubble_view();
@@ -1323,7 +1470,8 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   sync_service->SetEntryPointDisplayReason(
       EntryPointDisplayReason::kOfferFeature);
 
-  ASSERT_NO_FATAL_FAILURE(ClickSignInPromoButtonAndWaitForClose(promo_bubble));
+  ASSERT_NO_FATAL_FAILURE(
+      ClickSignInPromoButtonAndWaitForClose(promo_bubble, button_ready_waiter));
   ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
 
   EXPECT_TRUE(
