@@ -86,6 +86,7 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarVisibilityProvider;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarVisibilityProvider.BookmarkBarVisibilityObserver;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
 import org.chromium.chrome.browser.browser_controls.BottomOverscrollHandler;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.collaboration.CollaborationControllerDelegateFactory;
 import org.chromium.chrome.browser.collaboration.CollaborationControllerDelegateImpl;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -1328,6 +1329,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     @Override
     public void onInflationComplete() {
         mCoordinator = mActivity.findViewById(R.id.coordinator);
+        maybeMoveMiniPlayerBehindLowerBottomControls();
 
         super.onInflationComplete();
 
@@ -2447,6 +2449,28 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         statusIndicatorCoordinator,
                         isUrlBarFocusedSupplier,
                         mCanAnimateBrowserControls);
+    }
+
+    /**
+     * When the browser positions the controls (Controls-in-Browser), the Read Aloud mini player's
+     * Android view slides in and out with the bottom controls. Move its stub right before the
+     * bottom chin, the earliest of the bottom control layers that sit below the player in the
+     * BottomControlsStacker (chin, tab group bar, bottom toolbar, bottom app bar), so those draw on
+     * top of it while layers above it (progress bar, bottom sheet) still do too.
+     *
+     * <p>TODO(peilinwang): This is done at runtime only because layout XML can't check a feature
+     * flag. Once Controls-in-Browser launches, move readaloud_mini_player_stub to just before
+     * edge_to_edge_bottom_chin in main.xml and main_forked_with_secondary_ui_container.xml, and
+     * remove this.
+     */
+    private void maybeMoveMiniPlayerBehindLowerBottomControls() {
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) return;
+        View stub = mActivity.findViewById(R.id.readaloud_mini_player_stub);
+        View chin = mActivity.findViewById(R.id.edge_to_edge_bottom_chin);
+        if (stub == null || chin == null) return;
+        if (!(stub.getParent() instanceof ViewGroup parent) || chin.getParent() != parent) return;
+        parent.removeView(stub);
+        parent.addView(stub, parent.indexOfChild(chin));
     }
 
     @Override

@@ -4,7 +4,10 @@
 
 package org.chromium.chrome.browser.readaloud.player.mini;
 
+import android.view.View;
+
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.readaloud.ReadAloudMiniPlayerSceneLayer;
 import org.chromium.chrome.browser.readaloud.player.PlayerProperties;
 import org.chromium.chrome.modules.readaloud.PlaybackArgs.PlaybackMode;
@@ -61,10 +64,20 @@ public class MiniPlayerViewBinder {
             viewHolder.view.setMediator(model.get(Properties.MEDIATOR));
 
         } else if (key == Properties.ANDROID_VIEW_VISIBILITY) {
-            viewHolder.view.setVisibility(model.get(Properties.ANDROID_VIEW_VISIBILITY));
+            int visibility = model.get(Properties.ANDROID_VIEW_VISIBILITY);
+            viewHolder.view.setVisibility(visibility);
+            // When the browser positions the controls, the Android view's backdrop replaces the
+            // composited background, so show it right away so it slides in with the controls.
+            if (visibility == View.VISIBLE && BrowserControlsUtils.isBrowserPositioningControls()) {
+                viewHolder.view.showBackdropOnly();
+            }
 
         } else if (key == Properties.COMPOSITED_VIEW_VISIBLE) {
-            viewHolder.sceneLayer.setIsVisible(model.get(Properties.COMPOSITED_VIEW_VISIBLE));
+            // When the browser positions the controls (Controls-in-Browser), only the Android view
+            // is drawn; it draws its own background.
+            boolean isAndroidViewOnly = BrowserControlsUtils.isBrowserPositioningControls();
+            viewHolder.sceneLayer.setIsVisible(
+                    model.get(Properties.COMPOSITED_VIEW_VISIBLE) && !isAndroidViewOnly);
         } else if (key == Properties.CONTENTS_OPAQUE) {
             if (model.get(Properties.CONTENTS_OPAQUE)) {
                 viewHolder.view.changeOpacity(/* startValue= */ 0f, /* endValue= */ 1f);

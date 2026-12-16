@@ -32,6 +32,7 @@ import androidx.annotation.StringRes;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.readaloud.ReadAloudFeatures;
 import org.chromium.chrome.browser.readaloud.player.Colors;
 import org.chromium.chrome.browser.readaloud.player.InteractionHandler;
@@ -191,7 +192,18 @@ public class MiniPlayerLayout extends LinearLayout implements SwipeGestureListen
             return;
         }
         mFinalOpacity = endValue;
-        setAlpha(startValue);
+
+        // When the browser positions the controls (Controls-in-Browser), there is no composited
+        // background behind this view, so keep the backdrop opaque and only fade the contents, and
+        // the progress bar, which is drawn on the backdrop outside the contents.
+        boolean fadeContentsOnly = BrowserControlsUtils.isBrowserPositioningControls();
+        View fadeTarget = this;
+        if (fadeContentsOnly) {
+            setAlpha(1f);
+            fadeTarget = mContents;
+            mProgressBar.setAlpha(startValue);
+        }
+        fadeTarget.setAlpha(startValue);
 
         View nonErrorLayoutContainer = mErrorLayout.getVisibility() == View.GONE ? mContents : null;
         Runnable onFinished =
@@ -202,7 +214,11 @@ public class MiniPlayerLayout extends LinearLayout implements SwipeGestureListen
         if (mEnableAnimations) {
             // TODO: handle case where existing animation is incomplete and needs to be reversed
             destroyAnimator();
-            mAnimator = ObjectAnimator.ofFloat(this, View.ALPHA, endValue);
+            mAnimator = ObjectAnimator.ofFloat(fadeTarget, View.ALPHA, endValue);
+            if (fadeContentsOnly) {
+                mAnimator.addUpdateListener(
+                        animator -> mProgressBar.setAlpha((float) animator.getAnimatedValue()));
+            }
             mAnimator.setDuration(FADE_DURATION_MS);
             mAnimator.setInterpolator(FADE_INTERPOLATOR);
             mAnimator.addListener(
@@ -215,13 +231,24 @@ public class MiniPlayerLayout extends LinearLayout implements SwipeGestureListen
                     });
             mAnimator.start();
         } else {
-            setAlpha(endValue);
+            fadeTarget.setAlpha(endValue);
+            if (fadeContentsOnly) mProgressBar.setAlpha(endValue);
             onFinished.run();
         }
     }
 
     void enableAnimations(boolean enable) {
         mEnableAnimations = enable;
+    }
+
+    /**
+     * Controls-in-Browser: shows the backdrop with the contents hidden, so the player's background
+     * is visible while the bottom controls grow, before the contents fade in.
+     */
+    void showBackdropOnly() {
+        setAlpha(1f);
+        mContents.setAlpha(0f);
+        mProgressBar.setAlpha(0f);
     }
 
     void setTitle(String title) {
@@ -258,6 +285,14 @@ public class MiniPlayerLayout extends LinearLayout implements SwipeGestureListen
      * bottom. It is implemented by applying a bottom margin.
      */
     void setYOffset(int yOffset) {
+        // When the browser positions the controls (Controls-in-Browser), the view follows the
+        // stacker's offset (including positive values while sliding in/out) via translation, which
+        // also avoids a layout pass per frame.
+        if (BrowserControlsUtils.isBrowserPositioningControls()) {
+            setTranslationY(yOffset);
+            return;
+        }
+
         if (mYOffset == yOffset) return;
 
         assert yOffset <= 0;

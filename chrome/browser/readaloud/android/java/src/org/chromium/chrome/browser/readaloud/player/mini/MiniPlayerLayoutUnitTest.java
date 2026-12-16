@@ -38,6 +38,7 @@ import org.robolectric.shadows.ShadowSystemClock;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.readaloud.ReadAloudFeatures;
 import org.chromium.chrome.browser.readaloud.player.InteractionHandler;
 import org.chromium.chrome.browser.readaloud.player.R;
@@ -261,6 +262,38 @@ public class MiniPlayerLayoutUnitTest {
         animator.end();
         assertEquals(1f, mLayout.getAlpha(), /* delta= */ 0f);
         verify(mMediator).onFullOpacityReached(any(View.class));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testFade_controlsInBrowser_fadesProgressBarWithContents() {
+        View contents = mLayout.findViewById(R.id.mini_player_container);
+        View progressBar = mLayout.findViewById(R.id.progress_bar);
+        mLayout.enableAnimations(false);
+
+        // The backdrop shows while the bottom controls grow, without the contents or the progress
+        // bar, which is drawn on the backdrop outside the contents.
+        mLayout.showBackdropOnly();
+        assertEquals(1f, mLayout.getAlpha(), /* delta= */ 0f);
+        assertEquals(0f, contents.getAlpha(), /* delta= */ 0f);
+        assertEquals(0f, progressBar.getAlpha(), /* delta= */ 0f);
+
+        // The progress bar fades in and out with the contents, while the backdrop stays opaque.
+        mLayout.changeOpacity(0f, 1f);
+        assertEquals(1f, mLayout.getAlpha(), /* delta= */ 0f);
+        assertEquals(1f, contents.getAlpha(), /* delta= */ 0f);
+        assertEquals(1f, progressBar.getAlpha(), /* delta= */ 0f);
+
+        mLayout.enableAnimations(true);
+        mLayout.changeOpacity(1f, 0f);
+        ObjectAnimator animator = mLayout.getAnimatorForTesting();
+        assertNotNull(animator);
+        animator.setCurrentFraction(0.5f);
+        assertEquals(contents.getAlpha(), progressBar.getAlpha(), /* delta= */ 0f);
+        animator.end();
+        assertEquals(1f, mLayout.getAlpha(), /* delta= */ 0f);
+        assertEquals(0f, contents.getAlpha(), /* delta= */ 0f);
+        assertEquals(0f, progressBar.getAlpha(), /* delta= */ 0f);
     }
 
     @Test

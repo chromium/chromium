@@ -30,9 +30,11 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.readaloud.player.VisibilityState;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -537,6 +539,31 @@ public class MiniPlayerMediatorUnitTest {
     public void testOnBackgroundColorUpdated() {
         mMediator.onBackgroundColorUpdated(0xAABBCCDD);
         assertEquals(0xAABBCCDD, mModel.get(Properties.BACKGROUND_COLOR_ARGB));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testShowWhileSlidingOut_controlsInBrowser_growsBottomControls() {
+        // Show once.
+        mMediator.show(/* animate= */ true);
+        mMediator.onHeightKnown(HEIGHT_PX);
+        onControlsOffsetChanged(0, HEIGHT_PX, /* layerYOffset= */ 0);
+        mMediator.onFullOpacityReached(null);
+        assertEquals(VisibilityState.VISIBLE, mMediator.getVisibility());
+
+        // Dismiss. With CIB, the view stays visible while it slides out with the bottom controls.
+        mMediator.dismiss(/* animate= */ true);
+        mMediator.onZeroOpacityReached();
+        assertEquals(VisibilityState.HIDING, mMediator.getVisibility());
+        assertEquals(View.VISIBLE, mModel.get(Properties.ANDROID_VIEW_VISIBILITY));
+        Mockito.clearInvocations(mBottomControlsStacker);
+
+        // Show again before it's gone. The view isn't laid out again, so the bottom controls grow
+        // right away with the known height.
+        mMediator.show(/* animate= */ true);
+        assertEquals(VisibilityState.SHOWING, mMediator.getVisibility());
+        assertEquals(View.VISIBLE, mModel.get(Properties.ANDROID_VIEW_VISIBILITY));
+        verify(mBottomControlsStacker).requestLayerUpdate(eq(true));
     }
 
     private void onControlsOffsetChanged(

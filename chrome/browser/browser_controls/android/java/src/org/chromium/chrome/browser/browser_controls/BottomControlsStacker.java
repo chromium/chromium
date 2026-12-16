@@ -338,7 +338,12 @@ public class BottomControlsStacker implements BrowserControlsStateProvider.Obser
                         && mBrowserControlsSizer.getBottomControlsMinHeight() == mTotalMinHeight;
         updateBrowserControlsHeight(animate);
         updateBackgroundColorFromLayers();
-        if (mBrowserControlsSizer.offsetOverridden()) {
+        // When the browser positions the controls (Controls-in-Browser), offsetOverridden() is
+        // always true. For animated updates, let the animation frames position the layers instead
+        // of jumping them to their final offsets right away.
+        boolean skipImmediateReposition =
+                animate && BrowserControlsUtils.isBrowserPositioningControls();
+        if (mBrowserControlsSizer.offsetOverridden() && !skipImmediateReposition) {
             // Reposition immediately when offsets are overridden so layers receive updated resting
             // offsets without waiting for a subsequent offset frame.
             repositionLayers(

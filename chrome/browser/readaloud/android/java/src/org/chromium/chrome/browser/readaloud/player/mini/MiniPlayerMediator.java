@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerS
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerVisibility;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.readaloud.player.VisibilityState;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -114,8 +115,21 @@ public class MiniPlayerMediator implements BottomControlsLayer {
         mModel.set(Properties.VISIBILITY, VisibilityState.SHOWING);
         mModel.set(Properties.ANIMATE_VISIBILITY_CHANGES, animate);
         mModel.set(Properties.COMPOSITED_VIEW_VISIBLE, true);
+        // With Controls-in-Browser, the view stays visible while it slides out, see
+        // onZeroOpacityReached(). If it's shown again before it's gone, setting it visible doesn't
+        // lay it out again, so onHeightKnown() isn't called. Grow the bottom controls with its
+        // known height instead.
+        boolean isSlidingOut =
+                BrowserControlsUtils.isBrowserPositioningControls()
+                        && mModel.get(Properties.ANDROID_VIEW_VISIBILITY) == View.VISIBLE
+                        && mLayoutHeightPx == 0
+                        && mBottomControlsLayerHeightPx > 0;
         // Set player visibility from GONE to VISIBLE so that it has a height.
         mModel.set(Properties.ANDROID_VIEW_VISIBILITY, View.VISIBLE);
+        if (isSlidingOut) {
+            mLayoutHeightPx = mBottomControlsLayerHeightPx;
+            growBottomControls();
+        }
     }
 
     /**
@@ -168,13 +182,20 @@ public class MiniPlayerMediator implements BottomControlsLayer {
 
     // (2) Finished fading out, now pull down.
     void onZeroOpacityReached() {
-        mModel.set(Properties.ANDROID_VIEW_VISIBILITY, View.GONE);
+        // When the browser positions the controls, the Android view's backdrop stays visible and
+        // slides out with the bottom controls; it's hidden in onBottomControlsShrunk() instead.
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) {
+            mModel.set(Properties.ANDROID_VIEW_VISIBILITY, View.GONE);
+        }
         updateBottomControlsHeight();
         mLayoutHeightPx = 0;
     }
 
     // (3) Done.
     private void onBottomControlsShrunk() {
+        if (BrowserControlsUtils.isBrowserPositioningControls()) {
+            mModel.set(Properties.ANDROID_VIEW_VISIBILITY, View.GONE);
+        }
         mModel.set(Properties.COMPOSITED_VIEW_VISIBLE, false);
         onTransitionFinished(VisibilityState.GONE);
     }
@@ -287,8 +308,12 @@ public class MiniPlayerMediator implements BottomControlsLayer {
     public void onBrowserControlsOffsetUpdate(int layerYOffset) {
         // yOffset for the mini player is a negative number if it has to move up. This value *can*
         // be positive when we are going through an animation; in which case the player view should
-        // stay invisible.
-        setYOffset(Math.min(0, layerYOffset));
+        // stay invisible. When the browser positions the controls, the view instead follows the
+        // offset as-is so it slides in and out with the bottom controls.
+        setYOffset(
+                BrowserControlsUtils.isBrowserPositioningControls()
+                        ? layerYOffset
+                        : Math.min(0, layerYOffset));
         onControlsOffsetChanged(getBrowserControls().getBottomControlsMinHeightOffset());
     }
 }
