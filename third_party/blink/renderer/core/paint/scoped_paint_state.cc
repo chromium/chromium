@@ -144,9 +144,6 @@ void ScopedBoxContentsPaintState::AdjustForBoxContents(const LayoutBox& box) {
 
   PropertyTreeStateOrAlias contents_properties =
       fragment_to_paint_->ContentsProperties();
-  if (input_paint_info_.IsReadBackAllowedRendering()) {
-    contents_properties.StripTaintedFilters();
-  }
 
   chunk_properties_.emplace(input_paint_info_.context.GetPaintController(),
                             contents_properties, box,

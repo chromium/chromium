@@ -68,8 +68,10 @@ LayoutSVGResourceClipper* ResolveElementReference(
     return nullptr;
   LayoutSVGResourceClipper* resource_clipper =
       GetSVGResourceAsType(*client, reference_clip_path_operation);
-  if (!resource_clipper)
+  if (!resource_clipper ||
+      (object.IsInCanvasSubtree() && !resource_clipper->IsInCanvasSubtree())) {
     return nullptr;
+  }
 
   resource_clipper->ClearInvalidationMask();
   SECURITY_DCHECK(!resource_clipper->SelfNeedsFullLayout());

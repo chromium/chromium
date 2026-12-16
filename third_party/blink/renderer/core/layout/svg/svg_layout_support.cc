@@ -240,8 +240,11 @@ void SVGLayoutSupport::AdjustWithClipPathAndMask(
     return;
   const ComputedStyle& style = layout_object.Style();
   if (LayoutSVGResourceClipper* clipper =
-          GetSVGResourceAsType(*client, style.ClipPath()))
-    visual_rect.Intersect(clipper->ResourceBoundingBox(object_bounding_box));
+          GetSVGResourceAsType(*client, style.ClipPath())) {
+    if (!layout_object.IsInCanvasSubtree() || clipper->IsInCanvasSubtree()) {
+      visual_rect.Intersect(clipper->ResourceBoundingBox(object_bounding_box));
+    }
+  }
   if (auto mask_bbox =
           CSSMaskPainter::MaskBoundingBox(layout_object, PhysicalOffset())) {
     visual_rect.Intersect(*mask_bbox);

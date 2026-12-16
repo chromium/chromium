@@ -568,7 +568,8 @@ information.
     `<canvas content=drawable>` for `[drawable]` elements. During PrePaint and
     paint, `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()` tracks
     whether an object is actually within a painted `[drawable]` subtree
-    (excluding non-drawable canvas subtrees and top-layer elements).
+    (excluding non-drawable canvas subtrees, top-layer elements, and
+    descendants of SVG hidden containers).
 *   Direct children rendered in the top layer are excluded from static
     positioning/blockification as canvas children since they are reparented to
     LayoutView.
