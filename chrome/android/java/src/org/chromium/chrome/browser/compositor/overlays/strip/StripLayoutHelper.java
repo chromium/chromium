@@ -2397,10 +2397,11 @@ public class StripLayoutHelper
         boolean needPlaceholdersBeforeActiveTab =
                 numTabsToCopy <= mActiveTabIndexOnStartup && mSelectedOnStartup;
         if (needPlaceholdersBeforeActiveTab && numTabsToCopy > 0) numTabsToCopy--;
-        mCurrentPlaceholderIndex = numTabsToCopy;
 
-        // There should not be more restored tabs than the allotted placeholder tabs.
-        assert numTabsToCopy <= mStripTabs.length;
+        // Clamp to the placeholder array length; any extra tabs are added when
+        // onTabStateInitialized() rebuilds the strip.
+        numTabsToCopy = Math.min(numTabsToCopy, mStripTabs.length);
+        mCurrentPlaceholderIndex = numTabsToCopy;
 
         // 1. Replace the placeholder tabs by updating the relevant properties.
         for (int i = 0; i < numTabsToCopy; i++) {

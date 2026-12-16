@@ -5344,6 +5344,63 @@ public class StripLayoutHelperTest {
                 stripTabs[4].getTabId());
     }
 
+    @Test
+    public void testPlaceholderStripLayout_MoreModelTabsThanPlaceholders() {
+        mStripLayoutHelper = createStripLayoutHelper(false, false);
+        mStripLayoutHelper.setTabModelStartupInfo(
+                /* tabCountOnStartup= */ 2,
+                /* activeTabIndexOnStartup= */ 0,
+                /* createdTabOnStartup= */ false);
+
+        MockTabModel tabModel = new MockTabModel(mProfile, null);
+        tabModel.addTab(0);
+        tabModel.addTab(1);
+        tabModel.addTab(2);
+        tabModel.setIndex(0, TabSelectionType.FROM_NEW);
+        tabModel.setActive(true);
+
+        mStripLayoutHelper.setTabModel(tabModel, mTabCreator, /* tabStateInitialized= */ false);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(2, stripTabs.length);
+        assertFalse(stripTabs[0].getIsPlaceholder());
+        assertFalse(stripTabs[1].getIsPlaceholder());
+        assertEquals(0, stripTabs[0].getTabId());
+        assertEquals(1, stripTabs[1].getTabId());
+
+        mStripLayoutHelper.onTabStateInitialized();
+        assertEquals(3, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+    }
+
+    @Test
+    public void testPlaceholderStripLayout_MoreModelTabsThanPlaceholders_CreatedTabOnStartup() {
+        mStripLayoutHelper = createStripLayoutHelper(false, false);
+        mStripLayoutHelper.setTabModelStartupInfo(
+                /* tabCountOnStartup= */ 2,
+                /* activeTabIndexOnStartup= */ 0,
+                /* createdTabOnStartup= */ true);
+
+        MockTabModel tabModel = new MockTabModel(mProfile, null);
+        tabModel.addTab(0);
+        tabModel.addTab(1);
+        tabModel.addTab(2);
+        tabModel.addTab(3);
+        tabModel.setIndex(3, TabSelectionType.FROM_NEW);
+        tabModel.setActive(true);
+
+        mStripLayoutHelper.setTabModel(tabModel, mTabCreator, /* tabStateInitialized= */ false);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(2, stripTabs.length);
+        assertFalse(stripTabs[0].getIsPlaceholder());
+        assertFalse(stripTabs[1].getIsPlaceholder());
+        assertEquals(0, stripTabs[0].getTabId());
+        assertEquals(3, stripTabs[1].getTabId());
+
+        mStripLayoutHelper.onTabStateInitialized();
+        assertEquals(4, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+    }
+
     private void setupForAnimations() {
         // Update layout when updateHost.requestUpdate is called.
         doAnswer(

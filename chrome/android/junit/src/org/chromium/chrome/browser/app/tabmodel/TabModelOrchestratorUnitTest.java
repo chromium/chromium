@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.app.tabmodel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -91,6 +90,51 @@ public class TabModelOrchestratorUnitTest {
                 "Unexpected incognito active tab index.",
                 incognitoIndex,
                 startupInfo.incognitoActiveIndex);
+    }
+
+    @Test
+    @Feature({"TabStripPerformance"})
+    public void testTabModelStartupInfo_MultipleTabsCreatedOnStartup() {
+        int standardTabsCreated = 4;
+        int incognitoTabsCreated = 3;
+        TabModel standardModel = mock(TabModel.class);
+        TabModel incognitoModel = mock(TabModel.class);
+        when(standardModel.getCount()).thenReturn(standardTabsCreated);
+        when(incognitoModel.getCount()).thenReturn(incognitoTabsCreated);
+
+        int numIncognitoTabs = 2;
+        int numStandardTabs = 3;
+        int incognitoIndex = 1;
+        int standardIndex = 2;
+        readTabState(
+                numStandardTabs,
+                numIncognitoTabs,
+                standardIndex,
+                incognitoIndex,
+                false,
+                standardModel,
+                incognitoModel);
+
+        TabModelStartupInfo startupInfo = mTabModelStartupInfoSupplier.get();
+
+        assertEquals(
+                "Unexpected standard tab count.",
+                numStandardTabs + standardTabsCreated,
+                startupInfo.standardCount);
+        assertEquals(
+                "Unexpected incognito tab count.",
+                numIncognitoTabs + incognitoTabsCreated,
+                startupInfo.incognitoCount);
+        assertEquals(
+                "Unexpected standard active tab index.",
+                standardIndex,
+                startupInfo.standardActiveIndex);
+        assertEquals(
+                "Unexpected incognito active tab index.",
+                incognitoIndex,
+                startupInfo.incognitoActiveIndex);
+        assertTrue(startupInfo.createdStandardTabOnStartup);
+        assertTrue(startupInfo.createdIncognitoTabOnStartup);
     }
 
     @Test
@@ -341,6 +385,24 @@ public class TabModelOrchestratorUnitTest {
             int standardIndex,
             int incognitoIndex,
             boolean fromMerge) {
+        readTabState(
+                numStandardTabs,
+                numIncognitoTabs,
+                standardIndex,
+                incognitoIndex,
+                fromMerge,
+                mMockTabModel,
+                mMockTabModel);
+    }
+
+    private void readTabState(
+            int numStandardTabs,
+            int numIncognitoTabs,
+            int standardIndex,
+            int incognitoIndex,
+            boolean fromMerge,
+            TabModel standardModel,
+            TabModel incognitoModel) {
         TabPersistentStoreObserver observer = mObserverCaptor.getValue();
         int index = 0;
 
@@ -369,7 +431,8 @@ public class TabModelOrchestratorUnitTest {
         }
 
         observer.onInitialized(numIncognitoTabs + numStandardTabs);
-        when(mMockTabModelSelectorBase.getModel(anyBoolean())).thenReturn(mMockTabModel);
+        when(mMockTabModelSelectorBase.getModel(false)).thenReturn(standardModel);
+        when(mMockTabModelSelectorBase.getModel(true)).thenReturn(incognitoModel);
         mTabModelOrchestrator.restoreTabs(false);
         verify(mMockShadowPersistentStore).restoreTabs(false);
     }

@@ -211,8 +211,10 @@ public class TabModelOrchestrator {
         assertInitialized();
         if (mTabModelStartupInfoSupplier != null) {
             assert mTabModelSelector != null;
-            boolean createdStandardTabOnStartup = mTabModelSelector.getModel(false).getCount() > 0;
-            boolean createdIncognitoTabOnStartup = mTabModelSelector.getModel(true).getCount() > 0;
+            int standardTabsCreatedOnStartup = mTabModelSelector.getModel(false).getCount();
+            int incognitoTabsCreatedOnStartup = mTabModelSelector.getModel(true).getCount();
+            boolean createdStandardTabOnStartup = standardTabsCreatedOnStartup > 0;
+            boolean createdIncognitoTabOnStartup = incognitoTabsCreatedOnStartup > 0;
 
             // Incognito tabs are read first, so we have to adjust to find the real active index in
             // the standard model.
@@ -234,8 +236,8 @@ public class TabModelOrchestrator {
             }
 
             // Account for tabs created on startup (e.g. through intents).
-            if (createdStandardTabOnStartup) mStandardCount++;
-            if (createdIncognitoTabOnStartup) mIncognitoCount++;
+            mStandardCount += standardTabsCreatedOnStartup;
+            mIncognitoCount += incognitoTabsCreatedOnStartup;
 
             mTabModelStartupInfoSupplier.set(
                     new TabModelStartupInfo(
