@@ -506,6 +506,9 @@ DownloadItemImpl::DownloadItemImpl(DownloadItemImplDelegate* delegate,
 #endif  // BUILDFLAG(IS_ANDROID)
 {
   request_info_.fetched_via_service_worker = info.fetched_via_service_worker;
+  request_info_.is_non_get_method =
+      !info.method.empty() &&
+      !base::EqualsCaseInsensitiveASCII(info.method, "GET");
   delegate_->Attach();
   Init(true /* actively downloading */, TYPE_ACTIVE_DOWNLOAD);
   allow_metered_ |= delegate_->IsActiveNetworkMetered();
@@ -719,7 +722,8 @@ void DownloadItemImpl::Resume(bool user_resume) {
     case INTERRUPTED_INTERNAL:
       UpdateResumptionInfo(paused_ || user_resume);
       paused_ = false;
-      if (auto_resume_count_ >= kMaxAutoResumeAttempts) {
+      if (auto_resume_count_ >= kMaxAutoResumeAttempts ||
+          request_info_.is_non_get_method) {
         UpdateObservers();
         return;
       }
@@ -1431,6 +1435,10 @@ void DownloadItemImpl::SimulateErrorForTesting(DownloadInterruptReason reason) {
 ResumeMode DownloadItemImpl::GetResumeMode() const {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
+  if (request_info_.is_non_get_method) {
+    return ResumeMode::INVALID;
+  }
+
   // We can't continue without a handle on the intermediate file.
   // We also can't continue if we don't have some verifier to make sure
   // we're getting the same file.
@@ -1490,6 +1498,10 @@ void DownloadItemImpl::UpdateValidatorsOnResumption(
   etag_ = new_create_info.etag;
   last_modified_time_ = new_create_info.last_modified;
   response_headers_ = new_create_info.response_headers;
+  if (!new_create_info.method.empty()) {
+    request_info_.is_non_get_method |=
+        !base::EqualsCaseInsensitiveASCII(new_create_info.method, "GET");
+  }
   content_disposition_ = new_create_info.content_disposition;
   // It is possible that the previous download attempt failed right before the
   // response is received. Need to reset the MIME type.
