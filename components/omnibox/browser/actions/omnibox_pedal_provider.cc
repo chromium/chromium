@@ -237,14 +237,14 @@ void OmniboxPedalProvider::LoadPedalConcepts() {
   // country code. English locales include "en", "en-US", and "en-GB" while
   // non-English locales never start with "en".
   const base::i18n::LanguageTag locale = base::i18n::GetDefaultIcuLocale();
-  const std::string_view language_code = locale.language_subtag();
+  const base::i18n::LanguageTag language_tag = locale.WithLanguageSubtagOnly();
 
   // According to the pedals localization data, only a few languages
   // were set to tokenize each character, so those are checked directly here.
   // Note, zh-CN was set to tokenize each character but zh-TW was not so the
   // full locale is checked for that exceptional case.
-  if (language_code == "ja" ||
-      (language_code == "zh" &&
+  if (language_tag == base::i18n::GetKnownLanguageTag("ja") ||
+      (language_tag == base::i18n::GetKnownLanguageTag("zh") &&
        locale != base::i18n::GetKnownLanguageTag("zh-TW"))) {
     tokenize_characters_ = u"";
   } else {
@@ -273,7 +273,8 @@ void OmniboxPedalProvider::LoadPedalConcepts() {
     pedal->AddVerbatimSequence(std::move(verbatim_sequence));
 
     std::vector<OmniboxPedal::SynonymGroupSpec> specs =
-        pedal->SpecifySynonymGroups(language_code == "en");
+        pedal->SpecifySynonymGroups(language_tag ==
+                                    base::i18n::GetKnownLanguageTag("en"));
     DCHECK(!specs.empty());
     for (const auto& spec : specs) {
       // Note, group strings are not preprocessed; they are the raw outputs
