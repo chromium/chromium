@@ -121,6 +121,10 @@ EXCLUDED_TESTS = [
     'tests/codegen-llvm/vec-reserve-extend.rs',
     # Temporarily disabled due to https://crbug.com/592579406
     'tests/ui/statics/const_generics.rs',
+    # Temporarily disabled due to https://crbug.com/597395005
+    'tests/codegen-llvm/sanitizer/kasan-emits-instrumentation.rs',
+    'tests/codegen-llvm/sanitizer/kasan-recover.rs',
+    'tests/codegen-llvm/sanitizer/sanitize-off-asan-kasan.rs',
 ]
 EXCLUDED_TESTS_WINDOWS = [
     # Temporarily disabled due to https://crbug.com/379308086
