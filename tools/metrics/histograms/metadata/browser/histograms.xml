@@ -1368,6 +1368,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Browser.Window.ThemeChange.{Type}.Duration"
+    units="microseconds" expires_after="2027-06-01">
+  <owner>musalmaan@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Duration of BrowserWidget::UserChangedTheme() on the UI thread when a
+    browser window processes a {Type} theme change. Recorded in both control and
+    enabled arms of kBrowserWindowListenerObservation to detect duplicate or
+    dropped theme notifications and theme-update latency regressions. Only
+    reported for users with high-resolution clocks.
+  </summary>
+  <token key="Type">
+    <variant name="BrowserTheme" summary="browser"/>
+    <variant name="NativeTheme" summary="OS native"/>
+    <variant name="WebAppTheme" summary="web app"/>
+  </token>
+</histogram>
+
 <histogram name="Browser.WindowCount.EnterpriseIsolated" units="units"
     expires_after="2027-06-13">
   <owner>szpotekagata@google.com</owner>

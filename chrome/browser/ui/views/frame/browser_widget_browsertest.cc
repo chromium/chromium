@@ -14,7 +14,9 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/profiles/profile.h"
@@ -964,6 +966,7 @@ IN_PROC_BROWSER_TEST_P(BrowserWidgetListenerObservationTest,
   // Reset the cached ColorProviderKey so `Widget::ThemeChanged()` does not
   // short-circuit under `features::kThemeChangeOptimization`.
   browser_widget->ResetLastColorProviderKey();
+  base::HistogramTester histogram_tester;
   browser_widget->GetNativeTheme()->NotifyOnNativeThemeUpdated();
 
   // Regardless of flag state, `BrowserWidget` must only process the native
@@ -972,6 +975,9 @@ IN_PROC_BROWSER_TEST_P(BrowserWidgetListenerObservationTest,
   EXPECT_EQ(1, widget_observer.count());
   EXPECT_EQ(IsListenerObservationEnabled() ? 1 : 0,
             observer_native_theme_count);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ThemeChange.NativeTheme.Duration",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -5,11 +5,13 @@
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "build/build_config.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
@@ -101,6 +103,17 @@ bool IsUsingLinuxSystemTheme(Profile* profile) {
 #else
   return false;
 #endif
+}
+
+std::string_view ThemeChangeTypeToHistogramName(BrowserThemeChangeType type) {
+  switch (type) {
+    case BrowserThemeChangeType::kBrowserTheme:
+      return "Browser.Window.ThemeChange.BrowserTheme.Duration";
+    case BrowserThemeChangeType::kNativeTheme:
+      return "Browser.Window.ThemeChange.NativeTheme.Duration";
+    case BrowserThemeChangeType::kWebAppTheme:
+      return "Browser.Window.ThemeChange.WebAppTheme.Duration";
+  }
 }
 
 }  // namespace
@@ -303,6 +316,10 @@ bool BrowserWidget::HandleKeyboardEvent(
 }
 
 void BrowserWidget::UserChangedTheme(BrowserThemeChangeType theme_change_type) {
+  base::ScopedUmaHistogramTimer timer(
+      ThemeChangeTypeToHistogramName(theme_change_type),
+      base::ScopedUmaHistogramTimer::ScopedHistogramTiming::kMicrosecondTimes);
+
   if (theme_change_type != BrowserThemeChangeType::kNativeTheme ||
       !base::FeatureList::IsEnabled(features::kThemeChangeOptimization)) {
     web_contents_color_provider_source_.ResetLastColorProviderKey();
