@@ -45,6 +45,21 @@ BASE_DECLARE_FEATURE_PARAM(int, kYieldScreenshotMaxHeightPx);
 // `proto::YieldScreenshot::Status`.
 class YieldScreenshotCapturer {
  public:
+  // UMA enum backing `Actor.YieldScreenshot.Status`. Values mirror
+  // `proto::YieldScreenshot::Status` and must not be reordered or reused.
+  // LINT.IfChange(ActorYieldScreenshotStatus)
+  enum class YieldScreenshotStatusForMetrics {
+    kUnspecified = 0,
+    kOk = 1,
+    kDisabled = 2,
+    kCaptureFailed = 3,
+    kUploadFailed = 4,
+    kTimedOut = 5,
+    kNotEligible = 6,
+    kMaxValue = kNotEligible,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorYieldScreenshotStatus)
+
   // Non-zero identifier for an in-flight capture/upload request, used to
   // cancel a specific request via `Cancel()`. `kInvalidRequestId` (0)
   // indicates that the request already completed before `CaptureAndUpload()`
@@ -100,9 +115,11 @@ class YieldScreenshotCapturer {
 
   void OnScreenshotFetched(
       RequestId request_id,
+      base::TimeTicks capture_start,
       page_content_annotations::FetchPageContextResultCallbackArg result);
   void OnScreenshotUploaded(
       RequestId request_id,
+      base::TimeTicks upload_start,
       base::expected<proto::TabContextItemRef, TabContextUploadError> result);
   void OnTimeout(RequestId request_id);
   void FinishRequest(RequestId request_id, proto::YieldScreenshot screenshot);

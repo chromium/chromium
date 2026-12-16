@@ -10,6 +10,8 @@
 #include <string_view>
 #include <utility>
 
+#include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/types/expected.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -19,6 +21,19 @@
 
 namespace actor {
 namespace {
+
+void RecordYieldScreenshotPayloadSize(size_t size_bytes) {
+  static constexpr char kYieldScreenshotPayloadSizeHistogram[] =
+      "Actor.YieldScreenshot.PayloadSizeBytes";
+  static constexpr int kYieldScreenshotPayloadSizeHistogramMinBytes = 1024;
+  static constexpr int kYieldScreenshotPayloadSizeHistogramMaxBytes =
+      2 * 1024 * 1024;
+  base::UmaHistogramCustomCounts(kYieldScreenshotPayloadSizeHistogram,
+                                 base::saturated_cast<int>(size_bytes),
+                                 kYieldScreenshotPayloadSizeHistogramMinBytes,
+                                 kYieldScreenshotPayloadSizeHistogramMaxBytes,
+                                 50);
+}
 
 proto::YieldScreenshot::ImageFormat ToYieldScreenshotImageFormat(
     std::string_view mime_type) {
@@ -133,6 +148,7 @@ SerializeYieldScreenshotPayload(
   }
 
   if (screenshot_result.screenshot_data.size() > max_payload_bytes) {
+    RecordYieldScreenshotPayloadSize(screenshot_result.screenshot_data.size());
     return base::unexpected(proto::YieldScreenshot::STATUS_CAPTURE_FAILED);
   }
 
@@ -147,8 +163,12 @@ SerializeYieldScreenshotPayload(
   payload_proto.set_width_px(screenshot_result.dimensions.width());
   payload_proto.set_height_px(screenshot_result.dimensions.height());
   std::string serialized;
-  if (!payload_proto.SerializeToString(&serialized) ||
-      serialized.size() > max_payload_bytes) {
+  if (!payload_proto.SerializeToString(&serialized)) {
+    return base::unexpected(proto::YieldScreenshot::STATUS_CAPTURE_FAILED);
+  }
+
+  RecordYieldScreenshotPayloadSize(serialized.size());
+  if (serialized.size() > max_payload_bytes) {
     return base::unexpected(proto::YieldScreenshot::STATUS_CAPTURE_FAILED);
   }
 

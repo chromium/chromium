@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/types/expected.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -189,6 +190,8 @@ TEST(YieldScreenshotPayloadTest, MapsTabContextUploadErrors) {
 }
 
 TEST(YieldScreenshotPayloadTest, RejectsPayloadOverLimit) {
+  base::HistogramTester histograms;
+
   // Raw image bytes already over the limit are rejected before serialization.
   std::vector<uint8_t> oversized_raw(kMaxPayloadBytes + 1, 0x42);
   EXPECT_EQ(SerializeYieldScreenshotPayload(
@@ -203,6 +206,7 @@ TEST(YieldScreenshotPayloadTest, RejectsPayloadOverLimit) {
           MakeScreenshotFetchResult(oversized_serialized), kMaxPayloadBytes)
           .error(),
       proto::YieldScreenshot::STATUS_CAPTURE_FAILED);
+  histograms.ExpectTotalCount("Actor.YieldScreenshot.PayloadSizeBytes", 2);
 }
 
 }  // namespace

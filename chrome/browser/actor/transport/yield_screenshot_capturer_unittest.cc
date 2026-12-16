@@ -19,6 +19,7 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -195,6 +196,7 @@ class YieldScreenshotCapturerTest : public testing::Test {
   std::optional<CapturedUpload> upload_;
   std::unique_ptr<TabContextItemUploader> uploader_;
   std::unique_ptr<YieldScreenshotCapturer> capturer_;
+  base::HistogramTester histograms_;
 };
 
 TEST_F(YieldScreenshotCapturerTest, CapturesAndUploadsYieldScreenshotAfterAck) {
@@ -261,6 +263,13 @@ TEST_F(YieldScreenshotCapturerTest, CapturesAndUploadsYieldScreenshotAfterAck) {
   EXPECT_EQ(item.item_id(), upload_->entry_id);
   EXPECT_TRUE(base::Uuid::ParseLowercase(item.item_id()).is_valid());
   EXPECT_EQ(item.obfuscated_gaia_id(), tracked_gaia_id_.ToString());
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kOk, 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.PayloadSizeBytes", 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.CaptureDuration", 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.UploadDuration", 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 1);
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -301,6 +310,10 @@ TEST_F(YieldScreenshotCapturerTest,
     EXPECT_EQ(future.Get().status(), proto::YieldScreenshot::STATUS_DISABLED);
     EXPECT_FALSE(pending_fetch_callback_);
   }
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kDisabled, 3);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 0);
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -364,6 +377,11 @@ TEST_F(YieldScreenshotCapturerTest,
   capturer_->Cancel(request_id);
   EXPECT_EQ(web_future.Get().status(),
             proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kNotEligible,
+      3);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 1);
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -376,6 +394,10 @@ TEST_F(YieldScreenshotCapturerTest,
       CaptureAndCompleteWith(MakeScreenshotFetchResult(/*bytes=*/{}));
   EXPECT_EQ(result.status(), proto::YieldScreenshot::STATUS_CAPTURE_FAILED);
   EXPECT_FALSE(result.has_tab_context_item());
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kCaptureFailed,
+      1);
 }
 
 TEST_F(YieldScreenshotCapturerTest, ReportsUploadAndContainerCreationFailures) {
@@ -389,6 +411,10 @@ TEST_F(YieldScreenshotCapturerTest, ReportsUploadAndContainerCreationFailures) {
   EXPECT_CALL(tab_context_service_, UploadPageContext).Times(0);
   EXPECT_EQ(CaptureAndCompleteWith(MakeScreenshotFetchResult({'a'})).status(),
             proto::YieldScreenshot::STATUS_UPLOAD_FAILED);
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kUploadFailed,
+      2);
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -415,6 +441,11 @@ TEST_F(YieldScreenshotCapturerTest, TimesOutWhenCaptureDoesNotComplete) {
   // Late fetch completion is ignored.
   EXPECT_CALL(tab_context_service_, UploadPageContext).Times(0);
   std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kTimedOut, 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.CaptureDuration", 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 1);
 }
 
 TEST_F(YieldScreenshotCapturerTest, TimesOutWhenUploadIsNotAcknowledged) {
@@ -434,6 +465,11 @@ TEST_F(YieldScreenshotCapturerTest, TimesOutWhenUploadIsNotAcknowledged) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, flush_loop.QuitClosure());
   flush_loop.Run();
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kTimedOut, 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.UploadDuration", 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 1);
 }
 
 TEST_F(YieldScreenshotCapturerTest,
@@ -572,6 +608,10 @@ TEST_F(YieldScreenshotCapturerDisabledTest,
   EXPECT_TRUE(lock_released_before_callback);
   EXPECT_EQ(status, proto::YieldScreenshot::STATUS_DISABLED);
   EXPECT_FALSE(pending_fetch_callback_);
+  histograms_.ExpectUniqueSample(
+      "Actor.YieldScreenshot.Status",
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics::kDisabled, 1);
+  histograms_.ExpectTotalCount("Actor.YieldScreenshot.TotalDuration", 0);
 }
 
 class YieldScreenshotCapturerInvalidParamsTest

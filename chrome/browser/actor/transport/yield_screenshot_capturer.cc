@@ -16,6 +16,7 @@
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
@@ -74,6 +75,36 @@ int GetYieldScreenshotMaxHeightPx() {
   return configured > 0 ? configured : kDefaultYieldScreenshotMaxDimensionPx;
 }
 
+YieldScreenshotCapturer::YieldScreenshotStatusForMetrics
+ToYieldScreenshotStatusForMetrics(proto::YieldScreenshot::Status status) {
+  using MetricsStatus =
+      YieldScreenshotCapturer::YieldScreenshotStatusForMetrics;
+  switch (status) {
+    case proto::YieldScreenshot::STATUS_OK:
+      return MetricsStatus::kOk;
+    case proto::YieldScreenshot::STATUS_DISABLED:
+      return MetricsStatus::kDisabled;
+    case proto::YieldScreenshot::STATUS_CAPTURE_FAILED:
+      return MetricsStatus::kCaptureFailed;
+    case proto::YieldScreenshot::STATUS_UPLOAD_FAILED:
+      return MetricsStatus::kUploadFailed;
+    case proto::YieldScreenshot::STATUS_TIMED_OUT:
+      return MetricsStatus::kTimedOut;
+    case proto::YieldScreenshot::STATUS_NOT_ELIGIBLE:
+      return MetricsStatus::kNotEligible;
+    case proto::YieldScreenshot::STATUS_UNSPECIFIED:
+    default:
+      return MetricsStatus::kUnspecified;
+  }
+}
+
+void RecordYieldScreenshotStatus(proto::YieldScreenshot::Status status) {
+  static constexpr char kYieldScreenshotStatusHistogram[] =
+      "Actor.YieldScreenshot.Status";
+  base::UmaHistogramEnumeration(kYieldScreenshotStatusHistogram,
+                                ToYieldScreenshotStatusForMetrics(status));
+}
+
 proto::YieldScreenshot MakeStatusScreenshot(
     proto::YieldScreenshot::Status status) {
   proto::YieldScreenshot screenshot;
@@ -83,6 +114,7 @@ proto::YieldScreenshot MakeStatusScreenshot(
 
 void FinishImmediately(YieldScreenshotCapturer::CaptureCallback callback,
                        proto::YieldScreenshot::Status status) {
+  RecordYieldScreenshotStatus(status);
   std::move(callback).Run(MakeStatusScreenshot(status));
 }
 
@@ -114,6 +146,7 @@ struct YieldScreenshotCapturer::PendingRequest {
   base::ScopedClosureRunner capture_count_lock;
   CaptureCallback callback;
   base::OneShotTimer timeout_timer;
+  base::TimeTicks start_time;
   proto::YieldScreenshot::ImageFormat format =
       proto::YieldScreenshot::IMAGE_FORMAT_UNSPECIFIED;
   int width_px = 0;
@@ -170,11 +203,13 @@ YieldScreenshotCapturer::RequestId YieldScreenshotCapturer::CaptureAndUpload(
         /*is_activity=*/false);
   }
 
+  const base::TimeTicks capture_start = base::TimeTicks::Now();
   const RequestId request_id = next_request_id_++;
   auto request = std::make_unique<PendingRequest>();
   request->shared_container = std::move(shared_container);
   request->capture_count_lock = std::move(capture_count_lock);
   request->callback = std::move(callback);
+  request->start_time = capture_start;
   request->timeout_timer.Start(
       FROM_HERE, GetYieldScreenshotTimeout(),
       base::BindOnce(&YieldScreenshotCapturer::OnTimeout,
@@ -188,7 +223,7 @@ YieldScreenshotCapturer::RequestId YieldScreenshotCapturer::CaptureAndUpload(
   fetch_screenshot_.Run(
       *web_contents, options,
       base::BindOnce(&YieldScreenshotCapturer::OnScreenshotFetched, weak_this,
-                     request_id));
+                     request_id, capture_start));
   return weak_this && pending_requests_.contains(request_id)
              ? request_id
              : kInvalidRequestId;
@@ -205,7 +240,12 @@ void YieldScreenshotCapturer::Cancel(RequestId request_id) {
 
 void YieldScreenshotCapturer::OnScreenshotFetched(
     RequestId request_id,
+    base::TimeTicks capture_start,
     page_content_annotations::FetchPageContextResultCallbackArg result) {
+  static constexpr char kYieldScreenshotCaptureDurationHistogram[] =
+      "Actor.YieldScreenshot.CaptureDuration";
+  base::UmaHistogramMediumTimes(kYieldScreenshotCaptureDurationHistogram,
+                                base::TimeTicks::Now() - capture_start);
   auto it = pending_requests_.find(request_id);
   if (it == pending_requests_.end()) {
     return;
@@ -241,12 +281,18 @@ void YieldScreenshotCapturer::OnScreenshotFetched(
   uploader_->Upload(
       *container, std::move(payload->bytes),
       base::BindOnce(&YieldScreenshotCapturer::OnScreenshotUploaded,
-                     weak_ptr_factory_.GetWeakPtr(), request_id));
+                     weak_ptr_factory_.GetWeakPtr(), request_id,
+                     base::TimeTicks::Now()));
 }
 
 void YieldScreenshotCapturer::OnScreenshotUploaded(
     RequestId request_id,
+    base::TimeTicks upload_start,
     base::expected<proto::TabContextItemRef, TabContextUploadError> result) {
+  static constexpr char kYieldScreenshotUploadDurationHistogram[] =
+      "Actor.YieldScreenshot.UploadDuration";
+  base::UmaHistogramMediumTimes(kYieldScreenshotUploadDurationHistogram,
+                                base::TimeTicks::Now() - upload_start);
   auto it = pending_requests_.find(request_id);
   if (it == pending_requests_.end()) {
     return;
@@ -283,6 +329,11 @@ void YieldScreenshotCapturer::FinishRequest(RequestId request_id,
   pending_requests_.erase(it);
   request->timeout_timer.Stop();
   request->capture_count_lock.RunAndReset();
+  RecordYieldScreenshotStatus(screenshot.status());
+  static constexpr char kYieldScreenshotTotalDurationHistogram[] =
+      "Actor.YieldScreenshot.TotalDuration";
+  base::UmaHistogramMediumTimes(kYieldScreenshotTotalDurationHistogram,
+                                base::TimeTicks::Now() - request->start_time);
   std::move(request->callback).Run(std::move(screenshot));
 }
 

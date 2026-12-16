@@ -1800,6 +1800,58 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.YieldScreenshot.PayloadSizeBytes" units="bytes"
+    expires_after="2027-12-01">
+  <owner>praneethsn@google.com</owner>
+  <owner>src/components/actor/transport/OWNERS</owner>
+  <summary>
+    Size of a serialized YieldScreenshotPayload proto before it is uploaded to
+    TabContext storage (or the raw encoded image size when rejected before
+    serialization for already exceeding the TabContextItemUploader payload
+    limit). Recorded after each successful capture and encoding into an
+    allowlisted raster format.
+  </summary>
+</histogram>
+
+<histogram name="Actor.YieldScreenshot.Status"
+    enum="ActorYieldScreenshotStatus" expires_after="2027-12-01">
+  <owner>praneethsn@google.com</owner>
+  <owner>src/components/actor/transport/OWNERS</owner>
+  <summary>
+    Outcome of an attempt to capture a yield screenshot and upload it to
+    TabContext storage. Recorded once per attempt, which happens when an
+    opted-in actor task controlled over the actuation transport yields to the
+    user or is paused for a yield.
+  </summary>
+</histogram>
+
+<histogram name="Actor.YieldScreenshot.{Phase}Duration" units="ms"
+    expires_after="2027-12-01">
+  <owner>praneethsn@google.com</owner>
+  <owner>src/components/actor/transport/OWNERS</owner>
+  <summary>
+    Duration of a yield screenshot phase, which Chrome captures when an opted-in
+    actor task controlled over the actuation transport yields to the user and
+    uploads to encrypted TabContext storage. {Phase}
+  </summary>
+  <token key="Phase">
+    <variant name="Capture"
+        summary="Time spent capturing and encoding the viewport via
+                 PageContextFetcher. Recorded whenever the fetch completes
+                 (whether or not it succeeded), even if the yield screenshot
+                 attempt already timed out or was cancelled."/>
+    <variant name="Total"
+        summary="Time from the start of the attempt until its outcome is
+                 reported. Recorded once per attempt that started capturing,
+                 whatever its outcome."/>
+    <variant name="Upload"
+        summary="Time between dispatching the TabContext upload and when the
+                 upload callback runs (success, error, or uploader timeout).
+                 Recorded whenever the callback runs, even if the yield
+                 screenshot attempt already timed out."/>
+  </token>
+</histogram>
+
 </histograms>
 
 </histogram-configuration>
