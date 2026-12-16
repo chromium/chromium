@@ -15,7 +15,6 @@
 #import "components/personal_context/core/personal_context_eligibility_service.h"
 #import "components/personal_context/core/personal_context_types.h"
 #import "components/personal_context/first_run/personal_context_first_run_service.h"
-#import "components/subscription_eligibility/subscription_eligibility_service.h"
 #import "components/variations/service/variations_service.h"
 #import "ios/chrome/browser/account_settings/model/ios_account_setting_service_factory.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_factory.h"
@@ -26,7 +25,6 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
-#import "ios/chrome/browser/subscription_eligibility/model/subscription_eligibility_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
@@ -183,8 +181,7 @@ bool ShouldShowPersonalContextAutofillSetting(ProfileIOS* profile) {
       SyncServiceFactory::GetForProfile(profile),
       IsWalletPublicPassStorageEnabled(profile), profile->IsOffTheRecord(),
       GeoIpCountryCode(GetCountryCodeFromVariations()),
-      IOSPersonalContextEligibilityServiceFactory::GetForProfile(profile),
-      SubscriptionEligibilityServiceFactory::GetForProfile(profile));
+      IOSPersonalContextEligibilityServiceFactory::GetForProfile(profile));
 }
 
 }  // namespace autofill

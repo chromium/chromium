@@ -16,10 +16,6 @@ class PersonalContextEligibilityService;
 class GoogleGroupsManager;
 class PrefService;
 
-namespace subscription_eligibility {
-class SubscriptionEligibilityService;
-}
-
 namespace signin {
 class IdentityManager;
 }
@@ -58,9 +54,7 @@ bool ShouldShowPersonalContextAutofillSetting(
     bool is_wallet_public_pass_storage_enabled,
     bool is_off_the_record,
     const GeoIpCountryCode& country_code,
-    personal_context::PersonalContextEligibilityService* eligibility_service,
-    const subscription_eligibility::SubscriptionEligibilityService*
-        subscription_service);
+    personal_context::PersonalContextEligibilityService* eligibility_service);
 
 }  // namespace autofill
 

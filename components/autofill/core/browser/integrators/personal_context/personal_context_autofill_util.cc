@@ -69,8 +69,7 @@ bool ShouldShowPersonalContextAutofillSetting(
       client.GetPrefs(), client.GetEntityDataManager(),
       client.GetIdentityManager(), client.GetSyncService(),
       client.IsWalletPublicPassStorageEnabled(), client.IsOffTheRecord(),
-      client.GetVariationConfigCountryCode(), eligibility_service,
-      client.GetSubscriptionEligibilityService());
+      client.GetVariationConfigCountryCode(), eligibility_service);
 }
 
 bool ShouldShowPersonalContextAutofillSetting(
@@ -84,9 +83,7 @@ bool ShouldShowPersonalContextAutofillSetting(
     bool is_wallet_public_pass_storage_enabled,
     bool is_off_the_record,
     const GeoIpCountryCode& country_code,
-    personal_context::PersonalContextEligibilityService* eligibility_service,
-    const subscription_eligibility::SubscriptionEligibilityService*
-        subscription_service) {
+    personal_context::PersonalContextEligibilityService* eligibility_service) {
   if (!eligibility_service) {
     return false;
   }

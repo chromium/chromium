@@ -90,7 +90,6 @@ static_library("autofill") {
     "//chrome/browser/personal_context",
     "//chrome/browser/signin",
     "//chrome/browser/strike_database",
-    "//chrome/browser/subscription_eligibility",
     "//chrome/browser/sync:factories",
     "//chrome/browser/webdata_services",
     "//chrome/common:constants",

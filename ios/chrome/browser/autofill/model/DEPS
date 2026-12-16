@@ -3,7 +3,6 @@ include_rules = [
   "+components/account_settings",
   "+components/keyed_service/ios",
   "+components/personal_context",
-  "+components/subscription_eligibility",
   "+components/wallet/core/browser",
   "+ios/chrome/browser/account_settings/model",
   "+ios/chrome/browser/history/model",
@@ -14,7 +13,6 @@ include_rules = [
   "+ios/chrome/browser/optimization_guide/model",
   "+ios/chrome/browser/personal_context/model",
   "+ios/chrome/browser/signin/model",
-  "+ios/chrome/browser/subscription_eligibility/model",
   "+ios/chrome/browser/sync/model",
   "+ios/chrome/browser/webdata_services/model",
   # keep-sorted end
