@@ -4,9 +4,11 @@
 
 #include "ui/views/accessibility/view_ax_platform_node_delegate_mac.h"
 
+#import <Cocoa/Cocoa.h>
+
 #include <memory>
 
-#include "ui/accessibility/platform/ax_platform_node_mac.h"
+#include "base/strings/sys_string_conversions.h"
 #include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"

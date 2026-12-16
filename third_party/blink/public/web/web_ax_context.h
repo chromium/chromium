@@ -8,7 +8,6 @@
 #include "third_party/blink/public/platform/web_common.h"
 #include "third_party/blink/public/web/web_ax_object.h"
 #include "third_party/blink/public/web/web_document.h"
-#include "ui/accessibility/ax_error_types.h"
 #include "ui/accessibility/ax_event.h"
 
 namespace ui {

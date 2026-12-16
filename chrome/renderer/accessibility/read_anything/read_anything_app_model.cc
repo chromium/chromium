@@ -34,7 +34,6 @@
 #include "ui/accessibility/ax_selection.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"
-#include "ui/accessibility/ax_tree_observer.h"
 #include "url/gurl.h"
 #include "url/url_util.h"
 
