@@ -77,7 +77,8 @@ class CONTENT_EXPORT SmsFetcherImpl : public content::SmsFetcher,
   // Calling it will run a response callback if it hasn't been executed yet,
   // otherwise it will be a no-op. The response callback can clear the sharing
   // states including the UI element in the omnibox.
-  base::flat_map<Subscriber*, base::OnceClosure> remote_cancel_callbacks_;
+  base::flat_map<raw_ptr<Subscriber>, base::OnceClosure>
+      remote_cancel_callbacks_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

@@ -266,7 +266,7 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
     const base::MemoryConsumerTraits traits_;
 
     // The limit requested by each policy.
-    base::flat_map<MemoryCoordinatorPolicy*, base::MemoryLimit>
+    base::flat_map<raw_ptr<MemoryCoordinatorPolicy>, base::MemoryLimit>
         requested_limits_;
 
     // The last memory limit that was applied to this group.
@@ -339,7 +339,7 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
 
   // The memory release suppression filter set by each policy. Applied to
   // consumer groups as they are added.
-  base::flat_map<MemoryCoordinatorPolicy*, ConsumerFilter>
+  base::flat_map<raw_ptr<MemoryCoordinatorPolicy>, ConsumerFilter>
       memory_release_suppression_filters_;
 };
 

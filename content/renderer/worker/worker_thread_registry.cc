@@ -130,7 +130,7 @@ base::SequencedTaskRunner* WorkerThreadRegistry::GetTaskRunnerFor(
     int worker_id) {
   base::AutoLock locker(task_runner_map_lock_);
   return task_runner_map_.contains(worker_id)
-             ? task_runner_map_[worker_id]
+             ? task_runner_map_[worker_id].get()
              : task_runner_for_dead_worker_.get();
 }
 

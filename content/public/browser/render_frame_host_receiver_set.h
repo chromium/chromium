@@ -173,7 +173,7 @@ class CONTENT_EXPORT RenderFrameHostReceiverSet : public WebContentsObserver {
 
   // Track which RenderFrameHosts are in the |receivers_| set so they can
   // be removed when a RenderFrameHost is removed.
-  std::map<RenderFrameHost*, std::vector<mojo::ReceiverId>>
+  std::map<raw_ptr<RenderFrameHost>, std::vector<mojo::ReceiverId>>
       frame_to_receivers_map_;
 
   raw_ptr<RenderFrameHost> current_target_frame_for_testing_ = nullptr;

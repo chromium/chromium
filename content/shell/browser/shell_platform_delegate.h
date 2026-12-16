@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/mojom/choosers/color_chooser.mojom-forward.h"
@@ -179,7 +180,7 @@ class ShellPlatformDelegate {
   // each platform implementation.
   struct ShellData;
   // Holds an instance of ShellData for each Shell.
-  base::flat_map<Shell*, ShellData> shell_data_map_;
+  base::flat_map<raw_ptr<Shell>, ShellData> shell_data_map_;
 
   // Data held in ShellPlatformDelegate that is shared between all Shells. This
   // is created in Initialize(), and is defined for each platform

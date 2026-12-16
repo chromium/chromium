@@ -416,7 +416,7 @@ class WebTestControlHost
   std::unique_ptr<WebTestBluetoothChooserFactory> bluetooth_chooser_factory_;
 
   // Observe windows opened by tests.
-  base::flat_map<WebContents*, std::unique_ptr<WebTestWindowObserver>>
+  base::flat_map<raw_ptr<WebContents>, std::unique_ptr<WebTestWindowObserver>>
       test_opened_window_observers_;
 
   // Renderer processes are observed to detect crashes.

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/weak_document_ptr.h"
@@ -157,7 +158,7 @@ class CONTENT_EXPORT NetworkRequestManager {
   // Maps each SimpleURLLoader instance to a unique, unguessable token
   // (request_id) used for tracking and associating network requests
   // with DevTools instrumentation.
-  base::flat_map<network::SimpleURLLoader*, base::UnguessableToken>
+  base::flat_map<raw_ptr<network::SimpleURLLoader>, base::UnguessableToken>
       urlloader_devtools_request_id_map_;
 
   base::WeakPtrFactory<NetworkRequestManager> weak_ptr_factory_{this};

@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/presentation_screen_availability_listener.h"
@@ -162,10 +163,11 @@ class ControllerPresentationServiceDelegateForFuzzing
   // We store all callbacks as single callables; not queued nor out of order,
   // as this mimics the real delegate as closely as possible
   std::map<content::GlobalRenderFrameHostId,
-           content::PresentationServiceDelegate::Observer*>
+           raw_ptr<content::PresentationServiceDelegate::Observer>>
       observers_;
 
-  std::map<GURL, content::PresentationScreenAvailabilityListener*> listeners_;
+  std::map<GURL, raw_ptr<content::PresentationScreenAvailabilityListener>>
+      listeners_;
 
   content::DefaultPresentationConnectionCallback
       set_default_presentation_urls_callback_;

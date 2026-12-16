@@ -2460,7 +2460,8 @@ class CONTENT_EXPORT WebContentsImpl
   std::map<GlobalRoutingID, CreatedWindow> pending_contents_;
 
   // Watches for the destruction of items in `pending_contents_`.
-  std::map<WebContentsImpl*, std::unique_ptr<WebContentsDestructionObserver>>
+  std::map<raw_ptr<WebContentsImpl>,
+           std::unique_ptr<WebContentsDestructionObserver>>
       web_contents_destruction_observers_;
 
   // This map holds widgets that were created on behalf of the renderer but
@@ -2468,7 +2469,7 @@ class CONTENT_EXPORT WebContentsImpl
   std::map<GlobalRoutingID, raw_ptr<RenderWidgetHost>> pending_widgets_;
 
   // Watches for the destruction of items in `pending_widgets_`.
-  std::map<RenderWidgetHost*,
+  std::map<raw_ptr<RenderWidgetHost>,
            std::unique_ptr<RenderWidgetHostDestructionObserver>>
       render_widget_host_destruction_observers_;
 

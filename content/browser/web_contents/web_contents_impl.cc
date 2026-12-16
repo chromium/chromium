@@ -4860,10 +4860,9 @@ void WebContentsImpl::AddRenderWidgetHostDestructionObserver(
   DCHECK(
       !render_widget_host_destruction_observers_.contains(render_widget_host));
 
-  render_widget_host_destruction_observers_.insert(
-      {render_widget_host,
-       std::make_unique<RenderWidgetHostDestructionObserver>(
-           this, render_widget_host)});
+  render_widget_host_destruction_observers_.emplace(
+      render_widget_host, std::make_unique<RenderWidgetHostDestructionObserver>(
+                              this, render_widget_host));
 }
 
 void WebContentsImpl::RemoveRenderWidgetHostDestructionObserver(

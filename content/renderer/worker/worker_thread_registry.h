@@ -8,6 +8,7 @@
 #include <map>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/synchronization/lock.h"
 #include "base/threading/platform_thread.h"
@@ -51,7 +52,7 @@ class CONTENT_EXPORT WorkerThreadRegistry {
   // which silently discards all the tasks it receives.
   scoped_refptr<base::SequencedTaskRunner> task_runner_for_dead_worker_;
 
-  std::map<int /* worker_thread_id */, base::SequencedTaskRunner*>
+  std::map<int /* worker_thread_id */, raw_ptr<base::SequencedTaskRunner>>
       task_runner_map_;
   base::Lock task_runner_map_lock_;
 };

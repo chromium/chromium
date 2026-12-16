@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 
+#include "base/memory/raw_ptr.h"
 #include "content/common/frame.mojom.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
@@ -61,7 +62,7 @@ class FrameHostInterceptor : public WebContentsObserver {
   void RenderFrameCreated(RenderFrameHost* render_frame_host) override;
   void RenderFrameDeleted(RenderFrameHost* render_frame_host) override;
 
-  std::map<RenderFrameHost*, std::unique_ptr<FrameAgent>> frame_agents_;
+  std::map<raw_ptr<RenderFrameHost>, std::unique_ptr<FrameAgent>> frame_agents_;
 };
 
 }  // namespace content

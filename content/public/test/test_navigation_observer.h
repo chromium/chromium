@@ -12,6 +12,7 @@
 #include "base/callback_list.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/test/test_utils.h"
 #include "net/base/net_errors.h"
@@ -249,7 +250,7 @@ class TestNavigationObserver {
   WaitEvent wait_event_;
 
   // Tracks WebContents and their loading/navigation state.
-  std::map<WebContents*, WebContentsState> web_contents_state_;
+  std::map<raw_ptr<WebContents>, WebContentsState> web_contents_state_;
 
   // The number of navigations that have been completed.
   int navigations_completed_;

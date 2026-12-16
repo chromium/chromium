@@ -156,7 +156,8 @@ class SnapshotBrowserTest : public ContentBrowserTest {
     }
   }
 
-  std::map<content::RenderWidgetHost*, std::vector<SkColor>>
+  std::map<raw_ptr<content::RenderWidgetHost, DanglingUntriaged>,
+           std::vector<SkColor>>
       expected_async_snapshots_map_;
   int num_remaining_async_snapshots_ = 0;
 

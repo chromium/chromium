@@ -78,7 +78,8 @@ class CONTENT_EXPORT AuthenticatorEnvironment : public FrameTreeNode::Observer {
 
   std::unique_ptr<device::FidoDiscoveryFactory> replaced_discovery_factory_;
 
-  std::map<FrameTreeNode*, std::unique_ptr<VirtualAuthenticatorManagerImpl>>
+  std::map<raw_ptr<FrameTreeNode>,
+           std::unique_ptr<VirtualAuthenticatorManagerImpl>>
       virtual_authenticator_managers_;
 };
 

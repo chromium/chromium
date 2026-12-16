@@ -109,7 +109,7 @@ class WebContentsObserverConsistencyChecker
   std::set<raw_ptr<NavigationHandle>> ongoing_navigations_;
   std::vector<MediaPlayerId> active_media_players_;
 
-  std::map<RenderFrameHost*, std::unique_ptr<TestInputEventObserver>>
+  std::map<raw_ptr<RenderFrameHost>, std::unique_ptr<TestInputEventObserver>>
       input_observer_map_;
 
   // Used for checking if observer calls for navigation run in the same task.

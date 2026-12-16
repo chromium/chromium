@@ -168,7 +168,7 @@ class CONTENT_EXPORT WebUIBrowserInterfaceBrokerRegistry {
   // the specific WebUI's binder will take precedence.
   std::vector<BinderInitializer> global_binder_initializers_;
 
-  std::map<WebUIController::Type, std::vector<BinderInitializer>>
+  std::map<raw_ptr<const void>, std::vector<BinderInitializer>>
       binder_initializers_;
 };
 

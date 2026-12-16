@@ -64,7 +64,7 @@ class WebTestShellPlatformDelegate : public ShellPlatformDelegate {
   struct WebTestShellData;
 
   // Holds an instance of WebTestShellData for each Shell.
-  base::flat_map<Shell*, WebTestShellData> web_test_shell_data_map_;
+  base::flat_map<raw_ptr<Shell>, WebTestShellData> web_test_shell_data_map_;
 
   // Data held in ShellPlatformDelegate that is shared between all Shells. This
   // is created in Initialize(), and is defined for each platform

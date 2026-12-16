@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/logging.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/singleton.h"
 #include "base/numerics/checked_math.h"
 #include "base/thread_annotations.h"
@@ -20,7 +21,8 @@
 namespace content {
 namespace {
 typedef std::vector<std::wstring> FontNameVector;
-typedef std::map<FontCacheDispatcher*, FontNameVector> DispatcherToFontNames;
+typedef std::map<raw_ptr<FontCacheDispatcher>, FontNameVector>
+    DispatcherToFontNames;
 
 class FontCache {
  public:
