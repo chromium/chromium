@@ -567,10 +567,10 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       showPasswordSettingsFromViewController:self.activeBaseViewController];
 }
 
-// Exits fullscreen mode.
-- (void)exitFullscreen {
+// Exits fullscreen mode with `trigger`.
+- (void)exitFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger {
   [HandlerForProtocol(self.dispatcher, FullscreenCommands)
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:trigger
                        animated:YES];
 }
 
@@ -845,7 +845,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   SharingParams* params = [[SharingParams alloc] initWithScenario:scenario];
 
   // Exit fullscreen if needed to make sure that share button is visible.
-  [self exitFullscreen];
+  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kShareSheet];
 
   if (!shareButton) {
     shareButton = [LayoutGuideCenterForBrowser(_browser)
@@ -887,7 +887,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   // Exit fullscreen if needed to make sure that share button is visible.
   // TODO(crbug.com/544588871): This should be part of SharingCoordinator's
   // start.
-  [self exitFullscreen];
+  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kShareSheet];
 
   UIView* originView = [LayoutGuideCenterForBrowser(_browser)
       referencedViewUnderName:kToolsMenuGuide];

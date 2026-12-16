@@ -378,11 +378,12 @@ TEST_F(BrowserModalHostTest, StartsAndStopsSaveToPhotosCoordinator) {
 // coordinator.
 TEST_F(BrowserModalHostTest, ShowShareSheet) {
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id mock_fullscreen_handler = OCMProtocolMock(@protocol(FullscreenCommands));
+  id mock_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
   [dispatcher startDispatchingToTarget:mock_fullscreen_handler
                            forProtocol:@protocol(FullscreenCommands)];
   OCMExpect([mock_fullscreen_handler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kShareSheet
                        animated:YES]);
 
   UIView* source = [[UIView alloc] init];
@@ -457,16 +458,18 @@ TEST_F(BrowserModalHostTest, ShowShareSheet_DelegateShouldStop) {
   [modal_host_ clearPresentedState];
   EXPECT_OCMOCK_VERIFY(class_mock);
 }
+
 // Tests that `-showShareSheetForChromeApp` is instantiating the
 // SharingCoordinator with SharingParams where scenario is ShareChrome, leaving
 // fullscreen and starting the share coordinator.
 TEST_F(BrowserModalHostTest, ShowShareSheetForChromeApp) {
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id mock_fullscreen_handler = OCMProtocolMock(@protocol(FullscreenCommands));
+  id mock_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
   [dispatcher startDispatchingToTarget:mock_fullscreen_handler
                            forProtocol:@protocol(FullscreenCommands)];
   OCMExpect([mock_fullscreen_handler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kShareSheet
                        animated:YES]);
 
   id expectShareChromeScenarioArg =
