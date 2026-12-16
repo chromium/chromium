@@ -19065,6 +19065,7 @@ from previous Chrome versions.
   <int value="1155905651" label="DrawVerticallyEdgeToEdge:disabled"/>
   <int value="1155923106" label="NTPOfflinePages:enabled"/>
   <int value="1156107561" label="StylusWritingToInput:disabled"/>
+  <int value="1156625986" label="BookmarkHtmlImportExport:disabled"/>
   <int value="1158333871" label="QueryTilesEnableQueryEditing:enabled"/>
   <int value="1158568956" label="VariationsHeaderWebExtension:enabled"/>
   <int value="1159222900" label="CollapseTabGroupDuringDrag:disabled"/>
@@ -22095,6 +22096,7 @@ from previous Chrome versions.
   <int value="2030614867" label="OmniboxMultilineEditField:disabled"/>
   <int value="2031620694"
       label="AvoidUnnecessaryNavigationCancellations:enabled"/>
+  <int value="2032065712" label="BookmarkHtmlImportExport:enabled"/>
   <int value="2032493658" label="ChildProcessSecurityPolicyRust:disabled"/>
   <int value="2032558514"
       label="RemoveUsageOfDeprecatedGaiaSigninEndpoint:enabled"/>

@@ -469,6 +469,7 @@ public abstract class ChromeFeatureList {
     public static final String BOOKMARKS_BAR_CONTEXT_MENU = "BookmarksBarContextMenu";
     public static final String BOOKMARKS_BAR_CUT_COPY_PASTE = "BookmarksBarCutCopyPaste";
     public static final String BOOKMARKS_BAR_NTP = "BookmarksBarNTP";
+    public static final String BOOKMARK_HTML_IMPORT_EXPORT = "BookmarkHtmlImportExport";
     public static final String BOOKMARK_PANE_ANDROID = "BookmarkPaneAndroid";
     public static final String BOOKMARK_WIDGET_V2 = "BookmarkWidgetV2";
     public static final String BOTTOM_CONTROLS_JANK_IMPROVEMENT = "BottomControlsJankImprovement";
@@ -1811,6 +1812,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(AUTOFILL_CARD_SCANNING_BUGFIXES, true);
     public static final MutableFlagWithSafeDefault sAuxiliarySearchHistoryDonation =
             newMutableFlagWithSafeDefault(AUXILIARY_SEARCH_HISTORY_DONATION, false);
+    public static final MutableFlagWithSafeDefault sBookmarkHtmlImportExport =
+            newMutableFlagWithSafeDefault(BOOKMARK_HTML_IMPORT_EXPORT, /* defaultValue= */ false);
     public static final MutableFlagWithSafeDefault sBookmarksBarContextMenu =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CONTEXT_MENU, false);
     public static final MutableFlagWithSafeDefault sBookmarksBarCutCopyPaste =
@@ -2643,6 +2646,12 @@ public abstract class ChromeFeatureList {
     public static final MutableIntParamWithSafeDefault
             sAutofillCardScanningBugfixesAvailabilityTimeoutMs =
                     sAutofillCardScanningBugfixes.newIntParam("availability_timeout_ms", 200);
+    // Both default to true, but getValue() ignores whether the feature is
+    // enabled, so check sBookmarkHtmlImportExport.isEnabled() first.
+    public static final MutableBooleanParamWithSafeDefault sBookmarkHtmlExport =
+            sBookmarkHtmlImportExport.newBooleanParam("export", /* defaultValue= */ true);
+    public static final MutableBooleanParamWithSafeDefault sBookmarkHtmlImport =
+            sBookmarkHtmlImportExport.newBooleanParam("import", /* defaultValue= */ true);
     public static final MutableBooleanParamWithSafeDefault sContextualTasksEntryPointsAppMenu =
             sContextualTasksEntryPoints.newBooleanParam("app_menu", true);
     public static final MutableBooleanParamWithSafeDefault

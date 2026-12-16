@@ -1597,6 +1597,11 @@
     "expiry_milestone": 164
   },
   {
+    "name": "bookmark-html-import-export",
+    "owners": ["wylieb@google.com", "evanluo@google.com", "clank-tab-dev@google.com"],
+    "expiry_milestone": 170
+  },
+  {
     "name": "bookmark-pane-android",
     "owners": [ "wylieb@google.com", "clank-tab-dev@google.com" ],
     "expiry_milestone": 160

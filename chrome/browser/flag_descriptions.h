@@ -5915,6 +5915,12 @@ inline constexpr char kBackgroundNotPerceptibleBindingDescription[] =
     "If enabled, not perceptible binding put processes to the background cpu "
     "cgroup";
 
+inline constexpr char kBookmarkHtmlImportExportName[] =
+    "Android bookmark HTML import and export";
+inline constexpr char kBookmarkHtmlImportExportDescription[] =
+    "Adds importing and exporting a bookmarks HTML file to the bookmarks "
+    "manager. The variations turn on only import or only export.";
+
 inline constexpr char kBookmarkPaneAndroidName[] = "Bookmark hub pane";
 inline constexpr char kBookmarkPaneAndroidDescription[] =
     "Enables a bookmark hub pane.";

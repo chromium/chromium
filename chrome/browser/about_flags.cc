@@ -4559,6 +4559,16 @@ const FeatureEntry::FeatureVariation kContextualTasksEntryPointsVariations[] = {
      kContextualTasksEntryPointsWithForcedToolbarButton, nullptr}};
 
 #if BUILDFLAG(IS_ANDROID)
+constexpr FeatureEntry::FeatureParam kBookmarkHtmlImportOnly[] = {
+    {"import", "true"},
+    {"export", "false"}};
+constexpr FeatureEntry::FeatureParam kBookmarkHtmlExportOnly[] = {
+    {"import", "false"},
+    {"export", "true"}};
+constexpr FeatureEntry::FeatureVariation kBookmarkHtmlImportExportVariations[] =
+    {{"Import only", kBookmarkHtmlImportOnly, nullptr},
+     {"Export only", kBookmarkHtmlExportOnly, nullptr}};
+
 const FeatureEntry::FeatureParam kMobileContextualSuggestionsArm1[] = {
     {"arm", "mvt_ablation"}};
 const FeatureEntry::FeatureParam kMobileContextualSuggestionsArm3[] = {
@@ -13903,6 +13913,15 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kHungRendererDialogAndroidDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kHungRendererDialogAndroid)},
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+    {"bookmark-html-import-export",
+     flag_descriptions::kBookmarkHtmlImportExportName,
+     flag_descriptions::kBookmarkHtmlImportExportDescription, kOsAndroid,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(chrome::android::kBookmarkHtmlImportExport,
+                                    kBookmarkHtmlImportExportVariations,
+                                    "BookmarkHtmlImportExport")},
+#endif
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

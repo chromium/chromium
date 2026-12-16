@@ -338,6 +338,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kAvoidTaskTrampolines,
     &kBackGestureReflectsDesktopBehavior,
     &kBlockIntentsWhileLocked,
+    &kBookmarkHtmlImportExport,
     &kBookmarkPaneAndroid,
     &kBookmarkWidgetV2,
     &kBookmarksBarContextMenu,
@@ -819,6 +820,9 @@ BASE_FEATURE(kAuxiliarySearchHistoryDonation, base::FEATURE_DISABLED_BY_DEFAULT)
 BASE_FEATURE(kAvoidRecreateOnTouchscreenOrColorModeChange, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kBackGestureReflectsDesktopBehavior, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kBlockIntentsWhileLocked, base::FEATURE_DISABLED_BY_DEFAULT);
+// Adds bookmarks HTML file import and export to the bookmarks manager. The
+// "import" and "export" params turn each half on or off.
+BASE_FEATURE(kBookmarkHtmlImportExport, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBookmarkPaneAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 // Splits the bookmark widget into separate implementations: API 29/30 keep the
 // RemoteViewsService-backed collection, while API 31+ uses
