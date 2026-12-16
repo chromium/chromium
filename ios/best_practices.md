@@ -744,8 +744,18 @@ ______________________________________________________________________
   [Sequence Guarantees](architecture/mediators.md#sequence-guarantees)).
 
 - **Use Chromium task runners:** Prefer `base::SequencedTaskRunner` and
-  `PostTask` / `PostDelayedTask` over `dispatch_async` unless an iOS system API
-  requires a `dispatch_queue_t`.
+  `PostTask` / `PostDelayedTask` over Grand Central Dispatch (`dispatch_async`,
+  etc.). GCD may be used when:
+
+  - an iOS system API requires a `dispatch_queue_t` or other GCD type.
+  - the call runs before the Chromium message loop starts.
+  - the code is in Swift or in an app extension.
+
+  When GCD is required in `ios/chrome/{app,browser}/`, use the
+  `TracedDispatchAsync` family of Perfetto-traced helpers. See
+  `//ios/chrome/browser/shared/public/tracing/traced_dispatch.h`, with Swift
+  variants in
+  `//ios/chrome/browser/shared/public/tracing:traced_dispatch_swift`.
 
 - **Comment every asynchronous dispatch:** Any `PostTask` or `dispatch_async`
   call must have a comment explaining *why* the work is asynchronous.

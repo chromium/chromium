@@ -687,6 +687,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/shared/model/utils:unit_tests",
     "//ios/chrome/browser/shared/model/web_state_list:unit_tests",
     "//ios/chrome/browser/shared/public/commands:unit_tests",
+    "//ios/chrome/browser/shared/public/tracing:unit_tests",
     "//ios/chrome/browser/shared/ui/bottom_sheet:unit_tests",
     "//ios/chrome/browser/shared/ui/chrome_overlay_window:unit_tests",
     "//ios/chrome/browser/shared/ui/elements:unit_tests",

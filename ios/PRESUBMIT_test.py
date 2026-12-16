@@ -1244,5 +1244,166 @@ class CheckRemovedTestsInExpectationsTest(unittest.TestCase):
         self.assertEqual(results, [])
 
 
+class CheckGrandCentralDispatchUsageTest(unittest.TestCase):
+    """Test the _CheckGrandCentralDispatchUsage presubmit check."""
+
+    def testFlagsRawGcdCallsInObjCAndSwift(self):
+        objc_lines = [
+            'dispatch_async(dispatch_get_main_queue(), ^{',
+            '  // Comment mentioning dispatch_after(foo, bar, ^{});',
+            '});',
+            'dispatch_after(when, queue, block);',
+            'dispatch_sync(queue, block);',
+            'dispatch_barrier_async_f(queue, ctx, fn);',
+            'dispatch_group_notify_f(group, queue, ctx, fn);',
+            'TracedDispatchAsync(FROM_HERE, queue, block);',
+        ]
+        swift_lines = [
+            'DispatchQueue.main.async {',
+            '  // DispatchQueue.main.sync { }',
+            '}',
+            'DispatchQueue.global().asyncAfter(deadline: .now()) { }',
+            'group.notify(queue: DispatchQueue.main) { }',
+            'group.notify(qos: .userInitiated, queue: DispatchQueue.main) { }',
+            'queue.async { }',
+            'backgroundTaskQueue.async(group: group) { }',
+            'queue.tracedAsync { }',
+            'queue.tracedAsyncAfter(deadline: .now()) { }',
+            'DispatchQueue.tracedMainAsync { }',
+            'DispatchQueue.tracedMainSync { }',
+            'group.tracedNotify(queue: DispatchQueue.main) { }',
+        ]
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/app/foo.mm', [objc_lines[0]]
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/baz.swift', swift_lines
+            ),
+            # Exempt paths should not warn.
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/shared/public/tracing/traced_dispatch.mm',
+                objc_lines,
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/common/ui/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/share_extension/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/credential_provider_extension/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/components/credential_provider_extension/foo.mm',
+                objc_lines,
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/components/order_file/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/web_view/shell/foo.m', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/test/earl_grey/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/testing/earl_grey/foo.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_app_interface.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_unittest.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_unittests.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_unittest_helper.swift', swift_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/web/web_state/foo_inttest.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/third_party/foo/bar.mm', objc_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile('ios/docs/README.md', objc_lines),
+        ]
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        results = PRESUBMIT._CheckGrandCentralDispatchUsage(
+            mock_input, mock_output
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('warning', results[0].type)
+        self.assertIn(
+            'ios/chrome/browser/shared/public/tracing/traced_dispatch.h',
+            results[0].message,
+        )
+        self.assertEqual(
+            [
+                'ios/chrome/browser/foo/bar.mm:1',
+                'ios/chrome/browser/foo/bar.mm:4',
+                'ios/chrome/browser/foo/bar.mm:5',
+                'ios/chrome/browser/foo/bar.mm:6',
+                'ios/chrome/browser/foo/bar.mm:7',
+                'ios/chrome/app/foo.mm:1',
+                'ios/chrome/browser/foo/baz.swift:1',
+                'ios/chrome/browser/foo/baz.swift:4',
+                'ios/chrome/browser/foo/baz.swift:5',
+                'ios/chrome/browser/foo/baz.swift:6',
+                'ios/chrome/browser/foo/baz.swift:7',
+                'ios/chrome/browser/foo/baz.swift:8',
+            ],
+            results[0].items,
+        )
+
+    def testNonChromePathsNotifyWithoutSuggestingTracedDispatch(self):
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/web/navigation/foo.mm',
+                ['dispatch_async(dispatch_get_main_queue(), ^{});'],
+            ),
+        ]
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        results = PRESUBMIT._CheckGrandCentralDispatchUsage(
+            mock_input, mock_output
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('notify', results[0].type)
+        self.assertNotIn('traced_dispatch', results[0].message)
+        self.assertEqual(['ios/web/navigation/foo.mm:1'], results[0].items)
+
+    def testAllowsTracedWrappersAndComments(self):
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar.mm',
+                [
+                    '// Avoid dispatch_async(queue, block);',
+                    'TracedDispatchAsync(FROM_HERE, queue, block);',
+                ],
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/baz.swift',
+                [
+                    '// Avoid DispatchQueue.main.async { }',
+                    'DispatchQueue.main.tracedAsync { }',
+                    'DispatchQueue.tracedMainAsync { }',
+                ],
+            ),
+        ]
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        results = PRESUBMIT._CheckGrandCentralDispatchUsage(
+            mock_input, mock_output
+        )
+        self.assertEqual(results, [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,26 @@
+include_rules = [
+  # Keep traced_dispatch decoupled from browser features so any layer (app,
+  # shared/ui, features) can depend on it without layering cycles.
+  "-ios/chrome/browser",
+  # keep-sorted start
+  "+ios/chrome/browser/shared/public/tracing",
+  # keep-sorted end
+]
+
+specific_include_rules = {
+  "traced_dispatch\\.mm": [
+    # keep-sorted start
+    "+third_party/perfetto/protos/perfetto/trace/track_event/task_execution.pbzero.h",
+    # keep-sorted end
+  ],
+  "traced_dispatch_unittest\\.mm": [
+    # keep-sorted start
+    "+services/tracing/perfetto/privacy_filtering_check.h",
+    "+third_party/perfetto/include/perfetto/protozero/proto_decoder.h",
+    "+third_party/perfetto/include/perfetto/protozero/scattered_heap_buffer.h",
+    "+third_party/perfetto/protos/perfetto/config/trace_config.gen.h",
+    "+third_party/perfetto/protos/perfetto/trace/trace.pbzero.h",
+    "+third_party/perfetto/protos/perfetto/trace/trace_packet.pbzero.h",
+    # keep-sorted end
+  ],
+}

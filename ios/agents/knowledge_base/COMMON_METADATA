@@ -373,14 +373,18 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/general/unregister-observers-or-use-scoped-observation.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
+    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm|swift)"
     path_expression_exclusion: "ios/third_party/.*"
+    path_expression_exclusion: "ios/chrome/browser/shared/public/tracing/traced_dispatch.*"
     content_patterns: "\\bdispatch_async\\b"
     content_patterns: "\\bdispatch_sync\\b"
     content_patterns: "\\bdispatch_get_main_queue\\b"
     content_patterns: "\\bdispatch_get_global_queue\\b"
     content_patterns: "\\bdispatch_queue_create\\b"
     content_patterns: "\\bdispatch_after\\b"
+    content_patterns: "\\bDispatchQueue\\b"
+    content_patterns: "\\.asyncAfter\\s*\\("
+    content_patterns: "\\.notify\\s*\\("
     rules: "ios/agents/knowledge_base/rules/general/use-chromium-task-runner-not-grand-central-dispatch.md"
   }
   capability_groups {

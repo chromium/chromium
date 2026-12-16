@@ -1,0 +1,77 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/apple/swift_source_set.gni")
+
+source_set("traced_dispatch_internal") {
+  visibility = [
+    ":traced_dispatch",
+    ":traced_dispatch_bridge",
+  ]
+  sources = [ "traced_dispatch_internal.h" ]
+}
+
+source_set("traced_dispatch") {
+  public = [ "traced_dispatch.h" ]
+  sources = [ "traced_dispatch.mm" ]
+  public_deps = [ "//base" ]
+  deps = [
+    ":traced_dispatch_internal",
+    "//third_party/perfetto:libperfetto",
+  ]
+}
+
+source_set("traced_dispatch_bridge") {
+  visibility = [ ":traced_dispatch_swift" ]
+  sources = [
+    "traced_dispatch_bridge.h",
+    "traced_dispatch_bridge.mm",
+  ]
+  deps = [
+    ":traced_dispatch",
+    ":traced_dispatch_internal",
+  ]
+}
+
+# Use a Clang modulemap (imported via `internal import`) instead of
+# `bridge_header` so downstream Swift modules do not emit Swift 6's implicit
+# bridging-header deprecation warning or inherit `TracedDispatchBridge` into
+# their public namespace.
+config("traced_dispatch_bridge_modulemap") {
+  visibility = [ ":traced_dispatch_swift" ]
+  inputs = [
+    "traced_dispatch_bridge.h",
+    "traced_dispatch_bridge.modulemap",
+  ]
+  swiftflags =
+      [ "-Xcc=-fmodule-map-file=" +
+        rebase_path("traced_dispatch_bridge.modulemap", root_build_dir) ]
+}
+
+swift_source_set("traced_dispatch_swift") {
+  sources = [ "traced_dispatch.swift" ]
+  configs += [ ":traced_dispatch_bridge_modulemap" ]
+  public_configs = [ ":traced_dispatch_bridge_modulemap" ]
+  deps = [ ":traced_dispatch_bridge" ]
+}
+
+swift_source_set("traced_dispatch_unittest_swift") {
+  testonly = true
+  sources = [ "traced_dispatch_unittest_helper.swift" ]
+  deps = [ ":traced_dispatch_swift" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "traced_dispatch_unittest.mm" ]
+  deps = [
+    ":traced_dispatch",
+    ":traced_dispatch_unittest_swift",
+    "//base/test:test_support",
+    "//base/test:test_trace_processor",
+    "//services/tracing:privacy_check",
+    "//testing/gtest",
+    "//third_party/perfetto:libperfetto",
+  ]
+}
