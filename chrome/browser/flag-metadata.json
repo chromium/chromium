@@ -3868,7 +3868,7 @@
   {
     "name": "enable-cros-ime-system-emoji-picker-variant-grouping",
     "owners": [ "lukefl@google.com", "essential-inputs-team@google.com" ],
-    "expiry_milestone": 128
+    "expiry_milestone": 175
   },
   {
     "name": "enable-cross-device-pref-tracker",
