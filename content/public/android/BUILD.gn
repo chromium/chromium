@@ -747,6 +747,7 @@ robolectric_binary("content_junit_tests") {
     "junit/src/org/chromium/content/browser/ContentUiEventHandlerTest.java",
     "junit/src/org/chromium/content/browser/EncodeHtmlDataUriUnitTest.java",
     "junit/src/org/chromium/content/browser/GestureListenerManagerImplUnitTest.java",
+    "junit/src/org/chromium/content/browser/RenderWidgetHostViewImplTest.java",
     "junit/src/org/chromium/content/browser/ScreenOrientationProviderImplTest.java",
     "junit/src/org/chromium/content/browser/SpareChildConnectionTest.java",
     "junit/src/org/chromium/content/browser/SpeechRecognitionImplTest.java",

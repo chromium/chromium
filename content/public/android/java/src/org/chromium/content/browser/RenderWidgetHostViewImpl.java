@@ -4,6 +4,8 @@
 
 package org.chromium.content.browser;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
@@ -31,7 +33,8 @@ public class RenderWidgetHostViewImpl implements RenderWidgetHostView {
     private @TriState int mIsGestureNavigationModeCached;
 
     @CalledByNative
-    private static RenderWidgetHostViewImpl create(long renderWidgetHostViewLong) {
+    @VisibleForTesting
+    static RenderWidgetHostViewImpl create(long renderWidgetHostViewLong) {
         return new RenderWidgetHostViewImpl(renderWidgetHostViewLong);
     }
 
@@ -77,7 +80,10 @@ public class RenderWidgetHostViewImpl implements RenderWidgetHostView {
     @Override
     public void writeContentBitmapToDiskAsync(
             int width, int height, String path, Callback<String> callback) {
-        if (isDestroyed()) callback.onResult("RWHVA already destroyed!");
+        if (isDestroyed()) {
+            callback.onResult("RWHVA already destroyed!");
+            return;
+        }
         RenderWidgetHostViewImplJni.get()
                 .writeContentBitmapToDiskAsync(getNativePtr(), width, height, path, callback);
     }
@@ -112,7 +118,8 @@ public class RenderWidgetHostViewImpl implements RenderWidgetHostView {
     }
 
     @CalledByNative
-    private void clearNativePtr() {
+    @VisibleForTesting
+    void clearNativePtr() {
         mNativeRenderWidgetHostView = 0;
         mNativeDestroyThrowable = new RuntimeException("clearNativePtr");
     }
