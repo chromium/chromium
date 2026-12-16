@@ -94,7 +94,6 @@ source_set("test_support") {
       "//chrome/browser/glic/browser_ui",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//ui/events:test_support",
-      "//ui/views",
     ]
   } else {
     deps += [
@@ -120,6 +119,8 @@ source_set("test_support") {
       "//chrome/browser/picture_in_picture",
       "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/test/user_education:impl",
+      "//ui/views",
+      "//ui/views/controls/webview",
     ]
   }
 }
