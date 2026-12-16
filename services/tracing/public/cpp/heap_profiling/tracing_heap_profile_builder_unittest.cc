@@ -9,6 +9,7 @@
 
 #include "base/files/file_path.h"
 #include "base/profiler/module_cache.h"
+#include "base/tracing/trace_time.h"
 #include "services/tracing/public/cpp/heap_profiling/heap_profiling_data_source.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/perfetto/include/perfetto/protozero/scattered_heap_buffer.h"
@@ -64,6 +65,8 @@ TEST_F(TracingHeapProfileBuilderTest, WriteDefaults) {
                 perfetto::protos::TracePacket::SEQ_INCREMENTAL_STATE_CLEARED));
   ASSERT_TRUE(parsed.has_trace_packet_defaults());
   const auto& defaults = parsed.trace_packet_defaults();
+  EXPECT_EQ(defaults.timestamp_clock_id(),
+            static_cast<uint32_t>(base::tracing::kTraceClockId));
   ASSERT_TRUE(defaults.has_stack_sample_defaults());
   EXPECT_EQ(defaults.stack_sample_defaults().source(),
             "org.chromium.native_heap_profiler");

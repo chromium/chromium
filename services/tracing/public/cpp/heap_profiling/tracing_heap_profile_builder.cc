@@ -14,6 +14,7 @@
 #include "base/process/process.h"
 #include "base/profiler/module_cache.h"
 #include "base/threading/platform_thread.h"
+#include "base/tracing/trace_time.h"
 #include "services/tracing/public/cpp/heap_profiling/heap_profiling_data_source.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #include "third_party/perfetto/include/perfetto/protozero/proto_utils.h"
@@ -54,6 +55,7 @@ void TracingHeapProfileBuilder::WriteDefaults(
       perfetto::protos::pbzero::TracePacket::SEQ_INCREMENTAL_STATE_CLEARED);
 
   auto* defaults = trace_packet->set_trace_packet_defaults();
+  defaults->set_timestamp_clock_id(base::tracing::kTraceClockId);
   auto* stack_sample_defaults = defaults->set_stack_sample_defaults();
   stack_sample_defaults->set_source(kNativeHeapProfilerSourceName);
 

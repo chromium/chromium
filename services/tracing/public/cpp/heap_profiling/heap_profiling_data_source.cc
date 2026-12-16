@@ -19,6 +19,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/trace_event/trace_event.h"
 #include "services/tracing/public/cpp/heap_profiling/tracing_heap_profile_builder.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #include "third_party/perfetto/include/perfetto/tracing/core/data_source_descriptor.h"
@@ -85,7 +86,7 @@ class HeapProfilingDataSource::HeapSampler {
       perfetto::internal::TrackRegistry::Get()->SerializeTrack(
           perfetto::ProcessTrack::Current(), trace_writer_->NewTracePacket());
     }
-    uint64_t timestamp = base::TimeTicks::Now().since_origin().InNanoseconds();
+    uint64_t timestamp = TRACE_TIME_TICKS_NOW().since_origin().InNanoseconds();
     TracingHeapProfileBuilder builder(&incr_state_);
     for (const auto& sample : samples) {
       auto packet = trace_writer_->NewTracePacket();

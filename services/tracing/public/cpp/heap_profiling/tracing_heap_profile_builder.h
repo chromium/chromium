@@ -53,8 +53,8 @@ class COMPONENT_EXPORT(TRACING_CPP) TracingHeapProfileBuilder {
                    const base::SamplingHeapProfiler::Sample& sample,
                    base::ModuleCache& module_cache);
 
-  // Writes the default configuration for stack samples (the source name and
-  // the follower counter descriptors).
+  // Writes the default configuration for stack samples (the timestamp clock,
+  // source name, and follower counter descriptors).
   static void WriteDefaults(
       perfetto::protos::pbzero::TracePacket* trace_packet);
 

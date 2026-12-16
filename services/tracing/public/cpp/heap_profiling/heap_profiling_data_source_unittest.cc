@@ -15,6 +15,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_event_impl.h"
 #include "base/tracing/protos/chrome_enums.pbzero.h"
+#include "base/tracing/trace_time.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/perfetto/include/perfetto/tracing.h"
@@ -22,6 +23,7 @@
 #include "third_party/perfetto/protos/perfetto/config/chrome/sampling_heap_profiler.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/trace.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/trace_packet.pb.h"
+#include "third_party/perfetto/protos/perfetto/trace/trace_packet_defaults.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_process_descriptor.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_process_descriptor.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/process_descriptor.gen.h"
@@ -62,6 +64,9 @@ TEST_F(HeapProfilingDataSourceTest, EmitSamples) {
   config.set_sampling_interval_ms(100);
   ds_cfg->set_chromium_sampling_heap_profiler_raw(config.SerializeAsString());
 
+  const uint64_t before_ns =
+      TRACE_TIME_TICKS_NOW().since_origin().InNanoseconds();
+
   auto tracing_session =
       perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
   tracing_session->Setup(trace_config);
@@ -97,6 +102,9 @@ TEST_F(HeapProfilingDataSourceTest, EmitSamples) {
   tracing_session->Stop();
   wait_for_stop.Run();
 
+  const uint64_t after_ns =
+      TRACE_TIME_TICKS_NOW().since_origin().InNanoseconds();
+
   std::vector<char> serialized_data = tracing_session->ReadTraceBlocking();
   perfetto::protos::Trace trace;
   EXPECT_TRUE(
@@ -120,11 +128,16 @@ TEST_F(HeapProfilingDataSourceTest, EmitSamples) {
     if (packet.sequence_flags() &
         perfetto::protos::TracePacket::SEQ_INCREMENTAL_STATE_CLEARED) {
       EXPECT_TRUE(awaiting_cleared_packet);
+      ASSERT_TRUE(packet.has_trace_packet_defaults());
+      EXPECT_EQ(packet.trace_packet_defaults().timestamp_clock_id(),
+                static_cast<uint32_t>(base::tracing::kTraceClockId));
       awaiting_cleared_packet = false;
       cleared_packets_count++;
     }
     if (packet.has_stack_sample()) {
       EXPECT_GT(track_descriptor_count, 0);
+      EXPECT_GE(packet.timestamp(), before_ns);
+      EXPECT_LE(packet.timestamp(), after_ns);
       heap_samples_count++;
       const auto& sample = packet.stack_sample();
       EXPECT_TRUE(sample.has_callstack_iid());
