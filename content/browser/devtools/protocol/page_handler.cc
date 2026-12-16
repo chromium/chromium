@@ -50,7 +50,6 @@
 #include "content/browser/devtools/protocol/media_recorder.h"
 #include "content/browser/devtools/protocol/pending_file_chooser.h"
 #include "content/browser/manifest/manifest_manager_host.h"
-#include "content/browser/media/capture/web_contents_video_capture_device.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"

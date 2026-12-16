@@ -27,7 +27,6 @@
 #include "content/browser/media/media_devices_permission_checker.h"
 #include "content/browser/renderer_host/media/mock_video_capture_provider.h"
 #include "content/browser/renderer_host/media/video_capture_manager.h"
-#include "content/public/common/buildflags.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/test/test_web_contents.h"
@@ -337,14 +336,11 @@ class MockMediaDevicesDispatcherHost
               SetPreferredSinkId,
               (const std::string& sink_id,
                SetPreferredSinkIdCallback callback));
-
-#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   MOCK_METHOD(void, CloseFocusWindowOfOpportunity, (const std::string& label));
   MOCK_METHOD(void,
               ProduceSubCaptureTargetId,
               (SubCaptureTargetType type,
                ProduceSubCaptureTargetIdCallback callback));
-#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 };
 
 class MockBrowserClient : public ContentBrowserClient {

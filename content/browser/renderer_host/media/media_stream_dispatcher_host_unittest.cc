@@ -52,6 +52,7 @@
 #include "content/public/browser/media_device_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
@@ -2196,7 +2197,8 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
   EXPECT_FALSE(future.Get<UIThreadCheckResult>().has_value());
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) && \
+    !BUILDFLAG(IS_IOS)
 class MediaStreamDispatcherHostCapturedSurfaceControlTest
     : public MediaStreamDispatcherHostTest {
  public:
@@ -2261,6 +2263,7 @@ TEST_F(MediaStreamDispatcherHostCapturedSurfaceControlTest,
                                                 future.GetCallback());
   EXPECT_EQ(future.Get(), CapturedSurfaceControlResult::kSuccess);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) &&
+        // !BUILDFLAG(IS_IOS)
 
 }  // namespace content

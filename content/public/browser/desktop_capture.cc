@@ -9,12 +9,10 @@
 #include "build/build_config.h"
 #include "content/browser/media/capture/pip_screen_capture_coordinator.h"
 #include "content/browser/media/capture/screenshot_capture_request_impl.h"
-#if BUILDFLAG(IS_MAC)
-#include "content/browser/media/capture/desktop_capture_util_mac.h"
-#endif
 #include "content/browser/renderer_host/media/media_stream_manager.h"
 #include "content/browser/renderer_host/media/video_capture_manager.h"
 #include "content/common/features.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_features.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
@@ -37,6 +35,9 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+#include "content/browser/media/capture/desktop_capture_util_mac.h"
+#endif
 
 // CGDisplayStreamCreate() is marked as deprecated from macOS 14 (Sonoma), so
 // don't use unless the feature flag is set.
@@ -83,6 +84,9 @@ webrtc::DesktopCaptureOptions CreateDesktopCaptureOptions() {
 std::unique_ptr<webrtc::DesktopCapturer> CreateScreenCapturer(
     webrtc::DesktopCaptureOptions options,
     bool for_snapshot) {
+#if !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+  return nullptr;
+#else
 #if BUILDFLAG(IS_CHROMEOS)
   if (for_snapshot) {
     return std::make_unique<DesktopCapturerAsh>();
@@ -94,10 +98,14 @@ std::unique_ptr<webrtc::DesktopCapturer> CreateScreenCapturer(
 #else
   return webrtc::DesktopCapturer::CreateScreenCapturer(options);
 #endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 std::unique_ptr<webrtc::DesktopCapturer> CreateWindowCapturer(
     webrtc::DesktopCaptureOptions options) {
+#if !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+  return nullptr;
+#else
 #if defined(RTC_ENABLE_WIN_WGC)
   options.set_allow_wgc_capturer_fallback(true);
 #endif  // defined(RTC_ENABLE_WIN_WGC)
@@ -107,6 +115,7 @@ std::unique_ptr<webrtc::DesktopCapturer> CreateWindowCapturer(
 #else
   return webrtc::DesktopCapturer::CreateWindowCapturer(options);
 #endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 bool CanUsePipeWire() {
@@ -173,8 +182,12 @@ void CloseNativeScreenCapturePicker(DesktopMediaID source_id) {
 void GetApplicationAudioCaptureId(
     DesktopMediaID desktop_media_id,
     GetApplicationAudioCaptureIdCallback callback) {
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   content::GetApplicationAudioCaptureIdInternal(desktop_media_id,
                                                 std::move(callback));
+#else
+  std::move(callback).Run(std::nullopt);
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -186,13 +199,21 @@ void SetOpenNativeScreenCapturePickerCallbackForTesting(  // IN-TEST
 std::unique_ptr<ScreenshotCaptureRequest> CaptureScreenshot(
     DesktopMediaID source,
     base::OnceCallback<void(const ::SkBitmap&)> callback) {
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   return CreateScreenshotCaptureRequest(source, std::move(callback));
+#else
+  return nullptr;
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 std::unique_ptr<RetainedNativeScreenCaptureSession>
 RetainNativeScreenCaptureSession(DesktopMediaID source,
                                  base::TimeDelta idle_timeout) {
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   return CreateRetainedNativeScreenCaptureSession(source, idle_timeout);
+#else
+  return nullptr;
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 }  // namespace content::desktop_capture

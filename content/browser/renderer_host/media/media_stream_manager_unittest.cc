@@ -114,7 +114,8 @@ namespace {
 const char kFakeDeviceIdPrefix[] = "fake_device_id_";
 const GlobalRenderFrameHostId kRenderFrameHostId{1, 2};
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) && \
+    !BUILDFLAG(IS_IOS)
 enum class CapturedSurfaceControlAPI {
   kSendWheel,
   kIncreaseZoomLevel,
@@ -364,13 +365,11 @@ class TestMediaStreamDispatcherHost
   void FocusCapturedSurface(const std::string& label, bool focus) override {}
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
-#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   void ApplySubCaptureTarget(const base::UnguessableToken& device_id,
                              media::mojom::SubCaptureTargetType type,
                              const base::Token& target,
                              uint32_t sub_capture_target_version,
                              ApplySubCaptureTargetCallback callback) override {}
-#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 
   void GetOpenDevice(int32_t page_request_id,
                      const base::UnguessableToken& session_id,
@@ -422,7 +421,8 @@ blink::StreamControls GetAudioStreamControls(std::string hmac_device_id) {
   return stream_controls;
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) && \
+    !BUILDFLAG(IS_IOS)
 // Make an arbitrary valid CapturedWheelAction.
 CapturedWheelActionPtr MakeCapturedWheelActionPtr() {
   return CapturedWheelAction::New(
@@ -431,7 +431,7 @@ CapturedWheelActionPtr MakeCapturedWheelActionPtr() {
       /*wheel_delta_x=*/0,
       /*wheel_delta_y=*/0);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#endif
 
 blink::mojom::StreamSelectionInfoPtr NewSearchBySessionId(
     base::flat_map<std::string, base::UnguessableToken> session_id_map) {
@@ -2742,7 +2742,8 @@ TEST_F(MediaStreamManagerTestForTransfers,
   EXPECT_EQ(result_, blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) && \
+    !BUILDFLAG(IS_IOS)
 class MediaStreamManagerCapturedSurfaceControlTest
     : public MediaStreamManagerTest {
  public:
@@ -3022,7 +3023,8 @@ TEST_P(MediaStreamManagerCapturedSurfaceControlActionTest,
   // TODO(crbug.com/41485502): Use a dedicated error.
   EXPECT_EQ(result_, CapturedSurfaceControlResult::kUnknownError);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) &&
+        // !BUILDFLAG(IS_IOS)
 
 TEST_F(MediaStreamManagerTest,
        OpenNativeScreenCapturePicker_StopAudioCallbackStopsAudio) {

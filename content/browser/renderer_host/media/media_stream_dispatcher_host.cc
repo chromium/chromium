@@ -28,6 +28,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -719,10 +720,12 @@ void MediaStreamDispatcherHost::FocusCapturedSurface(const std::string& label,
                                                      bool focus) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   media_stream_manager_->SetCapturedDisplaySurfaceFocus(
       label, focus,
       /*is_from_microtask=*/false,
       /*is_from_timer=*/false);
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 
@@ -731,6 +734,7 @@ void MediaStreamDispatcherHost::SendWheel(
     blink::mojom::CapturedWheelActionPtr action) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   if (!base::FeatureList::IsEnabled(blink::features::kCapturedSurfaceControl)) {
     return;
   }
@@ -744,6 +748,7 @@ void MediaStreamDispatcherHost::SendWheel(
 
   media_stream_manager_->SendWheel(render_frame_host_id_, device_id,
                                    std::move(action), base::DoNothing());
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 void MediaStreamDispatcherHost::UpdateZoomLevel(
@@ -752,6 +757,7 @@ void MediaStreamDispatcherHost::UpdateZoomLevel(
     UpdateZoomLevelCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   if (!base::FeatureList::IsEnabled(blink::features::kCapturedSurfaceControl)) {
     std::move(callback).Run(
         blink::mojom::CapturedSurfaceControlResult::kUnknownError);
@@ -760,6 +766,10 @@ void MediaStreamDispatcherHost::UpdateZoomLevel(
 
   media_stream_manager_->UpdateZoomLevel(render_frame_host_id_, device_id,
                                          action, std::move(callback));
+#else
+  std::move(callback).Run(
+      blink::mojom::CapturedSurfaceControlResult::kUnknownError);
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 void MediaStreamDispatcherHost::RequestCapturedSurfaceControlPermission(
@@ -767,6 +777,7 @@ void MediaStreamDispatcherHost::RequestCapturedSurfaceControlPermission(
     RequestCapturedSurfaceControlPermissionCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   if (!base::FeatureList::IsEnabled(blink::features::kCapturedSurfaceControl)) {
     std::move(callback).Run(
         blink::mojom::CapturedSurfaceControlResult::kUnknownError);
@@ -775,10 +786,13 @@ void MediaStreamDispatcherHost::RequestCapturedSurfaceControlPermission(
 
   media_stream_manager_->RequestCapturedSurfaceControlPermission(
       render_frame_host_id_, session_id, std::move(callback));
+#else
+  std::move(callback).Run(
+      blink::mojom::CapturedSurfaceControlResult::kUnknownError);
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
-#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 void MediaStreamDispatcherHost::ApplySubCaptureTarget(
     const base::UnguessableToken& device_id,
     media::mojom::SubCaptureTargetType type,
@@ -787,6 +801,7 @@ void MediaStreamDispatcherHost::ApplySubCaptureTarget(
     ApplySubCaptureTargetCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   const GlobalRenderFrameHostId captured_id =
       media_stream_manager_->video_capture_manager()
           ->GetGlobalRenderFrameHostId(device_id);
@@ -805,8 +820,13 @@ void MediaStreamDispatcherHost::ApplySubCaptureTarget(
           &MediaStreamDispatcherHost::OnSubCaptureTargetValidationComplete,
           weak_factory_.GetWeakPtr(), device_id, type, sub_capture_target,
           sub_capture_version, std::move(callback)));
+#else
+  std::move(callback).Run(
+      media::mojom::ApplySubCaptureTargetResult::kUnsupportedCaptureDevice);
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 void MediaStreamDispatcherHost::OnSubCaptureTargetValidationComplete(
     const base::UnguessableToken& session_id,
     media::mojom::SubCaptureTargetType type,

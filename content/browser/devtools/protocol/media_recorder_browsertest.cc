@@ -21,6 +21,7 @@
 #include "content/browser/devtools/protocol/display_capture_launcher.h"
 #include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/media_stream_request.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/shell/browser/shell.h"
@@ -119,10 +120,10 @@ class MediaRecorderBrowserTest : public ContentBrowserTest {
   std::unique_ptr<MediaRecorder> recorder_;
 };
 
-#if BUILDFLAG(IS_ANDROID)
-// Checks that Android rejects a display capture instead of launching the
-// device, which needs a MediaProjection grant from the user, and that it does
-// not show the UI.
+#if BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+// Checks that Android, and builds without screen capture, reject a display
+// capture instead of launching the device, and that they do not show the UI.
+// On Android, the device needs a MediaProjection grant from the user.
 IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureNotSupported) {
   FakeMediaStreamUIState state;
   bool answered = false;
@@ -303,7 +304,7 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest,
   EXPECT_EQ(1, state.device_stopped_count);
   EXPECT_EQ(state.label, state.device_stopped_label);
 }
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 #endif  // BUILDFLAG(ENABLE_LIBAOM)
 
 }  // namespace content::protocol

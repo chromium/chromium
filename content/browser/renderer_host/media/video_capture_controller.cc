@@ -26,6 +26,7 @@
 #include "content/browser/renderer_host/media/video_capture_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_switches.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_types.h"
@@ -276,7 +277,7 @@ void VideoCaptureController::AddClient(
   // client.
   controller_clients_.push_back(std::move(client));
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
   if (stream_type_ == blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE) {
     const auto desktop_media_id = DesktopMediaID::Parse(device_id_);
     if (desktop_media_id.type == DesktopMediaID::TYPE_SCREEN) {
@@ -287,7 +288,8 @@ void VideoCaptureController::AddClient(
       PipScreenCaptureCoordinatorImpl::AddCapture(std::move(capture_info));
     }
   }
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE) && (BUILDFLAG(IS_MAC) ||
+        // BUILDFLAG(IS_WIN))
 }
 
 base::UnguessableToken VideoCaptureController::RemoveClient(
@@ -302,14 +304,15 @@ base::UnguessableToken VideoCaptureController::RemoveClient(
   if (!client)
     return base::UnguessableToken();
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
   if (stream_type_ == blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE) {
     const auto desktop_media_id = DesktopMediaID::Parse(device_id_);
     if (desktop_media_id.type == DesktopMediaID::TYPE_SCREEN) {
       PipScreenCaptureCoordinatorImpl::RemoveCapture(client->session_id);
     }
   }
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE) && (BUILDFLAG(IS_MAC) ||
+        // BUILDFLAG(IS_WIN))
 
   for (const auto& buffer_id : client->buffers_in_use) {
     OnClientFinishedConsumingBuffer(client, buffer_id,

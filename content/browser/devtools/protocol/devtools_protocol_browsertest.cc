@@ -100,6 +100,7 @@
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/tracing_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/result_codes.h"
 #include "content/public/common/url_constants.h"
@@ -1940,6 +1941,7 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, ScreencastSendsLastRepaint) {
 }
 
 #if BUILDFLAG(ENABLE_LIBAOM)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, StartStopScreenRecording) {
   shell()->LoadURL(
       GURL("data:text/html,<body style='background:#123456;'></body>"));
@@ -1970,6 +1972,7 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, StartStopScreenRecording) {
   const std::string* data = read_response->FindString("data");
   ASSERT_TRUE(data);
 }
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, TracingVideoScreenshots) {
   shell()->LoadURL(

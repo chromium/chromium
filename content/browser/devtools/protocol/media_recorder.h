@@ -26,6 +26,7 @@
 #include "content/browser/devtools/protocol/protocol.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/desktop_media_id.h"
+#include "content/public/common/buildflags.h"
 #include "content/services/devtools_media_encoding_service/public/mojom/devtools_media_encoding_service.mojom.h"
 #include "media/base/audio_capturer_source.h"
 #include "media/capture/video/video_frame_receiver.h"
@@ -184,7 +185,9 @@ class CONTENT_EXPORT MediaRecorder
   base::TimeTicks last_frame_receive_time_;
   gfx::Size last_surface_size_;
 
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   std::unique_ptr<WebContentsVideoCaptureDevice> video_capturer_;
+#endif
   // Used instead of `video_capturer_` for the browser window.
   std::unique_ptr<DisplayCaptureLauncher> display_capture_launcher_;
   std::unique_ptr<media::VideoFrameReceiver> display_capture_receiver_;

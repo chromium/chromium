@@ -13,7 +13,6 @@
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "content/browser/devtools/devtools_stream_file.h"
 #include "content/browser/devtools/protocol/display_capture_launcher.h"
-#include "content/browser/media/capture/web_contents_video_capture_device.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
@@ -24,6 +23,7 @@
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/service_process_host.h"
 #include "content/public/browser/web_contents_media_capture_id.h"
+#include "content/public/common/buildflags.h"
 #include "media/audio/audio_input_device.h"
 #include "media/audio/audio_input_ipc.h"
 #include "media/base/audio_buffer.h"
@@ -36,6 +36,10 @@
 #include "media/mojo/mojom/audio_input_stream.mojom.h"
 #include "media/mojo/mojom/audio_stream_factory.mojom.h"
 #include "ui/gfx/geometry/size_conversions.h"
+
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+#include "content/browser/media/capture/web_contents_video_capture_device.h"
+#endif
 
 namespace content::protocol {
 
@@ -198,7 +202,7 @@ class MediaRecorderVideoFrameReceiver : public media::VideoFrameReceiver {
   base::WeakPtrFactory<MediaRecorderVideoFrameReceiver> weak_factory_{this};
 };
 
-#if BUILDFLAG(ENABLE_LIBAOM)
+#if BUILDFLAG(ENABLE_LIBAOM) && BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 // Determines the snapshot size that best-fits the Surface's content to the
 // remote's requested image size.
 gfx::Size DetermineSnapshotSize(const gfx::Size& surface_size,
@@ -219,7 +223,7 @@ gfx::Size DetermineSnapshotSize(const gfx::Size& surface_size,
   }
   return gfx::ToRoundedSize(gfx::ScaleSize(gfx::SizeF(surface_size), scale));
 }
-#endif  // BUILDFLAG(ENABLE_LIBAOM)
+#endif  // BUILDFLAG(ENABLE_LIBAOM) && BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }  // namespace
 
 MediaRecorder::ClientBuffer::ClientBuffer() = default;
@@ -285,6 +289,9 @@ Response MediaRecorder::Start(RenderFrameHostImpl* host,
 #if !BUILDFLAG(ENABLE_LIBAOM)
   return Response::ServerError(
       "Video recording is not supported without AV1/libaom enabled.");
+#elif !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+  return Response::ServerError(
+      "Video recording is not supported without screen capture enabled.");
 #else
   gfx::Size surface_size = gfx::Size();
   RenderWidgetHostViewBase* const view =
@@ -366,6 +373,9 @@ void MediaRecorder::StartDisplayCapture(
   // A CDP client cannot get that grant.
   std::move(callback).Run(Response::ServerError(
       "Recording a display surface is not supported on Android."));
+#elif !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+  std::move(callback).Run(Response::ServerError(
+      "Video recording is not supported without screen capture enabled."));
 #else
   const bool has_audio = audio && audio_source;
   StartEncodingService(max_width, max_height, frame_rate, has_audio);
@@ -581,9 +591,11 @@ void MediaRecorder::RequestRefreshFrame() {
   if (last_frame_receive_time_.is_null() ||
       base::TimeTicks::Now() - last_frame_receive_time_ >=
           base::Milliseconds(kIdleKeepAliveIntervalMs)) {
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
     if (video_capturer_) {
       video_capturer_->RequestRefreshFrame();
     }
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
     if (display_capture_launcher_) {
       display_capture_launcher_->RequestRefreshFrame();
     }
@@ -707,10 +719,12 @@ void MediaRecorder::Stop(
     video_timer_->Stop();
     video_timer_.reset();
   }
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   if (video_capturer_) {
     video_capturer_->StopAndDeAllocate();
     video_capturer_.reset();
   }
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   display_capture_launcher_.reset();
   display_capture_receiver_.reset();
   ReleaseUI();

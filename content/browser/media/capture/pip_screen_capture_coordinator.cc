@@ -6,6 +6,7 @@
 
 #include "build/build_config.h"
 #include "content/browser/media/capture/pip_screen_capture_coordinator_impl.h"
+#include "content/public/common/buildflags.h"
 
 namespace content {
 
@@ -17,7 +18,7 @@ PipScreenCaptureCoordinator* PipScreenCaptureCoordinator::GetInstance() {
   if (g_instance_for_testing) {
     return g_instance_for_testing;
   }
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
   return PipScreenCaptureCoordinatorImpl::GetInstance();
 #else
   return nullptr;
