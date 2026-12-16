@@ -170,46 +170,71 @@ TEST_F(PermissionsDialogOverlayTest, DialogResponseAllow) {
             PermissionDialogDecision::kAllowThisTime);
 }
 
-// Tests that when `kDomainLevelSitePermissions` is enabled, no `AlertRequest`
-// auxiliary config is attached and `PermissionsDialogResponse` maps all
-// decisions accurately.
-TEST_F(PermissionsDialogOverlayTest,
-       DomainLevelSitePermissionsOmitsAlertRequestAndMapsDecisions) {
+// Tests button configuration and responses when kDomainLevelSitePermissions is
+// enabled.
+TEST_F(PermissionsDialogOverlayTest, DomainLevelSitePermissionsChoices) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kDomainLevelSitePermissions);
 
   std::unique_ptr<OverlayRequest> request =
       CreateRequest(@[ @(std::to_underlying(ContentPermission::kCamera)) ]);
-  EXPECT_EQ(nullptr, request->GetConfig<AlertRequest>());
-  PermissionsDialogRequest* config =
-      request->GetConfig<PermissionsDialogRequest>();
+  AlertRequest* config = request->GetConfig<AlertRequest>();
   ASSERT_TRUE(config);
-  NSString* expected_message = l10n_util::GetNSStringF(
-      IDS_IOS_PERMISSIONS_ALERT_DIALOG_MESSAGE, u"www.chromium.test",
-      l10n_util::GetStringUTF16(
-          IDS_IOS_PERMISSIONS_ALERT_DIALOG_PERMISSION_CAMERA));
-  EXPECT_NSEQ(expected_message, config->message());
 
-  struct TestCase {
-    PermissionDialogDecision decision;
-    bool expected_capture_allow;
-  };
-  constexpr TestCase kTestCases[] = {
-      {PermissionDialogDecision::kAllowThisTime, true},
-      {PermissionDialogDecision::kAlwaysAllow, true},
-      {PermissionDialogDecision::kDontAllow, false},
-      {PermissionDialogDecision::kDismissed, false},
-  };
-  for (const TestCase& test_case : kTestCases) {
-    SCOPED_TRACE(static_cast<int>(test_case.decision));
-    std::unique_ptr<OverlayResponse> response =
-        OverlayResponse::CreateWithInfo<PermissionsDialogResponse>(
-            test_case.decision);
-    PermissionsDialogResponse* permissions_response =
-        response->GetInfo<PermissionsDialogResponse>();
-    ASSERT_TRUE(permissions_response);
-    EXPECT_EQ(test_case.decision, permissions_response->decision());
-    EXPECT_EQ(test_case.expected_capture_allow,
-              permissions_response->capture_allow());
-  }
+  const auto& button_configs = config->button_configs();
+  ASSERT_EQ(3U, button_configs.size());
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALLOW_THIS_TIME),
+              button_configs[0][0].title);
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALWAYS_ALLOW),
+              button_configs[1][0].title);
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_NEVER_ALLOW),
+              button_configs[2][0].title);
+
+  // Test tapping "Allow This Time" (row 0).
+  std::unique_ptr<OverlayResponse> allow_once_alert_response =
+      OverlayResponse::CreateWithInfo<AlertResponse>(
+          /*tapped_button_row_index=*/0,
+          /*tapped_button_column_index=*/0, nil);
+  std::unique_ptr<OverlayResponse> allow_once_response =
+      config->response_converter().Run(std::move(allow_once_alert_response));
+  ASSERT_TRUE(allow_once_response);
+  PermissionsDialogResponse* allow_once_perm_response =
+      allow_once_response->GetInfo<PermissionsDialogResponse>();
+  ASSERT_TRUE(allow_once_perm_response);
+  EXPECT_TRUE(allow_once_perm_response->capture_allow());
+  EXPECT_EQ(allow_once_perm_response->decision(),
+            PermissionDialogDecision::kAllowThisTime);
+
+  // Test tapping "Always Allow" (row 1).
+  std::unique_ptr<OverlayResponse> always_allow_alert_response =
+      OverlayResponse::CreateWithInfo<AlertResponse>(
+          /*tapped_button_row_index=*/1,
+          /*tapped_button_column_index=*/0, nil);
+  std::unique_ptr<OverlayResponse> always_allow_response =
+      config->response_converter().Run(std::move(always_allow_alert_response));
+  ASSERT_TRUE(always_allow_response);
+  PermissionsDialogResponse* always_allow_perm_response =
+      always_allow_response->GetInfo<PermissionsDialogResponse>();
+  ASSERT_TRUE(always_allow_perm_response);
+  EXPECT_TRUE(always_allow_perm_response->capture_allow());
+  EXPECT_EQ(always_allow_perm_response->decision(),
+            PermissionDialogDecision::kAlwaysAllow);
+
+  // Test tapping "Don't Allow" (row 2).
+  std::unique_ptr<OverlayResponse> block_alert_response =
+      OverlayResponse::CreateWithInfo<AlertResponse>(
+          /*tapped_button_row_index=*/2,
+          /*tapped_button_column_index=*/0, nil);
+  std::unique_ptr<OverlayResponse> block_response =
+      config->response_converter().Run(std::move(block_alert_response));
+  ASSERT_TRUE(block_response);
+  PermissionsDialogResponse* block_perm_response =
+      block_response->GetInfo<PermissionsDialogResponse>();
+  ASSERT_TRUE(block_perm_response);
+  EXPECT_FALSE(block_perm_response->capture_allow());
+  EXPECT_EQ(block_perm_response->decision(),
+            PermissionDialogDecision::kDontAllow);
 }

@@ -24,9 +24,7 @@
 #import "ios/chrome/browser/overlays/ui_bundled/infobar_modal/translate/translate_infobar_modal_overlay_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_request_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/web_content_area/alerts/alert_overlay_coordinator.h"
-#import "ios/chrome/browser/overlays/ui_bundled/web_content_area/permissions/permissions_dialog_overlay_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/web_content_area/spinners/spinning_overlay_coordinator.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 
 @implementation OverlayRequestCoordinatorFactory {
   raw_ptr<Browser> _browser;
@@ -87,11 +85,6 @@
       if ([SpinningOverlayCoordinator requestSupport]->IsRequestSupported(
               request)) {
         return [SpinningOverlayCoordinator class];
-      }
-      if (IsDomainLevelSitePermissionsEnabled() &&
-          PermissionsDialogOverlayCoordinator.requestSupport
-              ->IsRequestSupported(request)) {
-        return [PermissionsDialogOverlayCoordinator class];
       }
       return [AlertOverlayCoordinator class];
     case OverlayModality::kWatermark:

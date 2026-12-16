@@ -6,7 +6,6 @@
 
 #import <utility>
 
-#import "base/check.h"
 #import "base/notreached.h"
 #import "base/strings/utf_string_conversions.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/alert_constants.h"
@@ -22,6 +21,12 @@ using alert_overlays::ButtonConfig;
 
 namespace {
 
+// The row indices of the buttons that the user clicks in persistent 3-button
+// permissions dialogs.
+constexpr size_t kAllowThisTimeButtonRowIndex = 0;
+constexpr size_t kAlwaysAllowButtonRowIndex = 1;
+constexpr size_t kDontAllowButtonRowIndex = 2;
+
 // The column index of the button that the user clicks to grant permissions
 // in 2-button dialogs.
 constexpr size_t kPermissionsGrantedButtonIndex = 1;
@@ -30,12 +35,30 @@ constexpr size_t kPermissionsGrantedButtonIndex = 1;
 // `PermissionsDialogResponse` constructed from an `AlertResponse`.
 std::unique_ptr<OverlayResponse> CreatePermissionsDialogResponse(
     std::unique_ptr<OverlayResponse> response) {
-  CHECK(!IsDomainLevelSitePermissionsEnabled());
   AlertResponse* alert_response =
       response ? response->GetInfo<AlertResponse>() : nullptr;
   if (!alert_response) {
     return nullptr;
   }
+  if (IsDomainLevelSitePermissionsEnabled()) {
+    size_t row_index = alert_response->tapped_button_row_index();
+    PermissionDialogDecision decision;
+    switch (row_index) {
+      case kAllowThisTimeButtonRowIndex:
+        decision = PermissionDialogDecision::kAllowThisTime;
+        break;
+      case kAlwaysAllowButtonRowIndex:
+        decision = PermissionDialogDecision::kAlwaysAllow;
+        break;
+      case kDontAllowButtonRowIndex:
+        decision = PermissionDialogDecision::kDontAllow;
+        break;
+      default:
+        NOTREACHED();
+    }
+    return OverlayResponse::CreateWithInfo<PermissionsDialogResponse>(decision);
+  }
+
   size_t button_index = alert_response->tapped_button_column_index();
   return OverlayResponse::CreateWithInfo<PermissionsDialogResponse>(
       /*capture_allow=*/button_index == kPermissionsGrantedButtonIndex);
@@ -76,18 +99,27 @@ PermissionsDialogRequest::~PermissionsDialogRequest() = default;
 
 void PermissionsDialogRequest::CreateAuxiliaryData(
     base::SupportsUserData* user_data) {
+  // Configure buttons.
+  std::vector<std::vector<ButtonConfig>> button_configs;
   if (IsDomainLevelSitePermissionsEnabled()) {
-    // Domain-level site permissions requests are presented directly by
-    // `PermissionsDialogOverlayCoordinator` using a native action sheet.
-    return;
+    button_configs = {
+        {ButtonConfig(l10n_util::GetNSString(
+            IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALLOW_THIS_TIME))},
+        {ButtonConfig(l10n_util::GetNSString(
+            IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALWAYS_ALLOW))},
+        {ButtonConfig(
+            l10n_util::GetNSString(
+                IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_NEVER_ALLOW),
+            UIAlertActionStyleCancel)},
+    };
+  } else {
+    button_configs = {
+        {ButtonConfig(l10n_util::GetNSString(
+                          IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_DENY),
+                      UIAlertActionStyleCancel),
+         ButtonConfig(l10n_util::GetNSString(
+             IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_GRANT))}};
   }
-  // Configure buttons for the legacy 2-button alert dialog.
-  std::vector<std::vector<ButtonConfig>> button_configs = {
-      {ButtonConfig(l10n_util::GetNSString(
-                        IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_DENY),
-                    UIAlertActionStyleCancel),
-       ButtonConfig(l10n_util::GetNSString(
-           IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_GRANT))}};
   // Create the alert config with the buttons and other information.
   AlertRequest::CreateForUserData(
       user_data, message(), nil, kPermissionsDialogAccessibilityIdentifier, nil,
