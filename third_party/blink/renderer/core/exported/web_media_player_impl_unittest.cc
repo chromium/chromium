@@ -1864,6 +1864,30 @@ TEST_F(WebMediaPlayerImplTest, ComputePlayState_PausedSeek) {
   EXPECT_TRUE(state.is_memory_reporting_enabled);
 }
 
+TEST_F(WebMediaPlayerImplTest, PausedSeekCompletionRestoresIdleState) {
+  InitializeWebMediaPlayerImpl();
+  LoadAndWaitForReadyState(kVideoOnlyTestFile,
+                           WebMediaPlayer::kReadyStateHaveFutureData);
+  wmpi_->SetRate(1.0);
+  Play();
+
+  const int player_id = delegate_.player_id();
+  EXPECT_CALL(*client_, DidPlayerPaused(false)).Times(1);
+  Pause(WebMediaPlayer::PauseReason::kPauseCalled);
+  ASSERT_TRUE(delegate_.IsIdle(player_id));
+
+  base::RunLoop seek_loop;
+  EXPECT_CALL(*client_, TimeChanged())
+      .WillOnce(RunClosure(seek_loop.QuitClosure()));
+  wmpi_->Seek(0.5);
+  EXPECT_FALSE(delegate_.IsIdle(player_id));
+  seek_loop.Run();
+
+  EXPECT_TRUE(wmpi_->Paused());
+  EXPECT_FALSE(wmpi_->Seeking());
+  EXPECT_TRUE(delegate_.IsIdle(player_id));
+}
+
 TEST_F(WebMediaPlayerImplTest, ComputePlayState_Ended) {
   InitializeWebMediaPlayerImpl();
   SetMetadata(true, true);

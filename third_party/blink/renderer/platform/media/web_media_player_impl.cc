@@ -3229,10 +3229,13 @@ void WebMediaPlayerImpl::SetDelegateState(DelegateState new_state,
   DVLOG(2) << __func__ << "(" << static_cast<int>(new_state) << ", " << is_idle
            << ")";
 
-  // Prevent duplicate delegate calls.
+  // Prevent duplicate playback notifications.
   // TODO(sandersd): Move this deduplication into the delegate itself.
-  if (delegate_state_ == new_state)
+  if (delegate_state_ == new_state) {
+    // A seek can change the idle state while the player remains paused.
+    delegate_->SetIdle(delegate_id_, is_idle);
     return;
+  }
   delegate_state_ = new_state;
 
   switch (new_state) {
