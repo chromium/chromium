@@ -100,7 +100,6 @@ class ReadAloudPlaybackController
   void FlushBuffers() override;
   void SetLanguageDetectionModel(base::File model_file) override;
 
- private:
   // Mojo disconnect handlers:
   void OnReceiverDisconnected();
   void OnControllerDisconnected();
