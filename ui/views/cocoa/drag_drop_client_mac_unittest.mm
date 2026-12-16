@@ -6,6 +6,10 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <optional>
+#include <string>
+#include <utility>
+
 #import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -19,6 +23,7 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/layer_tree_owner.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #import "ui/views/cocoa/native_widget_mac_ns_window_host.h"
@@ -28,17 +33,39 @@
 #include "ui/views/widget/widget.h"
 
 namespace {
+
 int g_begin_dragging_session_call_count = 0;
+
+// Uses a random UUID pasteboard name instead of `ui::UniquePasteboard` because
+// `+[NSPasteboard pasteboardWithUniqueName]` can return the same name to
+// parallel test processes started in the same microsecond.
+class ScopedTestPasteboard {
+ public:
+  ScopedTestPasteboard()
+      : pasteboard_(
+            [NSPasteboard pasteboardWithName:[NSUUID UUID].UUIDString]) {
+    [pasteboard_ clearContents];
+  }
+  ScopedTestPasteboard(const ScopedTestPasteboard&) = delete;
+  ScopedTestPasteboard& operator=(const ScopedTestPasteboard&) = delete;
+  ~ScopedTestPasteboard() { [pasteboard_ releaseGlobally]; }
+
+  NSPasteboard* get() const { return pasteboard_; }
+
+ private:
+  NSPasteboard* __strong pasteboard_;
+};
+
 }  // namespace
 
 @interface NSView (DragSessionTestingDonor)
 @end
 
 @implementation NSView (DragSessionTestingDonor)
-- (NSDraggingSession*)cr_beginDraggingSessionWithItems:(NSArray*)items
-                                                 event:(NSEvent*)event
-                                                source:(id<NSDraggingSource>)
-                                                           source {
+- (NSDraggingSession*)
+    cr_dragDropTestBeginDraggingSessionWithItems:(NSArray*)items
+                                           event:(NSEvent*)event
+                                          source:(id<NSDraggingSource>)source {
   ++g_begin_dragging_session_call_count;
 
   // Return a fake dragging session to pretend that the dragging initiation was
@@ -46,6 +73,15 @@ int g_begin_dragging_session_call_count = 0;
   // raw NSObject will do, and if that ever changes, a blank object will explode
   // immediately, alerting to the issue.
   return (NSDraggingSession*)[[NSObject alloc] init];
+}
+
+- (NSDraggingSession*)
+    cr_dragDropTestNilBeginDraggingSessionWithItems:(NSArray*)items
+                                              event:(NSEvent*)event
+                                             source:
+                                                 (id<NSDraggingSource>)source {
+  ++g_begin_dragging_session_call_count;
+  return nil;
 }
 @end
 
@@ -209,6 +245,16 @@ class DragDropClientMacTest : public WidgetTest {
         std::make_unique<ui::OSExchangeData>(data.provider().Clone());
   }
 
+  std::optional<std::u16string> exchange_data_string() {
+    return drag_drop_client()->exchange_data_
+               ? drag_drop_client()->exchange_data_->GetString()
+               : std::nullopt;
+  }
+
+  bool is_drag_source() { return drag_drop_client()->is_drag_source_; }
+
+  int source_operation() { return drag_drop_client()->source_operation_; }
+
   // testing::Test:
   void SetUp() override {
     WidgetTest::SetUp();
@@ -288,7 +334,7 @@ TEST_F(DragDropClientMacTest, ReleaseCapture) {
   // don't start it at all.
   base::apple::ScopedObjCClassSwizzler swizzle(
       [NSView class], @selector(beginDraggingSessionWithItems:event:source:),
-      @selector(cr_beginDraggingSessionWithItems:event:source:));
+      @selector(cr_dragDropTestBeginDraggingSessionWithItems:event:source:));
 
   // Immediately quit drag'n'drop, or we'll hang.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -317,7 +363,7 @@ TEST_F(DragDropClientMacTest, DragRejectedDuringWindowMoveLoop) {
   g_begin_dragging_session_call_count = 0;
   base::apple::ScopedObjCClassSwizzler swizzle(
       [NSView class], @selector(beginDraggingSessionWithItems:event:source:),
-      @selector(cr_beginDraggingSessionWithItems:event:source:));
+      @selector(cr_dragDropTestBeginDraggingSessionWithItems:event:source:));
 
   // Attempt to start a drag from inside the move loop and then end the move
   // loop.
@@ -423,6 +469,36 @@ TEST_F(DragDropClientMacTest, CloseWidgetOnDrop) {
   target_ = nullptr;
   EXPECT_EQ(DragUpdate(nil), NSDragOperationCopy);
   EXPECT_EQ(Drop(), NSDragOperationMove);
+}
+
+TEST_F(DragDropClientMacTest, NilDraggingSessionPreservesActiveExternalDrop) {
+  target_->set_formats(ui::OSExchangeData::STRING);
+
+  ScopedTestPasteboard pasteboard;
+  [pasteboard.get() setString:@"external_text" forType:NSPasteboardTypeString];
+  EXPECT_EQ(DragUpdate(pasteboard.get()), NSDragOperationCopy);
+
+  g_begin_dragging_session_call_count = 0;
+  base::apple::ScopedObjCClassSwizzler swizzle(
+      [NSView class], @selector(beginDraggingSessionWithItems:event:source:),
+      @selector(cr_dragDropTestNilBeginDraggingSessionWithItems:event:source:));
+
+  auto data = std::make_unique<OSExchangeData>();
+  data->SetString(u"source_text");
+  data->provider().SetDragImage(gfx::test::CreateImageSkia(100, 100),
+                                gfx::Vector2d());
+  drag_drop_client()->StartDragAndDrop(std::move(data),
+                                       ui::DragDropTypes::DRAG_COPY,
+                                       ui::mojom::DragEventSource::kMouse);
+
+  EXPECT_EQ(1, g_begin_dragging_session_call_count);
+  EXPECT_FALSE(is_drag_source());
+  EXPECT_EQ(
+      source_operation(),
+      ui::DragDropTypes::NSDragOperationToDragOperation(NSDragOperationEvery));
+  EXPECT_EQ(exchange_data_string(), u"external_text");
+  EXPECT_EQ(Drop(), NSDragOperationMove);
+  EXPECT_EQ(exchange_data_string(), std::nullopt);
 }
 
 }  // namespace views::test

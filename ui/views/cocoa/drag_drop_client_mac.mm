@@ -43,13 +43,8 @@ void DragDropClientMac::StartDragAndDrop(
     return;
   }
 
-  exchange_data_ = std::move(data);
-  source_operation_ = operation;
-  is_drag_source_ = true;
-
   const ui::OSExchangeDataProviderMac& provider_mac =
-      static_cast<const ui::OSExchangeDataProviderMac&>(
-          exchange_data_->provider());
+      static_cast<const ui::OSExchangeDataProviderMac&>(data->provider());
 
   // Release capture before beginning the dragging session. Capture may have
   // been acquired on the mouseDown, but capture is not required during the
@@ -113,6 +108,10 @@ void DragDropClientMac::StartDragAndDrop(
     // FB24907244.) In that case, bail.
     return;
   }
+
+  exchange_data_ = std::move(data);
+  source_operation_ = operation;
+  is_drag_source_ = true;
 
   // Since Drag and drop is asynchronous on the Mac, spin a nested run loop for
   // consistency with other platforms.
