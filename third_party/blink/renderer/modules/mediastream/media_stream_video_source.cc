@@ -150,7 +150,7 @@ void MediaStreamVideoSource::RemoveTrack(MediaStreamVideoTrack* video_track,
 
   // Call |frame_adapter_->RemoveTrack| here even if adding the track has
   // failed and |frame_adapter_->AddCallback| has not been called.
-  GetTrackAdapter()->RemoveTrack(video_track);
+  GetTrackAdapter()->RemoveTrack(video_track->id());
 
   if (video_track->CountEncodedSinks()) {
     // Notifies the source that encoded sinks have been removed.
@@ -221,7 +221,7 @@ void MediaStreamVideoSource::DidStopSource(RestartResult result) {
 void MediaStreamVideoSource::ReconfigureTrack(
     MediaStreamVideoTrack* track,
     const VideoTrackAdapterSettings& adapter_settings) {
-  GetTrackAdapter()->ReconfigureTrack(track, adapter_settings);
+  GetTrackAdapter()->ReconfigureTrack(track->id(), adapter_settings);
   // It's OK to reconfigure settings even if ReconfigureTrack fails, provided
   // |track| is not connected to a different source, which is a precondition
   // for calling this method.
@@ -472,7 +472,7 @@ void MediaStreamVideoSource::FinalizeAddPendingTracks(
   pending_track_descriptors.swap(pending_tracks_);
   for (auto& track_info : pending_track_descriptors) {
     if (result == mojom::blink::MediaStreamRequestResult::OK) {
-      GetTrackAdapter()->AddTrack(track_info.track,
+      GetTrackAdapter()->AddTrack(track_info.track->id(),
                                   track_info.media_stream_callbacks,
                                   *track_info.adapter_settings);
       UpdateTrackSettings(track_info.track, *track_info.adapter_settings);
@@ -594,7 +594,7 @@ scoped_refptr<VideoTrackAdapter> MediaStreamVideoSource::GetTrackAdapter() {
 void MediaStreamVideoSource::SetTrackSubCaptureTarget(
     const MediaStreamVideoTrack* track,
     const base::Token& sub_capture_target) {
-  GetTrackAdapter()->SetTrackSubCaptureTarget(track, sub_capture_target);
+  GetTrackAdapter()->SetTrackSubCaptureTarget(track->id(), sub_capture_target);
 }
 
 void MediaStreamVideoSource::UpdateCanDiscardAlpha() {

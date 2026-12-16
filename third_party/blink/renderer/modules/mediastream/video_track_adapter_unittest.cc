@@ -238,10 +238,9 @@ class VideoTrackAdapterFixtureTest : public ::testing::Test {
 
   void TearDown() override {
     if (track_added_) {
-      PostCrossThreadTask(
-          *testing_render_thread_.task_runner(), FROM_HERE,
-          CrossThreadBindOnce(&VideoTrackAdapter::RemoveTrack, adapter_,
-                              CrossThreadUnretained(null_track_.get())));
+      PostCrossThreadTask(*testing_render_thread_.task_runner(), FROM_HERE,
+                          CrossThreadBindOnce(&VideoTrackAdapter::RemoveTrack,
+                                              adapter_, track_id_));
     }
     base::WaitableEvent source_deleted;
     testing_render_thread_.task_runner()->PostTask(
@@ -268,22 +267,21 @@ class VideoTrackAdapterFixtureTest : public ::testing::Test {
     adapter_created.Wait();
   }
 
-  // Create or re-configure the dummy |null_track_| with the given
+  // Create or re-configure the dummy |track_id_| with the given
   // |adapter_settings|.
   void ConfigureTrack(const VideoTrackAdapterSettings& adapter_settings) {
     if (!track_added_) {
-      AddTrackInternal(null_track_.get(), adapter_settings);
+      AddTrackInternal(track_id_, adapter_settings);
       track_added_ = true;
     } else {
       PostCrossThreadTask(
           *testing_render_thread_.task_runner(), FROM_HERE,
           CrossThreadBindOnce(&VideoTrackAdapter::ReconfigureTrack, adapter_,
-                              CrossThreadUnretained(null_track_.get()),
-                              adapter_settings));
+                              track_id_, adapter_settings));
     }
   }
 
-  void AddTrackInternal(MediaStreamVideoTrack* track,
+  void AddTrackInternal(MediaStreamVideoTrack::Id track_id,
                         const VideoTrackAdapterSettings& adapter_settings) {
     MediaStreamVideoSourceCallbacks video_stream_fallbacks;
     video_stream_fallbacks.deliver_frame_cb =
@@ -300,8 +298,7 @@ class VideoTrackAdapterFixtureTest : public ::testing::Test {
     video_stream_fallbacks.format_cb = base::DoNothing();
     PostCrossThreadTask(
         *testing_render_thread_.task_runner(), FROM_HERE,
-        CrossThreadBindOnce(&VideoTrackAdapter::AddTrack, adapter_,
-                            CrossThreadUnretained(track),
+        CrossThreadBindOnce(&VideoTrackAdapter::AddTrack, adapter_, track_id,
                             std::move(video_stream_fallbacks),
                             adapter_settings));
   }
@@ -501,8 +498,8 @@ class VideoTrackAdapterFixtureTest : public ::testing::Test {
   VideoCaptureNotifyFrameDroppedCB frame_dropped_callback_;
   VideoTrackSettingsCallback frame_settings_callback_;
 
-  // For testing we use a nullptr for MediaStreamVideoTrack.
-  std::unique_ptr<MediaStreamVideoTrack> null_track_;
+  const MediaStreamVideoTrack::Id track_id_ =
+      MediaStreamVideoTrack::GenerateId();
   bool track_added_ = false;
   scoped_refptr<gpu::TestSharedImageInterface> test_sii_;
 };
@@ -783,7 +780,8 @@ TEST_F(VideoTrackAdapterFixtureTest,
   // track. Because of this it should share a VideoFrameResolutionAdapter with
   // the first track. The lambda callback method should run as part of the
   // VideoTrackAdapter::AddTrack logic.
-  std::unique_ptr<MediaStreamVideoTrack> second_track;
+  const MediaStreamVideoTrack::Id second_track_id =
+      MediaStreamVideoTrack::GenerateId();
   MediaStreamVideoSourceCallbacks video_stream_fallbacks;
   video_stream_fallbacks.deliver_frame_cb = base::DoNothing();
   video_stream_fallbacks.frame_dropped_cb = base::DoNothing();
@@ -795,9 +793,12 @@ TEST_F(VideoTrackAdapterFixtureTest,
   PostCrossThreadTask(
       *testing_render_thread_.task_runner(), FROM_HERE,
       CrossThreadBindOnce(&VideoTrackAdapter::AddTrack, adapter_,
-                          CrossThreadUnretained(second_track.get()),
-                          std::move(video_stream_fallbacks), adapter_settings));
+                          second_track_id, std::move(video_stream_fallbacks),
+                          adapter_settings));
   settings_callback_run_.Wait();
+  PostCrossThreadTask(*testing_render_thread_.task_runner(), FROM_HERE,
+                      CrossThreadBindOnce(&VideoTrackAdapter::RemoveTrack,
+                                          adapter_, second_track_id));
 }
 
 // Tests that we run the |settings_callback| for a track.
@@ -1053,7 +1054,7 @@ class VideoTrackAdapterEncodedTest : public ::testing::Test {
     video_stream_fallbacks.capture_version_cb = base::DoNothing();
     video_stream_fallbacks.format_cb = std::move(format_cb);
     RunSyncOnRenderThread([&] {
-      adapter_->AddTrack(track.get(), std::move(video_stream_fallbacks),
+      adapter_->AddTrack(track->id(), std::move(video_stream_fallbacks),
                          adapter_settings);
     });
     return track;
@@ -1067,7 +1068,7 @@ class VideoTrackAdapterEncodedTest : public ::testing::Test {
         mock_source_, WebPlatformMediaStreamSource::ConstraintsOnceCallback(),
         true);
     RunSyncOnRenderThread([&] {
-      adapter_->AddTrack(track.get(), std::move(video_stream_fallbacks),
+      adapter_->AddTrack(track->id(), std::move(video_stream_fallbacks),
                          adapter_settings);
     });
     return track;
@@ -1152,8 +1153,8 @@ TEST_F(VideoTrackAdapterEncodedTest, DeliverEncodedVideoFrame) {
       }));
   run_loop.Run();
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1190,7 +1191,7 @@ TEST_F(VideoTrackAdapterEncodedTest,
   // invoked once despite the track scaling frames down to 640x360.
   EXPECT_EQ(format_callback_calls, 1);
 
-  RunSyncOnRenderThread([&] { adapter_->RemoveTrack(track.get()); });
+  RunSyncOnRenderThread([&] { adapter_->RemoveTrack(track->id()); });
 }
 
 TEST_F(VideoTrackAdapterEncodedTest, MultiTrackFrameRateCalculation) {
@@ -1225,8 +1226,8 @@ TEST_F(VideoTrackAdapterEncodedTest, MultiTrackFrameRateCalculation) {
   EXPECT_NEAR(track1_fps, track2_fps, 0.1);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1239,8 +1240,8 @@ TEST_F(VideoTrackAdapterEncodedTest, DeliverFrameWithRegionCaptureBounds) {
   const base::Token token2(0x33333333, 0x44444444);
 
   RunSyncOnRenderThread([&] {
-    adapter_->SetTrackSubCaptureTarget(track1.get(), token1);
-    adapter_->SetTrackSubCaptureTarget(track2.get(), token2);
+    adapter_->SetTrackSubCaptureTarget(track1->id(), token1);
+    adapter_->SetTrackSubCaptureTarget(track2->id(), token2);
   });
 
   ExpectFramesMatching({
@@ -1265,9 +1266,9 @@ TEST_F(VideoTrackAdapterEncodedTest, DeliverFrameWithRegionCaptureBounds) {
   DeliverFrameAndWait(input_frame);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
-    adapter_->RemoveTrack(track3.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
+    adapter_->RemoveTrack(track3->id());
   });
 }
 
@@ -1279,7 +1280,7 @@ TEST_F(VideoTrackAdapterEncodedTest,
   const base::Token token1(0x11111111, 0x22222222);
 
   RunSyncOnRenderThread(
-      [&] { adapter_->SetTrackSubCaptureTarget(track1.get(), token1); });
+      [&] { adapter_->SetTrackSubCaptureTarget(track1->id(), token1); });
 
   ExpectFramesMatching({
       // ARGB preserves exact odd coordinates and dimensions without 2-pixel
@@ -1301,8 +1302,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   DeliverFrameAndWait(input_frame);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1316,8 +1317,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   const base::Token token2(0x33333333, 0x44444444);
 
   RunSyncOnRenderThread([&] {
-    adapter_->SetTrackSubCaptureTarget(track1.get(), token1);
-    adapter_->SetTrackSubCaptureTarget(track2.get(), token2);
+    adapter_->SetTrackSubCaptureTarget(track1->id(), token1);
+    adapter_->SetTrackSubCaptureTarget(track2->id(), token2);
   });
 
   // token1 is NOT present in bounds (simulating offscreen / 0px), so track1
@@ -1342,9 +1343,9 @@ TEST_F(VideoTrackAdapterEncodedTest,
   DeliverFrameAndWait(input_frame);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
-    adapter_->RemoveTrack(track3.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
+    adapter_->RemoveTrack(track3->id());
   });
 }
 
@@ -1377,8 +1378,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   const base::Token token2(0x33333333, 0x44444444);
 
   RunSyncOnRenderThread([&] {
-    adapter_->SetTrackSubCaptureTarget(track1.get(), token1);
-    adapter_->SetTrackSubCaptureTarget(track2.get(), token2);
+    adapter_->SetTrackSubCaptureTarget(track1->id(), token1);
+    adapter_->SetTrackSubCaptureTarget(track2->id(), token2);
   });
 
   EXPECT_CALL(*this, OnFrameDelivered).Times(testing::AnyNumber());
@@ -1419,8 +1420,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   EXPECT_EQ(track2_settings_calls, 1);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1452,7 +1453,7 @@ TEST_F(VideoTrackAdapterEncodedTest,
   const base::Token token1(0x11111111, 0x22222222);
 
   RunSyncOnRenderThread(
-      [&] { adapter_->SetTrackSubCaptureTarget(track1.get(), token1); });
+      [&] { adapter_->SetTrackSubCaptureTarget(track1->id(), token1); });
 
   EXPECT_CALL(*this, OnFrameDelivered).Times(testing::AnyNumber());
 
@@ -1476,14 +1477,14 @@ TEST_F(VideoTrackAdapterEncodedTest,
   // Now track2 changes target to token1. It should immediately inherit
   // track1's settings (100, 200) without waiting for a new frame.
   RunSyncOnRenderThread(
-      [&] { adapter_->SetTrackSubCaptureTarget(track2.get(), token1); });
+      [&] { adapter_->SetTrackSubCaptureTarget(track2->id(), token1); });
 
   EXPECT_EQ(track2_settings_calls, 2);
   EXPECT_EQ(track2_last_size, gfx::Size(100, 200));
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1519,7 +1520,7 @@ TEST_F(VideoTrackAdapterEncodedTest,
 
   RunSyncOnRenderThread([&] {
     // track1 is cropped, track2 is uncropped
-    adapter_->SetTrackSubCaptureTarget(track1.get(), token1);
+    adapter_->SetTrackSubCaptureTarget(track1->id(), token1);
   });
 
   const gfx::Size kFrameSize(1920, 1080);
@@ -1574,8 +1575,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   EXPECT_EQ(track2_deliveries, 1);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 
@@ -1625,7 +1626,7 @@ TEST_F(VideoTrackAdapterEncodedTest,
   // enabled; with it disabled, the adapter must ignore it.
   const base::Token token1(0x11111111, 0x22222222);
   RunSyncOnRenderThread(
-      [&] { adapter_->SetTrackSubCaptureTarget(track1.get(), token1); });
+      [&] { adapter_->SetTrackSubCaptureTarget(track1->id(), token1); });
 
   const gfx::Size kFrameSize(1920, 1080);
 
@@ -1671,8 +1672,8 @@ TEST_F(VideoTrackAdapterEncodedTest,
   EXPECT_EQ(track2_deliveries, 3);
 
   RunSyncOnRenderThread([&] {
-    adapter_->RemoveTrack(track1.get());
-    adapter_->RemoveTrack(track2.get());
+    adapter_->RemoveTrack(track1->id());
+    adapter_->RemoveTrack(track2->id());
   });
 }
 

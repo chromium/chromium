@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
 
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <utility>
 
@@ -783,6 +784,12 @@ MediaStreamVideoTrack::FrameDeliverer::GetBlackFrame(
       reference_frame.metadata().reference_time;
 
   return wrapped_black_frame;
+}
+
+// static
+MediaStreamVideoTrack::Id MediaStreamVideoTrack::GenerateId() {
+  static std::atomic<uint64_t> next_id{0};
+  return Id(next_id.fetch_add(1, std::memory_order_relaxed) + 1);
 }
 
 // static

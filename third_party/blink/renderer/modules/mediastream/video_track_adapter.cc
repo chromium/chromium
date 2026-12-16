@@ -285,24 +285,24 @@ class VideoTrackAdapter::VideoFrameResolutionAdapter
   VideoFrameResolutionAdapter& operator=(const VideoFrameResolutionAdapter&) =
       delete;
 
-  // Add |track| and its callbacks to receive video frames on the video task
+  // Add |track_id| and its callbacks to receive video frames on the video task
   // runner. |frame_callback| will however be released on the main render
   // thread.
-  void AddTrack(const MediaStreamVideoTrack* track,
+  void AddTrack(MediaStreamVideoTrack::Id track_id,
                 VideoTrackCallbacks callbacks,
                 base::Token sub_capture_target = base::Token());
 
-  // Removes the track associated with |track| if |track| has been added. It
-  // is ok to call RemoveTrack() even if |track| has not been added.
-  void RemoveTrack(const MediaStreamVideoTrack* track);
+  // Removes the track associated with |track_id| if it has been added. It is ok
+  // to call RemoveTrack() even if |track_id| has not been added.
+  void RemoveTrack(MediaStreamVideoTrack::Id track_id);
 
-  // Removes the track associated with |track| if |track| has been added. It
-  // is ok to call RemoveAndGetTrack() even if the |track| has not been
-  // added. The function returns the parameters if it was removed, or empty
-  // parameters if |track| was not present in the adapter.
-  VideoTrackParameters RemoveAndGetTrack(const MediaStreamVideoTrack* track);
+  // Removes the track associated with |track_id| if it has been added. It is ok
+  // to call RemoveAndGetTrack() even if |track_id| has not been added. The
+  // function returns the parameters if it was removed, or empty parameters if
+  // |track_id| was not present in the adapter.
+  VideoTrackParameters RemoveAndGetTrack(MediaStreamVideoTrack::Id track_id);
 
-  void SetTrackSubCaptureTarget(const MediaStreamVideoTrack* track,
+  void SetTrackSubCaptureTarget(MediaStreamVideoTrack::Id track_id,
                                 const base::Token& sub_capture_target);
 
   // The source has provided us with a frame.
@@ -394,7 +394,7 @@ class VideoTrackAdapter::VideoFrameResolutionAdapter
 
   ComputedSettings source_format_settings_;
 
-  base::flat_map<const MediaStreamVideoTrack*, VideoTrackParameters>
+  base::flat_map<MediaStreamVideoTrack::Id, VideoTrackParameters>
       track_parameters_;
 };
 
@@ -428,7 +428,7 @@ VideoTrackAdapter::VideoFrameResolutionAdapter::~VideoFrameResolutionAdapter() {
 }
 
 void VideoTrackAdapter::VideoFrameResolutionAdapter::AddTrack(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     VideoTrackCallbacks callbacks,
     base::Token sub_capture_target) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(video_sequence_checker_);
@@ -440,7 +440,7 @@ void VideoTrackAdapter::VideoFrameResolutionAdapter::AddTrack(
   // track settings as set for existing track(s) sharing the same sub-capture
   // target (or no sub-capture target). All tracks in this adapter with the same
   // sub-capture target share the same resolution and frame rate settings.
-  for (const auto& [existing_track, existing_params] : track_parameters_) {
+  for (const auto& [existing_track_id, existing_params] : track_parameters_) {
     if (existing_params.sub_capture_target == track_params.sub_capture_target &&
         existing_params.track_settings.frame_size.width() > 0 &&
         existing_params.track_settings.frame_size.height() > 0) {
@@ -454,21 +454,21 @@ void VideoTrackAdapter::VideoFrameResolutionAdapter::AddTrack(
     }
   }
 
-  track_parameters_.emplace(track, std::move(track_params));
+  track_parameters_.emplace(track_id, std::move(track_params));
 }
 
 void VideoTrackAdapter::VideoFrameResolutionAdapter::RemoveTrack(
-    const MediaStreamVideoTrack* track) {
+    MediaStreamVideoTrack::Id track_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(video_sequence_checker_);
-  track_parameters_.erase(track);
+  track_parameters_.erase(track_id);
 }
 
 VideoTrackAdapter::VideoFrameResolutionAdapter::VideoTrackParameters
 VideoTrackAdapter::VideoFrameResolutionAdapter::RemoveAndGetTrack(
-    const MediaStreamVideoTrack* track) {
+    MediaStreamVideoTrack::Id track_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(video_sequence_checker_);
   VideoTrackParameters track_params;
-  auto it = track_parameters_.find(track);
+  auto it = track_parameters_.find(track_id);
   if (it == track_parameters_.end()) {
     return track_params;
   }
@@ -479,10 +479,10 @@ VideoTrackAdapter::VideoFrameResolutionAdapter::RemoveAndGetTrack(
 }
 
 void VideoTrackAdapter::VideoFrameResolutionAdapter::SetTrackSubCaptureTarget(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     const base::Token& sub_capture_target) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(video_sequence_checker_);
-  auto it = track_parameters_.find(track);
+  auto it = track_parameters_.find(track_id);
   if (it == track_parameters_.end()) {
     return;
   }
@@ -499,8 +499,8 @@ void VideoTrackAdapter::VideoFrameResolutionAdapter::SetTrackSubCaptureTarget(
 
   // If another track on this adapter is already capturing this target,
   // inherit its settings and invoke the settings callback immediately.
-  for (const auto& [existing_track, existing_params] : track_parameters_) {
-    if (existing_track != track &&
+  for (const auto& [existing_track_id, existing_params] : track_parameters_) {
+    if (existing_track_id != track_id &&
         existing_params.sub_capture_target == sub_capture_target &&
         existing_params.track_settings.frame_size.width() > 0 &&
         existing_params.track_settings.frame_size.height() > 0) {
@@ -858,7 +858,7 @@ VideoTrackAdapter::~VideoTrackAdapter() {
 }
 
 void VideoTrackAdapter::AddTrack(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     MediaStreamVideoSourceCallbacks video_stream_fallbacks,
     const VideoTrackAdapterSettings& settings) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -878,13 +878,12 @@ void VideoTrackAdapter::AddTrack(
   PostCrossThreadTask(
       *video_task_runner_, FROM_HERE,
       CrossThreadBindOnce(&VideoTrackAdapter::AddTrackOnVideoTaskRunner,
-                          CrossThreadUnretained(this),
-                          CrossThreadUnretained(track), std::move(callbacks),
-                          settings, base::Token()));
+                          CrossThreadUnretained(this), track_id,
+                          std::move(callbacks), settings, base::Token()));
 }
 
 void VideoTrackAdapter::AddTrackOnVideoTaskRunner(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     VideoTrackCallbacks callbacks,
     const VideoTrackAdapterSettings& settings,
     base::Token sub_capture_target) {
@@ -902,47 +901,44 @@ void VideoTrackAdapter::AddTrackOnVideoTaskRunner(
     adapters_.push_back(adapter);
   }
 
-  adapter->AddTrack(track, std::move(callbacks), sub_capture_target);
+  adapter->AddTrack(track_id, std::move(callbacks), sub_capture_target);
 }
 
-void VideoTrackAdapter::RemoveTrack(const MediaStreamVideoTrack* track) {
+void VideoTrackAdapter::RemoveTrack(MediaStreamVideoTrack::Id track_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   PostCrossThreadTask(
       *video_task_runner_, FROM_HERE,
       CrossThreadBindOnce(&VideoTrackAdapter::RemoveTrackOnVideoTaskRunner,
-                          WrapRefCounted(this), CrossThreadUnretained(track)));
+                          WrapRefCounted(this), track_id));
 }
 
 void VideoTrackAdapter::ReconfigureTrack(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     const VideoTrackAdapterSettings& settings) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
   PostCrossThreadTask(
       *video_task_runner_, FROM_HERE,
       CrossThreadBindOnce(&VideoTrackAdapter::ReconfigureTrackOnVideoTaskRunner,
-                          WrapRefCounted(this), CrossThreadUnretained(track),
-                          settings));
+                          WrapRefCounted(this), track_id, settings));
 }
 
 void VideoTrackAdapter::SetTrackSubCaptureTarget(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     const base::Token& sub_capture_target) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   PostCrossThreadTask(
       *video_task_runner_, FROM_HERE,
       CrossThreadBindOnce(
           &VideoTrackAdapter::SetTrackSubCaptureTargetOnVideoTaskRunner,
-          WrapRefCounted(this), CrossThreadUnretained(track),
-          sub_capture_target));
+          WrapRefCounted(this), track_id, sub_capture_target));
 }
 
 void VideoTrackAdapter::SetTrackSubCaptureTargetOnVideoTaskRunner(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     base::Token sub_capture_target) {
   DCHECK(video_task_runner_->RunsTasksInCurrentSequence());
   for (const auto& adapter : adapters_) {
-    adapter->SetTrackSubCaptureTarget(track, sub_capture_target);
+    adapter->SetTrackSubCaptureTarget(track_id, sub_capture_target);
   }
 }
 
@@ -1085,45 +1081,32 @@ void VideoTrackAdapter::SetSourceFrameSizeOnVideoTaskRunner(
 }
 
 void VideoTrackAdapter::RemoveTrackOnVideoTaskRunner(
-    const MediaStreamVideoTrack* track) {
+    MediaStreamVideoTrack::Id track_id) {
   DCHECK(video_task_runner_->RunsTasksInCurrentSequence());
-  for (auto it = adapters_.begin(); it != adapters_.end();
-       // SAFETY: The iterator is used only for traversal, and the loop is
-       // exited directly after the erase.
-       UNSAFE_BUFFERS(++it)) {
-    (*it)->RemoveTrack(track);
-    if ((*it)->IsEmpty()) {
-      adapters_.erase(it);
-      break;
-    }
+  for (const auto& adapter : adapters_) {
+    adapter->RemoveTrack(track_id);
   }
+  EraseIf(adapters_, [](const auto& adapter) { return adapter->IsEmpty(); });
 }
 
 void VideoTrackAdapter::ReconfigureTrackOnVideoTaskRunner(
-    const MediaStreamVideoTrack* track,
+    MediaStreamVideoTrack::Id track_id,
     const VideoTrackAdapterSettings& settings) {
   DCHECK(video_task_runner_->RunsTasksInCurrentSequence());
 
   VideoFrameResolutionAdapter::VideoTrackParameters track_params;
   // Remove the track.
-  for (auto it = adapters_.begin(); it != adapters_.end();
-       // SAFETY: The iterator is used only for traversal, and the loop is
-       // exited directly after the erase.
-       UNSAFE_BUFFERS(++it)) {
-    track_params = (*it)->RemoveAndGetTrack(track);
-    if (!track_params.callbacks.frame_callback) {
-      continue;
+  for (const auto& adapter : adapters_) {
+    track_params = adapter->RemoveAndGetTrack(track_id);
+    if (track_params.callbacks.frame_callback) {
+      break;
     }
-    if ((*it)->IsEmpty()) {
-      DCHECK(track_params.callbacks.frame_callback);
-      adapters_.erase(it);
-    }
-    break;
   }
+  EraseIf(adapters_, [](const auto& adapter) { return adapter->IsEmpty(); });
 
   // If the track was found, re-add it with new settings.
   if (track_params.callbacks.frame_callback) {
-    AddTrackOnVideoTaskRunner(track, std::move(track_params.callbacks),
+    AddTrackOnVideoTaskRunner(track_id, std::move(track_params.callbacks),
                               settings, track_params.sub_capture_target);
   }
 }

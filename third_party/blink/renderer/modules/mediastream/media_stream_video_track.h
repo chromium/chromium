@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
 #include "base/timer/timer.h"
+#include "base/types/strong_alias.h"
 #include "third_party/blink/public/platform/modules/mediastream/secure_display_link_tracker.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream_sink.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream_track.h"
@@ -31,6 +32,9 @@ namespace blink {
 // and can be retrieved using MediaStreamComponent::GetPlatformTrack().
 class MODULES_EXPORT MediaStreamVideoTrack : public MediaStreamTrackPlatform {
  public:
+  using Id = base::StrongAlias<class MediaStreamVideoTrackIdTag, uint64_t>;
+  static Id GenerateId();
+
   // Help method to create a WebMediaStreamTrack and a
   // MediaStreamVideoTrack instance. The MediaStreamVideoTrack object is owned
   // by the blink object in its WebMediaStreamTrack::GetPlatformTrack() member.
@@ -76,6 +80,8 @@ class MODULES_EXPORT MediaStreamVideoTrack : public MediaStreamTrackPlatform {
   MediaStreamVideoTrack& operator=(const MediaStreamVideoTrack&) = delete;
 
   ~MediaStreamVideoTrack() override;
+
+  Id id() const { return id_; }
 
   std::unique_ptr<MediaStreamTrackPlatform> CreateFromComponent(
       const MediaStreamComponent* component,
@@ -281,6 +287,8 @@ class MODULES_EXPORT MediaStreamVideoTrack : public MediaStreamTrackPlatform {
   media::VideoCaptureFormat computed_source_format_;
   base::RepeatingTimer refresh_timer_;
   base::RepeatingCallback<void(bool)> captured_surface_resolution_callback_;
+
+  const Id id_ = GenerateId();
 
   base::WeakPtrFactory<MediaStreamVideoTrack> weak_factory_{this};
 };

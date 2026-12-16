@@ -61,13 +61,13 @@ class MODULES_EXPORT VideoTrackAdapter
   // the main render thread. |source_frame_rate| is used to calculate a prudent
   // interval to check for passing frames and inform of the result via
   // |on_muted_state_callback|.
-  void AddTrack(const MediaStreamVideoTrack* track,
+  void AddTrack(MediaStreamVideoTrack::Id track_id,
                 MediaStreamVideoSourceCallbacks video_stream_fallbacks,
                 const VideoTrackAdapterSettings& settings);
-  void RemoveTrack(const MediaStreamVideoTrack* track);
-  void ReconfigureTrack(const MediaStreamVideoTrack* track,
+  void RemoveTrack(MediaStreamVideoTrack::Id track_id);
+  void ReconfigureTrack(MediaStreamVideoTrack::Id track_id,
                         const VideoTrackAdapterSettings& settings);
-  void SetTrackSubCaptureTarget(const MediaStreamVideoTrack* track,
+  void SetTrackSubCaptureTarget(MediaStreamVideoTrack::Id track_id,
                                 const base::Token& sub_capture_target);
 
   // Delivers |frame| to all tracks that have registered a callback.
@@ -174,17 +174,17 @@ class MODULES_EXPORT VideoTrackAdapter
   };
 
   void AddTrackOnVideoTaskRunner(
-      const MediaStreamVideoTrack* track,
+      MediaStreamVideoTrack::Id track_id,
       VideoTrackCallbacks callbacks,
       const VideoTrackAdapterSettings& settings,
       base::Token sub_capture_target = base::Token());
 
-  void RemoveTrackOnVideoTaskRunner(const MediaStreamVideoTrack* track);
+  void RemoveTrackOnVideoTaskRunner(MediaStreamVideoTrack::Id track_id);
   void ReconfigureTrackOnVideoTaskRunner(
-      const MediaStreamVideoTrack* track,
+      MediaStreamVideoTrack::Id track_id,
       const VideoTrackAdapterSettings& settings);
   void SetTrackSubCaptureTargetOnVideoTaskRunner(
-      const MediaStreamVideoTrack* track,
+      MediaStreamVideoTrack::Id track_id,
       base::Token sub_capture_target);
 
   using OnMutedInternalCallback = CrossThreadFunction<void(bool mute_state)>;
