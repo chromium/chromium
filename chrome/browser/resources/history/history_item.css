@@ -19,6 +19,9 @@
   --actor-icon-size: 16px;
   --actor-icon-floating-offset: 6px;
   --critical-action-row-padding-start: 20px;
+  /* Shared by #icons and .critical-action-row so trailing linkout icon buttons
+   * stay aligned in the same column as #expand-button. */
+  --icons-padding-end: 12px;
   --time-column-margin-start: 6px;
 <if expr="not is_android">
   --item-container-padding-start: 14px;
@@ -496,7 +499,7 @@
   min-width: 0;
   outline: none;
   padding-inline-start: var(--critical-action-row-padding-start);
-  padding-inline-end: 16px;
+  padding-inline-end: var(--icons-padding-end);
   transition: background-color 150ms ease-in-out;
   user-select: none;
 }
@@ -558,10 +561,16 @@
   --iron-icon-fill-color: var(--cr-primary-text-color);
 }
 
+.critical-action-actions {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+}
+
 #icons {
   align-items: center;
   display: flex;
-  padding-inline-end: 12px;
+  padding-inline-end: var(--icons-padding-end);
 }
 
 #debug-container {
