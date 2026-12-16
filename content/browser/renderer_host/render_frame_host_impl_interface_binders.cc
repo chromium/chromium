@@ -17,6 +17,7 @@
 #include "build/build_config.h"
 #include "content/browser/accessibility/render_accessibility_host.h"
 #include "content/browser/back_forward_cache/back_forward_cache_impl.h"
+#include "content/browser/bad_message.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/blob_storage/file_backed_blob_factory_frame_impl.h"
 #include "content/browser/digital_credentials/digital_identity_request_impl.h"
@@ -32,6 +33,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
 #include "content/browser/renderer_host/script_tools/script_tool_document_user_data.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/browser/webid/request_service.h"
 #include "content/common/dom_automation_controller.mojom.h"
 #include "content/common/frame.mojom.h"
@@ -469,6 +471,18 @@ void RenderFrameHostImpl::BindInputInjectorReceiver(
 
 void RenderFrameHostImpl::BindDigitalIdentityRequestReceiver(
     mojo::PendingReceiver<blink::mojom::DigitalIdentityRequest> receiver) {
+  // PDF renderer processes are not permitted to access origin data (see
+  // ChildProcessSecurityPolicyImpl::IsAccessAllowedForPdfProcess). Because
+  // DigitalIdentityRequestImpl is a DocumentService, the frame's SiteInstance
+  // and RenderProcessHost are fixed for its lifetime, so checking at bind time
+  // covers Get(), Create(), and Abort().
+  if (GetSiteInstance()->IsPdf() || GetProcess()->IsPdf()) {
+    bad_message::ReceivedBadMessage(
+        GetProcess(),
+        bad_message::RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED);
+    return;
+  }
+
   DigitalIdentityRequestImpl::CreateInstance(*this, std::move(receiver));
 }
 

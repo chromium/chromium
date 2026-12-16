@@ -87,6 +87,7 @@
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/blink/public/mojom/webid/digital_identity_request.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -1906,6 +1907,56 @@ TEST_F(RenderFrameHostImplTest, DedicatedWorkerBlockedForPdfProcess) {
   histograms.ExpectUniqueSample(
       "Stability.BadMessageTerminated.Content",
       bad_message::RFH_DEDICATED_WORKER_HOST_FACTORY_PDF_PROCESS_BLOCKED, 1);
+}
+
+// Verifies that binding DigitalIdentityRequest is allowed for standard non-PDF
+// frames and blocked for both PDF SiteInstances and PDF renderer processes.
+TEST_F(RenderFrameHostImplTest, DigitalIdentityRequestBlockedForPdf) {
+  auto expect_blocked = [](TestRenderFrameHost* rfh,
+                           bad_message::BadMessageReason expected_reason) {
+    const int initial_bad_msg_count = rfh->GetProcess()->bad_msg_count();
+    base::HistogramTester histograms;
+    mojo::Remote<blink::mojom::DigitalIdentityRequest> blocked_request;
+    rfh->BindDigitalIdentityRequestReceiver(
+        blocked_request.BindNewPipeAndPassReceiver());
+    blocked_request.FlushForTesting();
+    EXPECT_FALSE(blocked_request.is_connected());
+    EXPECT_EQ(initial_bad_msg_count + 1, rfh->GetProcess()->bad_msg_count());
+    histograms.ExpectUniqueSample("Stability.BadMessageTerminated.Content",
+                                  expected_reason, 1);
+  };
+
+  // Positive control: a standard non-PDF HTTPS frame can bind.
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://foo.com/page.html"));
+  {
+    mojo::Remote<blink::mojom::DigitalIdentityRequest> allowed_request;
+    main_test_rfh()->BindDigitalIdentityRequestReceiver(
+        allowed_request.BindNewPipeAndPassReceiver());
+    allowed_request.FlushForTesting();
+    EXPECT_EQ(0, main_test_rfh()->GetProcess()->bad_msg_count());
+    EXPECT_TRUE(allowed_request.is_connected());
+  }
+
+  // Case 1: a frame in a PDF SiteInstance is rejected.
+  UrlInfo pdf_url_info(
+      UrlInfoInit(GURL("https://foo.com/document.pdf"))
+          .WithEmbedderIsolationInfo(EmbedderIsolationInfo::CreateForPdf()));
+  scoped_refptr<SiteInstanceImpl> pdf_instance =
+      SiteInstanceImpl::CreateForUrlInfo(GetBrowserContext(), pdf_url_info,
+                                         /*is_guest=*/false,
+                                         /*is_fenced=*/false,
+                                         /*is_fixed_storage_partition=*/false);
+  std::unique_ptr<TestWebContents> pdf_web_contents =
+      TestWebContents::Create(GetBrowserContext(), pdf_instance);
+  expect_blocked(pdf_web_contents->GetPrimaryMainFrame(),
+                 bad_message::RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED);
+
+  // Case 2: a non-PDF SiteInstance frame sharing a PDF renderer process is
+  // rejected.
+  main_test_rfh()->GetProcess()->SetIsPdf(true);
+  expect_blocked(main_test_rfh(),
+                 bad_message::RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED);
 }
 
 class RenderFrameHostImplCookieChangeListenerTest

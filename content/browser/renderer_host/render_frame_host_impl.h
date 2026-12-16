@@ -1622,6 +1622,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void BindInputInjectorReceiver(
       mojo::PendingReceiver<mojom::InputInjector> receiver);
 
+  // Binds blink.mojom.DigitalIdentityRequest for the current document.
+  // Terminates the renderer process with a bad message if invoked from a PDF
+  // SiteInstance or process.
   void BindDigitalIdentityRequestReceiver(
       mojo::PendingReceiver<blink::mojom::DigitalIdentityRequest> receiver);
 

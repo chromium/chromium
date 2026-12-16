@@ -34,6 +34,9 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "content/browser/bad_message.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "content/browser/webid/fake_dialog_controller.h"
@@ -49,6 +52,7 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webid/autofill_source.h"
 #include "content/public/browser/webid/dialog_controller.h"
@@ -65,6 +69,7 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_devtools_protocol_client.h"
 #include "content/shell/browser/shell.h"
+#include "content/test/content_browser_test_utils_internal.h"
 #include "crypto/sha2.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
@@ -1408,6 +1413,62 @@ IN_PROC_BROWSER_TEST_F(WebIdDigitalCredentialsBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "Blink.DigitalIdentityRequest.Status",
       DigitalIdentityProvider::RequestStatusForMetrics::kSuccess, 1);
+}
+
+class WebIdDigitalCredentialsPdfNonOpaqueOriginBrowserTest
+    : public WebIdDigitalCredentialsBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    scoped_feature_list_.InitWithFeatures(
+        {net::features::kSplitCacheByNetworkIsolationKey,
+         features::kWebIdentityDigitalCredentials},
+        {features::kPdfOpaqueOrigin});
+  }
+};
+
+// Verifies that when kPdfOpaqueOrigin is disabled (so a PDF frame commits a
+// non-opaque origin), requesting a digital credential from the PDF process is
+// rejected before invoking DigitalIdentityProvider, while ordinary non-PDF
+// requests for the same URL continue to succeed.
+IN_PROC_BROWSER_TEST_F(WebIdDigitalCredentialsPdfNonOpaqueOriginBrowserTest,
+                       DigitalIdentityRequestBlockedForPdfProcess) {
+  const GURL url = https_server().GetURL(kRpHostName, "/title1.html");
+  ASSERT_TRUE(NavigateToURLWithPdf(shell()->web_contents(), url));
+
+  RenderFrameHostImpl* pdf_frame = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+  ASSERT_FALSE(pdf_frame->GetLastCommittedOrigin().opaque());
+
+  MockDigitalIdentityProvider* digital_identity_provider =
+      static_cast<MockDigitalIdentityProvider*>(
+          test_browser_client_->GetDigitalIdentityProviderForTests());
+  EXPECT_CALL(*digital_identity_provider, Get).Times(0);
+
+  RenderProcessHostBadIpcMessageWaiter kill_waiter(pdf_frame->GetProcess());
+  ExecuteScriptAsync(
+      pdf_frame, base::StringPrintf(
+                     "navigator.credentials.get(%s);",
+                     BuildDigitalIdentityValidJsRequestDictionary().c_str()));
+  ASSERT_EQ(bad_message::RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED,
+            kill_waiter.Wait());
+  testing::Mock::VerifyAndClearExpectations(digital_identity_provider);
+
+  // Positive control: a standard non-PDF navigation to the same URL succeeds.
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  base::Value expected_response =
+      base::JSONReader::Read(R"({"token":"normal-response"})",
+                             base::JSON_PARSE_CHROMIUM_EXTENSIONS)
+          .value();
+  EXPECT_CALL(*digital_identity_provider, Get)
+      .WillOnce(WithArg<4>(
+          [&expected_response](
+              DigitalIdentityProvider::DigitalIdentityCallback callback) {
+            std::move(callback).Run(
+                DigitalCredential("openid4vp", expected_response.Clone()));
+          }));
+  EXPECT_EQ(expected_response, RunDigitalIdentityValidRequest(shell()));
 }
 
 // Verify that the Authz parameters are passed to the id assertion endpoint.
