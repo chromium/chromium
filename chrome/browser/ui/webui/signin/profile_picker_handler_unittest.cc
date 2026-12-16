@@ -1028,9 +1028,9 @@ TEST_F(ProfilePickerHandlerTest, DispatchesActionsToBoundFlowDelegate) {
 
   // Without a bound delegate, flow messages are safe no-ops and do not record
   // profile launch metrics.
-  ASSERT_EQ(
-      ProfilePickerFlowDelegate::FromWebContents(web_ui()->GetWebContents()),
-      nullptr);
+  ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContentsForTesting(
+                web_ui()->GetWebContents()),
+            nullptr);
   {
     base::HistogramTester histogram_tester;
     base::ListValue args;

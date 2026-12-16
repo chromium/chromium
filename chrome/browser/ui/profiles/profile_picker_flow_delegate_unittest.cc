@@ -42,20 +42,24 @@ class ProfilePickerFlowDelegateTest : public testing::Test {
 TEST_F(ProfilePickerFlowDelegateTest, ScopedBindingLifecycle) {
   StubProfilePickerFlowDelegate delegate;
 
-  EXPECT_EQ(ProfilePickerFlowDelegate::FromWebContents(nullptr), nullptr);
+  EXPECT_EQ(ProfilePickerFlowDelegate::FromWebContentsForTesting(nullptr),
+            nullptr);
 
   // Detaching when `ScopedBinding` is destroyed before `WebContents`.
   std::unique_ptr<content::WebContents> contents =
       content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
-  ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContents(contents.get()),
-            nullptr);
+  ASSERT_EQ(
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(contents.get()),
+      nullptr);
   {
     ProfilePickerFlowDelegate::ScopedBinding binding(contents.get(), &delegate);
-    ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContents(contents.get()),
-              &delegate);
+    ASSERT_EQ(
+        ProfilePickerFlowDelegate::FromWebContentsForTesting(contents.get()),
+        &delegate);
   }
-  EXPECT_EQ(ProfilePickerFlowDelegate::FromWebContents(contents.get()),
-            nullptr);
+  EXPECT_EQ(
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(contents.get()),
+      nullptr);
 
   // Detaching safely when `WebContents` is destroyed before `ScopedBinding`.
   std::optional<ProfilePickerFlowDelegate::ScopedBinding> binding;
@@ -63,8 +67,9 @@ TEST_F(ProfilePickerFlowDelegateTest, ScopedBindingLifecycle) {
     std::unique_ptr<content::WebContents> short_lived =
         content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
     binding.emplace(short_lived.get(), &delegate);
-    ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContents(short_lived.get()),
-              &delegate);
+    ASSERT_EQ(
+        ProfilePickerFlowDelegate::FromWebContentsForTesting(short_lived.get()),
+        &delegate);
   }
   binding.reset();
 }

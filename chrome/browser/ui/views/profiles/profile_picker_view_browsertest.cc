@@ -2272,7 +2272,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   // Starts async local profile creation, then immediately transitions off
   // `Step::kProfilePicker` before `OnLocalProfileInitialized()` runs.
   ProfilePickerFlowDelegate* delegate =
-      ProfilePickerFlowDelegate::FromWebContents(web_contents());
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(web_contents());
   ASSERT_NE(delegate, nullptr);
   delegate->SwitchToSignedOutPostIdentityFlow(std::nullopt);
 
@@ -2449,8 +2449,9 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
       ProfilePicker::Params::ForOmniboxEverywhere(base::DoNothing()));
   WaitForLoadStop(GURL("chrome://profile-picker/"));
   ASSERT_TRUE(ProfilePicker::IsOpen());
-  ASSERT_NE(ProfilePickerFlowDelegate::FromWebContents(web_contents()),
-            nullptr);
+  ASSERT_NE(
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(web_contents()),
+      nullptr);
 
   // Classic-only WebUI actions must remain inert in the Omnibox Everywhere
   // flow without crashing or creating a new profile.
@@ -2481,8 +2482,9 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   ProfilePicker::Show(ProfilePicker::Params::ForGlicManager(base::DoNothing()));
   WaitForLoadStop(GURL("chrome://profile-picker/"));
   ASSERT_TRUE(ProfilePicker::IsOpen());
-  ASSERT_NE(ProfilePickerFlowDelegate::FromWebContents(web_contents()),
-            nullptr);
+  ASSERT_NE(
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(web_contents()),
+      nullptr);
 
   ASSERT_TRUE(content::ExecJs(web_contents(),
                               "chrome.send('selectNewAccount', [null]);"));
@@ -2512,8 +2514,9 @@ IN_PROC_BROWSER_TEST_F(
   // Open the real picker window.
   ShowPickerAndWait(/*start_on_management_page=*/true);
   ASSERT_TRUE(ProfilePicker::IsOpen());
-  ASSERT_NE(ProfilePickerFlowDelegate::FromWebContents(web_contents()),
-            nullptr);
+  ASSERT_NE(
+      ProfilePickerFlowDelegate::FromWebContentsForTesting(web_contents()),
+      nullptr);
 
   // Also load `chrome://profile-picker` in a separate, unbound system-profile
   // `WebContents`.
@@ -2526,7 +2529,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(content::WaitForLoadStop(unbound_contents.get()));
   ASSERT_EQ(unbound_contents->GetLastCommittedURL(),
             GURL(chrome::kChromeUIProfilePickerUrl));
-  ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContents(unbound_contents.get()),
+  ASSERT_EQ(ProfilePickerFlowDelegate::FromWebContentsForTesting(
+                unbound_contents.get()),
             nullptr);
 
   // Flow actions sent from the unbound `WebContents` must not drive the open

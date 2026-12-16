@@ -12,6 +12,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/not_fatal_until.h"
 #include "base/notreached.h"
+#include "base/types/pass_key.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 
@@ -40,6 +41,15 @@ class ProfilePickerFlowDelegateHolder
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(ProfilePickerFlowDelegateHolder);
 
+ProfilePickerFlowDelegate* GetDelegateFromWebContents(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return nullptr;
+  }
+  auto* holder = ProfilePickerFlowDelegateHolder::FromWebContents(web_contents);
+  return holder ? holder->delegate() : nullptr;
+}
+
 }  // namespace
 
 ProfilePickerFlowDelegate::ScopedBinding::ScopedBinding(
@@ -63,12 +73,15 @@ ProfilePickerFlowDelegate::~ProfilePickerFlowDelegate() = default;
 
 // static
 ProfilePickerFlowDelegate* ProfilePickerFlowDelegate::FromWebContents(
+    base::PassKey<ProfilePickerHandler>,
     content::WebContents* web_contents) {
-  if (!web_contents) {
-    return nullptr;
-  }
-  auto* holder = ProfilePickerFlowDelegateHolder::FromWebContents(web_contents);
-  return holder ? holder->delegate() : nullptr;
+  return GetDelegateFromWebContents(web_contents);
+}
+
+// static
+ProfilePickerFlowDelegate* ProfilePickerFlowDelegate::FromWebContentsForTesting(
+    content::WebContents* web_contents) {
+  return GetDelegateFromWebContents(web_contents);
 }
 
 void ProfilePickerFlowDelegate::SwitchToSignIn(

@@ -9,11 +9,13 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 class ForceSigninUIError;
 class Profile;
+class ProfilePickerHandler;
 
 namespace base {
 class FilePath;
@@ -48,7 +50,12 @@ class ProfilePickerFlowDelegate {
   virtual ~ProfilePickerFlowDelegate();
 
   // Returns the delegate bound to `web_contents`, or `nullptr` if none.
+  // Restricted to `ProfilePickerHandler` so other callers cannot look up or
+  // drive the picker flow through `WebContents`.
   static ProfilePickerFlowDelegate* FromWebContents(
+      base::PassKey<ProfilePickerHandler>,
+      content::WebContents* web_contents);
+  static ProfilePickerFlowDelegate* FromWebContentsForTesting(
       content::WebContents* web_contents);
 
   // Opens `profile_path` (or loads it for the current flow) and invokes

@@ -85,7 +85,7 @@ content::WebContents* WithProfilePickerTestHelpers::web_contents() {
 }
 
 ProfilePickerFlowDelegate* WithProfilePickerTestHelpers::flow_delegate() {
-  return view() ? ProfilePickerFlowDelegate::FromWebContents(
+  return view() ? ProfilePickerFlowDelegate::FromWebContentsForTesting(
                       view()->GetPickerContents())
                 : nullptr;
 }

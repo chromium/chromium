@@ -24,6 +24,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/new_tab_page/chrome_colors/chrome_colors_service.h"
@@ -1259,7 +1260,8 @@ void ProfilePickerHandler::MaybeUpdateGuestMode() {
 }
 
 ProfilePickerFlowDelegate* ProfilePickerHandler::GetFlowDelegate() {
-  return ProfilePickerFlowDelegate::FromWebContents(web_ui()->GetWebContents());
+  return ProfilePickerFlowDelegate::FromWebContents(
+      base::PassKey<ProfilePickerHandler>(), web_ui()->GetWebContents());
 }
 
 void RecordProfilePickerAction(ProfilePickerAction action) {
