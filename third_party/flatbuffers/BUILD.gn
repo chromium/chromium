@@ -193,6 +193,19 @@ copy("flatbuffers_default_vectors_strings_fbs_h") {
   deps = [ ":flatbuffers_samplebuffer" ]
 }
 
+flatbuffer("flatbuffers_union_vector_field_case_test") {
+  testonly = true
+  sources = [ "src/tests/union_vector_field_case_test.fbs" ]
+  args = [
+    "--cpp-field-case-style",
+    "lower",
+    "--gen-compare",
+    "--gen-mutable",
+    "--gen-object-api",
+    "--reflect-names",
+  ]
+}
+
 # This combines sources, "flatbuffers" and "flatbuffers_test", specified in the
 # public github repo required to build the unittests. This must be separate
 # from ":compiler_files".
@@ -278,6 +291,7 @@ test("flatbuffers_unittests") {
     ":flatbuffers_default_vectors_strings_fbs_h",
     ":flatbuffers_samplebuffer",
     ":flatbuffers_test_files",
+    ":flatbuffers_union_vector_field_case_test",
   ]
   data = [
     "src/tests/",
