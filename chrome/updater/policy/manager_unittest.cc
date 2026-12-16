@@ -4,7 +4,11 @@
 
 #include "chrome/updater/policy/manager.h"
 
+#include <array>
+#include <limits>
+
 #include "base/memory/scoped_refptr.h"
+#include "chrome/updater/constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace updater {
@@ -35,6 +39,49 @@ TEST(PolicyManager, UpdateSuppressedTimes) {
   ASSERT_TRUE(suppression.contains(1, 30));
   ASSERT_TRUE(suppression.contains(2, 30));
   ASSERT_FALSE(suppression.contains(3, 30));
+}
+
+TEST(PolicyManager, UpdatesSuppressedTimesValid) {
+  static constexpr int kIntMax = std::numeric_limits<int>::max();
+  static constexpr int kIntMin = std::numeric_limits<int>::min();
+  EXPECT_FALSE(UpdatesSuppressedTimes().valid());
+  EXPECT_TRUE((UpdatesSuppressedTimes{
+                   .start_hour_ = 23,
+                   .start_minute_ = 59,
+                   .duration_minute_ = kMaxUpdatesSuppressedDurationMinutes})
+                  .valid());
+
+  // A duration of 0 is valid, but suppresses nothing.
+  static constexpr UpdatesSuppressedTimes kNoDuration = {
+      .start_hour_ = 0, .start_minute_ = 0, .duration_minute_ = 0};
+  EXPECT_TRUE(kNoDuration.valid());
+  EXPECT_FALSE(kNoDuration.contains(0, 0));
+  EXPECT_FALSE(kNoDuration.contains(23, 59));
+
+  static constexpr auto kInvalidPeriods =
+      std::to_array<UpdatesSuppressedTimes>({
+          {.start_hour_ = -1, .start_minute_ = 0, .duration_minute_ = 60},
+          {.start_hour_ = 24, .start_minute_ = 0, .duration_minute_ = 60},
+          {.start_hour_ = 12, .start_minute_ = -1, .duration_minute_ = 60},
+          {.start_hour_ = 12, .start_minute_ = 60, .duration_minute_ = 60},
+          {.start_hour_ = 12, .start_minute_ = 0, .duration_minute_ = -1},
+          {.start_hour_ = 12,
+           .start_minute_ = 0,
+           .duration_minute_ = kMaxUpdatesSuppressedDurationMinutes + 1},
+          {.start_hour_ = kIntMin, .start_minute_ = 0, .duration_minute_ = 60},
+          {.start_hour_ = kIntMax, .start_minute_ = 0, .duration_minute_ = 60},
+          {.start_hour_ = 12, .start_minute_ = kIntMin, .duration_minute_ = 60},
+          {.start_hour_ = 12, .start_minute_ = kIntMax, .duration_minute_ = 60},
+      });
+  for (const UpdatesSuppressedTimes& suppression : kInvalidPeriods) {
+    SCOPED_TRACE(suppression.ToString());
+    EXPECT_FALSE(suppression.valid());
+    // An invalid suppression period contains no times. Without the validity
+    // check, the extreme values above would overflow inside `contains()`.
+    EXPECT_FALSE(suppression.contains(12, 0));
+    EXPECT_FALSE(suppression.contains(0, 0));
+    EXPECT_FALSE(suppression.contains(23, 59));
+  }
 }
 
 }  // namespace updater

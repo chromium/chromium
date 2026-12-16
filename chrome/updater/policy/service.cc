@@ -252,7 +252,15 @@ PolicyStatus<base::TimeDelta> PolicyService::GetLastCheckPeriod() const {
 PolicyStatus<UpdatesSuppressedTimes> PolicyService::GetUpdatesSuppressedTimes()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return QueryPolicy(&PolicyManagerInterface::GetUpdatesSuppressedTimes);
+  // Ignore invalid values so a valid one from a lower-priority manager applies.
+  return QueryPolicy(
+      &PolicyManagerInterface::GetUpdatesSuppressedTimes,
+      base::BindRepeating(
+          [](std::optional<UpdatesSuppressedTimes> suppressed_times) {
+            return suppressed_times && suppressed_times->valid()
+                       ? suppressed_times
+                       : std::nullopt;
+          }));
 }
 
 PolicyStatus<std::string> PolicyService::GetDownloadPreference() const {
@@ -545,6 +553,9 @@ bool AreUpdatesSuppressed(UpdatesSuppressedTimes updates_suppressed_times,
   }
   base::Time::Exploded time_local;
   time.LocalExplode(&time_local);
+  if (!time_local.HasValidValues()) {
+    return false;
+  }
   const bool are_updates_suppressed =
       updates_suppressed_times.contains(time_local.hour, time_local.minute);
   VLOG(0) << __func__ << ": Updates are "

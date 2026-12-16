@@ -29,12 +29,14 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/enterprise_companion/global_constants.h"
+#include "chrome/updater/constants.h"
 #include "chrome/updater/external_constants.h"
 #include "chrome/updater/external_constants_builder.h"
 #include "chrome/updater/external_constants_override.h"
 #include "chrome/updater/policy/dm_policy_manager.h"
 #include "chrome/updater/policy/manager.h"
 #include "chrome/updater/policy/platform_policy_manager.h"
+#include "chrome/updater/policy/policy_manager.h"
 #include "chrome/updater/protos/omaha_settings.pb.h"
 #include "chrome/updater/test/integration_tests_impl.h"
 #include "chrome/updater/test/test_scope.h"
@@ -215,10 +217,6 @@ class FakePolicyManager : public PolicyManagerInterface {
 
   std::optional<UpdatesSuppressedTimes> GetUpdatesSuppressedTimes()
       const override {
-    if (!suppressed_times_.valid()) {
-      return std::nullopt;
-    }
-
     return suppressed_times_;
   }
 
@@ -378,7 +376,7 @@ class FakePolicyManager : public PolicyManagerInterface {
   bool has_active_device_policies_;
   std::optional<bool> cloud_policy_overrides_platform_policy_;
   std::string source_;
-  UpdatesSuppressedTimes suppressed_times_;
+  std::optional<UpdatesSuppressedTimes> suppressed_times_;
   std::optional<int> cache_size_limit_;
   std::optional<int> cache_expiration_time_;
   std::string download_preference_;
@@ -1037,6 +1035,62 @@ TEST_P(PolicyServiceAreUpdatesSuppressedTest, TestCases) {
   EXPECT_EQ(GetParam().expect_updates_suppressed,
             CreatePolicyServiceForTesting({std::move(manager)})
                 ->AreUpdatesSuppressed(time));
+}
+
+#if BUILDFLAG(IS_WIN)
+// Tests that updates aren't suppressed at a time that can't be converted to
+// local time, such as `base::Time::Max()` on Windows.
+TEST_F(PolicyServiceTest, AreUpdatesSuppressedUnconvertibleTime) {
+  EXPECT_FALSE(AreUpdatesSuppressed(
+      {.start_hour_ = 0, .start_minute_ = 0, .duration_minute_ = 960},
+      base::Time::Max()));
+}
+#endif  // BUILDFLAG(IS_WIN)
+
+// Tests that `PolicyService` ignores an invalid `UpdatesSuppressed` policy. A
+// valid policy from another manager applies, with no conflict.
+TEST_F(PolicyServiceTest, UpdatesSuppressedTimesIgnoresInvalid) {
+  static constexpr UpdatesSuppressedTimes kValidTimes = {
+      .start_hour_ = 5, .start_minute_ = 10, .duration_minute_ = 30};
+  base::DictValue invalid_policies;
+  invalid_policies.Set("updatessuppressedstarthour", 24);
+  invalid_policies.Set("updatessuppressedstartmin", 0);
+  invalid_policies.Set("updatessuppresseddurationmin", 60);
+  auto valid_manager = base::MakeRefCounted<FakePolicyManager>(
+      /*has_active_device_policies=*/true, kSourceDMPolicyManager);
+  valid_manager->SetUpdatesSuppressedTimes(kValidTimes);
+
+  // The invalid policy alone doesn't apply.
+  PolicyStatus<UpdatesSuppressedTimes> status =
+      CreatePolicyServiceForTesting(
+          {CreateDictPolicyManager(invalid_policies.Clone()),
+           GetDefaultValuesPolicyManager()})
+          ->GetUpdatesSuppressedTimes();
+  EXPECT_FALSE(status);
+  EXPECT_TRUE(status.all_policies().empty());
+
+  // A valid policy from a lower-priority manager applies instead.
+  status = CreatePolicyServiceForTesting(
+               {CreateDictPolicyManager(invalid_policies.Clone()),
+                valid_manager, GetDefaultValuesPolicyManager()})
+               ->GetUpdatesSuppressedTimes();
+  EXPECT_THAT(status.effective_policy(),
+              Optional(PolicyEntry(kSourceDMPolicyManager, kValidTimes)));
+  EXPECT_FALSE(status.conflict_policy());
+  EXPECT_THAT(status.all_policies(),
+              ElementsAre(PolicyEntry(kSourceDMPolicyManager, kValidTimes)));
+
+  // The invalid policy doesn't conflict with a higher-priority valid policy.
+  status =
+      CreatePolicyServiceForTesting(
+          {valid_manager, CreateDictPolicyManager(std::move(invalid_policies)),
+           GetDefaultValuesPolicyManager()})
+          ->GetUpdatesSuppressedTimes();
+  EXPECT_THAT(status.effective_policy(),
+              Optional(PolicyEntry(kSourceDMPolicyManager, kValidTimes)));
+  EXPECT_FALSE(status.conflict_policy());
+  EXPECT_THAT(status.all_policies(),
+              ElementsAre(PolicyEntry(kSourceDMPolicyManager, kValidTimes)));
 }
 
 TEST_F(PolicyServiceTest, PolicyServiceProxyConfiguration_Get) {

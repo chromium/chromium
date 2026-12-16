@@ -25,10 +25,13 @@ class UpdatesSuppressedTimes {
   friend constexpr bool operator==(const UpdatesSuppressedTimes&,
                                    const UpdatesSuppressedTimes&) = default;
 
+  // Returns true if `start_hour_` is in [0, 23], `start_minute_` is in [0, 59],
+  // and `duration_minute_` is in [0, `kMaxUpdatesSuppressedDurationMinutes`].
   bool valid() const;
 
-  // Returns true if and only if the `hour`:`minute` wall clock time falls
-  // within this suppression period.
+  // Returns true if this suppression period is valid and the `hour`:`minute`
+  // wall clock time falls within it. `hour` must be in [0, 23] and `minute` in
+  // [0, 59].
   bool contains(int hour, int minute) const;
 
   std::string ToString() const;
@@ -64,8 +67,9 @@ class PolicyManagerInterface
   // 0 indicates updates are disabled.
   virtual std::optional<base::TimeDelta> GetLastCheckPeriod() const = 0;
 
-  // For domain-joined machines, checks the current time against the times that
-  // updates are suppressed.
+  // Returns the daily period in which updates are suppressed, or `std::nullopt`
+  // if its start hour, start minute, or duration is missing or isn't an `int`.
+  // The period may be invalid; check it with `UpdatesSuppressedTimes::valid()`.
   virtual std::optional<UpdatesSuppressedTimes> GetUpdatesSuppressedTimes()
       const = 0;
 

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/memory/ref_counted.h"
 #include "base/time/time.h"
 #include "chrome/updater/constants.h"
@@ -16,11 +17,21 @@
 namespace updater {
 
 bool UpdatesSuppressedTimes::valid() const {
-  return start_hour_ != kPolicyNotSet && start_minute_ != kPolicyNotSet &&
-         duration_minute_ != kPolicyNotSet;
+  return start_hour_ >= 0 && start_hour_ <= 23 && start_minute_ >= 0 &&
+         start_minute_ <= 59 && duration_minute_ >= 0 &&
+         duration_minute_ <= kMaxUpdatesSuppressedDurationMinutes;
 }
 
 bool UpdatesSuppressedTimes::contains(int hour, int minute) const {
+  CHECK_GE(hour, 0);
+  CHECK_LE(hour, 23);
+  CHECK_GE(minute, 0);
+  CHECK_LE(minute, 59);
+  // With a valid period and an in-range `hour`:`minute`, the arithmetic below
+  // can't overflow.
+  if (!valid()) {
+    return false;
+  }
   int elapsed_minutes = (hour - start_hour_) * 60 + (minute - start_minute_);
   if (elapsed_minutes >= 0 && elapsed_minutes < duration_minute_) {
     // The given time is in the suppression period that started today.

@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+#include <array>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,6 +20,8 @@
 #include "build/build_config.h"
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
 #include "chrome/updater/constants.h"
+#include "chrome/updater/policy/manager.h"
+#include "chrome/updater/protos/omaha_settings.pb.h"
 #include "chrome/updater/test/unit_test_util.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -351,6 +355,96 @@ TEST(DMPolicyManager, PolicyManagerFromProto) {
   EXPECT_EQ(policy_manager->IsRollbackToTargetVersionAllowed(app_guid),
             std::nullopt);
   EXPECT_EQ(policy_manager->GetTargetVersionPrefix(app_guid), std::nullopt);
+}
+
+// Tests that `DMPolicyManager` ignores `UpdatesSuppressed` values outside the
+// `int` range. It returns in-range values as-is, even invalid ones, which
+// `PolicyService` ignores.
+TEST(DMPolicyManager, UpdatesSuppressedRange) {
+  // Both of these wrap to 9 when narrowed to a 32-bit `int`.
+  static constexpr int64_t kWrapsAbove = (int64_t{1} << 32) + 9;
+  static constexpr int64_t kWrapsBelow = -(int64_t{1} << 32) + 9;
+  static constexpr int64_t kIntMax = std::numeric_limits<int>::max();
+  static constexpr int64_t kIntMin = std::numeric_limits<int>::min();
+  struct TestCase {
+    int64_t start_hour;
+    int64_t start_minute;
+    int64_t duration_min;
+    bool expect_ignored;
+  };
+  static constexpr auto kTestCases = std::to_array<TestCase>({
+      {.start_hour = 9,
+       .start_minute = 30,
+       .duration_min = 120,
+       .expect_ignored = false},
+      {.start_hour = 24,
+       .start_minute = 60,
+       .duration_min = kMaxUpdatesSuppressedDurationMinutes + 1,
+       .expect_ignored = false},
+      {.start_hour = kIntMax,
+       .start_minute = kIntMax,
+       .duration_min = kIntMax,
+       .expect_ignored = false},
+      {.start_hour = kIntMin,
+       .start_minute = kIntMin,
+       .duration_min = kIntMin,
+       .expect_ignored = false},
+      {.start_hour = kIntMax + 1,
+       .start_minute = 30,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = kIntMin - 1,
+       .start_minute = 30,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = kWrapsAbove,
+       .start_minute = 30,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = kWrapsBelow,
+       .start_minute = 30,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = 9,
+       .start_minute = kWrapsAbove,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = 9,
+       .start_minute = kWrapsBelow,
+       .duration_min = 120,
+       .expect_ignored = true},
+      {.start_hour = 9,
+       .start_minute = 30,
+       .duration_min = kWrapsAbove,
+       .expect_ignored = true},
+      {.start_hour = 9,
+       .start_minute = 30,
+       .duration_min = kWrapsBelow,
+       .expect_ignored = true},
+  });
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << test_case.start_hour << ", " << test_case.start_minute
+                 << ", " << test_case.duration_min);
+    ::wireless_android_enterprise_devicemanagement::OmahaSettingsClientProto
+        omaha_settings;
+    auto* updates_suppressed = omaha_settings.mutable_updates_suppressed();
+    updates_suppressed->set_start_hour(test_case.start_hour);
+    updates_suppressed->set_start_minute(test_case.start_minute);
+    updates_suppressed->set_duration_min(test_case.duration_min);
+    const std::optional<UpdatesSuppressedTimes> suppressed_times =
+        base::MakeRefCounted<DMPolicyManager>(omaha_settings)
+            ->GetUpdatesSuppressedTimes();
+    if (test_case.expect_ignored) {
+      EXPECT_EQ(suppressed_times, std::nullopt);
+    } else {
+      const UpdatesSuppressedTimes expected = {
+          .start_hour_ = static_cast<int>(test_case.start_hour),
+          .start_minute_ = static_cast<int>(test_case.start_minute),
+          .duration_minute_ = static_cast<int>(test_case.duration_min)};
+      EXPECT_EQ(suppressed_times, expected);
+    }
+  }
 }
 
 #if BUILDFLAG(IS_MAC)

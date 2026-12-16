@@ -4,6 +4,8 @@
 
 #include "chrome/updater/policy/dm_policy_manager.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +16,7 @@
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -128,10 +131,21 @@ DMPolicyManager::GetUpdatesSuppressedTimes() const {
     return std::nullopt;
   }
 
+  // The proto fields are `int64`. Narrowing a value outside the `int` range
+  // could wrap it into a valid one.
+  const int64_t start_hour = updates_suppressed.start_hour();
+  const int64_t start_minute = updates_suppressed.start_minute();
+  const int64_t duration_min = updates_suppressed.duration_min();
+  if (!base::IsValueInRangeForNumericType<int>(start_hour) ||
+      !base::IsValueInRangeForNumericType<int>(start_minute) ||
+      !base::IsValueInRangeForNumericType<int>(duration_min)) {
+    return std::nullopt;
+  }
+
   return UpdatesSuppressedTimes{
-      .start_hour_ = static_cast<int>(updates_suppressed.start_hour()),
-      .start_minute_ = static_cast<int>(updates_suppressed.start_minute()),
-      .duration_minute_ = static_cast<int>(updates_suppressed.duration_min()),
+      .start_hour_ = static_cast<int>(start_hour),
+      .start_minute_ = static_cast<int>(start_minute),
+      .duration_minute_ = static_cast<int>(duration_min),
   };
 }
 

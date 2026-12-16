@@ -107,10 +107,13 @@ ManagedPreferencePolicyManager::GetLastCheckPeriod() const {
 
 std::optional<UpdatesSuppressedTimes>
 ManagedPreferencePolicyManager::GetUpdatesSuppressedTimes() const {
-  UpdatesSuppressedTimes suppressed_times = [impl_ updatesSuppressed];
-  return suppressed_times.valid()
-             ? std::optional<UpdatesSuppressedTimes>(suppressed_times)
-             : std::nullopt;
+  const UpdatesSuppressedTimes suppressed_times = [impl_ updatesSuppressed];
+  if (suppressed_times.start_hour_ == kPolicyNotSet ||
+      suppressed_times.start_minute_ == kPolicyNotSet ||
+      suppressed_times.duration_minute_ == kPolicyNotSet) {
+    return std::nullopt;
+  }
+  return suppressed_times;
 }
 
 std::optional<std::string>
