@@ -16,6 +16,9 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/models/image_model.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace agents {
 namespace {
@@ -131,6 +134,63 @@ TEST_F(AgentTabControllerTest, InitializesFromExistingActiveTask) {
 
   AgentTabController controller(tab, service);
   EXPECT_EQ(TabActivityState::kWorking, controller.activity_state());
+}
+
+TEST_F(AgentTabControllerTest, NotifiesOnIconChangeAndDoneStateTransitions) {
+  AgentService service(&profile_);
+  SetUpAgentWithConversation(service);
+
+  tabs::MockTabInterface tab;
+  const tabs::TabHandle handle = tab.GetHandle();
+  AgentTabController controller(tab, service);
+
+  base::MockRepeatingCallback<void(TabActivityState)> state_cb;
+  base::MockRepeatingCallback<void(const TabIndicatorInfo&)> info_cb;
+  auto state_sub =
+      controller.RegisterActivityStateChangedCallback(state_cb.Get());
+  auto info_sub =
+      controller.RegisterIndicatorInfoChangedCallback(info_cb.Get());
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {handle};
+  EXPECT_CALL(state_cb, Run(TabActivityState::kWorking));
+  EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
+                                          TabActivityState::kWorking)));
+  ASSERT_TRUE(service.StartTask(kExtensionId, "c1", task));
+  testing::Mock::VerifyAndClearExpectations(&state_cb);
+  testing::Mock::VerifyAndClearExpectations(&info_cb);
+
+  // Updating the agent's icon notifies indicator_info observers without
+  // re-firing activity_state observers.
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  bitmap.eraseColor(SK_ColorBLUE);
+  Agent updated_agent = *service.GetAgent(kExtensionId);
+  updated_agent.icon =
+      ui::ImageModel::FromImageSkia(gfx::ImageSkia::CreateFrom1xBitmap(bitmap));
+  EXPECT_CALL(state_cb, Run(testing::_)).Times(0);
+  EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::agent_icon,
+                                          updated_agent.icon)));
+  service.SetAgentsForTesting({updated_agent});
+  EXPECT_EQ(updated_agent.icon, controller.indicator_info().agent_icon);
+  testing::Mock::VerifyAndClearExpectations(&state_cb);
+  testing::Mock::VerifyAndClearExpectations(&info_cb);
+
+  // Stopping with `done_tabs` notifies kDone, and clearing transitions back to
+  // kIdle.
+  EXPECT_CALL(state_cb, Run(TabActivityState::kDone));
+  EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
+                                          TabActivityState::kDone)));
+  ASSERT_TRUE(service.StopTask(kExtensionId, "c1", {handle}));
+  EXPECT_EQ(TabActivityState::kDone, controller.activity_state());
+  testing::Mock::VerifyAndClearExpectations(&state_cb);
+  testing::Mock::VerifyAndClearExpectations(&info_cb);
+
+  EXPECT_CALL(state_cb, Run(TabActivityState::kIdle));
+  EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
+                                          TabActivityState::kIdle)));
+  service.ClearTabDoneIndicator(handle);
+  EXPECT_EQ(TabActivityState::kIdle, controller.activity_state());
 }
 
 }  // namespace

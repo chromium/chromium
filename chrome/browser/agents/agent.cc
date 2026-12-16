@@ -11,6 +11,14 @@
 
 namespace agents {
 
+TabIndicatorInfo::TabIndicatorInfo() = default;
+TabIndicatorInfo::TabIndicatorInfo(const TabIndicatorInfo&) = default;
+TabIndicatorInfo& TabIndicatorInfo::operator=(const TabIndicatorInfo&) =
+    default;
+TabIndicatorInfo::TabIndicatorInfo(TabIndicatorInfo&&) = default;
+TabIndicatorInfo& TabIndicatorInfo::operator=(TabIndicatorInfo&&) = default;
+TabIndicatorInfo::~TabIndicatorInfo() = default;
+
 Agent::Conversation::Permissions::Permissions() = default;
 Agent::Conversation::Permissions::Permissions(const Permissions&) = default;
 Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(

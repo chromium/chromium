@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
@@ -144,12 +145,13 @@ class AgentService : public KeyedService,
 
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation,
-  // preserves any existing `active_task`, `tab_group_handle`, and
-  // `standalone_tabs` from the previously stored conversation with the same ID
-  // when left unset/empty, and prunes any `standalone_tabs` without active
-  // write access. Completed (`kFinished`) conversations are marked unseen
-  // unless an existing conversation with the same ID and `last_activity_time`
-  // was already completed and seen. Returns false if there is no such agent.
+  // preserves any existing `active_task`, `tab_group_handle`,
+  // `standalone_tabs`, and `done_tabs` from the previously stored conversation
+  // with the same ID when left unset/empty, and prunes any `standalone_tabs`
+  // without active write access. Completed (`kFinished`) conversations are
+  // marked unseen unless an existing conversation with the same ID and
+  // `last_activity_time` was already completed and seen. Returns false if there
+  // is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
@@ -189,18 +191,22 @@ class AgentService : public KeyedService,
 
   // Clears the active task, its permissions, and `standalone_tabs` on the
   // conversation identified by `conversation_id` for the agent backed by
-  // `extension_id` (preserving `tab_group_handle`), and notifies observers.
-  // Returns false if there is no such agent or conversation, or if the
-  // conversation has no active task.
+  // `extension_id` (preserving `tab_group_handle`), marks any eligible
+  // `done_tabs` as done (skipping tabs that are already active), and notifies
+  // observers. Returns false without changing state if there is no such agent,
+  // conversation, or active task, or if any entry in `done_tabs` is null or
+  // lacks read/write permission in the stopping task.
   bool StopTask(const extensions::ExtensionId& extension_id,
-                std::string_view conversation_id);
+                std::string_view conversation_id,
+                base::flat_set<tabs::TabHandle> done_tabs = {});
 
   // Replaces the explicit per-tab activity overrides on the active task of the
   // conversation identified by `conversation_id` for the agent backed by
   // `extension_id`, and notifies observers if they changed. `kWorking` and
-  // `kPaused` entries require `allowed_write_tabs`; `kReading` entries require
-  // `allowed_read_tabs` or `allowed_write_tabs`. Omitted `allowed_write_tabs`
-  // default to `TabActivityState::kWorking`; omitted `allowed_read_tabs` stay
+  // `kPaused` entries require `allowed_write_tabs`; `kReading` and
+  // `kNeedsHumanInput` entries require `allowed_read_tabs` or
+  // `allowed_write_tabs`. Omitted `allowed_write_tabs` default to
+  // `TabActivityState::kWorking`; omitted `allowed_read_tabs` stay
   // `TabActivityState::kIdle`. Passing an empty map resets overrides to those
   // defaults. Returns false without changing state if there is no such agent,
   // conversation, or active task, or if any entry has a null handle or lacks
@@ -211,10 +217,20 @@ class AgentService : public KeyedService,
       base::flat_map<tabs::TabHandle, Agent::Conversation::Task::TabState>
           tab_states);
 
-  // Returns the current activity state for `tab` across all agents' active
-  // tasks, ordered by precedence: `kPausedByUser` > `kWorking` > `kReading` >
-  // `kPausedByAgent` > `kIdle`.
+  // Returns the current activity state for `tab` across all agents, ordered by
+  // precedence: `kPausedByUser` > `kWorking` > `kNeedsHumanInput` > `kReading`
+  // > `kPausedByAgent` > `kDone` > `kIdle`.
   TabActivityState GetTabActivityState(tabs::TabHandle tab) const;
+
+  // Returns the highest-priority tab indicator state and owning agent metadata
+  // for `tab`. Equal-priority ties are broken deterministically by sorted
+  // extension ID.
+  TabIndicatorInfo GetTabIndicatorInfo(tabs::TabHandle tab) const;
+
+  // Clears any `kDone` indicator for `tab` across all conversations (for
+  // example, when the user activates or closes `tab`), notifying observers if
+  // anything changed.
+  void ClearTabDoneIndicator(tabs::TabHandle tab);
 
   // Returns whether agent actuation on `tab` is currently paused by the user.
   bool IsTabActuationPaused(tabs::TabHandle tab) const;
@@ -324,6 +340,15 @@ class AgentService : public KeyedService,
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
   void PrunePausedActuationTabs();
+  // Keeps `done_tab_subscriptions_` synchronized with the union of live
+  // `done_tabs` across all conversations so activation and close clear `kDone`
+  // consistently across Desktop normal windows, non-normal windows, and
+  // Desktop Android.
+  void SyncDoneTabSubscriptions();
+  void OnDoneTabActivated(tabs::TabHandle tab, tabs::TabInterface* tab_ptr);
+  void OnDoneTabWillDetach(tabs::TabHandle tab,
+                           tabs::TabInterface* tab_ptr,
+                           tabs::TabInterface::DetachReason reason);
 #if !BUILDFLAG(IS_ANDROID)
   // Groups newly added active-task write tabs for `(extension_id,
   // conversation_id)` into the conversation's tab group (or records ineligible
@@ -387,6 +412,13 @@ class AgentService : public KeyedService,
   // Observers pruning closed or user-navigated tabs from `agent_created_tabs_`.
   base::flat_map<tabs::TabHandle, std::unique_ptr<AgentCreatedTabObserver>>
       agent_created_tab_observers_;
+  struct DoneTabSubscriptions {
+    base::CallbackListSubscription did_activate;
+    base::CallbackListSubscription will_detach;
+  };
+  // Per-tab activation and detach subscriptions for live tabs currently present
+  // in any conversation's `done_tabs`.
+  base::flat_map<tabs::TabHandle, DoneTabSubscriptions> done_tab_subscriptions_;
   // Tabs in an active task's `allowed_write_tabs` that the user has
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.

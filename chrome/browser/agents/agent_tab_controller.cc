@@ -25,7 +25,7 @@ AgentTabController::AgentTabController(tabs::TabInterface& tab,
                                        AgentService& agent_service)
     : tab_handle_(tab.GetHandle()),
       agent_service_(agent_service),
-      activity_state_(agent_service.GetTabActivityState(tab_handle_)),
+      indicator_info_(agent_service.GetTabIndicatorInfo(tab_handle_)),
       scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   agent_service_observation_.Observe(&agent_service);
 }
@@ -38,14 +38,23 @@ AgentTabController::RegisterActivityStateChangedCallback(
   return activity_state_changed_callbacks_.Add(std::move(callback));
 }
 
+base::CallbackListSubscription
+AgentTabController::RegisterIndicatorInfoChangedCallback(
+    IndicatorInfoChangedCallback callback) {
+  return indicator_info_changed_callbacks_.Add(std::move(callback));
+}
+
 void AgentTabController::OnAgentsChanged() {
-  const TabActivityState next_state =
-      agent_service_->GetTabActivityState(tab_handle_);
-  if (next_state == activity_state_) {
+  TabIndicatorInfo next_info = agent_service_->GetTabIndicatorInfo(tab_handle_);
+  if (next_info == indicator_info_) {
     return;
   }
-  activity_state_ = next_state;
-  activity_state_changed_callbacks_.Notify(activity_state_);
+  const bool state_changed = next_info.state != indicator_info_.state;
+  indicator_info_ = std::move(next_info);
+  if (state_changed) {
+    activity_state_changed_callbacks_.Notify(indicator_info_.state);
+  }
+  indicator_info_changed_callbacks_.Notify(indicator_info_);
 }
 
 }  // namespace agents

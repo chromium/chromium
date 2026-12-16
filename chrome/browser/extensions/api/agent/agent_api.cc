@@ -93,6 +93,7 @@ constexpr char kTooManyConversationsError[] =
 constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
 constexpr char kTooManyReadTabsError[] = "Too many read tabs: maximum is *.";
 constexpr char kTooManyWriteTabsError[] = "Too many write tabs: maximum is *.";
+constexpr char kTooManyDoneTabsError[] = "Too many done tabs: maximum is *.";
 constexpr char kTooManyTabStatesError[] = "Too many tab states: maximum is *.";
 constexpr char kTooManyOriginsError[] = "Too many origins: maximum is *.";
 constexpr char kEmptyIdError[] = "ID must not be empty.";
@@ -284,6 +285,8 @@ agents::Agent::Conversation::Task::TabState ToTaskTabState(
       return TabState::kWorking;
     case api::agent::TabActivityState::kPaused:
       return TabState::kPaused;
+    case api::agent::TabActivityState::kNeedsHumanInput:
+      return TabState::kNeedsHumanInput;
     case api::agent::TabActivityState::kNone:
       break;
   }
@@ -1115,7 +1118,35 @@ ExtensionFunction::ResponseAction AgentStopTaskFunction::Run() {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
 
-  if (!context->service->StopTask(extension_id(), context->conversation_id)) {
+  base::flat_set<tabs::TabHandle> done_tabs;
+  if (params->options && params->options->done_tabs) {
+    const std::vector<int>& done_tab_ids = *params->options->done_tabs;
+    if (done_tab_ids.size() > kMaxTaskTabs) {
+      return RespondNow(
+          Error(kTooManyDoneTabsError, base::NumberToString(kMaxTaskTabs)));
+    }
+    const agents::Agent::Conversation::Permissions& permissions =
+        conversation->active_task->permissions;
+    std::vector<tabs::TabHandle> handles;
+    handles.reserve(done_tab_ids.size());
+    for (int tab_id : done_tab_ids) {
+      base::expected<tabs::TabHandle, std::string> handle =
+          ResolveTabHandle(tab_id, browser_context(), extension());
+      if (!handle.has_value()) {
+        return RespondNow(Error(std::move(handle.error())));
+      }
+      if (!permissions.allowed_read_tabs.contains(*handle) &&
+          !permissions.allowed_write_tabs.contains(*handle)) {
+        return RespondNow(
+            Error(kTabReadPermissionDeniedError, base::NumberToString(tab_id)));
+      }
+      handles.push_back(*handle);
+    }
+    done_tabs = base::flat_set<tabs::TabHandle>(std::move(handles));
+  }
+
+  if (!context->service->StopTask(extension_id(), context->conversation_id,
+                                  std::move(done_tabs))) {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
   return RespondNow(NoArguments());
@@ -1152,13 +1183,13 @@ ExtensionFunction::ResponseAction AgentSetTabStatesFunction::Run() {
   if (!conversation->active_task.has_value()) {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
-
-  using TabState = agents::Agent::Conversation::Task::TabState;
   const agents::Agent::Conversation::Permissions& permissions =
       conversation->active_task->permissions;
+  using TabState = agents::Agent::Conversation::Task::TabState;
   for (const auto& [handle, tab_id] : parsed->tab_ids) {
     switch (parsed->states.at(handle)) {
       case TabState::kReading:
+      case TabState::kNeedsHumanInput:
         if (!permissions.allowed_read_tabs.contains(handle) &&
             !permissions.allowed_write_tabs.contains(handle)) {
           return RespondNow(Error(kTabReadPermissionDeniedError,

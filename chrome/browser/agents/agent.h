@@ -21,8 +21,9 @@
 
 namespace agents {
 
-// Computed profile-wide UI state for a tab aggregated across all active tasks
-// (returned by `AgentService::GetTabActivityState()`).
+// Computed profile-wide UI state for a tab aggregated across all agents
+// (returned by `AgentService::GetTabActivityState()` and
+// `AgentService::GetTabIndicatorInfo()`).
 enum class TabActivityState {
   // No active agent activity on the tab.
   kIdle,
@@ -36,6 +37,29 @@ enum class TabActivityState {
   // An active agent task has write access to the tab, and the agent paused
   // actuation on it.
   kPausedByAgent,
+  // An agent needs human input or attention on the tab.
+  kNeedsHumanInput,
+  // An agent finished working on the tab (unseen by the user).
+  kDone,
+};
+
+// Resolved per-tab indicator state and owning agent metadata returned by
+// `AgentService::GetTabIndicatorInfo()`.
+struct TabIndicatorInfo {
+  TabIndicatorInfo();
+  TabIndicatorInfo(const TabIndicatorInfo&);
+  TabIndicatorInfo& operator=(const TabIndicatorInfo&);
+  TabIndicatorInfo(TabIndicatorInfo&&);
+  TabIndicatorInfo& operator=(TabIndicatorInfo&&);
+  ~TabIndicatorInfo();
+
+  friend bool operator==(const TabIndicatorInfo&,
+                         const TabIndicatorInfo&) = default;
+
+  TabActivityState state = TabActivityState::kIdle;
+  extensions::ExtensionId extension_id;
+  std::u16string agent_name;
+  ui::ImageModel agent_icon;
 };
 
 // Represents a single agent, backed by an extension.
@@ -88,6 +112,7 @@ struct Agent {
         kReading,
         kWorking,
         kPaused,
+        kNeedsHumanInput,
       };
 
       Task();
@@ -136,6 +161,10 @@ struct Agent {
     // (for example, pinned, split, already grouped, or in another window) and
     // are tracked individually instead. Managed by `AgentService`.
     base::flat_set<tabs::TabHandle> standalone_tabs;
+    // Tabs marked as done when this conversation's task stopped, cleared when
+    // the user activates or closes the tab or when a new task starts. Managed
+    // by `AgentService`.
+    base::flat_set<tabs::TabHandle> done_tabs;
   };
 
   // An additional item shown in the agent's flyout menu.

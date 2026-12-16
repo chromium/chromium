@@ -1155,8 +1155,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStates) {
   ])"));
 
   const TabInfo tab1 = GetTabInfo(GetActiveWebContents());
+  const TabInfo tab3 = OpenTab();
   const TabInfo tab2 = OpenTab();
   ASSERT_NE(tab1.handle, tab2.handle);
+  ASSERT_NE(tab2.handle, tab3.handle);
 
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
@@ -1210,6 +1212,36 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStates) {
   EXPECT_EQ(TabActivityState::kWorking,
             service->GetTabActivityState(tab1.handle));
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+
+  // `'needs_human_input'` is permitted on both write and read-only tabs.
+  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
+                      "'c1', [{tabId: %d, state: 'needs_human_input'}, "
+                      "{tabId: %d, state: 'needs_human_input'}]",
+                      tab1.id, tab2.id)));
+  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
+            service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
+            service->GetTabActivityState(tab2.handle));
+
+  // `stopTask()` rejects unpermitted `doneTabs` without stopping the task,
+  // marks inactive permitted tabs (`tab1`) as `kDone`, skips the currently
+  // active tab (`tab2`), and leaves `setTabStates()` unavailable once stopped.
+  EXPECT_EQ(
+      base::StringPrintf("Tab does not have read permission: %d.", tab3.id),
+      CallAgentFunction(extension->id(), "stopTask",
+                        base::StringPrintf("'c1', {doneTabs: [%d]}", tab3.id)));
+  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
+            service->GetTabActivityState(tab1.handle));
+
+  ASSERT_EQ("ok",
+            CallAgentFunction(extension->id(), "stopTask",
+                              base::StringPrintf("'c1', {doneTabs: [%d, %d]}",
+                                                 tab1.id, tab2.id)));
+  EXPECT_EQ(TabActivityState::kDone, service->GetTabActivityState(tab1.handle));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+  EXPECT_EQ("Conversation has no active task: c1.",
+            set_tab_states(base::StringPrintf(
+                "'c1', [{tabId: %d, state: 'needs_human_input'}]", tab1.id)));
 }
 
 // Tests that `chrome.agent.setTabStates()` rejects invalid inputs, missing
@@ -1219,11 +1251,22 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
   ASSERT_TRUE(extension);
 
   ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'active', title: 'Active', status: 'ongoing', lastActivityTime: 0}
+    {id: 'active', title: 'Active', status: 'ongoing', lastActivityTime: 0},
+    {id: 'with_task', title: 'With Task', status: 'ongoing', lastActivityTime: 0}
   ])"));
 
   content::WebContents* tab_contents = GetActiveWebContents();
   const TabInfo tab = GetTabInfo(tab_contents);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+  ASSERT_EQ("ok", CallAgentFunction(
+                      extension->id(), "startTask",
+                      base::StringPrintf(
+                          "'with_task', {title: 'Stop check', permissions: "
+                          "{allowedReadTabs: [%d]}}",
+                          tab.id)));
 
   content::WebContents* incognito_contents =
       PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
@@ -1303,18 +1346,24 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
             base::StringPrintf("'active', {title: 'DevTools', permissions: "
                                "{allowedReadTabs: [%d]}}",
                                devtools_tab_id)));
+    EXPECT_EQ(
+        expected_devtools_error,
+        CallAgentFunction(extension->id(), "stopTask",
+                          base::StringPrintf("'with_task', {doneTabs: [%d]}",
+                                             devtools_tab_id)));
+    EXPECT_TRUE(service->GetAgent(extension->id())
+                    ->conversations[1]
+                    .active_task.has_value());
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  // Reading requires read or write permission, working/paused require write
-  // permission, errors report the first offending tab ID in caller-supplied
-  // order, and failures are atomic without mutating state.
+  // Reading and needs_human_input require read or write permission,
+  // working/paused require write permission, errors report the first offending
+  // tab ID in caller-supplied order, and failures are atomic without mutating
+  // state.
   const TabInfo tab2 = OpenTab();
   ASSERT_LT(tab.handle, tab2.handle);
 
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(true);
   ASSERT_EQ(
       "ok",
       CallAgentFunction(
@@ -1327,6 +1376,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
       base::StringPrintf("Tab does not have write permission: %d.", tab.id),
       set_tab_states(base::StringPrintf(
           "'active', [{tabId: %d, state: 'working'}]", tab.id)));
+  EXPECT_EQ(
+      base::StringPrintf("Tab does not have read permission: %d.", tab2.id),
+      set_tab_states(base::StringPrintf(
+          "'active', [{tabId: %d, state: 'needs_human_input'}]", tab2.id)));
   // Multi-tab batch in reverse handle order reports the first offending tab in
   // caller order, and a valid `'reading'` entry before an unauthorized entry
   // fails atomically without mutating state.
@@ -1344,6 +1397,25 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
           tab.id, tab2.id)));
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab.handle));
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
+
+  // `stopTask()` validates `doneTabs` length and tab IDs without stopping the
+  // active task on failure.
+  EXPECT_EQ("Too many done tabs: maximum is 100.",
+            CallAgentFunction(
+                extension->id(), "stopTask",
+                base::StringPrintf(
+                    "'active', {doneTabs: Array.from({length: 101}, () => %d)}",
+                    tab.id)));
+  EXPECT_EQ("No tab with id: 999999.",
+            CallAgentFunction(extension->id(), "stopTask",
+                              "'active', {doneTabs: [999999]}"));
+  EXPECT_EQ(base::StringPrintf("No tab with id: %d.", incognito_tab_id),
+            CallAgentFunction(extension->id(), "stopTask",
+                              base::StringPrintf("'active', {doneTabs: [%d]}",
+                                                 incognito_tab_id)));
+  EXPECT_TRUE(service->GetAgent(extension->id())
+                  ->conversations[0]
+                  .active_task.has_value());
 }
 
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while

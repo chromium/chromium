@@ -17,7 +17,7 @@
 namespace agents {
 
 // Tab-scoped controller for agents UI. Observes `AgentService` to track
-// this tab's effective agent activity state.
+// this tab's effective agent indicator state and metadata.
 class AgentTabController : public AgentService::Observer {
  public:
   DECLARE_USER_DATA(AgentTabController);
@@ -26,6 +26,8 @@ class AgentTabController : public AgentService::Observer {
 
   using ActivityStateChangedCallback =
       base::RepeatingCallback<void(TabActivityState)>;
+  using IndicatorInfoChangedCallback =
+      base::RepeatingCallback<void(const TabIndicatorInfo&)>;
 
   // `agent_service` must outlive this controller.
   AgentTabController(tabs::TabInterface& tab, AgentService& agent_service);
@@ -33,10 +35,13 @@ class AgentTabController : public AgentService::Observer {
   AgentTabController& operator=(const AgentTabController&) = delete;
   ~AgentTabController() override;
 
-  TabActivityState activity_state() const { return activity_state_; }
+  TabActivityState activity_state() const { return indicator_info_.state; }
+  const TabIndicatorInfo& indicator_info() const { return indicator_info_; }
 
   base::CallbackListSubscription RegisterActivityStateChangedCallback(
       ActivityStateChangedCallback callback);
+  base::CallbackListSubscription RegisterIndicatorInfoChangedCallback(
+      IndicatorInfoChangedCallback callback);
 
   // AgentService::Observer:
   void OnAgentsChanged() override;
@@ -45,11 +50,15 @@ class AgentTabController : public AgentService::Observer {
   const tabs::TabHandle tab_handle_;
   // Safe because the profile-scoped AgentService outlives tabs.
   const raw_ref<AgentService> agent_service_;
-  TabActivityState activity_state_ = TabActivityState::kIdle;
+  TabIndicatorInfo indicator_info_;
 
   using ActivityStateChangedCallbackList =
       base::RepeatingCallbackList<void(TabActivityState)>;
   ActivityStateChangedCallbackList activity_state_changed_callbacks_;
+
+  using IndicatorInfoChangedCallbackList =
+      base::RepeatingCallbackList<void(const TabIndicatorInfo&)>;
+  IndicatorInfoChangedCallbackList indicator_info_changed_callbacks_;
 
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};

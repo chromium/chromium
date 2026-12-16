@@ -106,7 +106,7 @@ dictionary Task {
   TaskPermissions permissions;
 };
 
-// Activity state override for a tab in an active agent task.
+// Activity state override for a tab in an agent conversation's active task.
 enum TabActivityState {
   // The agent is reading or viewing the tab. Requires read or write permission
   // on the tab.
@@ -116,7 +116,19 @@ enum TabActivityState {
   "working",
   // The agent's work on the tab is paused. Requires write permission on the
   // tab.
-  "paused"
+  "paused",
+  // The agent needs human input or attention on the tab. Requires read or
+  // write permission on the tab.
+  "needs_human_input"
+};
+
+// Options when stopping an active task.
+dictionary StopTaskOptions {
+  // Tabs from the stopping task to mark as done until the user activates or
+  // closes them (at most 100 entries). Each tab must belong to the stopping
+  // task's <code>allowedReadTabs</code> or <code>allowedWriteTabs</code>.
+  // Tabs that are already active are skipped.
+  sequence<long> doneTabs;
 };
 
 // Associates a tab with its current activity state override for an active task.
@@ -207,18 +219,19 @@ interface Agent {
   // clears its permissions.
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
   // 256 characters, and match an existing conversation with an active task.
+  // |options|: Optional stop-task options, such as tabs to mark as done.
   // |Returns|: Resolves once the task has been stopped.
-  static Promise<undefined> stopTask(DOMString conversationId);
+  static Promise<undefined> stopTask(DOMString conversationId,
+                                     optional StopTaskOptions options);
 
-  // Replaces the per-tab activity overrides for the active task of an existing
-  // conversation of the calling agent. Tabs marked <code>"working"</code> or
+  // Replaces the per-tab activity overrides for the active task in an existing
+  // conversation of the calling agent. <code>"working"</code> and
   // <code>"paused"</code> require write permission
-  // (<code>allowedWriteTabs</code>); tabs marked <code>"reading"</code> require
-  // read or write permission (<code>allowedReadTabs</code> or
-  // <code>allowedWriteTabs</code>). Omitted <code>allowedWriteTabs</code>
-  // default to <code>"working"</code>; omitted <code>allowedReadTabs</code>
-  // stay idle until explicitly reported as <code>"reading"</code>. Passing an
-  // empty list resets all overrides to those defaults.
+  // (<code>allowedWriteTabs</code>); <code>"reading"</code> and
+  // <code>"needs_human_input"</code> require read or write permission
+  // (<code>allowedReadTabs</code> or <code>allowedWriteTabs</code>). Omitted
+  // <code>allowedWriteTabs</code> default to <code>"working"</code>; omitted
+  // <code>allowedReadTabs</code> stay idle.
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
   // 256 characters, and match an existing conversation with an active task.
   // |tabStates|: The per-tab activity overrides (at most 100 entries).

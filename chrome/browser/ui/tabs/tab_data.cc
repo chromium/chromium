@@ -38,6 +38,7 @@ namespace {
 AgentActivityState ToAgentActivityState(agents::TabActivityState state) {
   switch (state) {
     case agents::TabActivityState::kIdle:
+    case agents::TabActivityState::kDone:
       return AgentActivityState::kNone;
     case agents::TabActivityState::kReading:
       return AgentActivityState::kViewing;
@@ -45,6 +46,7 @@ AgentActivityState ToAgentActivityState(agents::TabActivityState state) {
       return AgentActivityState::kWorking;
     case agents::TabActivityState::kPausedByUser:
     case agents::TabActivityState::kPausedByAgent:
+    case agents::TabActivityState::kNeedsHumanInput:
       return AgentActivityState::kPaused;
   }
 }
