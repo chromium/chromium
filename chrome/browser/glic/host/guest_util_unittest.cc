@@ -25,6 +25,7 @@
 #include "chrome/browser/glic/host/guest_util_internal.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_fre_store.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/prefs/browser_prefs.h"
@@ -1401,6 +1402,177 @@ TEST_F(GuestUtilMultiInstanceTest, ClassifyBlockedGuestNavigation) {
     BlockedGuestNavigation blocked = ClassifyBlockedGuestNavigation(handle);
     EXPECT_EQ(blocked.page_type, mojom::GuestPageType::kSignInRequired);
     EXPECT_EQ(blocked.blocked_url, workforce_auth_url);
+  }
+}
+
+TEST_F(GuestUtilTest, GetSsrMode_NullProfileIsDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicSsr, features::kGlicFreSsr},
+                                {});
+
+  EXPECT_EQ(GetSsrMode(/*profile=*/nullptr), SsrMode::kDisabled);
+  EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(
+      /*profile=*/nullptr, /*guest_main_page_loaded=*/false));
+  EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(
+      /*profile=*/nullptr, /*guest_main_page_loaded=*/true));
+}
+
+TEST_F(GuestUtilTest, GetSsrMode_IndependentConsentedAndFreSsrFlags) {
+  auto set_consented = [&](bool consented) {
+    profile_.GetPrefs()->SetInteger(
+        prefs::kGlicCompletedFre,
+        static_cast<int>(consented ? prefs::FreStatus::kCompleted
+                                   : prefs::FreStatus::kNotStarted));
+    ASSERT_EQ(GlicEnabling::HasConsentedForProfile(&profile_), consented);
+  };
+
+  // Both flags disabled.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({},
+                                  {features::kGlicSsr, features::kGlicFreSsr});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+
+  // kGlicSsr alone (default show_loader_until_main_page_onload=false).
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicSsr},
+                                  {features::kGlicFreSsr});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisableLoaderImmediately);
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+
+  // kGlicSsr alone with show_loader_until_main_page_onload=true.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGlicSsr,
+          {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}}}},
+        {features::kGlicFreSsr});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kShowLoaderUntilMainPageOnload);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+
+  // kGlicFreSsr alone (default show_loader_until_main_page_onload=true).
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicFreSsr},
+                                  {features::kGlicSsr});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kShowLoaderUntilMainPageOnload);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+
+  // kGlicFreSsr alone with show_loader_until_main_page_onload=false.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGlicFreSsr,
+          {{features::kGlicFreSsrShowLoaderUntilMainPageOnload.name,
+            "false"}}}},
+        {features::kGlicSsr});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisabled);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisableLoaderImmediately);
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+
+  // Both flags enabled with independent loader params: consented uses
+  // kGlicShowLoaderUntilMainPageOnload and unconsented uses
+  // kGlicFreSsrShowLoaderUntilMainPageOnload.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGlicSsr,
+          {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}}},
+         {features::kGlicFreSsr,
+          {{features::kGlicFreSsrShowLoaderUntilMainPageOnload.name,
+            "false"}}}},
+        {});
+    set_consented(true);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kShowLoaderUntilMainPageOnload);
+    EXPECT_FALSE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+
+    set_consented(false);
+    EXPECT_EQ(GetSsrMode(&profile_), SsrMode::kDisableLoaderImmediately);
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, false));
+    EXPECT_TRUE(ShouldDisableLoadingOverlayForSsr(&profile_, true));
+  }
+}
+
+TEST_F(GuestUtilMultiInstanceTest, GetSsrMode_GeicProviderRespectsGeicSsrOnly) {
+  base::test::ScopedFeatureList geic_feature_list;
+  geic_feature_list.InitWithFeatures({features::kGeic, features::kGeicFre}, {});
+  TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
+      "https://business.gemini.google/home/cid/abc123", "geic_ssr_profile");
+  ASSERT_EQ(GetGlicProviderSpec(profile).GetSettingsSectionId(),
+            kGeminiEnterpriseSettingsSectionId);
+
+  // Consumer flags do not enable SSR for GEiC.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicSsr, features::kGlicFreSsr},
+                                  {features::kGeicSsr});
+    EXPECT_EQ(GetSsrMode(profile), SsrMode::kDisabled);
+  }
+
+  // Unconsented GEiC stays disabled even with kGeicSsr and kGlicFreSsr enabled
+  // because GEiC does not support FRE SSR.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGeicSsr, features::kGlicFreSsr},
+                                  {});
+    ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile));
+    EXPECT_EQ(GetSsrMode(profile), SsrMode::kDisabled);
+  }
+
+  // Consented GEiC follows kGeicSsr.
+  GetGlicProviderSpec(profile).GetFreStore().SetStatus(
+      profile, prefs::FreStatus::kCompleted);
+  ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile));
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGeicSsr, {}},
+         {features::kGlicSsr,
+          {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}}}},
+        {});
+    EXPECT_EQ(GetSsrMode(profile), SsrMode::kShowLoaderUntilMainPageOnload);
   }
 }
 }  // namespace

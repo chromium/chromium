@@ -42,31 +42,63 @@ TEST(GlicProviderSpecImplTest, PromoBodyStringId) {
 TEST(GlicProviderSpecImplTest, GeminiSupportsSsrFollowsGlicSsr) {
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(features::kGlicSsr);
-    EXPECT_TRUE(
-        CreateGlicProviderSpec(GlicProvider::kGemini, {})->SupportsSsr());
+    feature_list.InitWithFeatures({features::kGlicSsr},
+                                  {features::kGlicFreSsr});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
+    EXPECT_TRUE(spec->SupportsSsr());
+    EXPECT_FALSE(spec->SupportsFreSsr());
   }
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(features::kGlicSsr);
+    feature_list.InitWithFeatures({features::kGlicFreSsr},
+                                  {features::kGlicSsr});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
+    EXPECT_FALSE(spec->SupportsSsr());
+    EXPECT_TRUE(spec->SupportsFreSsr());
+  }
+}
+
+TEST(GlicProviderSpecImplTest, GeminiSupportsFreSsrFollowsGlicFreSsr) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(features::kGlicFreSsr);
+    EXPECT_TRUE(
+        CreateGlicProviderSpec(GlicProvider::kGemini, {})->SupportsFreSsr());
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kGlicFreSsr);
     EXPECT_FALSE(
-        CreateGlicProviderSpec(GlicProvider::kGemini, {})->SupportsSsr());
+        CreateGlicProviderSpec(GlicProvider::kGemini, {})->SupportsFreSsr());
   }
 }
 
 TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsSsrFollowsGeicSsr) {
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeatures({features::kGeicSsr}, {features::kGlicSsr});
-    EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
-                    ->SupportsSsr());
+    feature_list.InitWithFeatures({features::kGeicSsr},
+                                  {features::kGlicSsr, features::kGlicFreSsr});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
+    EXPECT_TRUE(spec->SupportsSsr());
+    EXPECT_FALSE(spec->SupportsFreSsr());
   }
-  // kGlicSsr only applies to consumer Gemini.
+  // kGlicSsr and kGlicFreSsr only apply to consumer Gemini.
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeatures({features::kGlicSsr}, {features::kGeicSsr});
+    feature_list.InitWithFeatures({features::kGlicSsr, features::kGlicFreSsr},
+                                  {features::kGeicSsr});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
+    EXPECT_FALSE(spec->SupportsSsr());
+    EXPECT_FALSE(spec->SupportsFreSsr());
+  }
+  // GEiC does not yet support FRE SSR even when kGeicSsr and kGlicFreSsr are
+  // enabled.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGeicSsr, features::kGlicFreSsr},
+                                  {});
     EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
-                     ->SupportsSsr());
+                     ->SupportsFreSsr());
   }
 }
 

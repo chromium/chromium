@@ -20,8 +20,6 @@
 #include "chrome/browser/glic/host/glic_panel_interaction_util.h"
 #include "chrome/browser/glic/host/glic_theme_util.h"
 #include "chrome/browser/glic/host/guest_util.h"
-#include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/prefs/prefs_tab_helper.h"
@@ -76,19 +74,6 @@ GlicOverlayContentsManager::GlicOverlayContentsManager(
 
 GlicOverlayContentsManager::~GlicOverlayContentsManager() {
   Observe(nullptr);
-}
-
-// static
-bool GlicOverlayContentsManager::ShouldDisableLoadingOverlay(
-    Profile* profile,
-    bool guest_main_page_loaded) {
-  if (!GetGlicProviderSpec(profile).SupportsSsr()) {
-    return false;
-  }
-  if (features::kGlicShowLoaderUntilMainPageOnload.Get()) {
-    return guest_main_page_loaded;
-  }
-  return true;
 }
 
 content::WebContents* GlicOverlayContentsManager::EnsureWebContents() {
@@ -175,7 +160,7 @@ mojom::OverlayStatePtr GlicOverlayContentsManager::DetermineOverlayState(
   // overlay is disabled, the guest WebContents is shown and no overlay is
   // needed.
   if (guest_state != GuestState::kLoading ||
-      ShouldDisableLoadingOverlay(profile, guest_main_page_loaded)) {
+      ShouldDisableLoadingOverlayForSsr(profile, guest_main_page_loaded)) {
     return nullptr;
   }
 

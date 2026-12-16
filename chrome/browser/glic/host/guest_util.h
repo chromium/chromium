@@ -167,6 +167,33 @@ mojom::Platform GetGlicPlatform();
 // user has already completed onboarding or if `profile` is null.
 std::optional<std::string> GetOnboardingArm(Profile* profile);
 
+// Server-side rendering (SSR) loading behavior for a profile's current consent
+// state and provider.
+enum class SsrMode {
+  // SSR is disabled for this profile's current state; keep showing Chrome's
+  // loading overlay / placeholder until the web client connects, and omit SSR
+  // onboarding headers.
+  kDisabled,
+  // SSR is enabled, and Chrome keeps its loading overlay / placeholder visible
+  // until the guest main page finishes its `window.onload` event.
+  kShowLoaderUntilMainPageOnload,
+  // SSR is enabled, and Chrome skips its loading overlay / placeholder
+  // immediately rather than waiting for `window.onload`.
+  kDisableLoaderImmediately,
+};
+
+// Returns the active SSR mode for `profile`, selecting between consented
+// input-area SSR (`GlicProviderSpec::SupportsSsr()`) and unconsented FRE SSR
+// (`GlicProviderSpec::SupportsFreSsr()`) based on
+// `GlicEnabling::HasConsentedForProfile()`.
+SsrMode GetSsrMode(Profile* profile);
+
+// Returns true if Chrome's loading overlay / native loading placeholder should
+// be suppressed for `profile` given whether the guest main page has completed
+// its `window.onload` event.
+bool ShouldDisableLoadingOverlayForSsr(Profile* profile,
+                                       bool guest_main_page_loaded);
+
 // Populates the WebClientInitialState fields that do not depend on the
 // page handler.
 void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,

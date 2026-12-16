@@ -5836,6 +5836,14 @@
     "expiry_milestone": 165
   },
   {
+    "name": "glic-fre-ssr",
+    "owners": [
+      "dewittj@chromium.org",
+      "//chrome/browser/glic/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "glic-guest-url-presets",
     "owners": [
       "cuianthony@google.com",

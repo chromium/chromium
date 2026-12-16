@@ -126,6 +126,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/skills/features.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
+#include "components/sync/base/command_line_switches.h"
 #include "components/sync_device_info/remote_device_info.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -272,6 +273,7 @@ struct TestParams {
   bool enable_execute_js = false;
   bool enable_drive_picker = false;
   bool enable_ssr = false;
+  bool enable_fre_ssr = false;
   // Latches the profile to Gemini Enterprise in Chrome (GEiC) instead of
   // consumer Gemini, with the mock client as the GE guest.
   bool geic = false;
@@ -289,6 +291,11 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
       enabled_features.push_back({features::kGlicSsr, {}});
     } else {
       disabled_features.push_back(features::kGlicSsr);
+    }
+    if (GetParam().enable_fre_ssr) {
+      enabled_features.push_back({features::kGlicFreSsr, {}});
+    } else {
+      disabled_features.push_back(features::kGlicFreSsr);
     }
     test_param_features_.InitWithFeaturesAndParameters(enabled_features,
                                                        disabled_features);
@@ -320,6 +327,9 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
     }
     if (info.param.enable_ssr) {
       result.push_back("EnableSsr");
+    }
+    if (info.param.enable_fre_ssr) {
+      result.push_back("EnableFreSsr");
     }
     if (info.param.geic) {
       result.push_back("Geic");
@@ -3859,6 +3869,14 @@ class GlicApiTestWithRequestMonitor : public GlicApiTest {
         &GlicApiTestWithRequestMonitor::OnHttpRequest, base::Unretained(this)));
   }
 
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    GlicApiTest::SetUpCommandLine(command_line);
+    // Disable Sync so SyncEngineBackend does not schedule delayed retry tasks
+    // on ThreadPool that outlive TearDown() and race ~ScopedFeatureList() on
+    // Android.
+    command_line->AppendSwitch(syncer::kDisableSync);
+  }
+
   // Returns a copy of observed requests. Requests are appended on the
   // EmbeddedTestServer's IO thread and read on the test's main UI thread, so
   // access is synchronized with a lock to prevent data races.
@@ -3954,7 +3972,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithRequestMonitor,
   auto* main_request = find_request(GetGuestURL().GetPath());
   ASSERT_TRUE(main_request);
   EXPECT_THAT(main_request->headers, base_header_matcher);
-  if (GetParam().enable_ssr) {
+  if (GetParam().enable_fre_ssr) {
     EXPECT_THAT(
         main_request->headers,
         testing::AllOf(
@@ -6289,6 +6307,9 @@ INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithRequestMonitor,
                          testing::Values(TestParams{},
                                          TestParams{.enable_ssr = true},
+                                         TestParams{.enable_fre_ssr = true},
+                                         TestParams{.enable_ssr = true,
+                                                    .enable_fre_ssr = true},
                                          TestParams{.geic = true}),
                          &WithTestParams::PrintTestVariant);
 

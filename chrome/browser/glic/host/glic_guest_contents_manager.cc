@@ -1082,8 +1082,7 @@ void GlicGuestContentsManager::MaybeMarkGuestMainPageLoaded() {
   }
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  if (GetGlicProviderSpec(profile).SupportsSsr() &&
-      features::kGlicShowLoaderUntilMainPageOnload.Get()) {
+  if (GetSsrMode(profile) == SsrMode::kShowLoaderUntilMainPageOnload) {
     GuestStatus next = *guest_status_;
     next.main_page_loaded = true;
     base::WeakPtr<GlicGuestContentsManager> self =

@@ -37,6 +37,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_enums.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/context/glic_delegating_sharing_manager.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_provider.h"
@@ -61,6 +62,7 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/skills/public/skill.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -465,6 +467,28 @@ class TestGlicHost {
   std::vector<mojo::PendingRemote<mojom::WebClientHandler>> remotes_;
 };
 
+class MainPageLoadedCounter {
+ public:
+  explicit MainPageLoadedCounter(GlicGuestContentsManager& manager)
+      : subscription_(manager.guest_status().AddObserver(
+            base::BindRepeating(&MainPageLoadedCounter::OnGuestStatusChanged,
+                                base::Unretained(this)))) {}
+
+  int count() const { return count_; }
+
+ private:
+  void OnGuestStatusChanged(const GuestStatus& status) {
+    if (status.main_page_loaded && !was_main_page_loaded_) {
+      ++count_;
+    }
+    was_main_page_loaded_ = status.main_page_loaded;
+  }
+
+  int count_ = 0;
+  bool was_main_page_loaded_ = false;
+  base::CallbackListSubscription subscription_;
+};
+
 }  // namespace
 
 TEST(GlicGuestContentsManagerTest,
@@ -681,6 +705,8 @@ TEST_F(GlicGuestContentsManagerNavigationTest,
   ssr_loader.InitAndEnableFeatureWithParameters(
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
 
   GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());
@@ -725,18 +751,11 @@ TEST_F(GlicGuestContentsManagerNavigationTest,
   ssr_loader.InitAndEnableFeatureWithParameters(
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
 
-  int main_page_loaded_count = 0;
-  bool was_main_page_loaded = false;
   GlicGuestContentsManager manager;
-  base::CallbackListSubscription main_page_loaded_subscription =
-      manager.guest_status().AddObserver(
-          base::BindLambdaForTesting([&](const GuestStatus& status) {
-            if (status.main_page_loaded && !was_main_page_loaded) {
-              ++main_page_loaded_count;
-            }
-            was_main_page_loaded = status.main_page_loaded;
-          }));
+  MainPageLoadedCounter loaded_counter(manager);
   manager.AttachGuestContentsForTesting(web_contents());
 
   content::TestNavigationThrottleInserter throttle_inserter(
@@ -820,7 +839,7 @@ TEST_F(GlicGuestContentsManagerNavigationTest,
   // is cancelled, the pre-onload stage is preserved so `onload` still
   // completes normally afterward.
   {
-    const int baseline_loaded_count = main_page_loaded_count;
+    const int baseline_loaded_count = loaded_counter.count();
     auto regular_nav = content::NavigationSimulator::CreateBrowserInitiated(
         GURL("https://gemini.google.com/app"), web_contents());
     regular_nav->SetKeepLoading(true);
@@ -842,13 +861,13 @@ TEST_F(GlicGuestContentsManagerNavigationTest,
     EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload);
     EXPECT_FALSE(manager.guest_status()->main_page_loaded);
-    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count);
+    EXPECT_EQ(loaded_counter.count(), baseline_loaded_count);
 
     regular_nav->StopLoading();
     EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
     EXPECT_TRUE(manager.guest_status()->main_page_loaded);
-    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count + 1);
+    EXPECT_EQ(loaded_counter.count(), baseline_loaded_count + 1);
 
     // 4. Cancelling a disallowed navigation after `onload` restores both
     // `kClientLoadTimeoutAfterOnload` and `guest_status()->main_page_loaded`
@@ -866,7 +885,110 @@ TEST_F(GlicGuestContentsManagerNavigationTest,
     EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
               ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
     EXPECT_TRUE(manager.guest_status()->main_page_loaded);
-    EXPECT_EQ(main_page_loaded_count, baseline_loaded_count + 2);
+    EXPECT_EQ(loaded_counter.count(), baseline_loaded_count + 2);
+  }
+}
+
+TEST_F(GlicGuestContentsManagerNavigationTest,
+       MainPageOnloadIgnoredWhenUnconsented) {
+  base::test::ScopedFeatureList ssr_loader;
+  ssr_loader.InitWithFeaturesAndParameters(
+      {{features::kGlicSsr,
+        {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}}}},
+      {features::kGlicFreSsr});
+
+  GlicGuestContentsManager manager;
+  MainPageLoadedCounter loaded_counter(manager);
+  manager.AttachGuestContentsForTesting(web_contents());
+
+  // Unconsented profiles still advance timeout load stages on onload, but must
+  // not mark `guest_status()->main_page_loaded` or notify observers.
+  for (prefs::FreStatus fre_status :
+       {prefs::FreStatus::kNotStarted, prefs::FreStatus::kIncomplete}) {
+    profile()->GetPrefs()->SetInteger(prefs::kGlicCompletedFre,
+                                      static_cast<int>(fre_status));
+    ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://gemini.google.com/app"));
+    EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
+              ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
+    EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(loaded_counter.count(), 0);
+  }
+
+  // Once the profile consents, main-page onload updates `guest_status()`.
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/app"));
+  EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
+            ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
+  EXPECT_TRUE(manager.guest_status()->main_page_loaded);
+  EXPECT_EQ(loaded_counter.count(), 1);
+}
+
+TEST_F(GlicGuestContentsManagerNavigationTest,
+       MainPageOnloadHandledWhenFreSsrEnabledForUnconsented) {
+  GlicGuestContentsManager manager;
+  MainPageLoadedCounter loaded_counter(manager);
+  manager.AttachGuestContentsForTesting(web_contents());
+
+  // kGlicFreSsr defaults to show_loader_until_main_page_onload=true, so
+  // unconsented profiles mark `guest_status()->main_page_loaded` and notify
+  // observers, while consented profiles do not when kGlicSsr is disabled.
+  {
+    base::test::ScopedFeatureList fre_ssr_default;
+    fre_ssr_default.InitWithFeatures({features::kGlicFreSsr},
+                                     {features::kGlicSsr});
+
+    profile()->GetPrefs()->SetInteger(
+        prefs::kGlicCompletedFre,
+        static_cast<int>(prefs::FreStatus::kCompleted));
+    ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://gemini.google.com/app"));
+    EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(loaded_counter.count(), 0);
+
+    int expected_count = 0;
+    for (prefs::FreStatus fre_status :
+         {prefs::FreStatus::kNotStarted, prefs::FreStatus::kIncomplete}) {
+      profile()->GetPrefs()->SetInteger(prefs::kGlicCompletedFre,
+                                        static_cast<int>(fre_status));
+      ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+
+      content::NavigationSimulator::NavigateAndCommitFromBrowser(
+          web_contents(), GURL("https://gemini.google.com/app"));
+      EXPECT_EQ(manager.ReasonForClientLoadTimeoutForTesting(),
+                ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
+      EXPECT_TRUE(manager.guest_status()->main_page_loaded);
+      EXPECT_EQ(loaded_counter.count(), ++expected_count);
+    }
+  }
+
+  // When kGlicFreSsr overrides show_loader_until_main_page_onload=false, the
+  // loader is disabled immediately so onload does not mark `main_page_loaded`.
+  {
+    base::test::ScopedFeatureList fre_ssr_immediate;
+    fre_ssr_immediate.InitWithFeaturesAndParameters(
+        {{features::kGlicFreSsr,
+          {{features::kGlicFreSsrShowLoaderUntilMainPageOnload.name,
+            "false"}}}},
+        {features::kGlicSsr});
+
+    profile()->GetPrefs()->SetInteger(
+        prefs::kGlicCompletedFre,
+        static_cast<int>(prefs::FreStatus::kNotStarted));
+    ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+
+    const int count_before = loaded_counter.count();
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://gemini.google.com/app"));
+    EXPECT_FALSE(manager.guest_status()->main_page_loaded);
+    EXPECT_EQ(loaded_counter.count(), count_before);
   }
 }
 
@@ -1921,6 +2043,8 @@ TEST_F(GlicGuestContentsManagerConsumerNavigationTest,
   ssr_loader.InitAndEnableFeatureWithParameters(
       features::kGlicSsr,
       {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
 
   GlicGuestContentsManager manager;
   manager.AttachGuestContentsForTesting(web_contents());

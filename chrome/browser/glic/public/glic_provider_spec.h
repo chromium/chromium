@@ -283,8 +283,12 @@ class GlicProviderSpec {
   GetTextSelectionContextMenuFeatureParams() const = 0;
   virtual GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
       const = 0;
-  // Whether this provider's guest supports server-side rendering.
+  // Whether this provider's guest supports server-side rendering for the
+  // consented initial input area.
   virtual bool SupportsSsr() const = 0;
+  // Whether this provider's guest supports server-side rendering for the
+  // unconsented first-run experience (FRE).
+  virtual bool SupportsFreSsr() const = 0;
   // Whether this provider's guest loads the Glic API bundle from
   // `chrome__glic_api.js` instead of the legacy `glic-bootstrap` postMessage.
   virtual bool SupportsApiBundleResource() const = 0;

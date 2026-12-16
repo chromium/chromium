@@ -2104,6 +2104,10 @@ inline constexpr char kGlicSsrName[] = "Glic SSR";
 inline constexpr char kGlicSsrDescription[] =
     "Enables server-side rendering for Glic.";
 
+inline constexpr char kGlicFreSsrName[] = "Glic FRE SSR";
+inline constexpr char kGlicFreSsrDescription[] =
+    "Enables server-side rendering for the Glic first-run experience (FRE).";
+
 inline constexpr char kGlicActivityHubName[] = "Glic Activity Hub";
 inline constexpr char kGlicActivityHubDescription[] =
     "Enables the unified Activity Hub for tracking asynchronous Glic "

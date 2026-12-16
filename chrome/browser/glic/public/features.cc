@@ -394,6 +394,10 @@ BASE_FEATURE(kGlicSsr, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kGlicShowLoaderUntilMainPageOnload{
     &kGlicSsr, "show_loader_until_main_page_onload", false};
 
+BASE_FEATURE(kGlicFreSsr, base::FEATURE_DISABLED_BY_DEFAULT);
+const base::FeatureParam<bool> kGlicFreSsrShowLoaderUntilMainPageOnload{
+    &kGlicFreSsr, "show_loader_until_main_page_onload", true};
+
 // Default-enabled platforms: all (client data storage API for the Glic guest).
 BASE_FEATURE(kGlicClientDataStorage, base::FEATURE_ENABLED_BY_DEFAULT);
 

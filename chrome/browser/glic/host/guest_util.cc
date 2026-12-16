@@ -915,6 +915,39 @@ std::optional<std::string> GetOnboardingArm(Profile* profile) {
   return "2";
 }
 
+SsrMode GetSsrMode(Profile* profile) {
+  if (!profile) {
+    return SsrMode::kDisabled;
+  }
+  const GlicProviderSpec& spec = GetGlicProviderSpec(profile);
+  if (GlicEnabling::HasConsentedForProfile(profile)) {
+    if (!spec.SupportsSsr()) {
+      return SsrMode::kDisabled;
+    }
+    return features::kGlicShowLoaderUntilMainPageOnload.Get()
+               ? SsrMode::kShowLoaderUntilMainPageOnload
+               : SsrMode::kDisableLoaderImmediately;
+  }
+  if (!spec.SupportsFreSsr()) {
+    return SsrMode::kDisabled;
+  }
+  return features::kGlicFreSsrShowLoaderUntilMainPageOnload.Get()
+             ? SsrMode::kShowLoaderUntilMainPageOnload
+             : SsrMode::kDisableLoaderImmediately;
+}
+
+bool ShouldDisableLoadingOverlayForSsr(Profile* profile,
+                                       bool guest_main_page_loaded) {
+  switch (GetSsrMode(profile)) {
+    case SsrMode::kDisabled:
+      return false;
+    case SsrMode::kShowLoaderUntilMainPageOnload:
+      return guest_main_page_loaded;
+    case SsrMode::kDisableLoaderImmediately:
+      return true;
+  }
+}
+
 void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
                                       Profile* profile) {
   auto* glic_service = GlicKeyedService::Get(profile);

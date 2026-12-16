@@ -358,9 +358,11 @@ class GlicWebContentsManagerOverlayBrowserTest
     : public GlicWebContentsManagerImplBrowserTest {
  public:
   GlicWebContentsManagerOverlayBrowserTest() {
-    // Disable kGlicSsr so the static page's onload does not dismiss the
-    // loading panel / native placeholder while tests inspect overlay state.
-    ssr_feature_list_.InitAndDisableFeature(features::kGlicSsr);
+    // Disable kGlicSsr and kGlicFreSsr so the static page's onload does not
+    // dismiss the loading panel / native placeholder while tests inspect
+    // overlay state.
+    ssr_feature_list_.InitWithFeatures(
+        {}, {features::kGlicSsr, features::kGlicFreSsr});
     // Setting a static HTML page prevents the guest from bootstrapping a
     // GlicWebClient, avoiding race conditions where the guest loads quickly
     // and prematurely dismisses the loading panel or deletes the overlay.
@@ -2230,6 +2232,57 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerSsrOverlayBrowserTest,
   EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
 }
 
+using GlicWebContentsManagerSsrOverlayParamBrowserTest =
+    WithNativePlaceholderParam<GlicWebContentsManagerSsrOverlayBrowserTest>;
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicWebContentsManagerSsrOverlayParamBrowserTest,
+                         testing::Bool(),
+                         &NativePlaceholderParamName);
+
+IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerSsrOverlayParamBrowserTest,
+                       KeepsLoadingOverlayForUnconsentedProfileUntilReady) {
+  service()->enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
+
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return manager->guest_contents_manager()
+            .ReasonForClientLoadTimeoutForTesting();
+      },
+      ClientLoadErrorReason::kClientLoadTimeoutAfterOnload));
+
+  // Unconsented profiles do not receive SSR input-area HTML, so kGlicSsr must
+  // keep the loading overlay / native loading placeholder visible until the
+  // guest web client connects.
+  EXPECT_EQ(manager->guest_state(),
+            GlicWebContentsManagerImpl::GuestState::kLoading);
+  EXPECT_EQ(manager->state(), LoadingDisplayState());
+  EXPECT_EQ(manager->IsShowingNativeLoading(), GetParam());
+  EXPECT_EQ(instance->host().IsShowingNativeLoading(), GetParam());
+  if (GetParam()) {
+    EXPECT_EQ(manager->active_web_contents(), nullptr);
+  } else {
+    EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
+  }
+  mojom::OverlayStatePtr overlay_state = manager->GetOverlayStateForTesting();
+  ASSERT_TRUE(overlay_state && overlay_state->is_loading());
+
+  // Once the guest web client connects, the panel transitions to the guest.
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  EXPECT_FALSE(manager->IsShowingNativeLoading());
+  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
+  EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
+  EXPECT_FALSE(manager->GetOverlayStateForTesting());
+}
+
 // Same as `GlicWebContentsManagerSsrOverlayBrowserTest`, but the profile is
 // latched to Gemini Enterprise, which doesn't support SSR.
 class GlicWebContentsManagerGeicSsrOverlayBrowserTest
@@ -2275,22 +2328,31 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerGeicSsrOverlayBrowserTest,
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
 }
 
-class GlicWebContentsManagerShowLoaderUntilMainPageOnloadBrowserTest
+class GlicWebContentsManagerShowLoaderUntilMainPageOnloadBaseBrowserTest
     : public GlicWebContentsManagerOverlayBrowserTest {
+ public:
+  GlicWebContentsManagerShowLoaderUntilMainPageOnloadBaseBrowserTest() {
+    ssr_onload_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGlicSsr,
+        {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList ssr_onload_feature_list_;
+};
+
+class GlicWebContentsManagerShowLoaderUntilMainPageOnloadBrowserTest
+    : public GlicWebContentsManagerShowLoaderUntilMainPageOnloadBaseBrowserTest {
  public:
   GlicWebContentsManagerShowLoaderUntilMainPageOnloadBrowserTest() {
     // Disables the native loading placeholder, which would replace the loading
     // overlay this fixture checks for.
-    feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/{{features::kGlicSsr,
-                               {{features::kGlicShowLoaderUntilMainPageOnload
-                                     .name,
-                                 "true"}}}},
-        /*disabled_features=*/{features::kGlicNativeLoadingPlaceholder});
+    placeholder_feature_list_.InitAndDisableFeature(
+        features::kGlicNativeLoadingPlaceholder);
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_;
+  base::test::ScopedFeatureList placeholder_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(
@@ -2343,6 +2405,184 @@ IN_PROC_BROWSER_TEST_F(
     return manager->state() ==
            GlicWebContentsManagerImpl::DisplayState::kShowingGuest;
   }));
+  EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
+  EXPECT_FALSE(manager->GetOverlayStateForTesting());
+}
+
+using GlicWebContentsManagerShowLoaderUntilMainPageOnloadParamBrowserTest =
+    WithNativePlaceholderParam<
+        GlicWebContentsManagerShowLoaderUntilMainPageOnloadBaseBrowserTest>;
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    GlicWebContentsManagerShowLoaderUntilMainPageOnloadParamBrowserTest,
+    testing::Bool(),
+    &NativePlaceholderParamName);
+
+IN_PROC_BROWSER_TEST_P(
+    GlicWebContentsManagerShowLoaderUntilMainPageOnloadParamBrowserTest,
+    KeepsLoadingOverlayAfterMainPageOnloadForUnconsentedProfile) {
+  service()->enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
+
+  // Wait for the static /title1.html guest page to finish loading and fire
+  // DocumentOnLoadCompletedInPrimaryMainFrame.
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return manager->guest_contents_manager()
+            .ReasonForClientLoadTimeoutForTesting();
+      },
+      ClientLoadErrorReason::kClientLoadTimeoutAfterOnload));
+
+  // For unconsented profiles, guest main-page onload must not mark
+  // `guest_status()->main_page_loaded` or dismiss the loading overlay /
+  // placeholder.
+  EXPECT_FALSE(
+      manager->guest_contents_manager().guest_status()->main_page_loaded);
+  EXPECT_EQ(manager->guest_state(),
+            GlicWebContentsManagerImpl::GuestState::kLoading);
+  EXPECT_EQ(manager->state(), LoadingDisplayState());
+  EXPECT_EQ(manager->IsShowingNativeLoading(), GetParam());
+  EXPECT_EQ(instance->host().IsShowingNativeLoading(), GetParam());
+  if (GetParam()) {
+    EXPECT_EQ(manager->active_web_contents(), nullptr);
+  } else {
+    EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
+  }
+  mojom::OverlayStatePtr overlay_state = manager->GetOverlayStateForTesting();
+  ASSERT_TRUE(overlay_state && overlay_state->is_loading());
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  EXPECT_FALSE(manager->IsShowingNativeLoading());
+  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
+  EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
+  EXPECT_FALSE(manager->GetOverlayStateForTesting());
+}
+
+class GlicWebContentsManagerFreSsrOverlayBaseBrowserTest
+    : public GlicWebContentsManagerOverlayBrowserTest {
+ public:
+  GlicWebContentsManagerFreSsrOverlayBaseBrowserTest() {
+    // Enable kGlicFreSsr alone (default show_loader_until_main_page_onload is
+    // true) while kGlicSsr remains disabled by the base fixture.
+    fre_ssr_feature_list_.InitAndEnableFeature(features::kGlicFreSsr);
+  }
+
+ private:
+  base::test::ScopedFeatureList fre_ssr_feature_list_;
+};
+
+using GlicWebContentsManagerFreSsrOverlayParamBrowserTest =
+    WithNativePlaceholderParam<
+        GlicWebContentsManagerFreSsrOverlayBaseBrowserTest>;
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicWebContentsManagerFreSsrOverlayParamBrowserTest,
+                         testing::Bool(),
+                         &NativePlaceholderParamName);
+
+IN_PROC_BROWSER_TEST_P(
+    GlicWebContentsManagerFreSsrOverlayParamBrowserTest,
+    ShowsLoadingOverlayUntilMainPageOnloadForUnconsentedProfile) {
+  service()->enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+
+  // Before the guest main page completes its onload event, the loading overlay
+  // / native loading placeholder must be shown under default kGlicFreSsr.
+  {
+    GlicWebContentsManagerImpl direct_manager(
+        GetProfile(), &service()->enabling(), /*initially_hidden=*/false);
+    direct_manager.SetVisibility(content::Visibility::VISIBLE);
+    direct_manager.guest_contents_manager().Load();
+    EXPECT_EQ(direct_manager.state(), LoadingDisplayState());
+    EXPECT_EQ(direct_manager.IsShowingNativeLoading(), GetParam());
+    auto initial_overlay_state = direct_manager.GetOverlayStateForTesting();
+    ASSERT_TRUE(initial_overlay_state && initial_overlay_state->is_loading());
+  }
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
+
+  // Wait for the static /title1.html guest page to finish loading and fire
+  // DocumentOnLoadCompletedInPrimaryMainFrame.
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
+
+  EXPECT_TRUE(
+      manager->guest_contents_manager().guest_status()->main_page_loaded);
+  EXPECT_EQ(manager->guest_state(),
+            GlicWebContentsManagerImpl::GuestState::kLoading);
+  EXPECT_FALSE(manager->IsShowingNativeLoading());
+  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
+  EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
+  EXPECT_FALSE(manager->GetOverlayStateForTesting());
+  EXPECT_TRUE(manager->loading_timer_for_testing().IsRunning());
+
+  // Starting a new navigation restores the loading state until onload.
+  manager->guest_contents_manager().Load();
+  EXPECT_EQ(manager->state(), LoadingDisplayState());
+  EXPECT_EQ(manager->IsShowingNativeLoading(), GetParam());
+  auto overlay_state = manager->GetOverlayStateForTesting();
+  ASSERT_TRUE(overlay_state && overlay_state->is_loading());
+
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
+  EXPECT_FALSE(manager->IsShowingNativeLoading());
+  EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
+  EXPECT_FALSE(manager->GetOverlayStateForTesting());
+}
+
+IN_PROC_BROWSER_TEST_P(
+    GlicWebContentsManagerFreSsrOverlayParamBrowserTest,
+    KeepsLoadingOverlayAfterMainPageOnloadForConsentedProfile) {
+  ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(GetProfile()));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
+
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return manager->guest_contents_manager()
+            .ReasonForClientLoadTimeoutForTesting();
+      },
+      ClientLoadErrorReason::kClientLoadTimeoutAfterOnload));
+
+  // With kGlicSsr disabled and only kGlicFreSsr enabled, consented profiles
+  // keep the loading overlay / placeholder visible until the client connects.
+  EXPECT_FALSE(
+      manager->guest_contents_manager().guest_status()->main_page_loaded);
+  EXPECT_EQ(manager->guest_state(),
+            GlicWebContentsManagerImpl::GuestState::kLoading);
+  EXPECT_EQ(manager->state(), LoadingDisplayState());
+  EXPECT_EQ(manager->IsShowingNativeLoading(), GetParam());
+  EXPECT_EQ(instance->host().IsShowingNativeLoading(), GetParam());
+  if (GetParam()) {
+    EXPECT_EQ(manager->active_web_contents(), nullptr);
+  } else {
+    EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
+  }
+  mojom::OverlayStatePtr overlay_state = manager->GetOverlayStateForTesting();
+  ASSERT_TRUE(overlay_state && overlay_state->is_loading());
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  EXPECT_FALSE(manager->IsShowingNativeLoading());
+  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_FALSE(manager->GetOverlayStateForTesting());
 }

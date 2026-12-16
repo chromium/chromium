@@ -309,8 +309,15 @@ BASE_DECLARE_FEATURE(kGlicBackfillWarmingUsePerformanceManager);
 
 BASE_DECLARE_FEATURE(kGlicColdWarmingUsePerformanceManager);
 
+// Enables server-side rendering for the consented Glic initial input area.
 BASE_DECLARE_FEATURE(kGlicSsr);
 extern const base::FeatureParam<bool> kGlicShowLoaderUntilMainPageOnload;
+
+// Enables server-side rendering for the unconsented Glic first-run experience
+// (FRE). Independent of `kGlicSsr` so input-area SSR and FRE SSR can launch
+// separately.
+BASE_DECLARE_FEATURE(kGlicFreSsr);
+extern const base::FeatureParam<bool> kGlicFreSsrShowLoaderUntilMainPageOnload;
 
 BASE_DECLARE_FEATURE(kGlicClientDataStorage);
 

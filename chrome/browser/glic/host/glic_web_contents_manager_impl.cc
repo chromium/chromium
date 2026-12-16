@@ -511,7 +511,7 @@ GlicWebContentsManagerImpl::CalculateDesiredState() const {
     return DisplayState::kShowingOverlay;
   }
   if (guest_state() != GuestState::kLoading ||
-      GlicOverlayContentsManager::ShouldDisableLoadingOverlay(
+      ShouldDisableLoadingOverlayForSsr(
           profile_, guest_manager_.guest_status()->main_page_loaded)) {
     return DisplayState::kShowingGuest;
   }

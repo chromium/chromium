@@ -244,7 +244,7 @@ void GlicURLLoaderThrottle::SetHeaders(net::HttpRequestHeaders* headers,
   headers->SetHeader(kGlicVersionHeaderName, version_info::GetVersionNumber());
   headers->SetHeader(kGlicChannelHeaderName,
                      version_info::GetChannelString(chrome::GetChannel()));
-  if (GetGlicProviderSpec(profile).SupportsSsr()) {
+  if (GetSsrMode(profile) != SsrMode::kDisabled) {
     SetOnboardingCompletedHeader(headers, profile);
     MaybeSetOnboardingArmHeader(headers, profile);
   }

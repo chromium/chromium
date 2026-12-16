@@ -31,7 +31,8 @@ namespace {
 class GlicURLLoaderThrottleTest : public testing::Test {
  protected:
   GlicURLLoaderThrottleTest() {
-    scoped_feature_list_.InitAndEnableFeature(features::kGlicSsr);
+    scoped_feature_list_.InitWithFeatures({features::kGlicSsr},
+                                          {features::kGlicFreSsr});
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -42,14 +43,35 @@ class GlicURLLoaderThrottleTest : public testing::Test {
 TEST_F(GlicURLLoaderThrottleTest,
        SetHeaders_SsrDisabled_OmitsOnboardingHeaders) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kGlicSsr);
+  feature_list.InitWithFeatures({},
+                                {features::kGlicSsr, features::kGlicFreSsr});
 
-  profile_.GetPrefs()->SetInteger(
-      prefs::kGlicCompletedFre,
-      static_cast<int>(prefs::FreStatus::kNotStarted));
+  for (prefs::FreStatus status :
+       {prefs::FreStatus::kNotStarted, prefs::FreStatus::kCompleted}) {
+    profile_.GetPrefs()->SetInteger(prefs::kGlicCompletedFre,
+                                    static_cast<int>(status));
+
+    net::HttpRequestHeaders headers;
+    GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+
+    EXPECT_EQ(headers.GetHeader(kGlicHeaderName), kGlicHeaderValue);
+    EXPECT_EQ(headers.GetHeader(kGlicVersionHeaderName),
+              version_info::GetVersionNumber());
+    EXPECT_EQ(headers.GetHeader(kGlicChannelHeaderName),
+              version_info::GetChannelString(chrome::GetChannel()));
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName),
+              std::nullopt);
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
+  }
+}
+
+TEST_F(GlicURLLoaderThrottleTest, SetHeaders_NullProfile) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicSsr, features::kGlicFreSsr},
+                                {});
 
   net::HttpRequestHeaders headers;
-  GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+  GlicURLLoaderThrottle::SetHeaders(&headers, /*profile=*/nullptr);
 
   EXPECT_EQ(headers.GetHeader(kGlicHeaderName), kGlicHeaderValue);
   EXPECT_EQ(headers.GetHeader(kGlicVersionHeaderName),
@@ -61,20 +83,8 @@ TEST_F(GlicURLLoaderThrottleTest,
   EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
 }
 
-TEST_F(GlicURLLoaderThrottleTest, SetHeaders_NullProfile) {
-  net::HttpRequestHeaders headers;
-  GlicURLLoaderThrottle::SetHeaders(&headers, /*profile=*/nullptr);
-
-  EXPECT_EQ(headers.GetHeader(kGlicHeaderName), kGlicHeaderValue);
-  EXPECT_EQ(headers.GetHeader(kGlicVersionHeaderName),
-            version_info::GetVersionNumber());
-  EXPECT_EQ(headers.GetHeader(kGlicChannelHeaderName),
-            version_info::GetChannelString(chrome::GetChannel()));
-  EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "false");
-  EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
-}
-
-TEST_F(GlicURLLoaderThrottleTest, SetHeaders_OnboardingNotStarted) {
+TEST_F(GlicURLLoaderThrottleTest,
+       SetHeaders_GlicSsrOnly_OmitsOnboardingHeadersWhenUnconsented) {
   profile_.GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre,
       static_cast<int>(prefs::FreStatus::kNotStarted));
@@ -82,11 +92,12 @@ TEST_F(GlicURLLoaderThrottleTest, SetHeaders_OnboardingNotStarted) {
   net::HttpRequestHeaders headers;
   GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
 
-  EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "false");
-  EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), "2");
+  EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName),
+            std::nullopt);
+  EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
 }
 
-TEST_F(GlicURLLoaderThrottleTest, SetHeaders_OnboardingCompleted) {
+TEST_F(GlicURLLoaderThrottleTest, SetHeaders_GlicSsrOnly_OnboardingCompleted) {
   profile_.GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
 
@@ -96,6 +107,62 @@ TEST_F(GlicURLLoaderThrottleTest, SetHeaders_OnboardingCompleted) {
   EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "true");
   EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
   EXPECT_EQ(headers.GetHeader(kGlicDisableHfcrHeaderName), std::nullopt);
+}
+
+TEST_F(GlicURLLoaderThrottleTest,
+       SetHeaders_GlicFreSsrOnly_SetsHeadersOnlyWhenUnconsented) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicFreSsr}, {features::kGlicSsr});
+
+  profile_.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre,
+      static_cast<int>(prefs::FreStatus::kNotStarted));
+  {
+    net::HttpRequestHeaders headers;
+    GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "false");
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), "2");
+  }
+
+  profile_.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  {
+    net::HttpRequestHeaders headers;
+    GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName),
+              std::nullopt);
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
+  }
+}
+
+TEST_F(GlicURLLoaderThrottleTest,
+       SetHeaders_BothSsrFlagsEnabled_SetsHeadersForBothConsentStates) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicSsr, features::kGlicFreSsr},
+                                {});
+
+  profile_.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre,
+      static_cast<int>(prefs::FreStatus::kNotStarted));
+  {
+    net::HttpRequestHeaders headers;
+    GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "false");
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), "2");
+  }
+
+  profile_.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  {
+    net::HttpRequestHeaders headers;
+    GlicURLLoaderThrottle::SetHeaders(&headers, &profile_);
+
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingCompletedHeaderName), "true");
+    EXPECT_EQ(headers.GetHeader(kGlicOnboardingArmHeaderName), std::nullopt);
+  }
 }
 
 TEST_F(GlicURLLoaderThrottleTest, SetHeaders_DisableHfcrEnabled) {
@@ -109,6 +176,9 @@ TEST_F(GlicURLLoaderThrottleTest, SetHeaders_DisableHfcrEnabled) {
 }
 
 TEST_F(GlicURLLoaderThrottleTest, WillStartRequest_InjectsHeaders) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicFreSsr}, {features::kGlicSsr});
+
   profile_.GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre,
       static_cast<int>(prefs::FreStatus::kNotStarted));

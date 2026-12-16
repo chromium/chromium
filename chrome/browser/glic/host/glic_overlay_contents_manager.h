@@ -66,12 +66,6 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
   GlicOverlayContentsManager& operator=(const GlicOverlayContentsManager&) =
       delete;
 
-  // Returns true if the loading overlay should be skipped for `profile` given
-  // whether the guest main page has finished onload (used when the provider
-  // supports SSR).
-  static bool ShouldDisableLoadingOverlay(Profile* profile,
-                                          bool guest_main_page_loaded);
-
   // Determines what the overlay state should be based on explicit inputs:
   // - `error_type`: If an error is active, the overlay shows that error panel.
   // - `guest_state`: If `GuestState::kLoading`, a loading skeleton is shown;
@@ -80,8 +74,9 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
   //   nullptr).
   // - `panel_state_kind`: Detached panels show a floating loading skeleton;
   //   otherwise, a side-panel loading skeleton is shown.
-  // - `profile`: The loading overlay is only skipped if the profile's provider
-  //   supports SSR (see `GlicProviderSpec::SupportsSsr()`).
+  // - `profile`: The loading overlay is only skipped when SSR disables it for
+  //   the profile's provider and consent state (see
+  //   `ShouldDisableLoadingOverlayForSsr()`).
   static mojom::OverlayStatePtr DetermineOverlayState(
       std::optional<mojom::ErrorPanelType> error_type,
       GuestState guest_state,

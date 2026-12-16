@@ -372,6 +372,10 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
     return base::FeatureList::IsEnabled(features::kGlicSsr);
   }
 
+  bool SupportsFreSsr() const override {
+    return base::FeatureList::IsEnabled(features::kGlicFreSsr);
+  }
+
   bool SupportsApiBundleResource() const override {
     return base::FeatureList::IsEnabled(features::kGlicApiBundleResource) ||
            base::FeatureList::IsEnabled(features::kGlicCic);
@@ -649,6 +653,9 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   bool SupportsSsr() const override {
     return base::FeatureList::IsEnabled(features::kGeicSsr);
   }
+
+  // TODO(b/576365433): Enable FRE SSR for GEiC once the webapp supports it.
+  bool SupportsFreSsr() const override { return false; }
 
   bool SupportsApiBundleResource() const override {
     return base::FeatureList::IsEnabled(features::kGeicApiBundleResource) ||
