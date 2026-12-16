@@ -1831,7 +1831,6 @@ test("content_browsertests") {
     "../renderer/render_thread_impl_browsertest.cc",
     "../renderer/render_view_browsertest.cc",
     "../renderer/render_widget_browsertest.cc",
-    "../renderer/visual_state_browsertest.cc",
     "../renderer/webclipboard_impl_browsertest.cc",
     "../shell/browser/mojo_bindings_test_browsertest.cc",
     "../shell/browser/rust_mojo_test_browsertest.cc",

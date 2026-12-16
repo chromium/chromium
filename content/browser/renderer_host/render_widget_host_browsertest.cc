@@ -19,6 +19,7 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -36,6 +37,7 @@
 #include "content/common/input/synthetic_smooth_drag_gesture.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -68,6 +70,8 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/switches.h"
 #include "ui/latency/latency_info.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "third_party/blink/public/mojom/choosers/popup_menu.mojom.h"
@@ -3146,5 +3150,24 @@ INSTANTIATE_TEST_SUITE_P(
                          TestConfig::kBFCacheDisabled}),
 #endif
     &DescribeTest);
+
+using VisualStateTest = ContentBrowserTest;
+
+// Verifies that a visual state callback is delivered even when there are no
+// pending updates or commits.
+IN_PROC_BROWSER_TEST_F(VisualStateTest, CallbackDoesNotDeadlock) {
+  EXPECT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+
+  // Drain the initial commit scheduled by the load so the second callback
+  // below exercises the idle case with no pending updates or commits.
+  RenderFrameHost* main_frame = shell()->web_contents()->GetPrimaryMainFrame();
+  base::test::TestFuture<bool> initial_future;
+  main_frame->InsertVisualStateCallback(initial_future.GetCallback());
+  EXPECT_TRUE(initial_future.Get());
+
+  base::test::TestFuture<bool> idle_future;
+  main_frame->InsertVisualStateCallback(idle_future.GetCallback());
+  EXPECT_TRUE(idle_future.Get());
+}
 
 }  // namespace content
