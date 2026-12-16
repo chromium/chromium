@@ -15,10 +15,10 @@
 #include "chrome/browser/ash/app_mode/kiosk_app_launcher.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_types.h"
 #include "chrome/browser/ash/app_mode/scoped_accelerator_disabler.h"
-#include "chrome/browser/profiles/profile.h"
 #include "components/webapps/common/web_app_id.h"
 
 class PrefService;
+class Profile;
 
 namespace ash {
 
@@ -62,7 +62,6 @@ class CrashRecoveryLauncher : public KioskAppLauncher::NetworkDelegate,
 
   const raw_ref<PrefService> local_state_;
   const KioskAppId kiosk_app_id_;
-  const raw_ref<Profile> profile_;
   OnDoneCallback done_callback_;
 
   std::unique_ptr<kiosk::AcceleratorController> accelerator_controller_;

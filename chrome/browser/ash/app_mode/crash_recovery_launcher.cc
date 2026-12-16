@@ -57,7 +57,6 @@ CrashRecoveryLauncher::CrashRecoveryLauncher(
     std::unique_ptr<kiosk::AcceleratorController> accelerator_controller)
     : local_state_(CHECK_DEREF(local_state)),
       kiosk_app_id_(kiosk_app_id),
-      profile_(profile),
       accelerator_controller_(std::move(accelerator_controller)) {
   CHECK(accelerator_controller_);
   app_launcher_ =
