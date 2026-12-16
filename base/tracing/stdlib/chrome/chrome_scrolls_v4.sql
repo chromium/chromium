@@ -49,8 +49,8 @@ CREATE PERFETTO TABLE chrome_scroll_frame_info_v4 (
   -- Id of the scroll this frame belongs to. Can be joined with
   -- `chrome_event_latency.scroll_id`.
   scroll_id LONG,
-  -- The VSync interval that this frame was produced for according to the
-  -- BeginFrameArgs.
+  -- The VSync interval that was used to evaluate this frame for scroll jank
+  -- (see `chrome_scroll_jank_v4_results.vsync_interval`).
   vsync_interval_dur DURATION,
   -- Whether this frame is janky based on the
   -- `Event.ScrollJank.DelayedFramesPercentage4.FixedWindow` metric.
