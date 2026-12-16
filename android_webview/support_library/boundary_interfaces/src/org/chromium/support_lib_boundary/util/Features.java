@@ -603,4 +603,8 @@ public class Features {
 
     // WebViewCompat.setInset
     public static final String INSET_V1 = "INSET_V1";
+
+    // WebSettingsCompat.setWebSearchHandledByApp
+    // WebSettingsCompat.isWebSearchHandledByApp
+    public static final String WEB_SEARCH_HANDLED_BY_APP = "WEB_SEARCH_HANDLED_BY_APP";
 }

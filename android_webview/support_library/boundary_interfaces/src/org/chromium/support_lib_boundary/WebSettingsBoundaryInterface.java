@@ -190,4 +190,8 @@ public interface WebSettingsBoundaryInterface {
     void setWebGraphicsEnabled(boolean enabled);
 
     boolean isWebGraphicsEnabled();
+
+    void setWebSearchHandledByApp(boolean enabled);
+
+    boolean isWebSearchHandledByApp();
 }

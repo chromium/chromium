@@ -295,4 +295,15 @@ class SupportLibWebSettingsNoOpAdapter implements WebSettingsBoundaryInterface {
         recordApiCall(ApiCall.IS_WEB_GRAPHICS_ENABLED);
         return true;
     }
+
+    @Override
+    public void setWebSearchHandledByApp(boolean enabled) {
+        recordApiCall(ApiCall.SET_WEB_SEARCH_HANDLED_BY_APP);
+    }
+
+    @Override
+    public boolean isWebSearchHandledByApp() {
+        recordApiCall(ApiCall.IS_WEB_SEARCH_HANDLED_BY_APP);
+        return false;
+    }
 }

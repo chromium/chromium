@@ -1235,6 +1235,8 @@ chromium-metrics-reviews@google.com.
   <int value="261" label="WebStorageCompat.deleteBrowsingDataWithOptions"/>
   <int value="262" label="WebStorageCompat.getBrowsingDataSites"/>
   <int value="263" label="WebViewCompat.setInset"/>
+  <int value="264" label="WebSettingsCompat.setWebSearchHandledByApp"/>
+  <int value="265" label="WebSettingsCompat.isWebSearchHandledByApp"/>
 <!-- LINT.ThenChange(/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java:ApiCall) -->
 
 </enum>
