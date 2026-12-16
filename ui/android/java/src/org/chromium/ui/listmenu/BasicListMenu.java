@@ -26,6 +26,7 @@ import androidx.annotation.DrawableRes;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.R;
@@ -147,12 +148,40 @@ public class BasicListMenu implements ListMenu {
             @DrawableRes int backgroundDrawable,
             @ColorRes int backgroundTintColor,
             @Nullable @ColorInt Integer bottomHairlineColor) {
+        this(
+                context,
+                data,
+                delegate,
+                backgroundDrawable,
+                backgroundTintColor,
+                bottomHairlineColor,
+                /* registerItemTypes= */ null);
+    }
+
+    /**
+     * Same as above, for a menu that also shows types of items beyond the {@link ListItemType}s,
+     * whose views come from outside //ui, e.g. rows with a Material switch.
+     *
+     * @param registerItemTypes Registers those types on the menu's content adapter, before it's set
+     *     on its list view. Their ids must follow {@link ListItemType}'s without gaps, since an
+     *     adapter's view types must be contiguous. The header only shows submenu headers, so its
+     *     adapter doesn't need them.
+     */
+    public BasicListMenu(
+            Context context,
+            ModelList data,
+            @Nullable Delegate delegate,
+            @DrawableRes int backgroundDrawable,
+            @ColorRes int backgroundTintColor,
+            @Nullable @ColorInt Integer bottomHairlineColor,
+            @Nullable Callback<ModelListAdapter> registerItemTypes) {
         mListMenuLayout = LayoutInflater.from(context).inflate(R.layout.list_menu_layout, null);
         View hairline = mListMenuLayout.findViewById(R.id.menu_header_bottom_hairline);
 
         mContentModelList = data;
         mContentAdapter =
                 createAdapter(data, Set.of(), (model, view) -> callDelegate(delegate, model, view));
+        if (registerItemTypes != null) registerItemTypes.onResult(mContentAdapter);
         mContentListView = mListMenuLayout.findViewById(R.id.menu_list);
         mContentListView.setAdapter(mContentAdapter);
         mContentListView.setDivider(null);

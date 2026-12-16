@@ -855,6 +855,7 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/interaction/ElementTrackerTest.java",
     "junit/src/org/chromium/ui/interaction/TestTrackedElement.java",
     "junit/src/org/chromium/ui/interaction/TrackedElementViewsTest.java",
+    "junit/src/org/chromium/ui/listmenu/BasicListMenuUnitTest.java",
     "junit/src/org/chromium/ui/listmenu/KeyboardAccessibleListViewUnitTest.java",
     "junit/src/org/chromium/ui/listmenu/ListMenuButtonUnitTest.java",
     "junit/src/org/chromium/ui/listmenu/ListMenuHostUnitTest.java",
