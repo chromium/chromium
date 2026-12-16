@@ -267,6 +267,12 @@ BASE_DECLARE_FEATURE(kExtensionLocalizationGuid);
 // A replacement key for declaring icons, in addition to supporting dark mode.
 BASE_DECLARE_FEATURE(kExtensionIconVariants);
 
+// Enables the `IsolatedModeForceInstalledExtensionsSettings` and
+// `IsolatedModeUserInstalledExtensionsSettings` policies in Enterprise Isolated
+// Mode. When disabled, extensions default to off and can be toggled by the
+// user, matching Incognito behavior.
+BASE_DECLARE_FEATURE(kExtensionIsolatedModeSettings);
+
 // Enables the "Allow site access" section in the extension install dialog which
 // lets the user choose site permissions.
 BASE_DECLARE_FEATURE(kExtensionInstallSiteAccessOptions);

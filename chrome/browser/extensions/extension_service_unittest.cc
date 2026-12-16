@@ -41,6 +41,7 @@
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -9185,7 +9186,11 @@ struct IsolatedModeForceInstalledSettingsReloadTestCase {
 class ExtensionServiceIsolatedModeSettingsTest
     : public ExtensionServiceTest,
       public testing::WithParamInterface<
-          IsolatedModeForceInstalledSettingsReloadTestCase> {};
+          IsolatedModeForceInstalledSettingsReloadTestCase> {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      extensions_features::kExtensionIsolatedModeSettings};
+};
 
 // Verifies that updating `kIsolatedModeForceInstalledExtensionsSettings`
 // reloads only enabled, incognito-capable force-installed extensions whose
@@ -9313,7 +9318,11 @@ struct IsolatedModeUserInstalledSettingsReloadTestCase {
 class ExtensionServiceIsolatedModeUserInstalledSettingsTest
     : public ExtensionServiceTest,
       public testing::WithParamInterface<
-          IsolatedModeUserInstalledSettingsReloadTestCase> {};
+          IsolatedModeUserInstalledSettingsReloadTestCase> {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      extensions_features::kExtensionIsolatedModeSettings};
+};
 
 // Verifies that updating `kIsolatedModeUserInstalledExtensionsSettings` reloads
 // only enabled, incognito-capable non-force-installed extensions (excluding

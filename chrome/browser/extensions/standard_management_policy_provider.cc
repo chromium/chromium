@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -23,6 +24,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/manifest.h"
 #include "extensions/strings/grit/extensions_strings.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -345,6 +347,10 @@ bool StandardManagementPolicyProvider::MustRemainIsolatedModeEnabled(
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
     return false;
   }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
+    return false;
+  }
   if (GetIsolatedModeForceInstalledExtensionsSetting(profile_) !=
       IsolatedModeForceInstalledExtensionsSetting::kAlwaysEnabled) {
     return false;
@@ -361,6 +367,10 @@ bool StandardManagementPolicyProvider::MustRemainIsolatedModeDisabled(
     return false;
   }
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
     return false;
   }
   if (GetIsolatedModeUserInstalledExtensionsSetting(profile_) !=

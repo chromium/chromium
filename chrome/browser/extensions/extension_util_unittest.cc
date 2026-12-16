@@ -13,6 +13,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
@@ -489,6 +490,8 @@ class ExtensionUtilIsolatedModeUnittest : public ExtensionServiceTestBase {
   const ExtensionId& extension_id() const { return extension_->id(); }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      extensions_features::kExtensionIsolatedModeSettings};
   enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
       scoped_isolated_mode_;
   TestExtensionDir test_extension_dir_;
@@ -673,6 +676,39 @@ TEST_F(ExtensionUtilIsolatedModeUnittest,
   util::SetIsIncognitoEnabled(extension_id(), profile(), false);
   EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
   EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
+}
+
+// Verifies that when `kExtensionIsolatedModeSettings` is disabled, extensions
+// default to disabled in Isolated Mode and can still be toggled by the user.
+TEST_F(ExtensionUtilIsolatedModeUnittest, FeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      extensions_features::kExtensionIsolatedModeSettings);
+
+  // User-installed extensions default to disabled.
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension(), profile()));
+
+  // A `kBlocked` policy is ignored.
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  EXPECT_FALSE(util::MustRemainIsolatedModeDisabled(extension(), profile()));
+
+  // Force-installed extensions also default to disabled and are not locked.
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(testing_pref_service());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        extension_id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/true);
+  }
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension(), profile()));
+  EXPECT_FALSE(util::MustRemainIsolatedModeEnabled(extension(), profile()));
+
+  // Users can still toggle the extension manually.
+  util::SetIsIncognitoEnabled(extension_id(), profile(), true);
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
 }
 
 class ExtensionUtilMustRemainIsolatedModeEnabledUnittest
