@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
@@ -64,17 +65,35 @@ bool IsSendTabToSelfReadyForProfile(
 
 TabsFromOtherDevicesPageHandler::TabsFromOtherDevicesPageHandler(
     mojo::PendingReceiver<tabs_from_other_devices::mojom::PageHandler> receiver,
+    mojo::PendingRemote<tabs_from_other_devices::mojom::Page> page,
     Profile* profile,
     content::WebContents* host_contents)
     : receiver_(this, std::move(receiver)),
+      page_(std::move(page)),
       profile_(CHECK_DEREF(profile)),
-      host_contents_(CHECK_DEREF(host_contents)) {}
+      host_contents_(CHECK_DEREF(host_contents)) {
+  // Safe because `embedding_browser_subscription_` is owned by `this` and
+  // cancels the callback on destruction.
+  embedding_browser_subscription_ =
+      webui::RegisterBrowserWindowInterfaceChanged(
+          &host_contents_.get(),
+          base::BindRepeating(
+              &TabsFromOtherDevicesPageHandler::OnEmbeddingBrowserChanged,
+              base::Unretained(this)));
+}
 
 TabsFromOtherDevicesPageHandler::~TabsFromOtherDevicesPageHandler() = default;
 
 void TabsFromOtherDevicesPageHandler::GetSendTabToSelfState(
     GetSendTabToSelfStateCallback callback) {
-  std::move(callback).Run(BuildSendTabToSelfState());
+  tabs_from_other_devices::mojom::SendTabToSelfStatePtr state =
+      BuildSendTabToSelfState();
+  last_sent_state_ = state.Clone();
+  std::move(callback).Run(std::move(state));
+}
+
+void TabsFromOtherDevicesPageHandler::OnEmbeddingBrowserChanged() {
+  NotifyStateChanged();
 }
 
 content::WebContents* TabsFromOtherDevicesPageHandler::GetActiveWebContents() {
@@ -129,4 +148,14 @@ TabsFromOtherDevicesPageHandler::BuildSendTabToSelfState() {
       send_tab_to_self::SendTabToSelfEntry::IsValidUrl(active_tab->url);
   state->active_tab = std::move(active_tab);
   return state;
+}
+
+void TabsFromOtherDevicesPageHandler::NotifyStateChanged() {
+  tabs_from_other_devices::mojom::SendTabToSelfStatePtr state =
+      BuildSendTabToSelfState();
+  if (last_sent_state_ == state) {
+    return;
+  }
+  last_sent_state_ = state.Clone();
+  page_->OnSendTabToSelfStateChanged(std::move(state));
 }

@@ -70,6 +70,7 @@ class TabsFromOtherDevicesSidePanelUI
 
   // tabs_from_other_devices::mojom::PageHandlerFactory:
   void CreatePageHandler(
+      mojo::PendingRemote<tabs_from_other_devices::mojom::Page> page,
       mojo::PendingReceiver<tabs_from_other_devices::mojom::PageHandler>
           receiver) override;
 

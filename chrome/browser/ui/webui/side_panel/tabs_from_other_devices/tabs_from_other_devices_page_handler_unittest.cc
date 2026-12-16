@@ -36,6 +36,8 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -50,6 +52,7 @@ using send_tab_to_self::StubSendTabToSelfSyncService;
 using syncer::DeviceInfo;
 using syncer::RemoteDeviceInfo;
 using tabs_from_other_devices::mojom::DeviceFormFactor;
+using tabs_from_other_devices::mojom::Page;
 using tabs_from_other_devices::mojom::PageHandler;
 using tabs_from_other_devices::mojom::SendTabToSelfStatePtr;
 using tabs_from_other_devices::mojom::TargetDevice;
@@ -58,6 +61,7 @@ using testing::AllOf;
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
+using testing::Mock;
 using testing::NiceMock;
 using testing::Not;
 using testing::Pointee;
@@ -90,6 +94,26 @@ auto MatchesTargetDevice(const char* guid,
       Field(&TargetDevice::form_factor, form_factor),
       Field(&TargetDevice::last_active_time_display, Not(IsEmpty()))));
 }
+
+class MockPage : public Page {
+ public:
+  MockPage() = default;
+  ~MockPage() override = default;
+
+  mojo::PendingRemote<Page> BindAndGetRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  MOCK_METHOD(void,
+              OnSendTabToSelfStateChanged,
+              (SendTabToSelfStatePtr state),
+              (override));
+
+ private:
+  mojo::Receiver<Page> receiver_{this};
+};
 
 class TabsFromOtherDevicesPageHandlerTest
     : public ChromeRenderViewHostTestHarness {
@@ -133,8 +157,8 @@ class TabsFromOtherDevicesPageHandlerTest
     webui::SetBrowserWindowInterface(host_web_contents_.get(),
                                      &browser_window_interface_);
     handler_ = std::make_unique<TabsFromOtherDevicesPageHandler>(
-        handler_remote_.BindNewPipeAndPassReceiver(), profile(),
-        host_web_contents_.get());
+        handler_remote_.BindNewPipeAndPassReceiver(),
+        mock_page_.BindAndGetRemote(), profile(), host_web_contents_.get());
   }
 
   void TearDown() override {
@@ -194,6 +218,7 @@ class TabsFromOtherDevicesPageHandlerTest
   base::RepeatingCallbackList<void(BrowserWindowInterface*)>
       browser_close_callbacks_;
 
+  NiceMock<MockPage> mock_page_;
   mojo::Remote<PageHandler> handler_remote_;
   std::unique_ptr<TabsFromOtherDevicesPageHandler> handler_;
   std::unique_ptr<content::WebContents> extra_web_contents_;
@@ -280,10 +305,11 @@ TEST_F(TabsFromOtherDevicesPageHandlerTest,
   // Detached host WebContents (no embedding browser) returns null `active_tab`
   // with populated devices.
   std::unique_ptr<content::WebContents> detached_host = CreateTestWebContents();
+  NiceMock<MockPage> detached_page;
   mojo::Remote<PageHandler> detached_remote;
   TabsFromOtherDevicesPageHandler detached_handler(
-      detached_remote.BindNewPipeAndPassReceiver(), profile(),
-      detached_host.get());
+      detached_remote.BindNewPipeAndPassReceiver(),
+      detached_page.BindAndGetRemote(), profile(), detached_host.get());
   TestFuture<SendTabToSelfStatePtr> detached_future;
   detached_remote->GetSendTabToSelfState(detached_future.GetCallback());
   SendTabToSelfStatePtr detached_state = detached_future.Take();
@@ -304,14 +330,21 @@ TEST_F(TabsFromOtherDevicesPageHandlerTest,
   EXPECT_FALSE(closing_future.Take()->active_tab);
   webui::SetBrowserWindowInterface(detached_host.get(), nullptr);
 
-  // Closing the tracked browser clears `active_tab` via
-  // `EmbeddingBrowserTracker`.
+  // Closing the tracked browser pushes null `active_tab` via
+  // `EmbeddingBrowserTracker` while retaining target devices.
+  ASSERT_TRUE(FetchState()->active_tab);
+  TestFuture<SendTabToSelfStatePtr> close_future;
+  EXPECT_CALL(mock_page_, OnSendTabToSelfStateChanged(_))
+      .WillOnce([&](SendTabToSelfStatePtr state) {
+        close_future.SetValue(std::move(state));
+      });
   NotifyBrowserClosed();
-  SendTabToSelfStatePtr after_close = FetchState();
+  SendTabToSelfStatePtr after_close = close_future.Take();
   EXPECT_FALSE(after_close->active_tab);
   EXPECT_THAT(after_close->target_devices, Not(IsEmpty()));
 
-  // Embedding browser reparenting switches from `kExampleUrl` to `kSecondUrl`.
+  // Embedding browser reparenting pushes updated active tab state from
+  // `kExampleUrl` to `kSecondUrl`, then null when detached.
   constexpr char kSecondUrl[] = "https://chromium.org/docs";
   extra_web_contents_ = CreateTestWebContents();
   content::WebContentsTester::For(extra_web_contents_.get())
@@ -336,16 +369,27 @@ TEST_F(TabsFromOtherDevicesPageHandlerTest,
   SendTabToSelfStatePtr initial_reparent_state = initial_reparent_future.Take();
   ASSERT_TRUE(initial_reparent_state->active_tab);
   EXPECT_EQ(initial_reparent_state->active_tab->url, GURL(kExampleUrl));
+  detached_page.FlushForTesting();
 
+  TestFuture<SendTabToSelfStatePtr> reparent_push_future;
+  EXPECT_CALL(detached_page, OnSendTabToSelfStateChanged(_))
+      .WillOnce([&](SendTabToSelfStatePtr state) {
+        reparent_push_future.SetValue(std::move(state));
+      });
   webui::SetBrowserWindowInterface(detached_host.get(), &second_browser);
-  TestFuture<SendTabToSelfStatePtr> reparent_future;
-  detached_remote->GetSendTabToSelfState(reparent_future.GetCallback());
-  SendTabToSelfStatePtr reparented_state = reparent_future.Take();
+  SendTabToSelfStatePtr reparented_state = reparent_push_future.Take();
   ASSERT_TRUE(reparented_state->active_tab);
   EXPECT_EQ(reparented_state->active_tab->url, GURL(kSecondUrl));
+
+  TestFuture<SendTabToSelfStatePtr> detach_push_future;
+  EXPECT_CALL(detached_page, OnSendTabToSelfStateChanged(_))
+      .WillOnce([&](SendTabToSelfStatePtr state) {
+        detach_push_future.SetValue(std::move(state));
+      });
   // Clear the embedding browser reference before stack-local `second_browser`
   // is destroyed so `detached_host` does not retain a dangling pointer.
   webui::SetBrowserWindowInterface(detached_host.get(), nullptr);
+  EXPECT_FALSE(detach_push_future.Take()->active_tab);
 
   // An active tab belonging to a different `BrowserContext` (OTR profile) must
   // not expose its title or URL in `active_tab`.
@@ -364,6 +408,21 @@ TEST_F(TabsFromOtherDevicesPageHandlerTest,
   EXPECT_FALSE(cross_profile_state->active_tab);
   EXPECT_THAT(cross_profile_state->target_devices, Not(IsEmpty()));
   SetActiveWebContents(nullptr);
+}
+
+// Verifies that `NotifyStateChanged()` deduplicates unchanged state snapshots
+// after `GetSendTabToSelfState()` primes the cache.
+TEST_F(TabsFromOtherDevicesPageHandlerTest,
+       BrowserCloseDeduplicatesUnchangedState) {
+  SetActiveWebContents(nullptr);
+  // Prime the cached snapshot with null `active_tab`.
+  ASSERT_FALSE(FetchState()->active_tab);
+
+  // Closing the browser produces the same snapshot and pushes no duplicate.
+  EXPECT_CALL(mock_page_, OnSendTabToSelfStateChanged(_)).Times(0);
+  NotifyBrowserClosed();
+  mock_page_.FlushForTesting();
+  Mock::VerifyAndClearExpectations(&mock_page_);
 }
 
 }  // namespace

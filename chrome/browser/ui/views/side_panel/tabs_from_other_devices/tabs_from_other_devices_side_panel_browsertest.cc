@@ -41,6 +41,8 @@
 #include "content/public/browser/web_ui_browser_interface_broker_registry.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/test/browser_test.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -58,13 +60,33 @@ using send_tab_to_self::FakeSendTabToSelfModel;
 using send_tab_to_self::StubSendTabToSelfSyncService;
 using syncer::DeviceInfo;
 using syncer::RemoteDeviceInfo;
+using tabs_from_other_devices::mojom::Page;
 using tabs_from_other_devices::mojom::PageHandler;
 using tabs_from_other_devices::mojom::PageHandlerFactory;
 using tabs_from_other_devices::mojom::SendTabToSelfStatePtr;
 using tabs_from_other_devices::mojom::TargetDevice;
 using testing::ElementsAre;
 using testing::Field;
+using testing::NiceMock;
 using testing::Pointee;
+
+class MockSendTabToSelfPage : public Page {
+ public:
+  MockSendTabToSelfPage() = default;
+  ~MockSendTabToSelfPage() override = default;
+
+  mojo::PendingRemote<Page> BindAndGetRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  MOCK_METHOD(void,
+              OnSendTabToSelfStateChanged,
+              (SendTabToSelfStatePtr state),
+              (override));
+
+ private:
+  mojo::Receiver<Page> receiver_{this};
+};
 
 }  // namespace
 
@@ -186,10 +208,12 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
           .CreateInterfaceBroker(*side_panel_ui);
   ASSERT_NE(broker, nullptr);
 
+  NiceMock<MockSendTabToSelfPage> mock_page;
   mojo::Remote<PageHandlerFactory> factory_remote;
   broker->GetInterface(factory_remote.BindNewPipeAndPassReceiver());
   mojo::Remote<PageHandler> handler_remote;
   factory_remote->CreatePageHandler(
+      mock_page.BindAndGetRemote(),
       handler_remote.BindNewPipeAndPassReceiver());
 
   TestFuture<SendTabToSelfStatePtr> initial_state_future;

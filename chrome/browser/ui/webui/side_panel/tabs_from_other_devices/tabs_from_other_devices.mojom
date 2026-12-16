@@ -47,8 +47,10 @@ struct SendTabToSelfState {
 // the browser process, called by the side panel WebUI, and scoped 1:1 to a
 // `TabsFromOtherDevicesSidePanelUI` instance.
 interface PageHandlerFactory {
-  // Binds `handler` to a browser-side `PageHandler` for the side panel WebUI.
-  CreatePageHandler(pending_receiver<PageHandler> handler);
+  // Binds `handler` to a browser-side `PageHandler` and registers `page` to
+  // receive live Send Tab to Self state updates from the browser.
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
 };
 
 // Handles Send Tab to Self queries from the "Tabs from other devices" side
@@ -58,4 +60,14 @@ interface PageHandlerFactory {
 interface PageHandler {
   // Returns the current Send Tab to Self state (active tab and target devices).
   GetSendTabToSelfState() => (SendTabToSelfState state);
+};
+
+// Pushes live Send Tab to Self state updates to the "Tabs from other devices"
+// side panel WebUI. Implemented in the side panel WebUI renderer, called by the
+// browser process, and scoped 1:1 to a `PageHandler` / side panel WebUI
+// instance.
+interface Page {
+  // Pushed whenever the active tab (tab switch, navigation, title change) or
+  // the Send Tab to Self target device list / readiness changes.
+  OnSendTabToSelfStateChanged(SendTabToSelfState state);
 };

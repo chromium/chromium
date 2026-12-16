@@ -126,9 +126,10 @@ void TabsFromOtherDevicesSidePanelUI::BindInterface(
 }
 
 void TabsFromOtherDevicesSidePanelUI::CreatePageHandler(
+    mojo::PendingRemote<tabs_from_other_devices::mojom::Page> page,
     mojo::PendingReceiver<tabs_from_other_devices::mojom::PageHandler>
         receiver) {
   page_handler_ = std::make_unique<TabsFromOtherDevicesPageHandler>(
-      std::move(receiver), Profile::FromWebUI(web_ui()),
+      std::move(receiver), std::move(page), Profile::FromWebUI(web_ui()),
       web_ui()->GetWebContents());
 }
