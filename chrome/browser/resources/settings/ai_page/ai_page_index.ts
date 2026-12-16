@@ -98,6 +98,13 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
          this.showGoogleSearchAiModeWorkspaceControl_);
   }
 
+  protected getInlineCueMenuParentViewId_(): string {
+    return this.settingsRefresh2026Enabled_ &&
+            this.aiSettingsSection_ === AiSettingsSection.GEMINI ?
+        'glic' :
+        'parent';
+  }
+
   private showDefaultViews_() {
     const defaultViews: string[] = ['aiInfoCard'];
 

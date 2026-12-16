@@ -6,7 +6,7 @@
 import {OnDeviceAiBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 // </if>
 import type {CrLinkRowElement, SettingsAiPageElement, SettingsSectionElement} from 'chrome://settings/settings.js';
-import {AiPageInteractions, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
+import {AiPageInteractions, AiSettingsSection, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isChildVisible, isVisible} from 'chrome://webui-test/test_util.js';
@@ -56,6 +56,7 @@ suite('AiPage', function() {
   setup(async function() {
     loadTimeData.overrideValues({
       settingsRefresh2026: '',
+      aiSettingsSection: AiSettingsSection.NONE,
       showComposeControl: false,
       showPasswordChangeControl: false,
       showAiSuggestionsControl: false,
@@ -79,6 +80,7 @@ suite('AiPage', function() {
   teardown(function() {
     loadTimeData.overrideValues({
       settingsRefresh2026: '',
+      aiSettingsSection: AiSettingsSection.NONE,
       showComposeControl: false,
       showPasswordChangeControl: false,
       showAiSuggestionsControl: false,
@@ -512,7 +514,9 @@ suite('AiPage', function() {
     loadTimeData.overrideValues({
       settingsRefresh2026: 'settings-refresh-2026',
       showAiPage: true,
+      aiSettingsSection: AiSettingsSection.GEMINI,
       showGoogleSearchAiModeWorkspaceControl: true,
+      showInlineCueMenuControl: true,
       showSkillsSettingPage: true,
       showAiSuggestionsControl: true,
     });
@@ -522,6 +526,8 @@ suite('AiPage', function() {
 
     assertFalse(
         !!page.shadowRoot.querySelector('#googleSearchAiModeWorkspaceRow'));
+    assertFalse(!!page.shadowRoot.querySelector('#inlineCueMenuRow'));
+    assertFalse(page.getFocusConfig().has(routes.INLINE_CUE_MENU.path));
 
     const skillsRow = page.shadowRoot.querySelector<HTMLElement>('#skillsRow');
     const aiSuggestionsRow =
@@ -535,12 +541,41 @@ suite('AiPage', function() {
            Node.DOCUMENT_POSITION_FOLLOWING));
   });
 
+  test('SettingsRefresh2026InlineCueMenuFallbackWhenNoGemini', () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      aiSettingsSection: AiSettingsSection.NONE,
+      showInlineCueMenuControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    createPage();
+
+    const inlineCueMenuRow =
+        page.shadowRoot.querySelector<CrLinkRowElement>('#inlineCueMenuRow');
+    assertTrue(!!inlineCueMenuRow);
+    assertTrue(isVisible(inlineCueMenuRow));
+    assertEquals('settings20:text-analysis', inlineCueMenuRow.startIcon);
+
+    const startIcon = inlineCueMenuRow.shadowRoot.querySelector('cr-icon');
+    assertTrue(!!startIcon);
+    assertTrue(!!startIcon.shadowRoot.querySelector('svg'));
+
+    assertEquals(
+        inlineCueMenuRow, page.getAssociatedControlFor('inlineCueMenu'));
+    assertEquals(
+        '#inlineCueMenuRow',
+        page.getFocusConfig().get(routes.INLINE_CUE_MENU.path));
+  });
+
   test(
       'SettingsRefresh2026FeaturesSectionHiddenWhenOnlyWorkspaceControl',
       () => {
         loadTimeData.overrideValues({
           settingsRefresh2026: 'settings-refresh-2026',
           showAiPage: true,
+          aiSettingsSection: AiSettingsSection.GEMINI,
           showPasswordChangeControl: false,
           showComposeControl: false,
           showAiSuggestionsControl: false,
@@ -549,6 +584,35 @@ suite('AiPage', function() {
           showDictationControl: false,
           showIndigoControl: false,
           showGoogleSearchAiModeWorkspaceControl: true,
+        });
+        document.documentElement.toggleAttribute('settings-refresh-2026', true);
+        resetRouterForTesting();
+        createPage();
+
+        const featuresSection =
+            page.shadowRoot.querySelector<SettingsSectionElement>(
+                'settings-section');
+        assertTrue(!!featuresSection);
+        assertEquals(
+            loadTimeData.getString('aiPageTitle'), featuresSection.pageTitle);
+        assertFalse(isVisible(featuresSection));
+      });
+
+  test(
+      'SettingsRefresh2026FeaturesSectionHiddenWhenOnlyInlineCueMenuInGemini',
+      () => {
+        loadTimeData.overrideValues({
+          settingsRefresh2026: 'settings-refresh-2026',
+          showAiPage: true,
+          aiSettingsSection: AiSettingsSection.GEMINI,
+          showPasswordChangeControl: false,
+          showComposeControl: false,
+          showAiSuggestionsControl: false,
+          showInlineCueMenuControl: true,
+          showSkillsSettingPage: false,
+          showDictationControl: false,
+          showIndigoControl: false,
+          showGoogleSearchAiModeWorkspaceControl: false,
         });
         document.documentElement.toggleAttribute('settings-refresh-2026', true);
         resetRouterForTesting();

@@ -25,13 +25,14 @@ import type {SettingsToggleButtonElement} from '../controls/settings_toggle_butt
 import {loadTimeData} from '../i18n_setup.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
 import {AiPageInteractions, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
-import {routes} from '../route.js';
+import {AiSettingsSection, routes} from '../route.js';
 import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import {getCss} from './ai_page.css.js';
 import {getHtml} from './ai_page.html.js';
 import {openGoogleSearchAiModeWorkspaceUrl} from './ai_workspace_util.js';
+import {AiPageActions} from './constants.js';
 // <if expr="_google_chrome">
 import type {OnDeviceAiBrowserProxy, OnDeviceAiEnabled} from './on_device_ai_browser_proxy.js';
 import {OnDeviceAiBrowserProxyImpl} from './on_device_ai_browser_proxy.js';
@@ -80,6 +81,8 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings');
   // </if>
 
+  private readonly aiSettingsSection_: AiSettingsSection =
+      loadTimeData.getString('aiSettingsSection') as AiSettingsSection;
   private shouldRecordMetrics_: boolean = true;
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
@@ -127,12 +130,19 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
         this.showGoogleSearchAiModeWorkspaceControl_);
   }
 
+  protected shouldShowInlineCueMenuInAiPage_(): boolean {
+    return !this.settingsRefresh2026Enabled_ ||
+        this.aiSettingsSection_ !== AiSettingsSection.GEMINI;
+  }
+
   protected shouldShowFeaturesSection_(): boolean {
     if (!this.settingsRefresh2026Enabled_) {
       return true;
     }
     return this.showPasswordChangeControl_ || this.showComposeControl_ ||
-        this.showAiSuggestionsControl_ || this.showInlineCueMenuControl_ ||
+        this.showAiSuggestionsControl_ ||
+        (this.showInlineCueMenuControl_ &&
+         this.shouldShowInlineCueMenuInAiPage_()) ||
         this.showSkillsSettingPage_ || this.showDictationControl_ ||
         this.showAgentsSettings_ || this.showIndigoControl_;
   }
@@ -165,9 +175,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
   }
 
   protected onInlineCueMenuRowClick_() {
+    assert(this.shouldShowInlineCueMenuInAiPage_());
     this.recordInteractionMetrics_(
         AiPageInteractions.INLINE_CUE_MENU_CLICK,
-        'Settings.AiPage.InlineCueMenuEntryPointClick');
+        AiPageActions.INLINE_CUE_MENU_CLICK);
 
     const router = Router.getInstance();
     router.navigateTo(router.getRoutes().INLINE_CUE_MENU);
@@ -280,7 +291,7 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       map.set(routes.AI_SUGGESTIONS.path, '#aiSuggestionsRow');
     }
 
-    if (routes.INLINE_CUE_MENU) {
+    if (this.shouldShowInlineCueMenuInAiPage_() && routes.INLINE_CUE_MENU) {
       map.set(routes.INLINE_CUE_MENU.path, '#inlineCueMenuRow');
     }
 
@@ -335,7 +346,9 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
         triggerId = 'aiSuggestionsRow';
         break;
       case 'inlineCueMenu':
-        assert(this.showInlineCueMenuControl_);
+        assert(
+            this.shouldShowInlineCueMenuInAiPage_() &&
+            this.showInlineCueMenuControl_);
         triggerId = 'inlineCueMenuRow';
         break;
       case 'skills':

@@ -172,6 +172,44 @@ suite('Basic', function() {
     assertEveryRouteHasIcon([routes.ADVANCED]);
   });
 
+  test('inline cue menu route icon', function() {
+    const prevShowAiPage = loadTimeData.getBoolean('showAiPage');
+    const prevShowInlineCueMenuControl =
+        loadTimeData.valueExists('showInlineCueMenuControl') ?
+        loadTimeData.getBoolean('showInlineCueMenuControl') :
+        false;
+
+    try {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: '',
+        showAiPage: true,
+        showInlineCueMenuControl: true,
+      });
+      resetPageVisibilityForTesting();
+      resetRouterForTesting();
+      assertTrue(!!routes.INLINE_CUE_MENU);
+      assertEquals(
+          'settings20:text-select-end', routes.INLINE_CUE_MENU.getIcon());
+
+      loadTimeData.overrideValues({
+        settingsRefresh2026: 'settings-refresh-2026',
+      });
+      resetPageVisibilityForTesting();
+      resetRouterForTesting();
+      assertTrue(!!routes.INLINE_CUE_MENU);
+      assertEquals(
+          'settings20:text-analysis', routes.INLINE_CUE_MENU.getIcon());
+    } finally {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: '',
+        showAiPage: prevShowAiPage,
+        showInlineCueMenuControl: prevShowInlineCueMenuControl,
+      });
+      resetPageVisibilityForTesting();
+      resetRouterForTesting();
+    }
+  });
+
   test('navigate back to parent previous route', function() {
     return testNavigateBackUsesHistory(
         routes.BASIC, routes.PEOPLE, routes.BASIC);

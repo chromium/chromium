@@ -45,7 +45,8 @@ export function getHtml(this: SettingsAiPageElement) {
         @click="${this.onAiSuggestionsRowClick_}">
     </cr-link-row>
   ` : ''}
-  ${this.showInlineCueMenuControl_ ? html`
+  ${this.showInlineCueMenuControl_ && this.shouldShowInlineCueMenuInAiPage_() ?
+      html`
     <cr-link-row id="inlineCueMenuRow" class="hr"
         start-icon="${routes.INLINE_CUE_MENU.getIcon()}"
         label="$i18n{siteSettingsInlineCueMenu}"

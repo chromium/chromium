@@ -63,7 +63,7 @@ export function getHtml(this: SettingsAiPageIndexElement) {
 
   ${this.showInlineCueMenuControl_ ? html`
     <settings-inline-cue-menu-page slot="view" id="inlineCueMenu"
-        data-parent-view-id="parent"
+        data-parent-view-id="${this.getInlineCueMenuParentViewId_()}"
         route-path="${this.routes_.INLINE_CUE_MENU.path}">
     </settings-inline-cue-menu-page>
   ` : ''}

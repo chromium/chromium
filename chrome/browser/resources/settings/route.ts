@@ -291,8 +291,10 @@ function createRoutes(): SettingsRoutes {
           r.AI.createChild('/ai/suggestions', 'settings20:button-auto');
     }
     if (loadTimeData.getBoolean('showInlineCueMenuControl')) {
-      r.INLINE_CUE_MENU =
-          r.AI.createChild('/ai/inlineCueMenu', 'settings20:text-select-end');
+      r.INLINE_CUE_MENU = r.AI.createChild(
+          '/ai/inlineCueMenu',
+          isSettingsRefresh2026Enabled ? 'settings20:text-analysis' :
+                                         'settings20:text-select-end');
     }
     if (loadTimeData.getBoolean('showSkillsSettingPage')) {
       r.SKILLS = r.AI.createChild('/ai/skills', 'settings20:flash-on-filled');

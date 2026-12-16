@@ -12,12 +12,13 @@ import '../settings_page/settings_section.js';
 
 import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {AiPageActions} from '../ai_page/constants.js';
+import {loadTimeData} from '../i18n_setup.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
-import {MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
+import {AiPageInteractions, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
 import {routes} from '../route.js';
 import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
@@ -48,11 +49,24 @@ export class SettingsGlicPageElement extends SettingsGlicPageElementBase {
     return getHtml.bind(this)();
   }
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
+  protected readonly showInlineCueMenuControl_: boolean =
+      loadTimeData.getBoolean('showInlineCueMenuControl');
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
 
   protected onGlicPageClick_() {
     Router.getInstance().navigateTo(routes.GEMINI);
+  }
+
+  protected onInlineCueMenuRowClick_() {
+    this.metricsBrowserProxy_.recordAiPageInteractions(
+        AiPageInteractions.INLINE_CUE_MENU_CLICK);
+    this.metricsBrowserProxy_.recordAction(AiPageActions.INLINE_CUE_MENU_CLICK);
+
+    const router = Router.getInstance();
+    router.navigateTo(router.getRoutes().INLINE_CUE_MENU);
   }
 
   protected onSettingsPageLearnMoreClick_(event: Event) {
@@ -65,15 +79,31 @@ export class SettingsGlicPageElement extends SettingsGlicPageElementBase {
 
   // SettingsViewMixin implementation.
   override getFocusConfig() {
-    return new Map([
+    const map = new Map([
       [routes.GEMINI.path, '#glicLinkRow'],
     ]);
+    if (this.settingsRefresh2026Enabled_ && routes.INLINE_CUE_MENU) {
+      map.set(routes.INLINE_CUE_MENU.path, '#inlineCueMenuRow');
+    }
+    return map;
   }
 
   // SettingsViewMixin implementation.
   override getAssociatedControlFor(childViewId: string): HTMLElement {
-    assert(childViewId === 'gemini');
-    return this.$.glicLinkRow;
+    switch (childViewId) {
+      case 'gemini':
+        return this.$.glicLinkRow;
+      case 'inlineCueMenu': {
+        assert(
+            this.settingsRefresh2026Enabled_ && this.showInlineCueMenuControl_);
+        const control =
+            this.shadowRoot.querySelector<HTMLElement>('#inlineCueMenuRow');
+        assert(control);
+        return control;
+      }
+      default:
+        assertNotReached();
+    }
   }
 }
 

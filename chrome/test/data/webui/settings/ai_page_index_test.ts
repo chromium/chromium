@@ -7,7 +7,7 @@ import 'chrome://settings/lazy_load.js';
 // <if expr="_google_chrome">
 import {OnDeviceAiBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 // </if>
-import type {SettingsAiPageIndexElement} from 'chrome://settings/settings.js';
+import type {SettingsAiPageIndexElement, SettingsGlicPageElement} from 'chrome://settings/settings.js';
 import {AiSettingsSection, loadTimeData, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -344,5 +344,66 @@ suite('AiPageIndex', function() {
     Router.getInstance().navigateTo(routes.AI);
     await microtasksFinished();
     assertActiveViews(['aiInfoCard', 'aiModeSearch', 'glic', 'parent']);
+  });
+
+  test('InlineCueMenuDataParentViewIdRefresh2026Gemini', async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      aiSettingsSection: AiSettingsSection.GEMINI,
+      showInlineCueMenuControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    await createAiPageIndex();
+
+    assertTrue(!!index.$.viewManager.querySelector(
+        '#inlineCueMenu[slot=view][data-parent-view-id=glic]'));
+    assertFalse(!!index.$.viewManager.querySelector(
+        '#inlineCueMenu[slot=view][data-parent-view-id=parent]'));
+  });
+
+  test('InlineCueMenuDataParentViewIdRefresh2026None', async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      aiSettingsSection: AiSettingsSection.NONE,
+      showInlineCueMenuControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    await createAiPageIndex();
+
+    assertTrue(!!index.$.viewManager.querySelector(
+        '#inlineCueMenu[slot=view][data-parent-view-id=parent]'));
+    assertFalse(!!index.$.viewManager.querySelector(
+        '#inlineCueMenu[slot=view][data-parent-view-id=glic]'));
+  });
+
+  test('SearchRefresh2026InlineCueMenu', async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showAiPage: true,
+      aiSettingsSection: AiSettingsSection.GEMINI,
+      showInlineCueMenuControl: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    await createAiPageIndex();
+
+    const result = await index.searchContents('text actions');
+    assertFalse(result.canceled);
+    assertGT(result.matchCount, 0);
+    assertFalse(result.wasClearSearch);
+
+    const glic =
+        index.$.viewManager.querySelector<SettingsGlicPageElement>('#glic');
+    assertTrue(!!glic);
+    assertTrue(isVisible(glic));
+    assertFalse(isVisible(index.$.viewManager.querySelector('#parent')));
+
+    const inlineCueMenuRow = glic.shadowRoot.querySelector('#inlineCueMenuRow');
+    assertTrue(!!inlineCueMenuRow);
+    assertTrue(!!inlineCueMenuRow.querySelector('.search-bubble'));
   });
 });

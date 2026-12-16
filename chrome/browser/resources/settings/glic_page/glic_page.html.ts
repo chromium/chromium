@@ -11,21 +11,29 @@ import type {SettingsGlicPageElement} from './glic_page.js';
 export function getHtml(this: SettingsGlicPageElement) {
   return html`<!--_html_template_start_-->
 <settings-section page-title="$i18n{glicSectionTitle}">
-  <div>
-    <cr-link-row id="glicLinkRow" start-icon="${routes.GEMINI.getIcon()}"
-        label="$i18n{glicRowLabel}" @click="${this.onGlicPageClick_}">
+  <cr-link-row id="glicLinkRow" start-icon="${routes.GEMINI.getIcon()}"
+      label="$i18n{glicRowLabel}" @click="${this.onGlicPageClick_}">
 
-      <div slot="sub-label">
-        $i18n{glicRowSublabel}
-        <a id="learnMoreLabel" class="learn-more-label"
-            href="$i18n{glicSettingsPageLearnMoreUrl}"
-            aria-description="$i18n{opensInNewTab}"
-            @click="${this.onSettingsPageLearnMoreClick_}" target="_blank">
-          $i18n{learnMore}
-        </a>
-      </div>
+    <div slot="sub-label">
+      $i18n{glicRowSublabel}
+      <a id="learnMoreLabel" class="learn-more-label"
+          href="$i18n{glicSettingsPageLearnMoreUrl}"
+          aria-description="$i18n{opensInNewTab}"
+          @click="${this.onSettingsPageLearnMoreClick_}" target="_blank">
+        $i18n{learnMore}
+      </a>
+    </div>
+  </cr-link-row>
+  ${this.settingsRefresh2026Enabled_ && this.showInlineCueMenuControl_ ?
+      html`
+    <cr-link-row id="inlineCueMenuRow"
+        start-icon="${routes.INLINE_CUE_MENU.getIcon()}"
+        label="$i18n{siteSettingsInlineCueMenu}"
+        sub-label="$i18n{siteSettingsInlineCueMenuDescription}"
+        role-description="$i18n{subpageArrowRoleDescription}"
+        @click="${this.onInlineCueMenuRowClick_}">
     </cr-link-row>
-  </div>
+  ` : ''}
 </settings-section>
 <!--_html_template_end_-->`;
 }

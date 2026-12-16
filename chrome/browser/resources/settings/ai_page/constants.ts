@@ -75,4 +75,5 @@ export enum AiPageActions {
       'Settings.AiPage.AiSuggestions.LearnMoreClicked',
   AI_SUGGESTIONS_SYNC_SETTINGS_CLICKED =
       'Settings.AiPage.AiSuggestions.SyncSettingsClicked',
+  INLINE_CUE_MENU_CLICK = 'Settings.AiPage.InlineCueMenuEntryPointClick',
 }
