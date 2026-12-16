@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Seite später laden</translation>
 <translation id="1010225406377140704">Bitte den Absender um einen neuen Link</translation>
 <translation id="1011206368273183593">Dateien werden vorbereitet</translation>
+<translation id="1014131330798096362">Dieses Muster entspricht anscheinend keiner gültigen Domain einer E-Mail-Adresse. Nutzer können sich möglicherweise nicht anmelden oder werden abgemeldet.</translation>
 <translation id="1014509239502131234">Aktion wird rückgängig gemacht</translation>
 <translation id="1015730422737071372">Weitere Details angeben</translation>
 <translation id="1016671033299705843">Führerschein sicher hinzufügen</translation>
@@ -2210,6 +2211,7 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual Reality</translation>
 <translation id="4671339777629075741">Umschlag DL</translation>
+<translation id="4673368870541813206">Daten werden von einer Webseite gesendet</translation>
 <translation id="4675391562155186035">Passkey • dein Chrome-Profil</translation>
 <translation id="467662567472608290">Dieser Server konnte nicht beweisen, dass er <ph name="DOMAIN" /> ist. Sein Sicherheitszertifikat enthält Fehler. Mögliche Gründe sind eine fehlerhafte Konfiguration oder ein Angreifer, der deine Verbindung abfängt.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> möchte auf Bedienungshilfen reagieren</translation>
@@ -4477,6 +4479,7 @@ Weitere Details:
 <translation id="8406071103346257942">die Displaysperre nicht mehr zum Ausfüllen von Passwörtern zu verwenden</translation>
 <translation id="8407618705357144341">Microsoft Entra-Beitritt:</translation>
 <translation id="8409413588194360210">Zahlungs-Handler</translation>
+<translation id="8410622133567216434">Inhalte, die von Seiten gesendet werden, die du auf bestimmten Websites besuchst, z. B. Hintergrundanfragen, Formulareinträge oder Prompts, werden zur Analyse an Google Cloud oder Dritte gesendet. Aufgrund der Richtlinien deiner Organisation können Daten auf vertrauliche Inhalte überprüft oder zur Überprüfung durch einen Administrator gespeichert werden.</translation>
 <translation id="8410956920192583322">Monatlich oder in 4 Raten</translation>
 <translation id="8412145213513410671">Abstürze (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Du musst zweimal dieselbe Passphrase eingeben.</translation>

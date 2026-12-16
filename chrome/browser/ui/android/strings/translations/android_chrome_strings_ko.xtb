@@ -863,6 +863,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="4326079409704643112">Google 계정에서 Chrome 데이터를 사용하고 저장하려면 본인 인증 절차를 거치세요</translation>
 <translation id="4335835283689002019">세이프 브라우징 사용 안함</translation>
 <translation id="4343250402091037179">특정 사이트 또는 Chrome의 일부를 검색하려면 주소 표시줄에 바로가기를 입력한 다음 원하는 키보드 단축키를 누르세요.</translation>
+<translation id="4349691813584114052">탭을 다시 열 수 없음</translation>
 <translation id="4351244548802238354">대화상자 닫기</translation>
 <translation id="4352287748243729941"><ph name="PROVIDER" /> 비밀번호를 사용하시겠습니까?</translation>
 <translation id="4355272626458588338">중요한 페이지를 북마크에 추가하여 다시 돌아갈 수 있습니다.</translation>
@@ -1573,6 +1574,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="6965382102122355670">확인</translation>
 <translation id="6965978654500191972">기기</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{공유 탭 그룹에서 새로운 활동이 있는 탭 <ph name="TABS_COUNT_ONE" />개 보기}other{공유 탭 그룹에서 새로운 활동이 있는 탭 <ph name="TABS_COUNT_MANY" />개 보기}}</translation>
+<translation id="6970220839340059505">탭을 다시 열 수 없음</translation>
 <translation id="6971555615916967190">읽기 모드 환경설정이 절반 높이로 열림</translation>
 <translation id="6971862865055170158">승인 안함</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, 새 탭 또는 업데이트된 탭</translation>
