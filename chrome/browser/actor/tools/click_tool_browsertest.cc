@@ -10,6 +10,7 @@
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor/actor_constants.h"
@@ -238,7 +240,7 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest, ClickTool_SentToElement) {
 }
 
 // Ensure mouse event modifiers (e.g. event.buttons) are set properly during
-// mousedown and cleared during mouseup for left and right clicks.
+// mousedown and cleared during mouseup for left, right, and middle clicks.
 IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest, ClickTool_Modifiers) {
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/page_with_clickable_element.html");
@@ -305,6 +307,29 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest, ClickTool_Modifiers) {
     EXPECT_EQ(2, events[1].GetDict().FindInt("button").value_or(-1));
     EXPECT_EQ(0, events[1].GetDict().FindInt("buttons").value_or(-1));
   }
+
+  // 3. Middle click: mousedown has buttons=4, mouseup has buttons=0.
+  {
+    ASSERT_TRUE(ExecJs(web_contents(), "window.recorded_events = [];"));
+
+    std::unique_ptr<ToolRequest> action = MakeClickRequest(
+        *main_frame(), button_id.value(), mojom::ClickType::kMiddle);
+    ActResultFuture result;
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+
+    content::EvalJsResult events_result =
+        EvalJs(web_contents(), "window.recorded_events");
+    const base::ListValue& events = events_result.ExtractList();
+    ASSERT_EQ(events.size(), 2u);
+    EXPECT_EQ("mousedown", *events[0].GetDict().FindString("type"));
+    EXPECT_EQ(1, events[0].GetDict().FindInt("button").value_or(-1));
+    EXPECT_EQ(4, events[0].GetDict().FindInt("buttons").value_or(-1));
+
+    EXPECT_EQ("mouseup", *events[1].GetDict().FindString("type"));
+    EXPECT_EQ(1, events[1].GetDict().FindInt("button").value_or(-1));
+    EXPECT_EQ(0, events[1].GetDict().FindInt("buttons").value_or(-1));
+  }
 }
 
 // Ensure mouse events (mousemove, mousedown, mouseup) have their screen
@@ -369,6 +394,107 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
   EXPECT_THAT(
       EvalJs(web_contents(), "mouse_event_log.join(',')").ExtractString(),
       testing::Not(testing::HasSubstr("mousedown")));
+}
+
+// Middle-clicking a link opens the destination in a new background tab (since
+// `ClickType::kMiddle` implies `RequiresOpeningWebContents()`) and leaves the
+// source tab active.
+IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
+                       ClickTool_MiddleClickOpensLinkInBackgroundTab) {
+  const GURL source_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  const GURL dest_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), source_url));
+  ASSERT_TRUE(ExecJs(web_contents(), content::JsReplace(R"JS(
+    const link = document.createElement('a');
+    link.id = 'link';
+    link.href = $1;
+    link.textContent = 'Open link';
+    link.style.cssText = 'display:inline-block; padding:20px;';
+    document.body.appendChild(link);
+  )JS",
+                                                        dest_url)));
+
+  tabs::TabInterface* source_tab = active_tab();
+  ASSERT_EQ(tab_list()->GetTabCount(), 1);
+  std::optional<int> link_id = GetDOMNodeId(*main_frame(), "a#link");
+  ASSERT_TRUE(link_id);
+
+  const std::string document_identifier =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->serialized_token();
+  std::unique_ptr<ToolRequest> action = std::make_unique<ClickToolRequest>(
+      ActorSurfaceHandle::From(source_tab->GetHandle()),
+      DomNode{.node_id = *link_id, .document_identifier = document_identifier},
+      mojom::ClickType::kMiddle, mojom::ClickCount::kSingle);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return tab_list()->GetTabCount() == 2; }));
+  tabs::TabInterface* new_tab = tab_list()->GetTab(0) == source_tab
+                                    ? tab_list()->GetTab(1)
+                                    : tab_list()->GetTab(0);
+  ASSERT_NE(new_tab, nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(new_tab->GetContents()));
+
+  EXPECT_EQ(tab_list()->GetActiveTab(), source_tab);
+  EXPECT_EQ(source_tab->GetContents()->GetLastCommittedURL(), source_url);
+  EXPECT_EQ(new_tab->GetContents()->GetLastCommittedURL(), dest_url);
+  EXPECT_FALSE(actor_task().IsActingOnActorSurface(
+      ActorSurfaceHandle::From(new_tab->GetHandle())));
+}
+
+// Double middle-clicking is rejected with kArgumentsInvalid both on the
+// browser side (`ClickToolRequest::CreateTool()`) and in renderer validation
+// (`ClickTool::Validate()`).
+IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
+                       ClickTool_MiddleClickRejectsDoubleClick) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::optional<int> button_id =
+      GetDOMNodeId(*main_frame(), "button#clickable");
+  ASSERT_TRUE(button_id);
+
+  const std::string document_identifier =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->serialized_token();
+  std::unique_ptr<ToolRequest> action = std::make_unique<ClickToolRequest>(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      DomNode{.node_id = *button_id,
+              .document_identifier = document_identifier},
+      mojom::ClickType::kMiddle, mojom::ClickCount::kDouble);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
+
+  // Also verify renderer-side defense in depth when invoked directly over IPC.
+  auto click = mojom::ClickAction::New();
+  click->type = mojom::ClickType::kMiddle;
+  click->count = mojom::ClickCount::kDouble;
+
+  auto invocation = mojom::ToolInvocation::New();
+  invocation->task_id = actor_task().id();
+  invocation->action = mojom::ToolAction::NewClick(std::move(click));
+  invocation->target = mojom::ToolTarget::NewDomNodeId(*button_id);
+
+  mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> chrome_render_frame;
+  main_frame()->GetRemoteAssociatedInterfaces()->GetInterface(
+      &chrome_render_frame);
+
+  TestFuture<mojom::InitializeToolResultPtr> initialize_future;
+  chrome_render_frame->InitializeTool(std::move(invocation),
+                                      initialize_future.GetCallback());
+  mojom::InitializeToolResultPtr initialize_result = initialize_future.Take();
+  ASSERT_TRUE(initialize_result->is_error_result());
+  EXPECT_EQ(initialize_result->get_error_result()->code,
+            mojom::ActionResultCode::kArgumentsInvalid);
 }
 
 // Sending a click to a disabled element should fail without dispatching events.

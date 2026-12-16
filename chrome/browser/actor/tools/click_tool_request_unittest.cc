@@ -11,17 +11,23 @@
 #include "base/test/gmock_expected_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
+#include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/tools/drag_and_release_tool_request.h"
 #include "chrome/browser/actor/tools/move_mouse_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_to_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
 #include "chrome/browser/actor/tools/select_tool_request.h"
+#include "chrome/browser/actor/tools/tool.h"
+#include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/actor_constants.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "components/actor/core/task_id.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
+#include "components/tabs/public/mock_tab_interface.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/point.h"
 
@@ -98,6 +104,53 @@ TEST(ClickToolRequestTest, RequiresTargetInLastApc_ForOccludedClick) {
       NonNullSurfaceHandleForRequestPolicyTest(), NonRootDomNodeTarget(),
       mojom::ClickType::kLeft, mojom::ClickCount::kSingle);
   EXPECT_FALSE(regular_dom_node.RequiresTargetInLastApc());
+}
+
+TEST(ClickToolRequestTest, RequiresOpeningWebContents_ForMiddleClick) {
+  ClickToolRequest middle_click(
+      NonNullSurfaceHandleForRequestPolicyTest(), NonRootDomNodeTarget(),
+      mojom::ClickType::kMiddle, mojom::ClickCount::kSingle);
+  EXPECT_TRUE(middle_click.RequiresOpeningWebContents());
+
+  ClickToolRequest left_click(NonNullSurfaceHandleForRequestPolicyTest(),
+                              NonRootDomNodeTarget(), mojom::ClickType::kLeft,
+                              mojom::ClickCount::kSingle);
+  EXPECT_FALSE(left_click.RequiresOpeningWebContents());
+
+  ClickToolRequest right_click(NonNullSurfaceHandleForRequestPolicyTest(),
+                               NonRootDomNodeTarget(), mojom::ClickType::kRight,
+                               mojom::ClickCount::kSingle);
+  EXPECT_FALSE(right_click.RequiresOpeningWebContents());
+
+  ClickToolRequest explicit_left_click(
+      NonNullSurfaceHandleForRequestPolicyTest(), NonRootDomNodeTarget(),
+      mojom::ClickType::kLeft, mojom::ClickCount::kSingle,
+      /*requires_opening_web_contents=*/true);
+  EXPECT_TRUE(explicit_left_click.RequiresOpeningWebContents());
+}
+
+TEST(ClickToolRequestTest, CreateTool_RejectsDoubleMiddleClick) {
+  MockToolDelegate delegate;
+  tabs::MockTabInterface mock_tab;
+  ActorSurfaceImpl actor_surface(ActorSurfaceHandle::CreateForTesting(),
+                                 mock_tab.GetHandle());
+
+  ClickToolRequest single_middle_click(
+      actor_surface.GetHandle(), NonRootDomNodeTarget(),
+      mojom::ClickType::kMiddle, mojom::ClickCount::kSingle);
+  auto single_result = single_middle_click.CreateTool(TaskId(1), delegate);
+  EXPECT_NE(single_result.tool, nullptr);
+  ASSERT_TRUE(single_result.result);
+  EXPECT_EQ(single_result.result->code, mojom::ActionResultCode::kOk);
+
+  ClickToolRequest double_middle_click(
+      actor_surface.GetHandle(), NonRootDomNodeTarget(),
+      mojom::ClickType::kMiddle, mojom::ClickCount::kDouble);
+  auto double_result = double_middle_click.CreateTool(TaskId(1), delegate);
+  EXPECT_EQ(double_result.tool, nullptr);
+  ASSERT_TRUE(double_result.result);
+  EXPECT_EQ(double_result.result->code,
+            mojom::ActionResultCode::kArgumentsInvalid);
 }
 
 TEST(ClickToolRequestTest, GetObservationPageStabilityConfig_Default) {

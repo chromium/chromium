@@ -10,8 +10,11 @@
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
+#include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/common/actor.mojom-shared.h"
+#include "chrome/common/actor/action_result.h"
+#include "components/actor/public/mojom/actor_types.mojom-shared.h"
 #include "content/public/browser/render_widget_host.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 
@@ -59,12 +62,28 @@ void ClickToolRequest::Apply(ToolRequestVisitorFunctor& f) const {
   f.Apply(*this);
 }
 
+ToolRequest::CreateToolResult ClickToolRequest::CreateTool(
+    TaskId task_id,
+    ToolDelegate& tool_delegate) const {
+  if (click_type_ == mojom::ClickType::kMiddle &&
+      click_count_ != mojom::ClickCount::kSingle) {
+    return {/*tool=*/nullptr,
+            MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
+                       /*requires_page_stabilization=*/false,
+                       "Middle click only supports single clicks.")};
+  }
+  return PageToolRequest::CreateTool(task_id, tool_delegate);
+}
+
 std::string_view ClickToolRequest::Name() const {
   return kName;
 }
 
 bool ClickToolRequest::RequiresOpeningWebContents() const {
+  // Middle clicks open links in a new background tab, so they always require
+  // allowing new WebContents creation.
   return requires_opening_web_contents_ ||
+         click_type_ == mojom::ClickType::kMiddle ||
          PageToolRequest::RequiresOpeningWebContents();
 }
 

@@ -46,7 +46,10 @@ class ClickToolRequest : public PageToolRequest {
   mojom::ClickCount GetClickCount() const { return click_count_; }
 
   // ToolRequest
+  CreateToolResult CreateTool(TaskId task_id,
+                              ToolDelegate& tool_delegate) const override;
   std::string_view Name() const override;
+  // Always returns true for `mojom::ClickType::kMiddle`.
   bool RequiresOpeningWebContents() const override;
   ObservationDelayController::PageStabilityConfig
   GetObservationPageStabilityConfig() const override;

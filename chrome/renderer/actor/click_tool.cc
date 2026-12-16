@@ -129,6 +129,10 @@ void ClickTool::Execute(ToolFinishedCallback callback) {
       button = WebMouseEvent::Button::kRight;
       break;
     }
+    case mojom::ClickType::kMiddle: {
+      button = WebMouseEvent::Button::kMiddle;
+      break;
+    }
   }
   int click_count;
   switch (action_->count) {
@@ -230,6 +234,14 @@ ValidationResult ClickTool::Validate() {
         MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
                    /*requires_page_stabilization=*/false,
                    "Direct activation only supports single left clicks."));
+  }
+
+  if (action_->type == mojom::ClickType::kMiddle &&
+      action_->count != mojom::ClickCount::kSingle) {
+    return ValidationResult(
+        MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
+                   /*requires_page_stabilization=*/false,
+                   "Middle click only supports single clicks."));
   }
 
   // Direct activation is server-approved for occluded DOM targets. Renderer

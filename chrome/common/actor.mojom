@@ -51,6 +51,8 @@ enum ClickType {
   // a coordinate target. The action fails if the target is not actually
   // occluded by an eligible modeless panel at execution time.
   kLeftOnOccludedTarget = 3,
+
+  kMiddle = 4,
 };
 
 // Corresponds to ClickAction.ClickCount
