@@ -84,8 +84,8 @@ class PasteboardContentHandlerIOS {
   PasteboardInfo pasteboard_info_;
 
   // Safe to use raw_ptr as these are keyed services and tied to ProfileIOS,
-  // PasteboardContentHandlerIOS should be created in the DataControlsTabHelper
-  // and should not outlive the ProfileIOS.
+  // PasteboardContentHandlerIOS should be created in
+  // PasteContentAnalysisController and should not outlive the ProfileIOS.
   raw_ptr<BinaryUploadService> upload_service_;
   raw_ptr<ReportingEventRouter> router_;
 

@@ -33,6 +33,7 @@
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/strings/grit/components_strings.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
+#import "ios/chrome/browser/enterprise/cloud_content_scanning/model/paste_content_analysis_controller.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/model/paste_protection_metrics.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/test/test_clipboard_request_handler_ios.h"
 #import "ios/chrome/browser/enterprise/common/test/mock_reporting_event_router.h"
@@ -1576,7 +1577,9 @@ TEST_F(
 
   // Finish the scan before `kSpinnerOverlayDelay` so the spinner never shows.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 0.5);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      0.5);
 
   // Ensure pasteboard has some content to trigger analysis.
   ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -1599,7 +1602,9 @@ TEST_F(
       1);
 
   // Let the pasteboard read and the scan finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The original paste must not have been dropped by the consecutive paste.
   ASSERT_TRUE(original_paste.IsReady());
@@ -2196,7 +2201,9 @@ TEST_F(DataControlsTabHelperTest,
 
   // Perform 100 pastes without providing the tab helper with scan results,
   // making the handler stay alive and not destroyed to exceed limit.
-  for (size_t i = 0; i < DataControlsTabHelper::kMaxAuditPasteEvents; ++i) {
+  for (size_t i = 0; i < enterprise_connectors::PasteContentAnalysisController::
+                             kMaxAuditPasteEvents;
+       ++i) {
     // Use `TestFuture` to ensure the creation for the request handler is run.
     // Because getting the pasteboard content and the creation of the handler is
     // asynchronous, adding the `future.Wait()` ensures the main thread wait for
@@ -2234,7 +2241,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler to delay the callback by 2 times
   // the `kSpinnerOverlayDelay` so the overlay should show.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2246,8 +2255,10 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
   // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
   SpinningOverlayRequestConfig* config =
       queue->front_request()->GetConfig<SpinningOverlayRequestConfig>();
@@ -2257,7 +2268,9 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by another `kSpinnerOverlayDelay` (Total fastforward of 2.5
   // times) to let the 2 times scan delay finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The scan has finished and the overlay should be dismissed.
   EXPECT_TRUE(future.Get());
@@ -2281,7 +2294,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler factory with a delay less than
   // `kSpinnerOverlayDelay`.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 0.5);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      0.5);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2293,14 +2308,18 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by an amount smaller than the scan delay. The overlay should
   // not be shown while the scan is ongoing.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  0.2);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      0.2);
   EXPECT_EQ(queue->size(), 0UL);
 
   // Fast forward by an amount that will finish the scan but is still less than
   // `kSpinnerOverlayDelay` in total.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  0.4);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      0.4);
 
   // The scan has finished and the paste should be allowed.
   EXPECT_TRUE(future.Get());
@@ -2328,7 +2347,9 @@ TEST_F(DataControlsTabHelperTest,
   // the `kSpinnerOverlayDelay` so the overlay should show if the tab remains
   // visible.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2343,12 +2364,16 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`. The timer fires, but because
   // the tab is not visible, the overlay should not be queued.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 0UL);
 
   // Fast forward to let the scan delay finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The scan has finished and the paste should be blocked because the tab was
   // hidden when the timer fired.
@@ -2377,7 +2402,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler to delay the callback by 2 times
   // the `kSpinnerOverlayDelay` and return BLOCK.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2,
+      enterprise_connectors::PasteContentAnalysisController::
+              kSpinnerOverlayDelay *
+          2,
       enterprise_connectors::TriggeredRule::BLOCK);
 
   // Ensure pasteboard has some content to trigger analysis.
@@ -2390,12 +2417,16 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
   // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
   // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The scan has finished, paste is blocked, and the overlay is dismissed.
   EXPECT_FALSE(future.Get());
@@ -2419,7 +2450,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler to delay the callback by 2 times
   // the `kSpinnerOverlayDelay` so the overlay should show.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2431,8 +2464,10 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
   // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
   // Simulate an external dismissal of the spinner overlay by canceling all
@@ -2442,7 +2477,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The paste should be blocked because dismissing the spinner invalidated the
   // ongoing paste.
@@ -2468,7 +2505,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
     UIPasteboard.generalPasteboard.string = @"test string";
@@ -2477,8 +2516,10 @@ TEST_F(DataControlsTabHelperTest,
   base::test::TestFuture<bool> future;
   tab_helper()->ShouldAllowPaste(future.GetCallback());
 
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   ASSERT_EQ(queue->size(), 1UL);
 
   // Queue an unrelated overlay behind the spinner while the scan is running.
@@ -2491,7 +2532,9 @@ TEST_F(DataControlsTabHelperTest,
   ASSERT_EQ(queue->size(), 2UL);
 
   // Finish the scan and verify only the spinner was canceled.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
   EXPECT_TRUE(future.Get());
   EXPECT_EQ(queue->size(), 1UL);
   EXPECT_EQ(queue->front_request(), alert_request_ptr);
@@ -2513,7 +2556,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
     UIPasteboard.generalPasteboard.string = @"test string";
@@ -2528,8 +2573,10 @@ TEST_F(DataControlsTabHelperTest,
   // User pastes before the navigation commits, and the spinner is displayed.
   base::test::TestFuture<bool> future;
   tab_helper()->ShouldAllowPaste(future.GetCallback());
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
   // When the cross-document navigation commits, the spinner must be canceled
@@ -2537,7 +2584,9 @@ TEST_F(DataControlsTabHelperTest,
   web_state_->OnNavigationFinished(&navigation_context);
   EXPECT_EQ(queue->size(), 0UL);
 
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
   EXPECT_FALSE(future.Get());
   EXPECT_EQ(queue->size(), 0UL);
 
@@ -2581,7 +2630,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
     UIPasteboard.generalPasteboard.string = @"test string";
@@ -2593,8 +2644,10 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward past `kSpinnerOverlayDelay` so the spinner is queued and
   // presented.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   ASSERT_EQ(queue->size(), 1UL);
   OverlayRequest* spinner_request = queue->front_request();
   EXPECT_EQ(presentation_context.GetPresentationState(spinner_request),
@@ -2624,7 +2677,9 @@ TEST_F(DataControlsTabHelperTest,
 
   // Let the scan finish and verify the paste is blocked without canceling the
   // interrupting overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
   EXPECT_FALSE(future.Get());
   EXPECT_EQ(queue->size(), 1UL);
   EXPECT_EQ(queue->front_request(), interrupting_request_ptr);
@@ -2651,7 +2706,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler to delay the callback by 2 times
   // the `kSpinnerOverlayDelay` so the overlay should show.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2663,8 +2720,10 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
   // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
   // Simulate navigating away by hiding the current tab while the overlay is
@@ -2673,7 +2732,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The paste should be blocked because the tab was hidden.
   EXPECT_FALSE(future.Get());
@@ -2701,7 +2762,9 @@ TEST_F(DataControlsTabHelperTest,
   // Set up the mock clipboard request handler to delay the callback by 2 times
   // the `kSpinnerOverlayDelay` so the overlay should show.
   SetUpMockClipboardRequestHandlerWithDelay(
-      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
 
   // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
@@ -2713,8 +2776,10 @@ TEST_F(DataControlsTabHelperTest,
 
   // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
   // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
-                                  1.5);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
   // Simulate pasteboard content change while the spinner is displayed.
@@ -2723,7 +2788,9 @@ TEST_F(DataControlsTabHelperTest,
   EXPECT_EQ(queue->size(), 0UL);
 
   // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
 
   // The paste should be blocked because the paste event became stale.
   EXPECT_FALSE(future.Get());
