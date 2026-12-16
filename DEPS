@@ -3754,7 +3754,7 @@ deps = {
 
   'src/chrome/elevation_service/internal': {
     'url': Var('chrome_git') + '/chrome/elevation_service/internal.git' + '@' +
-        '9ac9f6861cfc85fd46748dad79b7aa2d6c0e47f6',
+        '1274a82841f68f3f4621ef45a9091be6102d74c1',
     'condition': 'checkout_src_internal and checkout_win',
   },
 
