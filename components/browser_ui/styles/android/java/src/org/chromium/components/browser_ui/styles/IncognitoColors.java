@@ -78,6 +78,13 @@ public class IncognitoColors {
                 : SemanticColorUtils.getColorPrimaryContainer(context);
     }
 
+    /** {@link SemanticColorUtils#getColorOnPrimaryContainer} */
+    public static @ColorInt int getColorOnPrimaryContainer(Context context, boolean isIncognito) {
+        return isIncognito
+                ? context.getColor(R.color.baseline_primary_90)
+                : SemanticColorUtils.getColorOnPrimaryContainer(context);
+    }
+
     /** {@link SemanticColorUtils#getColorPrimary} */
     public static @ColorInt int getColorPrimary(Context context, boolean isIncognito) {
         return isIncognito

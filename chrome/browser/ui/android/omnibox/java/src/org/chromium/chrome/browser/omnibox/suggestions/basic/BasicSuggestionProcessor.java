@@ -179,16 +179,28 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
 
     @Override
     protected OmniboxDrawableState getFallbackIcon(AutocompleteMatch suggestion) {
+        boolean isStarterPack = suggestion.getType() == OmniboxSuggestionType.STARTER_PACK;
         OmniboxDrawableState vectorIcon = getVectorIcon(suggestion);
-        if (vectorIcon != null) return vectorIcon;
+        if (vectorIcon != null) {
+            return isStarterPack
+                    ? OmniboxDrawableState.forStarterPackIcon(
+                            mUiContext.resourceProvider, vectorIcon)
+                    : vectorIcon;
+        }
 
         @DrawableRes int icon = Resources.ID_NULL;
         boolean allowTint = true;
         if (suggestion.getType() == OmniboxSuggestionType.DOCUMENT_SUGGESTION) {
             icon = getDocumentIcon(suggestion.getDocumentType());
             allowTint = false;
-        } else if (suggestion.getType() == OmniboxSuggestionType.STARTER_PACK) {
+        } else if (isStarterPack) {
             icon = SearchEngineAssets.getStarterPackDrawableRes(suggestion.getStarterPackId());
+            if (icon != Resources.ID_NULL) {
+                return OmniboxDrawableState.forStarterPackIcon(
+                        mUiContext.resourceProvider,
+                        OmniboxDrawableState.forSmallIcon(
+                                mUiContext.resourceProvider, icon, allowTint));
+            }
         } else {
             if (suggestion.isSearchSuggestion() || suggestion.getTakeoverAction() != null) {
                 icon = getFallbackIconFromIconType(suggestion.getIconType());

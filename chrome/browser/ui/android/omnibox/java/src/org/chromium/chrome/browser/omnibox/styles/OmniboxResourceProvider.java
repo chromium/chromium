@@ -756,6 +756,22 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
     }
 
     /**
+     * Resolves the background color for starter pack suggestion icons (Material 3 tonal container,
+     * matching desktop's {@code kColorOmniboxAnswerIconGM3Background}).
+     */
+    public @ColorInt int getStarterPackIconBackgroundColor() {
+        return IncognitoColors.getColorPrimaryContainer(mContext, isIncognito());
+    }
+
+    /**
+     * Resolves the foreground tint color for starter pack suggestion icons (on tonal container,
+     * matching desktop's {@code kColorOmniboxResultsStarterPackIcon}).
+     */
+    public @ColorInt int getStarterPackIconTintColor() {
+        return IncognitoColors.getColorOnPrimaryContainer(mContext, isIncognito());
+    }
+
+    /**
      * Resolves the background tint for Omnibox action chips. This is the only visual property that
      * differs between the regular and incognito chip presentations, so chips share a single theme
      * overlay and are themed from this value when bound (including recycled ChipViews bound to a

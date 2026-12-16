@@ -21,11 +21,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.Spannable;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
@@ -286,7 +289,24 @@ public class BasicSuggestionProcessorUnitTest {
         mModel = mProcessor.createModel();
         mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
         OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
-        assertEquals(expectedDrawableRes, shadowOf(icon.drawable).getCreatedFromResId());
+        assertFalse(icon.allowTint);
+        assertFalse(icon.useRoundedCorners);
+        assertEquals(OmniboxDrawableState.IconSize.LARGE, icon.size);
+        assertEquals(Resources.ID_NULL, icon.resourceIdForTesting);
+        assertTrue(icon.drawable instanceof LayerDrawable);
+        LayerDrawable layered = (LayerDrawable) icon.drawable;
+        assertEquals(2, layered.getNumberOfLayers());
+        assertTrue(layered.getDrawable(0) instanceof GradientDrawable);
+        GradientDrawable background = (GradientDrawable) layered.getDrawable(0);
+        assertEquals(GradientDrawable.RECTANGLE, background.getShape());
+        assertEquals(
+                mResourceProvider.getStarterPackIconBackgroundColor(),
+                background.getColor().getDefaultColor());
+        assertEquals(
+                mResourceProvider.getDimen(R.dimen.omnibox_small_icon_rounding_radius),
+                background.getCornerRadius(),
+                0.01f);
+        assertEquals(expectedDrawableRes, shadowOf(layered.getDrawable(1)).getCreatedFromResId());
         verify(mImageSupplier, never()).fetchFavicon(any(), any());
     }
 
@@ -803,6 +823,48 @@ public class BasicSuggestionProcessorUnitTest {
         assertEquals(
                 SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
                 mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_NATIVE_VECTOR_ICONS)
+    public void vectorIcons_starterPackWrappedInRoundedBackground() {
+        mProcessor.onNativeInitialized();
+        int sizePx = mResourceProvider.getEdgeSize(IconSize.MEDIUM);
+        doReturn(new BitmapDrawable(ContextUtils.getApplicationContext().getResources(), mBitmap))
+                .when(mImageSupplier)
+                .getVectorIcon(any(), eq(false), eq(sizePx));
+
+        mSuggestion =
+                createSuggestionBuilder(OmniboxSuggestionType.STARTER_PACK, "")
+                        .setIsSearch(false)
+                        .setStarterPackId(StarterPackId.BOOKMARKS)
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        verify(mImageSupplier).getVectorIcon(eq(mSuggestion), eq(false), eq(sizePx));
+        OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
+        assertNotNull(icon);
+        assertFalse(icon.allowTint);
+        assertFalse(icon.useRoundedCorners);
+        assertEquals(IconSize.LARGE, icon.size);
+        assertEquals(Resources.ID_NULL, icon.resourceIdForTesting);
+        assertTrue(icon.drawable instanceof LayerDrawable);
+        LayerDrawable layered = (LayerDrawable) icon.drawable;
+        assertEquals(2, layered.getNumberOfLayers());
+        assertTrue(layered.getDrawable(0) instanceof GradientDrawable);
+        GradientDrawable background = (GradientDrawable) layered.getDrawable(0);
+        assertEquals(GradientDrawable.RECTANGLE, background.getShape());
+        assertEquals(
+                mResourceProvider.getStarterPackIconBackgroundColor(),
+                background.getColor().getDefaultColor());
+        assertEquals(
+                mResourceProvider.getDimen(R.dimen.omnibox_small_icon_rounding_radius),
+                background.getCornerRadius(),
+                0.01f);
+        assertEquals(sizePx, layered.getLayerWidth(1));
+        assertEquals(sizePx, layered.getLayerHeight(1));
+        assertEquals(mBitmap, ((BitmapDrawable) layered.getDrawable(1)).getBitmap());
     }
 
     @Test

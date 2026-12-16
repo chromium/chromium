@@ -213,6 +213,11 @@ public class SemanticColorUtils {
         return resolve(R.attr.colorPrimaryContainer, context);
     }
 
+    /** Returns the semantic color values that correspond to colorOnPrimaryContainer. */
+    public static @ColorInt int getColorOnPrimaryContainer(Context context) {
+        return resolve(R.attr.colorOnPrimaryContainer, context);
+    }
+
     /** Returns the semantic color values that correspond to colorOnPrimary. */
     public static @ColorInt int getColorOnPrimary(Context context) {
         return resolve(R.attr.colorOnPrimary, context);

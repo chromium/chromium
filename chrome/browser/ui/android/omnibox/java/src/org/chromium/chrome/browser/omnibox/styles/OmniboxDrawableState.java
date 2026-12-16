@@ -7,14 +7,19 @@ package org.chromium.chrome.browser.omnibox.styles;
 import android.content.res.Resources;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.Gravity;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.IntDef;
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.graphics.drawable.DrawableCompat;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.omnibox.R;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -149,6 +154,44 @@ public class OmniboxDrawableState {
         return new OmniboxDrawableState(
                 drawable,
                 /* useRoundedCorners= */ true,
+                IconSize.LARGE,
+                /* allowTint= */ false,
+                Resources.ID_NULL);
+    }
+
+    /**
+     * Create OmniboxDrawableState for a starter pack suggestion icon: tints {@code innerIcon}'s
+     * drawable with {@code colorOnPrimaryContainer} and centers it inside a 4dp-rounded square
+     * filled with {@code colorPrimaryContainer}, matching desktop Chrome's starter pack suggestion
+     * styling.
+     *
+     * @param resourceProvider resource provider for colors and dimensions
+     * @param innerIcon foreground icon state to tint and center
+     * @return newly created OmniboxDrawableState
+     */
+    public static OmniboxDrawableState forStarterPackIcon(
+            OmniboxResourceProvider resourceProvider, OmniboxDrawableState innerIcon) {
+        int boxSize = resourceProvider.getEdgeSize(IconSize.LARGE);
+        int glyphSize = resourceProvider.getEdgeSize(innerIcon.size);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.RECTANGLE);
+        background.setColor(resourceProvider.getStarterPackIconBackgroundColor());
+        background.setCornerRadius(
+                resourceProvider.getDimen(R.dimen.omnibox_small_icon_rounding_radius));
+        background.setSize(boxSize, boxSize);
+
+        Drawable tintedIcon = DrawableCompat.wrap(innerIcon.drawable).mutate();
+        DrawableCompat.setTint(tintedIcon, resourceProvider.getStarterPackIconTintColor());
+
+        LayerDrawable layered = new LayerDrawable(new Drawable[] {background, tintedIcon});
+        layered.setLayerSize(0, boxSize, boxSize);
+        layered.setLayerSize(1, glyphSize, glyphSize);
+        layered.setLayerGravity(1, Gravity.CENTER);
+
+        return new OmniboxDrawableState(
+                layered,
+                /* useRoundedCorners= */ false,
                 IconSize.LARGE,
                 /* allowTint= */ false,
                 Resources.ID_NULL);
