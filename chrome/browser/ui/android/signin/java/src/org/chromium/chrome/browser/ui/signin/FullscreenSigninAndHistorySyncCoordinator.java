@@ -14,8 +14,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.IntDef;
-
 import org.chromium.base.Promise;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -50,9 +48,6 @@ import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-
 /** Parent coordinator for the re-FRE promo */
 @NullMarked
 public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHistorySyncCoordinator
@@ -81,23 +76,6 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
         void onFlowComplete(SigninAndHistorySyncCoordinator.Result result);
     }
 
-    /**
-     * The view switcher child UIs and their order. The order matches the order of the children
-     * views in fullscreen_signin_and_history_sync_portrait/landscape_view.xml
-     */
-    @IntDef({
-        ChildView.SIGNIN,
-        ChildView.HISTORY_SYNC,
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    private @interface ChildView {
-        /** The fullscreen sign-in UI. */
-        int SIGNIN = 0;
-
-        /** The History Sync opt-in UI. */
-        int HISTORY_SYNC = 1;
-    }
-
     private final WindowAndroid mWindowAndroid;
     private final Activity mActivity;
     private final ModalDialogManager mModalDialogManager;
@@ -111,7 +89,6 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
     private final long mActivityStartTime;
     private final DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     private final FrameLayout mViewHolder;
-    private @ChildView int mCurrentView;
     private FullscreenSigninView mFullscreenSigninView;
     private View mHistorySyncView;
     private @Nullable FullscreenSigninCoordinator mSigninCoordinator;
@@ -130,7 +107,6 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
             DeviceLockActivityLauncher deviceLockActivityLauncher) {
         mWindowAndroid = windowAndroid;
         mActivity = activity;
-        mCurrentView = ChildView.SIGNIN;
         mViewHolder = new FrameLayout(activity);
         mViewHolder.setBackgroundColor(SemanticColorUtils.getDefaultBgColor(mActivity));
         mModalDialogManager = modalDialogManager;
@@ -150,7 +126,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
             advanceToNextPage();
             mDidShowSignin = false;
         } else {
-            showChildView(ChildView.SIGNIN);
+            showSigninScreen();
             // TODO(crbug.com/347657449): Record other AccountConsistencyPromoActions.
             SigninMetricsUtils.logAccountConsistencyPromoAction(
                     AccountConsistencyPromoAction.SHOWN, mSigninAccessPoint);
@@ -198,37 +174,44 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
     }
 
     /**
-     * Implements {@link SigninAndHistorySyncCoordinator}. Removes existing views from the view
-     * switcher and re-inflates them with the correct layout after a configuration change.
+     * Implements {@link SigninAndHistorySyncCoordinator}. Re-inflates the child views with the
+     * correct layout after a configuration change and binds the active screen's view to its
+     * coordinator. Does nothing when no screen is shown.
      */
     @Override
     public void onConfigurationChange() {
-        mViewHolder.removeAllViews();
-        inflateViewBundle();
-        showChildView(mCurrentView);
+        if (mSigninCoordinator != null) {
+            assert mHistorySyncCoordinator == null;
+            inflateViewBundle();
+            bindSigninView(mSigninCoordinator, mFullscreenSigninView);
+        } else if (mHistorySyncCoordinator != null) {
+            inflateViewBundle();
+            bindHistorySyncView(mHistorySyncCoordinator, mHistorySyncView);
+        }
     }
 
     /** Implements {@link SigninAndHistorySyncCoordinator}. */
     @Override
     public @BackPressResult int handleBackPress() {
-        switch (mCurrentView) {
-            case ChildView.SIGNIN:
-                if (ForcedSigninController.isForcedSigninPolicyEnabled()) {
-                    break;
-                }
-                if (isSignedIn()) {
-                    mSigninManager.signOut(SignoutReason.ABORT_SIGNIN);
-                }
+        if (mSigninCoordinator != null) {
+            assert mHistorySyncCoordinator == null;
+            if (ForcedSigninController.isForcedSigninPolicyEnabled()) {
+                return BackPressResult.SUCCESS;
+            }
+            if (isSignedIn()) {
+                mSigninManager.signOut(SignoutReason.ABORT_SIGNIN);
+            }
+            mDelegate.onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
+        } else if (mHistorySyncCoordinator != null) {
+            if (!mDidShowSignin) {
                 mDelegate.onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
-                break;
-            case ChildView.HISTORY_SYNC:
-                if (!mDidShowSignin) {
-                    mDelegate.onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
-                    return BackPressResult.SUCCESS;
-                }
-                showChildView(ChildView.SIGNIN);
-                assumeNonNull(mSigninCoordinator);
-                mSigninCoordinator.reset();
+                return BackPressResult.SUCCESS;
+            }
+            showSigninScreen();
+            // mFullscreenSigninView is reused across transitions and retains the sign-in
+            // spinner/animation state that FullscreenSigninProperties.createModel() leaves unset,
+            // so the newly created coordinator still needs to reset it.
+            mSigninCoordinator.reset();
         }
         return BackPressResult.SUCCESS;
     }
@@ -242,7 +225,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
     /** Implements {@link FullscreenSigninCoordinator.Delegate} */
     @Override
     public void advanceToNextPage() {
-        if (!isSignedIn() || mCurrentView == ChildView.HISTORY_SYNC) {
+        if (!isSignedIn() || mHistorySyncCoordinator != null) {
             mDelegate.onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
             return;
         }
@@ -256,7 +239,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
                     new SigninAndHistorySyncCoordinator.Result(mDidShowSignin, false));
             return;
         }
-        showChildView(ChildView.HISTORY_SYNC);
+        showHistorySyncScreen();
     }
 
     /** Implements {@link FullscreenSigninCoordinator.Delegate} */
@@ -312,7 +295,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
     @Override
     public void logPromoShownFunnelEventOnBackPress(
             @SigninAccessPoint int accessPoint, @SigninFunnelEvent int event) {
-        // No-op: showChildView() recreates the sign-in coordinator on back press, and the new
+        // No-op: showSigninScreen() creates a new sign-in coordinator on back press, and the new
         // coordinator already logs the promo shown event once its initial load completes.
     }
 
@@ -411,48 +394,17 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
         return true;
     }
 
-    private void showChildView(@ChildView int child) {
-        mCurrentView = child;
-        mViewHolder.removeAllViews();
-        mViewHolder.addView(getCurrentChildView());
-        switch (child) {
-            case ChildView.SIGNIN:
-                maybeCreateSigninCoordinator();
-                assumeNonNull(mSigninCoordinator);
-                mSigninCoordinator.setView((FullscreenSigninView) getCurrentChildView());
-                if (mHistorySyncCoordinator != null) {
-                    mHistorySyncCoordinator.destroy();
-                    mHistorySyncCoordinator = null;
-                }
-                break;
-            case ChildView.HISTORY_SYNC:
-                maybeCreateHistorySyncCoordinator();
-                assumeNonNull(mHistorySyncCoordinator);
-                mHistorySyncCoordinator.setView(
-                        (HistorySyncView) mHistorySyncView,
-                        SigninUtils.shouldShowDualPanesHorizontalLayout(mActivity));
-
-                if (mSigninCoordinator != null) {
-                    mSigninCoordinator.destroy();
-                    mSigninCoordinator = null;
-                }
-                break;
+    /**
+     * Switches to the sign-in screen. Creates the sign-in coordinator, which must not exist yet,
+     * and destroys the history sync coordinator if one exists.
+     */
+    @EnsuresNonNull("mSigninCoordinator")
+    private void showSigninScreen() {
+        assert mSigninCoordinator == null : "The sign-in screen is already shown.";
+        if (mHistorySyncCoordinator != null) {
+            mHistorySyncCoordinator.destroy();
+            mHistorySyncCoordinator = null;
         }
-    }
-
-    private View getCurrentChildView() {
-        return switch (mCurrentView) {
-            case ChildView.SIGNIN -> mFullscreenSigninView;
-            case ChildView.HISTORY_SYNC -> mHistorySyncView;
-            default -> throw new IllegalStateException(mCurrentView + " view index doesn't exist");
-        };
-    }
-
-    private void maybeCreateSigninCoordinator() {
-        if (mSigninCoordinator != null) {
-            return;
-        }
-
         mSigninCoordinator =
                 new FullscreenSigninCoordinator(
                         mActivity,
@@ -461,16 +413,22 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
                         mPrivacyPreferencesManager,
                         mConfig.signinConfig,
                         mSigninAccessPoint);
+        bindSigninView(mSigninCoordinator, mFullscreenSigninView);
     }
 
-    private void maybeCreateHistorySyncCoordinator() {
-        if (mHistorySyncCoordinator != null) {
-            return;
+    /**
+     * Switches to the history sync screen. Creates the history sync coordinator, which must not
+     * exist yet, and destroys the sign-in coordinator if one exists.
+     */
+    private void showHistorySyncScreen() {
+        assert mHistorySyncCoordinator == null : "The history sync screen is already shown.";
+        if (mSigninCoordinator != null) {
+            mSigninCoordinator.destroy();
+            mSigninCoordinator = null;
         }
-
-        boolean shouldSignOutOnDecline =
+        final boolean shouldSignOutOnDecline =
                 mDidShowSignin && mConfig.historyOptInMode == HistorySyncConfig.OptInMode.REQUIRED;
-        Profile profile = assumeNonNull(mProfileSupplier.get()).getOriginalProfile();
+        final Profile profile = assumeNonNull(mProfileSupplier.get()).getOriginalProfile();
         mHistorySyncCoordinator =
                 new HistorySyncCoordinator(
                         mActivity,
@@ -481,6 +439,23 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
                         /* showEmailInFooter= */ !mDidShowSignin,
                         /* shouldSignOutOnDecline= */ shouldSignOutOnDecline,
                         /* isFre= */ false,
-                        null);
+                        /* view= */ null);
+        bindHistorySyncView(mHistorySyncCoordinator, mHistorySyncView);
+    }
+
+    private void bindSigninView(
+            FullscreenSigninCoordinator signinCoordinator, FullscreenSigninView signinView) {
+        mViewHolder.removeAllViews();
+        mViewHolder.addView(signinView);
+        signinCoordinator.setView(signinView);
+    }
+
+    private void bindHistorySyncView(
+            HistorySyncCoordinator historySyncCoordinator, View historySyncView) {
+        mViewHolder.removeAllViews();
+        mViewHolder.addView(historySyncView);
+        historySyncCoordinator.setView(
+                (HistorySyncView) historySyncView,
+                SigninUtils.shouldShowDualPanesHorizontalLayout(mActivity));
     }
 }

@@ -5,7 +5,10 @@
 package org.chromium.chrome.browser.ui.signin;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -13,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.view.View;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -28,6 +32,7 @@ import org.chromium.base.Promise;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -41,6 +46,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.externalauth.ExternalAuthUtils;
@@ -50,6 +56,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
+import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.google_apis.gaia.CoreAccountId;
@@ -59,6 +66,12 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 
 /** Unit tests for {@link FullscreenSigninAndHistorySyncCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
+// The coordinator and its child coordinators read these flags, and Robolectric has no default for
+// them. The tests use the production defaults.
+@DisableFeatures({
+    SigninFeatures.FORCE_HISTORY_OPT_IN_SCREEN,
+    SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS
+})
 public class FullscreenSigninAndHistorySyncCoordinatorTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -79,6 +92,7 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     @Mock private ExternalAuthUtils mExternalAuthUtilsMock;
     @Mock private PrefService mPrefServiceMock;
     @Mock private SyncService mSyncServiceMock;
+    @Mock private HistorySyncHelper mHistorySyncHelperMock;
 
     private final OneshotSupplierImpl<ProfileProvider> mProfileSupplier =
             new OneshotSupplierImpl<>();
@@ -96,6 +110,9 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
 
         SigninMetricsUtilsJni.setInstanceForTesting(mSigninMetricsUtilsJniMock);
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
+        when(mSigninManagerMock.getIdentityManager())
+                .thenReturn(mAccountManagerTestRule.getIdentityManager());
+        HistorySyncHelper.setInstanceForTesting(mHistorySyncHelperMock);
         TrackerFactory.setTrackerForTests(mTrackerMock);
 
         when(mProfileProviderMock.getOriginalProfile()).thenReturn(mProfileMock);
@@ -174,6 +191,8 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
         FullscreenSigninAndHistorySyncCoordinator coordinator =
                 createCoordinator(/* shouldCallTrackerDismissed= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
+        final View initialSigninView = coordinator.getView().findViewById(R.id.fullscreen_signin);
+        assertNotNull(initialSigninView);
 
         signinStartedWatcher.assertExpected();
         verify(mSigninMetricsUtilsJniMock, times(1))
@@ -184,12 +203,191 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
         coordinator.onConfigurationChange();
         RobolectricUtil.runAllBackgroundAndUi();
 
+        final View updatedSigninView = coordinator.getView().findViewById(R.id.fullscreen_signin);
+        assertNotNull(updatedSigninView);
+        assertNotSame(initialSigninView, updatedSigninView);
         signinStartedWatcher.assertExpected();
         // Verify promo shown was not recorded again.
         verify(mSigninMetricsUtilsJniMock, times(1))
                 .logSigninFunnelEvent(
                         SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO,
                         SigninFunnelEvent.PROMO_SHOWN_NO_ACCOUNT);
+        // Verify the existing sign-in coordinator is bound to the newly inflated view.
+        updatedSigninView.findViewById(R.id.signin_fre_dismiss_button).performClick();
+        verify(mDelegateMock).onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
+    }
+
+    @Test
+    public void testOnConfigurationChange_onHistorySyncScreen_rebindsHistorySyncScreen() {
+        signIn();
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final HistogramWatcher historySyncStartedWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.HistorySyncOptIn.Started",
+                        SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        final View initialHistorySyncView = coordinator.getView().findViewById(R.id.history_sync);
+        assertNotNull(initialHistorySyncView);
+
+        coordinator.onConfigurationChange();
+
+        // A new history sync view is inflated and bound to the existing coordinator without
+        // recording another start.
+        final View updatedHistorySyncView = coordinator.getView().findViewById(R.id.history_sync);
+        assertNotNull(updatedHistorySyncView);
+        assertNotSame(initialHistorySyncView, updatedHistorySyncView);
+        historySyncStartedWatcher.assertExpected();
+        verify(mDelegateMock, never()).onFlowComplete(any());
+
+        updatedHistorySyncView.findViewById(R.id.button_primary).performClick();
+        verify(mHistorySyncHelperMock).setHistoryAndTabsSync(true);
+        verify(mDelegateMock)
+                .onFlowComplete(
+                        new SigninAndHistorySyncCoordinator.Result(
+                                /* hasSignedIn= */ false, /* hasOptedInHistorySync= */ true));
+    }
+
+    @Test
+    public void testOnConfigurationChange_afterHistorySyncDismissed_doesNotShowHistorySync() {
+        signIn();
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final HistogramWatcher historySyncStartedWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.HistorySyncOptIn.Started",
+                        SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        coordinator.dismissHistorySync(/* didSignOut= */ false, /* isHistorySyncAccepted= */ true);
+        verify(mDelegateMock)
+                .onFlowComplete(
+                        new SigninAndHistorySyncCoordinator.Result(
+                                /* hasSignedIn= */ false, /* hasOptedInHistorySync= */ true));
+
+        // The activity can still get a configuration change while it's finishing.
+        coordinator.onConfigurationChange();
+
+        assertNull(coordinator.getView().findViewById(R.id.history_sync));
+        historySyncStartedWatcher.assertExpected();
+    }
+
+    @Test
+    public void testOnConfigurationChange_afterHistorySyncDismissedWithSignOut_doesNotCrash() {
+        signIn();
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(null);
+        coordinator.dismissHistorySync(/* didSignOut= */ true, /* isHistorySyncAccepted= */ false);
+
+        // Recreating HistorySyncCoordinator after sign-out would throw in HistorySyncMediator.
+        // The activity can still get a configuration change while it's finishing.
+        coordinator.onConfigurationChange();
+
+        assertNull(coordinator.getView().findViewById(R.id.history_sync));
+    }
+
+    @Test
+    public void testOnConfigurationChange_afterFlowCompletedWithoutUi_doesNotShowSignin() {
+        signIn();
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(false);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        verify(mDelegateMock)
+                .onFlowComplete(
+                        new SigninAndHistorySyncCoordinator.Result(
+                                /* hasSignedIn= */ false, /* hasOptedInHistorySync= */ false));
+
+        // The activity can still get a configuration change while it's finishing.
+        coordinator.onConfigurationChange();
+
+        assertNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+    }
+
+    @Test
+    public void testHandleBackPress_onHistorySyncScreenAfterSignin_showsSigninScreen() {
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNotNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+
+        // Signing in while the sign-in screen is shown advances to the history sync screen.
+        signIn();
+        assertNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+        assertNotNull(coordinator.getView().findViewById(R.id.history_sync));
+
+        coordinator.handleBackPress();
+
+        assertNotNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+        assertNull(coordinator.getView().findViewById(R.id.history_sync));
+        verify(mDelegateMock, never()).onFlowComplete(any());
+    }
+
+    @Test
+    public void testHandleBackPress_afterHistorySyncDismissed_doesNotShowSigninScreen() {
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        RobolectricUtil.runAllBackgroundAndUi();
+        signIn();
+        coordinator.dismissHistorySync(/* didSignOut= */ false, /* isHistorySyncAccepted= */ true);
+        verify(mDelegateMock)
+                .onFlowComplete(
+                        new SigninAndHistorySyncCoordinator.Result(
+                                /* hasSignedIn= */ true, /* hasOptedInHistorySync= */ true));
+
+        // The activity can still receive a back press while it's finishing.
+        coordinator.handleBackPress();
+
+        assertNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+        assertNull(coordinator.getView().findViewById(R.id.history_sync));
+        verify(mDelegateMock, times(1)).onFlowComplete(any());
+        verify(mSigninManagerMock, never()).signOut(anyInt());
+    }
+
+    @Test
+    public void testHandleBackPress_afterFlowCompletedWithoutUi_doesNotSignOut() {
+        signIn();
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(false);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        verify(mDelegateMock)
+                .onFlowComplete(
+                        new SigninAndHistorySyncCoordinator.Result(
+                                /* hasSignedIn= */ false, /* hasOptedInHistorySync= */ false));
+
+        // The activity can still receive a back press while it's finishing.
+        coordinator.handleBackPress();
+
+        assertNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+        verify(mSigninManagerMock, never()).signOut(anyInt());
+        verify(mDelegateMock, times(1)).onFlowComplete(any());
+    }
+
+    @Test
+    public void testAdvanceToNextPage_afterBackPressFromHistorySync_showsHistorySyncScreen() {
+        when(mHistorySyncHelperMock.shouldDisplayHistorySync()).thenReturn(true);
+        final FullscreenSigninAndHistorySyncCoordinator coordinator =
+                createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        RobolectricUtil.runAllBackgroundAndUi();
+        signIn();
+        coordinator.handleBackPress();
+        assertNotNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+
+        // Advance again, as the sign-in screen does through its delegate.
+        coordinator.advanceToNextPage();
+
+        assertNull(coordinator.getView().findViewById(R.id.fullscreen_signin));
+        assertNotNull(coordinator.getView().findViewById(R.id.history_sync));
+        verify(mDelegateMock, never()).onFlowComplete(any());
+    }
+
+    private void signIn() {
+        mAccountManagerTestRule.addAccount(TestAccounts.AADC_ADULT_ACCOUNT);
+        mAccountManagerTestRule
+                .getIdentityManager()
+                .setPrimaryAccount(TestAccounts.AADC_ADULT_ACCOUNT);
     }
 
     private FullscreenSigninAndHistorySyncCoordinator createCoordinator(
