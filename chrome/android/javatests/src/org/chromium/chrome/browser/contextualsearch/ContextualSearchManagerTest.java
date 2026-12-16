@@ -944,10 +944,7 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
     @DisableFeatures(ChromeFeatureList.LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2)
     @DisabledTest(message = "https://crbug.com/595246399")
     public void testTriggeringContextualSearchHidesFindInPageOverlay() throws Exception {
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.find_in_page_id);
+        mPage.openRegularTabAppMenu().openFindInPage();
 
         CriteriaHelper.pollUiThread(
                 () -> {
