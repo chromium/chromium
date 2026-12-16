@@ -46,37 +46,67 @@ suite('ToolbarButtonTest', function() {
   });
 
   test('GetClickSourceType', function() {
-    // PointerEvent touch -> kTouch
+    // TouchEvent -> kTouch
+    if (typeof TouchEvent !== 'undefined') {
+      assertEquals(
+          MenuSourceType.kTouch,
+          getClickSourceType(new TouchEvent('touchstart')));
+    }
+
+    // PointerEvent touch -> kTouch (including pointerdown/pointerup detail 0)
+    assertEquals(
+        MenuSourceType.kTouch,
+        getClickSourceType(new PointerEvent(
+            'pointerdown', {pointerType: 'touch', detail: 0})));
     assertEquals(
         MenuSourceType.kTouch,
         getClickSourceType(new PointerEvent('click', {pointerType: 'touch'})));
 
-    // PointerEvent pen -> kTouch
+    // PointerEvent pen -> kTouch (including pointerdown/pointerup detail 0)
+    assertEquals(
+        MenuSourceType.kTouch,
+        getClickSourceType(
+            new PointerEvent('pointerdown', {pointerType: 'pen', detail: 0})));
     assertEquals(
         MenuSourceType.kTouch,
         getClickSourceType(new PointerEvent('click', {pointerType: 'pen'})));
 
-    // PointerEvent mouse, detail > 0 -> kMouse
+    // PointerEvent mouse -> kMouse (even when detail == 0 per W3C Pointer
+    // Events on pointerdown/pointerup)
+    assertEquals(
+        MenuSourceType.kMouse,
+        getClickSourceType(new PointerEvent(
+            'pointerdown', {pointerType: 'mouse', detail: 0})));
+    assertEquals(
+        MenuSourceType.kMouse,
+        getClickSourceType(
+            new PointerEvent('pointerup', {pointerType: 'mouse', detail: 0})));
     assertEquals(
         MenuSourceType.kMouse,
         getClickSourceType(
             new PointerEvent('click', {pointerType: 'mouse', detail: 1})));
-
-    // PointerEvent mouse, detail == 0 -> kKeyboard
     assertEquals(
-        MenuSourceType.kKeyboard,
+        MenuSourceType.kMouse,
         getClickSourceType(
             new PointerEvent('click', {pointerType: 'mouse', detail: 0})));
 
-    // MouseEvent, detail == 0 -> kKeyboard
+    // Keyboard-synthesized click on <cr-icon-button> / <button>: PointerEvent
+    // with empty pointerType or plain MouseEvent with detail == 0 -> kKeyboard
+    assertEquals(
+        MenuSourceType.kKeyboard,
+        getClickSourceType(
+            new PointerEvent('click', {pointerType: '', detail: 0})));
     assertEquals(
         MenuSourceType.kKeyboard,
         getClickSourceType(new MouseEvent('click', {detail: 0})));
 
-    // MouseEvent, detail > 0 -> kMouse
+    // MouseEvent non-keyboard -> kMouse
     assertEquals(
         MenuSourceType.kMouse,
         getClickSourceType(new MouseEvent('click', {detail: 1})));
+    assertEquals(
+        MenuSourceType.kMouse,
+        getClickSourceType(new MouseEvent('pointerdown', {detail: 0})));
 
     // Physical pointer events natively have detail == 0 -> kMouse
     for (const type of ['pointerdown', 'pointerup', 'pointermove']) {
@@ -309,13 +339,14 @@ suite('ToolbarButtonTest', function() {
   function dispatchPointerEvent(
       handler: PressHandler, eventType: 'pointerdown'|'pointerup',
       target: HTMLElement, pointerId: number, ctrlKey: boolean = false,
-      clientY: number = TARGET_MIDDLE, pointerType: string = '') {
+      clientY: number = TARGET_MIDDLE, pointerType: string = '',
+      button: number = BUTTON_LEFT) {
     const event = new PointerEvent(eventType, {
       bubbles: true,
       cancelable: true,
       pointerId,
       pointerType,
-      button: BUTTON_LEFT,
+      button,
       ctrlKey,
       clientX: TARGET_MIDDLE,
       clientY,
@@ -524,6 +555,26 @@ suite('ToolbarButtonTest', function() {
     assertEquals(2, longPressCount);
 
     assertEquals(0, shortPressCount);
+  });
+
+  test('PressHandlerIgnoresSideButtons', function() {
+    let hasCapture = false;
+    target.setPointerCapture = (_id) => {
+      hasCapture = true;
+    };
+    target.hasPointerCapture = (_id) => hasCapture;
+
+    for (const sideButton of [3, 4]) {
+      dispatchPointerEvent(
+          handler, 'pointerdown', target, 1, /*ctrlKey=*/ false, TARGET_MIDDLE,
+          'mouse', sideButton);
+      assertFalse(hasCapture);
+      dispatchPointerEvent(
+          handler, 'pointerup', target, 1, /*ctrlKey=*/ false, TARGET_MIDDLE,
+          'mouse', sideButton);
+      assertEquals(0, shortPressCount);
+      assertEquals(0, longPressCount);
+    }
   });
 
   suite('LongPress', function() {
@@ -850,6 +901,39 @@ suite('ToolbarButtonTest', function() {
       dispatchPointerEvent(handler, 'pointerup', target, 1);
       assertEquals(1, shortPressCount);
       assertEquals(0, longPressCount);
+    });
+
+    test('SideButtonsDoNotStartLongPressTimer', function() {
+      for (const sideButton of [3, 4]) {
+        dispatchPointerEvent(
+            handler, 'pointerdown', target, 1, /*ctrlKey=*/ false,
+            TARGET_MIDDLE, /*pointerType=*/ '', sideButton);
+        mockTimer.tick(LONG_PRESS_MS);
+        dragDown();
+        dispatchPointerEvent(
+            handler, 'pointerup', target, 1, /*ctrlKey=*/ false, TARGET_MIDDLE,
+            /*pointerType=*/ '', sideButton);
+        assertEquals(0, longPressCount);
+        assertEquals(0, shortPressCount);
+      }
+    });
+
+    test('ChordedSideButtonPointerupResetsState', function() {
+      for (const sideButton of [3, 4]) {
+        dispatchPointerEvent(
+            handler, 'pointerdown', target, 1, /*ctrlKey=*/ false,
+            TARGET_MIDDLE, 'mouse', BUTTON_LEFT);
+        dispatchPointerEvent(
+            handler, 'pointerup', target, 1, /*ctrlKey=*/ false, TARGET_MIDDLE,
+            'mouse', sideButton);
+        assertEquals(0, shortPressCount);
+        assertEquals(0, longPressCount);
+
+        // Both the long-press timer and pointermove listener should be cleared.
+        mockTimer.tick(LONG_PRESS_MS);
+        dragDown();
+        assertEquals(0, longPressCount);
+      }
     });
   });
 });

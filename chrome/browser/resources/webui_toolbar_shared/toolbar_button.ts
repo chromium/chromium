@@ -418,6 +418,11 @@ export class PressHandler {
   };
 
   onPointerdown = (e: PointerEvent) => {
+    // Ignore auxiliary mouse side buttons (e.g. back/forward buttons 3 & 4).
+    if (e.button > BUTTON_RIGHT) {
+      return;
+    }
+
     this.contextMenuTracker_.onPointerdown(e);
 
     // Ignore secondary pointers if we are actively listening to a primary
@@ -497,7 +502,7 @@ export class PressHandler {
       return;
     }
 
-    if (e.button === BUTTON_RIGHT) {
+    if (e.button >= BUTTON_RIGHT) {
       this.resetContextMenuState_();
       return;
     }
@@ -555,22 +560,26 @@ const BUTTON_NONE = -1;
 
 // Should match ui::GetMenuSourceTypeForEvent().
 // * keyboard event -> keyboard
-// * touch event -> touch
+// * touch/pen event -> touch
 // * others -> mouse
 export function getClickSourceType(e: Event): MenuSourceType {
-  if (e instanceof PointerEvent &&
-      (e.pointerType === 'touch' || e.pointerType === 'pen')) {
+  if (e instanceof KeyboardEvent) {
+    return MenuSourceType.kKeyboard;
+  }
+  if ((typeof TouchEvent !== 'undefined' && e instanceof TouchEvent) ||
+      (e instanceof PointerEvent &&
+       (e.pointerType === 'touch' || e.pointerType === 'pen'))) {
     return MenuSourceType.kTouch;
   }
   // Keyboard activations on `<cr-icon-button>` or `<button>` (Space or Enter)
-  // programmatically synthesize standard `click` events with `detail` 0, while
-  // direct keydown activations (e.g. ArrowDown/ArrowUp) pass a `KeyboardEvent`.
-  // Only `click` events are checked for `detail` 0: other mouse/pointer events
-  // (e.g. pointerdown, pointerup, pointermove, mousemove) natively have
-  // `detail` 0 even for physical interactions, so they must not be classified
-  // as keyboard.
-  if (e instanceof KeyboardEvent ||
-      (e instanceof MouseEvent && e.type === 'click' && e.detail === 0)) {
+  // programmatically synthesize `click` events with empty `pointerType` (for
+  // `PointerEvent`) or `detail === 0` (for plain `MouseEvent`), whereas real
+  // `pointerdown`/`pointerup` events always have `detail === 0` per W3C Pointer
+  // Events and carry a non-empty `pointerType` (e.g. `'mouse'`).
+  if (e.type === 'click' &&
+      ((e instanceof PointerEvent && e.pointerType === '') ||
+       (!(e instanceof PointerEvent) && e instanceof MouseEvent &&
+        e.detail === 0))) {
     return MenuSourceType.kKeyboard;
   }
   return MenuSourceType.kMouse;
