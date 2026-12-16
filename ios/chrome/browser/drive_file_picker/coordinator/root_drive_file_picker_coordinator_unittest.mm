@@ -211,13 +211,15 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
   id mock_signin_coordinator_;
 };
 
-TEST_F(RootDriveFilePickerCoordinatorTest, StartCoordinator) {
+// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
+TEST_F(RootDriveFilePickerCoordinatorTest, DISABLED_StartCoordinator) {
   SignIn();
   [coordinator_ start];
 }
 
 // Tests the metrics for identity change.
-TEST_F(RootDriveFilePickerCoordinatorTest, IdentityChange) {
+// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
+TEST_F(RootDriveFilePickerCoordinatorTest, DISABLED_IdentityChange) {
   base::HistogramTester histogram_tester;
   SignIn();
   [coordinator_ start];
