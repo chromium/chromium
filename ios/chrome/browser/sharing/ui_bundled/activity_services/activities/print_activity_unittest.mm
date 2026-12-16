@@ -106,8 +106,8 @@ TEST_F(PrintActivityTest, ExecuteActivity_CallsHandler) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
 }
 
 // Tests that executing the activity triggers the right handler method to print
@@ -132,6 +132,6 @@ TEST_F(PrintActivityTest, ExecuteActivity_CallsImageHandler) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
 }

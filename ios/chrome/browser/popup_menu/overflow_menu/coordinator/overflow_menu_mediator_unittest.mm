@@ -1795,8 +1795,8 @@ TEST_F(OverflowMenuMediatorTest,
 
   [mediator_ startAskGemini];
 
-  [mockPopupMenuHandler verify];
-  [mockGeminiHandler verify];
+  EXPECT_OCMOCK_VERIFY(mockPopupMenuHandler);
+  EXPECT_OCMOCK_VERIFY(mockGeminiHandler);
 }
 
 // Test that the identity action displays the AI tier ring and Google
@@ -2015,8 +2015,8 @@ TEST_F(OverflowMenuMediatorTest, TestEnterpriseFooterDisconnectAndDealloc) {
   EXPECT_EQ(nil, weak_mediator);
 
   footer.handler();
-  [mock_scene_handler verify];
-  [mock_popup_menu_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+  EXPECT_OCMOCK_VERIFY(mock_popup_menu_handler);
 }
 
 // Tests that the Family Link managed footer does not retain the mediator and
@@ -2049,8 +2049,8 @@ TEST_F(OverflowMenuMediatorTest, TestFamilyLinkFooterDisconnectAndDealloc) {
   EXPECT_EQ(nil, weak_mediator);
 
   footer.handler();
-  [mock_scene_handler verify];
-  [mock_popup_menu_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+  EXPECT_OCMOCK_VERIFY(mock_popup_menu_handler);
 }
 
 // Tests that invoking the Reload action handler after `-disconnect` is a no-op
@@ -2081,7 +2081,7 @@ TEST_F(OverflowMenuMediatorTest, TestReloadHandlerAfterDisconnectDoesNotCrash) {
   [mediator_ disconnect];
 
   reload_action.handler();
-  [mock_popup_menu_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_popup_menu_handler);
 }
 
 // Tests that `-disconnect` clears C++ service pointers while preserving

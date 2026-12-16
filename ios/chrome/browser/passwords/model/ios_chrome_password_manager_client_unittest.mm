@@ -59,6 +59,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 
 using ::actor::ActorControlState;
@@ -190,7 +191,7 @@ TEST_F(IOSChromePasswordManagerClientTest,
       ->NotifySuccessfulLoginWithExistingPassword(std::move(manager));
 
   // Verify.
-  [mock_credential_provider_promo_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_credential_provider_promo_handler);
 
   passwordController_.dispatcher = nil;
 }

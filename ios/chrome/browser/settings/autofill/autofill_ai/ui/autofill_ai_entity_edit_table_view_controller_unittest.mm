@@ -144,7 +144,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestEditButtonPressedSave) {
   [view_controller editButtonPressed];
 
   EXPECT_FALSE(view_controller.editing);
-  [mock_mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest, TestSelectCountryItem) {
@@ -165,7 +165,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestSelectCountryItem) {
   [view_controller tableView:view_controller.tableView
       didSelectRowAtIndexPath:indexPath];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest, TestDidTapSaveNewEntity) {
@@ -179,7 +179,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestDidTapSaveNewEntity) {
   // Trigger the save action.
   [view_controller didTapSaveNewEntity];
 
-  [mock_mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest,
@@ -197,7 +197,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest,
   // Trigger the edit action.
   [view_controller editButtonPressed];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest, TestDidTapCancel) {
@@ -211,7 +211,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestDidTapCancel) {
   // Trigger the cancel action.
   [view_controller didTapCancel];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest,
@@ -279,7 +279,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest,
   // Trigger the fallback scenario.
   [view_controller didFinishSavingWithLocalFallback:YES];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest,
@@ -294,7 +294,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest,
   // Trigger the successful save scenario.
   [view_controller didFinishSavingWithLocalFallback:NO];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 TEST_F(AutofillAIEntityEditTableViewControllerTest, TestSaveButtonState) {
@@ -410,7 +410,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestSelectDateItem) {
           didSelectRowAtIndexPath:indexPath];
 
   if (ShouldUsePopoverForDatePicker(view_controller.view)) {
-    [mock_view_controller verify];
+    EXPECT_OCMOCK_VERIFY(mock_view_controller);
   }
 }
 
@@ -520,7 +520,7 @@ TEST_F(AutofillAIEntityEditTableViewControllerTest, TestDidTapLinkWithURL) {
       [[CrURL alloc] initWithGURL:GURL("https://policies.google.com/terms")];
   OCMExpect([mock_delegate_ didTapLinkWithURL:url]);
   [view_controller view:nil didTapLinkURL:url];
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 // Tests that equally weighted save and cancel buttons are stacked at the bottom

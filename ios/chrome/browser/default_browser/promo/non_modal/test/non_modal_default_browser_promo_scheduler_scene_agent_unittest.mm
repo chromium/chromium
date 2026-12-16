@@ -632,9 +632,9 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
   AcceptPromo();
 
   if (IsDefaultAppsDestinationAvailable()) {
-    [pip_commands_handler_ verify];
+    EXPECT_OCMOCK_VERIFY(pip_commands_handler_);
   } else {
-    [application_ verify];
+    EXPECT_OCMOCK_VERIFY(application_);
   }
 
   // The banner is dismissed after the action, which must not be recorded as a

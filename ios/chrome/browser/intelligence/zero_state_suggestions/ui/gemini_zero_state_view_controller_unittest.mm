@@ -16,6 +16,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 
@@ -261,8 +262,7 @@ TEST_F(GeminiZeroStateViewControllerTest, TapChipButtonNotifiesMutator) {
 
   [buttons[1] sendActionsForControlEvents:UIControlEventTouchUpInside];
 
-  id self = nil;
-  OCMVerifyAll(mock_mutator_);
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
 
 // Tests that tapping the close button notifies the mutator.
@@ -278,8 +278,7 @@ TEST_F(GeminiZeroStateViewControllerTest, TapCloseButtonNotifiesMutator) {
 
   [close_button sendActionsForControlEvents:UIControlEventTouchUpInside];
 
-  id self = nil;
-  OCMVerifyAll(mock_mutator_);
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
 
 // Tests that the greeting label displays the default text when the mutator

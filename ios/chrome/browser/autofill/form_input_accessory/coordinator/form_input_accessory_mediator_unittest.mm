@@ -366,7 +366,7 @@ TEST_F(FormInputAccessoryMediatorTest, PickerReset) {
   OCMExpect([handler_ resetFormInputView]);
   test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
                                                          params);
-  [handler_ verify];
+  EXPECT_OCMOCK_VERIFY(handler_);
 }
 
 // Tests consumer is set to show navigation buttons when a field is a picker on
@@ -385,7 +385,7 @@ TEST_F(FormInputAccessoryMediatorTest, PickerDoesNotReset) {
   OCMExpect([consumer_ showNavigationButtons]);
   test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
                                                          params);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests consumer and handler are not reset when a field is text.

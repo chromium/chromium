@@ -273,7 +273,7 @@ TEST_F(NewTabPageBottomSheetViewControllerTest,
 
   EXPECT_FLOAT_EQ(100.0, topConstraint.constant);
   EXPECT_TRUE(scroll_view.bounces);
-  [mock_gesture verify];
+  EXPECT_OCMOCK_VERIFY(mock_gesture);
 }
 
 // Tests that downward panning when the feed is at contentOffset.y == 0 drags
@@ -348,7 +348,7 @@ TEST_F(NewTabPageBottomSheetViewControllerTest,
   [view_controller_ handleFeedPan:mock_gesture];
   EXPECT_FLOAT_EQ(125.0, topConstraint.constant);
 
-  [mock_gesture verify];
+  EXPECT_OCMOCK_VERIFY(mock_gesture);
 }
 
 // Tests that downward panning when the feed is scrolled down
@@ -404,7 +404,7 @@ TEST_F(NewTabPageBottomSheetViewControllerTest,
 
   EXPECT_FLOAT_EQ(100.0, topConstraint.constant);
   EXPECT_TRUE(scroll_view.bounces);
-  [mock_gesture verify];
+  EXPECT_OCMOCK_VERIFY(mock_gesture);
 }
 
 // Tests that magic stack parentage matches feedViewController when embedded

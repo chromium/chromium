@@ -11,6 +11,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 @protocol TestWebViewProxyTabHelperObserving <WebViewProxyTabHelperObserving>
 @end
@@ -48,7 +49,7 @@ class WebViewProxyTabHelperObserverBridgeTest : public PlatformTest {
 TEST_F(WebViewProxyTabHelperObserverBridgeTest, WebViewProxyChanged) {
   [[mock_observer_ expect] webViewProxyDidChange:tab_helper()];
   tab_helper()->SetOverridingWebViewProxy(nil);
-  [mock_observer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer_);
 }
 
 // Tests that the bridge forwards the WebViewProxyTabHelperDestroyed event.
@@ -61,5 +62,5 @@ TEST_F(WebViewProxyTabHelperObserverBridgeTest,
     helper->RemoveObserver(bridge_.get());
   }] webViewProxyTabHelperWasDestroyed:helper];
   web_state_.reset();
-  [mock_observer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer_);
 }

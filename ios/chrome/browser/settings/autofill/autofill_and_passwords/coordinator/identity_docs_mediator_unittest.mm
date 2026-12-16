@@ -126,7 +126,7 @@ TEST_F(IdentityDocsMediatorTest, SplitsItemsByType) {
   mediator_.consumer = consumer_;
   [mediator_ pushItemsToConsumer:@[ license, idCard, passport ]];
 
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that calling `didSelectDeleteEntityItems` removes the entity from the
@@ -180,12 +180,12 @@ TEST_F(IdentityDocsMediatorTest, PrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setIdentityDocsToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiIdentityEntitiesEnabled, true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setIdentityDocsToggleState:NO enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiIdentityEntitiesEnabled, false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill updates the consumer
@@ -204,12 +204,12 @@ TEST_F(IdentityDocsMediatorTest, AutofillProfilePrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setIdentityDocsToggleState:NO enabled:NO managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setIdentityDocsToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill does not affect the
@@ -228,7 +228,7 @@ TEST_F(IdentityDocsMediatorTest,
   OCMExpect([consumer_ setIdentityDocsToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a policy preference change updates the consumer toggle managed
@@ -247,12 +247,12 @@ TEST_F(IdentityDocsMediatorTest, PolicyPrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setIdentityDocsToggleState:YES enabled:YES managed:YES]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kDisable));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setIdentityDocsToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kAllow));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that only the entity types supported by IdentityDocsMediator return
@@ -283,7 +283,7 @@ TEST_F(IdentityDocsMediatorTest, SetsSuggestionsFromGeminiConsumerValues) {
 
   mediator_.consumer = consumer_;
 
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that toggling suggestions from Gemini pref updates the consumer.
@@ -300,5 +300,5 @@ TEST_F(IdentityDocsMediatorTest, PersonalContextPrefChangeUpdatesConsumer) {
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
       true);
 
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }

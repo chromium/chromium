@@ -342,9 +342,7 @@ TEST_F(LocationBarCoordinatorTest, SendTabToSelfTapped) {
 
   [partial_mock_coordinator locationBarSendTabToSelfTapped];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_send_tab_to_self_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_send_tab_to_self_handler_);
 }
 
 // Tests that URLInfoForView returns nil when there is no active WebState and

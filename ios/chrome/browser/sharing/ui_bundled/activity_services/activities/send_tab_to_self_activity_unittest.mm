@@ -91,8 +91,8 @@ TEST_F(SendTabToSelfActivityTest, ExecuteActivity_CallsHandler) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
 }
 
 // Tests that a device-specific activity returns the correct, dynamically
@@ -227,8 +227,8 @@ TEST_F(SendTabToSelfActivityTest,
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
 }
 
 // Tests that the generic and device-specific activities return their correct,

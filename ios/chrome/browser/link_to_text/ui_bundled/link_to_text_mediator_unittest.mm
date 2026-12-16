@@ -264,8 +264,8 @@ TEST_F(LinkToTextMediatorTest, HandleLinkToTextSelectionTriggersCommandNoZoom) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   histogram_tester.ExpectUniqueSample("SharedHighlights.LinkGenerated", true,
@@ -309,8 +309,8 @@ TEST_F(LinkToTextMediatorTest,
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   histogram_tester.ExpectUniqueSample("SharedHighlights.LinkGenerated", true,
@@ -341,8 +341,8 @@ TEST_F(LinkToTextMediatorTest, LinkGenerationError) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kIncorrectSelector;
@@ -374,8 +374,8 @@ TEST_F(LinkToTextMediatorTest, EmptyResponseLinkGenerationError) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kUnknown;
@@ -409,8 +409,8 @@ TEST_F(LinkToTextMediatorTest, BadResponseLinkGenerationError) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kUnknown;
@@ -442,8 +442,8 @@ TEST_F(LinkToTextMediatorTest, StringResponseLinkGenerationError) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kUnknown;
@@ -476,8 +476,8 @@ TEST_F(LinkToTextMediatorTest, LinkGenerationSuccessButNoPayload) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kUnknown;
@@ -511,8 +511,8 @@ TEST_F(LinkToTextMediatorTest, LinkGenerationTimeout) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 
   // Make sure the correct metric were recorded.
   LinkGenerationError error = LinkGenerationError::kTimeout;
@@ -554,8 +554,8 @@ TEST_F(LinkToTextMediatorTest, WithHttpsAndCanonicalUrl) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 }
 
 // Tests that a canonical URL is not being used as base for the generated link
@@ -591,6 +591,6 @@ TEST_F(LinkToTextMediatorTest, NotHttpsAndCanonicalUrl) {
     return callback_invoked;
   }));
 
-  [mocked_activity_service_commands_ verify];
-  [mocked_alert_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_activity_service_commands_);
+  EXPECT_OCMOCK_VERIFY(mocked_alert_delegate_);
 }

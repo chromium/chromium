@@ -462,7 +462,7 @@ TEST_F(DownloadListTableViewControllerTest,
 
   // filterRecordsWithKeyword should have been called with the current
   // (empty) search bar text.
-  [(OCMockObject*)mockMutator verify];
+  EXPECT_OCMOCK_VERIFY(mockMutator);
 }
 
 /// Tests presentationControllerDidDismiss calls download list handler.

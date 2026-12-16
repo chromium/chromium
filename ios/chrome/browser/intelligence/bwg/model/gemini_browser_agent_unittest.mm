@@ -832,7 +832,7 @@ TEST_F(GeminiBrowserAgentTest, TestDismissGeminiFromOtherWindows) {
   base::RunLoop run_loop;
   gemini_browser_agent_->DismissGeminiFromOtherWindows(run_loop.QuitClosure());
   run_loop.Run();
-  [mock_second_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_second_handler);
   browser_list->RemoveBrowser(second_browser.get());
 }
 

@@ -227,7 +227,7 @@ TEST_F(CloudContentScanningHelperTest, ScanResultLargeFiles) {
                      future.GetCallback(), result);
 
   EXPECT_FALSE(future.Get());
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 }
 
 // Tests that file download is blocked if scan result is failure.
@@ -242,7 +242,7 @@ TEST_F(CloudContentScanningHelperTest, ScanResultFailure) {
                      future.GetCallback(), result);
 
   EXPECT_FALSE(future.Get());
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 }
 
 // Tests that file download is blocked if scan result is file closed.
@@ -257,7 +257,7 @@ TEST_F(CloudContentScanningHelperTest, ScanResultClosed) {
                      future.GetCallback(), result);
 
   EXPECT_FALSE(future.Get());
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 }
 
 // Tests that file download is blocked if web_state is null.
@@ -318,7 +318,7 @@ TEST_F(CloudContentScanningHelperTest, DeferredSnackbarNotification) {
   OCMExpect([mock_snackbar_handler_
       showSnackbarMessageAfterDismissingKeyboard:[OCMArg any]]);
   web_state_->WasShown();
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 }
 
 // Tests that closing the tab while a decision is pending correctly blocks the

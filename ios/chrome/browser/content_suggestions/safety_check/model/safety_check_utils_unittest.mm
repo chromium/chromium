@@ -26,6 +26,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/time_format.h"
 #import "url/gurl.h"
@@ -98,7 +99,7 @@ TEST_F(SafetyCheckUtilsTest,
       credentials, counts, PasswordCheckReferrer::kSafetyCheckMagicStack,
       mock_application_handler_, mock_settings_handler_);
 
-  [mock_application_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_application_handler_);
 }
 
 // Tests that tapping a check with mixed warning types opens the main Password
@@ -119,7 +120,7 @@ TEST_F(SafetyCheckUtilsTest, HandlePasswordTapWithMixedTypesOpensCheckupPage) {
       credentials, counts, PasswordCheckReferrer::kSafetyCheckMagicStack,
       mock_application_handler_, mock_settings_handler_);
 
-  [mock_application_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_application_handler_);
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "MobileMagicStackOpenPasswordCheckup"));
 }
@@ -344,7 +345,7 @@ TEST_F(SafetyCheckUtilsTest, HandlePasswordTapRecordsCorrectMetricForReferrer) {
                                  mapping.referrer, mock_application_handler_,
                                  mock_settings_handler_);
 
-    [mock_application_handler_ verify];
+    EXPECT_OCMOCK_VERIFY(mock_application_handler_);
 
     EXPECT_EQ(1, user_action_tester.GetActionCount(mapping.expected_metric))
         << "Failed to record correct metric for referrer: "

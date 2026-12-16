@@ -69,7 +69,7 @@ TEST_F(OmniboxPopupCarouselControlTest, LabelIsPresentAndCorrect) {
 TEST_F(OmniboxPopupCarouselControlTest, DelegateCarouselControlSelection) {
   [[delegate_ expect] carouselControlDidBecomeFocused:carousel_control_];
   carousel_control_.selected = YES;
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 }
 
 // Tests that OmniboxPopupCarouselCell updates its background color when size

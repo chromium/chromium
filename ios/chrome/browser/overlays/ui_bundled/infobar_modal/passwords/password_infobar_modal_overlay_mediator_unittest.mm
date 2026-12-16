@@ -182,5 +182,5 @@ TEST_F(PasswordInfobarModalOverlayMediatorTest, PresentPasswordSettings) {
   OCMExpect([delegate_ stopOverlayForMediator:mediator_]);
 
   [mediator_ presentPasswordSettings];
-  [settings_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(settings_commands_handler_);
 }

@@ -21,6 +21,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 using password_manager::BulkLeakCheck;
 using password_manager::BulkLeakCheckDelegateInterface;
@@ -183,7 +184,7 @@ TEST_F(CWVLeakCheckServiceTest, DidChangeState) {
   EXPECT_CALL(mock_leak_factory(), TryCreateBulkLeakCheck)
       .WillOnce(CreateFakeBulkLeakCheck(&leak_check));
   [service_ checkCredentials:@[ credential ]];
-  [observer verify];
+  EXPECT_OCMOCK_VERIFY(observer);
 
   leak_check->FinishNext(IsLeaked(false));
 
@@ -192,7 +193,7 @@ TEST_F(CWVLeakCheckServiceTest, DidChangeState) {
   EXPECT_CALL(mock_leak_factory(), TryCreateBulkLeakCheck)
       .WillOnce(CreateFakeBulkLeakCheck(&leak_check));
   [service_ checkCredentials:@[ credential ]];
-  [observer verify];
+  EXPECT_OCMOCK_VERIFY(observer);
 }
 
 // Tests that observers are notified of completed credentials.
@@ -221,7 +222,7 @@ TEST_F(CWVLeakCheckServiceTest, DidCheckCredential) {
   leak_check->FinishNext(IsLeaked(false));
   leak_check->FinishNext(IsLeaked(true));
 
-  [observer verify];
+  EXPECT_OCMOCK_VERIFY(observer);
 }
 
 }  // namespace ios_web_view

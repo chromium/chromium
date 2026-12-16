@@ -32,6 +32,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // A fake ContextualPanelEntrypointConsumer for use in tests.
 @interface FakeEntrypointConsumer : NSObject <ContextualPanelEntrypointConsumer>
@@ -277,8 +278,8 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestEntrypointTapped) {
   tab_helper->CloseContextualPanel();
   EXPECT_FALSE(entrypoint_consumer_.contextualPanelIsOpen);
 
-  [mocked_contextual_sheet_handler_ verify];
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_contextual_sheet_handler_);
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 
   histogram_tester.ExpectUniqueSample("IOS.ContextualPanel.Entrypoint.Regular",
                                       EntrypointInteractionType::Tapped, 1);
@@ -312,7 +313,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestTabHelperDestroyed) {
   tab_helper->CallContextualPanelTabHelperDestroyed();
 
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsShown);
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }
 
 // Tests that if one configuration is provided, the entrypoint becomes shown.
@@ -341,7 +342,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestOneConfiguration) {
   ASSERT_TRUE(entrypoint_consumer_.currentConfiguration);
   EXPECT_EQ(&configuration, entrypoint_consumer_.currentConfiguration);
 
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 
   histogram_tester.ExpectUniqueSample("IOS.ContextualPanel.EntrypointDisplayed",
                                       ContextualPanelItemType::SamplePanelItem,
@@ -404,7 +405,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest,
       kLargeContextualPanelEntrypointAppearanceDelay);
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsLarge);
   [mediator disconnect];
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }
 
 TEST_F(ContextualPanelEntrypointMediatorTest, TestLargeEntrypointAppears) {
@@ -447,7 +448,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestLargeEntrypointAppears) {
   EXPECT_TRUE(entrypoint_consumer_.entrypointIsShown);
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsLarge);
 
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 
   histogram_tester.ExpectUniqueSample("IOS.ContextualPanel.EntrypointDisplayed",
                                       ContextualPanelItemType::SamplePanelItem,
@@ -525,7 +526,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestIPHEntrypointAppears) {
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsLarge);
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsColored);
 
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 
   histogram_tester.ExpectUniqueSample("IOS.ContextualPanel.EntrypointDisplayed",
                                       ContextualPanelItemType::SamplePanelItem,
@@ -566,7 +567,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest, TestWebStateListChanged) {
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsShown);
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsLarge);
 
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }
 
 // Tests that closing the last tab hides any visible entrypoint.
@@ -590,7 +591,7 @@ TEST_F(ContextualPanelEntrypointMediatorTest,
   web_state_list_.CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
 
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsShown);
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }
 
 // Tests that tapping or canceling the entrypoint when no `WebState` is active
@@ -611,8 +612,8 @@ TEST_F(ContextualPanelEntrypointMediatorTest,
   [mediator_ cancelContextualPanelEntrypointLoudMoment];
   [mediator_ didCompleteTransitionToSmallEntrypoint];
 
-  [mocked_contextual_sheet_handler_ verify];
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_contextual_sheet_handler_);
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }
 
 // Tests that activating a `WebState` without a `ContextualPanelTabHelper`
@@ -638,5 +639,5 @@ TEST_F(ContextualPanelEntrypointMediatorTest,
       WebStateList::InsertionParams::Automatic().Activate(true));
 
   EXPECT_FALSE(entrypoint_consumer_.entrypointIsShown);
-  [mocked_entrypoint_help_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mocked_entrypoint_help_handler_);
 }

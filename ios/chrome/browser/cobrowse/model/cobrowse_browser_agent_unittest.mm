@@ -431,7 +431,7 @@ TEST_F(CobrowseBrowserAgentTest,
 
   EXPECT_FALSE(agent->IsSessionActive());
   EXPECT_EQ(agent->GetCobrowseContext(), nil);
-  [mock_scene_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 
   // Switching back to the first tab terminates a new active session with
   // `kTabSwitch`.
@@ -441,7 +441,7 @@ TEST_F(CobrowseBrowserAgentTest,
   web_state_list->ActivateWebStateAt(0);
 
   EXPECT_FALSE(agent->IsSessionActive());
-  [mock_scene_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 
   // Closing the active tab terminates a new active session with `kTabClosed`.
   agent->SetSessionActive(true);
@@ -531,7 +531,7 @@ TEST_F(CobrowseBrowserAgentTest,
       WebStateList::InsertionParams::Automatic().Activate());
 
   EXPECT_TRUE(agent->IsSessionActive());
-  [mock_scene_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that entering the Tab Grid terminates the session and closes the
@@ -555,7 +555,7 @@ TEST_F(CobrowseBrowserAgentTest,
 
   EXPECT_FALSE(agent->IsSessionActive());
   EXPECT_EQ(agent->GetCobrowseContext(), nil);
-  [mock_scene_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that entering the Tab Grid does not terminate the session when
@@ -574,7 +574,7 @@ TEST_F(CobrowseBrowserAgentTest,
   scene_state_.tabGridState.tabGridVisible = YES;
 
   EXPECT_TRUE(agent->IsSessionActive());
-  [mock_scene_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that backgrounding and foregrounding the app preserves the session and

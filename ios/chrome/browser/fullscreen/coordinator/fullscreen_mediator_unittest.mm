@@ -32,6 +32,7 @@
 #import "ios/web/public/web_state_observer_bridge.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Test pan gesture recognizer subclass that stores translation without
 // requiring an active touch sequence.
@@ -253,7 +254,7 @@ TEST_F(FullscreenMediatorTest, ObservesScrollViewProxy) {
       std::move(web_state),
       WebStateList::InsertionParams::Automatic().Activate());
 
-  [scroll_view_proxy_mock verify];
+  EXPECT_OCMOCK_VERIFY(scroll_view_proxy_mock);
   [mediator_ disconnect];
 }
 
@@ -708,7 +709,7 @@ TEST_F(FullscreenMediatorTest,
   context.SetIsSameDocument(false);
   [web_state_observer webState:web_state_ptr didFinishNavigation:&context];
 
-  [web_view_proxy_mock verify];
+  EXPECT_OCMOCK_VERIFY(web_view_proxy_mock);
 }
 
 // Tests that setting the keyboard obscured inset updates the scroll view's

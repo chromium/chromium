@@ -399,7 +399,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kPDF];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -410,7 +410,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kImage];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -421,7 +421,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kVideo];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -432,7 +432,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kAudio];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -443,7 +443,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kDocument];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -454,7 +454,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kOther];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   // Tests All filter - expect all 6 non-incognito items (incognito items are
   // filtered out).
@@ -473,7 +473,7 @@ TEST_F(DownloadListMediatorTest, TestFilterRecordsWithTypeAndValidateContent) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kAll];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests search filtering with keyword validation.
@@ -488,7 +488,7 @@ TEST_F(DownloadListMediatorTest, TestSearchRecordsWithKeywordValidation) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"document"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 2U);
   BOOL foundPDF = NO, foundTXT = NO;
@@ -510,7 +510,7 @@ TEST_F(DownloadListMediatorTest, TestSearchRecordsWithKeywordValidation) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"mp"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 2U);
   BOOL foundMP4 = NO, foundMP3 = NO;
@@ -532,7 +532,7 @@ TEST_F(DownloadListMediatorTest, TestSearchRecordsWithKeywordValidation) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"nonexistent"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 0U);
 
@@ -544,7 +544,7 @@ TEST_F(DownloadListMediatorTest, TestSearchRecordsWithKeywordValidation) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@""];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 6U);
 }
@@ -563,7 +563,7 @@ TEST_F(DownloadListMediatorTest, TestSearchRecordsWithOriginatingHost) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"anothersite"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 1U);
   EXPECT_TRUE([capturedItems[0].downloadID isEqualToString:@"6"]);
@@ -587,7 +587,7 @@ TEST_F(DownloadListMediatorTest, TestSearchDoesNotMatchUrlPathSegments) {
   // Search for "image" - should only match file_name="image.jpg" (ID=2),
   // not any record whose URL path happens to contain "/image/".
   [mediator_ filterRecordsWithKeyword:@"image"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 1U);
   EXPECT_TRUE([capturedItems[0].downloadID isEqualToString:@"2"]);
@@ -600,7 +600,7 @@ TEST_F(DownloadListMediatorTest, TestCombinedFilterAndSearch) {
   [[mock_consumer_ expect] setDownloadListItems:[OCMArg any]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kPDF];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   [[mock_consumer_ expect]
       setDownloadListItems:[OCMArg checkWithBlock:^BOOL(
@@ -610,7 +610,7 @@ TEST_F(DownloadListMediatorTest, TestCombinedFilterAndSearch) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"document"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 1U);
   EXPECT_TRUE([capturedItems[0].downloadID isEqualToString:@"1"]);
@@ -623,7 +623,7 @@ TEST_F(DownloadListMediatorTest, TestCombinedFilterAndSearch) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"image"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 0U);
 }
@@ -652,7 +652,7 @@ TEST_F(DownloadListMediatorTest, TestDownloadRecordWasAdded) {
 
   mock_service_->AddRecordForTesting(newRecord);
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests updating an existing download record through mock service.
@@ -680,7 +680,7 @@ TEST_F(DownloadListMediatorTest, TestDownloadRecordWasUpdated) {
 
   mock_service_->TriggerUpdateForTesting(updatedRecord);
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests removing download records through mock service.
@@ -699,7 +699,7 @@ TEST_F(DownloadListMediatorTest, TestDownloadsWereRemovedWithIDs) {
 
   mock_service_->RemoveRecordForTesting("1");
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests incognito mediator filtering - non-incognito mediator should filter out
@@ -716,7 +716,7 @@ TEST_F(DownloadListMediatorTest,
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kAll];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   EXPECT_EQ(capturedItems.count, 6U);
 
@@ -748,7 +748,7 @@ TEST_F(DownloadListMediatorTest,
   [[mock_consumer_ reject] setDownloadListItems:[OCMArg any]];
 
   mock_service_->AddRecordForTesting(incognitoRecord);
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests non-incognito record observer behavior for non-incognito mediator.
@@ -778,7 +778,7 @@ TEST_F(DownloadListMediatorTest,
       }]];
 
   mock_service_->AddRecordForTesting(nonIncognitoRecord);
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests application state handling when app becomes active.
@@ -808,7 +808,7 @@ TEST_F(DownloadListMediatorTest, TestApplicationDidBecomeActive) {
   // Wait for the asynchronous file existence check to complete.
   run_loop.Run();
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Test deleteDownloadItem functionality.
@@ -848,7 +848,7 @@ TEST_F(DownloadListMediatorTest, TestDeleteDownloadItem) {
   // Wait for the async operation to complete.
   run_loop.Run();
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Regression test: deleteDownloadItem should work even when the file doesn't
@@ -891,7 +891,7 @@ TEST_F(DownloadListMediatorTest, TestDeleteDownloadItemFileNotExists) {
   // Wait for the async operation to complete.
   run_loop.Run();
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests that when history deletion is disallowed via policy, the mediator
@@ -1138,7 +1138,7 @@ TEST_F(DownloadListMediatorIncognitoTest, TestShowsAllRecords) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kAll];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   // Incognito mediator should show all 8 records (6 regular + 2 incognito).
   EXPECT_EQ(capturedItems.count, 8U);
@@ -1175,7 +1175,7 @@ TEST_F(DownloadListMediatorIncognitoTest, TestFilterRecordsWithPDFType) {
       }]];
 
   [mediator_ filterRecordsWithType:DownloadFilterType::kPDF];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests incognito mediator search functionality.
@@ -1191,7 +1191,7 @@ TEST_F(DownloadListMediatorIncognitoTest, TestSearchRecordsWithKeyword) {
       }]];
 
   [mediator_ filterRecordsWithKeyword:@"incognito"];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   // Should find both incognito records (IDs 7 and 8).
   EXPECT_EQ(capturedItems.count, 2U);
@@ -1238,7 +1238,7 @@ TEST_F(DownloadListMediatorIncognitoTest, TestHandlesIncognitoRecordAddition) {
   // Add incognito record through mock service.
   mock_service_->AddRecordForTesting(incognitoRecord);
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests that incognito mediator handles non-incognito record additions
@@ -1286,7 +1286,7 @@ TEST_F(DownloadListMediatorTest, TestCancelDownloadItemInProgress) {
   EXPECT_EQ(task_ptr->GetState(), web::DownloadTask::State::kCancelled);
 
   // Verify all mock expectations have been met.
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // correctly.
@@ -1321,7 +1321,7 @@ TEST_F(DownloadListMediatorIncognitoTest,
   // Add non-incognito record through mock service.
   mock_service_->AddRecordForTesting(nonIncognitoRecord);
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests that calling disconnect() from within an OnDownloadAdded observer
@@ -1384,5 +1384,5 @@ TEST_F(DownloadListMediatorTest, DisconnectDuringOnDownloadAddedDoesNotCrash) {
   // Verify the mock consumer to satisfy OCMock strict mock requirements.
   // disconnect() was already called inside OnDownloadAdded, so TearDown's
   // second disconnect() is a no-op.
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }

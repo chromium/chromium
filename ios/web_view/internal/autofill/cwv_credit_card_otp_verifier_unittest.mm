@@ -23,6 +23,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "ui/base/resource/resource_bundle.h"
@@ -184,7 +185,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerifyCardSucceeded) {
 
   EXPECT_TRUE(completionCalled);
   EXPECT_EQ(completionError, nil);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests CWVCreditCardOTPVerifier's verification method handles mismatch
@@ -218,7 +219,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerifyCardFailedMismatch) {
   EXPECT_EQ(CWVCreditCardOTPVerifierErrorDomain, completionError.domain);
   EXPECT_EQ(CWVCreditCardOTPVerificationErrorMismatch, completionError.code);
   EXPECT_TRUE(completionError.userInfo[NSLocalizedDescriptionKey]);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests CWVCreditCardOTPVerifier's verification method handles expired failure.
@@ -250,7 +251,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerifyCardFailedExpired) {
   EXPECT_EQ(CWVCreditCardOTPVerifierErrorDomain, completionError.domain);
   EXPECT_EQ(CWVCreditCardOTPVerificationErrorExpired, completionError.code);
   EXPECT_TRUE(completionError.userInfo[NSLocalizedDescriptionKey]);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests CWVCreditCardOTPVerifier's verification method handles permanent
@@ -282,7 +283,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerifyCardFailedPermanent) {
   EXPECT_EQ(CWVCreditCardOTPVerifierErrorDomain, completionError.domain);
   EXPECT_EQ(CWVCreditCardOTPVerificationErrorPermanentFailure,
             completionError.code);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests that the user cancelling the dialog (via UI) fires the completion
@@ -309,7 +310,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerifyCardCanceledByUser) {
   EXPECT_EQ(CWVCreditCardOTPVerifierErrorDomain, completionError.domain);
   EXPECT_EQ(CWVCreditCardOTPVerificationErrorUserCancelled,
             completionError.code);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests that requesting a new OTP calls the delegate.
@@ -319,7 +320,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, RequestNewOTP) {
       creditCardOTPVerifierShowPendingState:credit_card_otp_verifier_]);
   [credit_card_otp_verifier_ requestNewOTP];
   EXPECT_TRUE(otp_unmask_delegate_->new_otp_requested());
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests that dealloc calls OnDialogClosed if the dialog was not already
@@ -355,7 +356,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, SuccessfulDismissPreventsDeallocCall) {
   EXPECT_FALSE(otp_unmask_delegate_->user_closed_dialog());
 
   credit_card_otp_verifier_ = nil;
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests that if the user cancels *without* ever starting a verification,
@@ -370,7 +371,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, UserCancelWithoutVerification) {
 
   EXPECT_TRUE(otp_unmask_delegate_->dialog_closed());
   EXPECT_TRUE(otp_unmask_delegate_->user_closed_dialog());
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 // Tests that a second verification call fails if one is already in progress.
@@ -395,7 +396,7 @@ TEST_F(CWVCreditCardOTPVerifierTest, VerificationInProgress) {
   EXPECT_EQ(CWVCreditCardOTPVerificationErrorUnknown, completionError.code);
   EXPECT_NSEQ(@"Verification already in progress.",
               completionError.localizedDescription);
-  [mock_ui_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_ui_delegate_);
 }
 
 }  // namespace ios_web_view

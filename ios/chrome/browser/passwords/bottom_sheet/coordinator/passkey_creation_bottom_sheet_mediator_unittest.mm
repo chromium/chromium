@@ -36,6 +36,7 @@
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 class PasskeyCreationBottomSheetMediatorTest : public PlatformTest {
  public:
@@ -133,7 +134,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   [mediator_ createPasskey];
 
   EXPECT_TRUE(fake_client_->DidFetchTrustedVaultKeys());
-  [(OCMockObject*)mock_reauth_module_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_reauth_module_);
   histogram_tester.ExpectUniqueSample(
       "IOS.PasskeyCreationBottomSheet.ExitReason",
       PasskeyCreationBottomSheetExitReason::kCreatePasskey, 1);
@@ -178,7 +179,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   [mediator_ createPasskey];
 
   // Verify reauth was attempted.
-  [(OCMockObject*)mock_reauth_module_ verify];
+  ASSERT_OCMOCK_VERIFY(mock_reauth_module_);
   // Client should not have fetched keys yet.
   EXPECT_FALSE(fake_client_->DidFetchTrustedVaultKeys());
 
@@ -228,7 +229,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest, CreatePasskeyReauthFailure) {
   [mediator_ createPasskey];
 
   // Verify reauth was attempted.
-  [(OCMockObject*)mock_reauth_module_ verify];
+  ASSERT_OCMOCK_VERIFY(mock_reauth_module_);
   EXPECT_FALSE(fake_client_->DidFetchTrustedVaultKeys());
 
   // Expect dismissal on failure (as per current implementation logic in
@@ -240,7 +241,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest, CreatePasskeyReauthFailure) {
   completionHandler(ReauthenticationResult::kFailure);
 
   // Verify dismissal.
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   // Verify client did NOT fetch keys.
   EXPECT_FALSE(fake_client_->DidFetchTrustedVaultKeys());
   histogram_tester.ExpectUniqueSample(
@@ -279,7 +280,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest, CreatePasskeyReauthNotPossible) {
   [mediator_ createPasskey];
 
   // Verify dismissal.
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   // Verify client did NOT fetch keys.
   EXPECT_FALSE(fake_client_->DidFetchTrustedVaultKeys());
 
@@ -328,7 +329,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
       std::move(second_web_state),
       WebStateList::InsertionParams::AtIndex(1).Activate());
 
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_FALSE(helper->ShouldPerformUserVerification(request_id).has_value());
 
   web::WebFramesManager* frames_manager =
@@ -360,7 +361,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   base::HistogramTester histogram_tester;
   [mediator_ createPasskey];
 
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   histogram_tester.ExpectUniqueSample(
       "IOS.PasskeyCreationBottomSheet.ExitReason",
       PasskeyCreationBottomSheetExitReason::kInvalidRequest, 1);
@@ -420,7 +421,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
                                }]]);
 
   [mediator_ createPasskey];
-  [(OCMockObject*)mock_reauth_module_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_reauth_module_);
   ASSERT_TRUE(completion_handler != nil);
   EXPECT_TRUE([mediator_ hasPendingRequest:request_info]);
 
@@ -440,7 +441,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   [[mock_delegate_ reject] dismissPasskeyCreation];
   completion_handler(ReauthenticationResult::kSuccess);
 
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_FALSE(fake_client_->DidFetchTrustedVaultKeys());
 }
 
@@ -486,7 +487,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   [[mock_delegate_ expect] dismissPasskeyCreation];
   completion_handler(ReauthenticationResult::kSuccess);
 
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_TRUE(fake_client_->DidFetchTrustedVaultKeys());
   EXPECT_FALSE([mediator_ hasPendingRequest:request_info]);
   histogram_tester.ExpectUniqueSample(
@@ -581,7 +582,7 @@ TEST_F(PasskeyCreationBottomSheetMediatorTest,
   base::HistogramTester histogram_tester;
   [mediator_ createPasskey];
 
-  [(OCMockObject*)mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_FALSE([mediator_ hasPendingRequest:request_info]);
   histogram_tester.ExpectUniqueSample(
       "IOS.PasskeyCreationBottomSheet.ExitReason",

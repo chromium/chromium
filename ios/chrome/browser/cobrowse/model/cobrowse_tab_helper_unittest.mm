@@ -207,7 +207,7 @@ TEST_F(CobrowseTabHelperTest, TriggerAssistantFromOpener) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating in a new tab if the
@@ -228,7 +228,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerFromOpenerWhenFlagDisabled) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating in a new tab if the
@@ -248,7 +248,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerFromNonAimOpener) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating in the same tab,
@@ -269,7 +269,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerInSameTab) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating in an incognito
@@ -299,7 +299,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerInIncognito) {
 
   incognito_tab_helper->DidStartNavigation(incognito_web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that closeAssistant is NOT called when navigating to a regular search
@@ -319,7 +319,7 @@ TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnRegularSearchNavigation) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that hideAssistant is NOT called when navigating to about:blank.
@@ -341,7 +341,7 @@ TEST_F(CobrowseTabHelperTest, NoHideAssistantOnAboutBlankNavigation) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating to about:blank even
@@ -363,7 +363,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerFromOpenerOnAboutBlankNavigation) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that hideAssistant is called when navigating to an AIM search URL.
@@ -381,7 +381,7 @@ TEST_F(CobrowseTabHelperTest, HideAssistantOnAimSearchNavigation) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that hideAssistant is called when navigating to an AIM Zero State
@@ -400,7 +400,7 @@ TEST_F(CobrowseTabHelperTest, HideAssistantOnAimZeroStateSearchNavigation) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that hideAssistant is called when navigating to the NTP, and
@@ -425,21 +425,21 @@ TEST_F(CobrowseTabHelperTest, HideOnNtpAndRestoreOnNormalNavigation) {
   context1.SetUrl(normal_url);
   OCMExpect([mock_scene_commands_handler() showAssistantInMinimizedState:YES]);
   tab_helper->DidStartNavigation(web_state, &context1);
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 
   // 2. Navigate to NTP -> should hide.
   web::FakeNavigationContext context2;
   context2.SetUrl(ntp_url);
   OCMExpect([mock_scene_commands_handler() hideAssistant]);
   tab_helper->DidStartNavigation(web_state, &context2);
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 
   // 3. Navigate to a normal page again -> should restore (show).
   web::FakeNavigationContext context3;
   context3.SetUrl(normal_url);
   OCMExpect([mock_scene_commands_handler() showAssistantInMinimizedState:YES]);
   tab_helper->DidStartNavigation(web_state, &context3);
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that showAssistant is NOT called when navigating in a new tab from an
@@ -467,7 +467,7 @@ TEST_F(CobrowseTabHelperTest, NoTriggerWhenNotEligible) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that SetCobrowseContext rejects a context update with an empty query
@@ -577,7 +577,7 @@ TEST_F(CobrowseTabHelperTest, CloseAssistantOnReloadWhenEphemeral) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_FALSE(agent()->IsSessionActive());
 }
 
@@ -646,7 +646,7 @@ TEST_F(CobrowseTabHelperTest,
   tab_helper->DidStartNavigation(web_state, &replace_state_context);
   EXPECT_TRUE(agent()->IsSessionActive());
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   // Both same-document navigations occurred in the same session, so the
   // preserved event is logged once per session.
   histogram_tester.ExpectUniqueSample(
@@ -681,7 +681,7 @@ TEST_F(CobrowseTabHelperTest,
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_TRUE(agent()->IsSessionActive());
   histogram_tester.ExpectUniqueSample(
       kAssistantAimEphemeralPreservedEventHistogram,
@@ -711,7 +711,7 @@ TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnClientRedirectWhenEphemeral) {
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_TRUE(agent()->IsSessionActive());
   histogram_tester.ExpectUniqueSample(
       kAssistantAimEphemeralPreservedEventHistogram,
@@ -737,7 +737,7 @@ TEST_F(CobrowseTabHelperTest,
 
   tab_helper->DidStartNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_TRUE(agent()->IsSessionActive());
 }
 
@@ -761,7 +761,7 @@ TEST_F(CobrowseTabHelperTest, WasShownDoesNotShowAssistantAfterSessionEnded) {
       FROM_HERE, run_loop.QuitClosure());
   run_loop.Run();
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
 }
 
 // Tests that an uncommitted AIM navigation does not update the active cobrowse
@@ -790,7 +790,7 @@ TEST_F(CobrowseTabHelperTest, DoesNotUpdateContextOnUncommittedAimNavigation) {
   tab_helper->DidStartNavigation(web_state, &context);
   tab_helper->DidFinishNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
   EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
   const base::DictValue& session_map =
@@ -824,7 +824,7 @@ TEST_F(CobrowseTabHelperTest, DoesNotUpdateContextOnDownloadAimNavigation) {
   tab_helper->DidStartNavigation(web_state, &context);
   tab_helper->DidFinishNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
   EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
 }
@@ -855,7 +855,7 @@ TEST_F(CobrowseTabHelperTest,
   tab_helper->DidStartNavigation(web_state, &context);
   tab_helper->DidFinishNavigation(web_state, &context);
 
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
   EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"initial_mtid");
 }
@@ -942,7 +942,7 @@ TEST_F(CobrowseTabHelperTest, UpdatesContextOnCommittedAimNavigation) {
   EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"followup");
 
   tab_helper->DidFinishNavigation(web_state, &back_forward_context);
-  [mock_scene_commands_handler() verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler());
   EXPECT_NSEQ(agent()->GetCobrowseContext().searchQuery, @"initial");
   EXPECT_NSEQ(agent()->GetCobrowseContext().serverID, @"mtid_1");
 }

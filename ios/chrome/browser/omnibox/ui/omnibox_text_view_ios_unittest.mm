@@ -244,7 +244,7 @@ TEST_F(OmniboxTextViewIOSTest, TextInputShouldReturnOnNewline) {
                        shouldChangeTextInRange:NSMakeRange(0, 0)
                                replacementText:@"\n"];
 
-  [delegateMock verify];
+  EXPECT_OCMOCK_VERIFY(delegateMock);
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "IOS.Omnibox.PhysicalKeyboardShiftReturn"));
 }
@@ -262,7 +262,7 @@ TEST_F(OmniboxTextViewIOSTest, TextInputShouldReturnOnCarriageReturn) {
                        shouldChangeTextInRange:NSMakeRange(0, 0)
                                replacementText:@"\r"];
 
-  [delegateMock verify];
+  EXPECT_OCMOCK_VERIFY(delegateMock);
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "IOS.Omnibox.PhysicalKeyboardShiftReturn"));
 }
@@ -285,7 +285,7 @@ TEST_F(OmniboxTextViewIOSTest, TextInputShouldNotReturnOnParagraphSeparator) {
                                              replacementText:@"\u2029"];
   EXPECT_TRUE(result);
 
-  [delegateMock verify];
+  EXPECT_OCMOCK_VERIFY(delegateMock);
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "IOS.Omnibox.PhysicalKeyboardShiftReturn"));
 }

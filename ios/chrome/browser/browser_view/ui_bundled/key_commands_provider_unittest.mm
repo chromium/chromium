@@ -725,7 +725,7 @@ TEST_F(KeyCommandsProviderTest, OpenNewTab_RegularBrowserState) {
 
   [provider_ keyCommand_openNewTab];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Checks the openNewTab logic based on an incognito profile.
@@ -742,7 +742,7 @@ TEST_F(KeyCommandsProviderTest, OpenNewTab_IncognitoBrowserState) {
 
   [provider_ keyCommand_openNewTab];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Checks that openNewRegularTab opens a tab in the regular profile.
@@ -756,7 +756,7 @@ TEST_F(KeyCommandsProviderTest, OpenNewRegularTab) {
 
   [provider_ keyCommand_openNewTab];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Checks that openNewIncognitoTab opens a tab in the Incognito profile.
@@ -770,7 +770,7 @@ TEST_F(KeyCommandsProviderTest, OpenNewIncognitoTab) {
 
   [provider_ keyCommand_openNewIncognitoTab];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Checks the next/previous tab actions work OK.
@@ -804,7 +804,7 @@ TEST_F(KeyCommandsProviderTest, ShowBookmarks) {
 
   [provider_ keyCommand_showBookmarks];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Verifies that the downloads are asked to be shown.
@@ -815,7 +815,7 @@ TEST_F(KeyCommandsProviderTest, ShowDownloads) {
 
   [provider_ keyCommand_showDownloads];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Verifies that nothing is added to Bookmarks when there is no tab.
@@ -849,7 +849,7 @@ TEST_F(KeyCommandsProviderTest, AddToBookmarks_AddURL) {
 
   [provider_ keyCommand_addToBookmarks];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Verifies that the Reading List is asked to be shown.
@@ -860,7 +860,7 @@ TEST_F(KeyCommandsProviderTest, ShowReadingList) {
 
   [provider_ keyCommand_showReadingList];
 
-  [handler verify];
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Verifies that nothing is added to Reading List when there is no tab.

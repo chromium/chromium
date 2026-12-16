@@ -31,6 +31,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Mock handler for DownloadListCommands that delegates to the coordinator.
 @interface MockDownloadListCommandsHandler : NSObject <DownloadListCommands>
@@ -216,7 +217,7 @@ TEST_F(DownloadListCoordinatorTest, OpenFileWithDownloadRecordPDF) {
   task_environment_.RunUntilIdle();
 
   // Verify all mock expectations were met.
-  [mockSceneCommands verify];
+  EXPECT_OCMOCK_VERIFY(mockSceneCommands);
 
   // Clean up the test file.
   base::DeleteFile(pdf_file_path);
@@ -261,7 +262,7 @@ TEST_F(DownloadListCoordinatorTest, OpenFileWithDownloadRecordNonPDF) {
   task_environment_.RunUntilIdle();
 
   // Verify all mock expectations were met.
-  [mockSceneCommands verify];
+  EXPECT_OCMOCK_VERIFY(mockSceneCommands);
 
   // Clean up the test file.
   base::DeleteFile(image_file_path);
@@ -300,7 +301,7 @@ TEST_F(DownloadListCoordinatorTest, OpenFileWithDownloadRecordFileNotExists) {
   task_environment_.RunUntilIdle();
 
   // Verify all mock expectations were met.
-  [mockSceneCommands verify];
+  EXPECT_OCMOCK_VERIFY(mockSceneCommands);
 }
 
 using DownloadListCoordinatorLifecycleTest = PlatformTest;

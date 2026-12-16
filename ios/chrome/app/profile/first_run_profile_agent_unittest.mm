@@ -185,8 +185,7 @@ TEST_F(FirstRunProfileAgentTest, MaybePresentPostFREPromos_LensBubble) {
 
   [profile_agent_ maybePresentPostFREPromos];
 
-  id self = nil;
-  OCMVerifyAll(ntp_commands_handler);
+  EXPECT_OCMOCK_VERIFY(ntp_commands_handler);
 }
 
 // Validates that maybePresentPostFREPromos correctly triggers the NTP command
@@ -212,8 +211,7 @@ TEST_F(FirstRunProfileAgentTest, MaybePresentPostFREPromos_FeedSwipe) {
 
   [profile_agent_ maybePresentPostFREPromos];
 
-  id self = nil;
-  OCMVerifyAll(ntp_commands_handler);
+  EXPECT_OCMOCK_VERIFY(ntp_commands_handler);
 }
 
 // Tests that `maybePresentPostFREPromos` suppresses follow-up IPH bubbles under

@@ -131,7 +131,7 @@ TEST_F(TravelInfoMediatorTest, SplitsItemsByType) {
   mediator_.consumer = consumer_;
   [mediator_ pushItemsToConsumer:@[ ktn, redress, vehicle, flight ]];
 
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that the mediator returns the correct supported entity types.
@@ -271,12 +271,12 @@ TEST_F(TravelInfoMediatorTest, PrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setTravelInfoToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiTravelEntitiesEnabled, true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setTravelInfoToggleState:NO enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiTravelEntitiesEnabled, false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill updates the consumer
@@ -295,12 +295,12 @@ TEST_F(TravelInfoMediatorTest, AutofillProfilePrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setTravelInfoToggleState:NO enabled:NO managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setTravelInfoToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill does not affect the
@@ -319,7 +319,7 @@ TEST_F(TravelInfoMediatorTest,
   OCMExpect([consumer_ setTravelInfoToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a policy preference change updates the consumer toggle managed
@@ -338,12 +338,12 @@ TEST_F(TravelInfoMediatorTest, PolicyPrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setTravelInfoToggleState:YES enabled:YES managed:YES]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kDisable));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setTravelInfoToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kAllow));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that only the entity types supported by TravelInfoMediator return
@@ -371,7 +371,7 @@ TEST_F(TravelInfoMediatorTest, SetsSuggestionsFromGeminiConsumerValues) {
 
   OCMExpect([consumer_ setShouldShowSuggestionsFromGemini:YES enabled:NO]);
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that personal context preference changes update the consumer.
@@ -386,11 +386,11 @@ TEST_F(TravelInfoMediatorTest, PersonalContextPrefChangeUpdatesConsumer) {
   profile_->GetPrefs()->SetBoolean(
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
       true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShouldShowSuggestionsFromGemini:YES enabled:NO]);
   profile_->GetPrefs()->SetBoolean(
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
       false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }

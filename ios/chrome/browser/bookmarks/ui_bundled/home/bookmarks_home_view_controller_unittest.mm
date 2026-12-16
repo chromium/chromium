@@ -294,7 +294,7 @@ TEST_F(BookmarksHomeViewControllerTest,
       bookmarksFolderChooserCoordinatorDidConfirm:folderChooserCoordinator
                                withSelectedFolder:mobileNode];
 
-  [mockSnackbarHandler verify];
+  EXPECT_OCMOCK_VERIFY(mockSnackbarHandler);
 
   [controller shutdown];
 }

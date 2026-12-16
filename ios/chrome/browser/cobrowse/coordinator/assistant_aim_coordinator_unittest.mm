@@ -202,7 +202,7 @@ TEST_F(AssistantAIMCoordinatorTest, ActivityReporting_SetVisible) {
   // setVisible:NO should report inactive even if _viewController is nil.
   OCMExpect([mockInstance reportInactive]);
   [coordinator_ setVisible:NO];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // Set up _viewController using KVC.
   id mockViewController = OCMClassMock([AssistantAIMViewController class]);
@@ -211,7 +211,7 @@ TEST_F(AssistantAIMCoordinatorTest, ActivityReporting_SetVisible) {
   // setVisible:YES should report active when _viewController is non-nil.
   OCMExpect([mockInstance reportActive]);
   [coordinator_ setVisible:YES];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [coordinator_ setValue:nil forKey:@"activityReporter"];
   [mockInstance stopMocking];
@@ -231,25 +231,25 @@ TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_VisibilityAndDetent) {
       [mock_recorder recordDetentChanged:AssistantContainerDetent::kMinimized]);
   OCMExpect([mock_recorder recordVisibilityChanged:YES]);
   [coordinator_ setVisible:YES inMinimizedState:YES];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect(
       [mock_recorder recordDetentChanged:AssistantContainerDetent::kLarge]);
   [static_cast<id<AssistantContainerDelegate>>(coordinator_)
       assistantContainer:nil
          didChangeDetent:AssistantContainerDetent::kLarge];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect([mock_recorder recordVisibilityChanged:NO]);
   [coordinator_ setVisible:NO];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect([mock_recorder
       recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
                                                 kUnknown
                                      detent:AssistantContainerDetent::kLarge]);
   [coordinator_ stop];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 }
 
 // Tests that `stop` forwards a non-large (`kMedium`) detent to
@@ -269,7 +269,7 @@ TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_StopForwardsMediumDetent) {
                                                 kUnknown
                                      detent:AssistantContainerDetent::kMedium]);
   [coordinator_ stop];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
   [mock_recorder stopMocking];
 }
 
@@ -296,9 +296,9 @@ TEST_F(AssistantAIMCoordinatorTest,
   [static_cast<id<AssistantAIMViewControllerDelegate>>(coordinator_)
       assistantAIMViewControllerDidTapClose:mock_view_controller];
 
-  [mock_recorder verify];
-  [mock_container_handler_ verify];
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 
   // Now, the snackbar should be shown when the completion block is executed.
   __block SnackbarMessage* captured_message = nil;
@@ -311,7 +311,7 @@ TEST_F(AssistantAIMCoordinatorTest,
   ASSERT_NE(nil, dismissal_completion);
   dismissal_completion();
 
-  [mock_snackbar_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
   ASSERT_NE(nil, captured_message);
   ASSERT_NE(nil, captured_message.completionHandler);
 
@@ -319,7 +319,7 @@ TEST_F(AssistantAIMCoordinatorTest,
   OCMExpect([mock_scene_handler_
       closeAssistantWithReason:AssistantAimDismissalReason::kCloseButton]);
   captured_message.completionHandler(YES);
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
 }
 

@@ -31,6 +31,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 class AutofillAIEntityEditCoordinatorTest : public PlatformTest {
  protected:
@@ -90,7 +91,7 @@ TEST_F(AutofillAIEntityEditCoordinatorTest, StartsAndStops) {
 
   [coordinator_ start];
 
-  [base_navigation_controller_ verify];
+  EXPECT_OCMOCK_VERIFY(base_navigation_controller_);
 
   [coordinator_ stop];
 }
@@ -147,7 +148,7 @@ TEST_F(AutofillAIEntityEditCoordinatorTest, CreateNewEntity) {
 
   [coordinator_ start];
 
-  [base_navigation_controller_ verify];
+  EXPECT_OCMOCK_VERIFY(base_navigation_controller_);
 
   AutofillAIEntityEditMediator* mediator = coordinator_.mediator;
   ASSERT_TRUE(mediator);
@@ -213,5 +214,5 @@ TEST_F(AutofillAIEntityEditCoordinatorTest, OpenWalletURLForServerWalletItem) {
       (id<AutofillAIEntityEditTableViewControllerDelegate>)coordinator_;
   [coordinator_as_delegate didTapEditInWalletButton:nil];
 
-  [mock_scene_commands verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands);
 }

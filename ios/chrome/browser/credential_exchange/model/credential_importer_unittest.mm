@@ -477,7 +477,7 @@ TEST_F(CredentialImporterTest, PropagatesImportError) {
 
   [importer_ onImportError];
 
-  [importer_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(importer_delegate_);
 }
 
 TEST_F(CredentialImporterTest, RecordsCredentialsReceivedMetrics) {

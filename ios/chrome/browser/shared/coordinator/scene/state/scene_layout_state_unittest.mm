@@ -14,6 +14,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 
@@ -51,7 +52,7 @@ TEST_F(LayoutStateTest, AddObserver) {
 
   [layout_state_ setContainedLayoutActive:YES scenePassKey:ScenePassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 
   OCMExpect([mock_observer layoutState:layout_state_
              willChangeContainedLayout:NO
@@ -60,7 +61,7 @@ TEST_F(LayoutStateTest, AddObserver) {
   [layout_state_ setContainedLayoutActive:NO
                          assistantPassKey:AssistantPassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that willChangeContainedLayout is called with the provided coordinator.
@@ -79,7 +80,7 @@ TEST_F(LayoutStateTest, WillChangeWithCoordinator) {
                 withTransitionCoordinator:mock_coordinator
                              scenePassKey:ScenePassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 
   OCMExpect([mock_observer layoutState:layout_state_
              willChangeContainedLayout:NO
@@ -89,7 +90,7 @@ TEST_F(LayoutStateTest, WillChangeWithCoordinator) {
                 withTransitionCoordinator:mock_coordinator
                          assistantPassKey:AssistantPassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that containedLayoutSupported updates observers.
@@ -102,7 +103,7 @@ TEST_F(LayoutStateTest, ContainedLayoutSupported) {
 
   [layout_state_ setContainedLayoutSupported:YES passKey:ScenePassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that windowedMode updates observers.
@@ -115,7 +116,7 @@ TEST_F(LayoutStateTest, WindowedMode) {
 
   [layout_state_ setWindowedMode:YES passKey:ScenePassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that appBarPosition updates observers.
@@ -129,7 +130,7 @@ TEST_F(LayoutStateTest, AppBarPosition) {
   [layout_state_ setAppBarPosition:AppBarPosition::kBottom
                            passKey:ScenePassKey()];
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that assistantContainerCutoutRadius updates observers.
@@ -145,7 +146,7 @@ TEST_F(LayoutStateTest, CutoutRadius) {
 
   EXPECT_EQ(layout_state_.assistantContainerCutoutRadius, 10.0);
 
-  [mock_observer verify];
+  EXPECT_OCMOCK_VERIFY(mock_observer);
 }
 
 // Tests that the App Bar is never shown on iPhone Duo: folded, in portrait or

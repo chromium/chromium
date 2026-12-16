@@ -123,14 +123,14 @@ TEST_F(OmniboxPopupViewControllerTest,
         suggestion_groups_[preselectedGroupIndex].suggestions[0], YES);
     [popup_view_controller_ updateMatches:suggestion_groups_
                preselectedMatchGroupIndex:preselectedGroupIndex];
-    [mutator_ verify];
+    EXPECT_OCMOCK_VERIFY(mutator_);
 
     // Expect first suggestion of the preselected group to be highlighted on
     // down arrow.
     ExpectPreviewSuggestion(
         suggestion_groups_[preselectedGroupIndex].suggestions[0], NO);
     EXPECT_TRUE(MoveHighlightDown());
-    [mutator_ verify];
+    EXPECT_OCMOCK_VERIFY(mutator_);
   }
 }
 
@@ -140,7 +140,7 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowWithZeroMatches) {
   // Expect nil for preview suggestion.
   ExpectPreviewSuggestion(nil, YES);
   [popup_view_controller_ updateMatches:@[] preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   [[[mutator_ reject] ignoringNonObjectArgs] previewSuggestion:OCMOCK_ANY
                                                  isFirstUpdate:NO];
@@ -158,7 +158,7 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowWithOneGroup) {
   ExpectPreviewSuggestion(first_suggestion_group_.suggestions[0], YES);
   [popup_view_controller_ updateMatches:@[ first_suggestion_group_ ]
              preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Up Arrow when nothing is highlighted and when no group is above preselected
   // group, does nothing.
@@ -168,7 +168,7 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowWithOneGroup) {
   for (NSUInteger i = 0; i < first_suggestion_group_.suggestions.count; ++i) {
     ExpectPreviewSuggestion(first_suggestion_group_.suggestions[i], NO);
     EXPECT_TRUE(MoveHighlightDown());
-    [mutator_ verify];
+    EXPECT_OCMOCK_VERIFY(mutator_);
   }
 
   // Down Arrow when the last sugggestion is highlighted continues to highlight
@@ -178,21 +178,21 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowWithOneGroup) {
           .suggestions[first_suggestion_group_.suggestions.count - 1],
       NO);
   EXPECT_TRUE(MoveHighlightDown());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Up Arrow highlights the previous suggestion.
   for (NSInteger i = first_suggestion_group_.suggestions.count - 2; i >= 0;
        --i) {
     ExpectPreviewSuggestion(first_suggestion_group_.suggestions[i], NO);
     EXPECT_TRUE(MoveHighlightUp());
-    [mutator_ verify];
+    EXPECT_OCMOCK_VERIFY(mutator_);
   }
 
   // Up Arrow when the first sugggestion is highlighted continues to highlight
   // the first suggestion.
   ExpectPreviewSuggestion(first_suggestion_group_.suggestions[0], NO);
   EXPECT_TRUE(MoveHighlightUp());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 }
 
 // Tests highlighting with two groups of suggestions.
@@ -202,7 +202,7 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowGroupSwitch) {
   ExpectPreviewSuggestion(second_suggestion_group_.suggestions[0], YES);
   [popup_view_controller_ updateMatches:suggestion_groups_
              preselectedMatchGroupIndex:1];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Up Arrow when nothing is highlighted and with a group above the preselected
   // group, highlights the last suggestion of the group above.
@@ -211,13 +211,13 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowGroupSwitch) {
           .suggestions[first_suggestion_group_.suggestions.count - 1],
       NO);
   EXPECT_TRUE(MoveHighlightUp());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Down Arrow when the last suggestion of the first group is highlighted,
   // highlights the first suggestion of the second group.
   ExpectPreviewSuggestion(second_suggestion_group_.suggestions[0], NO);
   EXPECT_TRUE(MoveHighlightDown());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Up Arrow when the first suggestion of the second group is highlighted,
   // highlights the last suggestion of the first group.
@@ -226,7 +226,7 @@ TEST_F(OmniboxPopupViewControllerTest, UpDownArrowGroupSwitch) {
           .suggestions[first_suggestion_group_.suggestions.count - 1],
       NO);
   EXPECT_TRUE(MoveHighlightUp());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 }
 
 // Tests Return key interaction when a suggestion is highlighted and when no
@@ -237,7 +237,7 @@ TEST_F(OmniboxPopupViewControllerTest, ReturnHighlightedSuggestion) {
   ExpectPreviewSuggestion(first_suggestion_group_.suggestions[0], YES);
   [popup_view_controller_ updateMatches:suggestion_groups_
              preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Pressing return key when no suggestion is highlighted.
   EXPECT_FALSE([popup_view_controller_
@@ -246,7 +246,7 @@ TEST_F(OmniboxPopupViewControllerTest, ReturnHighlightedSuggestion) {
   // Select first suggestion with down arrow.
   ExpectPreviewSuggestion(first_suggestion_group_.suggestions[0], NO);
   EXPECT_TRUE(MoveHighlightDown());
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Pressing return key when a suggestion is highlighted call the
   // mutator.
@@ -256,7 +256,7 @@ TEST_F(OmniboxPopupViewControllerTest, ReturnHighlightedSuggestion) {
       canPerformKeyboardAction:OmniboxKeyboardAction::kReturnKey]);
   [popup_view_controller_
       performKeyboardAction:OmniboxKeyboardAction::kReturnKey];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 }
 // Tests that the section header view is configured with the custom
 // `kTextSecondaryColor` text color.
@@ -270,7 +270,7 @@ TEST_F(OmniboxPopupViewControllerTest, HeaderViewColor) {
   ExpectPreviewSuggestion(groupWithTitle.suggestions[0], YES);
   [popup_view_controller_ updateMatches:@[ groupWithTitle ]
              preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   UITableView* tableView = chrome_test_util::FindViewByClass<UITableView>(
       popup_view_controller_.view);
@@ -321,7 +321,7 @@ TEST_F(OmniboxPopupViewControllerTest,
   ExpectPreviewSuggestion(group.suggestions[0], YES);
   [popup_view_controller_ updateMatches:@[ group ]
              preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   UITableView* tableView = chrome_test_util::FindViewByClass<UITableView>(
       popup_view_controller_.view);

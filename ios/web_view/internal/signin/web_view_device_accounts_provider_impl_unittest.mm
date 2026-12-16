@@ -17,6 +17,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace ios_web_view {
 
@@ -62,7 +63,7 @@ TEST_F(WebViewDeviceAccountsProviderImplTest, GetAccessToken) {
 
   EXPECT_TRUE(callback_called);
 
-  [data_source verify];
+  EXPECT_OCMOCK_VERIFY(data_source);
 }
 
 // Tests that all device accounts are properly returned.
@@ -85,6 +86,6 @@ TEST_F(WebViewDeviceAccountsProviderImplTest, GetAllAccounts) {
   EXPECT_EQ("foo@chromium.org", account_info.GetEmail());
   EXPECT_EQ(GaiaId("gaia-id"), account_info.GetGaiaId());
 
-  [data_source verify];
+  EXPECT_OCMOCK_VERIFY(data_source);
 }
 }  // namespace ios_web_view

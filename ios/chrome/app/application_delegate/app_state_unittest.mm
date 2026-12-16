@@ -346,7 +346,7 @@ TEST_F(AppStateTest, queueTransitionToNextInitStageNotifiesObservers) {
 
   EXPECT_EQ(secondStage, appState.initStage);
 
-  [observer verify];
+  EXPECT_OCMOCK_VERIFY(observer);
 }
 
 // Tests that -queueTransitionToNextInitStage, when called from an observer's
@@ -386,8 +386,8 @@ TEST_F(AppStateTest,
   [observer2 setExpectationOrderMatters:YES];
 
   [appState queueTransitionToNextInitStage];
-  [observer1 verify];
-  [observer2 verify];
+  EXPECT_OCMOCK_VERIFY(observer1);
+  EXPECT_OCMOCK_VERIFY(observer2);
 }
 
 // Tests that -queueTransitionToNextInitStage, when called from an observer's
@@ -428,8 +428,8 @@ TEST_F(AppStateTest,
   [observer2 setExpectationOrderMatters:YES];
 
   [appState queueTransitionToNextInitStage];
-  [observer1 verify];
-  [observer2 verify];
+  EXPECT_OCMOCK_VERIFY(observer1);
+  EXPECT_OCMOCK_VERIFY(observer2);
 }
 
 // Tests that when ScopedForcePortraitOrientation is created, `-portraitOnly`

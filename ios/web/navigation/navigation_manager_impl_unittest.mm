@@ -2716,7 +2716,7 @@ TEST_P(NavigationManagerTest, GoBack) {
                   NavigationInitiationType::BROWSER_INITIATED,
                   /*has_user_gesture=*/true));
   manager_->GoBack();
-  [mock_web_view_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_web_view_);
 }
 
 // Tests that going forward is always delegated to the underlying WKWebView
@@ -2749,7 +2749,7 @@ TEST_P(NavigationManagerTest, GoForward) {
                   NavigationInitiationType::BROWSER_INITIATED,
                   /*has_user_gesture=*/true));
   manager_->GoForward();
-  [mock_web_view_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_web_view_);
 }
 
 // Tests that going forward clears uncommitted items.
@@ -2789,7 +2789,7 @@ TEST_P(NavigationManagerTest, GoForwardShouldDiscardsUncommittedItems) {
                   NavigationInitiationType::BROWSER_INITIATED,
                   /*has_user_gesture=*/true));
   manager_->GoForward();
-  [mock_web_view_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_web_view_);
 
   EXPECT_EQ(nullptr, manager_->GetPendingItem());
 }

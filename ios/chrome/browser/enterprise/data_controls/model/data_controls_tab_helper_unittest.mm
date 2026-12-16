@@ -493,7 +493,7 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowCopy_Blocked) {
     run_loop.Quit();
   }));
   run_loop.Run();
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler);
 }
 
 // Tests that copy is blocked when a "BLOCK" rule matches the page URL and
@@ -526,7 +526,7 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowCopy_Blocked_WithDomain) {
     run_loop.Quit();
   }));
   run_loop.Run();
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler);
 }
 
 // Tests that copy is allowed when an "ALLOW" rule matches the page URL.
@@ -726,7 +726,7 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_Blocked) {
     run_loop.Quit();
   }));
   run_loop.Run();
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler);
 }
 
 // Tests that paste is allowed when an "ALLOW" rule matches the page URL.
@@ -775,7 +775,7 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_Blocked_WithDomain) {
     run_loop.Quit();
   }));
   run_loop.Run();
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler);
 }
 
 // Tests that paste is blocked when a "WARN" rule matches the page URL and the
@@ -1118,7 +1118,7 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowCut) {
     run_loop.Quit();
   }));
   run_loop.Run();
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(snackbar_handler);
 }
 
 // Tests that share is allowed by default.
@@ -1482,7 +1482,7 @@ TEST_F(DataControlsTabHelperTest,
 
   EXPECT_FALSE(future.Get());
 
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
 }
 
 // Tests that paste is blocked in RunPastedContentAnalysis when Bulk Data Entry
@@ -1511,7 +1511,7 @@ TEST_F(DataControlsTabHelperTest,
 
   EXPECT_FALSE(future.Get());
 
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
 }
 
 // Tests that consecutive paste is blocked while waiting for scan result.
@@ -1689,7 +1689,7 @@ TEST_F(DataControlsTabHelperTest,
 
   EXPECT_FALSE(future.Get());
 
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
 
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
@@ -2054,7 +2054,7 @@ TEST_F(DataControlsTabHelperTest,
   // false.
   EXPECT_FALSE(future.Get());
 
-  [(OCMockObject*)snackbar_handler verify];
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
 
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }

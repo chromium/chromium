@@ -241,7 +241,7 @@ TEST_F(AssistantAIMMediatorTest, AbortsWhenMessageEmpty) {
 
   [mediator_ prepareLoadWithClientToAimMessage:message];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 // Tests that prepareLoadForQueryText correctly aborts if the WebState is null.
@@ -257,7 +257,7 @@ TEST_F(AssistantAIMMediatorTest, AbortsWhenWebStateNull) {
 
   [mediator_ prepareLoadWithClientToAimMessage:message];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 // Tests that prepareLoadForQueryText successfully loads the query and notifies
@@ -271,7 +271,7 @@ TEST_F(AssistantAIMMediatorTest, LoadsSuccessfully) {
 
   [mediator_ prepareLoadWithClientToAimMessage:message];
 
-  [mock_delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 // Tests that the navigation policy decider allows standard Google AIM search
@@ -405,7 +405,7 @@ TEST_F(AssistantAIMMediatorTest, CancelsNonHttpOrHttpsURLWithoutOpeningNewTab) {
     EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
   }
 
-  [mock_container_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
 }
 
 // Tests that the navigation policy decider allows authorized Google
@@ -984,8 +984,8 @@ TEST_F(AssistantAIMMediatorTest,
 
   [mediator_ didTapStartNewThread];
 
-  [mock_delegate_ verify];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   // Verify that the default search URL was loaded.
   web::FakeNavigationManager* navigation_manager =
@@ -1020,8 +1020,8 @@ TEST_F(AssistantAIMMediatorTest,
 
   [mediator_ didTapStartNewThread];
 
-  [mock_delegate_ verify];
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 
   // Verify that the default search URL was loaded.
   web::FakeNavigationManager* navigation_manager =
@@ -1124,7 +1124,7 @@ TEST_F(AssistantAIMMediatorTest, DidGetSelectedThreadURLDoesNotAnimateDetent) {
             GURL("https://www.google.com/"
                  "search?q=history_query&udm=50&sourceid=chrome-mobile&gsas=4&"
                  "csuir=1&cs=0"));
-  [mock_container_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
 }
 
 // Tests that the AIM URL is reloaded when the network reconnects after a page
@@ -1294,7 +1294,7 @@ TEST_F(AssistantAIMMediatorTest, InterceptedThirdPartyLinkRecordsLinkClick) {
          decisionHandler:base::CallbackToBlock(future.GetCallback())];
 
   EXPECT_TRUE(future.Get().ShouldCancelNavigation());
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
   [mock_recorder stopMocking];
 }
 
@@ -1313,7 +1313,7 @@ TEST_F(AssistantAIMMediatorTest, CreateNewWebStateRecordsLinkClick) {
                     openerURL:GURL()
               initiatedByUser:YES];
 
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
   [mock_recorder stopMocking];
 }
 
@@ -1364,7 +1364,7 @@ TEST_F(AssistantAIMMediatorTest,
     EXPECT_TRUE(future.Get().ShouldAllowNavigation());
   }
 
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
   [mock_recorder stopMocking];
 }
 
@@ -1483,8 +1483,8 @@ TEST_F(AssistantAIMMediatorTest,
   EXPECT_EQ(url_loader_->load_new_tab_call_count, 1);
   EXPECT_EQ(url_loader_->last_params.web_params.url, third_party_url);
   EXPECT_FALSE(agent->IsSessionActive());
-  [mock_scene_handler_ verify];
-  [mock_container_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
 }
 
 // Tests that `createNewWebStateForURL:` terminates the cobrowse session

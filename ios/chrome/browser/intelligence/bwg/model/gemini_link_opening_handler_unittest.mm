@@ -175,7 +175,7 @@ TEST_F(GeminiLinkOpeningHandlerTest, TestClosePresentedViewsAndOpenURL) {
   [link_opening_handler_ closePresentedViewsAndOpenURLInNewTab:@(kTestURL)];
 
   EXPECT_OCMOCK_VERIFY(mock_application_);
-  [mock_scene_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
 }
 
 // Tests that openURLInNewTab records the appropriate user action.
@@ -221,7 +221,7 @@ TEST_F(GeminiLinkOpeningHandlerTest,
 
   [link_opening_handler_ closePresentedViewsAndOpenURLInNewTab:@""];
 
-  [mock_scene_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
 }
 
 // Tests that opening a URL calls minimizeGeminiIfInvoked on GeminiCommands.
@@ -232,7 +232,7 @@ TEST_F(GeminiLinkOpeningHandlerTest, TestOpenURLCallsMinimizeGeminiIfInvoked) {
   [link_opening_handler_ openURLInNewTab:@(kTestURL)];
 
   EXPECT_OCMOCK_VERIFY(mock_application_);
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
 }
 
 // Tests that opening an invalid URL does not call minimizeGeminiIfInvoked.
@@ -242,7 +242,7 @@ TEST_F(GeminiLinkOpeningHandlerTest,
 
   [link_opening_handler_ openURLInNewTab:@""];
 
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
 }
 
 // Test that openImmersiveLearningCardURLInWebModal: forwards the URL to
@@ -262,7 +262,7 @@ TEST_F(GeminiLinkOpeningHandlerTest,
   [link_opening_handler_
       openImmersiveLearningCardURLInWebModal:[NSURL URLWithString:@(kTestURL)]];
 
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
   EXPECT_EQ(GURL(kTestURL), opened_url);
 }
 
@@ -286,7 +286,7 @@ TEST_F(GeminiLinkOpeningHandlerTest,
 
   [link_opening_handler_ openImmersiveLearningCardURLInWebModal:nil];
 
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
   EXPECT_EQ(0, user_action_tester_.GetActionCount("MobileGeminiURLOpened"));
   EXPECT_EQ(0, user_action_tester_.GetActionCount(
                    "MobileGeminiImmersiveLearningCardWebModalOpened"));
@@ -309,7 +309,7 @@ TEST_F(GeminiLinkOpeningHandlerTest,
       openImmersiveLearningCardURLInWebModal:[NSURL URLWithString:@(kTestURL)]];
 
   EXPECT_OCMOCK_VERIFY(mock_application_);
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
   EXPECT_EQ(GURL(kTestURL), url_loader_->last_params.web_params.url);
   EXPECT_EQ(1, user_action_tester_.GetActionCount("MobileGeminiURLOpened"));
 }
@@ -348,8 +348,8 @@ TEST_F(GeminiLinkOpeningHandlerTest, TestDisconnect) {
   EXPECT_EQ(0, user_action_tester_.GetActionCount(
                    "MobileGeminiImmersiveLearningCardWebModalOpened"));
   EXPECT_OCMOCK_VERIFY(mock_application_);
-  [mock_scene_commands_handler_ verify];
-  [mock_gemini_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_gemini_commands_handler_);
 }
 
 // Tests that an eligible HTTPS URL handled by a Universal Link does not open a

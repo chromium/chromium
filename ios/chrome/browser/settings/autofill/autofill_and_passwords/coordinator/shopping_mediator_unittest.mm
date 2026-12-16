@@ -71,7 +71,7 @@ TEST_F(ShoppingMediatorTest, SetsConsumerValuesSafe) {
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   OCMExpect([consumer_ setShouldShowSuggestionsFromGemini:NO enabled:YES]);
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that pushing items correctly splits them by entity type and calls
@@ -91,7 +91,7 @@ TEST_F(ShoppingMediatorTest, SplitsItemsByType) {
   mediator_.consumer = consumer_;
   [mediator_ pushItemsToConsumer:@[ order, shipment ]];
 
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that the mediator returns the correct supported entity types.
@@ -139,12 +139,12 @@ TEST_F(ShoppingMediatorTest, PrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiShoppingEntitiesEnabled, true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShoppingToggleState:NO enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(
       autofill::prefs::kAutofillAiShoppingEntitiesEnabled, false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill updates the consumer
@@ -160,17 +160,17 @@ TEST_F(ShoppingMediatorTest, AutofillProfilePrefChangeUpdatesConsumer) {
       autofill::prefs::kAutofillAiShoppingEntitiesEnabled, true);
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShoppingToggleState:NO enabled:NO managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a preference change for address autofill does not affect the
@@ -186,12 +186,12 @@ TEST_F(ShoppingMediatorTest,
       autofill::prefs::kAutofillAiShoppingEntitiesEnabled, true);
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetBoolean(autofill::prefs::kAutofillProfileEnabled,
                                    false);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that a policy preference change updates the consumer toggle managed
@@ -210,12 +210,12 @@ TEST_F(ShoppingMediatorTest, PolicyPrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:YES]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kDisable));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   profile_->GetPrefs()->SetInteger(
       kPolicyPref, static_cast<int>(EnterprisePolicyValue::kAllow));
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that only the entity types supported by ShoppingMediator return
@@ -241,13 +241,13 @@ TEST_F(ShoppingMediatorTest, PersonalContextPrefChangeUpdatesConsumer) {
   OCMExpect([consumer_ setShoppingToggleState:YES enabled:YES managed:NO]);
   OCMExpect([consumer_ setShouldShowSuggestionsFromGemini:NO enabled:NO]);
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 
   OCMExpect([consumer_ setShouldShowSuggestionsFromGemini:NO enabled:YES]);
   profile_->GetPrefs()->SetBoolean(
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
       true);
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that setting suggestions show state updates the consumer.
@@ -257,5 +257,5 @@ TEST_F(ShoppingMediatorTest, SuggestionsFromGeminiShowUpdatesConsumer) {
 
   mediator_.shouldShowSuggestionsFromGemini = YES;
   mediator_.consumer = consumer_;
-  [consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(consumer_);
 }

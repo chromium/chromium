@@ -102,7 +102,7 @@ TEST_F(SetUpListDefaultBrowserPromoCoordinatorTest, PrimaryButton) {
   }
   OCMExpect([mock_application_ openURL:url options:{} completionHandler:nil]);
   [coordinator_ didTapPrimaryActionButton];
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 
   [coordinator_ stop];
   WaitForItemCompletePref();
@@ -124,7 +124,7 @@ TEST_F(SetUpListDefaultBrowserPromoCoordinatorTest, SecondaryButton) {
 
   OCMExpect([delegate_ setUpListDefaultBrowserPromoDidFinish:NO]);
   [coordinator_ didTapSecondaryActionButton];
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 
   [coordinator_ stop];
   WaitForItemCompletePref();
@@ -147,7 +147,7 @@ TEST_F(SetUpListDefaultBrowserPromoCoordinatorTest, SwipeToDismiss) {
   UIPresentationController* presentation_controller =
       window_.rootViewController.presentedViewController.presentationController;
   [coordinator_ presentationControllerDidDismiss:presentation_controller];
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 
   [coordinator_ stop];
   task_environment_.RunUntilIdle();

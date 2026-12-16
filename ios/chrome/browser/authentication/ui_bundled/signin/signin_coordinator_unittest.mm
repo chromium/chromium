@@ -21,6 +21,7 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // A minimal subclass of SigninCoordinator because it is abstract.
 @interface TestSigninCoordinator : SigninCoordinator
@@ -95,11 +96,11 @@ TEST_F(SigninCoordinatorTest, ActivityReporting) {
 
   OCMExpect([mockInstance reportActive]);
   [coordinator_ start];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   OCMExpect([mockInstance reportInactive]);
   [coordinator_ stopAnimated:NO];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [coordinator_ setValue:nil forKey:@"activityReporter"];
   [mockInstance stopMocking];

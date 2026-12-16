@@ -18,6 +18,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 
@@ -109,7 +110,7 @@ TEST_F(AutofillBnplTosMediatorTest, PopulateConsumerUnlinked) {
 
   mediator.consumer = mock_consumer_;
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests that the mediator correctly populates the consumer for a linked issuer.
@@ -133,7 +134,7 @@ TEST_F(AutofillBnplTosMediatorTest, PopulateConsumerLinked) {
 
   mediator.consumer = mock_consumer_;
 
-  [mock_consumer_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
 // Tests that accepting the ToS triggers the C++ callback.

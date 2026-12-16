@@ -335,7 +335,7 @@ TEST_F(NewTabPageRedesignViewControllerTest,
 
   OCMExpect([mock_bottom_sheet updateBottomSheetPositionAnimated:YES]);
   collection_view.onContentSizeChanged(CGSizeMake(300, 100));
-  [mock_bottom_sheet verify];
+  EXPECT_OCMOCK_VERIFY(mock_bottom_sheet);
 }
 
 // Tests that onHeightChanged callback updates feed insets and sheet position
@@ -366,7 +366,7 @@ TEST_F(NewTabPageRedesignViewControllerTest,
 
   OCMExpect([mock_bottom_sheet updateBottomSheetPositionAnimated:YES]);
   collection_view.onContentSizeChanged(CGSizeMake(300, 100));
-  [mock_bottom_sheet verify];
+  EXPECT_OCMOCK_VERIFY(mock_bottom_sheet);
 }
 
 // Tests that onContentSizeChanged callback correctly updates the bottom sheet
@@ -399,7 +399,7 @@ TEST_F(NewTabPageRedesignViewControllerTest,
 
   OCMExpect([mock_bottom_sheet updateBottomSheetPositionAnimated:YES]);
   collection_view.onContentSizeChanged(CGSizeMake(300, 100));
-  [mock_bottom_sheet verify];
+  EXPECT_OCMOCK_VERIFY(mock_bottom_sheet);
 }
 
 // Tests that setDefaultSearchEngineName updates fakebox accessibility label.

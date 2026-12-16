@@ -927,12 +927,12 @@ TEST_F(NewTabPageCoordinatorTest, ActivityReporting) {
   // Navigate to NTP -> reports active.
   OCMExpect([mockInstance reportActiveWithIncognito:NO]);
   [coordinator_ didNavigateToNTPInWebState:active_web_state()];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // Navigate away -> reports inactive.
   OCMExpect([mockInstance reportInactive]);
   [coordinator_ didNavigateAwayFromNTP];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [coordinator_ stop];
   [coordinator_ setValue:nil forKey:@"activityReporter"];

@@ -215,7 +215,7 @@ class SendTabToSelfBrowserAgentTest : public PlatformTest {
                   url_loader_->last_params.send_tab_to_self_entry_guid);
       }
     } else {
-      [mock_scene_commands_ verify];
+      EXPECT_OCMOCK_VERIFY(mock_scene_commands_);
     }
   }
 

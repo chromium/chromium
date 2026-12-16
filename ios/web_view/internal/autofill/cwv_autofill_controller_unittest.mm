@@ -808,7 +808,7 @@ TEST_P(CWVAutofillControllerTest, FocusCallback) {
   params.type = ActivityType::kFocus;
   auto frame = web::FakeWebFrame::CreateMainWebFrame(GURL());
   form_activity_tab_helper_->FormActivityRegistered(frame.get(), params);
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests CWVAutofillController delegate input callback is invoked.
@@ -834,7 +834,7 @@ TEST_P(CWVAutofillControllerTest, InputCallback) {
   params.type = ActivityType::kInput;
   params.has_user_gesture = true;
   form_activity_tab_helper_->FormActivityRegistered(frame, params);
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests CWVAutofillController delegate input callback is invoked by keyup
@@ -861,7 +861,7 @@ TEST_P(CWVAutofillControllerTest, InputCallbackFromKeyup) {
   params.type = ActivityType::kKeyUp;
   params.has_user_gesture = true;
   form_activity_tab_helper_->FormActivityRegistered(frame, params);
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests CWVAutofillController delegate blur callback is invoked.
@@ -888,7 +888,7 @@ TEST_P(CWVAutofillControllerTest, BlurCallback) {
   params.has_user_gesture = true;
   form_activity_tab_helper_->FormActivityRegistered(frame, params);
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 // Tests submission handling.
 TEST_P(CWVAutofillControllerTest, SubmitCallback) {
@@ -1036,7 +1036,7 @@ TEST_P(CWVAutofillControllerTest, NotifyUserOfLeak) {
                                               std::move(password_form),
                                               /* in_account_store = */ false));
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests that CWVAutofillController suggests passwords to its delegate.
@@ -1062,7 +1062,7 @@ TEST_P(CWVAutofillControllerTest, SuggestPasswordCallback) {
                                  }];
   EXPECT_TRUE(decision_handler_called);
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests that CWVAutofillController automatically saves new profiles if the
@@ -1120,7 +1120,7 @@ TEST_P(CWVAutofillControllerTest, SaveNewAutofillProfile) {
                                          callback:std::move(callback)];
   EXPECT_TRUE(decision_handler_called);
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests that the delegate is correctly called for showing the unmask
@@ -1205,7 +1205,7 @@ TEST_P(CWVAutofillControllerTest, ShowUnmaskAuthenticatorSelectorWithOptions) {
                                   acceptCallback:acceptCallback.Get()
                                   cancelCallback:cancelCallback.Get()];
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 
   // Use GoogleTest assertions for checking block capture
   ASSERT_NE(capturedAcceptBlock, nullptr) << "Accept block was not captured";
@@ -1253,7 +1253,7 @@ TEST_P(CWVAutofillControllerTest, LoadRiskDataViaDelegate) {
 
   EXPECT_EQ(kRiskData, actualRiskData);
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 }
 
 // Tests that only the save flow's risk data request reaches the
@@ -1376,7 +1376,7 @@ TEST_P(CWVAutofillControllerTest, VirtualCardEnrollmentAccepted) {
                                      acceptCallback:acceptCallback.Get()
                                     declineCallback:declineCallback.Get()];
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
   ASSERT_NE(_retainedEnrollmentManager, nil);
 
   EXPECT_CALL(acceptCallback, Run());
@@ -1418,7 +1418,7 @@ TEST_P(CWVAutofillControllerTest, VirtualCardEnrollmentDeclined) {
                                      acceptCallback:acceptCallback.Get()
                                     declineCallback:declineCallback.Get()];
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
   ASSERT_NE(_retainedEnrollmentManager, nil);
 
   EXPECT_CALL(acceptCallback, Run()).Times(0);
@@ -1460,7 +1460,7 @@ TEST_P(CWVAutofillControllerTest,
                                        acceptCallback:acceptCallback.Get()
                                       declineCallback:declineCallback.Get()];
 
-    [delegate verify];
+    EXPECT_OCMOCK_VERIFY(delegate);
 
     strongManager = nil;
   }
@@ -1494,7 +1494,7 @@ TEST_P(CWVAutofillControllerTest, ShowCardUnmaskOtpInputDialog) {
                               challengeOption:option
                                      delegate:otp_delegate_ptr];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
   ASSERT_NE(capturedVerifier, nullptr) << "CWVCreditCardOTPVerifier should be "
                                           "created and passed to the delegate";
 }
@@ -1523,7 +1523,7 @@ TEST_P(CWVAutofillControllerTest, DidReceiveUnmaskOtpVerificationResult) {
                                                   kVirtualCard
                               challengeOption:option
                                      delegate:otp_delegate_ptr];
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
   ASSERT_NE(capturedVerifier, nullptr);
 
   id mockVerifierInstance = OCMPartialMock(capturedVerifier);
@@ -1535,7 +1535,7 @@ TEST_P(CWVAutofillControllerTest, DidReceiveUnmaskOtpVerificationResult) {
     [autofill_controller_ didReceiveUnmaskOtpVerificationResult:
                               autofill::OtpUnmaskResult::kSuccess];
 
-    [mockVerifierInstance verify];
+    EXPECT_OCMOCK_VERIFY(mockVerifierInstance);
 
     OCMExpect(
         [mockVerifierInstance didReceiveUnmaskOtpVerificationResult:
@@ -1544,7 +1544,7 @@ TEST_P(CWVAutofillControllerTest, DidReceiveUnmaskOtpVerificationResult) {
     [autofill_controller_ didReceiveUnmaskOtpVerificationResult:
                               autofill::OtpUnmaskResult::kOtpExpired];
 
-    [(OCMockObject*)mockVerifierInstance verify];
+    EXPECT_OCMOCK_VERIFY(mockVerifierInstance);
   } @finally {
     [mockVerifierInstance stopMocking];
   }
@@ -1591,7 +1591,7 @@ TEST_P(CWVAutofillControllerTest, WebStateDestroyedDuringFetch) {
                                             return fetch_completion_was_called;
                                           }));
 
-  [password_controller_ verify];
+  EXPECT_OCMOCK_VERIFY(password_controller_);
 }
 
 // Tests that accepting a credit card suggestion when no field has been focused

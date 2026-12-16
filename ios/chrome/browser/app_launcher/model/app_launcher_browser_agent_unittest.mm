@@ -198,7 +198,7 @@ class AppLauncherBrowserAgentTest : public PlatformTest {
         /*sample=*/true, /*expected_bucket_count=*/1);
 
     // Verify that the application attempts to open the URL.
-    [application_ verify];
+    EXPECT_OCMOCK_VERIFY(application_);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -241,7 +241,7 @@ TEST_F(AppLauncherBrowserAgentTest, AppStoreUrlShowsAlert) {
   queue->CancelAllRequests();
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent attempts to launch an external application for
@@ -262,7 +262,7 @@ TEST_F(AppLauncherBrowserAgentTest, MailToUrlLaunchesApp) {
       /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent attempts to launch an external application for
@@ -283,7 +283,7 @@ TEST_F(AppLauncherBrowserAgentTest, AppUrlLaunchesApp) {
       /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent shows an alert for app URLs when the abuse
@@ -324,7 +324,7 @@ TEST_F(AppLauncherBrowserAgentTest, RepeatedRequestShowsAlert) {
   histogram_tester.ExpectBucketCount("Tab.ExternalApplicationOpened.Repeated",
                                      /*true*/ 1, 1);
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent shows an alert for app URLs without a link
@@ -359,7 +359,7 @@ TEST_F(AppLauncherBrowserAgentTest, AppUrlWithoutLinkShowsAlert) {
   queue->CancelAllRequests();
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent shows a dialog in the opener's
@@ -422,7 +422,7 @@ TEST_F(AppLauncherBrowserAgentTest, IncognitoRequestShowsAlert) {
       /*true*/ 1, 1);
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent shows an alert when opening a URL without user
@@ -465,7 +465,7 @@ TEST_F(AppLauncherBrowserAgentTest, NoUserInteractionRequestShowsAlert) {
       /*true*/ 1, 1);
 
   // Verify that the application attempts to open the URL.
-  [application_ verify];
+  EXPECT_OCMOCK_VERIFY(application_);
 }
 
 // Tests that the browser agent shows an alert when opening a shortcuts URL.

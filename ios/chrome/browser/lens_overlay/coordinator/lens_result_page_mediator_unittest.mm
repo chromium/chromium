@@ -501,7 +501,7 @@ TEST_F(LensResultPageMediatorTest,
   [[mock_bottom_sheet_commands expect] hideSearchBar];
 
   fake_web_state_->OnNavigationStarted(&aim_context);
-  [mock_bottom_sheet_commands verify];
+  EXPECT_OCMOCK_VERIFY(mock_bottom_sheet_commands);
 
   // Simulate followup region search navigation (new document to region SRP
   // URL).
@@ -513,7 +513,7 @@ TEST_F(LensResultPageMediatorTest,
   [[mock_bottom_sheet_commands expect] showSearchBar];
 
   fake_web_state_->OnNavigationStarted(&region_search_context);
-  [mock_bottom_sheet_commands verify];
+  EXPECT_OCMOCK_VERIFY(mock_bottom_sheet_commands);
 }
 
 // Test that proxy auth challenges are forwarded to the browser

@@ -245,7 +245,7 @@ TEST_F(PromosManagerCoordinatorTest,
 
   [coordinator_ dismissPromo];
 
-  [provider verify];
+  EXPECT_OCMOCK_VERIFY(provider);
 }
 
 // Tests a banneredProvider's standardPromoDismissAction is called when a
@@ -261,7 +261,7 @@ TEST_F(PromosManagerCoordinatorTest,
 
   [coordinator_ dismissPromo];
 
-  [banneredProvider verify];
+  EXPECT_OCMOCK_VERIFY(banneredProvider);
 }
 
 // Tests standardPromoDismissSwipe is called when a viewController is
@@ -276,7 +276,7 @@ TEST_F(PromosManagerCoordinatorTest, ViewControllerDismissesViaSwipe) {
 
   [coordinator_ presentationControllerDidDismiss:nil];
 
-  [provider verify];
+  EXPECT_OCMOCK_VERIFY(provider);
 }
 
 // Tests standardPromoDismissSwipe is called when a banneredViewController is
@@ -291,7 +291,7 @@ TEST_F(PromosManagerCoordinatorTest, BanneredViewControllerDismissesViaSwipe) {
 
   [coordinator_ presentationControllerDidDismiss:nil];
 
-  [banneredProvider verify];
+  EXPECT_OCMOCK_VERIFY(banneredProvider);
 }
 
 // Tests that promo will be displayed if UI is available.

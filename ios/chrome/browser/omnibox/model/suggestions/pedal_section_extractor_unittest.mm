@@ -101,7 +101,7 @@ TEST_F(PedalSectionExtractorTest, Debounce) {
     return ![extractor_ hasCachedPedals];
   }));
 
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 
   // Now updating from no pedals to no pedals, nothing happens
   [[delegate_ reject] invalidatePedals];
@@ -110,7 +110,7 @@ TEST_F(PedalSectionExtractorTest, Debounce) {
         [extractor_ extractPedals:@[ mock_suggestion_no_pedal_ ]];
     EXPECT_FALSE(pedalGroup);
   }
-  [delegate_ verify];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 
   // Since there's no update, nothing happens after the debounce timer expires
   // again.
@@ -143,7 +143,7 @@ TEST_F(PedalSectionExtractorTest, DontDebounceEmptyList) {
     [[delegate_ expect] invalidatePedals];
     id<AutocompleteSuggestionGroup> pedalGroup = [extractor_ extractPedals:@[]];
     EXPECT_FALSE(pedalGroup);
-    [delegate_ verify];
+    EXPECT_OCMOCK_VERIFY(delegate_);
   }
 
   // Open popup with no pedals, no pedal should show.

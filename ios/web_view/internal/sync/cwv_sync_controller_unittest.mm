@@ -39,6 +39,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace ios_web_view {
 namespace {
@@ -203,7 +204,7 @@ TEST_F(CWVSyncControllerTest, DelegateDidStartAndStopSync) {
   sync_service_.SetSignedOut();
   sync_service_.FireStateChanged();
 
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 
   [sync_controller shutDown];
 }
@@ -219,7 +220,7 @@ TEST_F(CWVSyncControllerTest, DelegateDidUpdateState) {
 
   OCMExpect([delegate syncControllerDidUpdateState:sync_controller]);
   sync_service_.FireStateChanged();
-  [delegate verify];
+  EXPECT_OCMOCK_VERIFY(delegate);
 
   [sync_controller shutDown];
 }

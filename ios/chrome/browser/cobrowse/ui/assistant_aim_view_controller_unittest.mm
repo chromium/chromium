@@ -16,6 +16,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 
@@ -157,25 +158,25 @@ TEST_F(AssistantAIMViewControllerTest, HeaderActionsRecordMetrics) {
   OCMExpect([mock_recorder
       recordHeaderAction:AssistantAimHeaderAction::kCloseButtonTapped]);
   [header_delegate assistantAIMHeaderViewDidPressClose:nil];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect([mock_recorder
       recordHeaderAction:AssistantAimHeaderAction::kNewThreadTapped]);
   [header_delegate assistantAIMHeaderViewDidTapStartNewThread:nil];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect([mock_recorder
       recordHeaderAction:AssistantAimHeaderAction::kThreadHistoryTapped]);
   [header_delegate assistantAIMHeaderViewDidTapHistory:nil];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect([mock_recorder
       recordHeaderAction:AssistantAimHeaderAction::kMyActivityTapped]);
   [header_delegate assistantAIMHeaderViewDidTapMyActivity:nil];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 
   OCMExpect(
       [mock_recorder recordHeaderAction:AssistantAimHeaderAction::kHelpTapped]);
   [header_delegate assistantAIMHeaderViewDidTapHelp:nil];
-  [mock_recorder verify];
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
 }

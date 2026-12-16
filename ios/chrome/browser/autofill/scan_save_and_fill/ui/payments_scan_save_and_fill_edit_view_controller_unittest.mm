@@ -345,7 +345,7 @@ TEST_F(PaymentsScanSaveAndFillEditViewControllerTest, TestDidTapCancel) {
 #pragma clang diagnostic pop
 
   // Verify that expectations are met.
-  [mock_mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
 
 // Tests the behavior when the "Save and Fill" button is tapped.

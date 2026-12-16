@@ -536,7 +536,7 @@ TEST_F(GeminiSessionHandlerTest, TestNewChatButtonNotifiesViewStateDelegate) {
   [session_handler_ didTapNewChatButtonWithSessionID:@"session_123"
                                       conversationID:@"conv_123"];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that `didTapNewChatButtonWithSessionID:conversationID:` notifies the
@@ -566,7 +566,7 @@ TEST_F(GeminiSessionHandlerTest,
                                       sessionID:@"session_123"
                                  conversationID:@"conv_123"];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that didTapFeedbackButton records the correct metrics.
@@ -650,7 +650,7 @@ TEST_F(GeminiSessionHandlerTest,
   EXPECT_TRUE(callback_invoked);
   EXPECT_EQ(ios::provider::GetCurrentMode(),
             ios::provider::GeminiViewMode::kFloaty);
-  [mock_gemini_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
 // Tests that receiving a response logs the quota reached metric when quota is
@@ -1083,7 +1083,7 @@ TEST_F(GeminiSessionHandlerTest,
 
   [session_handler_ didFinishLoadingConversationWithID:@"conv_123" error:error];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that tab attachment and detachment events notify
@@ -1102,7 +1102,7 @@ TEST_F(GeminiSessionHandlerTest,
   OCMExpect([mock_delegate didDetachTabWithID:@"tab_3"]);
   [session_handler_ didDetachTabWithID:@"tab_3"];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that input plate attachment events notify `geminiViewStateDelegate`.
@@ -1117,7 +1117,7 @@ TEST_F(GeminiSessionHandlerTest,
   OCMExpect([mock_delegate inputPlateDidChangeNanoBananaAttachment:YES]);
   [session_handler_ inputPlateDidChangeNanoBananaAttachment:YES];
 
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that `didSendQueryWithInputType:` queries `attachedTabsCount` and
@@ -1140,7 +1140,7 @@ TEST_F(GeminiSessionHandlerTest, TestQueryMetricsRecorded_WithMultiTabContext) {
                           pageContextAttached:YES];
 
   histogram_tester_.ExpectUniqueSample(kPromptTabsAttachedCountHistogram, 3, 1);
-  [mock_delegate verify];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that `showSnackbar:` presents a `SnackbarMessage` via

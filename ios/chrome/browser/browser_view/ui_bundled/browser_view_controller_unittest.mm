@@ -762,17 +762,17 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
   // Initial state is active, non-incognito standard web state.
   OCMExpect([mockInstance reportActiveWithIncognito:NO]);
   [bvc_ setActive:YES];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // Making BVC inactive -> reports inactive.
   OCMExpect([mockInstance reportInactive]);
   [bvc_ setActive:NO];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // Making BVC active again -> reports active.
   OCMExpect([mockInstance reportActiveWithIncognito:NO]);
   [bvc_ setActive:YES];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // Simulating navigating to NTP -> reports inactive.
   OCMExpect([mockInstance reportInactive]);
@@ -781,7 +781,7 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
       ->SetDelegate(tab_events_mediator_);
   LoadNTP(ntp_web_state.get());
   InsertWebState(std::move(ntp_web_state));
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [bvc_ setActive:NO];
   [mockInstance stopMocking];

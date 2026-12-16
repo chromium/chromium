@@ -28,6 +28,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 
 // Category to expose private methods for testing.
@@ -214,9 +215,7 @@ TEST_F(PageActionMenuViewControllerTest, DismissButtonTapped) {
       [mock_page_action_menu_handler_ dismissPageActionMenuWithCompletion:nil]);
   [view_controller_ dismissPageActionMenu];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_page_action_menu_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_page_action_menu_handler_);
 }
 
 // Tests that tapping the Reader Mode options button calls the handler.
@@ -227,9 +226,7 @@ TEST_F(PageActionMenuViewControllerTest, ReaderModeOptionsButtonTapped) {
   OCMExpect([mock_reader_mode_options_handler_ showReaderModeOptions]);
   [view_controller_ handleReaderModeOptionsTapped:nil];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_reader_mode_options_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_reader_mode_options_handler_);
 }
 
 // Tests that tapping the button to hide Reader Mode dismisses the menu and
@@ -253,10 +250,8 @@ TEST_F(PageActionMenuViewControllerTest, HideReaderModeButtonTapped) {
 
   [view_controller_ handleReaderModeTapped:nil];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_page_action_menu_handler_);
-  OCMVerifyAll(mock_reader_mode_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_page_action_menu_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_reader_mode_handler_);
 }
 
 // Tests that tapping the button to show Reader Mode dismisses the menu and
@@ -283,10 +278,8 @@ TEST_F(PageActionMenuViewControllerTest, ShowReaderModeButtonTapped) {
 
   [view_controller_ handleReaderModeTapped:nil];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_page_action_menu_handler_);
-  OCMVerifyAll(mock_reader_mode_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_page_action_menu_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_reader_mode_handler_);
 }
 
 // Tests that tapping the Lens button dismisses the menu and calls the Lens
@@ -317,10 +310,8 @@ TEST_F(PageActionMenuViewControllerTest, LensButtonTapped) {
       view_controller_.view, kAIHubLensButtonAccessibilityIdentifier);
   [view_controller_ handleLensEntryPointTapped:lensButton];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_page_action_menu_handler_);
-  OCMVerifyAll(mock_lens_overlay_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_page_action_menu_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_lens_overlay_handler_);
 }
 
 // Tests that tapping the Gemini button notifies the delegate to handle Gemini
@@ -338,9 +329,7 @@ TEST_F(PageActionMenuViewControllerTest, GeminiButtonTapped) {
       view_controller_.view, kAIHubAskGeminiButtonAccessibilityIdentifier);
   [view_controller_ handleGeminiTapped:geminiButton];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
 // Tests that loading the view with ineligibility reasons logs impressions.
@@ -427,9 +416,7 @@ TEST_F(PageActionMenuViewControllerTest,
       didSelectPermissionSetting:PageActionMenuPermissionSetting::kAlwaysAllow
                       forFeature:PageActionMenuCameraPermission];
 
-  // `self` is needed by OCMVerifyAll macro in C++ tests.
-  id self = nil;
-  OCMVerifyAll(mock_mutator_);
+  EXPECT_OCMOCK_VERIFY(mock_mutator_);
 
   EXPECT_NSEQ(dropdownButton.accessibilityValue, allowedTitle);
   // "Allowed once" is still offered after switching away from it.

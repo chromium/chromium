@@ -29,6 +29,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "ui/base/resource/resource_bundle.h"
 #import "ui/gfx/image/image_unittest_util.h"
@@ -157,13 +158,13 @@ TEST_F(CWVAutofillDataManagerTest, DidChangeCallback) {
     [[observer expect] autofillDataManagerDataDidChange:autofill_data_manager_];
     personal_data_manager_->address_data_manager().AddProfile(
         autofill::test::GetFullProfile());
-    [observer verify];
+    EXPECT_OCMOCK_VERIFY(observer);
 
     [autofill_data_manager_ removeObserver:observer];
     [[observer reject] autofillDataManagerDataDidChange:autofill_data_manager_];
     personal_data_manager_->address_data_manager().AddProfile(
         autofill::test::GetFullProfile2());
-    [observer verify];
+    EXPECT_OCMOCK_VERIFY(observer);
   }
 }
 
@@ -450,7 +451,7 @@ TEST_F(CWVAutofillDataManagerTest, PasswordsDidChangeCallback) {
         password_manager::FromPasswordForm(std::move(test_password)));
     base::RunLoop().RunUntilIdle();
 
-    [observer verify];
+    EXPECT_OCMOCK_VERIFY(observer);
   }
 }
 

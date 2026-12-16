@@ -72,6 +72,6 @@ TEST_F(GenerateQrCodeActivityTest, Execution) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
 }

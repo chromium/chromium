@@ -955,7 +955,7 @@ TEST_F(CredentialSuggestionBottomSheetMediatorTest,
                       }];
 
   // 7. Verify reauth was attempted.
-  [mock_reauth_module verify];
+  ASSERT_OCMOCK_VERIFY(mock_reauth_module);
 
   // 8. Complete the reauth with success.
   completionHandler(ReauthenticationResult::kSuccess);

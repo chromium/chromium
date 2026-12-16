@@ -65,6 +65,7 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 
 @interface TestTabGridCoordinatorDelegate
@@ -543,14 +544,14 @@ TEST_F(TabGridCoordinatorTest, ActivityReporting) {
   // When showing tab grid page:
   OCMExpect([mockInstance reportActiveWithIncognito:YES]);
   [coordinator_ showTabGridPage:TabGridPageIncognitoTabs];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // When changing visible page to regular tabs page:
   OCMExpect([mockInstance reportActiveWithIncognito:NO]);
   [(id<TabGridViewControllerDelegate>)coordinator_
       tabGridViewController:nil
        didChangeCurrentPage:TabGridPageRegularTabs];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   // When dismissing tab grid:
   OCMExpect([mockInstance reportInactive]);
@@ -558,7 +559,7 @@ TEST_F(TabGridCoordinatorTest, ActivityReporting) {
   [coordinator_ showBrowserLayoutViewController:layout_view_controller_
                                       incognito:NO
                                      completion:nil];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [coordinator_ setValue:nil forKey:@"activityReporter"];
   [mockInstance stopMocking];

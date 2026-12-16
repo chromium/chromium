@@ -386,7 +386,7 @@ TEST_F(IOSChromePasskeyClientTest, ShowPromoOnPasskeyCreated) {
   client_->SetIOSPasskeyClientCommandsHandler(mock_commands_handler);
   client_->OnPasskeyCreated();
 
-  [mock_commands_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_commands_handler);
 }
 
 // Tests that the credential provider promo is not shown on passkey creation if
@@ -402,7 +402,7 @@ TEST_F(IOSChromePasskeyClientTest, DoNotShowPromoOnPasskeyCreated) {
   client_->SetIOSPasskeyClientCommandsHandler(mock_commands_handler);
   client_->OnPasskeyCreated();
 
-  [mock_commands_handler verify];
+  EXPECT_OCMOCK_VERIFY(mock_commands_handler);
 }
 
 // Tests that automatic passkey upgrade is enabled by default and follows the

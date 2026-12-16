@@ -103,8 +103,8 @@ TEST_F(RequestDesktopOrMobileSiteActivityTest, UserAgentDesktop) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
   EXPECT_TRUE(navigation_manager_->RequestMobileSiteWasCalled());
 }
 
@@ -128,7 +128,7 @@ TEST_F(RequestDesktopOrMobileSiteActivityTest, UserAgentMobile) {
 
   [activity performActivity];
 
-  [mocked_handler_ verify];
-  [activity_partial_mock verify];
+  EXPECT_OCMOCK_VERIFY(mocked_handler_);
+  EXPECT_OCMOCK_VERIFY(activity_partial_mock);
   EXPECT_TRUE(navigation_manager_->RequestDesktopSiteWasCalled());
 }

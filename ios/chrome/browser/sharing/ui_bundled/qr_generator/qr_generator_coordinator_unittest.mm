@@ -26,6 +26,7 @@
 #import "net/base/apple/url_conversions.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 
 class QRGeneratorCoordinatorTest : public PlatformTest {
@@ -120,7 +121,7 @@ TEST_F(QRGeneratorCoordinatorTest, Done_DispatchesCommand) {
       QRGeneratorViewControllerDidTapDismiss:viewController];
 
   // Callback should've gotten invoked.
-  [mock_qr_generation_commands_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_qr_generation_commands_handler_);
 
   // Set-up mocks for "stop" function.
   id baseViewControllerMock = OCMPartialMock(base_view_controller_);
@@ -130,7 +131,7 @@ TEST_F(QRGeneratorCoordinatorTest, Done_DispatchesCommand) {
   [coordinator_ stop];
 
   // View controller dismissal must have gone through the root view controller.
-  [baseViewControllerMock verify];
+  EXPECT_OCMOCK_VERIFY(baseViewControllerMock);
 }
 
 // Tests that tje primary action, share, intializes the activity service
@@ -153,7 +154,7 @@ TEST_F(QRGeneratorCoordinatorTest, ShareAction) {
   [viewController.delegate
       QRGeneratorViewControllerDidTapConfirm:viewController];
 
-  [vcPartialMock verify];
+  EXPECT_OCMOCK_VERIFY(vcPartialMock);
 
   [coordinator_ stop];
 }
@@ -184,7 +185,7 @@ TEST_F(QRGeneratorCoordinatorTest, LearnMore) {
   [viewController.delegate
       QRGeneratorViewControllerDidTapLearnMore:viewController];
 
-  [vcPartialMock verify];
+  EXPECT_OCMOCK_VERIFY(vcPartialMock);
   EXPECT_TRUE(popoverViewController);
 
   EXPECT_EQ(viewController.helpButton,

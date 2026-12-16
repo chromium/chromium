@@ -224,11 +224,11 @@ TEST_F(SettingsNavigationControllerTest, ActivityReporting) {
 
   OCMExpect([mockInstance reportActive]);
   [settingsController viewWillAppear:NO];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   OCMExpect([mockInstance reportInactive]);
   [settingsController viewDidDisappear:NO];
-  [mockInstance verify];
+  EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [settingsController cleanUpSettings];
   [settingsController setValue:nil forKey:@"activityReporter"];
