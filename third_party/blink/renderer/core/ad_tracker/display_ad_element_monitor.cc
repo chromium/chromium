@@ -219,6 +219,31 @@ ListBasedHitTestBehavior StopAtDecidingNode(
              : kContinueHitTesting;
 }
 
+// Returns the ad frame that `node` is, or is rendered within, if that frame
+// covers exactly the box of `video_ad`. Such a frame is likely part of the
+// video ad: a transparent layer that an ad SDK lays over the video it plays
+// (e.g., as seen with the IMA SDK).
+HTMLFrameOwnerElement* FindSameGeometryAdFrame(const Element& video_ad,
+                                               Node* node) {
+  // Find the frame owner in the document of `video_ad`: `node` itself (e.g.,
+  // for an out-of-process frame), or the one whose frame `node` is nested in.
+  const Document& document = video_ad.GetDocument();
+  while (node && &node->GetDocument() != &document) {
+    node = node->GetDocument().LocalOwner();
+  }
+  auto* frame_owner = DynamicTo<HTMLFrameOwnerElement>(node);
+  if (!frame_owner || !frame_owner->IsAdRelated()) {
+    return nullptr;
+  }
+  const LayoutObject* frame_object = frame_owner->GetLayoutObject();
+  const LayoutObject* video_object = video_ad.GetLayoutObject();
+  CHECK(video_object);
+  return frame_object && frame_object->AbsoluteBoundingBoxRectF() ==
+                             video_object->AbsoluteBoundingBoxRectF()
+             ? frame_owner
+             : nullptr;
+}
+
 }  // namespace
 
 DisplayAdElementMonitor::DisplayAdElementMonitor(Element* element,
@@ -508,13 +533,29 @@ DisplayAdElementMonitor::CheckOverlayVisibility(
   main_frame.ContentLayoutObject()->HitTestNoLifecycleUpdate(location, result);
 
   // Walk the nodes from front to back, skipping see-through content.
+  OverlayVisibility visibility = OverlayVisibility::kInvisible;
+  // The node that decided `visibility`, or the back-most node hit if none did
+  // (e.g., when the hit test ended inside a see-through in-process frame).
+  Node* last_node = nullptr;
   for (const auto& node : result.ListBasedTestResult()) {
-    if (const std::optional<OverlayVisibility> visibility =
+    last_node = node;
+    if (const std::optional<OverlayVisibility> decided =
             DecidedVisibility(occlusion_tracker.GetHitNodeOcclusion(*node))) {
-      return *visibility;
+      visibility = *decided;
+      break;
     }
   }
-  return OverlayVisibility::kInvisible;
+
+  // A video ad hidden by the frame that an ad SDK lays over it (see
+  // FindSameGeometryAdFrame()) isn't reported; that frame is instead. Upgrade
+  // the frame to a video ad, so that the ad is still tracked as one.
+  if (is_video_ad_ && visibility == OverlayVisibility::kInvisible) {
+    if (HTMLFrameOwnerElement* frame =
+            FindSameGeometryAdFrame(*element_, last_node)) {
+      frame->UpdateToVideoAd();
+    }
+  }
+  return visibility;
 }
 
 void DisplayAdElementMonitor::CalculateInlineAdState(

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/ad_tracker/display_ad_element_monitor.h"
 
 #include "base/test/scoped_feature_list.h"
+#include "cc/layers/solid_color_layer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -12,7 +13,9 @@
 #include "third_party/blink/public/web/web_local_frame_observer.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/remote_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
@@ -147,6 +150,23 @@ class DisplayAdElementMonitorTest : public testing::Test {
 
   MockFrameClient& MockClient() { return *mock_frame_client_; }
   MockFrameObserver& MockObserver() { return *mock_frame_observer_; }
+
+  // Swaps the first subframe to an out-of-process frame rendering opaque
+  // content.
+  void RenderOpaqueContentInOutOfProcessSubframe() {
+    WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+    frame_test_helpers::SwapRemoteFrame(helper_.LocalMainFrame()->FirstChild(),
+                                        remote_frame);
+    remote_frame->GetFrame()->SetCcLayerForTesting(
+        cc::SolidColorLayer::Create(), /*is_surface_layer=*/false);
+  }
+
+  // Loads opaque content into the first subframe in process.
+  void RenderOpaqueContentInInProcessSubframe() {
+    frame_test_helpers::LoadHTMLString(
+        helper_.LocalMainFrame()->FirstChild()->ToWebLocalFrame(),
+        "<body style='background:white'>", WebURL(KURL("https://example.com")));
+  }
 
  protected:
   test::TaskEnvironment task_environment_{
@@ -949,6 +969,168 @@ TEST_F(DisplayAdElementMonitorTest, VideoAdIgnoringPointerEventsNotObscured) {
   UpdateLifecycle();
   testing::Mock::VerifyAndClearExpectations(&MockObserver());
   EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdUpgradesOutOfProcessAdFrameWithSameGeometry) {
+  // An ad SDK covers the ad <video> it plays with an out-of-process ad <iframe>
+  // of the same geometry, likely as a transparent layer over it (e.g., as seen
+  // with the IMA SDK). What the <iframe> renders isn't looked into, so it hides
+  // the <video>.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+      <video id="ad" style="position:absolute; left:0px; top:0px; width:300px; height:250px;"></video>
+      <iframe id="frame" style="position:absolute; left:0px; top:0px; width:300px; height:250px; border:none;"></iframe>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  RenderOpaqueContentInOutOfProcessSubframe();
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* video_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* frame_element = GetDocument().getElementById(AtomicString("frame"));
+
+  // The <iframe> is reported instead of the ad hidden behind it. That ad isn't
+  // a video ad, so the <iframe> isn't upgraded.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(frame_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  video_element->GetDomNodeId(), testing::_))
+      .Times(0);
+  frame_element->SetIsAdRelated(NoProvenance{});
+  video_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_FALSE(frame_element->IsVideoAd());
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+
+  // Once the ad behind it is known to be a video ad, the <iframe> is upgraded
+  // to a video ad. It remains the one reported, so the two count as one video
+  // ad.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(testing::_, testing::_))
+      .Times(0);
+  video_element->UpdateToVideoAd();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_TRUE(frame_element->IsVideoAd());
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdUpgradesInProcessAdFrameWithSameGeometry) {
+  // Like in `VideoAdUpgradesOutOfProcessAdFrameWithSameGeometry`, but with an
+  // in-process <iframe> rendering opaque content: the <video> is hidden by a
+  // node within the <iframe>, rather than by the <iframe> itself.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+      <video id="ad" style="position:absolute; left:0px; top:0px; width:300px; height:250px;"></video>
+      <iframe id="frame" style="position:absolute; left:0px; top:0px; width:300px; height:250px; border:none;"></iframe>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  RenderOpaqueContentInInProcessSubframe();
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* video_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* frame_element = GetDocument().getElementById(AtomicString("frame"));
+
+  // While the <iframe> isn't an ad, it merely hides the video ad: it's neither
+  // reported nor upgraded, which would tag it as an ad.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(testing::_, testing::_))
+      .Times(0);
+  video_element->SetIsAdRelated(NoProvenance{});
+  video_element->UpdateToVideoAd();
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_FALSE(frame_element->IsAdRelated());
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+
+  // Once the <iframe> is tagged as an ad, it's reported, and upgraded to a
+  // video ad on the video ad's next visibility check.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(frame_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  video_element->GetDomNodeId(), testing::_))
+      .Times(0);
+  frame_element->SetIsAdRelated(NoProvenance{});
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_TRUE(frame_element->IsVideoAd());
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdUpgradesSeeThroughInProcessAdFrameWithSameGeometry) {
+  // Like in `VideoAdUpgradesInProcessAdFrameWithSameGeometry`, but the <iframe>
+  // renders nothing. It hides the <video> all the same: the hit test ends
+  // within the <iframe>, though no node there is found to hide the <video>.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+      <video id="ad" style="position:absolute; left:0px; top:0px; width:300px; height:250px;"></video>
+      <iframe id="frame" style="position:absolute; left:0px; top:0px; width:300px; height:250px; border:none;"></iframe>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* video_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* frame_element = GetDocument().getElementById(AtomicString("frame"));
+
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(frame_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  video_element->GetDomNodeId(), testing::_))
+      .Times(0);
+  frame_element->SetIsAdRelated(NoProvenance{});
+  video_element->SetIsAdRelated(NoProvenance{});
+  video_element->UpdateToVideoAd();
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_TRUE(frame_element->IsVideoAd());
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdDoesNotUpgradeAdFrameWithDifferentGeometry) {
+  // Unlike in `VideoAdUpgradesOutOfProcessAdFrameWithSameGeometry`, the ad
+  // <iframe> hiding the video ad doesn't match its geometry (e.g., an
+  // interstitial). An ad on its own, it's reported, but not upgraded.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <video id="ad" style="position:absolute; left:250px; top:175px; width:300px; height:250px;"></video>
+    <iframe id="interstitial" style="position:fixed; left:0px; top:0px; width:800px; height:600px; border:none;"></iframe>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  RenderOpaqueContentInOutOfProcessSubframe();
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* video_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* interstitial_element =
+      GetDocument().getElementById(AtomicString("interstitial"));
+
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  video_element->GetDomNodeId(), testing::_))
+      .Times(0);
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  interstitial_element->GetDomNodeId(),
+                                  gfx::Rect(0, 0, 800, 600)));
+  video_element->SetIsAdRelated(NoProvenance{});
+  video_element->UpdateToVideoAd();
+  interstitial_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_FALSE(interstitial_element->IsVideoAd());
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
 }
 
 TEST_F(DisplayAdElementMonitorTest,

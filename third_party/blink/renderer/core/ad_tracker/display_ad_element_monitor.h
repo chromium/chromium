@@ -48,6 +48,11 @@ class CORE_EXPORT DisplayAdElementMonitor final
   // owner, the content of its frame), as opposed to an overlay or one of its
   // descendant elements. See-through content in front of it (e.g., a
   // translucent dimming layer) is looked through.
+  // If `element_` is a video ad hidden by an ad frame covering exactly its box,
+  // that frame is upgraded to a video ad. Such a frame is likely a transparent
+  // layer that an ad SDK lays over the video it plays (e.g., as seen with the
+  // IMA SDK). As a frame is assumed to hide what's behind it, it's reported in
+  // place of the video ad, so it's the one tracked as a video ad.
   // This check can be skipped due to frequency-capping, if the element is
   // outside the viewport to reduce performance impact, or if the main frame
   // isn't paint-clean. Set `ignore_throttling` to true to bypass the frequency
