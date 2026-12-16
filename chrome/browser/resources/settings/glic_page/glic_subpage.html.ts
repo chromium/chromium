@@ -7,6 +7,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 import {GlicAssistantSelection} from '../ai_page/constants.js';
 
 import type {SettingsGlicSubpageElement} from './glic_subpage.js';
+import {getHtml as getGeminiAppSettingsHtml} from './glic_subpage_gemini_app_settings.html.js';
 
 export function getHtml(this: SettingsGlicSubpageElement) {
   return html`<!--_html_template_start_-->
@@ -403,41 +404,24 @@ export function getHtml(this: SettingsGlicSubpageElement) {
                   this.onMediaUnderstandingToggleSubLabelLinkClicked_}">
           </settings-toggle-button>
         ` : ''}
-        ${this.actorLoginFederatedLoginSupportEnabled_ ? html`
+        ${this.actorLoginFederatedLoginSupportEnabled_ &&
+                !this.shouldShowActorLoginInAutoBrowse_() ?
+            html`
           <cr-link-row id="actorLoginPermissionsButton" class="hr"
               @click="${this.onActorLoginPermissionsRowClick_}"
               label="$i18n{glicActorLoginPermissionsSectionTitle}"
               sub-label="$i18n{glicActorLoginPermissionsSectionSublabel}">
           </cr-link-row>
         ` : ''}
-        <cr-link-row id="activityButton" class="hr"
-            @click="${this.onActivityRowClick_}"
-            label="$i18n{glicActivityButton}"
-            sub-label="$i18n{glicActivityButtonSublabel}" external>
-        </cr-link-row>
-        <cr-link-row id="extensionsButton" class="hr"
-            ?hidden="${!this.glicExtensionsFeatureEnabled_}"
-            @click="${this.onExtensionsRowClick_}"
-            label="$i18n{glicExtensionsButton}"
-            sub-label="$i18n{glicExtensionsButtonSublabel}" external>
-        </cr-link-row>
-        <cr-link-row id="geminiPersonalContextLink" class="hr"
-            ?hidden="${!this.showGlicPersonalContextLink_}"
-            @click="${this.onGeminiPersonalContextClick_}"
-            label="$i18n{glicPersonalContextSettingButton}"
-            sub-label="$i18n{glicPersonalContextSettingSublabel}" external>
-        </cr-link-row>
-        <cr-link-row id="InstructionLink" class="hr"
-            ?hidden="${!this.showGlicInstructionLink_}"
-            @click="${this.onGeminiPersonalContextClick_}"
-            label="$i18n{glicInstructionsSettingButton}"
-            sub-label="$i18n{glicInstructionsSettingSublabel}" external>
-        </cr-link-row>
+        ${!this.settingsRefresh2026Enabled_ ?
+            getGeminiAppSettingsHtml.bind(this)() :
+            ''}
       `}
     </div>
   </div>
   <settings-glic-web-actuation-section card-layout
-      ?disallowed-by-admin="${this.disallowedByAdmin_}">
+      ?disallowed-by-admin="${this.disallowedByAdmin_}"
+      @hidden-changed="${this.onWebActuationSectionHiddenChanged_}">
     ${!this.disallowedByAdmin_ && this.showGlicExperimentalTriggering_ ?
         html`
       <div class="settings-row-group">
@@ -527,7 +511,26 @@ export function getHtml(this: SettingsGlicSubpageElement) {
         </cr-collapse>
       </div>
     ` : ''}
+    ${!this.disallowedByAdmin_ &&
+            this.actorLoginFederatedLoginSupportEnabled_ &&
+            this.shouldShowActorLoginInAutoBrowse_() ?
+        html`
+      <cr-link-row id="actorLoginPermissionsButton" class="hr"
+          @click="${this.onActorLoginPermissionsRowClick_}"
+          label="$i18n{glicActorLoginPermissionsSectionTitle}"
+          sub-label="$i18n{glicActorLoginPermissionsSectionSublabel}">
+      </cr-link-row>
+    ` : ''}
   </settings-glic-web-actuation-section>
+  ${this.settingsRefresh2026Enabled_ && !this.disallowedByAdmin_ ? html`
+    <div id="geminiAppSettingsSection" class="section">
+      <!-- TODO(b/549886607): Add Gemini App settings section header once string
+          is finalized. -->
+      <div class="card">
+        ${getGeminiAppSettingsHtml.bind(this)()}
+      </div>
+    </div>
+  ` : ''}
   ${this.showDevicePolicyToggle_ ? html`
     <settings-geic-assistant-switcher id="assistantSwitcher" card-layout
         .targetSelection="${GlicAssistantSelection.ENTERPRISE}">

@@ -107,6 +107,7 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
       experimentalTriggeringExpanded_: {type: Boolean},
       defaultTabAccessToggleExpanded_: {type: Boolean},
       webActuationEnabledPref_: {type: Object},
+      webActuationSectionHidden_: {type: Boolean},
       isWebActuationDisabledForEnterprise_: {type: Boolean},
     };
   }
@@ -126,6 +127,7 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
   protected accessor defaultTabAccessToggleExpanded_: boolean = false;
   private accessor webActuationEnabledPref_:
       chrome.settingsPrivate.PrefObject<boolean>|undefined = undefined;
+  private accessor webActuationSectionHidden_: boolean = true;
   private accessor isWebActuationDisabledForEnterprise_: boolean =
       loadTimeData.getBoolean('isWebActuationDisabledForEnterprise');
 
@@ -418,6 +420,15 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
   protected onActivityRowClick_() {
     OpenWindowProxyImpl.getInstance().openUrl(
         this.i18n('glicActivityButtonUrl'));
+  }
+
+  protected onWebActuationSectionHiddenChanged_(
+      e: CustomEvent<{value: boolean}>) {
+    this.webActuationSectionHidden_ = e.detail.value;
+  }
+
+  protected shouldShowActorLoginInAutoBrowse_(): boolean {
+    return this.settingsRefresh2026Enabled_ && !this.webActuationSectionHidden_;
   }
 
   protected onActorLoginPermissionsRowClick_() {

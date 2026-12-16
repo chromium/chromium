@@ -127,7 +127,14 @@ suite('GlicSubpage', function() {
   });
 
   setup(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     return createGlicPage(/*initialShortcut=*/ '⌃A');
+  });
+
+  teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
   });
 
   suite('Default', () => {
@@ -1577,6 +1584,233 @@ suite('GlicSubpage', function() {
       await microtasksFinished();
       assertFalse(
           !!$<SettingsGeicAssistantSwitcherElement>('assistantSwitcher'));
+    });
+  });
+
+  suite('SettingsRefresh2026', () => {
+    function getPermissionsSection(): HTMLElement {
+      const toggle = $<HTMLElement>('geolocationToggle');
+      assertTrue(!!toggle);
+      const section = toggle.closest<HTMLElement>('.section');
+      assertTrue(!!section);
+      return section;
+    }
+
+    function getAutoBrowseSection(): HTMLElement {
+      const section = page.shadowRoot.querySelector<HTMLElement>(
+          'settings-glic-web-actuation-section');
+      assertTrue(!!section);
+      return section;
+    }
+
+    setup(function() {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: '',
+        actorLoginFederatedLoginSupportEnabled: false,
+        glicExtensionsFeatureEnabled: false,
+        showGeminiPersonalContextLink: false,
+        showInstructionLink: false,
+      });
+    });
+
+    teardown(function() {
+      loadTimeData.overrideValues({
+        actorLoginFederatedLoginSupportEnabled: false,
+        glicExtensionsFeatureEnabled: false,
+        showGeminiPersonalContextLink: false,
+        showInstructionLink: false,
+      });
+      resetRouterForTesting();
+    });
+
+    test('LegacyLayoutWhenRefreshDisabled', async () => {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: '',
+        actorLoginFederatedLoginSupportEnabled: true,
+        glicExtensionsFeatureEnabled: true,
+        showGeminiPersonalContextLink: true,
+        showInstructionLink: true,
+      });
+      document.documentElement.toggleAttribute('settings-refresh-2026', false);
+      resetRouterForTesting();
+      await createGlicPage(
+          /*initialShortcut=*/ '⌃A', /*webActuationVisible=*/ true);
+
+      const settingsSubpage = page.shadowRoot.querySelector('settings-subpage');
+      assertTrue(!!settingsSubpage);
+      assertFalse(settingsSubpage.classList.contains('multi-card'));
+      assertFalse(!!$('geminiAppSettingsSection'));
+
+      const permissionsSection = getPermissionsSection();
+      const autoBrowseSection = getAutoBrowseSection();
+      assertTrue(isVisible(autoBrowseSection));
+
+      const activityButton =
+          permissionsSection.querySelector<HTMLElement>('#activityButton');
+      assertTrue(!!activityButton);
+      assertTrue(isVisible(activityButton));
+
+      const extensionsButton =
+          permissionsSection.querySelector<HTMLElement>('#extensionsButton');
+      assertTrue(!!extensionsButton);
+      assertTrue(isVisible(extensionsButton));
+
+      const personalContextLink = permissionsSection.querySelector<HTMLElement>(
+          '#geminiPersonalContextLink');
+      assertTrue(!!personalContextLink);
+      assertTrue(isVisible(personalContextLink));
+
+      const instructionLink =
+          permissionsSection.querySelector<HTMLElement>('#InstructionLink');
+      assertTrue(!!instructionLink);
+      assertTrue(isVisible(instructionLink));
+
+      const actorLoginButton = permissionsSection.querySelector<HTMLElement>(
+          '#actorLoginPermissionsButton');
+      assertTrue(!!actorLoginButton);
+      assertTrue(isVisible(actorLoginButton));
+      assertFalse(
+          !!autoBrowseSection.querySelector('#actorLoginPermissionsButton'));
+    });
+
+    test('GeminiAppSettingsSectionWhenRefreshEnabled', async () => {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: 'settings-refresh-2026',
+        glicExtensionsFeatureEnabled: true,
+        showGeminiPersonalContextLink: true,
+        showInstructionLink: true,
+      });
+      document.documentElement.toggleAttribute('settings-refresh-2026', true);
+      await createGlicPage(/*initialShortcut=*/ '⌃A');
+
+      const settingsSubpage = page.shadowRoot.querySelector('settings-subpage');
+      assertTrue(!!settingsSubpage);
+      assertTrue(settingsSubpage.classList.contains('multi-card'));
+
+      const permissionsSection = getPermissionsSection();
+      assertFalse(!!permissionsSection.querySelector('#activityButton'));
+      assertFalse(!!permissionsSection.querySelector('#extensionsButton'));
+      assertFalse(
+          !!permissionsSection.querySelector('#geminiPersonalContextLink'));
+      assertFalse(!!permissionsSection.querySelector('#InstructionLink'));
+
+      const geminiAppSettingsSection = $('geminiAppSettingsSection');
+      assertTrue(!!geminiAppSettingsSection);
+      assertTrue(isVisible(geminiAppSettingsSection));
+
+      const activityButton =
+          geminiAppSettingsSection.querySelector<HTMLElement>(
+              '#activityButton');
+      assertTrue(!!activityButton);
+      assertTrue(isVisible(activityButton));
+
+      const extensionsButton =
+          geminiAppSettingsSection.querySelector<HTMLElement>(
+              '#extensionsButton');
+      assertTrue(!!extensionsButton);
+      assertTrue(isVisible(extensionsButton));
+
+      const personalContextLink =
+          geminiAppSettingsSection.querySelector<HTMLElement>(
+              '#geminiPersonalContextLink');
+      assertTrue(!!personalContextLink);
+      assertTrue(isVisible(personalContextLink));
+
+      const instructionLink =
+          geminiAppSettingsSection.querySelector<HTMLElement>(
+              '#InstructionLink');
+      assertTrue(!!instructionLink);
+      assertTrue(isVisible(instructionLink));
+
+      activityButton.click();
+      const url = await openWindowProxy.whenCalled('openUrl');
+      assertEquals(page.i18n('glicActivityButtonUrl'), url);
+      assertEquals(1, openWindowProxy.getCallCount('openUrl'));
+    });
+
+    test(
+        'ActorLoginPermissionsInAutoBrowseWhenWebActuationEnabled',
+        async () => {
+          loadTimeData.overrideValues({
+            settingsRefresh2026: 'settings-refresh-2026',
+            actorLoginFederatedLoginSupportEnabled: true,
+          });
+          document.documentElement.toggleAttribute(
+              'settings-refresh-2026', true);
+          resetRouterForTesting();
+          await createGlicPage(
+              /*initialShortcut=*/ '⌃A', /*webActuationVisible=*/ true);
+
+          const permissionsSection = getPermissionsSection();
+          const autoBrowseSection = getAutoBrowseSection();
+          assertTrue(isVisible(autoBrowseSection));
+          assertFalse(!!permissionsSection.querySelector(
+              '#actorLoginPermissionsButton'));
+
+          const actorLoginButton = autoBrowseSection.querySelector<HTMLElement>(
+              '#actorLoginPermissionsButton');
+          assertTrue(!!actorLoginButton);
+          assertTrue(isVisible(actorLoginButton));
+          assertEquals(
+              actorLoginButton,
+              page.getAssociatedControlFor('geminiLoginPermissions'));
+
+          actorLoginButton.click();
+          assertEquals(
+              routes.GEMINI_LOGIN, Router.getInstance().getCurrentRoute());
+        });
+
+    test('ActorLoginPermissionsFallbackWhenWebActuationDisabled', async () => {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: 'settings-refresh-2026',
+        actorLoginFederatedLoginSupportEnabled: true,
+      });
+      document.documentElement.toggleAttribute('settings-refresh-2026', true);
+      resetRouterForTesting();
+      await createGlicPage(
+          /*initialShortcut=*/ '⌃A', /*webActuationVisible=*/ false);
+
+      const permissionsSection = getPermissionsSection();
+      const autoBrowseSection = getAutoBrowseSection();
+      assertFalse(isVisible(autoBrowseSection));
+      assertFalse(
+          !!autoBrowseSection.querySelector('#actorLoginPermissionsButton'));
+
+      const actorLoginButton = permissionsSection.querySelector<HTMLElement>(
+          '#actorLoginPermissionsButton');
+      assertTrue(!!actorLoginButton);
+      assertTrue(isVisible(actorLoginButton));
+      assertEquals(
+          actorLoginButton,
+          page.getAssociatedControlFor('geminiLoginPermissions'));
+    });
+
+    test('DisallowedByAdminHidesGeminiAppSettingsSection', async () => {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: 'settings-refresh-2026',
+        glicExtensionsFeatureEnabled: true,
+      });
+      document.documentElement.toggleAttribute('settings-refresh-2026', true);
+      await createGlicPage(/*initialShortcut=*/ '⌃A');
+
+      assertTrue(!!$('geminiAppSettingsSection'));
+      assertTrue(isVisible($('geminiAppSettingsSection')));
+      assertFalse(!!$('policyDisabledBanner'));
+
+      await setDisallowedByAdminAndSimulateUpdate(true);
+
+      assertFalse(!!$('geminiAppSettingsSection'));
+      assertFalse(!!$('activityButton'));
+      assertFalse(!!$('extensionsButton'));
+      const banner = $('policyDisabledBanner');
+      assertTrue(!!banner);
+      assertTrue(isVisible(banner));
+
+      await setDisallowedByAdminAndSimulateUpdate(false);
+
+      assertTrue(!!$('geminiAppSettingsSection'));
+      assertTrue(isVisible($('geminiAppSettingsSection')));
+      assertFalse(!!$('policyDisabledBanner'));
     });
   });
 });

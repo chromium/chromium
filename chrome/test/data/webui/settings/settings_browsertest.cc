@@ -578,6 +578,11 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, GlicSubpageDevicePolicyToggle) {
           "runMochaSuite('GlicSubpage DevicePolicyToggle')");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsTest, GlicSubpageSettingsRefresh2026) {
+  RunTest("settings/glic_subpage_test.js",
+          "runMochaSuite('GlicSubpage SettingsRefresh2026')");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, GlicLoginPermissionsPage) {
   RunTest("settings/glic_login_permissions_page_test.js", "mocha.run()");
 }

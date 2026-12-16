@@ -69,6 +69,7 @@ export class SettingsGlicWebActuationSectionElement extends
       hidden: {
         type: Boolean,
         reflect: true,
+        notify: true,
       },
       cardLayout: {type: Boolean, reflect: true},
       disallowedByAdmin: {type: Boolean},

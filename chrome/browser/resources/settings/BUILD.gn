@@ -225,6 +225,7 @@ build_webui("build") {
     "glic_page/glic_page.ts",
     "glic_page/glic_subpage.html.ts",
     "glic_page/glic_subpage.ts",
+    "glic_page/glic_subpage_gemini_app_settings.html.ts",
     "glic_page/glic_web_actuation_section.html.ts",
     "glic_page/glic_web_actuation_section.ts",
     "global_scroll_target_mixin.ts",
