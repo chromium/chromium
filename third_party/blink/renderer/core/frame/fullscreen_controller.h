@@ -34,6 +34,7 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "cc/trees/layer_tree_host.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
@@ -131,6 +132,8 @@ class CORE_EXPORT FullscreenController {
   Persistent<PendingFullscreenSet> pending_frames_;
 
   std::unique_ptr<cc::ScopedRequestHighFramerate> high_framerate_request_;
+
+  base::WeakPtrFactory<FullscreenController> weak_ptr_factory_{this};
 };
 
 }  // namespace blink
