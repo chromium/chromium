@@ -83,26 +83,6 @@ origin_gating::TaskPolicyConfig MakeTaskPolicyConfig(
           optimization_guide::proto::RuleMetadata::CAPABILITY_NAVIGATE));
 }
 
-std::optional<DomNode> GetDomNodeInSubframe(
-    content::RenderFrameHost& main_frame,
-    content::RenderFrameHost& iframe,
-    std::string_view iframe_selector,
-    std::string_view selector) {
-  if (iframe.IsCrossProcessSubframe()) {
-    return GetDomNodeOnPage(iframe, selector);
-  }
-  std::optional<int> node_id = content::GetDOMNodeIdFromLocalSubframe(
-      main_frame, iframe_selector, selector);
-  std::optional<std::string> doc_id =
-      optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
-          iframe.GetGlobalFrameToken());
-  if (!node_id || !doc_id) {
-    return std::nullopt;
-  }
-  return DomNode{.node_id = *node_id,
-                 .document_identifier = std::move(*doc_id)};
-}
-
 class ChangePasswordToolBrowserTest : public ActorToolsTest {
  public:
   ChangePasswordToolBrowserTest() = default;
@@ -969,7 +949,7 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
   ASSERT_NE(iframe, nullptr);
   std::optional<DomNode> new_password_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#new_password");
   ASSERT_TRUE(new_password_node);
 
   std::unique_ptr<ToolRequest> request =
@@ -1001,9 +981,9 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
   ASSERT_NE(iframe, nullptr);
   std::optional<DomNode> new_password_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#new_password");
   std::optional<DomNode> confirm_button_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#submit");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#submit");
   ASSERT_TRUE(new_password_node);
   ASSERT_TRUE(confirm_button_node);
 
@@ -1039,7 +1019,7 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   content::RenderFrameHost* iframe = NavigateToSubframeWithMainFrameButton();
   ASSERT_NE(iframe, nullptr);
   std::optional<DomNode> new_password_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#new_password");
   std::optional<DomNode> main_submit_node =
       GetDomNodeOnPage(*main_frame(), "#main_submit");
   ASSERT_TRUE(new_password_node);
@@ -1074,7 +1054,7 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   content::RenderFrameHost* iframe = NavigateToSubframeWithMainFrameButton();
   ASSERT_NE(iframe, nullptr);
   std::optional<DomNode> new_password_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#new_password");
   ASSERT_TRUE(new_password_node);
   gfx::Point main_submit_point =
       gfx::ToFlooredPoint(content::GetCenterCoordinatesOfElementWithId(
@@ -1169,7 +1149,7 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolCustomContainerBrowserTest,
   content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
   ASSERT_NE(iframe, nullptr);
   std::optional<DomNode> new_password_node =
-      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+      GetDomNodeInIframe(*main_frame(), *iframe, "#iframe", "#new_password");
   ASSERT_TRUE(new_password_node);
 
   std::unique_ptr<ToolRequest> request =

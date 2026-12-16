@@ -350,6 +350,15 @@ void ExpectElementDisabledResultWithReason(ActResultFuture& future,
 std::optional<DomNode> GetDomNodeOnPage(content::RenderFrameHost& rfh,
                                         std::string_view query_selector);
 
+// Gets the DOM node matching `query_selector` inside `iframe_rfh` (located
+// within `main_rfh` by `iframe_selector` when same-process), or returns
+// `std::nullopt` when the node ID cannot be retrieved. Creates
+// `DocumentIdentifierUserData` on `iframe_rfh` if not yet present.
+std::optional<DomNode> GetDomNodeInIframe(content::RenderFrameHost& main_rfh,
+                                          content::RenderFrameHost& iframe_rfh,
+                                          std::string_view iframe_selector,
+                                          std::string_view query_selector);
+
 // Sets up GLIC_ACTION_PAGE_BLOCK to block the given host via component updater.
 bool SetUpOptimizationGuideComponentBlocklist(const base::FilePath& path,
                                               const std::string& blocked_host);

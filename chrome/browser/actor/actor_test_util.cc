@@ -961,6 +961,25 @@ std::optional<DomNode> GetDomNodeOnPage(content::RenderFrameHost& rfh,
                  .document_identifier = std::move(document_identifier)};
 }
 
+std::optional<DomNode> GetDomNodeInIframe(content::RenderFrameHost& main_rfh,
+                                          content::RenderFrameHost& iframe_rfh,
+                                          std::string_view iframe_selector,
+                                          std::string_view query_selector) {
+  ASSIGN_OR_RETURN(int node_id,
+                   iframe_rfh.IsCrossProcessSubframe()
+                       ? content::GetDOMNodeId(iframe_rfh, query_selector)
+                       : content::GetDOMNodeIdFromLocalSubframe(
+                             main_rfh, iframe_selector, query_selector));
+  // Unlike `GetDomNodeOnPage()`, use `GetOrCreateForCurrentDocument()` instead
+  // of `GetDocumentIdentifier()` because newly navigated iframes may not have
+  // `DocumentIdentifierUserData` attached yet.
+  std::string document_identifier =
+      DocumentIdentifierUserData::GetOrCreateForCurrentDocument(&iframe_rfh)
+          ->serialized_token();
+  return DomNode{.node_id = node_id,
+                 .document_identifier = std::move(document_identifier)};
+}
+
 bool SetUpOptimizationGuideComponentBlocklist(const base::FilePath& path,
                                               const std::string& blocked_host) {
   base::ScopedAllowBlockingForTesting allow_blocking;

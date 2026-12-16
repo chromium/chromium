@@ -231,35 +231,6 @@ class AttemptOtpFillingToolBrowserTest : public ActorToolsTest {
   base::CallbackListSubscription create_services_subscription_;
 };
 
-// Gets the DOM node in an iframe.
-std::optional<DomNode> GetDomNodeInIframe(content::RenderFrameHost& main_rfh,
-                                          content::RenderFrameHost& iframe_rfh,
-                                          std::string_view iframe_selector,
-                                          std::string_view query_selector) {
-  // In main frame tests, `optimization_guide::DocumentIdentifierUserData` is
-  // pre-populated by the page load or preceding tool requests. In iframe tests,
-  // the iframe navigation (`content::NavigateIframeToURL`) creates a brand new
-  // document that lacks the user data until it is requested. Therefore, using
-  // `GetOrCreateForCurrentDocument` instead of `GetDocumentIdentifier`
-  // guarantees existence and avoids `std::nullopt`.
-  std::string document_identifier =
-      optimization_guide::DocumentIdentifierUserData::
-          GetOrCreateForCurrentDocument(&iframe_rfh)
-              ->serialized_token();
-
-  std::optional<int> node_id =
-      iframe_rfh.IsCrossProcessSubframe()
-          ? GetDOMNodeId(iframe_rfh, query_selector)
-          : content::GetDOMNodeIdFromLocalSubframe(main_rfh, iframe_selector,
-                                                   query_selector);
-  if (!node_id.has_value()) {
-    return std::nullopt;
-  }
-
-  return DomNode{.node_id = *node_id,
-                 .document_identifier = std::move(document_identifier)};
-}
-
 IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
                        ToolGetsCreatedWithOneFieldAndTaskReturnsOk) {
   base::HistogramTester histogram_tester;
