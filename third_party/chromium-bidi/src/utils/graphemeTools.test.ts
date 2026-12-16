@@ -20,6 +20,7 @@ import {assert} from 'chai';
 
 import {isSingleComplexGrapheme, isSingleGrapheme} from './graphemeTools.js';
 
+// Keep titles ASCII; Windows test_env.py prints filter args in cp1252.
 describe('GraphemeTools', () => {
   describe('isSingleGrapheme', () => {
     describe('should return true for a single grapheme', () => {
@@ -27,27 +28,28 @@ describe('GraphemeTools', () => {
         assert.isTrue(isSingleGrapheme('a'));
       });
 
-      it('"😄", a single surrogate codepoint', () => {
+      it('a single surrogate codepoint', () => {
         assert.isTrue(isSingleGrapheme('\ud83d\ude04'));
       });
 
-      it('"நி", a grapheme containing several chars', () => {
+      it('Tamil "ni", a grapheme containing several chars', () => {
         assert.isTrue(isSingleGrapheme('\u0BA8\u0BBF'));
       });
 
-      it('"각", a grapheme containing several chars', () => {
+      it('Hangul "gak", a grapheme containing several chars', () => {
         assert.isTrue(isSingleGrapheme('\u1100\u1161\u11A8'));
       });
 
-      it('"❤️", a grapheme containing several codepoints', () => {
+      it('a grapheme containing several codepoints', () => {
         assert.isTrue(isSingleGrapheme('\u2764\ufe0f'));
       });
 
-      it('"🇺🇸", a regional indicator flag (4 UTF-16 code units)', () => {
+      it('a regional indicator flag (4 UTF-16 code units)', () => {
         assert.isTrue(isSingleGrapheme('🇺🇸'));
       });
 
-      it('"🤷🏽‍♀️", a ZWJ emoji grapheme (7 UTF-16 code units)', () => {
+      // Avoid literal ZWJ (U+200D) in the title so ResultSink accepts the batch.
+      it('a ZWJ emoji grapheme (7 UTF-16 code units)', () => {
         assert.isTrue(isSingleGrapheme('🤷🏽‍♀️'));
       });
     });
@@ -57,23 +59,23 @@ describe('GraphemeTools', () => {
         assert.isFalse(isSingleGrapheme('fa'));
       });
 
-      it('"😄a" a codepoint with a symbol', () => {
+      it('a surrogate codepoint with a symbol', () => {
         assert.isFalse(isSingleGrapheme('\ud83d\ude04a'));
       });
 
-      it('"நிa" a grapheme with a symbol', () => {
+      it('Tamil "ni" with a symbol', () => {
         assert.isFalse(isSingleGrapheme('\u0BA8\u0BBFa'));
       });
 
-      it('"각a" a grapheme with a symbol', () => {
+      it('Hangul "gak" with a symbol', () => {
         assert.isFalse(isSingleGrapheme('\u1100\u1161\u11A8a'));
       });
 
-      it('"❤️a" a grapheme with a symbol', () => {
+      it('a multi-codepoint grapheme with a symbol', () => {
         assert.isFalse(isSingleGrapheme('\u2764\ufe0fa'));
       });
 
-      it('"😄😍" 2 graphemes', () => {
+      it('2 emoji graphemes', () => {
         assert.isFalse(isSingleGrapheme('\ud83d\ude04\ud83d\ude0d'));
       });
 
@@ -83,7 +85,7 @@ describe('GraphemeTools', () => {
         assert.isFalse(isSingleGrapheme('\ud83d\ude04\ud83d\ude0d'));
       });
 
-      it('"🇺🇸🇬🇧", 2 flag graphemes', () => {
+      it('2 flag graphemes', () => {
         assert.isFalse(isSingleGrapheme('🇺🇸🇬🇧'));
       });
     });
@@ -91,23 +93,24 @@ describe('GraphemeTools', () => {
 
   describe('isSingleComplexGrapheme', () => {
     describe('should return true', () => {
-      it('"😄", a single surrogate codepoint', () => {
+      it('a single surrogate codepoint', () => {
         assert.isTrue(isSingleComplexGrapheme('\ud83d\ude04'));
       });
 
-      it('"நி", a grapheme containing several chars', () => {
+      it('Tamil "ni", a grapheme containing several chars', () => {
         assert.isTrue(isSingleComplexGrapheme('\u0BA8\u0BBF'));
       });
 
-      it('"각", a grapheme containing several chars', () => {
+      it('Hangul "gak", a grapheme containing several chars', () => {
         assert.isTrue(isSingleComplexGrapheme('\u1100\u1161\u11A8'));
       });
 
-      it('"❤️", a grapheme containing several codepoints', () => {
+      it('a grapheme containing several codepoints', () => {
         assert.isTrue(isSingleComplexGrapheme('\u2764\ufe0f'));
       });
 
-      it('"🤷🏽‍♀️", a ZWJ emoji grapheme', () => {
+      // Avoid literal ZWJ (U+200D) in the title so ResultSink accepts the batch.
+      it('a ZWJ emoji grapheme', () => {
         assert.isTrue(isSingleComplexGrapheme('🤷🏽‍♀️'));
       });
     });
