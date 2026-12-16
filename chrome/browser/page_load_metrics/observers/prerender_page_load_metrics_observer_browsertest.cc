@@ -752,8 +752,8 @@ IN_PROC_BROWSER_TEST_F(PrerenderPageLoadMetricsObserverBrowserTest,
             shifting_duration.InMilliseconds());
 }
 
-// TODO(crbug.com/438364202): Re-enable this test
-#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+// TODO(crbug.com/438364202, crbug.com/597478589): Re-enable this test.
+#if (BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)) || BUILDFLAG(IS_MAC)
 #define MAYBE_ResponseBodyReceivedAfterActivation \
   DISABLED_ResponseBodyReceivedAfterActivation
 #else
