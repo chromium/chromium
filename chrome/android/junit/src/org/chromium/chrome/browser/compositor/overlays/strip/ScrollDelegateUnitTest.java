@@ -19,6 +19,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Token;
@@ -32,7 +33,8 @@ import org.chromium.ui.dragdrop.DragDropGlobalState;
 /** Tests for {@link ScrollDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ScrollDelegateUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final float STRIP_WIDTH = 150.f;
     private static final float LEFT_MARGIN = 5.f;
@@ -146,9 +148,7 @@ public class ScrollDelegateUnitTest {
     public void testUpdateScrollOffsetLimits() {
         // Setup mocks.
         mViews = new StripLayoutView[] {mGroupTitle, mTab1, mTab2, mTab3, mTab4};
-        for (StripLayoutView view : mViews) {
-            when(view.getWidth()).thenReturn(VIEW_WIDTH);
-        }
+        when(mGroupTitle.getWidth()).thenReturn(VIEW_WIDTH);
         // Tab 2 has a trailing margin.
         when(mTab2.getTrailingMargin()).thenReturn(TRAILING_MARGIN_WIDTH);
         // Tabs 3 and 4 will be ignored.
@@ -181,9 +181,7 @@ public class ScrollDelegateUnitTest {
     public void testUpdateScrollOffsetLimits_CollapsedGroup() {
         // Setup mocks.
         mViews = new StripLayoutView[] {mGroupTitle, mTab1, mTab2, mTab3, mTab4};
-        for (StripLayoutView view : mViews) {
-            when(view.getWidth()).thenReturn(VIEW_WIDTH);
-        }
+        when(mGroupTitle.getWidth()).thenReturn(VIEW_WIDTH);
         when(mGroupTitle.isCollapsed()).thenReturn(true);
         // Tab 2 has a trailing margin.
         when(mTab2.getTrailingMargin()).thenReturn(TRAILING_MARGIN_WIDTH);
