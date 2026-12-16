@@ -69,6 +69,10 @@ settings-collapse-radio-button .settings-columned-section {
     padding-bottom: 20px;
   }
 
+  .settings-row-group .settings-columned-section {
+    padding-top: 4px;
+  }
+
   .settings-columned-section .column {
     background-color: var(--color-settings-columned-section-background);
     border-radius: var(--cr-card-border-radius);

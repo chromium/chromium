@@ -3,13 +3,12 @@
 // found in the LICENSE file.
 
 import 'chrome://settings/lazy_load.js';
-import 'chrome://settings/settings.js';
 
 import type {SettingsSkillsPageElement} from 'chrome://settings/lazy_load.js';
-import {OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
@@ -29,6 +28,9 @@ suite('SkillsPage', function() {
   let prefService: PrefService;
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
@@ -40,6 +42,8 @@ suite('SkillsPage', function() {
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     openWindowProxy.reset();
   });
 
@@ -81,5 +85,42 @@ suite('SkillsPage', function() {
     linkRow.click();
     const url = await openWindowProxy.whenCalled('openUrl');
     assertEquals('chrome://skills', url);
+  });
+
+  test('legacyLayoutWhenRefreshDisabled', async function() {
+    await createPage();
+
+    const settingsSubpage =
+        subpage.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!settingsSubpage);
+    assertFalse(settingsSubpage.classList.contains('multi-card'));
+  });
+
+  test('settingsRefresh2026Layout', async function() {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    const settingsSubpage =
+        subpage.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!settingsSubpage);
+    assertTrue(settingsSubpage.classList.contains('multi-card'));
+
+    const toggle =
+        subpage.shadowRoot.querySelector<HTMLElement>('#skillsToggle');
+    assertTrue(!!toggle);
+    assertTrue(isVisible(toggle));
+
+    const columnedSection = subpage.shadowRoot.querySelector<HTMLElement>(
+        '.settings-columned-section');
+    assertTrue(!!columnedSection);
+    assertTrue(isVisible(columnedSection));
+
+    const linkRow =
+        subpage.shadowRoot.querySelector<HTMLElement>('#skillsGalleryLink');
+    assertTrue(!!linkRow);
+    assertTrue(isVisible(linkRow));
   });
 });
