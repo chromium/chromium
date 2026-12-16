@@ -175,6 +175,26 @@ class PasteContentAnalysisControllerTest : public PlatformTest {
     return snackbar_handler;
   }
 
+  // Starts a delayed blocking scan, fast-forwards until the spinner overlay is
+  // queued, and returns the `OverlayRequestQueue`.
+  OverlayRequestQueue* StartDelayedScanUntilSpinnerShown(
+      base::OnceCallback<void(bool)> callback) {
+    SetMockClipboardRequestHandlerWithDelayForTesting(
+        PasteContentAnalysisController::kSpinnerOverlayDelay * 2);
+
+    OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+        web_state_.get(), OverlayModality::kWebContentArea);
+    EXPECT_EQ(queue->size(), 0UL);
+
+    controller_->PasteIfAllowedByContentAnalysis(
+        GURL(kTestUrl), /*source_profile=*/nullptr, profile_.get(),
+        ContentMetaData::CopiedTextSource(), std::move(callback));
+
+    task_environment_.FastForwardBy(
+        PasteContentAnalysisController::kSpinnerOverlayDelay * 1.5);
+    return queue;
+  }
+
   base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
@@ -410,7 +430,8 @@ TEST_F(PasteContentAnalysisControllerTest,
 }
 
 // Tests that invalidating while a content analysis warning dialog is
-// displayed dismisses the dialog, blocks the paste, and clears blocking state.
+// displayed dismisses the dialog, blocks the paste, clears blocking state,
+// and does not record the scan-invalidation histogram.
 TEST_F(PasteContentAnalysisControllerTest,
        PasteIfAllowedByContentAnalysis_WarnInvalidatedDismissesDialog) {
   FakeEnterpriseCommandsHandler* enterprise_handler =
@@ -429,12 +450,14 @@ TEST_F(PasteContentAnalysisControllerTest,
             enterprise::DialogType::kPastedContentWarn);
   EXPECT_TRUE(controller_->HasActiveBlockingPaste());
 
-  controller_->InvalidateCurrentPaste();
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
 
   EXPECT_TRUE(enterprise_handler->_callback.is_null());
   EXPECT_FALSE(future.Get());
   EXPECT_FALSE(controller_->HasActiveBlockingPaste());
-  EXPECT_FALSE(controller_->IsPasteStale());
+  histogram_tester_.ExpectTotalCount(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram, 0);
 }
 
 // Tests that oversized pasteboard content (`std::nullopt`) blocks the paste
@@ -495,8 +518,8 @@ TEST_F(PasteContentAnalysisControllerTest,
   EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
 }
 
-// Tests that invalidating while reading the pasteboard marks the paste stale
-// and prevents sending a scan request.
+// Tests that invalidating while reading the pasteboard prevents sending a
+// scan request and records the invalidation histogram.
 TEST_F(PasteContentAnalysisControllerTest,
        PasteIfAllowedByContentAnalysis_InvalidatedWhileReadingPasteboard) {
   defer_pasteboard_read_ = true;
@@ -511,24 +534,26 @@ TEST_F(PasteContentAnalysisControllerTest,
       ContentMetaData::CopiedTextSource(), future.GetCallback());
   EXPECT_TRUE(controller_->HasActiveBlockingPaste());
 
-  controller_->InvalidateCurrentPaste();
-  EXPECT_TRUE(controller_->IsPasteStale());
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
   CompletePasteboardRead();
 
   EXPECT_FALSE(future.Get());
   EXPECT_FALSE(scan_requested.IsReady());
   EXPECT_FALSE(controller_->HasActiveBlockingPaste());
-  EXPECT_FALSE(controller_->IsPasteStale());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
 }
 
-// Tests that invalidating while a scan is in flight marks the paste stale and
-// blocks the paste when the scan completes.
+// Tests that invalidating while a scan is in flight blocks the paste when the
+// scan completes and records the invalidation histogram.
 TEST_F(PasteContentAnalysisControllerTest,
        PasteIfAllowedByContentAnalysis_InvalidatedDuringScan) {
   SetMockClipboardRequestHandlerWithClosureForTesting(
       TriggeredRule::ACTION_UNSPECIFIED, base::BindLambdaForTesting([&] {
-        controller_->InvalidateCurrentPaste();
-        EXPECT_TRUE(controller_->IsPasteStale());
+        controller_->InvalidateCurrentPaste(
+            EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
       }));
 
   base::test::TestFuture<bool> future;
@@ -538,7 +563,32 @@ TEST_F(PasteContentAnalysisControllerTest,
 
   EXPECT_FALSE(future.Get());
   EXPECT_FALSE(controller_->HasActiveBlockingPaste());
-  EXPECT_FALSE(controller_->IsPasteStale());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
+}
+
+// Tests that repeated invalidations on an already-stale paste only record the
+// first invalidation reason once.
+TEST_F(PasteContentAnalysisControllerTest,
+       PasteIfAllowedByContentAnalysis_RepeatedInvalidationRecordsOnce) {
+  defer_pasteboard_read_ = true;
+
+  base::test::TestFuture<bool> future;
+  controller_->PasteIfAllowedByContentAnalysis(
+      GURL(kTestUrl), /*source_profile=*/nullptr, profile_.get(),
+      ContentMetaData::CopiedTextSource(), future.GetCallback());
+
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
+  CompletePasteboardRead();
+
+  EXPECT_FALSE(future.Get());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kNavigatedAway, 1);
 }
 
 // Tests that navigating away while reading the pasteboard silently blocks the
@@ -640,8 +690,8 @@ TEST_F(
       GURL(kTestUrl), /*source_profile=*/nullptr, profile_.get(),
       ContentMetaData::CopiedTextSource(), future.GetCallback());
 
-  controller_->InvalidateCurrentPaste();
-  EXPECT_TRUE(controller_->IsPasteStale());
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
 
   task_environment_.FastForwardBy(
       PasteContentAnalysisController::kSpinnerOverlayDelay * 1.5);
@@ -651,6 +701,9 @@ TEST_F(
       PasteContentAnalysisController::kSpinnerOverlayDelay);
   EXPECT_FALSE(future.Get());
   EXPECT_EQ(queue->size(), 0UL);
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState, 1);
 }
 
 // Tests that the paste spinner overlay is shown and dismissed when a slow
@@ -704,17 +757,56 @@ TEST_F(
       PasteContentAnalysisController::kSpinnerOverlayDelay * 1.5);
   EXPECT_EQ(queue->size(), 1UL);
 
-  controller_->InvalidateCurrentPaste();
-  EXPECT_TRUE(controller_->IsPasteStale());
+  controller_->InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
   EXPECT_EQ(queue->size(), 0UL);
 
   task_environment_.FastForwardBy(
       PasteContentAnalysisController::kSpinnerOverlayDelay);
   EXPECT_FALSE(future.Get());
   EXPECT_EQ(queue->size(), 0UL);
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
   histogram_tester_.ExpectBucketCount(
       kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
       EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted, 0);
+}
+
+// Tests that `OnWebStateDestroyed()` during an active scan dismisses the
+// spinner overlay, blocks the paste, and records `kInvalidTabState`.
+TEST_F(
+    PasteContentAnalysisControllerTest,
+    PasteIfAllowedByContentAnalysis_OnWebStateDestroyedDismissesSpinnerAndRecordsMetric) {
+  base::test::TestFuture<bool> future;
+  OverlayRequestQueue* queue =
+      StartDelayedScanUntilSpinnerShown(future.GetCallback());
+  ASSERT_EQ(queue->size(), 1UL);
+
+  controller_->OnWebStateDestroyed();
+  EXPECT_EQ(queue->size(), 0UL);
+
+  task_environment_.FastForwardBy(
+      PasteContentAnalysisController::kSpinnerOverlayDelay);
+  EXPECT_FALSE(future.Get());
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState, 1);
+}
+
+// Tests that destroying the controller while a spinner overlay is presented
+// cancels the spinner without recording an external interruption.
+TEST_F(PasteContentAnalysisControllerTest,
+       PasteIfAllowedByContentAnalysis_DestructorDismissesActiveSpinner) {
+  base::test::TestFuture<bool> future;
+  OverlayRequestQueue* queue =
+      StartDelayedScanUntilSpinnerShown(future.GetCallback());
+  ASSERT_EQ(queue->size(), 1UL);
+
+  controller_.reset();
+  EXPECT_EQ(queue->size(), 0UL);
+  histogram_tester_.ExpectTotalCount(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram, 0);
 }
 
 // Tests that the spinner overlay is shown when a scan exceeds the delay and
@@ -979,6 +1071,30 @@ TEST_F(
       GURL(kTestUrl), /*source_profile=*/nullptr, profile_.get(),
       ContentMetaData::CopiedTextSource(), next_future.GetCallback());
   EXPECT_TRUE(next_future.Get());
+}
+
+// Tests that destroying the controller synchronously inside a non-blocking
+// audit-only paste callback does not cause a use-after-free.
+TEST_F(PasteContentAnalysisControllerTest,
+       PasteIfAllowedByContentAnalysis_AuditOnlyCallbackDestroysController) {
+  SetUpAuditOnlyScanning();
+  defer_pasteboard_read_ = true;
+
+  std::optional<bool> allowed_result;
+  controller_->PasteIfAllowedByContentAnalysis(
+      GURL(kTestUrl), /*source_profile=*/nullptr, profile_.get(),
+      ContentMetaData::CopiedTextSource(),
+      base::BindLambdaForTesting([&](bool allowed) {
+        allowed_result = allowed;
+        controller_.reset();
+      }));
+
+  ASSERT_TRUE(allowed_result.has_value());
+  EXPECT_TRUE(*allowed_result);
+  EXPECT_FALSE(controller_.has_value());
+
+  // Completing the deferred read after controller destruction must be a no-op.
+  CompletePasteboardRead();
 }
 
 }  // namespace enterprise_connectors

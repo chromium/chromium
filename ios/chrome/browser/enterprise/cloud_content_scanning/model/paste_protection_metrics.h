@@ -15,7 +15,7 @@ enum class EnterprisePasteProtectionEventResult {
   kBlock = 2,
   kMaxValue = kBlock
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.EnterpriseDownloadProtectionEventResult)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterprisePasteProtectionEventResult)
 
 // LINT.IfChange(EnterprisePasteProtectionScanType)
 enum class EnterprisePasteProtectionScanType {
@@ -25,7 +25,7 @@ enum class EnterprisePasteProtectionScanType {
   kImage = 1,
   kMaxValue = kImage
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.EnterprisePasteProtectionScanType)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterprisePasteProtectionScanType)
 
 // LINT.IfChange(EnterprisePasteProtectionInvalidatedType)
 enum class EnterprisePasteProtectionInvalidatedType {
@@ -33,13 +33,13 @@ enum class EnterprisePasteProtectionInvalidatedType {
   kPasteboardChanged = 0,
   // Navigated away.
   kNavigatedAway = 1,
-  // Tab was hidden or switched.
+  // Tab was hidden, destroyed, or its renderer process terminated.
   kInvalidTabState = 2,
   // Scan spinning overlay was interrupted and dismissed by other overlays.
   kSpinningOverlayInterrupted = 3,
   kMaxValue = kSpinningOverlayInterrupted
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.EnterprisePasteProtectionInvalidatedType)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterprisePasteProtectionInvalidatedType)
 
 extern const char kIOSPasteProtectionScanTriggeredEventResultHistogram[];
 

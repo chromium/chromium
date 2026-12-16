@@ -20,6 +20,7 @@
 #import "components/enterprise/connectors/core/analysis_settings.h"
 
 @protocol EnterpriseCommands;
+enum class EnterprisePasteProtectionInvalidatedType;
 class GURL;
 class ProfileIOS;
 @protocol SnackbarCommands;
@@ -94,17 +95,16 @@ class PasteContentAnalysisController {
   // Returns true if a blocking content analysis paste is currently in progress.
   bool HasActiveBlockingPaste() const;
 
-  // Returns true if the current blocking paste event has been invalidated and
-  // marked stale.
-  bool IsPasteStale() const;
-
   // Invalidates the current blocking paste event, if any, dismissing an active
-  // warning dialog or spinner and marking an in-flight scan as stale.
-  void InvalidateCurrentPaste();
+  // warning dialog or spinner, marking an in-flight scan as stale, and
+  // recording `reason` once to
+  // `Enterprise.IOS.PasteProtection.ScanTriggered.PasteInvalidated` when
+  // transitioning an active scan to stale.
+  void InvalidateCurrentPaste(EnterprisePasteProtectionInvalidatedType reason);
 
   // Invalidates any active blocking paste (dismissing warning dialogs or
-  // spinners and stopping the spinner timer), and clears the reference to the
-  // owning `WebState`.
+  // spinners, stopping the spinner timer, and recording `kInvalidTabState` if a
+  // scan was active), and clears the reference to the owning `WebState`.
   void OnWebStateDestroyed();
 
  private:
@@ -126,9 +126,10 @@ class PasteContentAnalysisController {
     kPasteEventStale,
   };
 
-  // Allows the paste immediately if the scan is non-blocking (unless
-  // `kMaxAuditPasteEvents` is reached), then retrieves the pasteboard content
-  // and starts the analysis.
+  // Retrieves the pasteboard content and starts the analysis. For non-blocking
+  // scans, dispatches the async pasteboard read before invoking `callback` to
+  // allow the paste immediately (unless `kMaxAuditPasteEvents` is reached, in
+  // which case the paste is blocked).
   void StartAnalysis(const GURL& destination_url,
                      ProfileIOS* profile,
                      ContentMetaData::CopiedTextSource copied_source,

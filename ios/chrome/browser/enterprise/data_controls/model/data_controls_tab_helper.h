@@ -23,6 +23,7 @@
 #import "ios/web/public/web_state_user_data.h"
 #import "url/gurl.h"
 
+enum class EnterprisePasteProtectionInvalidatedType;
 @protocol SnackbarCommands;
 
 namespace web {
@@ -152,8 +153,9 @@ class DataControlsTabHelper
   // policy.
   void ShowRestrictSnackbar(NSString* title);
 
-  // Invalidates any active paste warning dialog or content analysis scan.
-  void InvalidateCurrentPaste();
+  // Invalidates any active paste warning dialog or content analysis scan,
+  // recording `reason` if a content analysis scan was active.
+  void InvalidateCurrentPaste(EnterprisePasteProtectionInvalidatedType reason);
 
   // Returns the management domain for `profile`.
   std::string GetManagementDomain(ProfileIOS* profile);

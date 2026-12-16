@@ -1325,7 +1325,8 @@ chromium-metrics-reviews@google.com.
     User navigated away from the current webpage.
   </int>
   <int value="2" label="Invalid Tab State">
-    The tab originated the paste event is hidden.
+    The tab that originated the paste event was hidden, destroyed, or its
+    renderer process terminated.
   </int>
   <int value="3" label="Spinning Overlay Dismissed">
     The in-progress spinning overlay is dimissed by other process (alerts, etc.)

@@ -102,7 +102,9 @@ PasteContentAnalysisController::PasteContentAnalysisController(
   CHECK(get_pasteboard_content_callback_);
 }
 
-PasteContentAnalysisController::~PasteContentAnalysisController() = default;
+PasteContentAnalysisController::~PasteContentAnalysisController() {
+  DismissPasteSpinnerIfPresented();
+}
 
 void PasteContentAnalysisController::SetEnterpriseDialogHandler(
     id<EnterpriseCommands> handler) {
@@ -160,11 +162,8 @@ bool PasteContentAnalysisController::HasActiveBlockingPaste() const {
   return state_ != PasteAnalysisState::kIdle;
 }
 
-bool PasteContentAnalysisController::IsPasteStale() const {
-  return state_ == PasteAnalysisState::kPasteEventStale;
-}
-
-void PasteContentAnalysisController::InvalidateCurrentPaste() {
+void PasteContentAnalysisController::InvalidateCurrentPaste(
+    EnterprisePasteProtectionInvalidatedType reason) {
   switch (state_) {
     case PasteAnalysisState::kIdle:
     case PasteAnalysisState::kPasteEventStale:
@@ -177,12 +176,15 @@ void PasteContentAnalysisController::InvalidateCurrentPaste() {
     case PasteAnalysisState::kDisplayingSpinner:
       DismissPasteSpinnerIfPresented();
       state_ = PasteAnalysisState::kPasteEventStale;
+      base::UmaHistogramEnumeration(
+          kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram, reason);
       break;
   }
 }
 
 void PasteContentAnalysisController::OnWebStateDestroyed() {
-  InvalidateCurrentPaste();
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
   paste_spinner_timer_.Stop();
   cancel_spinner_callback_.Reset();
   web_state_ = nullptr;
@@ -222,13 +224,14 @@ void PasteContentAnalysisController::StartAnalysis(
     return;
   }
 
-  // If the setting is non-blocking, allow the paste event without waiting for
-  // the scan result.
-  FinishAnalysis(std::move(callback), /*allowed=*/true);
+  // Dispatch the async pasteboard read before invoking `callback` to avoid
+  // UAF if `callback` destroys `this`, with no latency impact on allowing
+  // the paste.
   get_pasteboard_content_callback_.Run(base::BindOnce(
       &PasteContentAnalysisController::RunNonBlockingPastedContentAnalysis,
       weak_factory_.GetWeakPtr(), destination_url, profile->AsWeakPtr(),
       std::move(settings), std::move(copied_source)));
+  std::move(callback).Run(true);
 }
 
 std::unique_ptr<PasteboardContentHandlerIOS>

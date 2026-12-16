@@ -437,12 +437,8 @@ void DataControlsTabHelper::ShowWarningDialog(
 void DataControlsTabHelper::WasHidden(web::WebState* web_state) {
   // If the tab was hidden, the input field the user is trying to paste into
   // has lost focus, indicating the user moved on before the paste finished.
-  InvalidateCurrentPaste();
-  if (paste_analysis_controller_.IsPasteStale()) {
-    base::UmaHistogramEnumeration(
-        kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-        EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
-  }
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
 }
 
 void DataControlsTabHelper::DidStartNavigation(
@@ -450,12 +446,8 @@ void DataControlsTabHelper::DidStartNavigation(
     web::NavigationContext* navigation_context) {
   // If the user started navigating to a different page, the original input
   // target is gone so the pending paste should be invalidated.
-  InvalidateCurrentPaste();
-  if (paste_analysis_controller_.IsPasteStale()) {
-    base::UmaHistogramEnumeration(
-        kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-        EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
-  }
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
 }
 
 void DataControlsTabHelper::DidFinishNavigation(
@@ -466,29 +458,23 @@ void DataControlsTabHelper::DidFinishNavigation(
     return;
   }
 
-  // Only record `kNavigatedAway` if this committed navigation transitioned the
-  // paste into `IsPasteStale()` so navigations already caught by
-  // `DidStartNavigation()` are not double-counted.
-  bool was_stale = paste_analysis_controller_.IsPasteStale();
-  InvalidateCurrentPaste();
-  if (!was_stale && paste_analysis_controller_.IsPasteStale()) {
-    base::UmaHistogramEnumeration(
-        kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-        EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
-  }
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
 }
 
-void DataControlsTabHelper::InvalidateCurrentPaste() {
+void DataControlsTabHelper::InvalidateCurrentPaste(
+    EnterprisePasteProtectionInvalidatedType reason) {
   if (displaying_data_controls_paste_warning_) {
     displaying_data_controls_paste_warning_ = false;
     [enterprise_handler_ dismissEnterpriseWarningDialog];
     return;
   }
-  paste_analysis_controller_.InvalidateCurrentPaste();
+  paste_analysis_controller_.InvalidateCurrentPaste(reason);
 }
 
 void DataControlsTabHelper::WebStateDestroyed(web::WebState* web_state) {
-  InvalidateCurrentPaste();
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
   paste_analysis_controller_.OnWebStateDestroyed();
   web_state_->RemoveObserver(this);
   web_state_ = nullptr;
@@ -498,7 +484,8 @@ void DataControlsTabHelper::RenderProcessGone(web::WebState* web_state) {
   // Because `PasteSpinnerCancelHandler` replaces
   // `DefaultOverlayRequestCancelHandler`, cancel the spinner and invalidate the
   // paste when the renderer process terminates.
-  InvalidateCurrentPaste();
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState);
 }
 
 void DataControlsTabHelper::ShowRestrictSnackbar(NSString* title) {
@@ -520,12 +507,8 @@ std::string DataControlsTabHelper::GetManagementDomain(ProfileIOS* profile) {
 void DataControlsTabHelper::OnPasteboardContentChanged() {
   // The pasteboard content changed, so any active paste event must be
   // invalidated and blocked.
-  InvalidateCurrentPaste();
-  if (paste_analysis_controller_.IsPasteStale()) {
-    base::UmaHistogramEnumeration(
-        kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-        EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
-  }
+  InvalidateCurrentPaste(
+      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged);
 }
 
 }  // namespace data_controls

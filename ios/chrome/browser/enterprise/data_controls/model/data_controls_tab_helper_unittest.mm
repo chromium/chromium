@@ -1893,4 +1893,98 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_BulkDataEntry_AuditOnly) {
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
 
+// Tests that the paste spinner overlay is dismissed, the paste is blocked, and
+// `kInvalidTabState` is recorded if the renderer process terminates during a
+// scan.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_PasteSpinnerDismissedOnRenderProcessGone) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state_.get(), OverlayModality::kWebContentArea);
+  ASSERT_EQ(queue->size(), 0UL);
+
+  SetUpMockClipboardRequestHandlerWithDelay(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
+
+  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  base::test::TestFuture<bool> future;
+  tab_helper()->ShouldAllowPaste(future.GetCallback());
+
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
+  ASSERT_EQ(queue->size(), 1UL);
+
+  web_state_->OnRenderProcessGone();
+  EXPECT_EQ(queue->size(), 0UL);
+
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
+  EXPECT_FALSE(future.Get());
+  EXPECT_EQ(queue->size(), 0UL);
+
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState, 1);
+
+  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
+// Tests that destroying the `WebState` during an active paste scan records
+// `kInvalidTabState` once without recording an external spinner interruption.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_WebStateDestroyedDuringScan) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state_.get(), OverlayModality::kWebContentArea);
+  ASSERT_EQ(queue->size(), 0UL);
+
+  SetUpMockClipboardRequestHandlerWithDelay(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      2);
+
+  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  base::test::TestFuture<bool> future;
+  tab_helper()->ShouldAllowPaste(future.GetCallback());
+
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay *
+      1.5);
+  ASSERT_EQ(queue->size(), 1UL);
+
+  web_state_.reset();
+
+  // Let the delayed scan timer finish to verify no crash after destruction.
+  task_environment_.FastForwardBy(
+      enterprise_connectors::PasteContentAnalysisController::
+          kSpinnerOverlayDelay);
+
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kInvalidTabState, 1);
+  histogram_tester_.ExpectBucketCount(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted, 0);
+
+  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
 }  // namespace data_controls
