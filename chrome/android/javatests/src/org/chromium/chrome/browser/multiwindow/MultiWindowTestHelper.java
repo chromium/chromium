@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.net.Uri;
 
 import androidx.annotation.Nullable;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matchers;
 import org.junit.Assert;
@@ -31,9 +30,9 @@ import org.chromium.chrome.browser.ChromeTabbedActivity2;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabList;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.util.List;
@@ -198,12 +197,8 @@ public class MultiWindowTestHelper {
                         + " window",
                 tab,
                 currentTab);
-        return Triggers.runTo(
-                () ->
-                        MenuUtils.invokeCustomMenuActionSync(
-                                InstrumentationRegistry.getInstrumentation(),
-                                sourceActivity,
-                                R.id.move_to_other_window_menu_id));
+        return ChromeTriggers.invokeCustomMenuActionTo(
+                R.id.move_to_other_window_menu_id, sourceActivity);
     }
 
     /**

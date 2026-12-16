@@ -11,7 +11,6 @@ import android.provider.Browser;
 import android.text.TextUtils;
 
 import androidx.test.core.app.ApplicationProvider;
-import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Assert;
@@ -20,6 +19,7 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.R;
@@ -27,7 +27,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.password_manager.PasswordManagerTestHelper;
-import org.chromium.chrome.test.util.MenuUtils;
 
 /** Custom ActivityTestRule for tests using ChromeTabbedActivity */
 public class ChromeTabbedActivityTestRule extends ChromeActivityTestRule<ChromeTabbedActivity> {
@@ -171,10 +170,15 @@ public class ChromeTabbedActivityTestRule extends ChromeActivityTestRule<ChromeT
         assert IncognitoUtils.shouldOpenIncognitoAsWindow()
                 : "This method shouldn't be called when we shouldn't open incognito windows";
 
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                getActivity(),
-                R.id.new_incognito_window_menu_id);
+        // ChromeTriggers is in chrome_java_transit, which this target can't depend on.
+        boolean handled =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                getActivity()
+                                        .onMenuOrKeyboardAction(
+                                                R.id.new_incognito_window_menu_id,
+                                                /* fromMenu= */ true));
+        Assert.assertTrue("Could not open a new incognito window from the menu handler.", handled);
 
         // Use an array of one element to capture the ChromeTabbedActivity in the lambda below.
         // This is because we need something that's effectively final.

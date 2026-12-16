@@ -9,8 +9,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
-import androidx.test.platform.app.InstrumentationRegistry;
-
 import com.google.errorprone.annotations.CheckReturnValue;
 
 import org.chromium.base.ThreadUtils;
@@ -32,7 +30,6 @@ import org.chromium.chrome.test.transit.hub.UndoSnackbarFacility;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
 import org.chromium.chrome.test.transit.tabmodel.TabStateInitializedCondition;
-import org.chromium.chrome.test.util.MenuUtils;
 
 /** Collection of Chrome-specific Triggers to start Transitions. */
 public class ChromeTriggers {
@@ -47,12 +44,37 @@ public class ChromeTriggers {
     @CheckReturnValue
     public static TripBuilder invokeCustomMenuActionTo(
             int menuId, Station<? extends ChromeActivity> station) {
-        return station.runTo(
-                () ->
-                        MenuUtils.invokeCustomMenuActionSync(
-                                InstrumentationRegistry.getInstrumentation(),
-                                station.getActivity(),
-                                menuId));
+        return station.runTo(() -> invokeCustomMenuAction(menuId, station.getActivity()));
+    }
+
+    /**
+     * Same as {@link #invokeCustomMenuActionTo(int, Station)}, for test utils and tests that don't
+     * hold a Station for {@code activity}.
+     */
+    @CheckReturnValue
+    public static TripBuilder invokeCustomMenuActionTo(int menuId, ChromeActivity activity) {
+        return Triggers.runTo(() -> invokeCustomMenuAction(menuId, activity));
+    }
+
+    /**
+     * Calls the menu handler of {@code activity} directly, without a Transition, for callers that
+     * wait for the result themselves.
+     *
+     * <p>Use this when the App menu is just a means to test something else. When the App Menu is
+     * relevant, use one of the {@link AppMenuFacility} subclasses instead.
+     *
+     * @throws AssertionError if the menu action isn't handled.
+     */
+    public static void invokeCustomMenuAction(int menuId, ChromeActivity activity) {
+        // Assert on the instrumentation thread so the message isn't lost in a wrapped exception.
+        boolean handled =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> activity.onMenuOrKeyboardAction(menuId, /* fromMenu= */ true));
+        if (!handled) {
+            throw new AssertionError(
+                    "Menu action not handled: "
+                            + activity.getResources().getResourceEntryName(menuId));
+        }
     }
 
     /**
