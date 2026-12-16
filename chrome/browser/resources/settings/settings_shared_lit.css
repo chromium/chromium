@@ -120,6 +120,11 @@
   cr-button:has(cr-icon) {
     --iron-icon-fill-color: currentcolor;
   }
+
+  /* Keep active views in flow so settings-main bottom padding applies. */
+  cr-view-manager [slot=view]:not(.closing) {
+    position: initial;
+  }
 }
 
 /* Common styles for Material Design settings. */

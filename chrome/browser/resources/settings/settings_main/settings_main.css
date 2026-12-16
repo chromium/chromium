@@ -8,6 +8,20 @@
  * #include=cr-shared-style-lit
  * #css_wrapper_metadata_end */
 
+:host-context([settings-refresh-2026]) {
+  box-sizing: border-box;
+  display: block;
+  height: fit-content;
+  /* 80px total bottom spacing minus 24px trailing section/subpage spacing. */
+  padding-bottom: 56px;
+  padding-top: 24px;
+
+  /* Keep active views in flow so host bottom padding applies. */
+  cr-view-manager [slot=view]:not(.closing) {
+    position: initial;
+  }
+}
+
 #noSearchResults {
   margin-top: 80px;
   text-align: center;

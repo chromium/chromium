@@ -24,6 +24,9 @@
 }
 
 :host-context([settings-refresh-2026]) {
+  min-height: 0;
+  padding-bottom: 24px;
+  position: relative;
 
   &:host(.multi-card) {
     display: flex;
@@ -38,7 +41,6 @@
   #headerLine {
     min-height: 0;
     padding: 0;
-    padding-top: 24px;
   }
 
   #closeButton {

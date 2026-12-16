@@ -121,6 +121,6 @@ settings-search-dropdown {
     min-width: auto;
     /* Add some padding to make room for borders and to prevent focus
      * indicators from being cropped. */
-    padding: 0 3px;
+    padding-inline: 3px;
   }
 }

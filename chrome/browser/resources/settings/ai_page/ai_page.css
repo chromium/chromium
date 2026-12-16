@@ -13,3 +13,7 @@
   display: block;
   padding-bottom: 24px;
 }
+
+:host-context([settings-refresh-2026]) {
+  padding-bottom: 0;
+}

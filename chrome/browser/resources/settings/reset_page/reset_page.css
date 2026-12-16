@@ -11,6 +11,7 @@
 #reset-button-container {
   display: flex;
   justify-content: center;
+  padding-bottom: 24px;
   padding-top: 16px;
 }
 
