@@ -43,7 +43,7 @@ class CrossDeviceTabsService : public KeyedService {
     kSignInPending,
     // Signed in, but local tab sync is off (not opted in).
     kLocalTabSyncOff,
-    // No remote devices active within 28 days (or device info sync is not yet
+    // No remote devices active within 14 days (or device info sync is not yet
     // ready).
     kNoOtherDevices,
     // All active remote devices are hidden locally.

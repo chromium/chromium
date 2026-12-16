@@ -42,8 +42,9 @@ namespace sync_sessions {
 
 namespace {
 
-// Matches `SessionSyncBridge`'s 28-day stale session threshold.
-constexpr base::TimeDelta kStaleSessionThreshold = base::Days(28);
+// Active recency cutoff for remote devices, matching the 14-day cross-device
+// expiry window.
+constexpr base::TimeDelta kActiveRecencyThreshold = base::Days(14);
 
 struct ResolvedRemoteDevices {
   std::vector<CrossDeviceTabsService::RemoteDeviceTabsEntry> visible_devices;
@@ -182,7 +183,7 @@ ResolvedRemoteDevices BuildVisibleEntriesFromDeviceInfoTracker(
           device_info_tracker,
           /*session_last_modified_times=*/
           base::flat_map<std::string, base::Time>(),
-          /*min_last_active_time=*/now - kStaleSessionThreshold);
+          /*min_last_active_time=*/now - kActiveRecencyThreshold);
   ResolvedRemoteDevices resolved;
   const bool visibility_enabled =
       SessionSyncPrefs::IsDeviceTabVisibilityEnabled();

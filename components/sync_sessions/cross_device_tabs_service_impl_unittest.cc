@@ -62,7 +62,7 @@ using ::testing::Field;
 using ::testing::IsEmpty;
 using ::testing::Test;
 
-constexpr base::TimeDelta kStaleSessionThreshold = base::Days(28);
+constexpr base::TimeDelta kActiveRecencyThreshold = base::Days(14);
 using OsType = ::syncer::DeviceInfo::OsType;
 
 constexpr char kPrimaryEmail[] = "primary@example.com";
@@ -499,9 +499,10 @@ TEST_F(CrossDeviceTabsServiceImplTest,
             CrossDeviceTabsService::Status::kUnavailable);
 }
 
-// Verifies that local devices, non-Chrome devices, and stale (`> 28 days`)
-// devices are excluded from `GetSnapshot()`, and that a null or non-syncing
-// `DeviceInfoTracker` returns `kNoOtherDevices`.
+// Verifies that local devices, non-Chrome devices, and stale (`> 14 days`)
+// devices are excluded from `GetSnapshot()`, while devices at the exact 14-day
+// `kActiveRecencyThreshold` boundary remain included, and that a null or
+// non-syncing `DeviceInfoTracker` returns `kNoOtherDevices`.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotExcludesLocalNonChromeStaleAndUnsyncedTracker) {
   SignInPrimaryAccount();
@@ -524,7 +525,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
       TestDeviceInfoBuilder(OsType::kWindows)
           .WithGuid("stale_guid")
           .WithClientName("Stale PC")
-          .WithLastUpdatedTimestamp(now - kStaleSessionThreshold -
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold -
                                     base::Microseconds(1))
           .Build());
 
@@ -532,14 +533,21 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(empty.status, CrossDeviceTabsService::Status::kNoOtherDevices);
   EXPECT_THAT(empty.visible_devices, IsEmpty());
 
-  // Adding an active remote device reports `kAvailable`, unless the tracker is
-  // not syncing or null.
-  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
-                               .WithGuid(kPhoneGuid)
-                               .WithClientName(kPhoneName)
-                               .WithLastUpdatedTimestamp(now - base::Minutes(5))
-                               .Build());
-  ASSERT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
+  // Exact `kActiveRecencyThreshold` age (`<= 14 days`) is included, unless the
+  // tracker is not syncing or null.
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacGuid)
+          .WithClientName("Boundary Mac")
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold)
+          .Build());
+  CrossDeviceTabsService::Snapshot boundary = GetSnapshot();
+  EXPECT_EQ(boundary.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      boundary.visible_devices,
+      ElementsAre(IsDeviceEntry(
+          kMacGuid, CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+          IsEmpty())));
 
   device_info_tracker_.SetIsSyncingOverride(false);
   EXPECT_EQ(GetSnapshot().status,
