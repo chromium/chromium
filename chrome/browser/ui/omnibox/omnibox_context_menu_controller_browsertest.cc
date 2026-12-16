@@ -179,7 +179,11 @@ class OmniboxContextMenuControllerBrowserTest : public InProcessBrowserTest {
           {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
             "inline"}}},
          {omnibox::internal::kWebUIOmniboxPopup, {}},
-         {omnibox::kContextManagementInComposebox, {}},
+         // `OmniboxContextMenuControllerSingleTabItemBrowserTest` covers the
+         // single tab item.
+         {omnibox::kContextManagementInComposebox,
+          {{omnibox::kContextManagementInComposeboxSingleTabMenuItem.name,
+            "false"}}},
          {omnibox::kContextManagementInOmnibox, {}},
          {contextual_tasks::kContextualTasks, {}}},
         /*disabled_features=*/{

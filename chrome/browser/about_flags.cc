@@ -1355,12 +1355,14 @@ const FeatureEntry::FeatureVariation
 
 const FeatureEntry::FeatureParam
     kContextManagementEnableTabDeselectionParams[] = {
-        {"enable_tab_deselection", "true"}};
+        {"enable_tab_deselection", "true"},
+        {"enable_single_tab_menu_item", "false"}};
 
 const FeatureEntry::FeatureParam
     kContextManagementKeepMenuOpenAndTabDeselectionParams[] = {
         {"KeepMenuOpenOnTabSelectForRealboxComposebox", "true"},
-        {"enable_tab_deselection", "true"}};
+        {"enable_tab_deselection", "true"},
+        {"enable_single_tab_menu_item", "false"}};
 
 const FeatureEntry::FeatureParam
     kContextManagementEnableSingleTabMenuItemParams[] = {

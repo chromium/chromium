@@ -3971,6 +3971,9 @@ TEST_F(ContextualSearchSessionHandleTest,
 
 TEST_F(ContextualSearchSessionHandleTest,
        DeleteTabContext_SupersededTokenDeletesTabsCurrentToken) {
+  // Without tab deselection, `DeleteTabContext()` deletes the current token.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(omnibox::kContextManagementInComposebox);
   EXPECT_CALL(*mock_controller_ptr_, StartFileUploadFlow(_, _, _))
       .Times(testing::AnyNumber());
 

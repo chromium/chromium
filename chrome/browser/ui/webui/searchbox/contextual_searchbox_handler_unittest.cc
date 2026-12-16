@@ -541,7 +541,9 @@ class ContextualSearchboxHandlerTest
     scoped_feature_list_.InitWithFeatures(
         {omnibox::kComposeboxDriveContextMenuOption,
          omnibox::kForceDriveDisclaimerAccepted},
-        {contextual_tasks::kContextualTasksLazyFetchClusterInfo});
+        {contextual_tasks::kContextualTasksLazyFetchClusterInfo,
+         // Context management is enabled by the tests that cover it.
+         omnibox::kContextManagementInComposebox});
 
     auto query_controller_config_params = std::make_unique<
         contextual_search::ContextualSearchContextController::ConfigParams>();

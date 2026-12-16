@@ -123,7 +123,9 @@ class ActiveTaskContextProviderImplTest : public testing::Test {
   }
 
   virtual void InitializeFeatureList() {
-    feature_list_.InitWithFeatures({kContextualTasks}, {});
+    // Context management is enabled by the tests that cover it.
+    feature_list_.InitWithFeatures({kContextualTasks},
+                                   {omnibox::kContextManagementInComposebox});
   }
 
   void TearDown() override {

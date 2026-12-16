@@ -12,12 +12,16 @@
 namespace omnibox {
 
 namespace {
+constexpr bool IS_ANDROID = !!BUILDFLAG(IS_ANDROID);
 constexpr bool IS_IOS = !!BUILDFLAG(IS_IOS);
 }  // namespace
 
-BASE_FEATURE(kContextManagementInComposebox, base::FEATURE_DISABLED_BY_DEFAULT);
+// Desktop only; iOS enables this through its own Co-browse field trial.
+BASE_FEATURE(kContextManagementInComposebox,
+             IS_ANDROID || IS_IOS ? base::FEATURE_DISABLED_BY_DEFAULT
+                                  : base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kTabFaviconChipsToCoins, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kContextManagementInOmnibox, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kContextManagementInOmnibox, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kContextMenuAnimationLimiting, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kComposeboxSkillsContextualTasks,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -68,12 +72,12 @@ const base::FeatureParam<bool>
     kContextManagementInComposeboxEnableTabDeselection(
         &kContextManagementInComposebox,
         "enable_tab_deselection",
-        IS_IOS);
+        true);
 
 const base::FeatureParam<bool> kContextManagementInComposeboxSingleTabMenuItem(
     &kContextManagementInComposebox,
     "enable_single_tab_menu_item",
-    false);
+    true);
 
 const base::FeatureParam<bool>
     kContextManagementInComposeboxTabStateUnification(

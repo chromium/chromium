@@ -255,8 +255,10 @@ TEST_F(OmniboxContextMenuControllerTest, GetMaxTabSuggestions_UsesServerLimit) {
   base::FieldTrialParams params;
   params[omnibox::kContextMenuMaxTabSuggestions.name] = "2";
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      omnibox::internal::kWebUIOmniboxAimPopup, params);
+  // Context management removes the feature param limit.
+  feature_list.InitWithFeaturesAndParameters(
+      {{omnibox::internal::kWebUIOmniboxAimPopup, params}},
+      {omnibox::kContextManagementInComposebox});
 
   // Initially should use feature param limit.
   EXPECT_EQ(controller()->GetMaxTabSuggestions(), std::optional<size_t>(2u));
@@ -574,8 +576,9 @@ TEST_F(OmniboxContextMenuControllerTest, IsTabCommandId_HandlesInfinity) {
     base::test::ScopedFeatureList feature_list;
     base::FieldTrialParams params;
     params[omnibox::kContextMenuMaxTabSuggestions.name] = "2";
-    feature_list.InitAndEnableFeatureWithParameters(
-        omnibox::internal::kWebUIOmniboxAimPopup, params);
+    feature_list.InitWithFeaturesAndParameters(
+        {{omnibox::internal::kWebUIOmniboxAimPopup, params}},
+        {omnibox::kContextManagementInComposebox});
 
     EXPECT_EQ(controller()->GetMaxTabSuggestions(), std::optional<size_t>(2u));
     EXPECT_TRUE(controller()->IsTabCommandId(33000));
