@@ -137,12 +137,13 @@ class CORE_EXPORT SandboxWorldObjectMirror final
       v8::Local<v8::Context> ctx,
       v8::Local<v8::Object> proxy_target) const;
 
-  // Creates and tracks an iterator state cell for a lazy collection iterator so
-  // Invalidate() clears its main-world snapshot on teardown.
+  // Creates and tracks an iterator state cell for a lazy collection or
+  // TypedArray iterator so Invalidate() clears its main-world reference on
+  // teardown.
   v8::MaybeLocal<v8::Object> CreateIteratorStateCell(
       v8::Isolate* isolate,
       v8::Local<v8::Context> sandbox_context,
-      v8::Local<v8::Array> raw_items);
+      v8::Local<v8::Object> raw_items);
 
   // Releases all cached main-world object references on world teardown.
   void Invalidate(v8::Isolate* isolate);

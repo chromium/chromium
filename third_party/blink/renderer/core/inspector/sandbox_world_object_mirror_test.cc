@@ -4,6 +4,10 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 
+#include <cstdint>
+#include <optional>
+
+#include "base/containers/span.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -1122,6 +1126,243 @@ TEST_F(SandboxWorldObjectMirrorTest, DateRegExpErrorAndURLReadOnly) {
                             "window.pat.lastIndex + ':' +"
                             "    window.when.getUTCFullYear() + ':' +"
                             "    window.traps.length"));
+}
+
+TEST_F(SandboxWorldObjectMirrorTest, BinaryBuffersAndViewsReadOnly) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    const buf = new ArrayBuffer(16);
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < 16; i++) {
+      bytes[i] = i + 1;
+    }
+    window.rawBuf = buf;
+    window.u8 = new Uint8Array(buf, 2, 4);
+    window.onHeapU8 = new Uint8Array([10, 20, 30]);
+    window.f16 = new Float16Array([1.5, -0.5]);
+    window.f64 = new Float64Array([1.5, -2.25]);
+    window.bi64 = new BigInt64Array([1234567890123456n]);
+    window.dv = new DataView(buf, 4, 8);
+    window.dv.settings = 'expando-ok';
+
+    // DataView buffer with known float32/float64/bigint64/biguint64 payloads.
+    const dvPayload = new ArrayBuffer(24);
+    const dvInit = new DataView(dvPayload);
+    dvInit.setFloat32(0, 3.5, true);
+    dvInit.setFloat64(4, -12.75, false);
+    dvInit.setBigInt64(12, -987654321012345n, true);
+    window.dvTypes = new DataView(dvPayload);
+
+    // Detached buffer and views.
+    const toDetach = new ArrayBuffer(8);
+    window.detachedTa = new Uint8Array(toDetach);
+    window.detachedDv = new DataView(toDetach);
+    toDetach.transfer();
+    window.detachedBuf = toDetach;
+
+    // Resizable ArrayBuffer + length-tracking TypedArray view.
+    window.resBuf = new ArrayBuffer(4, {maxByteLength: 16});
+    window.resView = new Uint8Array(window.resBuf);
+    window.resView.set([11, 22, 33, 44]);
+
+    // Buffer exceeding the 64 MiB per-slice sandbox read limit.
+    window.hugeBuf = new ArrayBuffer(65 * 1024 * 1024);
+    new Uint8Array(window.hugeBuf, 0, 4).set([7, 8, 9, 10]);
+
+    // Blink-created TypedArray (TextEncoder).
+    window.encoded = new TextEncoder().encode('abc');
+    'setup';
+  )JS"));
+
+  // Attach a SharedArrayBuffer and a cross-realm ArrayBuffer from C++ so the
+  // test runs without COOP/COEP headers or subframe creation.
+  {
+    v8::Context::Scope main_scope(main_context);
+    v8::MicrotasksScope microtasks_scope(
+        main_context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    auto sab = v8::SharedArrayBuffer::New(isolate, 4);
+    std::optional<base::span<uint8_t>> sab_span =
+        sab->GetBackingStore()->MutableByteSpan();
+    ASSERT_TRUE(sab_span.has_value());
+    base::span<uint8_t> dst(*sab_span);
+    dst[0] = 41;
+    dst[1] = 42;
+    dst[2] = 43;
+    dst[3] = 44;
+    ASSERT_TRUE(
+        main_context->Global()
+            ->Set(main_context, V8AtomicString(isolate, "sharedBuf"), sab)
+            .FromMaybe(false));
+
+    auto other_realm = v8::Context::New(isolate);
+    v8::Local<v8::ArrayBuffer> other_buf;
+    {
+      v8::Context::Scope other_scope(other_realm);
+      other_buf = v8::ArrayBuffer::New(isolate, 8);
+    }
+    ASSERT_TRUE(main_context->Global()
+                    ->Set(main_context,
+                          V8AtomicString(isolate, "crossRealmBuf"), other_buf)
+                    .FromMaybe(false));
+  }
+
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsNamed = (fn, errName) => {
+        try { fn(); return false; } catch (err) { return err.name === errName; }
+      };
+
+      const copiedBuf = rawBuf.slice(0, 4);
+      new Uint8Array(copiedBuf)[0] = 255;
+      const copiedTa = u8.slice(1, 3);
+      copiedTa[0] = 99;
+      const copiedOnHeap = onHeapU8.slice(1);
+      copiedOnHeap[0] = 99;
+
+      // Negative non-integer slice bounds truncate toward zero first.
+      const negZeroSlice = new Uint8Array(rawBuf.slice(-0.5));
+      const negOneSlice = new Uint8Array(rawBuf.slice(-1.5));
+
+      // SharedArrayBuffer exposes growable (not resizable/detached) and slices
+      // into an isolated sandbox ArrayBuffer.
+      const sabSlice = new Uint8Array(sharedBuf.slice(1, 3));
+
+      // Direct constructor wrapping of mirrored ArrayBuffer does not work;
+      // rawBuf.slice() is the supported copy-out path.
+      const directUint8 = new Uint8Array(rawBuf);
+
+      const iter = u8[Symbol.iterator]();
+
+      return String(
+        rawBuf instanceof ArrayBuffer &&
+        Object.prototype.toString.call(rawBuf) === '[object ArrayBuffer]' &&
+        rawBuf.byteLength === 16 &&
+        rawBuf.detached === false &&
+        typeof rawBuf.transfer === 'undefined' &&
+        typeof rawBuf.resize === 'undefined' &&
+        !('transfer' in rawBuf) &&
+        !('resize' in rawBuf) &&
+        copiedBuf instanceof ArrayBuffer &&
+        copiedBuf.byteLength === 4 &&
+        negZeroSlice.length === 16 &&
+        negZeroSlice[0] === 1 &&
+        negOneSlice.length === 1 &&
+        negOneSlice[0] === 16 &&
+        directUint8.length === 0 &&
+        throwsNamed(() => new DataView(rawBuf), 'TypeError') &&
+        sharedBuf instanceof SharedArrayBuffer &&
+        Object.prototype.toString.call(sharedBuf) ===
+            '[object SharedArrayBuffer]' &&
+        sharedBuf.byteLength === 4 &&
+        sharedBuf.maxByteLength === 4 &&
+        sharedBuf.growable === false &&
+        !('resizable' in sharedBuf) &&
+        !('detached' in sharedBuf) &&
+        sabSlice.join(',') === '42,43' &&
+        u8 instanceof Uint8Array &&
+        Object.prototype.toString.call(u8) === '[object Uint8Array]' &&
+        u8.length === 4 &&
+        u8.byteOffset === 2 &&
+        u8.BYTES_PER_ELEMENT === 1 &&
+        u8.buffer === rawBuf &&
+        u8[0] === 3 &&
+        u8[3] === 6 &&
+        ('2' in u8) &&
+        !('4' in u8) &&
+        Object.keys(u8).join(',') === '0,1,2,3' &&
+        Object.getPrototypeOf(iter) === Iterator.prototype &&
+        [...u8].join(',') === '3,4,5,6' &&
+        u8.slice().join(',') === '3,4,5,6' &&
+        copiedTa instanceof Uint8Array &&
+        copiedTa.length === 2 &&
+        copiedTa[1] === 5 &&
+        copiedOnHeap.join(',') === '99,30' &&
+        onHeapU8[1] === 20 &&
+        typeof u8.set === 'undefined' &&
+        typeof u8.fill === 'undefined' &&
+        typeof u8.subarray === 'undefined' &&
+        typeof u8.indexOf === 'undefined' &&
+        !('set' in u8) &&
+        !('indexOf' in u8) &&
+        throwsNamed(() => { u8[0] = 77; }, 'TypeError') &&
+        f16 instanceof Float16Array &&
+        f16[0] === 1.5 &&
+        f16[1] === -0.5 &&
+        [...f16].join(',') === '1.5,-0.5' &&
+        f64 instanceof Float64Array &&
+        f64[0] === 1.5 &&
+        f64[1] === -2.25 &&
+        bi64 instanceof BigInt64Array &&
+        bi64[0] === 1234567890123456n &&
+        dv instanceof DataView &&
+        Object.prototype.toString.call(dv) === '[object DataView]' &&
+        dv.byteLength === 8 &&
+        dv.byteOffset === 4 &&
+        dv.buffer === rawBuf &&
+        dv.settings === 'expando-ok' &&
+        dv.getUint8(0) === 5 &&
+        dv.getUint8(-0.5) === 5 &&
+        dv.getUint16(0, false) === 0x0506 &&
+        dv.getUint16(0, true) === 0x0605 &&
+        typeof dv.setUint8 === 'undefined' &&
+        typeof dv.setUint32 === 'undefined' &&
+        !('setUint8' in dv) &&
+        throwsNamed(() => dv.getUint8(-1), 'RangeError') &&
+        throwsNamed(() => dv.getUint8(8), 'RangeError') &&
+        throwsNamed(() => dv.getUint8(1e30), 'RangeError') &&
+        throwsNamed(() => dv.getUint8(Infinity), 'RangeError') &&
+        dvTypes.getFloat32(0, true) === 3.5 &&
+        dvTypes.getFloat64(4, false) === -12.75 &&
+        dvTypes.getBigInt64(12, true) === -987654321012345n &&
+        dvTypes.getBigUint64(12, true) ===
+            BigInt.asUintN(64, -987654321012345n) &&
+        detachedBuf.detached === true &&
+        detachedBuf.byteLength === 0 &&
+        throwsNamed(() => detachedBuf.slice(), 'TypeError') &&
+        detachedTa[0] === undefined &&
+        throwsNamed(() => detachedTa.slice(), 'TypeError') &&
+        throwsNamed(() => detachedDv.getUint8(0), 'TypeError') &&
+        resBuf.resizable === true &&
+        resBuf.byteLength === 4 &&
+        resBuf.maxByteLength === 16 &&
+        resView.length === 4 &&
+        [...resView].join(',') === '11,22,33,44' &&
+        throwsNamed(() => hugeBuf.slice(), 'RangeError') &&
+        new Uint8Array(hugeBuf.slice(0, 4)).join(',') === '7,8,9,10' &&
+        encoded instanceof Uint8Array &&
+        [...encoded].join(',') === '97,98,99' &&
+        typeof crossRealmBuf === 'undefined'
+      );
+    })();
+  )JS"));
+
+  // Resizing the main-world resizable ArrayBuffer is reflected in the
+  // length-tracking view without recreating the proxy.
+  EXPECT_EQ("resized", Run(main_context, R"JS(
+    resBuf.resize(6);
+    resView[4] = 55;
+    resView[5] = 66;
+    'resized';
+  )JS"));
+  EXPECT_EQ("6:11,22,33,44,55,66",
+            Run(context, "resBuf.byteLength + ':' + [...resView].join(',')"));
+
+  // Main-world backing bytes remain completely unmodified.
+  EXPECT_EQ("1:3:4:20",
+            Run(main_context,
+                "new Uint8Array(rawBuf)[0] + ':' + u8[0] + ':' + u8[1] + ':' +"
+                "    onHeapU8[1]"));
 }
 
 }  // namespace blink

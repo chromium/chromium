@@ -5,9 +5,11 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_UTIL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_UTIL_H_
 
+#include <cstddef>
 #include <cstdint>
 
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "v8/include/v8-forward.h"
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-object.h"
@@ -48,6 +50,14 @@ enum class TargetKind : int32_t {
   kError = 8,
   // Read-only Blink URL wrapper exempted from the default opaque-wrapper rule.
   kUrl = 9,
+  // Read-only JS ArrayBuffer or SharedArrayBuffer (slice() copies out an
+  // isolated sandbox-owned ArrayBuffer).
+  kArrayBuffer = 10,
+  // Read-only JS TypedArray view (indexed reads and lazy iteration; slice()
+  // copies out an isolated sandbox-owned TypedArray).
+  kTypedArray = 11,
+  // Read-only JS DataView (bounds-checked get* readers only).
+  kDataView = 12,
 };
 
 struct PropertyDescriptorFlags {
@@ -55,6 +65,8 @@ struct PropertyDescriptorFlags {
   bool enumerable = false;
   bool configurable = false;
 };
+
+bool IsBuiltinBinaryBufferOrView(v8::Local<v8::Object> obj);
 
 bool IsDestroyedOrMissingMirror(const v8::FunctionCallbackInfo<v8::Value>& info,
                                 ScriptState*& out_state,
@@ -66,6 +78,11 @@ bool UnpackCellObject(v8::Local<v8::Data> data,
 bool UnpackCell(v8::Local<v8::Data> data,
                 v8::Local<v8::Object>& out_target,
                 TargetKind& out_kind);
+
+v8::Local<v8::TypedArray> NewSandboxTypedArrayMatching(
+    v8::Local<v8::TypedArray> main_ta,
+    v8::Local<v8::ArrayBuffer> buf,
+    size_t length);
 
 // Trap dispatch helpers for read-only built-in and collection mirrored proxies.
 // Each returns true when it set `info.GetReturnValue()` and handled the trap.
@@ -89,7 +106,8 @@ bool HandleBuiltinStringGetTrap(
     const StringView& prop_name,
     const v8::FunctionCallbackInfo<v8::Value>& info);
 
-bool HandleBuiltinHasTrap(TargetKind kind,
+bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
+                          TargetKind kind,
                           const StringView& prop_name,
                           const v8::FunctionCallbackInfo<v8::Value>& info);
 

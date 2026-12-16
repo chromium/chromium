@@ -4,11 +4,19 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror_util.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <string_view>
 #include <utility>
 
+#include "base/bit_cast.h"
 #include "base/containers/span.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
@@ -21,6 +29,7 @@
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "v8/include/v8-array-buffer.h"
 #include "v8/include/v8-container.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-date.h"
@@ -31,6 +40,7 @@
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 #include "v8/include/v8-regexp.h"
+#include "v8/include/v8-typed-array.h"
 
 namespace blink::sandbox_world_object_mirror_internal {
 
@@ -349,17 +359,11 @@ v8::Local<v8::Value> GetSandboxIteratorPrototype(
   return iter_proto;
 }
 
-template <LazyIterMode kMode>
-v8::MaybeLocal<v8::Object> CreateLazyIterator(
+v8::MaybeLocal<v8::Object> CreateSandboxIteratorObject(
     v8::Isolate* isolate,
     v8::Local<v8::Context> sandbox_context,
-    SandboxWorldObjectMirror* mirror,
-    v8::Local<v8::Array> raw_items) {
-  v8::Local<v8::Object> iter_state;
-  if (!mirror->CreateIteratorStateCell(isolate, sandbox_context, raw_items)
-           .ToLocal(&iter_state)) {
-    return v8::MaybeLocal<v8::Object>();
-  }
+    v8::FunctionCallback next_cb,
+    v8::Local<v8::Value> state_data) {
   v8::Local<v8::Value> iter_proto =
       GetSandboxIteratorPrototype(isolate, sandbox_context);
   if (isolate->IsExecutionTerminating()) {
@@ -370,8 +374,8 @@ v8::MaybeLocal<v8::Object> CreateLazyIterator(
           ? v8::Object::New(isolate, iter_proto, nullptr, nullptr, 0)
           : v8::Object::New(isolate);
   v8::Local<v8::Function> next_fn;
-  if (!v8::Function::New(sandbox_context, LazyIteratorNextCallback<kMode>,
-                         iter_state, 0, v8::ConstructorBehavior::kThrow)
+  if (!v8::Function::New(sandbox_context, next_cb, state_data, 0,
+                         v8::ConstructorBehavior::kThrow)
            .ToLocal(&next_fn)) {
     return v8::MaybeLocal<v8::Object>();
   }
@@ -394,6 +398,21 @@ v8::MaybeLocal<v8::Object> CreateLazyIterator(
     }
   }
   return iter;
+}
+
+template <LazyIterMode kMode>
+v8::MaybeLocal<v8::Object> CreateLazyIterator(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> sandbox_context,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Array> raw_items) {
+  v8::Local<v8::Object> iter_state;
+  if (!mirror->CreateIteratorStateCell(isolate, sandbox_context, raw_items)
+           .ToLocal(&iter_state)) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  return CreateSandboxIteratorObject(
+      isolate, sandbox_context, LazyIteratorNextCallback<kMode>, iter_state);
 }
 
 // --- Read-only Map and Set container methods (O(1) get/has, plus forEach) ---
@@ -1169,6 +1188,579 @@ void ErrorToStringCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
   info.GetReturnValue().Set(V8String(isolate, sb.ToString()));
 }
 
+size_t ClampSliceIndex(double raw, size_t len) {
+  if (std::isnan(raw)) {
+    return 0;
+  }
+  raw = std::trunc(raw);
+  const double len_double = static_cast<double>(len);
+  if (raw < 0) {
+    double shifted = len_double + raw;
+    return shifted <= 0 ? 0 : static_cast<size_t>(shifted);
+  }
+  if (raw >= len_double) {
+    return len;
+  }
+  return static_cast<size_t>(raw);
+}
+
+struct ParsedSliceArguments {
+  std::optional<double> begin;
+  std::optional<double> end;
+};
+
+// Converts optional `begin` and `end` slice arguments up front before reading
+// buffer length or detached state so valueOf() hooks cannot observe or race
+// with partially validated bounds.
+std::optional<ParsedSliceArguments> ParseSliceArguments(
+    v8::Local<v8::Context> ctx,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ParsedSliceArguments args;
+  if (info.Length() > 0 && !info[0]->IsUndefined()) {
+    double begin_num = 0;
+    if (!info[0]->NumberValue(ctx).To(&begin_num)) {
+      return std::nullopt;
+    }
+    args.begin = begin_num;
+  }
+  if (info.Length() > 1 && !info[1]->IsUndefined()) {
+    double end_num = 0;
+    if (!info[1]->NumberValue(ctx).To(&end_num)) {
+      return std::nullopt;
+    }
+    args.end = end_num;
+  }
+  return args;
+}
+
+std::pair<size_t, size_t> ResolveSliceBounds(const ParsedSliceArguments& args,
+                                             size_t len) {
+  size_t begin = args.begin ? ClampSliceIndex(*args.begin, len) : 0;
+  size_t end = args.end ? ClampSliceIndex(*args.end, len) : len;
+  size_t count = end > begin ? end - begin : 0;
+  return {begin, count};
+}
+
+v8::MaybeLocal<v8::ArrayBuffer> AllocateBoundedSliceBuffer(
+    v8::Isolate* isolate,
+    size_t byte_len,
+    const char* limit_error,
+    const char* alloc_error) {
+  // Cap per-call byte copies in ArrayBuffer.slice() / TypedArray.slice() so a
+  // script cannot trigger an excessive single allocation.
+  static constexpr size_t kMaxCopySliceBytes = 64 * 1024 * 1024;
+  if (byte_len > kMaxCopySliceBytes) {
+    V8ThrowException::ThrowRangeError(isolate, limit_error);
+    return v8::MaybeLocal<v8::ArrayBuffer>();
+  }
+  v8::Local<v8::ArrayBuffer> copy;
+  if (!v8::ArrayBuffer::MaybeNew(isolate, byte_len).ToLocal(&copy)) {
+    V8ThrowException::ThrowRangeError(isolate, alloc_error);
+    return v8::MaybeLocal<v8::ArrayBuffer>();
+  }
+  return copy;
+}
+
+void ArrayBufferSliceCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> target;
+  TargetKind kind = TargetKind::kOpaque;
+  if (!UnpackCell(info.Data(), target, kind) ||
+      (!target->IsArrayBuffer() && !target->IsSharedArrayBuffer())) {
+    return;
+  }
+  std::optional<ParsedSliceArguments> args = ParseSliceArguments(ctx, info);
+  if (!args) {
+    return;
+  }
+  auto src = target.As<v8::ArrayBufferBase>();
+  if (src->WasDetached()) {
+    V8ThrowException::ThrowTypeError(isolate,
+                                     "Cannot slice a detached ArrayBuffer.");
+    return;
+  }
+  auto [begin, slice_len] = ResolveSliceBounds(*args, src->ByteLength());
+  v8::Local<v8::ArrayBuffer> copy;
+  if (!AllocateBoundedSliceBuffer(
+           isolate, slice_len, "ArrayBuffer slice exceeds sandbox read limit.",
+           "ArrayBuffer allocation failed.")
+           .ToLocal(&copy)) {
+    return;
+  }
+  if (slice_len > 0) {
+    src->CopyArrayBufferBytes(begin, slice_len, copy, 0);
+  }
+  info.GetReturnValue().Set(copy);
+}
+
+StringView GetTypedArrayTag(v8::Local<v8::TypedArray> ta) {
+  if (ta->IsUint8Array()) {
+    return "Uint8Array";
+  }
+  if (ta->IsUint8ClampedArray()) {
+    return "Uint8ClampedArray";
+  }
+  if (ta->IsInt8Array()) {
+    return "Int8Array";
+  }
+  if (ta->IsUint16Array()) {
+    return "Uint16Array";
+  }
+  if (ta->IsInt16Array()) {
+    return "Int16Array";
+  }
+  if (ta->IsUint32Array()) {
+    return "Uint32Array";
+  }
+  if (ta->IsInt32Array()) {
+    return "Int32Array";
+  }
+  if (ta->IsFloat16Array()) {
+    return "Float16Array";
+  }
+  if (ta->IsFloat32Array()) {
+    return "Float32Array";
+  }
+  if (ta->IsFloat64Array()) {
+    return "Float64Array";
+  }
+  if (ta->IsBigInt64Array()) {
+    return "BigInt64Array";
+  }
+  if (ta->IsBigUint64Array()) {
+    return "BigUint64Array";
+  }
+  return "TypedArray";
+}
+
+size_t GetTypedArrayElementSize(v8::Local<v8::TypedArray> ta) {
+  if (ta->IsUint8Array() || ta->IsUint8ClampedArray() || ta->IsInt8Array()) {
+    return 1;
+  }
+  if (ta->IsUint16Array() || ta->IsInt16Array() || ta->IsFloat16Array()) {
+    return 2;
+  }
+  if (ta->IsUint32Array() || ta->IsInt32Array() || ta->IsFloat32Array()) {
+    return 4;
+  }
+  if (ta->IsFloat64Array() || ta->IsBigInt64Array() || ta->IsBigUint64Array()) {
+    return 8;
+  }
+  return 1;
+}
+
+bool IsTypedArrayDetached(v8::Local<v8::TypedArray> ta) {
+  return ta->HasBuffer() && ta->GetBuffer()->WasDetached();
+}
+
+std::optional<size_t> TryParseCanonicalArrayIndex(const StringView& name) {
+  if (name.empty()) {
+    return std::nullopt;
+  }
+  if (name == "0") {
+    return 0;
+  }
+  static constexpr uint64_t kMaxSafeInteger = 9007199254740991ULL;
+  static constexpr uint64_t kMaxIndex =
+      std::min<uint64_t>(kMaxSafeInteger, std::numeric_limits<size_t>::max());
+  auto ParseSpan = [&](auto chars) -> std::optional<size_t> {
+    if (chars[0] == '0') {
+      return std::nullopt;
+    }
+    base::CheckedNumeric<uint64_t> parsed = 0;
+    uint64_t value = 0;
+    for (auto character : chars) {
+      if (character < '0' || character > '9') {
+        return std::nullopt;
+      }
+      parsed = parsed * 10 + static_cast<uint64_t>(character - '0');
+      if (!parsed.AssignIfValid(&value) || value > kMaxIndex) {
+        return std::nullopt;
+      }
+    }
+    return base::checked_cast<size_t>(value);
+  };
+  return name.Is8Bit() ? ParseSpan(name.Span8()) : ParseSpan(name.Span16());
+}
+
+template <typename T>
+T ReadNativeEndian(base::span<const uint8_t, sizeof(T)> bytes) {
+  std::array<uint8_t, sizeof(T)> buf{};
+  base::span(buf).copy_from(bytes);
+  return base::bit_cast<T>(buf);
+}
+
+v8::MaybeLocal<v8::Value> ReadTypedArrayElement(v8::Isolate* isolate,
+                                                v8::Local<v8::Context> ctx,
+                                                v8::Local<v8::TypedArray> ta,
+                                                size_t index) {
+  if (IsTypedArrayDetached(ta) || index >= ta->Length()) {
+    return v8::Undefined(isolate);
+  }
+  size_t elem_size = GetTypedArrayElementSize(ta);
+  size_t byte_offset = 0;
+  size_t byte_end = 0;
+  if (!base::CheckMul(index, elem_size).AssignIfValid(&byte_offset) ||
+      !base::CheckAdd(byte_offset, elem_size).AssignIfValid(&byte_end)) {
+    return v8::Undefined(isolate);
+  }
+  std::array<uint8_t, 64> storage{};
+  base::span<const uint8_t> contents = ta->GetContents(storage);
+  if (byte_end > contents.size()) {
+    return v8::Undefined(isolate);
+  }
+  base::span<const uint8_t> elem_bytes =
+      contents.subspan(byte_offset, elem_size);
+
+  if (ta->IsUint8Array() || ta->IsUint8ClampedArray()) {
+    return v8::Integer::NewFromUnsigned(isolate, elem_bytes[0]);
+  }
+  if (ta->IsInt8Array()) {
+    return v8::Integer::New(isolate,
+                            ReadNativeEndian<int8_t>(elem_bytes.first<1>()));
+  }
+  if (ta->IsUint16Array()) {
+    return v8::Integer::NewFromUnsigned(
+        isolate, ReadNativeEndian<uint16_t>(elem_bytes.first<2>()));
+  }
+  if (ta->IsInt16Array()) {
+    return v8::Integer::New(isolate,
+                            ReadNativeEndian<int16_t>(elem_bytes.first<2>()));
+  }
+  if (ta->IsUint32Array()) {
+    return v8::Integer::NewFromUnsigned(
+        isolate, ReadNativeEndian<uint32_t>(elem_bytes.first<4>()));
+  }
+  if (ta->IsInt32Array()) {
+    return v8::Integer::New(isolate,
+                            ReadNativeEndian<int32_t>(elem_bytes.first<4>()));
+  }
+  if (ta->IsFloat32Array()) {
+    return v8::Number::New(
+        isolate,
+        static_cast<double>(ReadNativeEndian<float>(elem_bytes.first<4>())));
+  }
+  if (ta->IsFloat64Array()) {
+    return v8::Number::New(isolate,
+                           ReadNativeEndian<double>(elem_bytes.first<8>()));
+  }
+  if (ta->IsBigInt64Array()) {
+    return v8::BigInt::New(isolate,
+                           ReadNativeEndian<int64_t>(elem_bytes.first<8>()));
+  }
+  if (ta->IsBigUint64Array()) {
+    return v8::BigInt::NewFromUnsigned(
+        isolate, ReadNativeEndian<uint64_t>(elem_bytes.first<8>()));
+  }
+  if (ta->IsFloat16Array()) {
+    v8::Local<v8::ArrayBuffer> one_buf;
+    if (!v8::ArrayBuffer::MaybeNew(isolate, 2).ToLocal(&one_buf)) {
+      return v8::MaybeLocal<v8::Value>();
+    }
+    std::optional<base::span<uint8_t>> dst_span =
+        one_buf->GetBackingStore()->MutableByteSpan();
+    if (!dst_span || dst_span->size() < 2) {
+      return v8::MaybeLocal<v8::Value>();
+    }
+    dst_span->copy_prefix_from(elem_bytes.first<2>());
+    auto view = v8::Float16Array::New(one_buf, 0, 1);
+    return view->Get(ctx, 0);
+  }
+  return v8::Undefined(isolate);
+}
+
+bool CopyTypedArraySliceBytes(v8::Isolate* isolate,
+                              v8::Local<v8::TypedArray> ta,
+                              v8::Local<v8::ArrayBufferBase> buf,
+                              size_t rel_byte_offset,
+                              size_t byte_len,
+                              v8::Local<v8::ArrayBuffer> copy_buf) {
+  if (!buf.IsEmpty()) {
+    size_t abs_byte_offset = 0;
+    if (!base::CheckAdd(ta->ByteOffset(), rel_byte_offset)
+             .AssignIfValid(&abs_byte_offset)) {
+      V8ThrowException::ThrowRangeError(
+          isolate, "TypedArray slice exceeds sandbox read limit.");
+      return false;
+    }
+    buf->CopyArrayBufferBytes(abs_byte_offset, byte_len, copy_buf, 0);
+    return true;
+  }
+  std::array<uint8_t, 64> storage{};
+  base::span<const uint8_t> contents = ta->GetContents(storage);
+  std::optional<base::span<uint8_t>> dst_span =
+      copy_buf->GetBackingStore()->MutableByteSpan();
+  size_t byte_end = 0;
+  if (dst_span &&
+      base::CheckAdd(rel_byte_offset, byte_len).AssignIfValid(&byte_end) &&
+      byte_end <= contents.size() && byte_len <= dst_span->size()) {
+    dst_span->copy_prefix_from(contents.subspan(rel_byte_offset, byte_len));
+  }
+  return true;
+}
+
+void TypedArraySliceCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> target;
+  TargetKind kind = TargetKind::kOpaque;
+  if (!UnpackCell(info.Data(), target, kind) || !target->IsTypedArray()) {
+    return;
+  }
+  std::optional<ParsedSliceArguments> args = ParseSliceArguments(ctx, info);
+  if (!args) {
+    return;
+  }
+  auto ta = target.As<v8::TypedArray>();
+  v8::Local<v8::ArrayBufferBase> buf;
+  if (ta->HasBuffer()) {
+    buf = ta->GetBuffer();
+    if (buf->WasDetached()) {
+      V8ThrowException::ThrowTypeError(isolate,
+                                       "Cannot slice a detached TypedArray.");
+      return;
+    }
+  }
+  auto [begin, element_count] = ResolveSliceBounds(*args, ta->Length());
+  size_t elem_size = GetTypedArrayElementSize(ta);
+  size_t byte_len = 0;
+  size_t rel_byte_offset = 0;
+  if (!base::CheckMul(element_count, elem_size).AssignIfValid(&byte_len) ||
+      !base::CheckMul(begin, elem_size).AssignIfValid(&rel_byte_offset)) {
+    V8ThrowException::ThrowRangeError(
+        isolate, "TypedArray slice exceeds sandbox read limit.");
+    return;
+  }
+  v8::Local<v8::ArrayBuffer> copy_buf;
+  if (!AllocateBoundedSliceBuffer(
+           isolate, byte_len, "TypedArray slice exceeds sandbox read limit.",
+           "TypedArray allocation failed.")
+           .ToLocal(&copy_buf)) {
+    return;
+  }
+  if (byte_len > 0 &&
+      !CopyTypedArraySliceBytes(isolate, ta, buf, rel_byte_offset, byte_len,
+                                copy_buf)) {
+    return;
+  }
+  info.GetReturnValue().Set(
+      NewSandboxTypedArrayMatching(ta, copy_buf, element_count));
+}
+
+void TypedArrayIteratorNextCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> state_cell;
+  if (!UnpackCellObject(info.Data(), state_cell)) {
+    return;
+  }
+  v8::Local<v8::Data> ta_data = state_cell->GetInternalField(kCellTargetIndex);
+  v8::Local<v8::Data> index_data = state_cell->GetInternalField(kCellKindIndex);
+  if (ta_data.IsEmpty() || !ta_data->IsValue() || index_data.IsEmpty() ||
+      !index_data->IsValue()) {
+    return;
+  }
+  auto ta_val = ta_data.As<v8::Value>();
+  auto index_val = index_data.As<v8::Value>();
+  if (ta_val->IsUndefined()) {
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  if (!ta_val->IsTypedArray() || !index_val->IsNumber()) {
+    return;
+  }
+  auto ta = ta_val.As<v8::TypedArray>();
+  double raw_index = index_val.As<v8::Number>()->Value();
+  if (!base::IsValueInRangeForNumericType<size_t>(raw_index)) {
+    state_cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  auto index = static_cast<size_t>(raw_index);
+  if (IsTypedArrayDetached(ta) || index >= ta->Length()) {
+    state_cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  state_cell->SetInternalField(
+      kCellKindIndex, v8::Number::New(isolate, static_cast<double>(index + 1)));
+  v8::Local<v8::Value> elem;
+  if (ReadTypedArrayElement(isolate, ctx, ta, index).ToLocal(&elem)) {
+    SetIteratorStep(isolate, ctx, elem, IteratorStepState::kYielded, info);
+  }
+}
+
+void TypedArrayIteratorCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> target;
+  TargetKind kind = TargetKind::kOpaque;
+  if (!UnpackCell(info.Data(), target, kind) || !target->IsTypedArray()) {
+    return;
+  }
+  v8::Local<v8::Object> iter_state;
+  v8::Local<v8::Object> iter;
+  if (mirror->CreateIteratorStateCell(isolate, ctx, target)
+          .ToLocal(&iter_state) &&
+      CreateSandboxIteratorObject(isolate, ctx, TypedArrayIteratorNextCallback,
+                                  iter_state)
+          .ToLocal(&iter)) {
+    info.GetReturnValue().Set(iter);
+  }
+}
+
+size_t GetDataViewGetterSize(const StringView& name) {
+  if (name == "getInt8" || name == "getUint8") {
+    return 1;
+  }
+  if (name == "getInt16" || name == "getUint16" || name == "getFloat16") {
+    return 2;
+  }
+  if (name == "getInt32" || name == "getUint32" || name == "getFloat32") {
+    return 4;
+  }
+  if (name == "getFloat64" || name == "getBigInt64" || name == "getBigUint64") {
+    return 8;
+  }
+  return 0;
+}
+
+// Parses and validates the DataView getter byte-offset argument up front before
+// reading detached/length state, returning the absolute offset into `dv`'s
+// backing buffer or `std::nullopt` after throwing an exception.
+std::optional<size_t> ResolveDataViewReadOffset(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    const v8::FunctionCallbackInfo<v8::Value>& info,
+    v8::Local<v8::DataView> dv,
+    size_t elem_size) {
+  double offset_num = 0;
+  if (info.Length() > 0 && !info[0]->IsUndefined() &&
+      !info[0]->NumberValue(ctx).To(&offset_num)) {
+    return std::nullopt;
+  }
+  if (std::isnan(offset_num)) {
+    offset_num = 0;
+  }
+  double truncated_offset = std::trunc(offset_num);
+  if (truncated_offset == 0) {
+    truncated_offset = 0;
+  }
+  if (!std::isfinite(truncated_offset) ||
+      !base::IsValueInRangeForNumericType<size_t>(truncated_offset)) {
+    V8ThrowException::ThrowRangeError(
+        isolate, "Offset is outside the bounds of the DataView.");
+    return std::nullopt;
+  }
+  v8::Local<v8::ArrayBufferBase> buf = dv->GetBuffer();
+  if (buf->WasDetached()) {
+    V8ThrowException::ThrowTypeError(isolate,
+                                     "Cannot read from a detached DataView.");
+    return std::nullopt;
+  }
+  auto rel_offset = static_cast<size_t>(truncated_offset);
+  size_t dv_len = dv->ByteLength();
+  size_t abs_offset = 0;
+  if (rel_offset > dv_len || elem_size > dv_len - rel_offset ||
+      !base::CheckAdd(dv->ByteOffset(), rel_offset)
+           .AssignIfValid(&abs_offset)) {
+    V8ThrowException::ThrowRangeError(
+        isolate, "Offset is outside the bounds of the DataView.");
+    return std::nullopt;
+  }
+  return abs_offset;
+}
+
+void DataViewGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Data> data = info.Data();
+  if (data.IsEmpty() || !data->IsValue()) {
+    return;
+  }
+  auto data_val = data.As<v8::Value>();
+  if (!data_val->IsArray()) {
+    return;
+  }
+  auto pair = data_val.As<v8::Array>();
+  v8::Local<v8::Value> cell_val;
+  v8::Local<v8::Value> name_val;
+  if (!pair->Get(ctx, 0).ToLocal(&cell_val) ||
+      !pair->Get(ctx, 1).ToLocal(&name_val) || !name_val->IsString()) {
+    return;
+  }
+  v8::Local<v8::Object> target;
+  TargetKind kind = TargetKind::kOpaque;
+  if (!UnpackCell(cell_val, target, kind) || !target->IsDataView()) {
+    return;
+  }
+  const auto name_str = name_val.As<v8::String>();
+  String method_name = ToCoreString(isolate, name_str);
+  size_t elem_size = GetDataViewGetterSize(method_name);
+  if (elem_size == 0) {
+    return;
+  }
+  auto dv = target.As<v8::DataView>();
+  std::optional<size_t> abs_offset =
+      ResolveDataViewReadOffset(isolate, ctx, info, dv, elem_size);
+  if (!abs_offset) {
+    return;
+  }
+  v8::Local<v8::ArrayBuffer> scratch_buf;
+  if (!v8::ArrayBuffer::MaybeNew(isolate, elem_size).ToLocal(&scratch_buf)) {
+    return;
+  }
+  dv->GetBuffer()->CopyArrayBufferBytes(*abs_offset, elem_size, scratch_buf, 0);
+  auto scratch_dv = v8::DataView::New(scratch_buf, 0, elem_size);
+  v8::Local<v8::Value> fn_val;
+  if (!scratch_dv->Get(ctx, name_str).ToLocal(&fn_val) ||
+      !fn_val->IsFunction()) {
+    return;
+  }
+  auto args = std::to_array<v8::Local<v8::Value>>({
+      v8::Integer::New(isolate, 0),
+      info.Length() > 1 ? info[1]
+                        : v8::Boolean::New(isolate, false).As<v8::Value>(),
+  });
+  v8::Local<v8::Value> result;
+  if (fn_val.As<v8::Function>()
+          ->Call(ctx, scratch_dv, info.Length() > 1 ? 2 : 1, args.data())
+          .ToLocal(&result)) {
+    info.GetReturnValue().Set(result);
+  }
+}
+
 void URLToStringCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
   ScriptState* state = nullptr;
   SandboxWorldObjectMirror* mirror = nullptr;
@@ -1556,6 +2148,137 @@ bool HandleURLStringGet(v8::Isolate* isolate,
   return false;
 }
 
+bool HandleArrayBufferStringGet(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::ArrayBufferBase> buf,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  bool is_shared = buf->IsSharedArrayBuffer();
+  if (prop_name == "byteLength") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(buf->ByteLength())));
+    return true;
+  }
+  if (prop_name == "maxByteLength") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(buf->MaxByteLength())));
+    return true;
+  }
+  if (is_shared) {
+    if (prop_name == "growable") {
+      info.GetReturnValue().Set(buf->IsResizableByUserJavaScript());
+      return true;
+    }
+  } else {
+    if (prop_name == "resizable") {
+      info.GetReturnValue().Set(buf->IsResizableByUserJavaScript());
+      return true;
+    }
+    if (prop_name == "detached") {
+      info.GetReturnValue().Set(buf->WasDetached());
+      return true;
+    }
+  }
+  if (prop_name == "slice") {
+    SetCachedMethod(isolate, ctx, cell_val, "slice", ArrayBufferSliceCallback,
+                    2, info);
+    return true;
+  }
+  return false;
+}
+
+bool HandleTypedArrayStringGet(
+    ScriptState* state,
+    SandboxWorldObjectMirror* mirror,
+    v8::Local<v8::Context> main_context,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::TypedArray> ta,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  v8::Isolate* isolate = state->GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (prop_name == "length") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(ta->Length())));
+    return true;
+  }
+  if (prop_name == "byteLength") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(ta->ByteLength())));
+    return true;
+  }
+  if (prop_name == "byteOffset") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(ta->ByteOffset())));
+    return true;
+  }
+  if (prop_name == "BYTES_PER_ELEMENT") {
+    info.GetReturnValue().Set(v8::Integer::NewFromUnsigned(
+        isolate, base::checked_cast<uint32_t>(GetTypedArrayElementSize(ta))));
+    return true;
+  }
+  if (prop_name == "buffer") {
+    v8::Local<v8::Value> mirrored_buf;
+    if (mirror->MirrorValue(main_context, ta->GetBuffer())
+            .ToLocal(&mirrored_buf)) {
+      info.GetReturnValue().Set(mirrored_buf);
+    }
+    return true;
+  }
+  if (prop_name == "slice") {
+    SetCachedMethod(isolate, ctx, cell_val, "slice", TypedArraySliceCallback, 2,
+                    info);
+    return true;
+  }
+  if (std::optional<size_t> elem_index =
+          TryParseCanonicalArrayIndex(prop_name)) {
+    v8::Local<v8::Value> elem;
+    if (ReadTypedArrayElement(isolate, ctx, ta, *elem_index).ToLocal(&elem)) {
+      info.GetReturnValue().Set(elem);
+    }
+    return true;
+  }
+  return false;
+}
+
+bool HandleDataViewStringGet(ScriptState* state,
+                             SandboxWorldObjectMirror* mirror,
+                             v8::Local<v8::Context> main_context,
+                             v8::Local<v8::Value> cell_val,
+                             v8::Local<v8::DataView> dv,
+                             const StringView& prop_name,
+                             const v8::FunctionCallbackInfo<v8::Value>& info) {
+  v8::Isolate* isolate = state->GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (prop_name == "byteLength") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(dv->ByteLength())));
+    return true;
+  }
+  if (prop_name == "byteOffset") {
+    info.GetReturnValue().Set(
+        v8::Number::New(isolate, static_cast<double>(dv->ByteOffset())));
+    return true;
+  }
+  if (prop_name == "buffer") {
+    v8::Local<v8::Value> mirrored_buf;
+    if (mirror->MirrorValue(main_context, dv->GetBuffer())
+            .ToLocal(&mirrored_buf)) {
+      info.GetReturnValue().Set(mirrored_buf);
+    }
+    return true;
+  }
+  if (GetDataViewGetterSize(prop_name) > 0) {
+    SetNamedForwarder(isolate, ctx, cell_val, prop_name,
+                      V8String(isolate, prop_name), DataViewGetterCallback, 1,
+                      info);
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 void SetDescriptor(v8::Isolate* isolate,
@@ -1580,6 +2303,10 @@ void SetDescriptor(v8::Isolate* isolate,
   info.GetReturnValue().Set(desc);
 }
 
+bool IsBuiltinBinaryBufferOrView(v8::Local<v8::Object> obj) {
+  return obj->IsArrayBuffer() || obj->IsSharedArrayBuffer() ||
+         obj->IsTypedArray() || obj->IsDataView();
+}
 bool IsDestroyedOrMissingMirror(const v8::FunctionCallbackInfo<v8::Value>& info,
                                 ScriptState*& out_state,
                                 SandboxWorldObjectMirror*& out_mirror) {
@@ -1628,7 +2355,7 @@ bool UnpackCell(v8::Local<v8::Data> data,
   }
   int32_t raw_kind = kind_val.As<v8::Int32>()->Value();
   if (raw_kind < static_cast<int32_t>(TargetKind::kObject) ||
-      raw_kind > static_cast<int32_t>(TargetKind::kUrl)) {
+      raw_kind > static_cast<int32_t>(TargetKind::kDataView)) {
     return false;
   }
   out_kind = static_cast<TargetKind>(raw_kind);
@@ -1642,6 +2369,49 @@ bool UnpackCell(v8::Local<v8::Data> data,
   }
   out_target = target_val.As<v8::Object>();
   return true;
+}
+
+v8::Local<v8::TypedArray> NewSandboxTypedArrayMatching(
+    v8::Local<v8::TypedArray> main_ta,
+    v8::Local<v8::ArrayBuffer> buf,
+    size_t length) {
+  if (main_ta->IsUint8Array()) {
+    return v8::Uint8Array::New(buf, 0, length);
+  }
+  if (main_ta->IsUint8ClampedArray()) {
+    return v8::Uint8ClampedArray::New(buf, 0, length);
+  }
+  if (main_ta->IsInt8Array()) {
+    return v8::Int8Array::New(buf, 0, length);
+  }
+  if (main_ta->IsUint16Array()) {
+    return v8::Uint16Array::New(buf, 0, length);
+  }
+  if (main_ta->IsInt16Array()) {
+    return v8::Int16Array::New(buf, 0, length);
+  }
+  if (main_ta->IsUint32Array()) {
+    return v8::Uint32Array::New(buf, 0, length);
+  }
+  if (main_ta->IsInt32Array()) {
+    return v8::Int32Array::New(buf, 0, length);
+  }
+  if (main_ta->IsFloat16Array()) {
+    return v8::Float16Array::New(buf, 0, length);
+  }
+  if (main_ta->IsFloat32Array()) {
+    return v8::Float32Array::New(buf, 0, length);
+  }
+  if (main_ta->IsFloat64Array()) {
+    return v8::Float64Array::New(buf, 0, length);
+  }
+  if (main_ta->IsBigInt64Array()) {
+    return v8::BigInt64Array::New(buf, 0, length);
+  }
+  if (main_ta->IsBigUint64Array()) {
+    return v8::BigUint64Array::New(buf, 0, length);
+  }
+  return v8::Uint8Array::New(buf, 0, length);
 }
 
 bool HandleBuiltinSymbolGetTrap(
@@ -1723,6 +2493,38 @@ bool HandleBuiltinSymbolGetTrap(
         return true;
       }
       return false;
+    case TargetKind::kArrayBuffer:
+      if ((main_target->IsArrayBuffer() ||
+           main_target->IsSharedArrayBuffer()) &&
+          sym->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+        info.GetReturnValue().Set(V8AtomicString(
+            isolate, main_target->IsSharedArrayBuffer() ? "SharedArrayBuffer"
+                                                        : "ArrayBuffer"));
+        return true;
+      }
+      return false;
+    case TargetKind::kTypedArray:
+      if (!main_target->IsTypedArray()) {
+        return false;
+      }
+      if (sym->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+        info.GetReturnValue().Set(V8AtomicString(
+            isolate, GetTypedArrayTag(main_target.As<v8::TypedArray>())));
+        return true;
+      }
+      if (sym->StrictEquals(v8::Symbol::GetIterator(isolate))) {
+        SetCachedMethod(isolate, ctx, cell_val, "@@iterator",
+                        TypedArrayIteratorCallback, 0, info);
+        return true;
+      }
+      return false;
+    case TargetKind::kDataView:
+      if (main_target->IsDataView() &&
+          sym->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+        info.GetReturnValue().Set(V8AtomicString(isolate, "DataView"));
+        return true;
+      }
+      return false;
     case TargetKind::kError:
     case TargetKind::kUrl:
     case TargetKind::kObject:
@@ -1774,6 +2576,22 @@ bool HandleBuiltinStringGetTrap(
         return HandleURLStringGet(isolate, ctx, cell_val, url, prop_name, info);
       }
       return false;
+    case TargetKind::kArrayBuffer:
+      return (main_target->IsArrayBuffer() ||
+              main_target->IsSharedArrayBuffer()) &&
+             HandleArrayBufferStringGet(isolate, ctx, cell_val,
+                                        main_target.As<v8::ArrayBufferBase>(),
+                                        prop_name, info);
+    case TargetKind::kTypedArray:
+      return main_target->IsTypedArray() &&
+             HandleTypedArrayStringGet(state, mirror, main_context, cell_val,
+                                       main_target.As<v8::TypedArray>(),
+                                       prop_name, info);
+    case TargetKind::kDataView:
+      return main_target->IsDataView() &&
+             HandleDataViewStringGet(state, mirror, main_context, cell_val,
+                                     main_target.As<v8::DataView>(), prop_name,
+                                     info);
     case TargetKind::kObject:
     case TargetKind::kArray:
     case TargetKind::kFunction:
@@ -1782,7 +2600,8 @@ bool HandleBuiltinStringGetTrap(
   }
 }
 
-bool HandleBuiltinHasTrap(TargetKind kind,
+bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
+                          TargetKind kind,
                           const StringView& prop_name,
                           const v8::FunctionCallbackInfo<v8::Value>& info) {
   bool is_matched = false;
@@ -1811,8 +2630,8 @@ bool HandleBuiltinHasTrap(TargetKind kind,
                    prop_name == "test" || prop_name == "exec";
       break;
     case TargetKind::kError:
-      is_matched =
-          prop_name == "stack" || prop_name == "name" || prop_name == "message";
+      is_matched = prop_name == "stack" || prop_name == "name" ||
+                   prop_name == "message" || prop_name == "toString";
       break;
     case TargetKind::kUrl:
       if (prop_name == "toString" || prop_name == "toJSON") {
@@ -1825,6 +2644,40 @@ bool HandleBuiltinHasTrap(TargetKind kind,
           }
         }
       }
+      break;
+    case TargetKind::kArrayBuffer:
+      if (main_target->IsSharedArrayBuffer()) {
+        is_matched = prop_name == "byteLength" ||
+                     prop_name == "maxByteLength" || prop_name == "growable" ||
+                     prop_name == "slice";
+      } else if (main_target->IsArrayBuffer()) {
+        is_matched = prop_name == "byteLength" ||
+                     prop_name == "maxByteLength" || prop_name == "resizable" ||
+                     prop_name == "detached" || prop_name == "slice";
+      }
+      break;
+    case TargetKind::kTypedArray:
+      if (!main_target->IsTypedArray()) {
+        return false;
+      }
+      if (prop_name == "length" || prop_name == "byteLength" ||
+          prop_name == "byteOffset" || prop_name == "BYTES_PER_ELEMENT" ||
+          prop_name == "buffer" || prop_name == "slice") {
+        is_matched = true;
+        break;
+      }
+      if (std::optional<size_t> elem_index =
+              TryParseCanonicalArrayIndex(prop_name)) {
+        auto ta = main_target.As<v8::TypedArray>();
+        bool has_elem = !IsTypedArrayDetached(ta) && *elem_index < ta->Length();
+        info.GetReturnValue().Set(has_elem);
+        return true;
+      }
+      return false;
+    case TargetKind::kDataView:
+      is_matched = prop_name == "byteLength" || prop_name == "byteOffset" ||
+                   prop_name == "buffer" ||
+                   GetDataViewGetterSize(prop_name) > 0;
       break;
     case TargetKind::kObject:
     case TargetKind::kArray:
@@ -1847,35 +2700,74 @@ bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
                               TargetKind kind,
                               v8::Local<v8::Array> result,
                               const v8::FunctionCallbackInfo<v8::Value>& info) {
-  if (kind != TargetKind::kUrl) {
-    return false;
-  }
   uint32_t idx = 0;
-  HashSet<String> seen;
-  for (std::string_view key : kURLOwnKeys) {
-    String key_str = String::FromUtf8(base::as_byte_span(key));
-    seen.insert(key_str);
-    if (!result
-             ->CreateDataProperty(ctx, idx++, V8AtomicString(isolate, key_str))
-             .FromMaybe(false)) {
-      return true;
-    }
-  }
-  Vector<String> expandos;
-  if (!mirror->EnumerateOwnDataPropertyNames(isolate, main_context, main_target,
-                                             expandos)) {
-    return true;
-  }
-  for (const String& name : expandos) {
-    if (seen.insert(name).is_new_entry) {
-      if (!result->CreateDataProperty(ctx, idx++, V8String(isolate, name))
-               .FromMaybe(false)) {
+  switch (kind) {
+    case TargetKind::kTypedArray: {
+      if (!main_target->IsTypedArray()) {
+        return false;
+      }
+      auto ta = main_target.As<v8::TypedArray>();
+      size_t ta_len = IsTypedArrayDetached(ta) ? 0 : ta->Length();
+      // Cap ownKeys enumeration on a mirrored TypedArray so Object.keys()
+      // cannot allocate unbounded property-name strings.
+      static constexpr size_t kMaxOwnKeysElements = 1'000'000;
+      if (ta_len > kMaxOwnKeysElements) {
+        V8ThrowException::ThrowRangeError(
+            isolate, "TypedArray length exceeds sandbox ownKeys limit.");
         return true;
       }
+      for (uint32_t i = 0; i < static_cast<uint32_t>(ta_len); ++i) {
+        if (!result
+                 ->CreateDataProperty(ctx, idx++,
+                                      V8String(isolate, String::Number(i)))
+                 .FromMaybe(false)) {
+          return true;
+        }
+      }
+      info.GetReturnValue().Set(result);
+      return true;
     }
+    case TargetKind::kUrl: {
+      HashSet<String> seen;
+      for (std::string_view key : kURLOwnKeys) {
+        String key_str = String::FromUtf8(base::as_byte_span(key));
+        seen.insert(key_str);
+        if (!result
+                 ->CreateDataProperty(ctx, idx++,
+                                      V8AtomicString(isolate, key_str))
+                 .FromMaybe(false)) {
+          return true;
+        }
+      }
+      Vector<String> expandos;
+      if (!mirror->EnumerateOwnDataPropertyNames(isolate, main_context,
+                                                 main_target, expandos)) {
+        return true;
+      }
+      for (const String& name : expandos) {
+        if (seen.insert(name).is_new_entry) {
+          if (!result->CreateDataProperty(ctx, idx++, V8String(isolate, name))
+                   .FromMaybe(false)) {
+            return true;
+          }
+        }
+      }
+      info.GetReturnValue().Set(result);
+      return true;
+    }
+    case TargetKind::kObject:
+    case TargetKind::kArray:
+    case TargetKind::kFunction:
+    case TargetKind::kOpaque:
+    case TargetKind::kMap:
+    case TargetKind::kSet:
+    case TargetKind::kDate:
+    case TargetKind::kRegExp:
+    case TargetKind::kError:
+    case TargetKind::kArrayBuffer:
+    case TargetKind::kDataView:
+      return false;
   }
-  info.GetReturnValue().Set(result);
-  return true;
 }
 
 bool HandleBuiltinGetOwnPropertyDescriptorTrap(
@@ -1899,6 +2791,25 @@ bool HandleBuiltinGetOwnPropertyDescriptorTrap(
             PropertyDescriptorFlags{
                 .writable = true, .enumerable = false, .configurable = false});
         return true;
+      }
+      return false;
+    case TargetKind::kTypedArray:
+      if (main_target->IsTypedArray()) {
+        auto ta = main_target.As<v8::TypedArray>();
+        if (std::optional<size_t> elem_index =
+                TryParseCanonicalArrayIndex(prop_name);
+            elem_index && !IsTypedArrayDetached(ta) &&
+            *elem_index < ta->Length()) {
+          v8::Local<v8::Value> elem;
+          if (ReadTypedArrayElement(isolate, ctx, ta, *elem_index)
+                  .ToLocal(&elem)) {
+            SetDescriptor(isolate, ctx, info, elem,
+                          PropertyDescriptorFlags{.writable = false,
+                                                  .enumerable = true,
+                                                  .configurable = true});
+          }
+          return true;
+        }
       }
       return false;
     case TargetKind::kUrl:
@@ -1933,6 +2844,8 @@ bool HandleBuiltinGetOwnPropertyDescriptorTrap(
     case TargetKind::kSet:
     case TargetKind::kDate:
     case TargetKind::kError:
+    case TargetKind::kArrayBuffer:
+    case TargetKind::kDataView:
       return false;
   }
 }

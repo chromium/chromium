@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-array-buffer.h"
 #include "v8/include/v8-container.h"
 #include "v8/include/v8-date.h"
 #include "v8/include/v8-exception.h"
@@ -44,6 +45,7 @@
 #include "v8/include/v8-proxy.h"
 #include "v8/include/v8-regexp.h"
 #include "v8/include/v8-template.h"
+#include "v8/include/v8-typed-array.h"
 
 namespace blink {
 
@@ -53,11 +55,13 @@ using blink::sandbox_world_object_mirror_internal::HandleBuiltinHasTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinOwnKeysTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinStringGetTrap;
 using blink::sandbox_world_object_mirror_internal::HandleBuiltinSymbolGetTrap;
+using blink::sandbox_world_object_mirror_internal::IsBuiltinBinaryBufferOrView;
 using blink::sandbox_world_object_mirror_internal::IsDestroyedOrMissingMirror;
 using blink::sandbox_world_object_mirror_internal::kCellInternalFieldCount;
 using blink::sandbox_world_object_mirror_internal::kCellKindIndex;
 using blink::sandbox_world_object_mirror_internal::kCellMethodsIndex;
 using blink::sandbox_world_object_mirror_internal::kCellTargetIndex;
+using blink::sandbox_world_object_mirror_internal::NewSandboxTypedArrayMatching;
 using blink::sandbox_world_object_mirror_internal::SetDescriptor;
 using blink::sandbox_world_object_mirror_internal::TargetKind;
 using blink::sandbox_world_object_mirror_internal::UnpackCell;
@@ -280,7 +284,12 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
       creation_context != main_context) {
     return false;
   }
-  if (V8URL::ToWrappable(isolate, obj)) {
+  // Allow Blink URL wrappers and standard ECMAScript binary buffers/views
+  // (including Blink-backed ArrayBuffer/TypedArray instances such as
+  // TextEncoder().encode()), which inherit from V8's
+  // JSAPIObjectWithEmbedderSlots (causing IsApiWrapper() to return true) and
+  // expose only read-only access in the mirror.
+  if (V8URL::ToWrappable(isolate, obj) || IsBuiltinBinaryBufferOrView(obj)) {
     return true;
   }
   // Reject Blink ScriptWrappable, gin::Wrappable (CppHeap), module namespace
@@ -327,26 +336,44 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
 
 // Returns the sandbox prototype object to fall back to for property lookups
 // (`get` and `has`) that miss own data properties. For allow-listed built-in
-// kinds (Map, Set, Date, RegExp), skip the built-in prototype and fall back
-// only to Object.prototype so unsupported or mutator prototype methods stay
-// hidden.
+// kinds (Map, Set, Date, RegExp, ArrayBuffer, TypedArray, DataView), skip the
+// built-in prototype(s) and fall back only to Object.prototype so unsupported
+// or mutator prototype methods stay hidden consistently across `get` and `has`.
 v8::Local<v8::Object> GetFallbackPrototypeObject(
     v8::Local<v8::Object> proxy_target,
     TargetKind kind) {
-  if (kind != TargetKind::kMap && kind != TargetKind::kSet &&
-      kind != TargetKind::kDate && kind != TargetKind::kRegExp) {
-    return proxy_target;
+  int hops;
+  switch (kind) {
+    case TargetKind::kMap:
+    case TargetKind::kSet:
+    case TargetKind::kDate:
+    case TargetKind::kRegExp:
+    case TargetKind::kArrayBuffer:
+    case TargetKind::kDataView:
+      hops = 2;
+      break;
+    case TargetKind::kTypedArray:
+      // TypedArray instances inherit through <Type>.prototype ->
+      // %TypedArray%.prototype -> Object.prototype.
+      hops = 3;
+      break;
+    case TargetKind::kObject:
+    case TargetKind::kArray:
+    case TargetKind::kFunction:
+    case TargetKind::kOpaque:
+    case TargetKind::kError:
+    case TargetKind::kUrl:
+      return proxy_target;
   }
-  v8::Local<v8::Value> builtin_proto = proxy_target->GetPrototype();
-  if (builtin_proto.IsEmpty() || !builtin_proto->IsObject()) {
-    return v8::Local<v8::Object>();
+  v8::Local<v8::Object> current = proxy_target;
+  for (int i = 0; i < hops; ++i) {
+    v8::Local<v8::Value> next = current->GetPrototype();
+    if (next.IsEmpty() || !next->IsObject()) {
+      return v8::Local<v8::Object>();
+    }
+    current = next.As<v8::Object>();
   }
-  v8::Local<v8::Value> object_proto =
-      builtin_proto.As<v8::Object>()->GetPrototype();
-  if (object_proto.IsEmpty() || !object_proto->IsObject()) {
-    return v8::Local<v8::Object>();
-  }
-  return object_proto.As<v8::Object>();
+  return current;
 }
 
 void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
@@ -460,7 +487,7 @@ void ProxyHasTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     info.GetReturnValue().Set(true);
     return;
   }
-  if (HandleBuiltinHasTrap(trap.kind, prop_name, info)) {
+  if (HandleBuiltinHasTrap(trap.main_target, trap.kind, prop_name, info)) {
     return;
   }
   v8::Local<v8::Value> unused;
@@ -1382,12 +1409,40 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateProxyForTarget(
                                          : v8::Object::New(isolate);
       break;
     }
+    case TargetKind::kArrayBuffer: {
+      if (target->IsSharedArrayBuffer()) {
+        proxy_target = v8::SharedArrayBuffer::New(isolate, 0);
+      } else if (v8::Local<v8::ArrayBuffer> empty_buf;
+                 target->IsArrayBuffer() &&
+                 v8::ArrayBuffer::MaybeNew(isolate, 0).ToLocal(&empty_buf)) {
+        proxy_target = empty_buf;
+      }
+      break;
+    }
+    case TargetKind::kTypedArray: {
+      if (v8::Local<v8::ArrayBuffer> empty_buf;
+          target->IsTypedArray() &&
+          v8::ArrayBuffer::MaybeNew(isolate, 0).ToLocal(&empty_buf)) {
+        proxy_target = NewSandboxTypedArrayMatching(target.As<v8::TypedArray>(),
+                                                    empty_buf, 0);
+      }
+      break;
+    }
+    case TargetKind::kDataView: {
+      if (v8::Local<v8::ArrayBuffer> empty_buf;
+          v8::ArrayBuffer::MaybeNew(isolate, 0).ToLocal(&empty_buf)) {
+        proxy_target = v8::DataView::New(empty_buf, 0, 0);
+      }
+      break;
+    }
     case TargetKind::kUrl:
     case TargetKind::kObject:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
-      proxy_target = v8::Object::New(isolate);
       break;
+  }
+  if (proxy_target.IsEmpty()) {
+    proxy_target = v8::Object::New(isolate);
   }
 
   // Attach the cell to proxy_target via a non-forgeable v8::Private symbol so
@@ -1430,6 +1485,14 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::WrapObjectAsProxy(
   TargetKind kind = TargetKind::kObject;
   if (V8URL::ToWrappable(isolate, target)) {
     kind = TargetKind::kUrl;
+  } else if (IsBuiltinBinaryBufferOrView(target)) {
+    if (target->IsArrayBuffer() || target->IsSharedArrayBuffer()) {
+      kind = TargetKind::kArrayBuffer;
+    } else if (target->IsTypedArray()) {
+      kind = TargetKind::kTypedArray;
+    } else {
+      kind = TargetKind::kDataView;
+    }
   } else {
     if (V8DOMWrapper::IsWrapper(isolate, target) || target->IsApiWrapper() ||
         target->InternalFieldCount() > 0) {
@@ -1527,9 +1590,9 @@ void SandboxWorldObjectMirror::SweepDeadEntries() {
 v8::MaybeLocal<v8::Object> SandboxWorldObjectMirror::CreateIteratorStateCell(
     v8::Isolate* isolate,
     v8::Local<v8::Context> sandbox_context,
-    v8::Local<v8::Array> raw_items) {
+    v8::Local<v8::Object> raw_items) {
   // Store `[raw_items, 0]` in internal fields and track the cell with a phantom
-  // weak handle so Invalidate() clears the raw main-world snapshot without
+  // weak handle so Invalidate() clears the raw main-world reference without
   // entering V8 script execution.
   v8::Local<v8::Object> state_cell;
   if (!GetOrCreateCellTemplate(isolate)
