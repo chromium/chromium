@@ -67,10 +67,6 @@ class PrerenderBrowserAgent final
   // Returns whether the active WebState was replaced or not.
   bool ValidatePrerender(const GURL& url, ui::PageTransition transition);
 
-  // Returns whether a pre-rendered WebState is being inserted into the
-  // Browser by this agent.
-  bool IsInsertingPrerender() const;
-
   // PrerenderTabHelperDelegate implementation.
   void CancelPrerender() final;
 
@@ -167,9 +163,6 @@ class PrerenderBrowserAgent final
 
   // Used to track the preferences and the network status.
   PrefChangeRegistrar registrar_;
-
-  // Is the pre-render tab being converted to a real tab?
-  bool loading_prerender_ = false;
 
   // Is a precloned WebState needed/active.
   bool precloned_web_state_needed_ = false;

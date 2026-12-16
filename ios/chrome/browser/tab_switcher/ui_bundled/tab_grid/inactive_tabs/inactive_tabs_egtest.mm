@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_app_interface.h"
 #import "ios/chrome/browser/settings/ui_bundled/tabs/tabs_settings_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/inactive_tabs/inactive_tabs_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
@@ -891,9 +890,8 @@ id<GREYMatcher> GetMatcherForUserEducationSettingsButton() {
       assertWithMatcher:grey_sufficientlyVisible()];
 }
 
-// Checks that the bottom bar is positioned above the App Bar in portrait mode
-// when ChromeNextIA is enabled.
-- (void)testBottomBarLayoutWithChromeNextIA {
+// Checks that the bottom bar is positioned above the App Bar in portrait mode.
+- (void)testBottomBarLayoutAboveAppBar {
   if ([ChromeEarlGrey isIPadIdiom] ||
       [ChromeEarlGrey isRegularXRegularSizeClass] ||
       [ChromeEarlGrey isDuoFoldedLayout]) {
@@ -908,7 +906,6 @@ id<GREYMatcher> GetMatcherForUserEducationSettingsButton() {
   config.relaunch_policy = ForceRelaunchByCleanShutdown;
   config.additional_args.push_back("-InactiveTabsTestMode");
   config.additional_args.push_back("true");
-  config.features_enabled.push_back(kChromeNextIa);
   [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
 
   [ChromeEarlGrey waitForInactiveTabCount:1];

@@ -22,7 +22,6 @@
 #import "ios/chrome/browser/shared/model/utils/observable_boolean.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 
 namespace layout_state {
@@ -93,20 +92,18 @@ inline LayoutStateToolbarPassKey PassKey() {
   __weak BrowserLayoutState* _browserLayoutState;
   // The browser's `WebStateList`, non-null until `-disconnect`.
   raw_ptr<WebStateList> _webStateList;
-  // Bridge and scoped observation for active tab changes in `_webStateList`
-  // (created only when `IsChromeNextIaEnabled()`).
+  // Bridge and scoped observation for active tab changes in `_webStateList`.
   std::unique_ptr<WebStateListObserverBridge> _webStateListObserver;
   std::unique_ptr<base::ScopedObservation<WebStateList, WebStateListObserver>>
       _webStateListObservation;
-  // Bridge and scoped observation for the active tab's `FindTabHelper`
-  // (created only when `IsChromeNextIaEnabled()`).
+  // Bridge and scoped observation for the active tab's `FindTabHelper`.
   std::unique_ptr<FindTabHelperObserverBridge> _findTabHelperObserver;
   std::unique_ptr<
       base::ScopedObservation<FindTabHelper, FindTabHelper::Observer>>
       _findTabHelperObservation;
   // Bridge and scoped observation for `ReaderModeBrowserAgent` to re-attach
   // `_findTabHelperObservation` across Reader Mode transitions (created only
-  // when `IsChromeNextIaEnabled()` and a browser agent is provided).
+  // when a browser agent is provided).
   std::unique_ptr<ReaderModeBrowserAgentObserverBridge> _readerModeObserver;
   std::unique_ptr<base::ScopedObservation<ReaderModeBrowserAgent,
                                           ReaderModeBrowserAgent::Observer>>
@@ -134,34 +131,31 @@ inline LayoutStateToolbarPassKey PassKey() {
     // Log the initial startup metrics.
     LogOmniboxPosition(prefService);
 
-    if (IsChromeNextIaEnabled()) {
-      _webStateListObserver =
-          std::make_unique<WebStateListObserverBridge>(self);
-      _webStateListObservation = std::make_unique<
-          base::ScopedObservation<WebStateList, WebStateListObserver>>(
-          _webStateListObserver.get());
-      _webStateListObservation->Observe(_webStateList);
+    _webStateListObserver = std::make_unique<WebStateListObserverBridge>(self);
+    _webStateListObservation = std::make_unique<
+        base::ScopedObservation<WebStateList, WebStateListObserver>>(
+        _webStateListObserver.get());
+    _webStateListObservation->Observe(_webStateList);
 
-      _findTabHelperObserver =
-          std::make_unique<FindTabHelperObserverBridge>(self);
-      _findTabHelperObservation = std::make_unique<
-          base::ScopedObservation<FindTabHelper, FindTabHelper::Observer>>(
-          _findTabHelperObserver.get());
-      [self observeFindTabHelper:GetFindTabHelperForTab(
-                                     _webStateList->GetActiveWebState())];
+    _findTabHelperObserver =
+        std::make_unique<FindTabHelperObserverBridge>(self);
+    _findTabHelperObservation = std::make_unique<
+        base::ScopedObservation<FindTabHelper, FindTabHelper::Observer>>(
+        _findTabHelperObserver.get());
+    [self observeFindTabHelper:GetFindTabHelperForTab(
+                                   _webStateList->GetActiveWebState())];
 
-      if (readerModeBrowserAgent) {
-        _readerModeObserver =
-            std::make_unique<ReaderModeBrowserAgentObserverBridge>(self);
-        _readerModeObservation = std::make_unique<base::ScopedObservation<
-            ReaderModeBrowserAgent, ReaderModeBrowserAgent::Observer>>(
-            _readerModeObserver.get());
-        _readerModeObservation->Observe(readerModeBrowserAgent);
-      }
-
-      // Set the initial toolbar position.
-      [self updateToolbarPosition];
+    if (readerModeBrowserAgent) {
+      _readerModeObserver =
+          std::make_unique<ReaderModeBrowserAgentObserverBridge>(self);
+      _readerModeObservation = std::make_unique<base::ScopedObservation<
+          ReaderModeBrowserAgent, ReaderModeBrowserAgent::Observer>>(
+          _readerModeObserver.get());
+      _readerModeObservation->Observe(readerModeBrowserAgent);
     }
+
+    // Set the initial toolbar position.
+    [self updateToolbarPosition];
   }
   return self;
 }
@@ -220,7 +214,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 }
 
 - (void)findTabHelperDestroyed:(FindTabHelper*)helper {
-  CHECK(IsChromeNextIaEnabled());
   _findTabHelperObservation->Reset();
   [self updateToolbarPosition];
 }
@@ -245,7 +238,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 }
 
 - (void)readerModeBrowserAgentDestroyed:(ReaderModeBrowserAgent*)agent {
-  CHECK(IsChromeNextIaEnabled());
   _readerModeObservation->Reset();
 }
 
@@ -254,7 +246,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 // Re-attaches the `FindTabHelper` observation to the active tab (or its Reader
 // Mode `WebState`) and updates the toolbar position.
 - (void)updateActiveTabFindObservation {
-  CHECK(IsChromeNextIaEnabled());
   [self observeFindTabHelper:GetFindTabHelperForTab(
                                  _webStateList->GetActiveWebState())];
   [self updateToolbarPosition];
@@ -262,7 +253,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 
 // Re-attaches the `FindTabHelper` observation to `helper`.
 - (void)observeFindTabHelper:(FindTabHelper*)helper {
-  CHECK(IsChromeNextIaEnabled());
   _findTabHelperObservation->Reset();
   if (helper) {
     _findTabHelperObservation->Observe(helper);
@@ -271,9 +261,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 
 // Updates the toolbar position in the browser layout state.
 - (void)updateToolbarPosition {
-  if (!IsChromeNextIaEnabled()) {
-    return;
-  }
   // TODO(crbug.com/580850056): Once the legacy toolbar is removed, unify
   // toolbar position observation in BrowserLayoutState.
   // While Find in Page is active, move the omnibox to the top toolbar so the

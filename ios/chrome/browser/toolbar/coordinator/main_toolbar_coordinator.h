@@ -58,9 +58,6 @@
 /// Returns `secondaryToolbarViewController`.
 - (UIViewController*)secondaryToolbarViewController;
 
-/// Returns the share button for the toolbars.
-- (UIView*)shareButton;
-
 /// Shows the toolbars' control buttons in `verticalSidebarViewController`
 /// instead of the toolbars, or in the toolbars again.
 - (void)setVerticalSidebarActive:(BOOL)active;
@@ -73,12 +70,6 @@
 /// TODO(crbug.com/40842406): Remove this once toolbar coordinator owns focus
 /// orchestrator.
 - (void)updateToolbar;
-
-/// Updates the omnibox position when the associated browser becomes active.
-- (void)updateToolbarPositionForActiveBrowser;
-
-/// YES when a prerendered webstate is being inserted into a webStateList.
-- (BOOL)isLoadingPrerenderer;
 
 #pragma mark Omnibox and LocationBar
 

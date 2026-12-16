@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_empty_state_view.h"
 
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -19,20 +18,13 @@ const CGFloat kImageWidth = 150.0;
 
 // Returns the image to display for the given grid `page`.
 UIImage* ImageForPage(TabGridPage page) {
-  BOOL nextIaEnabled = IsChromeNextIaEnabled();
   switch (page) {
     case TabGridPageIncognitoTabs:
-      return [UIImage imageNamed:nextIaEnabled
-                                     ? @"tab_grid_incognito_tabs_empty"
-                                     : @"tab_grid_incognito_tabs_empty_legacy"];
+      return [UIImage imageNamed:@"tab_grid_incognito_tabs_empty"];
     case TabGridPageRegularTabs:
-      return [UIImage imageNamed:nextIaEnabled
-                                     ? @"tab_grid_regular_tabs_empty"
-                                     : @"tab_grid_regular_tabs_empty_legacy"];
+      return [UIImage imageNamed:@"tab_grid_regular_tabs_empty"];
     case TabGridPageTabGroups:
-      return [UIImage imageNamed:nextIaEnabled
-                                     ? @"tab_grid_tab_groups_empty"
-                                     : @"tab_grid_tab_groups_empty_legacy"];
+      return [UIImage imageNamed:@"tab_grid_tab_groups_empty"];
   }
   return nil;
 }

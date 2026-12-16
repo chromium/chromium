@@ -298,8 +298,8 @@ GURL GetURLForTitle(net::EmbeddedTestServer* test_server, NSString* title) {
   }
 
   // Consume the initial cold startup NTP for `PinnedTab0` directly right before
-  // opening extra tabs. This completely avoids overlapping NTP animations right
-  // under `kChromeNextIa` on iOS 27 and removes leftover NTP cleanup step.
+  // opening extra tabs. This completely avoids overlapping NTP animations on
+  // iOS 27 and removes leftover NTP cleanup step.
   [ChromeEarlGrey loadURL:GetURLForTitle(self.testServer, @"PinnedTab0")];
   [ChromeEarlGrey pinCurrentTab];
 
@@ -367,17 +367,9 @@ GURL GetURLForTitle(net::EmbeddedTestServer* test_server, NSString* title) {
                                    IDS_IOS_CONTENT_CONTEXT_CLOSEPINNEDTAB)]
       performAction:grey_tap()];
 
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    // Verify "Done" button is enabled.
-    [[EarlGrey selectElementWithMatcher:GetMatcherForDoneButton()]
-        assertWithMatcher:grey_enabled()];
-  } else {
-    // Verify "Done" button is disabled.
-    [self waitForAnimationCompletionWithMatcher:grey_allOf(
-                                                    GetMatcherForDoneButton(),
-                                                    grey_not(grey_enabled()),
-                                                    nil)];
-  }
+  // Verify "Done" button is enabled.
+  [[EarlGrey selectElementWithMatcher:GetMatcherForDoneButton()]
+      assertWithMatcher:grey_enabled()];
 
   // Verify Overflow Menu button is enabled.
   [[EarlGrey
@@ -392,8 +384,8 @@ GURL GetURLForTitle(net::EmbeddedTestServer* test_server, NSString* title) {
   }
 
   // Consume the initial cold startup NTP for `PinnedTab0` directly right before
-  // opening extra tabs. This completely avoids overlapping NTP animations right
-  // under `kChromeNextIa` on iOS 27 and removes leftover NTP cleanup step.
+  // opening extra tabs. This completely avoids overlapping NTP animations on
+  // iOS 27 and removes leftover NTP cleanup step.
   [ChromeEarlGrey loadURL:GetURLForTitle(self.testServer, @"PinnedTab0")];
   [ChromeEarlGrey pinCurrentTab];
 
@@ -461,16 +453,9 @@ GURL GetURLForTitle(net::EmbeddedTestServer* test_server, NSString* title) {
                                           IDS_IOS_CONTENT_CONTEXT_CLOSETAB)]
       performAction:grey_tap()];
 
-  // Verify "Done" button is disabled.
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey selectElementWithMatcher:GetMatcherForDoneButton()]
-        assertWithMatcher:grey_enabled()];
-  } else {
-    [self waitForAnimationCompletionWithMatcher:grey_allOf(
-                                                    GetMatcherForDoneButton(),
-                                                    grey_not(grey_enabled()),
-                                                    nil)];
-  }
+  // Verify "Done" button is enabled.
+  [[EarlGrey selectElementWithMatcher:GetMatcherForDoneButton()]
+      assertWithMatcher:grey_enabled()];
 
   // Verify Overflow Menu button is enabled.
   [[EarlGrey

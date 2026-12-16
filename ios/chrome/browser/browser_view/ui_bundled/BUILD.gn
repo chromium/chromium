@@ -579,7 +579,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tips_manager/model:factory",
     "//ios/chrome/browser/toolbar/coordinator",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled:coordinator",
-    "//ios/chrome/browser/toolbar/legacy/ui_bundled/buttons",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/test",
     "//ios/chrome/browser/toolbar/ui:constants",
     "//ios/chrome/browser/toolbar/ui/buttons",

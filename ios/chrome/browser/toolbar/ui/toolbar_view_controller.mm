@@ -577,6 +577,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 
   [self updateToolbarElementsVisibility];
   [self updateToolbarVisibility];
+  [self updateLoadingButtonsHidden];
   [self updateTabGroupIndicatorAvailability];
 
   if (_topPosition) {

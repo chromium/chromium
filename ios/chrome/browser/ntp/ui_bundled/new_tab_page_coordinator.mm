@@ -665,28 +665,6 @@
       FeedRefreshTrigger::kForegroundUserTriggered);
 }
 
-- (void)locationBarDidBecomeFirstResponder {
-  if (!IsNTPRedesignEnabled()) {
-    [self.NTPViewController omniboxDidBecomeFirstResponder];
-  }
-}
-
-- (void)locationBarWillResignFirstResponder {
-  if (!IsNTPRedesignEnabled()) {
-    [self.NTPViewController omniboxWillResignFirstResponder];
-  }
-}
-
-- (void)locationBarDidResignFirstResponder {
-  if (!IsNTPRedesignEnabled()) {
-    [self.NTPViewController omniboxDidEndEditing];
-  }
-  if (self.isNTPActiveForCurrentWebState) {
-    [self.contentSuggestionsCoordinator
-            logDeferredEphemeralCardVisibilityIfNeeded];
-  }
-}
-
 - (void)handleFeedModelDidEndUpdates:(FeedLayoutUpdateType)updateType {
   if (!self.feedViewController) {
     return;

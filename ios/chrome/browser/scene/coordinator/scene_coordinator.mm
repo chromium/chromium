@@ -339,22 +339,18 @@ void DisplaySafariDataImportAfterClosingViews(
   [_viewController setTabGrid:_tabGridCoordinator.viewController];
   self.sceneState.window.rootViewController = _viewController;
 
-  if (IsChromeNextIaEnabled()) {
-    [_layoutState updateAppBarPositionWithView:_viewController.view
-                                   coordinator:nil
-                                       passKey:PassKey()];
-  }
+  [_layoutState updateAppBarPositionWithView:_viewController.view
+                                 coordinator:nil
+                                     passKey:PassKey()];
 
   [_signinModalHost setBaseViewControllerForModals:_viewController];
 
-  if (IsChromeNextIaEnabled()) {
-    _appBarCoordinator = [[AppBarCoordinator alloc]
-        initWithRegularBrowser:_regularBrowser.get()
-              incognitoBrowser:_incognitoBrowser.get()];
-    _appBarCoordinator.baseViewController = _viewController;
-    [_appBarCoordinator start];
-    [_viewController setAppBar:_appBarCoordinator.viewController];
-  }
+  _appBarCoordinator = [[AppBarCoordinator alloc]
+      initWithRegularBrowser:_regularBrowser.get()
+            incognitoBrowser:_incognitoBrowser.get()];
+  _appBarCoordinator.baseViewController = _viewController;
+  [_appBarCoordinator start];
+  [_viewController setAppBar:_appBarCoordinator.viewController];
 
   if (IsAssistantContainerEnabled()) {
     _assistantContainerCoordinator = [[AssistantContainerCoordinator alloc]
@@ -454,9 +450,7 @@ void DisplaySafariDataImportAfterClosingViews(
 
 - (void)propagateIncognitoBrowser {
   _tabGridCoordinator.incognitoBrowser = _incognitoBrowser;
-  if (IsChromeNextIaEnabled()) {
-    _appBarCoordinator.incognitoBrowser = _incognitoBrowser;
-  }
+  _appBarCoordinator.incognitoBrowser = _incognitoBrowser;
 }
 
 - (BOOL)isTabGridActive {

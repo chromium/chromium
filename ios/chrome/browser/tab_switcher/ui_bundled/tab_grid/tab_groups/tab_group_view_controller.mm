@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
 #import "ios/chrome/browser/shared/ui/elements/gradient/gradient_view.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
@@ -71,7 +70,6 @@ constexpr CGFloat kSpace = 8;
 
 // Container constraints.
 constexpr CGFloat kContainerMargin = 12;
-constexpr CGFloat kDefaultContainerMultiplier = 0.8;
 constexpr CGFloat kContainerMultiplier = 0.75;
 constexpr CGFloat kContainerCornerRadius = 24;
 
@@ -336,11 +334,8 @@ UIButton* TopToolbarButton(Symbol symbol,
                                             constant:-kContainerMargin],
   ];
   _largeWidthConstraints = @[
-    [_container.widthAnchor
-        constraintEqualToAnchor:self.view.widthAnchor
-                     multiplier:IsChromeNextIaEnabled()
-                                    ? kContainerMultiplier
-                                    : kDefaultContainerMultiplier],
+    [_container.widthAnchor constraintEqualToAnchor:self.view.widthAnchor
+                                         multiplier:kContainerMultiplier],
   ];
 
   [self updateContainerConstraints];
@@ -348,11 +343,8 @@ UIButton* TopToolbarButton(Symbol symbol,
   [NSLayoutConstraint activateConstraints:@[
     [self.view.centerXAnchor constraintEqualToAnchor:_container.centerXAnchor],
     [self.view.centerYAnchor constraintEqualToAnchor:_container.centerYAnchor],
-    [_container.heightAnchor
-        constraintEqualToAnchor:self.view.heightAnchor
-                     multiplier:IsChromeNextIaEnabled()
-                                    ? kContainerMultiplier
-                                    : kDefaultContainerMultiplier],
+    [_container.heightAnchor constraintEqualToAnchor:self.view.heightAnchor
+                                          multiplier:kContainerMultiplier],
   ]];
 
   _topToolbar = [self configuredTopToolbar];

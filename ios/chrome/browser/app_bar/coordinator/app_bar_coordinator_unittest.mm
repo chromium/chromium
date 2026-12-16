@@ -7,7 +7,6 @@
 #import <memory>
 
 #import "base/test/metrics/user_action_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/open_from_clipboard/fake_clipboard_recent_content.h"
 #import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "ios/chrome/browser/app_bar/coordinator/app_bar_mediator.h"
@@ -37,7 +36,6 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
@@ -84,7 +82,6 @@
 class AppBarCoordinatorTest : public PlatformTest {
  protected:
   AppBarCoordinatorTest() {
-    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         ios::TemplateURLServiceFactory::GetInstance(),
@@ -195,7 +192,6 @@ class AppBarCoordinatorTest : public PlatformTest {
 
   ~AppBarCoordinatorTest() override { [coordinator_ stop]; }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> regular_profile_;

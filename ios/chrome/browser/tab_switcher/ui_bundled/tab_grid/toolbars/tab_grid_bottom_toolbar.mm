@@ -116,8 +116,7 @@ CGFloat CompactButtonHorizontalPadding() {
   if (!_largeNewTabButton.hidden) {
     return CGSizeZero;
   }
-  if ((self.verticalSidebarActive || IsChromeNextIaEnabled()) &&
-      self.mode != TabGridMode::kSelection) {
+  if (self.mode != TabGridMode::kSelection) {
     return CGSizeZero;
   }
   return _containerToolbar.intrinsicContentSize;
@@ -478,7 +477,7 @@ CGFloat CompactButtonHorizontalPadding() {
 
   BOOL appBarAvailable =
       self.layoutState.appBarPosition != AppBarPosition::kNone;
-  if (IsChromeNextIaEnabled() && appBarAvailable) {
+  if (appBarAvailable) {
     // If the App Bar is available (iPhone), the bottom toolbar buttons should
     // be hidden in the Tab Grid's non-selection states.
     hideToolbar =

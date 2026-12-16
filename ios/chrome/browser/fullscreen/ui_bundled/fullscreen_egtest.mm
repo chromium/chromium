@@ -181,7 +181,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config;
   config.features_disabled.push_back(web::features::kSmoothScrollingDefault);
-  config.features_enabled.push_back(kChromeNextIa);
   config.features_enabled.push_back(kHideToolbar);
   return config;
 }

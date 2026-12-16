@@ -272,11 +272,7 @@ const CGFloat kIpadTabSwipeDistance = 100;
   // first, and confirm the right gesture recognizer is firing.
   if ([self.toolbarInteractionHandler
           isInsideToolbar:[gesture.view convertPoint:location toView:nil]]) {
-    if (![gesture isEqual:_panGestureRecognizer]) {
-      return NO;
-    }
-
-    return [_sideSwipeUIControllerDelegate canBeginToolbarSwipe];
+    return [gesture isEqual:_panGestureRecognizer];
   }
 
   // Otherwise, only allow contentView touches with `swipeGestureRecognizer_`.

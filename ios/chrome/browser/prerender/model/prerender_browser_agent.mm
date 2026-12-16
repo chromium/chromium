@@ -563,11 +563,8 @@ bool PrerenderBrowserAgent::ValidatePrerender(const GURL& url,
     saas_tab_helper->SetDelayNavigationRecording(false);
   }
 
-  {
-    base::AutoReset<bool> scoped_reset(&loading_prerender_, true);
-    web_state_list->ReplaceWebStateAt(active_index, std::move(new_web_state));
-    active_web_state = web_state_list->GetWebStateAt(active_index);
-  }
+  web_state_list->ReplaceWebStateAt(active_index, std::move(new_web_state));
+  active_web_state = web_state_list->GetWebStateAt(active_index);
   ClearPreclonedWebState();
 
   if (PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_TYPED) ||
@@ -579,11 +576,6 @@ bool PrerenderBrowserAgent::ValidatePrerender(const GURL& url,
   // There is no need to call CancelPrerender(), clear the ScopedClosureRunner.
   std::ignore = cancel_prerender_on_cleanup.Release();
   return true;
-}
-
-bool PrerenderBrowserAgent::IsInsertingPrerender() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return loading_prerender_;
 }
 
 void PrerenderBrowserAgent::CancelPrerender() {

@@ -123,8 +123,6 @@ void CloseDownloadBanner() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration configuration;
   configuration.features_enabled.push_back(kDownloadAutoDeletionFeatureEnabled);
-  // Matches DownloadManagerTestCase (crbug.com/502586050).
-  configuration.features_disabled.push_back(kChromeNextIa);
   return configuration;
 }
 

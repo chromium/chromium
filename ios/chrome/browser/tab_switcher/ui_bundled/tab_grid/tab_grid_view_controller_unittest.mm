@@ -9,7 +9,6 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/test/metrics/user_action_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
@@ -403,11 +402,8 @@ TEST_F(TabGridViewControllerTest, UnfocusesSearchBarOnTransitionToTabGroups) {
   [mock_top_toolbar stopMocking];
 }
 
-// Tests that grid view insets account for the App Bar in landscape when
-// kChromeNextIA is enabled.
+// Tests that grid view insets account for the App Bar in landscape.
 TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInLandscape) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
 
   // Load the view.
@@ -444,10 +440,8 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInLandscape) {
   EXPECT_GE(insets.left, AppBarHeightLandscape());
 }
 
-// Tests that grid view bottom insets account for the App Bar in portrait when
-// `kChromeNextIa` is enabled.
+// Tests that grid view bottom insets account for the App Bar in portrait.
 TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
-  base::test::ScopedFeatureList scoped_feature_list(kChromeNextIa);
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
   std::ignore = view_controller_.view;
 
@@ -477,7 +471,6 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
 // `layoutState` is assigned before `viewDidLoad` and when App Bar position
 // changes.
 TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
-  base::test::ScopedFeatureList scoped_feature_list(kChromeNextIa);
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
 
   // Assign and mutate `layoutState` before loading the view (matching

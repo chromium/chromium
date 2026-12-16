@@ -233,7 +233,6 @@ class AppBarMediatorTest : public PlatformTest,
     feature_list->SetVariationCountry("us");
     variation_country_feature_list_.InitWithFeatureList(
         std::move(feature_list));
-    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         IdentityManagerFactory::GetInstance(),
@@ -639,7 +638,6 @@ class AppBarMediatorTest : public PlatformTest,
   }
 
   base::test::ScopedFeatureList variation_country_feature_list_;
-  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;

@@ -15,9 +15,7 @@
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_view_egtest_utils.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -122,19 +120,6 @@ void ReloadFromOmnibox() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
 
-  // Enable lens overlay flag to test the IPH.
-  if ([self
-          isRunningTest:
-              @selector(
-                  testLensOverlayEntrypointTipDismissedWhenOmniboxPositionChanged)]) {
-    config.features_enabled.push_back(kGeminiKillSwitch);
-    config.features_disabled.push_back(kPageActionMenu);
-    config.iph_feature_enabled = "IPH_iOSLensOverlayEntrypointTip";
-    config.features_disabled.push_back(kChromeNextIa);
-  } else {
-    config.features_enabled.push_back(kChromeNextIa);
-  }
-
   if ([self isRunningTest:@selector(testSendTabToSelfOmniboxIPH)]) {
     config.additional_args.push_back(base::StrCat({
       "-", test_switches::kAddFakeIdentitiesAtStartup, "=",
@@ -207,8 +192,7 @@ void ReloadFromOmnibox() {
       ^{
         // Side swipe on the toolbar.
         id<GREYMatcher> toolbarMatcher = SecondaryToolbar();
-        if ([ChromeEarlGrey isChromeNextEnabled] &&
-            ![ChromeEarlGrey
+        if (![ChromeEarlGrey
                 localStateBooleanPref:omnibox::kIsOmniboxInBottomPosition]) {
           toolbarMatcher = PrimaryToolbar();
         }
@@ -305,11 +289,9 @@ void ReloadFromOmnibox() {
       @"Swipe back/forward IPH did not appear after tapping back button.", ^{
         [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ForwardButton()
                                                     timeout:base::Seconds(2)];
-        NSString* forwardButtonID =
-            ([ChromeEarlGrey isChromeNextEnabled] &&
-             ![ChromeEarlGrey isRegularXRegularSizeClass])
-                ? kAppBarForwardButtonIdentifier
-                : kToolbarForwardButtonIdentifier;
+        NSString* forwardButtonID = ![ChromeEarlGrey isRegularXRegularSizeClass]
+                                        ? kAppBarForwardButtonIdentifier
+                                        : kToolbarForwardButtonIdentifier;
         [ChromeEarlGrey
             waitForViewToStopAnimatingWithAccessibilityID:forwardButtonID
                                                   timeout:base::Seconds(2)];
@@ -669,34 +651,6 @@ void ReloadFromOmnibox() {
       @"Toolbar swipe IPH should be dismissed after leaving the page.");
   ExpectHistogramEmittedForIPHDismissal(
       IPHDismissalReasonType::kTappedOutsideIPHAndAnchorView);
-}
-
-// Tests that the Lens overlay entrypoint tip is dismissed when Omnibox position
-// is changed.
-- (void)testLensOverlayEntrypointTipDismissedWhenOmniboxPositionChanged {
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(@"Skipped for iPad (IPH is iPhone only)");
-  }
-
-  // Load a random page.
-  GREYAssertTrue(self.testServer->Start(), @"Server did not start.");
-  const GURL destinationUrl1 = self.testServer->GetURL("/pony.html");
-  [ChromeEarlGrey loadURL:destinationUrl1];
-
-  // Verify Lens overlay entrypoint tip is shown.
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:grey_accessibilityID(
-                                              kBubbleViewArrowViewIdentifier)];
-
-  // Move Omnibox to the bottom.
-  [ChromeEarlGrey setBoolValue:YES
-             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-
-  // Verify Lens overlay entrypoint tip is hidden after Omnibox position
-  // changed.
-  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
-                      grey_accessibilityID(kBubbleViewArrowViewIdentifier)];
 }
 
 // Test that the Send Tab to Self omnibox IPH is not displayed on the restored

@@ -7,8 +7,6 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
-#import "base/test/scoped_feature_list.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
@@ -64,10 +62,6 @@ bool IsShownIn(UIView* view, UIView* root) {
 
 class ToolbarViewControllerTest : public PlatformTest {
  protected:
-  ToolbarViewControllerTest() {
-    feature_list_.InitWithFeatures({kChromeNextIa}, {});
-  }
-
   void SetUp() override {
     PlatformTest::SetUp();
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
@@ -138,7 +132,6 @@ class ToolbarViewControllerTest : public PlatformTest {
         });
   }
 
-  base::test::ScopedFeatureList feature_list_;
   // The view controllers have the iPhone Duo folded layout's size classes.
   ScopedDuoVerticalBarSupportedForTesting duo_supported_;
   LayoutGuideCenter* layout_guide_center_;

@@ -29,8 +29,7 @@ class SceneViewControllerTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    scoped_feature_list_.InitWithFeatures({kChromeNextIa, kAssistantSidePanel},
-                                          {});
+    scoped_feature_list_.InitAndEnableFeature(kAssistantSidePanel);
 
     scoped_key_window_.emplace();
     UIWindow* window = scoped_key_window_->Get();

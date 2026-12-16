@@ -8,7 +8,6 @@
 #import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
 #import "base/test/metrics/user_action_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
@@ -46,6 +45,7 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
+#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
@@ -56,7 +56,6 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -85,10 +84,9 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 
-// Exposes `LegacyToolbarMediatorDelegate`, `ToolbarButtonsMediatorDelegate`
-// and `ToolbarMediatorDelegate` in order to invoke delegate methods in tests.
-@interface MainToolbarCoordinator (Testing) <LegacyToolbarMediatorDelegate,
-                                             ToolbarButtonsMediatorDelegate,
+// Exposes `ToolbarButtonsMediatorDelegate` and `ToolbarMediatorDelegate` in
+// order to invoke delegate methods in tests.
+@interface MainToolbarCoordinator (Testing) <ToolbarButtonsMediatorDelegate,
                                              ToolbarMediatorDelegate>
 @property(nonatomic, strong, readonly)
     LegacyToolbarMediator* legacyToolbarMediator;
@@ -222,6 +220,11 @@ class MainToolbarCoordinatorTest : public PlatformTest {
         startDispatchingToTarget:mock_popup_menu_handler
                      forProtocol:@protocol(PopupMenuCommands)];
 
+    id mock_ntp_handler = OCMProtocolMock(@protocol(NewTabPageCommands));
+    [browser->GetCommandDispatcher()
+        startDispatchingToTarget:mock_ntp_handler
+                     forProtocol:@protocol(NewTabPageCommands)];
+
     id mock_activity_service_handler =
         OCMProtocolMock(@protocol(ActivityServiceCommands));
     [browser->GetCommandDispatcher()
@@ -278,39 +281,6 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     [scene_state_ shutdown];
   }
 
-  // Verifies that observing `BrowserLayoutState` correctly detects when the
-  // omnibox position transitions from top to bottom.
-  void VerifyOmniboxPositionObservation() {
-    TestBrowserLayoutStateObserver* observer =
-        [[TestBrowserLayoutStateObserver alloc] init];
-    BrowserLayoutState* browserLayoutState = browser()->GetBrowserLayoutState();
-    [browserLayoutState addObserver:observer];
-
-    coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
-    [coordinator_ start];
-    UIWindow* window = [[UIWindow alloc]
-        initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
-    window.rootViewController = coordinator_.primaryToolbarViewController;
-    UITraitCollection* compact_regular_traits = [window.traitCollection
-        traitCollectionByModifyingTraits:^(id<UIMutableTraits> traits) {
-          traits.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
-          traits.verticalSizeClass = UIUserInterfaceSizeClassRegular;
-        }];
-    [coordinator_.legacyToolbarMediator
-        toolbarTraitCollectionChangedTo:compact_regular_traits];
-    EXPECT_FALSE(observer.positionChangedCalled);
-    EXPECT_EQ(browserLayoutState.toolbarPosition, ToolbarPosition::kTop);
-
-    // Change bottom omnibox pref.
-    GetApplicationContext()->GetLocalState()->SetBoolean(
-        omnibox::kIsOmniboxInBottomPosition, true);
-
-    EXPECT_TRUE(observer.positionChangedCalled);
-    EXPECT_EQ(observer.toolbarPosition, ToolbarPosition::kBottom);
-
-    [browserLayoutState removeObserver:observer];
-  }
-
   // Returns a `FakeWebState` with `url` and the tab helpers that the toolbars
   // need.
   std::unique_ptr<web::FakeWebState> CreateWebState(const GURL& url) {
@@ -346,10 +316,9 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     return web_state;
   }
 
-  // Expects that, in the Next IA, the vertical sidebar replaces both toolbars'
-  // control buttons, owns their named layout guides, and stays current when
-  // the omnibox moves between the top and bottom toolbars. The caller sets the
-  // features up.
+  // Expects that the vertical sidebar replaces both toolbars' control buttons,
+  // owns their named layout guides, and stays current when the omnibox moves
+  // between the top and bottom toolbars.
   void ExpectVerticalSidebarFollowsOmniboxMoves() {
     coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
     [coordinator_ start];
@@ -436,50 +405,43 @@ class MainToolbarCoordinatorTest : public PlatformTest {
   MainToolbarCoordinator* coordinator_;
   FakeSceneState* scene_state_;
   id mock_scene_handler_ = nil;
-  base::test::ScopedFeatureList feature_list_;
 };
 
-// Test that the BrowserLayoutState can be observed to tell when the
-// bottom omnibox position changes.
+// Tests that the BrowserLayoutState can be observed to tell when the bottom
+// omnibox position changes.
 TEST_F(MainToolbarCoordinatorTest, TestLayoutStateToolbarPositionObservation) {
   // Bottom omnibox is not supported on all devices (e.g. iPad).
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  VerifyOmniboxPositionObservation();
-}
+  TestBrowserLayoutStateObserver* observer =
+      [[TestBrowserLayoutStateObserver alloc] init];
+  BrowserLayoutState* browserLayoutState = browser()->GetBrowserLayoutState();
+  [browserLayoutState addObserver:observer];
 
-// Test that the BrowserLayoutState can be observed to tell when the
-// bottom omnibox position changes when ChromeNextIa is enabled.
-TEST_F(MainToolbarCoordinatorTest,
-       TestLayoutStateToolbarPositionObservation_ChromeNextIa) {
-  // Bottom omnibox is not supported on all devices (e.g. iPad).
-  if (!IsBottomOmniboxAvailable()) {
-    return;
-  }
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
-  VerifyOmniboxPositionObservation();
-}
-
-// Tests that during early app launch when activeBrowser is nil, transitioning
-// the omnibox position to bottom updates the shared BrowserLayoutState.
-TEST_F(MainToolbarCoordinatorTest,
-       TransitionOmniboxToToolbarTypeDuringEarlyStartup) {
-  if (!IsBottomOmniboxAvailable()) {
-    return;
-  }
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
-  Browser* targetBrowser = browser();
-  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:targetBrowser];
+  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
+  UIWindow* window = [[UIWindow alloc]
+      initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+  window.rootViewController = coordinator_.primaryToolbarViewController;
+  UITraitCollection* compact_regular_traits = [window.traitCollection
+      traitCollectionByModifyingTraits:^(id<UIMutableTraits> traits) {
+        traits.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+        traits.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+      }];
+  [coordinator_.legacyToolbarMediator
+      toolbarTraitCollectionChangedTo:compact_regular_traits];
+  EXPECT_FALSE(observer.positionChangedCalled);
+  EXPECT_EQ(browserLayoutState.toolbarPosition, ToolbarPosition::kTop);
 
-  // Simulate early startup where currentBrowser is nullptr.
-  [scene_state_ setCurrentBrowser:nullptr];
+  // Change bottom omnibox pref.
+  GetApplicationContext()->GetLocalState()->SetBoolean(
+      omnibox::kIsOmniboxInBottomPosition, true);
 
-  [coordinator_ transitionOmniboxToToolbarType:ToolbarType::kSecondary];
-  EXPECT_EQ(targetBrowser->GetBrowserLayoutState().toolbarPosition,
-            ToolbarPosition::kBottom);
+  EXPECT_TRUE(observer.positionChangedCalled);
+  EXPECT_EQ(observer.toolbarPosition, ToolbarPosition::kBottom);
+
+  [browserLayoutState removeObserver:observer];
 }
 
 // Tests that taking a side swipe snapshot of a toolbar that is not in the
@@ -553,7 +515,6 @@ TEST_F(MainToolbarCoordinatorTest, TestAssistantButtonTappedInIncognito) {
 // heights never exceed expanded heights.
 TEST_F(MainToolbarCoordinatorTest,
        TestPrimaryToolbarHeightsWhenViewHiddenDuringNavigation) {
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
 
@@ -580,7 +541,6 @@ TEST_F(MainToolbarCoordinatorTest,
     return;
   }
 
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
 
@@ -597,11 +557,10 @@ TEST_F(MainToolbarCoordinatorTest,
 }
 
 // Tests that `collapsedSecondaryToolbarHeight` excludes the bottom safe area
-// inset in portrait when `ChromeNextIa` is enabled, ensuring collapsed height
-// never exceeds expanded height even at the largest accessibility Dynamic Type
-// size.
+// inset in portrait, ensuring collapsed height never exceeds expanded height
+// even at the largest accessibility Dynamic Type size.
 TEST_F(MainToolbarCoordinatorTest,
-       TestSecondaryToolbarHeightsExcludeSafeAreaInPortrait_ChromeNextIa) {
+       TestSecondaryToolbarHeightsExcludeSafeAreaInPortrait) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
@@ -609,7 +568,6 @@ TEST_F(MainToolbarCoordinatorTest,
   static constexpr CGFloat kSafeAreaTop = 59.0;
   static constexpr CGFloat kSafeAreaBottom = 34.0;
 
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
   [scene_state_.layoutState
       setAppBarPosition:AppBarPosition::kBottom
                 passKey:layout_state::LayoutStateTestPassKeyFactory::
@@ -650,14 +608,12 @@ TEST_F(MainToolbarCoordinatorTest,
 
 // Tests that primary and secondary toolbar heights are zero when an active NTP
 // is still loading.
-TEST_F(MainToolbarCoordinatorTest,
-       TestToolbarHeightsOnLoadingNTP_ChromeNextIa) {
+TEST_F(MainToolbarCoordinatorTest, TestToolbarHeightsOnLoadingNTP) {
   // Toolbar hiding on the NTP and bottom omnibox only apply on iPhone.
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
 
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
 
@@ -684,21 +640,11 @@ TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarWithoutDuoSupport) {
   EXPECT_FALSE(coordinator_.verticalSidebarViewController);
 }
 
-// Tests that the Next IA also creates the vertical sidebar on iPhone Duo.
-TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedInNextIa) {
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
-  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
-  [coordinator_ start];
-  EXPECT_TRUE(coordinator_.verticalSidebarViewController);
-}
-
 // Tests that on iPhone Duo, the vertical sidebar exists as soon as the
 // coordinator starts, and that a tools menu blue dot and IPH highlight set
 // before its first activation show on it.
-TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedAtStartOnDuo) {
+TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedOnDuo) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
   VerticalSidebarViewController* sidebar =
@@ -725,25 +671,23 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedAtStartOnDuo) {
   [coordinator_ setVerticalSidebarActive:NO];
 }
 
-// Tests that, in the Next IA, the vertical sidebar replaces both toolbars'
-// control buttons, owns their named layout guides, and stays current when the
-// omnibox moves between the top and bottom toolbars.
+// Tests that the vertical sidebar replaces both toolbars' control buttons,
+// owns their named layout guides, and stays current when the omnibox moves
+// between the top and bottom toolbars.
 TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitWithFeatures({kChromeNextIa}, {});
   ExpectVerticalSidebarFollowsOmniboxMoves();
 }
 
-// Tests that when the tab strip is shown in Next IA, the collapsed primary
-// toolbar uses `kToolbarHeightFullscreen` while the tab strip shares the status
-// band (iPhone Duo unfolded), which then collapses to the top of the screen, so
-// that the collapsed location bar isn't clipped, and
-// `kTopToolbarIPadHeightFullscreen` otherwise.
+// Tests that when the tab strip is shown, the collapsed primary toolbar uses
+// `kToolbarHeightFullscreen` while the tab strip shares the status band (iPhone
+// Duo unfolded), which then collapses to the top of the screen, so that the
+// collapsed location bar isn't clipped, and `kTopToolbarIPadHeightFullscreen`
+// otherwise.
 TEST_F(MainToolbarCoordinatorTest, CollapsedPrimaryToolbarHeightInStatusBand) {
-  feature_list_.InitAndEnableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
 

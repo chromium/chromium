@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
 
 #import "base/i18n/language_tag.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -36,7 +35,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -91,7 +89,6 @@ class ToolbarMediatorTest : public PlatformTest,
                             public testing::WithParamInterface<BOOL> {
  protected:
   ToolbarMediatorTest() {
-    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
     mock_app_agent_ = OCMClassMock([DefaultBrowserBannerPromoAppAgent class]);
     settings_handler_ = OCMProtocolMock(@protocol(SettingsCommands));
 
@@ -232,7 +229,6 @@ class ToolbarMediatorTest : public PlatformTest,
   }
 
   web::WebTaskEnvironment task_environment_;
-  base::test::ScopedFeatureList scoped_feature_list_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   IOSChromeScopedTestingVariationsService scoped_variations_service_;
   std::unique_ptr<TestProfileIOS> profile_;

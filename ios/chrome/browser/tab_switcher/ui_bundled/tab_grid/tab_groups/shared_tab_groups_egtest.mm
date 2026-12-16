@@ -285,10 +285,6 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
 
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = SharedTabGroupAppLaunchConfiguration();
-  // Shared Tab Groups is not planned to ship with Chrome Next (which does not
-  // implement the toolbar/AppBar activity indicators tested by this suite), so
-  // keep `kChromeNextIa` disabled here.
-  config.features_disabled.push_back(kChromeNextIa);
   return config;
 }
 
@@ -1459,9 +1455,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
                       TabGroupActivityLabelOnGroupCellAtIndex(0)];
 }
 
+// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
+// Tabs activity indicator.
 // Tests that the badge on the tab switcher appears when a shared group is
 // updated and disappears when a user visits the updated page.
-- (void)testTabSwitcherBadge {
+- (void)DISABLED_testTabSwitcherBadge {
   // The vertical sidebar (iPhone Duo folded) doesn't show the shared tab group
   // activity blue dot, as Shared Tab Groups isn't launched.
   if ([ChromeEarlGrey isDuoFoldedLayout]) {
@@ -1529,9 +1527,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
       waitForUIElementToDisappearWithMatcher:BlueDotOnShowTabsButton()];
 }
 
+// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
+// Tabs activity indicator.
 // Tests that the activity indicators (blue dot and notification dot) on the
 // toolbar are updated when a shared group is updated.
-- (void)testActivityIndicatorsOnToolbar {
+- (void)DISABLED_testActivityIndicatorsOnToolbar {
   // The vertical sidebar (iPhone Duo folded) doesn't show the shared tab group
   // activity blue dot, as Shared Tab Groups isn't launched.
   if ([ChromeEarlGrey isDuoFoldedLayout]) {
@@ -1581,9 +1581,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
       waitForUIElementToDisappearWithMatcher:BlueDotOnShowTabsButton()];
 }
 
+// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
+// Tabs activity indicator.
 // Tests that the activity indicators (blue dot and notification dot) on the tab
 // strip are updated when a shared group is updated.
-- (void)testActivityIndicatorsOnTabStrip {
+- (void)DISABLED_testActivityIndicatorsOnTabStrip {
   if ([ChromeEarlGrey isCompactWidth]) {
     EARL_GREY_TEST_SKIPPED(@"No tab strip on this device.");
   }

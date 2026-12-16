@@ -8,7 +8,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -267,8 +266,6 @@ TEST_F(VerticalSidebarViewControllerTest,
 // Tests that the buttons keep no shadow, the pills being their background, even
 // in the non-glass design after a style change.
 TEST_F(VerticalSidebarViewControllerTest, ButtonsHaveNoShadowAfterStyleChange) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({kChromeNextIa}, {});
   [view_controller_ setAssistantButtonVisible:YES enabled:YES invoked:NO];
   ShowInCompactHeightWindow();
   for (NSString* identifier in @[

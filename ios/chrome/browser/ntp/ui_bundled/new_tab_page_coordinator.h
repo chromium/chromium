@@ -66,16 +66,6 @@ class WebState;
 // Called when the user navigates away from the NTP.
 - (void)didNavigateAwayFromNTP;
 
-// The location bar will lose focus.
-- (void)locationBarWillResignFirstResponder;
-
-// The location bar has lost focus.
-- (void)locationBarDidResignFirstResponder;
-
-// Tell location bar has taken focus.
-- (void)locationBarDidBecomeFirstResponder;
-
-
 // Called when the feed has completed layout updates of type
 // `updateType`.
 - (void)handleFeedModelDidEndUpdates:(FeedLayoutUpdateType)updateType;

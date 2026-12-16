@@ -77,9 +77,6 @@ BASE_DECLARE_FEATURE(kLensOverlayCustomBottomSheet);
 // Variations of Composebox.
 extern const char kComposeboxParam[];
 extern const char kComposeboxParamAllOmniboxEntrypoints[];
-// Feature flag to enable UITraitCollection workaround for fixing incorrect
-// trait propagation.
-BASE_DECLARE_FEATURE(kEnableTraitCollectionWorkAround);
 
 // Feature flag to enable duplicate NTP cleanup.
 BASE_DECLARE_FEATURE(kRemoveExcessNTPs);

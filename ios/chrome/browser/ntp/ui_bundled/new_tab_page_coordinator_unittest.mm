@@ -667,8 +667,6 @@ TEST_F(NewTabPageCoordinatorTest, ProxiesNTPViewControllerMethods) {
 
   ExpectMethodToProxyToVC(@selector(willUpdateSnapshot),
                           @selector(willUpdateSnapshot));
-  ExpectMethodToProxyToVC(@selector(locationBarDidResignFirstResponder),
-                          @selector(omniboxDidEndEditing));
 
   [coordinator_ stop];
 }

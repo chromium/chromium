@@ -10,7 +10,6 @@
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -166,8 +165,7 @@ enum class TabGridTransitionType {
   }
 
   CHECK(_browserLayoutState);
-  if (!IsChromeNextIaEnabled() ||
-      _browserLayoutState.toolbarPosition == ToolbarPosition::kBottom) {
+  if (_browserLayoutState.toolbarPosition == ToolbarPosition::kBottom) {
     _bottomToolbarSnapshotView =
         [self snapshotOfViewPortionBelowRect:browserLayout.view
                                   middleRect:contentAreaFrame
@@ -226,15 +224,11 @@ enum class TabGridTransitionType {
   UIViewController* browserLayout = _params->browser_layout_view_controller;
   UIView* appContentGuide = _params->app_content_view;
 
-  if (IsChromeNextIaEnabled()) {
-    // Remove from superview to ensure all constraints are gone.
-    [browserLayout.view removeFromSuperview];
+  // Remove from superview to ensure all constraints are gone.
+  [browserLayout.view removeFromSuperview];
 
-    browserLayout.view.frame = [tabGrid.view convertRect:appContentGuide.bounds
-                                                fromView:appContentGuide];
-  } else {
-    browserLayout.view.frame = tabGrid.view.bounds;
-  }
+  browserLayout.view.frame = [tabGrid.view convertRect:appContentGuide.bounds
+                                              fromView:appContentGuide];
 
   if (_transitionType != TabGridTransitionType::kDisabledAnimation) {
     // Taking a snapshot can take a few milliseconds during which a screen
@@ -265,19 +259,11 @@ enum class TabGridTransitionType {
     browserLayout.view.frame = browserLayoutOriginalFrame;
   }
 
-  if (IsChromeNextIaEnabled()) {
-    [parentViewController addChildViewController:browserLayout];
-    [appContentGuide addSubview:browserLayout.view];
-    browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
-    AddSameConstraints(browserLayout.view, appContentGuide);
-    [parentViewController.view layoutIfNeeded];
-  } else {
-    [tabGrid addChildViewController:browserLayout];
-    [tabGrid.view addSubview:browserLayout.view];
-    browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
-    AddSameConstraints(browserLayout.view, tabGrid.view);
-    [tabGrid.view layoutIfNeeded];
-  }
+  [parentViewController addChildViewController:browserLayout];
+  [appContentGuide addSubview:browserLayout.view];
+  browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
+  AddSameConstraints(browserLayout.view, appContentGuide);
+  [parentViewController.view layoutIfNeeded];
 
   // `didMoveToParentViewController` is called in
   // `finalizeTabGridToBrowserTransition`, no need to call here.

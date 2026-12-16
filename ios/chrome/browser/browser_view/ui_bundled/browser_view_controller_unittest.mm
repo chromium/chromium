@@ -86,7 +86,6 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
@@ -102,7 +101,6 @@
 #import "ios/chrome/browser/tabs/ui_bundled/foreground_tab_animation_view.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/url_loading/model/new_tab_animation_tab_helper.h"
@@ -559,6 +557,22 @@ class BrowserViewControllerTest : public BlockCleanupTest {
   BookmarksCoordinator* bookmarks_coordinator_;
   TabEventsMediator* tab_events_mediator_;
   NewTabPageCoordinator* NTPCoordinator_;
+  // Returns the height constraint managed by `BrowserViewController` on the
+  // secondary toolbar view.
+  NSLayoutConstraint* SecondaryToolbarHeightConstraint() {
+    UIView* secondary_toolbar_view =
+        toolbar_coordinator_.secondaryToolbarViewController.view;
+    for (NSLayoutConstraint* constraint in secondary_toolbar_view.constraints) {
+      if (constraint.firstItem == secondary_toolbar_view &&
+          constraint.firstAttribute == NSLayoutAttributeHeight &&
+          constraint.secondItem == nil &&
+          constraint.priority == UILayoutPriorityRequired - 1) {
+        return constraint;
+      }
+    }
+    return nil;
+  }
+
   raw_ptr<TabUsageRecorderBrowserAgent> tab_usage_recorder_browser_agent_;
   TestSafeAreaProvider* safe_area_provider_;
   id mock_application_handler_;
@@ -782,8 +796,8 @@ constexpr CGRect kLeftVerticalBarColumnFrame = {{0, 0}, {84, 678}};
 constexpr CGRect kLandscapeLeftVerticalBarColumnFrame = {{0, 0}, {84, 466}};
 
 // Number of buttons in the vertical sidebar: back, forward, new tab, tab grid
-// and tools menu. In the Next IA, it also has the assistant button while
-// Gemini is available, which it isn't in these tests.
+// and tools menu. It also has the assistant button while Gemini is available,
+// which it isn't in these tests.
 constexpr NSUInteger kVerticalSidebarButtonCount = 5;
 
 // Bottom safe area inset of an iPhone in portrait.
@@ -792,7 +806,7 @@ constexpr CGFloat kSafeAreaBottom = 34.0;
 // Top safe area inset of an iPhone in portrait.
 constexpr CGFloat kSafeAreaTop = 59.0;
 
-// Height of the expanded Next IA bottom toolbar.
+// Height of the expanded bottom toolbar.
 constexpr CGFloat kExpandedToolbarHeight = 64.0;
 
 // Returns the views of `views` that aren't hidden, in order.
@@ -806,44 +820,10 @@ NSArray<UIView*>* VisibleViews(NSArray<UIView*>* views) {
 
 }  // namespace
 
-// The IA under test, with its layout.
-enum class TestedIa {
-  kLegacy,
-  kNextIa,
-};
-
-// Sets the features of the IA under test for a fixture. As a base class listed
-// before `BrowserViewControllerTest`, it's set before the task environment
-// starts and outlives it.
-class IaFeatureState {
- protected:
-  explicit IaFeatureState(TestedIa ia) {
-    switch (ia) {
-      case TestedIa::kLegacy:
-        feature_list_.InitAndDisableFeature(kChromeNextIa);
-        break;
-      case TestedIa::kNextIa:
-        feature_list_.InitAndEnableFeature(kChromeNextIa);
-        break;
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Test fixture for the Legacy IA, whose BVC lays out without an App Bar.
-class BrowserViewControllerLegacyIaTest : private IaFeatureState,
-                                          public BrowserViewControllerTest {
- protected:
-  BrowserViewControllerLegacyIaTest() : IaFeatureState(TestedIa::kLegacy) {}
-};
-
 // Tests that `BrowserViewController` updates the NTP's additional top safe area
 // inset for corner adaptation (e.g. iPad window controls) when the scene is in
 // windowed mode.
-TEST_F(BrowserViewControllerLegacyIaTest,
-       UpdateNTPSafeAreaInsetsInWindowedMode) {
+TEST_F(BrowserViewControllerTest, UpdateNTPSafeAreaInsetsInWindowedMode) {
   if (!@available(iOS 26, *)) {
     GTEST_SKIP() << "Requires iOS 26.";
   }
@@ -885,20 +865,16 @@ TEST_F(BrowserViewControllerLegacyIaTest,
 
 // Test fixture for the vertical sidebar, with the iPhone Duo layout supported
 // on any device and the vertical bar column's frame set by the tests. The
-// support and the IA are set before `SetUp()` creates the toolbar coordinator,
-// which only creates the sidebar on iPhone Duo.
-class BrowserViewControllerVerticalBarColumnTest
-    : private IaFeatureState,
-      public BrowserViewControllerTest {
+// support is set before `SetUp()` creates the toolbar coordinator, which only
+// creates the sidebar on iPhone Duo.
+class BrowserViewControllerVerticalSidebarTest
+    : public BrowserViewControllerTest {
  protected:
-  explicit BrowserViewControllerVerticalBarColumnTest(TestedIa ia)
-      : IaFeatureState(ia) {}
-
   void SetUp() override {
     BrowserViewControllerTest::SetUp();
-    // With `kFullscreenRefactoring`, the BVC's view uses Auto Layout, and in
-    // the app, its container sizes it. Pins it to the test window the same way,
-    // so that it has the window's size, which the column frames depend on.
+    // The BVC's view uses Auto Layout, and in the app, its container sizes it.
+    // Pins it to the test window the same way, so that it has the window's
+    // size, which the column frames depend on.
     if (!bvc_.view.translatesAutoresizingMaskIntoConstraints) {
       AddSameConstraints(window_, bvc_.view);
     }
@@ -924,20 +900,17 @@ class BrowserViewControllerVerticalBarColumnTest
   ScopedVerticalBarColumnFrameForTesting column_frame_;
 };
 
-// Test fixture for the vertical sidebar in the Legacy IA.
-class BrowserViewControllerVerticalSidebarTest
-    : public BrowserViewControllerVerticalBarColumnTest {
- protected:
-  BrowserViewControllerVerticalSidebarTest()
-      : BrowserViewControllerVerticalBarColumnTest(TestedIa::kLegacy) {}
-};
-
 // Tests that while the vertical bar column is active (iPhone Duo folded), the
 // BVC shows the vertical sidebar over it, with toolbar buttons and the column's
-// outer edge, and hides it once the layout unfolds.
+// outer edge, and that its buttons own the named layout guides while the
+// toolbar's control buttons are hidden. The toolbar gets them back once the
+// column goes away and the sidebar is hidden.
 TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
-  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
   UIView* view = bvc_.view;
+  LayoutGuideCenter* layout_guide_center =
+      LayoutGuideCenterForBrowser(browser_.get());
+  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
+
   VerticalSidebarView* sidebar =
       chrome_test_util::FindViewById<VerticalSidebarView>(
           view, kVerticalSidebarIdentifier);
@@ -948,6 +921,13 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
   EXPECT_EQ(UIRectEdgeRight, sidebar.outerEdge);
   EXPECT_EQ(kVerticalSidebarButtonCount,
             chrome_test_util::FindViewsByClass<ToolbarButton>(sidebar).count);
+  UIView* toolbar_tools_menu_button = chrome_test_util::FindViewById(
+      toolbar_coordinator_.primaryToolbarViewController.view,
+      kToolbarToolsMenuButtonIdentifier);
+  ASSERT_NE(toolbar_tools_menu_button, nil);
+  EXPECT_TRUE(toolbar_tools_menu_button.hidden);
+  EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
+      isDescendantOfView:sidebar]);
 
   // The column moves to the left edge (e.g. the device is rotated).
   SetVerticalBarColumnFrame(kLeftVerticalBarColumnFrame);
@@ -956,6 +936,7 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
 
   Unfold();
   EXPECT_TRUE(sidebar.hidden);
+  EXPECT_FALSE(toolbar_tools_menu_button.hidden);
 }
 
 // Tests that the vertical sidebar stays while the layout stays folded and the
@@ -1103,15 +1084,9 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, InsetsWaitForSizeTransitions) {
 }
 
 // Test fixture for a vertical bar column on devices without the vertical
-// sidebar (other than iPhone Duo), in the Legacy IA, where the BVC lays out
-// without an App Bar.
+// sidebar (other than iPhone Duo).
 class BrowserViewControllerColumnWithoutSidebarTest
-    : private IaFeatureState,
-      public BrowserViewControllerTest {
- protected:
-  BrowserViewControllerColumnWithoutSidebarTest()
-      : IaFeatureState(TestedIa::kLegacy) {}
-};
+    : public BrowserViewControllerTest {};
 
 // Tests that a vertical bar column without the vertical sidebar gets no insets,
 // as nothing draws over it.
@@ -1151,7 +1126,7 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   ASSERT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
       isDescendantOfView:primary_toolbar]);
   NSArray<UIView*>* primary_buttons =
-      chrome_test_util::FindViewsByClass<LegacyToolbarButton>(primary_toolbar);
+      chrome_test_util::FindViewsByClass<ToolbarButton>(primary_toolbar);
   NSArray<UIView*>* visible_primary_buttons = VisibleViews(primary_buttons);
 
   SetVerticalBarColumnFrame(kLandscapeLeftVerticalBarColumnFrame);
@@ -1164,13 +1139,14 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   NSArray<UIView*>* sidebar_buttons =
       chrome_test_util::FindViewsByClass<ToolbarButton>(sidebar);
   EXPECT_EQ(kVerticalSidebarButtonCount, VisibleViews(sidebar_buttons).count);
-  EXPECT_EQ(0u, VisibleViews(primary_buttons).count);
+  // The trailing share button stays visible in compact height, and keeps
+  // `kShareButtonGuide` anchored to it.
+  EXPECT_EQ(1u, VisibleViews(primary_buttons).count);
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
       isDescendantOfView:sidebar]);
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kTabSwitcherGuide]
       isDescendantOfView:sidebar]);
-  // The hidden toolbar share button isn't the share sheet's anchor.
-  EXPECT_FALSE([[layout_guide_center referencedViewUnderName:kShareButtonGuide]
+  EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kShareButtonGuide]
       isDescendantOfView:primary_toolbar]);
 
   // Unfolding from landscape briefly reports regular width and compact height,
@@ -1221,90 +1197,10 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   EXPECT_TRUE(sidebar.accessibilityElementsHidden);
 }
 
-// Test fixture for the vertical sidebar in the Next IA.
-class BrowserViewControllerChromeNextIaVerticalSidebarTest
-    : public BrowserViewControllerVerticalBarColumnTest {
- protected:
-  explicit BrowserViewControllerChromeNextIaVerticalSidebarTest(
-      TestedIa ia = TestedIa::kNextIa)
-      : BrowserViewControllerVerticalBarColumnTest(ia) {}
-
-  // Expects that the Next IA also shows the vertical sidebar while the
-  // vertical bar column is active: the sidebar's buttons own the named layout
-  // guides while the toolbar's control buttons are hidden, and they come back
-  // once the layout unfolds.
-  void ExpectVerticalSidebarFollowsColumn() {
-    UIView* view = bvc_.view;
-    LayoutGuideCenter* layout_guide_center =
-        LayoutGuideCenterForBrowser(browser_.get());
-    // The Next IA BVC lays out the bottom toolbar against the App Bar, which
-    // the scene owns, so a stand-in view takes its guide.
-    UIView* app_bar = [[UIView alloc] init];
-    [view addSubview:app_bar];
-    [layout_guide_center referenceView:app_bar underName:kAppBarGuide];
-    SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
-
-    VerticalSidebarView* sidebar =
-        chrome_test_util::FindViewById<VerticalSidebarView>(
-            view, kVerticalSidebarIdentifier);
-    ASSERT_NE(sidebar, nil);
-    EXPECT_FALSE(sidebar.hidden);
-    EXPECT_EQ(kVerticalSidebarButtonCount,
-              chrome_test_util::FindViewsByClass<ToolbarButton>(sidebar).count);
-    UIView* toolbar_tools_menu_button = chrome_test_util::FindViewById(
-        toolbar_coordinator_.primaryToolbarViewController.view,
-        kToolbarToolsMenuButtonIdentifier);
-    ASSERT_NE(toolbar_tools_menu_button, nil);
-    EXPECT_TRUE(toolbar_tools_menu_button.hidden);
-    EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
-        isDescendantOfView:sidebar]);
-
-    Unfold();
-    EXPECT_TRUE(sidebar.hidden);
-    EXPECT_FALSE(toolbar_tools_menu_button.hidden);
-  }
-};
-
-// Tests that in the Next IA, the vertical sidebar shows while the vertical bar
-// column is active, its buttons own the named layout guides while the toolbar's
-// control buttons are hidden, and the toolbar gets them back once the layout
-// unfolds.
-TEST_F(BrowserViewControllerChromeNextIaVerticalSidebarTest,
-       VerticalSidebarFollowsColumn) {
-  ExpectVerticalSidebarFollowsColumn();
-}
-
-// Test fixture for `BrowserViewController` with `kChromeNextIa` enabled during
-// initialization.
-class BrowserViewControllerChromeNextIaTest : public BrowserViewControllerTest {
- protected:
-  BrowserViewControllerChromeNextIaTest() {
-    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
-  }
-
-  // Returns the height constraint managed by `BrowserViewController` on the
-  // secondary toolbar view.
-  NSLayoutConstraint* SecondaryToolbarHeightConstraint() {
-    UIView* secondary_toolbar_view =
-        toolbar_coordinator_.secondaryToolbarViewController.view;
-    for (NSLayoutConstraint* constraint in secondary_toolbar_view.constraints) {
-      if (constraint.firstItem == secondary_toolbar_view &&
-          constraint.firstAttribute == NSLayoutAttributeHeight &&
-          constraint.secondItem == nil &&
-          constraint.priority == UILayoutPriorityRequired - 1) {
-        return constraint;
-      }
-    }
-    return nil;
-  }
-
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// Tests that with no App Bar (e.g. on iPhone Duo), a shown Next IA bottom
-// toolbar is at the bottom of the screen, so its height includes the bottom
-// safe area inset, whatever the size classes.
-TEST_F(BrowserViewControllerChromeNextIaTest,
+// Tests that with no App Bar (e.g. on iPhone Duo), a shown bottom toolbar is at
+// the bottom of the screen, so its height includes the bottom safe area inset,
+// whatever the size classes.
+TEST_F(BrowserViewControllerTest,
        BottomToolbarAtScreenBottomIncludesBottomSafeArea) {
   safe_area_provider_.fakeSafeArea =
       UIEdgeInsetsMake(0.0, 0.0, kSafeAreaBottom, 0.0);
@@ -1333,12 +1229,10 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
 
 // Tests that `BrowserViewController` reports the bottom safe area inset to
 // `FullscreenBrowserAgent` and includes it in the collapsed secondary toolbar
-// height constraint in portrait (`AppBarPosition::kBottom`) when
-// `kChromeNextIa` is enabled, collapses both to `0.0` when
-// `collapsedSecondaryToolbarHeight` is `0.0`, and omits the bottom safe area
-// inset in landscape (`AppBarPosition::kLeft`).
-TEST_F(BrowserViewControllerChromeNextIaTest,
-       TestGetSafeAreaInsetsInPortrait_ChromeNextIa) {
+// height constraint in portrait (`AppBarPosition::kBottom`), collapses both to
+// `0.0` when `collapsedSecondaryToolbarHeight` is `0.0`, and omits the bottom
+// safe area inset in landscape (`AppBarPosition::kLeft`).
+TEST_F(BrowserViewControllerTest, TestGetSafeAreaInsetsInPortrait) {
   static constexpr CGFloat kCollapsedToolbarHeight = 25.0;
 
   safe_area_provider_.fakeSafeArea =
@@ -1408,9 +1302,9 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
   [toolbar_coordinator_mock stopMocking];
 }
 
-// Tests that detaching the Next IA secondary toolbar from the keyboard restores
-// the collapsed or expanded height for the current fullscreen progress.
-TEST_F(BrowserViewControllerChromeNextIaTest,
+// Tests that detaching the secondary toolbar from the keyboard restores the
+// collapsed or expanded height for the current fullscreen progress.
+TEST_F(BrowserViewControllerTest,
        KeyboardDetachRestoresHeightForFullscreenProgress) {
   if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
     GTEST_SKIP() << "Keyboard toolbar avoidance is not supported on iPad.";
@@ -1422,8 +1316,8 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
   safe_area_provider_.fakeSafeArea =
       UIEdgeInsetsMake(0.0, 0.0, kSafeAreaBottom, 0.0);
 
-  // The Next IA BVC lays out the bottom toolbar against the App Bar, which the
-  // scene owns, so a stand-in view takes its guide.
+  // The BVC lays out the bottom toolbar against the App Bar, which the scene
+  // owns, so a stand-in view takes its guide.
   UIView* app_bar = [[UIView alloc] init];
   [bvc_.view addSubview:app_bar];
   [LayoutGuideCenterForBrowser(browser_.get()) referenceView:app_bar
@@ -1476,7 +1370,7 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
 // Tests that while the tab strip shares the status band (iPhone Duo unfolded),
 // the BVC doesn't report the top safe area inset to fullscreen, as its
 // container reports the measured band instead.
-TEST_F(BrowserViewControllerChromeNextIaTest, StatusBandSkipsTopSafeAreaInset) {
+TEST_F(BrowserViewControllerTest, StatusBandSkipsTopSafeAreaInset) {
   // Top safe area inset of the iPhone Duo inner display, the bottom of the
   // status band.
   static constexpr CGFloat kStatusBandSafeAreaTop = 82.0;
@@ -1511,7 +1405,7 @@ TEST_F(BrowserViewControllerChromeNextIaTest, StatusBandSkipsTopSafeAreaInset) {
 // Tests that on iPhone Duo, a change of the top safe area inset after the
 // layout settled (the status bar showing again after folding in fullscreen)
 // updates the fullscreen insets.
-TEST_F(BrowserViewControllerChromeNextIaTest,
+TEST_F(BrowserViewControllerTest,
        TopSafeAreaChangeUpdatesFullscreenInsetsOnDuo) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
   FullscreenBrowserAgent* fullscreen_agent =

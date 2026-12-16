@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_passkey.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/chrome_overlay_window/chrome_overlay_container_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -112,10 +111,8 @@ inline LayoutStateScenePassKey PassKey() {
   _appContentView.frame = _appContentContainerView.bounds;
 
   AddSameConstraints(_appContentView, _appContentContainerView);
-  if (IsChromeNextIaEnabled()) {
-    [self setupDefaultConstraints];
-    [self setActiveAssistantConstraints:_baseAssistantConstraints];
-  }
+  [self setupDefaultConstraints];
+  [self setActiveAssistantConstraints:_baseAssistantConstraints];
 
   [self.layoutGuideCenter referenceView:_appContentView
                               underName:kAppContentGuide];
@@ -142,11 +139,9 @@ inline LayoutStateScenePassKey PassKey() {
   [coordinator
       animateAlongsideTransition:^(
           id<UIViewControllerTransitionCoordinatorContext> context) {
-        if (IsChromeNextIaEnabled()) {
-          [weakSelf.layoutState updateAppBarPositionWithView:weakSelf.view
-                                                 coordinator:coordinator
-                                                     passKey:PassKey()];
-        }
+        [weakSelf.layoutState updateAppBarPositionWithView:weakSelf.view
+                                               coordinator:coordinator
+                                                   passKey:PassKey()];
       }
                       completion:nil];
 }
@@ -436,11 +431,9 @@ inline LayoutStateScenePassKey PassKey() {
 
 // Called when the view's trait collection changes.
 - (void)viewTraitDidChange {
-  if (IsChromeNextIaEnabled()) {
-    [self.layoutState updateAppBarPositionWithView:self.view
-                                       coordinator:nil
-                                           passKey:PassKey()];
-  }
+  [self.layoutState updateAppBarPositionWithView:self.view
+                                     coordinator:nil
+                                         passKey:PassKey()];
   [self.layoutState
       setContainedLayoutSupported:IsSidePanelLayout(self.view.traitCollection)
                           passKey:PassKey()];

@@ -4,10 +4,8 @@
 
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/banner_promo_view.h"
 
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/dynamic_type_util.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -193,18 +191,6 @@ NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
     [self addGestureRecognizer:tap];
   }
   return self;
-}
-
-#pragma mark - UIView
-
-- (CGSize)intrinsicContentSize {
-  if (IsChromeNextIaEnabled()) {
-    return [super intrinsicContentSize];
-  }
-  // Promo should be the same height as the toolbar.
-  CGFloat height =
-      ToolbarExpandedHeight(self.traitCollection.preferredContentSizeCategory);
-  return CGSizeMake(UIViewNoIntrinsicMetric, height);
 }
 
 #pragma mark - Private

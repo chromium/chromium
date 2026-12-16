@@ -48,7 +48,6 @@
 #import "ios/chrome/browser/shared/public/commands/qr_scanner_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
@@ -133,7 +132,6 @@ constexpr ButtonUserActions kButtonUserActions[] = {
 class ToolbarButtonsMediatorTest : public PlatformTest {
  protected:
   ToolbarButtonsMediatorTest() {
-    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
     SetLocationEligible(true);
 
     TestProfileIOS::Builder builder;
@@ -362,7 +360,6 @@ class ToolbarButtonsMediatorTest : public PlatformTest {
   }
 
   web::WebTaskEnvironment task_environment_;
-  base::test::ScopedFeatureList scoped_feature_list_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   IOSChromeScopedTestingVariationsService scoped_variations_service_;
   std::unique_ptr<TestProfileIOS> profile_;

@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/share_kit/model/test_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_app_interface.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
@@ -443,56 +442,6 @@ void CreateSharedGroupAndOpenMenu(
   // Check that the indicator is not visible.
   [[EarlGrey selectElementWithMatcher:TabGroupIndicatorViewMatcher()]
       assertWithMatcher:grey_nil()];
-}
-
-// Tests that the tab group indicator is correctly displayed on the NTP.
-- (void)testTabGroupIndicatorNTP {
-  if ([ChromeEarlGrey isIPadIdiom] || [ChromeEarlGrey isChromeNextEnabled]) {
-    EARL_GREY_TEST_SKIPPED(@"On iPad, the tab indicator is not displayed if "
-                           @"the tab strip is visible. Indicator is also "
-                           @"visible in the NTP when Next IA is enabled.");
-  }
-
-  // Check that the indicator is not visible.
-  [[EarlGrey selectElementWithMatcher:TabGroupIndicatorViewMatcher()]
-      assertWithMatcher:grey_nil()];
-
-  CreateDefaultTabGroupAndOpenMenu(self.testServer);
-
-  // Tap on the "New tab in group" button.
-  [[EarlGrey
-      selectElementWithMatcher:MenuButtonMatcher(
-                                   IDS_IOS_CONTENT_CONTEXT_NEWTABINGROUP)]
-      performAction:grey_tap()];
-
-  // Check that there are now two tabs and the current tab has changed.
-  GREYAssertEqual(2UL, [ChromeEarlGrey mainTabCount],
-                  @"Expected 2 tabs to be present.");
-  NSString* newTabTitle = [ChromeEarlGrey currentTabTitle];
-  GREYAssertNotEqual(kTab1Title, newTabTitle,
-                     @"New current tab should have a different title");
-
-  // Check that the indicator is visible.
-  [[EarlGrey
-      selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
-                                   l10n_util::GetPluralNSStringF(
-                                       IDS_IOS_TAB_GROUP_TABS_NUMBER, 2))]
-      assertWithMatcher:grey_sufficientlyVisible()];
-
-  // Scroll down the NTP and check that the indicator is not visible.
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-      performAction:grey_scrollToContentEdge(kGREYContentEdgeBottom)];
-  [[EarlGrey selectElementWithMatcher:TabGroupIndicatorViewMatcher()]
-      assertWithMatcher:grey_nil()];
-
-  // Scroll up the NTP and check that the indicator is visible.
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
-      performAction:grey_scrollToContentEdge(kGREYContentEdgeTop)];
-  [[EarlGrey
-      selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
-                                   l10n_util::GetPluralNSStringF(
-                                       IDS_IOS_TAB_GROUP_TABS_NUMBER, 2))]
-      assertWithMatcher:grey_sufficientlyVisible()];
 }
 
 // Tests that the Tab Grid button indicator is correctly updated whether a tab

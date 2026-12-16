@@ -279,7 +279,6 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/omnibox/public:constants",
     "//ios/chrome/browser/popup_menu/public",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
-    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/start_surface/ui_bundled:feature_flags",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/public:constants",

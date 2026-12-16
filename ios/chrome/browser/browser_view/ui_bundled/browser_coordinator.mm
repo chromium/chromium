@@ -174,7 +174,6 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
@@ -440,7 +439,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // started.
   ChromeCoordinator* _voiceSearchCoordinator;
   raw_ptr<UrlLoadingNotifierBrowserAgent> _urlLoadingNotifierBrowserAgent;
-  id<OmniboxCommands> _omniboxCommandsHandler;
   LayoutGuideCenter* _layoutGuideCenter;
   raw_ptr<WebNavigationBrowserAgent> _webNavigationBrowserAgent;
   raw_ptr<UrlLoadingBrowserAgent> _urlLoadingBrowserAgent;
@@ -483,25 +481,24 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   }
 
   if (self.sceneState.controller.isTabGridVisible) {
+    // On iPad, or if not in split toolbar mode, return 0 offset to avoid
+    // undefined coordinate conversions.
+    if (!IsSplitToolbarMode(self.viewController)) {
+      return 0;
+    }
     // The tab grid is being shown so use the tab grid bottom bar.
     // kTabGridBottomToolbarGuide is stored in the shared layout guide center.
     UIView* tabGridBottomToolbarView =
         [LayoutGuideCenterForBrowser(self.browser)
             referencedViewUnderName:kTabGridBottomToolbarGuide];
-    if (IsChromeNextIaEnabled()) {
-      // On iPad, or if the bottom toolbar view is not yet installed in the
-      // active window hierarchy, return 0 offset to avoid undefined coordinate
-      // conversions.
-      if (!IsSplitToolbarMode(self.viewController) ||
-          !tabGridBottomToolbarView.window) {
-        return 0;
-      }
-      CGPoint originOfBottomToolbar =
-          [tabGridBottomToolbarView convertPoint:CGPointZero toView:nil];
-      return windowHeight - originOfBottomToolbar.y;
-    } else {
-      return CGRectGetHeight(tabGridBottomToolbarView.bounds);
+    // If the bottom toolbar view is not yet installed in the active window
+    // hierarchy, return 0 offset to avoid undefined coordinate conversions.
+    if (!tabGridBottomToolbarView.window) {
+      return 0;
     }
+    CGPoint originOfBottomToolbar =
+        [tabGridBottomToolbarView convertPoint:CGPointZero toView:nil];
+    return windowHeight - originOfBottomToolbar.y;
   }
 
   if (!forceBrowserToolbar && self.viewController.presentedViewController) {
@@ -530,34 +527,30 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     }
   }
 
+  // On iPad, or if not in split toolbar mode, return 0 offset.
+  if (!IsSplitToolbarMode(self.viewController)) {
+    return 0;
+  }
   // Use the BVC bottom bar as the offset.
   UIView* bottomToolbar = [LayoutGuideCenterForBrowser(self.browser)
       referencedViewUnderName:kSecondaryToolbarGuide];
-  if (IsChromeNextIaEnabled()) {
-    // On iPad, or if not in split toolbar mode, return 0 offset.
-    if (!IsSplitToolbarMode(self.viewController)) {
-      return 0;
-    }
-    if (bottomToolbar.window) {
-      CGPoint originOfBottomToolbar = [bottomToolbar convertPoint:CGPointZero
-                                                           toView:nil];
-      return windowHeight - originOfBottomToolbar.y -
-             window.safeAreaInsets.bottom + kSnackbarFloatingBottomMargin;
-    }
-    if (self.sceneState.layoutState.appBarPosition == AppBarPosition::kBottom) {
-      UIView* appBar = [LayoutGuideCenterForBrowser(self.browser)
-          referencedViewUnderName:kAppBarGuide];
-      if (appBar.window) {
-        CGPoint originOfAppBar = [appBar convertPoint:CGPointZero toView:nil];
-        return windowHeight - originOfAppBar.y - window.safeAreaInsets.bottom +
-               kSnackbarFloatingBottomMargin;
-      }
-      return AppBarHeightPortrait() + kSnackbarFloatingBottomMargin;
-    }
-    return 0;
-  } else {
-    return CGRectGetHeight(bottomToolbar.bounds);
+  if (bottomToolbar.window) {
+    CGPoint originOfBottomToolbar = [bottomToolbar convertPoint:CGPointZero
+                                                         toView:nil];
+    return windowHeight - originOfBottomToolbar.y -
+           window.safeAreaInsets.bottom + kSnackbarFloatingBottomMargin;
   }
+  if (self.sceneState.layoutState.appBarPosition == AppBarPosition::kBottom) {
+    UIView* appBar = [LayoutGuideCenterForBrowser(self.browser)
+        referencedViewUnderName:kAppBarGuide];
+    if (appBar.window) {
+      CGPoint originOfAppBar = [appBar convertPoint:CGPointZero toView:nil];
+      return windowHeight - originOfAppBar.y - window.safeAreaInsets.bottom +
+             kSnackbarFloatingBottomMargin;
+    }
+    return AppBarHeightPortrait() + kSnackbarFloatingBottomMargin;
+  }
+  return 0;
 }
 
 #pragma mark - ChromeCoordinator
@@ -931,10 +924,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   _toolbarCoordinator =
       [[MainToolbarCoordinator alloc] initWithBrowser:browser];
 
-  // The location bar is one of the OmniboxStateProvider because omnibox is
-  // used both in browser and lens overlay.
   _browserOmniboxStateProvider = [[BrowserOmniboxStateProvider alloc] init];
-  _browserOmniboxStateProvider.locationBarStateProvider = _toolbarCoordinator;
   OmniboxFocusBrowserAgent* omniboxFocusBrowserAgent =
       OmniboxFocusBrowserAgent::FromBrowser(browser);
   if (omniboxFocusBrowserAgent) {
@@ -1080,10 +1070,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   _toolbarCoordinator.toolbarHeightDelegate = viewController;
   [_toolbarCoordinator start];
 
-  if (!IsChromeNextIaEnabled()) {
-    _omniboxCommandsHandler = HandlerForProtocol(_dispatcher, OmniboxCommands);
-  }
-
   _NTPCoordinator.baseViewController = viewController;
   _bubblePresenterCoordinator.baseViewController = viewController;
 
@@ -1115,11 +1101,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   [_toolbarCoordinator stop];
   _toolbarCoordinator = nil;
-  _omniboxCommandsHandler = nil;
 
   [_toolbarAccessoryPresenter disconnect];
   _toolbarAccessoryPresenter = nil;
-
 
   [self.popupMenuCoordinator stop];
   self.popupMenuCoordinator = nil;
@@ -1705,7 +1689,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 - (void)dismissMultimodalActionsMenu {
   [_composeboxCoordinator hideComposeboxMenu];
-  [_omniboxCommandsHandler dismissOmniboxMultimodalActionsMenu];
 }
 
 - (void)showComposebox {

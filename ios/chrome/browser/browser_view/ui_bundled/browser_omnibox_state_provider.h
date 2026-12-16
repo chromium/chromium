@@ -9,12 +9,9 @@
 
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_state_provider.h"
 
-/// A provider that aggregates omnibox state from multiple sources (e.g.
-/// location bar, composebox).
+/// A provider that exposes the browser's omnibox state, backed by the
+/// composebox.
 @interface BrowserOmniboxStateProvider : NSObject <OmniboxStateProvider>
-
-/// The provider for the location bar state.
-@property(nonatomic, weak) id<OmniboxStateProvider> locationBarStateProvider;
 
 /// The provider for the composebox state.
 @property(nonatomic, weak) id<OmniboxStateProvider> composeboxStateProvider;

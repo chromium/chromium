@@ -35,9 +35,6 @@
 // voice search is up, or if the tools menu is enabled.
 - (BOOL)preventSideSwipe;
 
-// Returns whether a swipe on the toolbar can start.
-- (BOOL)canBeginToolbarSwipe;
-
 // Returns the top toolbar's view.
 - (UIView*)topToolbarView;
 

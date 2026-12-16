@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
@@ -107,20 +106,14 @@ id<GREYMatcher> NewTabButton() {
 
 // Returns a matcher for the back button in the toolbar.
 id<GREYMatcher> ToolbarBackButton() {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    return grey_allOf(grey_accessibilityID(kToolbarBackButtonIdentifier),
-                      grey_sufficientlyVisible(), nil);
-  }
-  return BackButton();
+  return grey_allOf(grey_accessibilityID(kToolbarBackButtonIdentifier),
+                    grey_sufficientlyVisible(), nil);
 }
 
 // Returns a matcher for the forward button in the toolbar.
 id<GREYMatcher> ToolbarForwardButton() {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    return grey_allOf(grey_accessibilityID(kToolbarForwardButtonIdentifier),
-                      grey_sufficientlyVisible(), nil);
-  }
-  return ForwardButton();
+  return grey_allOf(grey_accessibilityID(kToolbarForwardButtonIdentifier),
+                    grey_sufficientlyVisible(), nil);
 }
 
 // Returns a matcher for the share button in the toolbar.
@@ -283,30 +276,20 @@ void CheckButtonsVisibilityIPhonePortrait(BOOL omniboxFocused) {
     CheckVisibilityInToolbar(CancelButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityNone);
 
-    if ([ChromeEarlGrey isChromeNextEnabled]) {
-      BOOL isBottomOmnibox = [ChromeEarlGrey isCurrentLayoutBottomOmnibox];
-      ButtonVisibility mainButtonsVisibility =
-          isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
+    BOOL isBottomOmnibox = [ChromeEarlGrey isCurrentLayoutBottomOmnibox];
+    ButtonVisibility mainButtonsVisibility =
+        isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
 
-      CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
-      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-      CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
+    CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
+    CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
-      CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
-      CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
+    CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+    CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
 
-      CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
-      CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
-    } else {
-      CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
-      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilitySecondary);
-      CheckVisibilityInToolbar(ToolbarForwardButton(),
-                               ButtonVisibilitySecondary);
-      CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilitySecondary);
-      CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilitySecondary);
-      CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilitySecondary);
-    }
+    CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
+    CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
   }
 }
 
@@ -327,30 +310,20 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
   } else {
     CheckVisibilityInToolbar(CancelButton(), ButtonVisibilityNone);
 
-    if ([ChromeEarlGrey isChromeNextEnabled]) {
-      BOOL isBottomOmnibox = [ChromeEarlGrey isCurrentLayoutBottomOmnibox];
-      ButtonVisibility mainButtonsVisibility =
-          isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
+    BOOL isBottomOmnibox = [ChromeEarlGrey isCurrentLayoutBottomOmnibox];
+    ButtonVisibility mainButtonsVisibility =
+        isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
 
-      CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(ReloadButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
-      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-      CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
-      CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
-      CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
+    CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
+    CheckVisibilityInToolbar(ReloadButton(), mainButtonsVisibility);
+    CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+    CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+    CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
+    CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
-      CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
-      CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
-    } else {
-      CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilityNone);
-      CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilityPrimary);
-    }
+    CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
+    CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
   }
 
   // The secondary toolbar visibility.
@@ -371,8 +344,7 @@ void CheckButtonsVisibilityIPad() {
   CheckVisibilityInToolbar(CancelButton(), ButtonVisibilityNone);
 
   // The glass toolbar only shows the share button in compact height.
-  if ([ChromeEarlGrey isChromeNextEnabled] &&
-      [ChromeEarlGrey isGlassToolbarEnabled]) {
+  if ([ChromeEarlGrey isGlassToolbarEnabled]) {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
   } else {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityPrimary);
@@ -644,12 +616,7 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
 
 // Tests that tapping the NewTab button opens a new tab.
 - (void)testNewTabButton {
-  if ([ChromeEarlGrey isChromeNextEnabled] && [ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(@"No button to tap.");
-  }
-
-  if (![ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isSplitToolbarMode]) {
+  if ([ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(@"No button to tap.");
   }
 
@@ -662,10 +629,9 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
 
 // Tests share button is enabled only on pages that can be shared.
 - (void)testShareButton {
-  if ([ChromeEarlGrey isChromeNextEnabled] &&
-      [ChromeEarlGrey isGlassToolbarEnabled] && [ChromeEarlGrey isIPadIdiom]) {
+  if ([ChromeEarlGrey isGlassToolbarEnabled] && [ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(
-        @"Share button is hidden on the iPad glass toolbar under Chrome Next.");
+        @"Share button is hidden on the iPad glass toolbar.");
   }
 
   if (![ChromeEarlGrey isIPadIdiom]) {
@@ -780,10 +746,9 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
   CheckVisibilityInToolbar(chrome_test_util::DefocusedLocationView(),
                            ButtonVisibilityNone);
 
-
-    // Cancel the rotation.
-    [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
-                                     error:nil];
+  // Cancel the rotation.
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                   error:nil];
 
   // Check the visiblity after a rotation.
   CheckVisibilityInToolbar(chrome_test_util::DefocusedLocationView(),

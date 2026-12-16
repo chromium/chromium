@@ -6,7 +6,6 @@
 
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/inactive_tabs/inactive_tabs_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
@@ -115,27 +114,21 @@
       constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor];
   _bottomBarBottomConstraint.active = YES;
 
-  if (IsChromeNextIaEnabled()) {
-    _gradientBackgroundView = [[TabGridToolbarBackgroundView alloc]
-        initWithPosition:TabGridToolbarBackgroundPosition::kBottom];
-    _gradientBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view insertSubview:_gradientBackgroundView belowSubview:_bottomBar];
+  _gradientBackgroundView = [[TabGridToolbarBackgroundView alloc]
+      initWithPosition:TabGridToolbarBackgroundPosition::kBottom];
+  _gradientBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view insertSubview:_gradientBackgroundView belowSubview:_bottomBar];
 
-    [NSLayoutConstraint activateConstraints:@[
-      [_gradientBackgroundView.leadingAnchor
-          constraintEqualToAnchor:self.view.leadingAnchor],
-      [_gradientBackgroundView.trailingAnchor
-          constraintEqualToAnchor:self.view.trailingAnchor],
-      [_gradientBackgroundView.bottomAnchor
-          constraintEqualToAnchor:self.view.bottomAnchor],
-      [_gradientBackgroundView.topAnchor
-          constraintEqualToAnchor:_bottomBar.bottomAnchor],
-    ]];
-
-    _bottomBarBottomConstraint = [_bottomBar.bottomAnchor
-        constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor];
-    _bottomBarBottomConstraint.active = YES;
-  }
+  [NSLayoutConstraint activateConstraints:@[
+    [_gradientBackgroundView.leadingAnchor
+        constraintEqualToAnchor:self.view.leadingAnchor],
+    [_gradientBackgroundView.trailingAnchor
+        constraintEqualToAnchor:self.view.trailingAnchor],
+    [_gradientBackgroundView.bottomAnchor
+        constraintEqualToAnchor:self.view.bottomAnchor],
+    [_gradientBackgroundView.topAnchor
+        constraintEqualToAnchor:_bottomBar.bottomAnchor],
+  ]];
 
   // Let the bottom bar lay itself out before setting the items, as otherwise it
   // spits out AutoLayout constraints conflicts.
@@ -180,9 +173,7 @@
 
   _gridViewController.contentInsets =
       UIEdgeInsetsMake(topInset, leftInset, bottomInset, rightInset);
-  if (IsChromeNextIaEnabled()) {
-    [self updateBottomBarConstraints];
-  }
+  [self updateBottomBarConstraints];
 }
 
 - (void)viewWillAppear:(BOOL)animated {

@@ -846,7 +846,7 @@ TEST_F(AppBarViewControllerTest, TestTabGridButtonTouchDown) {
 TEST_F(AppBarViewControllerTestManual,
        TestActorControlledEnablesDisabledNavigationTapAndShowsSnackbar) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa, kActorTools},
+  scoped_feature_list.InitWithFeatures({kActorTools},
                                        {kAppBarDisableLongPress});
 
   AppBarViewController* vc = [[AppBarViewController alloc] init];
@@ -903,8 +903,8 @@ TEST_F(AppBarViewControllerTestManual,
 TEST_F(AppBarViewControllerTestManual,
        TestActorControlledAccessibilityHintBeforeViewLoad) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa, kActorTools, kAppBarDisableLongPress}, {});
+  scoped_feature_list.InitWithFeatures({kActorTools, kAppBarDisableLongPress},
+                                       {});
 
   AppBarViewController* vc = [[AppBarViewController alloc] init];
   [vc setActorControlled:YES];
@@ -929,7 +929,7 @@ TEST_F(AppBarViewControllerTestManual,
 TEST_F(AppBarViewControllerTestManual,
        TestDisabledNavigationTapRecognizerNotInstalledWhenActorDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa}, {kActorTools});
+  scoped_feature_list.InitAndDisableFeature(kActorTools);
 
   AppBarViewController* vc = [[AppBarViewController alloc] init];
   [vc loadViewIfNeeded];
@@ -953,9 +953,6 @@ constexpr CGFloat kIconCenterTolerance = 1.0;
 // `kAppBarGuide` at full height, centers all five button icons, and clears the
 // inset in landscape.
 TEST_F(AppBarViewControllerTestManual, TestPortraitBottomInset) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa}, {});
-
   LayoutGuideCenter* layout_guide_center = [[LayoutGuideCenter alloc] init];
   AppBarViewController* view_controller = [[AppBarViewController alloc] init];
   view_controller.layoutGuideCenter = layout_guide_center;
@@ -1022,9 +1019,6 @@ void ExpectBrowsingBackgroundColor(UIColor* color) {
 
 // Tests the New Tab button appearance across browsing and Tab Grid states.
 TEST_F(AppBarViewControllerTestManual, TestNewTabButtonAppearance) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa}, {});
-
   AppBarViewController* view_controller = [[AppBarViewController alloc] init];
   view_controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   [view_controller loadViewIfNeeded];

@@ -473,8 +473,7 @@ CGFloat HorizontalMargin() {
   // When the App Bar is available, there should not be a "Done" button to exit
   // the Tab Grid. The grid is dismissed with the Tab Grid button in the App
   // Bar.
-  BOOL showExitTabGridButton =
-      isNormal && !compact && !(IsChromeNextIaEnabled() && appBarAvailable);
+  BOOL showExitTabGridButton = isNormal && !compact && !appBarAvailable;
   BOOL showOverflowMenu = isNormal && self.page != TabGridPageTabGroups;
 
   // Assign each view's target visibility directly to avoid toggling `hidden`

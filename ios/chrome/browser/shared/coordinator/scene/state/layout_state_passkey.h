@@ -15,7 +15,6 @@ class SceneViewControllerPassKeyFactory;
 class SceneCoordinatorPassKeyFactory;
 class AssistantContainerViewControllerPassKeyFactory;
 class AssistantContainerAnimatorPassKeyFactory;
-class MainToolbarCoordinatorPassKeyFactory;
 class MainToolbarMediatorPassKeyFactory;
 class BrowserLayoutCoordinatorPassKeyFactory;
 
@@ -40,8 +39,7 @@ typedef base::PassKey<
     layout_state::LayoutStateTestPassKeyFactory>
     LayoutStateAssistantPassKey;
 
-typedef base::PassKey<layout_state::MainToolbarCoordinatorPassKeyFactory,
-                      layout_state::MainToolbarMediatorPassKeyFactory,
+typedef base::PassKey<layout_state::MainToolbarMediatorPassKeyFactory,
                       layout_state::LayoutStateTestPassKeyFactory>
     LayoutStateToolbarPassKey;
 

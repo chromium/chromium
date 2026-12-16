@@ -420,14 +420,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   return UIStatusBarStyleLightContent;
 }
 
-#if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
-// Only read by UIKit while this is the window root (Legacy IA without
-// `SceneViewController`); otherwise the root's preference applies.
-- (UIVerticalBarBehavior)preferredVerticalBarBehavior {
-  return PreferredVerticalBarBehavior(self.traitCollection);
-}
-#endif
-
 - (void)dismissViewControllerAnimated:(BOOL)flag
                            completion:(void (^)())completion {
   __weak TabGridViewController* weakSelf = self;
@@ -691,9 +683,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 // Returns the bottom offset needed to clear the App Bar in portrait, or 0 when
 // the App Bar is not at the bottom.
 - (CGFloat)appBarBottomOffset {
-  if (!IsChromeNextIaEnabled()) {
-    return 0;
-  }
   SceneLayoutState* layoutState = self.layoutState;
   if (layoutState.appBarPosition != AppBarPosition::kBottom) {
     return 0;
@@ -718,14 +707,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     [self updatePinnedTabsViewControllerConstraints];
   }
   return YES;
-}
-
-// Returns YES if the bottom toolbar edge background should be created.
-- (BOOL)shouldCreateBottomBackground {
-  if (@available(iOS 26, *)) {
-    return YES;
-  }
-  return IsChromeNextIaEnabled();
 }
 
 // Updates elements in response to trait collection changes.
@@ -764,8 +745,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
           .active = YES;
     }
 
-    // `_bottomToolbarBackground` is instantiated on iOS 26+ and on pre-iOS 26
-    // when ChromeNextIA is enabled.
     if (_bottomToolbarBackground && !_bottomToolbarBackground.superview) {
       [view insertSubview:_bottomToolbarBackground belowSubview:bottomToolbar];
       AddSameConstraintsToSides(
@@ -1294,11 +1273,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   [self.layoutGuideCenter referenceView:bottomToolbar
                               underName:kTabGridBottomToolbarGuide];
 
-  if ([self shouldCreateBottomBackground]) {
-    _bottomToolbarBackground = [[TabGridToolbarBackgroundView alloc]
-        initWithPosition:TabGridToolbarBackgroundPosition::kBottom];
-    _bottomToolbarBackground.translatesAutoresizingMaskIntoConstraints = NO;
-  }
+  _bottomToolbarBackground = [[TabGridToolbarBackgroundView alloc]
+      initWithPosition:TabGridToolbarBackgroundPosition::kBottom];
+  _bottomToolbarBackground.translatesAutoresizingMaskIntoConstraints = NO;
 }
 
 // Adds the PinnedTabsViewController and sets constraints.
@@ -1749,12 +1726,10 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   inset.right = self.scrollView.safeAreaInsets.right;
   inset.top += self.scrollView.safeAreaInsets.top;
 
-  if (IsChromeNextIaEnabled()) {
-    if (self.layoutState.appBarPosition == AppBarPosition::kRight) {
-      inset.right += AppBarHeightLandscape();
-    } else if (self.layoutState.appBarPosition == AppBarPosition::kLeft) {
-      inset.left += AppBarHeightLandscape();
-    }
+  if (self.layoutState.appBarPosition == AppBarPosition::kRight) {
+    inset.right += AppBarHeightLandscape();
+  } else if (self.layoutState.appBarPosition == AppBarPosition::kLeft) {
+    inset.left += AppBarHeightLandscape();
   }
 
   return inset;

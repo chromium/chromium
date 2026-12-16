@@ -6,7 +6,6 @@
 
 #import <optional>
 
-#import "base/test/scoped_feature_list.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -18,7 +17,6 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -35,7 +33,6 @@ class MainToolbarMediatorTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    feature_list_.InitAndEnableFeature(kChromeNextIa);
     prefs_ = std::make_unique<TestingPrefServiceSimple>();
     prefs_->registry()->RegisterBooleanPref(omnibox::kIsOmniboxInBottomPosition,
                                             false);
@@ -81,7 +78,6 @@ class MainToolbarMediatorTest : public PlatformTest {
   std::unique_ptr<TestBrowser> browser_;
   __weak BrowserLayoutState* browser_layout_state_;
   MainToolbarMediator* mediator_;
-  base::test::ScopedFeatureList feature_list_;
 };
 
 // Tests that the mediator correctly reports the omnibox position and updates
