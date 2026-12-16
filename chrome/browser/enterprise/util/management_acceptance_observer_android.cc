@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/android/callback_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -14,6 +15,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "chrome/browser/enterprise/util/jni_headers/ManagementAcceptanceObserver_jni.h"
 
 namespace enterprise_util {
 
@@ -65,4 +70,15 @@ void ManagementAcceptanceObserver::OnSigninPrefsChanged() {
   callback.Run(accepted);
 }
 
+static jni_zero::JniUniquePtr<ManagementAcceptanceObserver>
+JNI_ManagementAcceptanceObserver_Init(
+    Profile* profile,
+    const GaiaId& gaia_id,
+    base::RepeatingCallback<void(bool)> callback) {
+  return jni_zero::MakeUnique<ManagementAcceptanceObserver>(
+      profile, gaia_id, std::move(callback));
+}
+
 }  // namespace enterprise_util
+
+DEFINE_JNI(ManagementAcceptanceObserver)

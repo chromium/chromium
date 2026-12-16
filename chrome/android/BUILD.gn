@@ -1557,6 +1557,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/commerce/price_insights/android:javatests",
       "//chrome/browser/commerce/price_tracking/android:javatests",
       "//chrome/browser/data_sharing:javatests",
+      "//chrome/browser/enterprise/util:javatests",
       "//chrome/browser/feed/android:javatests",
       "//chrome/browser/history:javatests",
       "//chrome/browser/image_descriptions:javatests",
