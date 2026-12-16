@@ -56,7 +56,6 @@ DomKey DomKeyFromKeyCode(unsigned short key_code) {
       {VKEY_RMENU, DomKey::ALT},
       {VKEY_LCONTROL, DomKey::CONTROL},
       {VKEY_RCONTROL, DomKey::CONTROL},
-      {VKEY_UNKNOWN, DomKey::FN},
       {VKEY_VOLUME_UP, DomKey::AUDIO_VOLUME_UP},
       {VKEY_VOLUME_DOWN, DomKey::AUDIO_VOLUME_DOWN},
       {VKEY_VOLUME_MUTE, DomKey::AUDIO_VOLUME_MUTE},

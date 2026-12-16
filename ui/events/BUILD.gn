@@ -790,6 +790,10 @@ if (use_blink) {
       deps += [ "//ui/events/devices:unittests" ]
     }
 
+    if (is_ios && use_blink) {
+      sources += [ "keycodes/keyboard_code_conversion_ios_unittest.mm" ]
+    }
+
     if (use_aura) {
       sources += [
         "gestures/gesture_provider_aura_unittest.cc",
