@@ -8,15 +8,19 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.HeadlessTabDelegateFactory;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.util.PictureInPictureWindowOptions;
+import org.chromium.chrome.browser.util.WindowFeatures;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.permissions.AndroidPermissionDelegate;
 import org.chromium.ui.permissions.PermissionCallback;
+import org.chromium.url.GURL;
 
 /** Used by tab_android_unittest.cc to initialize a tab. */
 @NullMarked
@@ -59,6 +63,37 @@ public class TabAndroidTestHelper {
     @CalledByNative
     public static void openFile(@JniType("content::WebContents*") WebContents webContents) {
         TabWebContentsDelegateAndroidImplJni.get().openFile(webContents);
+    }
+
+    /** Creates a non-null Java delegate for C++ OpenURLFromTab unit tests. */
+    @CalledByNative
+    public static TabWebContentsDelegateAndroid createWebContentsDelegateForTesting(TabImpl tab) {
+        return new TabWebContentsDelegateAndroidImpl(
+                tab,
+                new TabWebContentsDelegateAndroid() {
+                    @Override
+                    protected boolean shouldResumeRequestsForCreatedWindow() {
+                        return true;
+                    }
+
+                    @Override
+                    protected boolean addNewContents(
+                            @Nullable WebContents sourceWebContents,
+                            WebContents webContents,
+                            GURL targetUrl,
+                            int disposition,
+                            WindowFeatures windowFeatures,
+                            boolean userGesture,
+                            @Nullable PictureInPictureWindowOptions pictureInPictureWindowOptions) {
+                        return false;
+                    }
+
+                    @Override
+                    protected void setOverlayMode(boolean useOverlayMode) {}
+
+                    @Override
+                    public void destroy() {}
+                });
     }
 
     @CalledByNative
