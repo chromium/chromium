@@ -16814,18 +16814,18 @@
             ],
             "experiments": [
                 {
-                    "name": "EnabledPerformance_20261102",
+                    "name": "EnabledMemorySaverOptOut_20261215",
                     "params": {
-                        "en_site_id": "rcKd8mV1n0ugnJ3q1cK0Vogsfb7o",
-                        "probability": "0.0005"
+                        "en_site_id": "hEedoxCS30ugnJ3q1cK0YKKzXjSm",
+                        "probability": "1.0"
                     },
                     "enable_features": [
-                        "PerformanceControlsPerformanceSurvey"
+                        "PerformanceControlsMemorySaverOptOutSurvey"
                     ],
                     "disable_features": [
                         "PerformanceControlsBatteryPerformanceSurvey",
                         "PerformanceControlsBatterySaverOptOutSurvey",
-                        "PerformanceControlsMemorySaverOptOutSurvey"
+                        "PerformanceControlsPerformanceSurvey"
                     ]
                 }
             ]
