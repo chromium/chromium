@@ -3,9 +3,12 @@
 // found in the LICENSE file.
 
 #include <stddef.h>
+#include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -15,6 +18,7 @@
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/permissions/chrome_permission_host_impl.h"
+#include "chrome/browser/agents/permissions/chrome_permission_prompt_state.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/ui/webui/agent_permission_prompt/agent_permission_prompt_ui.h"
 #include "chrome/common/agents/permissions/mojom/chrome_permission.mojom.h"
@@ -35,11 +39,16 @@
 #include "extensions/test/test_extension_dir.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents {
 namespace {
@@ -181,15 +190,23 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
   ChromePermissionHostImpl::Create(main_rfh,
                                    remote.BindNewPipeAndPassReceiver());
 
+  std::vector<mojo::Remote<mojom::ChromePermissionPrompt>> prompt_remotes;
+  std::vector<mojo::PendingReceiver<mojom::ChromePermissionClient>>
+      client_receivers;
   std::optional<base::UnguessableToken> first_id;
   for (size_t i = 0; i < ChromePermissionHostImpl::kMaxPromptsPerDocument;
        ++i) {
+    mojo::Remote<mojom::ChromePermissionPrompt> prompt_remote;
+    mojo::PendingRemote<mojom::ChromePermissionClient> client_remote;
+    client_receivers.push_back(client_remote.InitWithNewPipeAndPassReceiver());
     base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
-    remote->CreatePrompt(future.GetCallback());
+    remote->CreatePrompt(prompt_remote.BindNewPipeAndPassReceiver(),
+                         std::move(client_remote), future.GetCallback());
     ASSERT_TRUE(future.Get().has_value());
     if (!first_id.has_value()) {
       first_id = future.Get();
     }
+    prompt_remotes.push_back(std::move(prompt_remote));
   }
 
   // Opening a fresh pipe shares DocumentUserData state and enforces the cap.
@@ -197,16 +214,28 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
   ChromePermissionHostImpl::Create(main_rfh,
                                    second_remote.BindNewPipeAndPassReceiver());
   {
+    mojo::Remote<mojom::ChromePermissionPrompt> prompt_remote;
+    mojo::PendingRemote<mojom::ChromePermissionClient> client_remote;
+    auto client_receiver = client_remote.InitWithNewPipeAndPassReceiver();
     base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
-    second_remote->CreatePrompt(future.GetCallback());
+    second_remote->CreatePrompt(prompt_remote.BindNewPipeAndPassReceiver(),
+                                std::move(client_remote), future.GetCallback());
     EXPECT_FALSE(future.Get().has_value());
   }
 
-  // Destroying a prompt frees a slot.
-  second_remote->DestroyPrompt(*first_id);
+  // Disconnecting a prompt pipe destroys its WebContents and frees a slot.
+  auto* host = ChromePermissionHostImpl::GetForCurrentDocument(main_rfh);
+  ASSERT_TRUE(host);
+  prompt_remotes.front().reset();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !host->HasPrompt(*first_id); }));
   {
+    mojo::Remote<mojom::ChromePermissionPrompt> prompt_remote;
+    mojo::PendingRemote<mojom::ChromePermissionClient> client_remote;
+    auto client_receiver = client_remote.InitWithNewPipeAndPassReceiver();
     base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
-    second_remote->CreatePrompt(future.GetCallback());
+    second_remote->CreatePrompt(prompt_remote.BindNewPipeAndPassReceiver(),
+                                std::move(client_remote), future.GetCallback());
     EXPECT_TRUE(future.Get().has_value());
   }
 }
@@ -336,6 +365,223 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
                 "Boolean(customElements.get('chrome-agent-permission'))"));
   EXPECT_EQ(nullptr, ChromePermissionHostImpl::GetForCurrentDocument(
                          GetActiveWebContents()->GetPrimaryMainFrame()));
+}
+
+struct FakeChromePermissionClient : public mojom::ChromePermissionClient {
+  // mojom::ChromePermissionClient:
+  void OnPreferredSizeChanged(const gfx::Size& new_size) override {
+    sizes.push_back(new_size);
+  }
+
+  void OnDecision(bool is_allowed) override { decisions.push_back(is_allowed); }
+
+  std::vector<gfx::Size> sizes;
+  std::vector<bool> decisions;
+};
+
+IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
+                       HostUpdatesPerPromptStateAndNotifiesClient) {
+  extensions::TestExtensionDir dir;
+  dir.WriteManifest(kManifestJson);
+  dir.WriteFile(FILE_PATH_LITERAL("empty.html"),
+                "<!doctype html><html></html>");
+  const extensions::Extension* extension = LoadExtension(dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* outer_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(outer_contents, extension->GetResourceURL("empty.html")));
+
+  mojo::Remote<mojom::ChromePermissionHost> host_remote;
+  ChromePermissionHostImpl::Create(outer_contents->GetPrimaryMainFrame(),
+                                   host_remote.BindNewPipeAndPassReceiver());
+
+  FakeChromePermissionClient client;
+  mojo::Receiver<mojom::ChromePermissionClient> client_receiver(&client);
+  mojo::Remote<mojom::ChromePermissionPrompt> prompt_remote;
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&>
+      create_future;
+  host_remote->CreatePrompt(prompt_remote.BindNewPipeAndPassReceiver(),
+                            client_receiver.BindNewPipeAndPassRemote(),
+                            create_future.GetCallback());
+  const std::optional<base::UnguessableToken>& content_id = create_future.Get();
+  ASSERT_TRUE(content_id.has_value());
+
+  auto request = mojom::ChromePermissionRequest::New();
+  request->read_tab_ids = {-1, 0, 7, 7, 9};
+  request->actuate_tab_ids = {0, 9};
+  request->origins.push_back(url::Origin::Create(GURL("https://example.com")));
+  request->origins.push_back(url::Origin::Create(GURL("chrome://settings")));
+  request->origins.emplace_back();
+  prompt_remote->UpdateRequest(std::move(request));
+  prompt_remote.FlushForTesting();
+
+  auto* host = ChromePermissionHostImpl::GetForCurrentDocument(
+      outer_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(host);
+  ChromePermissionPromptState* state = nullptr;
+  for (content::WebContents* wc : host->GetPromptWebContentsForTesting()) {
+    auto* candidate = ChromePermissionPromptState::FromWebContents(wc);
+    if (candidate && candidate->content_id() == *content_id) {
+      state = candidate;
+      break;
+    }
+  }
+  ASSERT_TRUE(state);
+  ASSERT_TRUE(state->current_request());
+  EXPECT_EQ(state->request_id(), 1u);
+  EXPECT_EQ(state->requester_label(), "Agent Permission Element Test");
+  EXPECT_EQ(state->current_request()->read_tab_ids, std::vector<int32_t>{7});
+  EXPECT_EQ(state->current_request()->actuate_tab_ids, std::vector<int32_t>{9});
+  EXPECT_EQ(state->current_request()->origins,
+            std::vector<url::Origin>{
+                url::Origin::Create(GURL("https://example.com"))});
+
+  state->SetPreferredOverlaySize(gfx::Size(320, 240));
+  state->RecordDecision(/*allowed=*/true);
+  EXPECT_EQ(state->last_decision(),
+            ChromePermissionPromptState::Decision::kAllowed);
+  // Second decision for the same request is ignored (single-shot).
+  state->RecordDecision(/*allowed=*/false);
+  EXPECT_EQ(state->last_decision(),
+            ChromePermissionPromptState::Decision::kAllowed);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return std::ranges::contains(client.sizes, gfx::Size(320, 240)) &&
+           !client.decisions.empty();
+  }));
+  client_receiver.FlushForTesting();
+  EXPECT_EQ(client.decisions, std::vector<bool>{true});
+}
+
+IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
+                       SetConfigUpdatesPromptState) {
+  extensions::TestExtensionDir dir;
+  const extensions::Extension* extension = LoadPermissionTestExtension(dir);
+  ASSERT_TRUE(extension);
+
+  content::WebContents* outer_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(outer_contents, extension->GetResourceURL("page.html")));
+
+  content::WebContents* prompt_contents =
+      WaitForSingleAttachedPrompt(outer_contents);
+  ASSERT_TRUE(prompt_contents);
+  auto* state = ChromePermissionPromptState::FromWebContents(prompt_contents);
+  ASSERT_TRUE(state);
+
+  ASSERT_TRUE(content::ExecJs(outer_contents, R"JS(
+    document.getElementById('perm').setConfig({
+      readTabs: [11],
+      actuateTabs: [22, 33],
+      origins: ['https://example.com/*', 'https://chromium.org'],
+    });
+  )JS"));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return state->current_request() &&
+           state->current_request()->read_tab_ids == std::vector<int32_t>{11};
+  }));
+  ASSERT_TRUE(state->current_request());
+  EXPECT_EQ(state->requester_label(), "Agent Permission Element Test");
+  EXPECT_EQ(state->current_request()->actuate_tab_ids,
+            (std::vector<int32_t>{22, 33}));
+  EXPECT_EQ(state->current_request()->origins,
+            (std::vector<url::Origin>{
+                url::Origin::Create(GURL("https://example.com")),
+                url::Origin::Create(GURL("https://chromium.org")),
+            }));
+
+  // Declarative attributes and invalid-input filtering work as well.
+  ASSERT_TRUE(content::ExecJs(outer_contents, R"JS(
+    const el = document.getElementById('perm');
+    el.setAttribute('read-tabs', '0 -2 41 abc 42');
+    el.setAttribute('actuate-tabs', '42 0');
+    el.setAttribute('origins',
+        'chrome://settings not-a-url https://good.test');
+  )JS"));
+  const std::vector<url::Origin> expected_origins = {
+      url::Origin::Create(GURL("https://good.test")),
+  };
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return state->current_request() &&
+           state->current_request()->read_tab_ids == std::vector<int32_t>{41} &&
+           state->current_request()->actuate_tab_ids ==
+               std::vector<int32_t>{42} &&
+           state->current_request()->origins == expected_origins;
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
+                       MultipleConcurrentElementsAreIsolated) {
+  extensions::TestExtensionDir dir;
+  const extensions::Extension* extension = LoadPermissionTestExtension(dir);
+  ASSERT_TRUE(extension);
+
+  content::WebContents* outer_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(outer_contents, extension->GetResourceURL("page.html")));
+  ASSERT_TRUE(WaitForSingleAttachedPrompt(outer_contents));
+
+  ASSERT_TRUE(content::ExecJs(outer_contents, R"JS(
+    window.__events = [];
+    const el1 = document.getElementById('perm');
+    el1.addEventListener('allow', () => window.__events.push('el1:allow'));
+    el1.addEventListener('deny', () => window.__events.push('el1:deny'));
+    el1.setConfig({readTabs: [101], actuateTabs: [], origins: []});
+
+    const el2 = document.createElement('chrome-agent-permission');
+    el2.id = 'perm2';
+    el2.addEventListener('allow', () => window.__events.push('el2:allow'));
+    el2.addEventListener('deny', () => window.__events.push('el2:deny'));
+    el2.setConfig({readTabs: [], actuateTabs: [202], origins: []});
+    document.body.appendChild(el2);
+  )JS"));
+
+  auto* host = ChromePermissionHostImpl::GetForCurrentDocument(
+      outer_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(host);
+
+  ChromePermissionPromptState* state1 = nullptr;
+  ChromePermissionPromptState* state2 = nullptr;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto prompts = host->GetPromptWebContentsForTesting();
+    if (prompts.size() != 2u) {
+      return false;
+    }
+    state1 = nullptr;
+    state2 = nullptr;
+    for (content::WebContents* wc : prompts) {
+      auto* s = ChromePermissionPromptState::FromWebContents(wc);
+      if (!s || !s->current_request()) {
+        return false;
+      }
+      if (s->current_request()->read_tab_ids == std::vector<int32_t>{101}) {
+        state1 = s;
+      } else if (s->current_request()->actuate_tab_ids ==
+                 std::vector<int32_t>{202}) {
+        state2 = s;
+      }
+    }
+    return state1 != nullptr && state2 != nullptr;
+  }));
+
+  state1->SetPreferredOverlaySize(gfx::Size(320, 210));
+  state2->SetPreferredOverlaySize(gfx::Size(320, 340));
+  state1->RecordDecision(/*allowed=*/true);
+  state2->RecordDecision(/*allowed=*/false);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(outer_contents,
+                           "parseInt(document.getElementById('perm').style."
+                           "height, 10) > 0 && "
+                           "parseInt(document.getElementById('perm2').style."
+                           "height, 10) > 0 && "
+                           "window.__events.length === 2 && "
+                           "window.__events.includes('el1:allow') && "
+                           "window.__events.includes('el2:deny')")
+        .ExtractBool();
+  }));
 }
 
 IN_PROC_BROWSER_TEST_F(ChromePermissionElementDisabledBrowserTest,

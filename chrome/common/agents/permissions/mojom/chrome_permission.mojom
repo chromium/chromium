@@ -5,18 +5,54 @@
 module agents.mojom;
 
 import "mojo/public/mojom/base/unguessable_token.mojom";
+import "ui/gfx/geometry/mojom/geometry.mojom";
+import "url/mojom/origin.mojom";
 
-// Browser-side host for <chrome-agent-permission> elements.
-// Bound per RenderFrameHost via BrowserInterfaceBroker for top-level
-// extension frames in regular profiles.
+// Permission request parameters declared by the page on a
+// <chrome-agent-permission> element.
+struct ChromePermissionRequest {
+  // Extension tab IDs requested in read-only mode.
+  array<int32> read_tab_ids;
+  // Extension tab IDs requested in actuation mode.
+  array<int32> actuate_tab_ids;
+  // Origins the page requests permission to navigate to.
+  array<url.mojom.Origin> origins;
+};
+
+// Per-prompt interface implemented in the renderer process and called by the
+// browser process. Bound 1:1 with a <chrome-agent-permission> element when
+// passed to `ChromePermissionHost::CreatePrompt()`, and torn down when the
+// prompt is destroyed or its element disconnects.
+interface ChromePermissionClient {
+  // Notifies the element of the intrinsic content size (in CSS pixels / DIPs)
+  // of the embedded browser-owned permission prompt UI.
+  OnPreferredSizeChanged(gfx.mojom.Size size);
+
+  // Notifies the element when the user clicks Allow or Don't allow.
+  OnDecision(bool allowed);
+};
+
+// Per-prompt interface implemented in the browser process and called by the
+// renderer process. Vended 1:1 with a <chrome-agent-permission> element via
+// `ChromePermissionHost::CreatePrompt()`; disconnecting this pipe destroys the
+// associated browser-owned prompt WebContents.
+interface ChromePermissionPrompt {
+  // Updates the requested read-only tabs, actuation tabs, and navigation
+  // origins declared on this <chrome-agent-permission> element.
+  UpdateRequest(ChromePermissionRequest request);
+};
+
+// Browser-side host for <chrome-agent-permission> elements, implemented in the
+// browser process and called by the renderer process. Bound 1:1 per
+// RenderFrameHost via BrowserInterfaceBroker for top-level extension frames of
+// agent extensions in regular profiles.
 interface ChromePermissionHost {
   // Creates a browser-owned WebContents navigated to
-  // chrome://agent-permission-prompt/ and returns its SurfaceEmbedHandle ID
-  // (or null if the per-document prompt limit is reached) so the element can
-  // embed it via <embed type="application/x-chromium-surface-embed">.
-  CreatePrompt() => (mojo_base.mojom.UnguessableToken? content_id);
-
-  // Destroys a previously created prompt WebContents when its element is
-  // removed from the document.
-  DestroyPrompt(mojo_base.mojom.UnguessableToken content_id);
+  // chrome://agent-permission-prompt/, binds `prompt` and `client` 1:1 with
+  // that prompt, and returns its SurfaceEmbedHandle ID (or null if the
+  // per-document prompt limit is reached) so the element can embed it via
+  // <embed type="application/x-chromium-surface-embed">.
+  CreatePrompt(pending_receiver<ChromePermissionPrompt> prompt,
+               pending_remote<ChromePermissionClient> client)
+      => (mojo_base.mojom.UnguessableToken? content_id);
 };

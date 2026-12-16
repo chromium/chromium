@@ -18,6 +18,7 @@ source_set("permissions") {
     "//chrome/common/agents/permissions/mojom",
     "//content/public/renderer",
     "//mojo/public/cpp/bindings",
+    "//ui/gfx/geometry",
     "//v8",
   ]
 
@@ -25,5 +26,6 @@ source_set("permissions") {
     "//extensions/common",
     "//gin",
     "//third_party/blink/public:blink",
+    "//url",
   ]
 }

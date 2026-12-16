@@ -15,6 +15,7 @@
 #include "chrome/common/agents/permissions/mojom/chrome_permission.mojom.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
 namespace content {
@@ -47,8 +48,9 @@ class ChromePermissionHostImpl
   ~ChromePermissionHostImpl() override;
 
   // mojom::ChromePermissionHost:
-  void CreatePrompt(CreatePromptCallback callback) override;
-  void DestroyPrompt(const base::UnguessableToken& content_id) override;
+  void CreatePrompt(mojo::PendingReceiver<mojom::ChromePermissionPrompt> prompt,
+                    mojo::PendingRemote<mojom::ChromePermissionClient> client,
+                    CreatePromptCallback callback) override;
 
   // Returns whether `content_id` identifies a live prompt WebContents owned by
   // this document.
@@ -57,6 +59,8 @@ class ChromePermissionHostImpl
   std::vector<content::WebContents*> GetPromptWebContentsForTesting();
 
  private:
+  class PromptInstance;
+
   friend DocumentUserData;
   DOCUMENT_USER_DATA_KEY_DECL();
 
@@ -64,11 +68,12 @@ class ChromePermissionHostImpl
 
   void BindReceiver(
       mojo::PendingReceiver<mojom::ChromePermissionHost> receiver);
+  void OnPromptDisconnected(const base::UnguessableToken& content_id);
 
   mojo::Receiver<mojom::ChromePermissionHost> receiver_{this};
-  // Prompt WebContents owned by this document, keyed by their
+  // Live per-prompt instances owned by this document, keyed by their
   // SurfaceEmbedHandle ID.
-  base::flat_map<base::UnguessableToken, std::unique_ptr<content::WebContents>>
+  base::flat_map<base::UnguessableToken, std::unique_ptr<PromptInstance>>
       prompts_;
 };
 

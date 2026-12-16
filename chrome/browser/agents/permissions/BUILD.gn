@@ -6,6 +6,24 @@ import("//extensions/buildflags/buildflags.gni")
 
 assert(!is_android && enable_extensions_core)
 
+source_set("permissions") {
+  visibility = [
+    ":*",
+    "//chrome/browser/*",
+  ]
+
+  public = [ "chrome_permission_prompt_state.h" ]
+
+  sources = [ "chrome_permission_prompt_state.cc" ]
+
+  public_deps = [
+    "//base",
+    "//chrome/common/agents/permissions/mojom",
+    "//content/public/browser",
+    "//ui/gfx/geometry",
+  ]
+}
+
 source_set("chrome_permission_host") {
   visibility = [
     ":*",
@@ -17,10 +35,12 @@ source_set("chrome_permission_host") {
   sources = [ "chrome_permission_host_impl.cc" ]
 
   public_deps = [
+    ":permissions",
     "//base",
     "//chrome/common/agents/permissions/mojom",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
+    "//ui/gfx/geometry",
   ]
 
   deps = [
@@ -44,6 +64,7 @@ source_set("browser_tests") {
 
   deps = [
     ":chrome_permission_host",
+    ":permissions",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/extensions:test_support",
@@ -58,6 +79,7 @@ source_set("browser_tests") {
     "//mojo/public/cpp/test_support:test_utils",
     "//net:test_support",
     "//testing/gtest",
+    "//ui/gfx/geometry",
     "//url",
   ]
 }
