@@ -1345,9 +1345,6 @@ public final class ProductionSupportedFlagList {
                 NetFeatures.USE_NEW_ALPS_CODEPOINT_QUIC,
                 "Enables using the new ALPS codepoint to negotiate application settings for QUIC."),
         Flag.baseFeature(
-                "UsePollForMessagePumpEpoll",
-                "Uses poll() instead of epoll() for MessagePumpEpoll"),
-        Flag.baseFeature(
                 ContentFeatures.USER_MEDIA_CAPTURE_ON_FOCUS,
                 "Enables GetUserMedia API will only resolve when the document calling it has"
                         + " focus"),

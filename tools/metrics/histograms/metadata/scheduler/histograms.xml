@@ -33,17 +33,6 @@ chromium-metrics-reviews@google.com.
   <variant name="Other"/>
 </variants>
 
-<histogram name="MessagePumpEpoll.WatchedFileDescriptors"
-    units="FileDescriptors" expires_after="2027-06-13">
-  <owner>mthiesse@chromium.org</owner>
-  <owner>lizeb@chromium.org</owner>
-  <summary>
-    The number of file descriptors in the watch list for the epoll message pump.
-    Sampled periodically every minute for each thread with an epoll message
-    pump.
-  </summary>
-</histogram>
-
 <histogram
     name="Scheduling.ContendedLockAcquisitionTime.DroppedSamples.{ProcessName}.{ThreadGroup}Worker"
     units="samples" expires_after="2027-05-17">
