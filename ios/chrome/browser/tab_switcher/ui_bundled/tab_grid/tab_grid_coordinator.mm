@@ -1029,6 +1029,32 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   }
 }
 
+// Stops the history coordinator after dismissal and restores Tab Grid search
+// mode if the Tab Grid is still visible on the regular tabs page.
+- (void)historyDidDismiss {
+  // Save the string in the History search bar before switching back
+  // to TabGridMode::kSearch. See `-showHistoryForText:` for why presenting
+  // History switched from kSearch to kNormal.
+  HistoryCoordinator* historyCoordinator = self.historyCoordinator;
+  NSString* previousString = historyCoordinator.searchTerms;
+  [historyCoordinator stop];
+  self.historyCoordinator = nil;
+  // Only restore TabGridMode::kSearch if the current page is regular tabs and
+  // the Tab Grid is still visible; if `completion` dismissed the Tab Grid
+  // (e.g. opening a link from History in a tab), switching back to kSearch
+  // would focus the search bar and briefly flash the keyboard over the newly
+  // opened tab.
+  Browser* regularBrowser = self.regularBrowser;
+  if (_viewController.currentPage == TabGridPageRegularTabs && regularBrowser &&
+      regularBrowser->GetSceneState().tabGridState.tabGridVisible) {
+    [self setActiveMode:TabGridMode::kSearch];
+    // When setting TabGridMode to kSearch, the string in the search bar
+    // is initialized to an empty string, so we override with the previous
+    // string.
+    [_viewController.topToolbar setSearchBarText:previousString];
+  }
+}
+
 #pragma mark - ChromeCoordinator
 
 - (void)start {
@@ -1545,28 +1571,11 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
 - (void)closeHistoryWithCompletion:(ProceduralBlock)completion {
   __weak __typeof(self) weakSelf = self;
-  __weak __typeof(_viewController) weakViewController = _viewController;
   [self.historyCoordinator dismissWithCompletion:^{
     if (completion) {
       completion();
     }
-    // Save the string in the History search bar before switching back
-    // to TabGridMode::kSearch. See `-showHistoryForText:` for why presenting
-    // History switched from kSearch to kNormal.
-    NSString* previousString = self.historyCoordinator.searchTerms;
-    [weakSelf.historyCoordinator stop];
-    weakSelf.historyCoordinator = nil;
-    // Only if current page is TabGridPageRegularTabs, restore TabGridMode to
-    // kSearch to keep the tab search filter is still active, as we set
-    // TabGridMode to kNormal before opening history search. For other pages,
-    // there is no need to restore kSearch mode.
-    if (weakViewController.currentPage == TabGridPageRegularTabs) {
-      [weakSelf setActiveMode:TabGridMode::kSearch];
-      // When setting TabGridMode to kSearch, the string in the search bar
-      // is initialized to an empty string, so we override with the previous
-      // string
-      [weakViewController.topToolbar setSearchBarText:previousString];
-    }
+    [weakSelf historyDidDismiss];
   }];
 }
 

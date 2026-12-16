@@ -20,6 +20,8 @@
 #import "ios/chrome/browser/bring_android_tabs/model/bring_android_tabs_to_ios_service_factory.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/fake_browser_view_controller.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
+#import "ios/chrome/browser/history/ui_bundled/history_coordinator.h"
+#import "ios/chrome/browser/history/ui_bundled/history_coordinator_delegate.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/main/ui/browser_layout_view_controller.h"
 #import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
@@ -56,6 +58,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_coordinator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
 #import "ios/chrome/test/block_cleanup_test.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
@@ -86,11 +89,13 @@
 
 // Category to allow access for testing.
 @interface TabGridCoordinator (Testing) <GridMediatorDelegate,
+                                         HistoryCoordinatorDelegate,
                                          TabContextMenuDelegate>
 @property(nonatomic, readonly) UIViewController* viewController;
 @property(nonatomic, strong, readonly) SharingCoordinator* sharingCoordinator;
 @property(nonatomic, weak, readonly) BaseGridMediator* regularTabsMediator;
 @property(nonatomic, weak, readonly) BaseGridMediator* incognitoTabsMediator;
+@property(nonatomic, strong) HistoryCoordinator* historyCoordinator;
 @end
 
 namespace {
@@ -258,6 +263,37 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
         profile_->GetOffTheRecordProfile(), scene_state_);
     AddAgentsToBrowser(incognito_browser_.get());
     coordinator_.incognitoBrowser = incognito_browser_.get();
+  }
+
+  // Shows the regular Tab Grid page and waits for it to become active.
+  void ShowRegularTabGrid() {
+    layout_view_controller_.browserViewController = normal_tab_view_controller_;
+    [coordinator_ showBrowserLayoutViewController:layout_view_controller_
+                                        incognito:NO
+                                       completion:nil];
+    [coordinator_ showTabGridPage:TabGridPageRegularTabs];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool() {
+          return coordinator_.tabGridActive;
+        }));
+  }
+
+  // Installs a mock `HistoryCoordinator` returning `search_terms` that invokes
+  // its dismissal completion synchronously and expects `-stop`.
+  id SetUpMockHistoryCoordinator(NSString* search_terms) {
+    id mock_history = OCMClassMock([HistoryCoordinator class]);
+    OCMStub([mock_history searchTerms]).andReturn(search_terms);
+    OCMStub([mock_history
+        dismissWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                          ProceduralBlock completion) {
+          if (completion) {
+            completion();
+          }
+          return YES;
+        }]]);
+    OCMExpect([mock_history stop]);
+    coordinator_.historyCoordinator = mock_history;
+    return mock_history;
   }
 
  protected:
@@ -672,6 +708,55 @@ TEST_F(TabGridCoordinatorTest,
 
   RebuildIncognitoBrowser();
   EXPECT_EQ(regular_sharing_coordinator, coordinator_.sharingCoordinator);
+}
+
+// Tests that closing History when `completion` dismisses the Tab Grid (e.g.
+// opening a link from History in a tab) does not restore TabGridMode::kSearch.
+TEST_F(TabGridCoordinatorTest, CloseHistoryDoesNotRestoreSearchWhenDismissed) {
+  ShowRegularTabGrid();
+  id mock_history = SetUpMockHistoryCoordinator(@"example");
+
+  id coordinator_mock = OCMPartialMock(coordinator_);
+  OCMReject([coordinator_mock setActiveMode:TabGridMode::kSearch]);
+
+  [coordinator_ closeHistoryWithCompletion:^{
+    [coordinator_ showBrowserLayoutViewController:layout_view_controller_
+                                        incognito:NO
+                                       completion:nil];
+  }];
+
+  EXPECT_EQ(coordinator_.historyCoordinator, nil);
+  EXPECT_FALSE(coordinator_.tabGridActive);
+  [mock_history verify];
+  [coordinator_mock verify];
+  [coordinator_mock stopMocking];
+  [mock_history stopMocking];
+}
+
+// Tests that closing History while staying in the Tab Grid restores
+// TabGridMode::kSearch and preserves the search text.
+TEST_F(TabGridCoordinatorTest, CloseHistoryRestoresSearchWhenTabGridVisible) {
+  ShowRegularTabGrid();
+  id mock_history = SetUpMockHistoryCoordinator(@"example");
+
+  id coordinator_mock = OCMPartialMock(coordinator_);
+  OCMExpect([coordinator_mock setActiveMode:TabGridMode::kSearch]);
+  TabGridViewController* view_controller =
+      base::apple::ObjCCastStrict<TabGridViewController>(
+          coordinator_.viewController);
+  id top_toolbar_mock = OCMPartialMock(view_controller.topToolbar);
+  OCMExpect([top_toolbar_mock setSearchBarText:@"example"]);
+
+  [coordinator_ closeHistoryWithCompletion:nil];
+
+  EXPECT_EQ(coordinator_.historyCoordinator, nil);
+  EXPECT_TRUE(coordinator_.tabGridActive);
+  [mock_history verify];
+  [coordinator_mock verify];
+  [top_toolbar_mock verify];
+  [top_toolbar_mock stopMocking];
+  [coordinator_mock stopMocking];
+  [mock_history stopMocking];
 }
 
 }  // namespace
