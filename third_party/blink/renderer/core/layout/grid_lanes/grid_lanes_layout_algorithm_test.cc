@@ -108,10 +108,11 @@ class GridLanesLayoutAlgorithmTest : public BaseLayoutAlgorithmTest {
     return VirtualItemData(index).resolved_span;
   }
 
-  Vector<LayoutUnit> GetMaxPositionsForAllTracks(
+  Vector<LayoutUnit> ComputeMaxPositionsForAllSpans(
       const GridLanesRunningPositions& running_positions,
       wtf_size_t span_size) {
-    return running_positions.GetMaxPositionsForAllTracks(span_size);
+    return Vector<LayoutUnit>(
+        running_positions.ComputeMaxPositionsForAllSpans(span_size));
   }
 
   GridLanesRunningPositions InitializeGridLanesRunningPositions(
@@ -1546,18 +1547,17 @@ TEST_F(GridLanesLayoutAlgorithmTest, GetFirstEligibleLine) {
   EXPECT_EQ(max_position, LayoutUnit(3));
 }
 
-TEST_F(GridLanesLayoutAlgorithmTest, GetMaxPositionsForAllTracks) {
+TEST_F(GridLanesLayoutAlgorithmTest, ComputeMaxPositionsForAllSpans) {
   auto running_positions = InitializeGridLanesRunningPositions(
       {LayoutUnit(2.0), LayoutUnit(3.0), LayoutUnit(3.5), LayoutUnit(2.5)},
       /*tie_threshold=*/LayoutUnit());
 
-  EXPECT_EQ(GetMaxPositionsForAllTracks(running_positions, /*span_size=*/2),
-            Vector<LayoutUnit>({LayoutUnit(3), LayoutUnit(3.5), LayoutUnit(3.5),
-                                LayoutUnit(3.5)}));
-  EXPECT_EQ(GetMaxPositionsForAllTracks(running_positions, /*span_size=*/4),
-            Vector<LayoutUnit>({LayoutUnit(3.5), LayoutUnit(3.5),
-                                LayoutUnit(3.5), LayoutUnit(3.5)}));
-  EXPECT_EQ(GetMaxPositionsForAllTracks(running_positions, /*span_size=*/1),
+  EXPECT_EQ(
+      ComputeMaxPositionsForAllSpans(running_positions, /*span_size=*/2),
+      Vector<LayoutUnit>({LayoutUnit(3), LayoutUnit(3.5), LayoutUnit(3.5)}));
+  EXPECT_EQ(ComputeMaxPositionsForAllSpans(running_positions, /*span_size=*/4),
+            Vector<LayoutUnit>({LayoutUnit(3.5)}));
+  EXPECT_EQ(ComputeMaxPositionsForAllSpans(running_positions, /*span_size=*/1),
             Vector<LayoutUnit>({LayoutUnit(2.0), LayoutUnit(3.0),
                                 LayoutUnit(3.5), LayoutUnit(2.5)}));
 }

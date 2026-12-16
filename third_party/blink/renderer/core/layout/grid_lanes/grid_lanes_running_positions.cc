@@ -6,6 +6,7 @@
 
 #include "third_party/blink/renderer/core/layout/grid/layout_grid.h"
 #include "third_party/blink/renderer/core/style/grid_area.h"
+#include "third_party/blink/renderer/platform/wtf/deque.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 
 namespace blink {
@@ -19,34 +20,15 @@ namespace {
 class RunningPositionsIterator {
  public:
   // This uses `auto_placement_cursor` and `span_size` to determine which index
-  // to begin iteration through a vector for an eligible line that an item with
-  // `span_size` could be placed. `is_reverse_direction` is used to determine
-  // the direction in which we iterate through the vector. This can iterate over
-  // a 1D vector. We use this in the case where we need access to the values
-  // within the vector, such as when we are working with `max_running_positions`
-  // in `GetFirstEligibleLine`.
+  // to begin iteration for an eligible line that an item with `span_size`
+  // could be placed across `track_count` tracks. `is_reverse_direction` is used
+  // to determine the direction of iteration.
   RunningPositionsIterator(bool is_reverse_direction,
                            wtf_size_t auto_placement_cursor,
                            wtf_size_t span_size,
-                           Vector<LayoutUnit>& running_positions)
+                           wtf_size_t track_count)
       : is_reverse_track_direction_(is_reverse_direction),
-        max_index_(running_positions.size() - span_size),
-        running_positions_(running_positions) {
-    InitializeIterator(auto_placement_cursor, span_size);
-  }
-
-  // Constructor for 2D vector, which allows `RunningPositionsIterator` to
-  // iterate over the first dimension of a 2D vector without accessing values
-  // within the vector. We currently use this in the case where we are iterating
-  // through `track_collection_openings_` in both forward and reverse
-  // directions.
-  RunningPositionsIterator(
-      bool is_reverse_direction,
-      wtf_size_t auto_placement_cursor,
-      wtf_size_t span_size,
-      HeapVector<HeapVector<TrackOpening>>& track_collection_openings)
-      : is_reverse_track_direction_(is_reverse_direction),
-        max_index_(track_collection_openings.size() - span_size) {
+        max_index_(track_count - span_size) {
     InitializeIterator(auto_placement_cursor, span_size);
   }
 
@@ -81,11 +63,6 @@ class RunningPositionsIterator {
 
   wtf_size_t CurrentIndex() { return current_index_; }
 
-  LayoutUnit CurrentRunningPosition() {
-    CHECK(!running_positions_.empty());
-    return running_positions_[current_index_];
-  }
-
  private:
   void Decrement() {
     if (current_index_ == 0) {
@@ -108,10 +85,8 @@ class RunningPositionsIterator {
   // to the starting index we accessed.
   wtf_size_t end_index_;
   wtf_size_t current_index_;
-  // `max_index` is the last index in `running_positions` that we can access
-  // safely.
+  // `max_index` is the last index the iterator visits.
   wtf_size_t max_index_;
-  Vector<LayoutUnit> running_positions_;
 };
 
 ItemIndexPath NewItemIndexPath(const ItemIndexPath& item_below_index_path,
@@ -148,16 +123,12 @@ GridSpan GridLanesRunningPositions::GetFirstEligibleLine(
   DCHECK_LE(span_size, track_collection_openings_.size());
   DCHECK_LE(auto_placement_cursor_, track_collection_openings_.size());
 
-  // TODO(celestepan): Possibly add optimization here which directly iterates
-  // through `track_collection_openings_` instead of calling
-  // `GetMaxPositionsForAllTracks` for single-spanning items.
-  //
   // Find the minimum max-position and calculate the largest max-position that's
   // within the tie threshold of that minimum. Lines that span running positions
   // less than or equal to `largest_max_running_position_allowed` are possible
   // lines as defined in
   // https://drafts.csswg.org/css-grid-3/#masonry-layout-algorithm.
-  auto max_running_positions = GetMaxPositionsForAllTracks(span_size);
+  const auto max_running_positions = ComputeMaxPositionsForAllSpans(span_size);
   const auto largest_max_running_position_allowed =
       *(std::min_element(max_running_positions.begin(),
                          max_running_positions.end())) +
@@ -170,9 +141,9 @@ GridSpan GridLanesRunningPositions::GetFirstEligibleLine(
   wtf_size_t first_eligible_line = kNotFound;
   RunningPositionsIterator iterator(is_reverse_track_direction_,
                                     auto_placement_cursor_, span_size,
-                                    max_running_positions);
+                                    track_collection_openings_.size());
   do {
-    if (iterator.CurrentRunningPosition() <=
+    if (max_running_positions[iterator.CurrentIndex()] <=
         largest_max_running_position_allowed) {
       first_eligible_line = iterator.CurrentIndex();
       break;
@@ -540,7 +511,7 @@ GridLanesRunningPositions::GetEligibleTrackOpeningAndUpdateGridLanesItemSpan(
       is_reverse_track_direction_,
       /*auto_placement_cursor=*/
       is_reverse_track_direction_ ? track_collection_openings_.size() : 0,
-      span_size, track_collection_openings_);
+      span_size, track_collection_openings_.size());
   do {
     GridSpan item_span =
         grid_lanes_item.is_auto_placed
@@ -780,29 +751,49 @@ void GridLanesRunningPositions::CalculateAndCacheTrackSizes(
   }
 }
 
-Vector<LayoutUnit> GridLanesRunningPositions::GetMaxPositionsForAllTracks(
+Vector<LayoutUnit, GridLanesRunningPositions::kInlineTrackCapacity>
+GridLanesRunningPositions::ComputeMaxPositionsForAllSpans(
     wtf_size_t span_size) const {
-  // For each track, if the item fits into the grid axis' span starting at that
-  // track, calculate and store the max-position for that track span.
-  const wtf_size_t first_non_fit_start_line =
-      (track_collection_openings_.size() - span_size) + 1;
-  Vector<LayoutUnit> max_running_positions;
-  max_running_positions.ReserveInitialCapacity(
-      track_collection_openings_.size() - span_size);
+  const wtf_size_t track_count = track_collection_openings_.size();
+  DCHECK_GT(span_size, 0u);
+  DCHECK_LE(span_size, track_count);
+  Vector<LayoutUnit, kInlineTrackCapacity> max_running_positions;
+  max_running_positions.ReserveInitialCapacity(track_count - span_size + 1);
 
-  for (auto span = GridSpan::TranslatedDefiniteGridSpan(0, span_size);
-       span.StartLine() < first_non_fit_start_line; ++span) {
-    max_running_positions.emplace_back(GetMaxPositionForSpan(span));
+  // Fast path for the common single-track span case: each window is a single
+  // track, so we can copy running positions directly without the monotonic
+  // queue.
+  if (span_size == 1) {
+    for (wtf_size_t track = 0; track < track_count; ++track) {
+      max_running_positions.push_back(GetRunningPositionForTrack(track));
+    }
+    return max_running_positions;
   }
 
-  // The last `span_size` tracks will all have the same max-position.
-  LayoutUnit max_running_position_for_last_span =
-      max_running_positions[first_non_fit_start_line - 1];
-  for (wtf_size_t idx = first_non_fit_start_line;
-       idx < track_collection_openings_.size(); idx++) {
-    max_running_positions.emplace_back(max_running_position_for_last_span);
-  }
+  // Compute the maximum of each window of `span_size` tracks with a monotonic
+  // queue of `(track, running_position)` pairs whose running positions are
+  // decreasing. The front of the queue is the maximum of the current window.
+  struct TrackPosition {
+    wtf_size_t track;
+    LayoutUnit running_position;
+  };
+  Deque<TrackPosition, kInlineTrackCapacity> queue;
+  for (wtf_size_t track = 0; track < track_count; ++track) {
+    const LayoutUnit running_position = GetRunningPositionForTrack(track);
+    while (!queue.empty() &&
+           queue.back().running_position <= running_position) {
+      queue.pop_back();
+    }
+    queue.push_back(TrackPosition{track, running_position});
 
+    // Drop the maximum once it falls out of the window ending at `track`.
+    if (queue.front().track + span_size <= track) {
+      queue.pop_front();
+    }
+    if (track + 1 >= span_size) {
+      max_running_positions.push_back(queue.front().running_position);
+    }
+  }
   return max_running_positions;
 }
 

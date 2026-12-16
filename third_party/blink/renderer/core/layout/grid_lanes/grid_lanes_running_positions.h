@@ -327,10 +327,14 @@ class CORE_EXPORT GridLanesRunningPositions {
   void CalculateAndCacheTrackSizes(
       const GridLayoutTrackCollection& track_collection);
 
-  // For each track span of size `span_size`, compute its max-position and
-  // return a vector where the index corresponds to the track number and the
-  // value corresponds to the max-position for that track.
-  Vector<LayoutUnit> GetMaxPositionsForAllTracks(wtf_size_t span_size) const;
+  static constexpr wtf_size_t kInlineTrackCapacity = 16;
+
+  // For each track span of size `span_size` that fits within the tracks,
+  // compute its max-position and return a vector where the index corresponds to
+  // the starting track number and the value corresponds to the max-position for
+  // that span.
+  Vector<LayoutUnit, kInlineTrackCapacity> ComputeMaxPositionsForAllSpans(
+      wtf_size_t span_size) const;
 
   // Recursive method that uses backtracking to find a path of
   // track openings which align to accomodate an item with a contribution size
