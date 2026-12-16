@@ -11,11 +11,13 @@
 #include "base/apple/scoped_nsautorelease_pool.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/stack_allocated.h"
 #include "base/strings/sys_string_conversions.h"
+#include "content/browser/web_contents/web_contents_view_drag_security_info.h"
 #import "content/browser/web_contents/web_contents_view_mac.h"
 #include "content/public/browser/web_drag_dest_delegate.h"
 #include "content/public/common/drop_data.h"
@@ -30,6 +32,15 @@ class WebDragDestTest : public content::RenderViewHostImplTestHarness {
   void SetUp() override {
     content::RenderViewHostImplTestHarness::SetUp();
     drag_dest_ = [[WebDragDest alloc] initWithWebContentsImpl:contents()];
+  }
+
+  void StartLocalDrag() {
+    content::DropData drop_data;
+    auto* source = main_test_rfh()->GetRenderWidgetHost();
+    content::WebContentsViewDragSecurityInfo security_info;
+    security_info.OnDragInitiated(source, drop_data);
+    [drag_dest_ initiateDragWithSecurityInfo:security_info];
+    [drag_dest_ setDropData:drop_data];
   }
 
   STACK_ALLOCATED_IGNORE("https://crbug.com/1424190")
@@ -292,6 +303,53 @@ TEST_F(WebDragDestTest, EndDragClearsDataWhenNoDropInProgress) {
   // Note: currentDropData returns the filtered data, which should be null
   // after endDrag clears it
   EXPECT_EQ(nullptr, [drag_dest_ currentDropData]);
+}
+
+TEST_F(WebDragDestTest, LocalDragWaitsForRendererBeforeShowingCopy) {
+  StartLocalDrag();
+
+  // The Cocoa bridge filters the default mask to these three operations.
+  remote_cocoa::mojom::DraggingInfo info;
+  info.operation_mask =
+      NSDragOperationCopy | NSDragOperationLink | NSDragOperationMove;
+  EXPECT_EQ(NSDragOperationNone, [drag_dest_ draggingEntered:&info]);
+  EXPECT_EQ(NSDragOperationNone, [drag_dest_ draggingUpdated:&info]);
+
+  [drag_dest_ setCurrentOperation:ui::mojom::DragOperation::kCopy
+           documentIsHandlingDrag:true];
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingUpdated:&info]);
+  [drag_dest_ endDrag:base::DoNothing()];
+}
+
+TEST_F(WebDragDestTest, LocalMoveOnlyDragDoesNotAdvertiseCopy) {
+  StartLocalDrag();
+
+  remote_cocoa::mojom::DraggingInfo info;
+  info.operation_mask = NSDragOperationMove;
+  EXPECT_EQ(NSDragOperationNone, [drag_dest_ draggingEntered:&info]);
+  EXPECT_EQ(NSDragOperationNone, [drag_dest_ draggingUpdated:&info]);
+
+  [drag_dest_ setCurrentOperation:ui::mojom::DragOperation::kMove
+           documentIsHandlingDrag:true];
+  EXPECT_EQ(NSDragOperationMove, [drag_dest_ draggingUpdated:&info]);
+  [drag_dest_ endDrag:base::DoNothing()];
+}
+
+TEST_F(WebDragDestTest, LocalCopyOnlyDragShowsCopyImmediately) {
+  StartLocalDrag();
+
+  remote_cocoa::mojom::DraggingInfo info;
+  info.operation_mask = NSDragOperationCopy;
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingEntered:&info]);
+  [drag_dest_ endDrag:base::DoNothing()];
+}
+
+TEST_F(WebDragDestTest, IncomingDragStillShowsCopyImmediately) {
+  [drag_dest_ setDropData:content::DropData()];
+  remote_cocoa::mojom::DraggingInfo info;
+  info.operation_mask = NSDragOperationCopy | NSDragOperationMove;
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingEntered:&info]);
+  [drag_dest_ draggingExited];
 }
 
 // Test the complete drop flow: enter -> update -> exit -> perform -> end

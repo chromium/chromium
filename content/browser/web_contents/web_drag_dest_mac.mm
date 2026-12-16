@@ -282,14 +282,19 @@ void OnWebContentsViewDelegatePerformingDropComplete(
           _webContents->GetRenderWidgetHostView()),
       info->location_in_view, std::move(callback));
 
-  // Return optimistic operation immediately for Mac's synchronous protocol.
-  // The async callback will send the actual DragTargetDragEnter to renderer.
+  // AppKit needs a synchronous answer. Guessing copy can flash a plus badge
+  // as a drag starts over its own page. Wait for the renderer in that case,
+  // keeping the optimistic response for incoming and copy-only drags.
+  const auto operation =
+      [self didInitiateDrag] && info->operation_mask != NSDragOperationCopy
+          ? ui::mojom::DragOperation::kNone
+          : ui::mojom::DragOperation::kCopy;
   if (_dropDataUnfiltered) {
-    _dropDataUnfiltered->operation = ui::mojom::DragOperation::kCopy;
+    _dropDataUnfiltered->operation = operation;
     _dropDataUnfiltered->document_is_handling_drag = true;
   }
 
-  return NSDragOperationCopy;
+  return static_cast<NSDragOperation>(operation);
 }
 
 - (void)dragEnterHitTestDidCompleteForView:
