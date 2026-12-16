@@ -79,20 +79,17 @@ class ExtensionsMenuTestUtil : public ExtensionActionTestHelper,
   // This has to be defined before |menu_view_| below.
   base::AutoReset<bool> scoped_allow_extensions_menu_instances_;
 
-  const raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
+  const raw_ptr<BrowserWindowInterface> browser_;
 
   // Exactly one of these is non-null, depending on whether the WebUI
   // extensions container is enabled.
-  raw_ptr<ExtensionsToolbarDesktop, DanglingUntriaged> extensions_toolbar_ =
+  raw_ptr<ExtensionsToolbarDesktop> extensions_toolbar_ = nullptr;
+  raw_ptr<WebUIToolbarExtensionsContainer> webui_extensions_container_ =
       nullptr;
-  raw_ptr<WebUIToolbarExtensionsContainer, DanglingUntriaged>
-      webui_extensions_container_ = nullptr;
 
   // The platform-abstract interfaces of whichever container is in use.
-  raw_ptr<ExtensionsContainer, DanglingUntriaged> extensions_container_ =
-      nullptr;
-  raw_ptr<ExtensionsContainerViews, DanglingUntriaged>
-      extensions_container_views_ = nullptr;
+  raw_ptr<ExtensionsContainer> extensions_container_ = nullptr;
+  raw_ptr<ExtensionsContainerViews> extensions_container_views_ = nullptr;
 
   // The actual pointer to an ExtensionsMenuView, non-null if alive.
   raw_ptr<ExtensionsMenuView> menu_view_ = nullptr;
