@@ -851,11 +851,6 @@
       status: "stable",
     },
     {
-      name: "AttributionReporting",
-      base_feature: "none",
-      public: true,
-    },
-    {
       // The transition to "running" after construction happens asynchronously.
       // Same for the transition to "suspended" after suspend() is called.
       // https://webaudio.github.io/web-audio-api/#AudioContext-constructors

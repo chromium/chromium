@@ -585,9 +585,6 @@ public final class ProductionSupportedFlagList {
                 BlinkFeatures.CONSTRUCTABLE_STYLESHEET_CACHE,
                 "Enables StyleSheetContents cache for constructible stylesheets."),
         Flag.baseFeature(
-                "ConversionMeasurement",
-                "Controls whether the Attribution Reporting API stub is enabled."),
-        Flag.baseFeature(
                 NetFeatures.COOKIE_MONSTER_PER_KEY_DELETE,
                 "Uses per-key loading for single-domain CookieMonster deletes instead of"
                         + " triggering a global cookie store load."),

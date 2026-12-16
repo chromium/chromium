@@ -73,7 +73,6 @@ class ExecutionContext;
 class FormData;
 class PrivateToken;
 class ScriptState;
-class ScriptValue;
 class TextResourceDecoder;
 class ThreadableLoader;
 class URLSearchParams;
@@ -139,7 +138,6 @@ class CORE_EXPORT XMLHttpRequest final
                         const AtomicString& value,
                         ExceptionState&);
   void setPrivateToken(const PrivateToken*, ExceptionState&);
-  void setAttributionReporting(const ScriptValue&);
   void overrideMimeType(const AtomicString& override, ExceptionState&);
   String getAllResponseHeaders() const;
   const AtomicString& getResponseHeader(const AtomicString&) const;

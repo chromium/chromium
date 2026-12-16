@@ -366,8 +366,7 @@
                   '|chrome/browser/ui/webui/settings/ash/ambient_mode_handler'\
     },
     'attribution_reporting': {
-      'filepath': 'components/attribution_reporting/'\
-                  '|content/browser/attribution_reporting/'\
+      'filepath': 'content/browser/attribution_reporting/'
     },
     'audio_service': {
       'filepath': 'services/audio/'

@@ -18,7 +18,6 @@
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
 #include "cc/base/features.h"
-#include "components/attribution_reporting/features.h"
 #include "components/content_settings/core/common/features.h"
 #include "content/common/content_navigation_policy.h"
 #include "content/common/content_switches_internal.h"
@@ -244,8 +243,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {"AllowURNsInIframes", features::kPrivacySandboxAdsAPIsOverride,
            kSetOnlyIfOverridden},
           {"AllowURNsInIframes", features::kPrivacySandboxAdsAPIsM1Override},
-          {"AttributionReporting",
-           attribution_reporting::features::kConversionMeasurement},
           {"ApproximateGeolocationPermission",
            content_settings::features::kApproximateGeolocationPermission},
           {"AndroidDownloadableFontsMatching",

@@ -71,5 +71,3 @@
     [RuntimeEnabled=UAImageReplacementAPI] attribute EventHandler onuareplacestart;
     [RuntimeEnabled=UAImageReplacementAPI] attribute EventHandler onuareplaceend;
 };
-
-HTMLImageElement includes HTMLAttributionSrcElementUtils;

@@ -41,7 +41,6 @@
     [CEReactions, Reflect] attribute DOMString shape;
 };
 
-HTMLAnchorElement includes HTMLAttributionSrcElementUtils;
 HTMLAnchorElement includes HTMLHyperlinkElementUtils;
 HTMLAnchorElement includes HyperlinkElementUtils;
 HTMLAnchorElement includes InterestInvokerElement;

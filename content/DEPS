@@ -24,7 +24,6 @@ include_rules = [
   # settings, packaging details, installation or crash reporting.
 
   "+components/app_launch_prefetch",
-  "+components/attribution_reporting",
   "+components/content_settings/core/common",
   "+components/input",
   "+components/memory_pressure",

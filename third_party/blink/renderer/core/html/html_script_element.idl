@@ -59,6 +59,3 @@
     [CEReactions, ImplementedAs=scriptInnerTextForBinding, RaisesException=Setter] attribute ([LegacyNullToEmptyString] DOMString or TrustedScript) innerText;
 
 };
-
-// https://wicg.github.io/attribution-reporting-api
-HTMLScriptElement includes HTMLAttributionSrcElementUtils;
