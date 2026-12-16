@@ -8,32 +8,31 @@
 
 namespace gl {
 
-class GLDisplayManagerEGLTest : public testing::Test {
+class GLDisplayManagerTest : public testing::Test {
  public:
-  GLDisplayManagerEGLTest() = default;
-  ~GLDisplayManagerEGLTest() override = default;
+  GLDisplayManagerTest() = default;
+  ~GLDisplayManagerTest() override = default;
 
  protected:
-  class ScopedGLDisplayManagerEGL {
+  class ScopedGLDisplayManager {
    public:
-    ScopedGLDisplayManagerEGL() = default;
+    ScopedGLDisplayManager() = default;
 
-    ScopedGLDisplayManagerEGL(const ScopedGLDisplayManagerEGL&) = delete;
-    ScopedGLDisplayManagerEGL& operator=(const ScopedGLDisplayManagerEGL&) =
-        delete;
+    ScopedGLDisplayManager(const ScopedGLDisplayManager&) = delete;
+    ScopedGLDisplayManager& operator=(const ScopedGLDisplayManager&) = delete;
 
-    GLDisplayManagerEGL* operator->() { return &manager_; }
+    GLDisplayManager* operator->() { return &manager_; }
 
    private:
-    GLDisplayManagerEGL manager_;
+    GLDisplayManager manager_;
   };
 };
 
-TEST_F(GLDisplayManagerEGLTest, SingleGPU) {
+TEST_F(GLDisplayManagerTest, SingleGPU) {
   constexpr uint64_t kSingleGpu = 18;
 
   // Set up.
-  ScopedGLDisplayManagerEGL manager;
+  ScopedGLDisplayManager manager;
   manager->SetGpuPreference(GpuPreference::kDefault, kSingleGpu);
 
   // Query the default display.
@@ -56,13 +55,13 @@ TEST_F(GLDisplayManagerEGLTest, SingleGPU) {
   EXPECT_EQ(display, display_high_performance);
 }
 
-TEST_F(GLDisplayManagerEGLTest, DualGPUs) {
+TEST_F(GLDisplayManagerTest, DualGPUs) {
   constexpr uint64_t kIntegratedGpu = 18;
   constexpr uint64_t kDiscreteGpu = 76;
   constexpr uint64_t kDefaultGpu = kIntegratedGpu;
 
   // Set up.
-  ScopedGLDisplayManagerEGL manager;
+  ScopedGLDisplayManager manager;
   manager->OverrideEGLDualGPURenderingSupportForTests(true);
   manager->SetGpuPreference(GpuPreference::kDefault, kDefaultGpu);
   manager->SetGpuPreference(GpuPreference::kLowPower, kIntegratedGpu);
@@ -91,13 +90,13 @@ TEST_F(GLDisplayManagerEGLTest, DualGPUs) {
   EXPECT_EQ(display_low_power, display_default);
 }
 
-TEST_F(GLDisplayManagerEGLTest, RemoveDefaultGPU) {
+TEST_F(GLDisplayManagerTest, RemoveDefaultGPU) {
   constexpr uint64_t kIntegratedGpu = 18;
   constexpr uint64_t kDiscreteGpu = 76;
   constexpr uint64_t kDefaultGpu = kIntegratedGpu;
 
   // Set up.
-  ScopedGLDisplayManagerEGL manager;
+  ScopedGLDisplayManager manager;
   manager->OverrideEGLDualGPURenderingSupportForTests(true);
   manager->SetGpuPreference(GpuPreference::kDefault, kDefaultGpu);
   manager->SetGpuPreference(GpuPreference::kLowPower, kIntegratedGpu);
@@ -124,13 +123,13 @@ TEST_F(GLDisplayManagerEGLTest, RemoveDefaultGPU) {
   EXPECT_EQ(display_high_performance, display_default);
 }
 
-TEST_F(GLDisplayManagerEGLTest, RemoveNonDefaultGPU) {
+TEST_F(GLDisplayManagerTest, RemoveNonDefaultGPU) {
   constexpr uint64_t kIntegratedGpu = 18;
   constexpr uint64_t kDiscreteGpu = 76;
   constexpr uint64_t kDefaultGpu = kIntegratedGpu;
 
   // Set up.
-  ScopedGLDisplayManagerEGL manager;
+  ScopedGLDisplayManager manager;
   manager->OverrideEGLDualGPURenderingSupportForTests(true);
   manager->SetGpuPreference(GpuPreference::kDefault, kDefaultGpu);
   manager->SetGpuPreference(GpuPreference::kLowPower, kIntegratedGpu);
@@ -157,11 +156,11 @@ TEST_F(GLDisplayManagerEGLTest, RemoveNonDefaultGPU) {
   EXPECT_EQ(display_low_power, display_default);
 }
 
-TEST_F(GLDisplayManagerEGLTest, NoSetUp) {
+TEST_F(GLDisplayManagerTest, NoSetUp) {
   // Verify that without setting up GPU preferences, it's still OK to call
   // GetDisplay().
   // This is to make sure tests that do not care about multi-gpus still work.
-  ScopedGLDisplayManagerEGL manager;
+  ScopedGLDisplayManager manager;
 
   // Query the default display.
   GLDisplayEGL* display = manager->GetDisplay(GpuPreference::kDefault);

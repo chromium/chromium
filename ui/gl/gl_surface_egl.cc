@@ -306,8 +306,7 @@ EGLDisplay GLSurfaceEGL::GetEGLDisplay() {
 
 // static
 GLDisplayEGL* GLSurfaceEGL::GetGLDisplayEGL() {
-  return GLDisplayManagerEGL::GetInstance()->GetDisplay(
-      GpuPreference::kDefault);
+  return GLDisplayManager::GetInstance()->GetDisplay(GpuPreference::kDefault);
 }
 
 GLSurfaceEGL::~GLSurfaceEGL() {

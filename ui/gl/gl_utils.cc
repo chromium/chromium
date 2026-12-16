@@ -185,8 +185,8 @@ GLDisplay* GetDisplay(GpuPreference gpu_preference) {
 GL_EXPORT GLDisplay* GetDisplay(GpuPreference gpu_preference,
                                 gl::DisplayKey display_key) {
   // TODO(344606399): Consider making callers directly create the EGL display.
-  return GLDisplayManagerEGL::GetInstance()->GetDisplay(gpu_preference,
-                                                        display_key);
+  return GLDisplayManager::GetInstance()->GetDisplay(gpu_preference,
+                                                     display_key);
 }
 
 GLDisplay* GetDefaultDisplay() {
@@ -194,25 +194,24 @@ GLDisplay* GetDefaultDisplay() {
 }
 
 void SetGpuPreferenceEGL(GpuPreference preference, uint64_t system_device_id) {
-  GLDisplayManagerEGL::GetInstance()->SetGpuPreference(preference,
-                                                       system_device_id);
+  GLDisplayManager::GetInstance()->SetGpuPreference(preference,
+                                                    system_device_id);
 }
 
 uint64_t GetSystemDeviceIdEGLForTesting(GpuPreference preference) {
-  return GLDisplayManagerEGL::GetInstance()->GetSystemDeviceId(preference);
+  return GLDisplayManager::GetInstance()->GetSystemDeviceId(preference);
 }
 
 void RemoveGpuPreferenceEGL(GpuPreference preference) {
-  GLDisplayManagerEGL::GetInstance()->RemoveGpuPreference(preference);
+  GLDisplayManager::GetInstance()->RemoveGpuPreference(preference);
 }
 
 GLDisplayEGL* GetDefaultDisplayEGL() {
-  return GLDisplayManagerEGL::GetInstance()->GetDisplay(
-      GpuPreference::kDefault);
+  return GLDisplayManager::GetInstance()->GetDisplay(GpuPreference::kDefault);
 }
 
 GLDisplayEGL* GetDisplayEGL(GpuPreference gpu_preference) {
-  return GLDisplayManagerEGL::GetInstance()->GetDisplay(gpu_preference);
+  return GLDisplayManager::GetInstance()->GetDisplay(gpu_preference);
 }
 
 #if BUILDFLAG(IS_MAC)

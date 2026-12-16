@@ -111,8 +111,7 @@ wgpu::Texture CreateWGPUTexture(wgpu::SharedTextureMemory shared_texture_memory,
 }
 
 id<MTLDevice> QueryMetalDeviceFromANGLE(EGLDisplay display) {
-  auto* display_egl =
-      gl::GLDisplayManagerEGL::GetInstance()->GetDisplay(display);
+  auto* display_egl = gl::GLDisplayManager::GetInstance()->GetDisplay(display);
   return display_egl ? display_egl->GetMetalDevice() : nil;
 }
 

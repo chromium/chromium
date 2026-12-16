@@ -65,7 +65,7 @@ class EGLApiTest : public testing::Test {
       SetDisabledExtensionsEGL(disabled_extensions);
     }
     display_ =
-        GLDisplayManagerEGL::GetInstance()->GetDisplay(GpuPreference::kDefault);
+        GLDisplayManager::GetInstance()->GetDisplay(GpuPreference::kDefault);
     // Clear the display so InitializeDisplay() will re-initialize it.
     display_->SetDisplay(EGL_NO_DISPLAY);
     init::InitializeDisplay(display_, EGLDisplayPlatform(EGL_DEFAULT_DISPLAY));

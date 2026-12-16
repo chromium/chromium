@@ -73,19 +73,17 @@ GL_EXPORT void LabelSwapChainBuffers(IDXGISwapChain3* swap_chain,
                                      const char* name_prefix);
 #endif
 
-// The following functions expose functionalities from GLDisplayManagerEGL
-// and GLDisplayManagerX11 for access outside the ui/gl module. This is because
-// the two GLDisplayManager classes are singletons and in component build,
-// calling GetInstance() directly returns different instances in different
-// components.
-// Add an entry <preference, system_device_id> to GLDisplayManagerEGL.
+// TODO(344606399): Fold these GLDisplayManager forwarding wrappers into direct
+// GLDisplayManager::GetInstance() calls now that GLDisplayManager is a
+// GL_EXPORT concrete class with an out-of-line GetInstance().
+// Add an entry <preference, system_device_id> to GLDisplayManager.
 GL_EXPORT void SetGpuPreferenceEGL(GpuPreference preference,
                                    uint64_t system_device_id);
 
-// Return the value for the entry at <preference> from GLDisplayManagerEGL.
+// Return the value for the entry at <preference> from GLDisplayManager.
 GL_EXPORT uint64_t GetSystemDeviceIdEGLForTesting(GpuPreference preference);
 
-// Remove the entry at <preference> from GLDisplayManagerEGL.
+// Remove the entry at <preference> from GLDisplayManager.
 GL_EXPORT void RemoveGpuPreferenceEGL(GpuPreference preference);
 
 // Query the default GLDisplay. May return either a GLDisplayEGL or

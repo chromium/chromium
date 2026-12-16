@@ -24,7 +24,6 @@
 
 namespace gl {
 struct DisplayExtensionsEGL;
-template <typename GLDisplayPlatform>
 class GLDisplayManager;
 
 class EGLDisplayPlatform {
@@ -161,7 +160,7 @@ class GL_EXPORT GLDisplayEGL : public GLDisplay {
 #endif
 
  private:
-  friend class GLDisplayManager<GLDisplayEGL>;
+  friend class GLDisplayManager;
   friend class EGLApiTest;
 
   GLDisplayEGL(uint64_t system_device_id, DisplayKey display_key);
