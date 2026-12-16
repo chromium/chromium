@@ -294,12 +294,6 @@ inline constexpr char kAutofillEnablePrioritizeCvcSaveOverVcnDescription[] =
     "after a credit card form is submitted. Virtual card enrollment is only "
     "offered if card or CVC save was not offered.";
 
-inline constexpr char kAutofillEnableWalletBrandingName[] =
-    "Update Google Pay branding to Wallet where applicable";
-inline constexpr char kAutofillEnableWalletBrandingDescription[] =
-    "When enabled, certain strings and logos referencing Google Account, "
-    "Google Payments, and Google Pay will instead reference Google Wallet.";
-
 inline constexpr char kAutofillEnableWalletBrandingV2Name[] =
     "Further update Google Pay and Google Wallet branding where applicable";
 inline constexpr char kAutofillEnableWalletBrandingV2Description[] =
