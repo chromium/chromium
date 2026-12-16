@@ -293,23 +293,37 @@ public class TabBottomSheetCoordinator {
         // If bottom sheet has never been initialized, the max bottom offset may be 0.
         // We set it here, and if it changes later, we will update it in the observer.
         assert mContentView != null : "ContentView must not be null";
+        if (!startsExpanded) {
+            updateRoundingEdges();
+        }
+        TabBottomSheetContent expectedContent = mSheetContent;
         mContentView.post(
                 () -> {
-                    if (mSheetEventsCallback == null) {
+                    if (mSheetEventsCallback == null
+                            || !mIsShowingTabBottomSheet
+                            || mSheetContent == null
+                            || (mBottomSheetController.getCurrentSheetContent() == mSheetContent
+                                    && mBottomSheetController.isSheetHiding())) {
+                        mPendingExpansion = false;
                         return;
                     }
-                    updateRoundingEdges();
+                    // A newer show replaced mSheetContent; do not clobber its mPendingExpansion.
+                    if (mSheetContent != expectedContent) {
+                        return;
+                    }
                     updateContentHeight();
 
                     boolean isSheetHeightSufficient =
                             mMediator.isSheetHeightSufficient(getDesiredFixedHeight());
                     if (startsExpanded) {
-                        if (mSheetContent != null && isSheetHeightSufficient) {
+                        if (isSheetHeightSufficient) {
                             mBottomSheetController.expandSheet(animate);
                         } else {
+                            mMediator.onSheetStateChanged(SheetState.PEEK);
                             mSheetEventsCallback.onBottomSheetOpened(/* isExpanded= */ false);
                         }
                     }
+                    updateRoundingEdges();
                     mPendingExpansion = false;
                 });
     }

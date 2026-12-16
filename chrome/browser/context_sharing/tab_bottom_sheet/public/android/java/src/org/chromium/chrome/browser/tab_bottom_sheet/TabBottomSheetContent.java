@@ -235,4 +235,9 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     public boolean shouldRestoreStateOnUnsuppress() {
         return false;
     }
+
+    @Override
+    public boolean shouldRoundTopCornersAtPeek() {
+        return false;
+    }
 }
