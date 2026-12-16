@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "crypto/sign.h"
 #include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -17,6 +19,7 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
+using ::testing::Property;
 using enum ::crypto::sign::SignatureKind;
 
 constexpr char kChallenge[] = "Y2hhbGxlbmdl";
@@ -178,6 +181,9 @@ TEST_F(BoundSessionRegistrationFetcherParamTest, AllValidUnrecognizedAlgo) {
 
 TEST_F(BoundSessionRegistrationFetcherParamTest,
        UnsupportedEs384IgnoredWhenOtherAlgoPresent) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableChromeRefreshTokenBindingEs384);
   const GURL registration_request("https://www.google.com/registration");
   const scoped_refptr<net::HttpResponseHeaders> headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200")
@@ -196,6 +202,9 @@ TEST_F(BoundSessionRegistrationFetcherParamTest,
 
 TEST_F(BoundSessionRegistrationFetcherParamTest,
        OnlyUnsupportedEs384ReturnsEmpty) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableChromeRefreshTokenBindingEs384);
   const GURL registration_request("https://www.google.com/registration");
   const scoped_refptr<net::HttpResponseHeaders> headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200")
@@ -207,6 +216,30 @@ TEST_F(BoundSessionRegistrationFetcherParamTest,
   EXPECT_THAT(BoundSessionRegistrationFetcherParam::CreateFromHeaders(
                   registration_request, headers.get()),
               IsEmpty());
+}
+
+TEST_F(BoundSessionRegistrationFetcherParamTest, Es384Enabled) {
+  base::test::ScopedFeatureList feature_list{
+      switches::kEnableChromeRefreshTokenBindingEs384};
+  const GURL registration_request("https://www.google.com/registration");
+  const scoped_refptr<net::HttpResponseHeaders> headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200")
+          .AddHeader("Sec-Session-Google-Registration-List",
+                     "(ES384 RS256);path=\"startsession\";"
+                     "challenge=\"Y2hhbGxlbmdl\"")
+          .AddHeader("Sec-Session-Google-Registration-List",
+                     "(ES384);path=\"startsession2\";"
+                     "challenge=\"Y2hhbGxlbmdlMg==\"")
+          .Build();
+
+  EXPECT_THAT(
+      BoundSessionRegistrationFetcherParam::CreateFromHeaders(
+          registration_request, headers.get()),
+      ElementsAre(
+          Property(&BoundSessionRegistrationFetcherParam::supported_algos,
+                   ElementsAre(ECDSA_SHA384, RSA_PKCS1_SHA256)),
+          Property(&BoundSessionRegistrationFetcherParam::supported_algos,
+                   ElementsAre(ECDSA_SHA384))));
 }
 
 TEST_F(BoundSessionRegistrationFetcherParamTest, WsbetaIsIgnored) {

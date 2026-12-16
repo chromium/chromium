@@ -12,6 +12,7 @@
 #include "base/base64url.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/strings/strcat.h"
@@ -21,6 +22,7 @@
 #include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/signin/public/base/hybrid_encryption_key.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "crypto/hash.h"
 #include "crypto/sign.h"
 #include "net/device_bound_sessions/session_binding_utils.h"
@@ -95,15 +97,17 @@ GURL RemoveQueryAndFragment(const GURL& original) {
 
 std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
     std::string_view algorithm) {
-  // TODO(crbug.com/595160219): Support ES384 in signin behind a flag.
   static constexpr auto kSupportedAlgorithms =
       base::MakeFixedFlatSet<crypto::sign::SignatureKind>({
           crypto::sign::ECDSA_SHA256,
           crypto::sign::RSA_PKCS1_SHA256,
       });
-  if (const std::optional<crypto::sign::SignatureKind> parsed =
-          net::device_bound_sessions::FromJoseAlgorithm(algorithm);
-      parsed && kSupportedAlgorithms.contains(*parsed)) {
+  const std::optional<crypto::sign::SignatureKind> parsed =
+      net::device_bound_sessions::FromJoseAlgorithm(algorithm);
+  if (parsed && (kSupportedAlgorithms.contains(*parsed) ||
+                 (*parsed == crypto::sign::ECDSA_SHA384 &&
+                  base::FeatureList::IsEnabled(
+                      switches::kEnableChromeRefreshTokenBindingEs384)))) {
     return parsed;
   }
   return std::nullopt;

@@ -143,9 +143,24 @@ void TokenBindingHelper::MaybeInitializeRegistrationTokenHelper(
             *unexportable_key_service_, std::move(wrapped_binding_key_to_reuse),
             kTokenBindingPriority);
   } else {
+    // Filter `ECDSA_SHA384` here because `OAuth2MintTokenFlow` (in
+    // `//google_apis/gaia`) passes it without checking
+    // `kEnableChromeRefreshTokenBindingEs384`. Checking the feature inside
+    // `std::erase_if` avoids activating the field trial unless ES384 is
+    // actually offered for a new key.
+    std::vector<crypto::sign::SignatureKind> acceptable_algorithms =
+        base::ToVector(supported_algorithms);
+    std::erase_if(acceptable_algorithms, [](crypto::sign::SignatureKind algo) {
+      return algo == crypto::sign::ECDSA_SHA384 &&
+             !base::FeatureList::IsEnabled(
+                 switches::kEnableChromeRefreshTokenBindingEs384);
+    });
+    if (acceptable_algorithms.empty()) {
+      return;
+    }
     registration_token_helper_ =
         std::make_unique<signin::BindingKeyRegistrationTokenHelper>(
-            *unexportable_key_service_, base::ToVector(supported_algorithms),
+            *unexportable_key_service_, std::move(acceptable_algorithms),
             kTokenBindingPriority);
   }
 }
@@ -155,6 +170,11 @@ void TokenBindingHelper::OnAllCredentialsLoaded(bool has_refresh_tokens) {
     return;
   }
 
+  // The key generated here is reused by later registrations no matter which
+  // algorithms Gaia advertises, so only offer algorithms that Gaia always
+  // accepts.
+  // TODO(crbug.com/595160219): Add ES384 once Gaia accepts it unconditionally
+  // or a pre-generated key is checked against Gaia's supported algorithms.
   MaybeInitializeRegistrationTokenHelper({
       crypto::sign::ECDSA_SHA256,
       crypto::sign::RSA_PKCS1_SHA256,
@@ -175,7 +195,10 @@ void TokenBindingHelper::GenerateBindingKeyRegistrationToken(
     base::OnceCallback<void(
         std::optional<signin::BindingKeyRegistrationTokenResult>)> callback) {
   MaybeInitializeRegistrationTokenHelper(supported_algorithms);
-  CHECK(registration_token_helper_);
+  if (!registration_token_helper_) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
 
   registration_token_helper_->GenerateForTokenBinding(
       GaiaUrls::GetInstance()->oauth2_chrome_client_id(),

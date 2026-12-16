@@ -269,6 +269,9 @@ std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
   if (base::EqualsCaseInsensitiveASCII(algo_str, "ES256")) {
     return crypto::sign::ECDSA_SHA256;
   }
+  if (base::EqualsCaseInsensitiveASCII(algo_str, "ES384")) {
+    return crypto::sign::ECDSA_SHA384;
+  }
   if (base::EqualsCaseInsensitiveASCII(algo_str, "RS256")) {
     return crypto::sign::RSA_PKCS1_SHA256;
   }

@@ -12,6 +12,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/strings/string_split.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/types/optional_util.h"
 #include "base/value_iterators.h"
@@ -19,6 +20,7 @@
 #include "components/signin/public/base/hybrid_encryption_key.h"
 #include "components/signin/public/base/hybrid_encryption_key_test_utils.h"
 #include "components/signin/public/base/session_binding_test_utils.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "crypto/sign.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -43,6 +45,9 @@ base::Value Base64UrlEncodedJsonToValue(std::string_view input) {
 }  // namespace
 
 TEST(SessionBindingUtilsTest, ParseSignatureAlgorithm) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableChromeRefreshTokenBindingEs384);
   using enum crypto::sign::SignatureKind;
   EXPECT_EQ(ParseSignatureAlgorithm("ES256"), ECDSA_SHA256);
   EXPECT_EQ(ParseSignatureAlgorithm("RS256"), RSA_PKCS1_SHA256);
@@ -57,6 +62,9 @@ TEST(SessionBindingUtilsTest, ParseSignatureAlgorithm) {
 }
 
 TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableChromeRefreshTokenBindingEs384);
   using enum crypto::sign::SignatureKind;
   EXPECT_THAT(ParseSignatureAlgorithmList("ES256 RS256"),
               ElementsAre(ECDSA_SHA256, RSA_PKCS1_SHA256));
@@ -75,6 +83,26 @@ TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmList) {
   EXPECT_THAT(ParseSignatureAlgorithmList(""), ElementsAre());
   // All unknown -- empty result.
   EXPECT_THAT(ParseSignatureAlgorithmList("WAT1 WAT2 WAT3"), ElementsAre());
+}
+
+TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmEs384Enabled) {
+  base::test::ScopedFeatureList feature_list{
+      switches::kEnableChromeRefreshTokenBindingEs384};
+  using enum crypto::sign::SignatureKind;
+  EXPECT_EQ(ParseSignatureAlgorithm("ES256"), ECDSA_SHA256);
+  EXPECT_EQ(ParseSignatureAlgorithm("ES384"), ECDSA_SHA384);
+  EXPECT_EQ(ParseSignatureAlgorithm("RS256"), RSA_PKCS1_SHA256);
+  EXPECT_EQ(ParseSignatureAlgorithm("es384"), std::nullopt);
+}
+
+TEST(SessionBindingUtilsTest, ParseSignatureAlgorithmListEs384Enabled) {
+  base::test::ScopedFeatureList feature_list{
+      switches::kEnableChromeRefreshTokenBindingEs384};
+  using enum crypto::sign::SignatureKind;
+  EXPECT_THAT(ParseSignatureAlgorithmList("WAT1 ES384 ES256 WAT2 RS256 WAT3"),
+              ElementsAre(ECDSA_SHA384, ECDSA_SHA256, RSA_PKCS1_SHA256));
+  EXPECT_THAT(ParseSignatureAlgorithmList("ES384"), ElementsAre(ECDSA_SHA384));
+  EXPECT_THAT(ParseSignatureAlgorithmList("es384"), ElementsAre());
 }
 
 TEST(SessionBindingUtilsTest,

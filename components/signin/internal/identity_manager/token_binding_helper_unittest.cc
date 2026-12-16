@@ -54,6 +54,7 @@ namespace {
 
 using GenerateAssertionFuture = base::test::TestFuture<std::string>;
 using ::base::test::ErrorIs;
+using ::base::test::ValueIs;
 using ::testing::_;
 using ::testing::DoAll;
 using ::testing::ElementsAre;
@@ -74,6 +75,12 @@ constexpr char kGenerateAssertionResultHistogram[] =
 
 class TokenBindingHelperTest : public testing::Test {
  public:
+  TokenBindingHelperTest() = default;
+  TokenBindingHelperTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : scoped_feature_list_(enabled_features, disabled_features) {}
+
   void RunBackgroundTasks() { task_environment_.RunUntilIdle(); }
 
   TokenBindingHelper& helper() { return helper_; }
@@ -126,6 +133,7 @@ class TokenBindingHelperTest : public testing::Test {
   }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_{
       // QUEUED - tasks don't run until `RunUntilIdle()` is called.
       base::test::TaskEnvironment::ThreadPoolExecutionMode::QUEUED};
@@ -588,6 +596,114 @@ TEST_F(TokenBindingHelperTest, OnAllCredentialsLoadedReusesExistingKey) {
   const signin::BindingKeyRegistrationTokenResult& result = *future.Get();
   EXPECT_EQ(result.wrapped_binding_key, wrapped_key);
 }
+
+namespace {
+
+class TokenBindingHelperEs384DisabledTest : public TokenBindingHelperTest {
+ public:
+  TokenBindingHelperEs384DisabledTest()
+      : TokenBindingHelperTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{
+                switches::kEnableChromeRefreshTokenBindingEs384}) {}
+};
+
+TEST_F(TokenBindingHelperEs384DisabledTest,
+       GenerateBindingKeyRegistrationTokenFiltersEs384) {
+  base::test::TestFuture<
+      std::optional<signin::BindingKeyRegistrationTokenResult>>
+      future;
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA384, crypto::sign::ECDSA_SHA256},
+      signin::TokenBindingAuthCode("auth_code"), future.GetCallback());
+  RunBackgroundTasks();
+
+  ASSERT_OK_AND_ASSIGN(const signin::BindingKeyRegistrationTokenResult result,
+                       future.Take());
+  EXPECT_THAT(unexportable_key_service().GetAlgorithm(result.binding_key_id),
+              ValueIs(crypto::sign::ECDSA_SHA256));
+}
+
+TEST_F(TokenBindingHelperEs384DisabledTest,
+       GenerateBindingKeyRegistrationTokenFailsForOnlyEs384) {
+  base::test::TestFuture<
+      std::optional<signin::BindingKeyRegistrationTokenResult>>
+      es384_future;
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA384}, signin::TokenBindingAuthCode("auth_code"),
+      es384_future.GetCallback());
+  RunBackgroundTasks();
+
+  EXPECT_EQ(es384_future.Get(), std::nullopt);
+
+  // Failing when all offered algorithms are filtered out must not cache a
+  // broken helper and poison subsequent registrations.
+  base::test::TestFuture<
+      std::optional<signin::BindingKeyRegistrationTokenResult>>
+      es256_future;
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA256}, signin::TokenBindingAuthCode("auth_code"),
+      es256_future.GetCallback());
+  RunBackgroundTasks();
+
+  ASSERT_OK_AND_ASSIGN(const signin::BindingKeyRegistrationTokenResult result,
+                       es256_future.Take());
+  EXPECT_THAT(unexportable_key_service().GetAlgorithm(result.binding_key_id),
+              ValueIs(crypto::sign::ECDSA_SHA256));
+}
+
+class TokenBindingHelperEs384Test : public TokenBindingHelperTest {
+ public:
+  TokenBindingHelperEs384Test()
+      : TokenBindingHelperTest(
+            /*enabled_features=*/{switches::
+                                      kEnableChromeRefreshTokenBindingEs384},
+            /*disabled_features=*/{}) {}
+};
+
+TEST_F(TokenBindingHelperEs384Test,
+       GenerateBindingKeyRegistrationTokenUsesEs384) {
+  base::test::TestFuture<
+      std::optional<signin::BindingKeyRegistrationTokenResult>>
+      future;
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA384, crypto::sign::ECDSA_SHA256},
+      signin::TokenBindingAuthCode("auth_code"), future.GetCallback());
+  RunBackgroundTasks();
+
+  ASSERT_OK_AND_ASSIGN(const signin::BindingKeyRegistrationTokenResult result,
+                       future.Take());
+  EXPECT_THAT(unexportable_key_service().GetAlgorithm(result.binding_key_id),
+              ValueIs(crypto::sign::ECDSA_SHA384));
+  ASSERT_OK_AND_ASSIGN(const std::vector<uint8_t> spki,
+                       unexportable_key_service().GetSubjectPublicKeyInfo(
+                           result.binding_key_id));
+  EXPECT_TRUE(signin::VerifyJwtSignature(result.registration_token,
+                                         crypto::sign::ECDSA_SHA384, spki));
+}
+
+// The key pre-generated at startup is reused by later registrations regardless
+// of the algorithms Gaia advertises, so it must not be an ES384 key.
+TEST_F(TokenBindingHelperEs384Test, OnAllCredentialsLoadedDoesNotUseEs384) {
+  helper().OnAllCredentialsLoaded(/*has_refresh_tokens=*/true);
+  RunBackgroundTasks();
+  ASSERT_TRUE(helper().IsRegistrationKeyReady());
+
+  base::test::TestFuture<
+      std::optional<signin::BindingKeyRegistrationTokenResult>>
+      future;
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA384, crypto::sign::ECDSA_SHA256},
+      signin::TokenBindingAuthCode("auth_code"), future.GetCallback());
+  RunBackgroundTasks();
+
+  ASSERT_OK_AND_ASSIGN(const signin::BindingKeyRegistrationTokenResult result,
+                       future.Take());
+  EXPECT_THAT(unexportable_key_service().GetAlgorithm(result.binding_key_id),
+              ValueIs(crypto::sign::ECDSA_SHA256));
+}
+
+}  // namespace
 
 class TokenBindingHelperUpgradeTest : public TokenBindingHelperTest {
  public:

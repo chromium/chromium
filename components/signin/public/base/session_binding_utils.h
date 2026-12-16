@@ -29,8 +29,9 @@ using TokenBindingChallenge =
     base::StrongAlias<class TokenBindingChallengeTag, std::string>;
 
 // Parses a JOSE algorithm string supported by signin's token and session
-// binding ("ES256" and "RS256"). Returns `std::nullopt` for unrecognized or
-// unsupported algorithms.
+// binding ("ES256", "RS256", and "ES384" when
+// `switches::kEnableChromeRefreshTokenBindingEs384` is enabled). Returns
+// `std::nullopt` for unrecognized or unsupported algorithms.
 std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
     std::string_view algorithm);
 

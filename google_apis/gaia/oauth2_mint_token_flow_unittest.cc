@@ -804,7 +804,7 @@ TEST_F(OAuth2MintTokenFlowTest, ParseMintTokenResponseBoundTokenUpgradeInfo) {
         "grantedScopes": "http://scope1 http://scope2",
         "boundTokenUpgradeInfo": {
           "challenge": "test_challenge",
-          "supportedAlgorithms": ["ES256", "RS256", "UNSUPPORTED"]
+          "supportedAlgorithms": ["ES384", "ES256", "RS256", "UNSUPPORTED"]
         }
        })";
   base::DictValue json =
@@ -814,7 +814,8 @@ TEST_F(OAuth2MintTokenFlowTest, ParseMintTokenResponseBoundTokenUpgradeInfo) {
   EXPECT_EQ(result->bound_token_upgrade_challenge, "test_challenge");
   EXPECT_THAT(
       result->bound_token_upgrade_supported_algorithms,
-      ElementsAre(crypto::sign::ECDSA_SHA256, crypto::sign::RSA_PKCS1_SHA256));
+      ElementsAre(crypto::sign::ECDSA_SHA384, crypto::sign::ECDSA_SHA256,
+                  crypto::sign::RSA_PKCS1_SHA256));
 }
 
 TEST_F(OAuth2MintTokenFlowTest,

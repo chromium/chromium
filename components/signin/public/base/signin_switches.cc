@@ -545,6 +545,12 @@ bool IsChromeRefreshTokenBindingEnabled(const PrefService* profile_prefs) {
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+// Enables ES384 (ECDSA P-384 with SHA-384) for Chrome refresh token binding.
+// Prototype bound sessions parse algorithms with the same
+// `signin::ParseSignatureAlgorithm()`, so this also enables ES384 for them.
+BASE_FEATURE(kEnableChromeRefreshTokenBindingEs384,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 // Enables opportunistically upgrading unbound refresh tokens and session
 // cookies to be hardware-bound on supported device platforms. Requires
