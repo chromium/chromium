@@ -22,7 +22,6 @@ include_rules = [
   "+chrome/browser/platform_util.h",
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
-  "+chrome/browser/screen_ai",
   "+chrome/browser/ui/ash/system_web_apps",
   "+chrome/browser/ui/ash/web_view",
   "+chrome/browser/ui/webui/ash/cloud_upload",
@@ -38,6 +37,7 @@ specific_include_rules = {
     "+chrome/browser/ui/views/frame",
   ],
   ".*browsertest\\.cc": [
+    "+chrome/browser/screen_ai/screen_ai_install_state.h",
     "+chrome/browser/ui/tabs/tab_strip_model.h",
   ],
 }

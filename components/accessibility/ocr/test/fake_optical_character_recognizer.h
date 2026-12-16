@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_SCREEN_AI_PUBLIC_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_
-#define CHROME_BROWSER_SCREEN_AI_PUBLIC_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_
+#ifndef COMPONENTS_ACCESSIBILITY_OCR_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_
+#define COMPONENTS_ACCESSIBILITY_OCR_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_
 
 #include <optional>
 #include <utility>
@@ -11,7 +11,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
+#include "components/accessibility/ocr/optical_character_recognizer.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 
@@ -68,4 +68,4 @@ class FakeOpticalCharacterRecognizer : public OpticalCharacterRecognizer {
 
 }  // namespace screen_ai
 
-#endif  // CHROME_BROWSER_SCREEN_AI_PUBLIC_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_
+#endif  // COMPONENTS_ACCESSIBILITY_OCR_TEST_FAKE_OPTICAL_CHARACTER_RECOGNIZER_H_

@@ -19,7 +19,7 @@
 #include "chrome/browser/ash/app_list/search/local_image_search/annotation_storage.h"
 #include "chrome/browser/ash/app_list/search/local_image_search/image_content_annotator.h"
 #include "chrome/browser/ash/app_list/search/local_image_search/search_utils.h"
-#include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
+#include "components/accessibility/ocr/optical_character_recognizer.h"
 
 class Profile;
 

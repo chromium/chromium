@@ -6,7 +6,7 @@
 
 #include <utility>
 
-#include "chrome/browser/screen_ai/public/test/fake_optical_character_recognizer.h"
+#include "components/accessibility/ocr/test/fake_optical_character_recognizer.h"
 #include "content/public/browser/browser_context.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"

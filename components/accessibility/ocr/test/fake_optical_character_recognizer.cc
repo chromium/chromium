@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/public/test/fake_optical_character_recognizer.h"
+#include "components/accessibility/ocr/test/fake_optical_character_recognizer.h"
 
 #include <utility>
 

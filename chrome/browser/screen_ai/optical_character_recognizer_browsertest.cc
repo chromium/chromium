@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
+#include "components/accessibility/ocr/optical_character_recognizer.h"
 
 #include "base/callback_list.h"
 #include "base/command_line.h"

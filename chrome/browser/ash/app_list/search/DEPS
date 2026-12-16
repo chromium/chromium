@@ -24,7 +24,6 @@ include_rules = [
   "+chrome/browser/bitmap_fetcher",
   "+chrome/browser/platform_util.h",
   "+chrome/browser/profiles",
-  "+chrome/browser/screen_ai",
   "+chrome/browser/ui/ash",
   "+chrome/browser/ui/webui/ash/settings/calculator",
   "+chrome/browser/ui/webui/ash/settings/pages/storage",

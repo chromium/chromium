@@ -1,6 +1,5 @@
 include_rules = [
   "+chrome/browser/profiles",
-  "+chrome/browser/screen_ai/public",
 ]
 
 specific_include_rules = {

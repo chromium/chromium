@@ -21,7 +21,6 @@ source_set("media_app") {
     "//base",
     "//chrome/browser/ash/accessibility",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/screen_ai/public:optical_character_recognizer",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
     "//components/accessibility/ocr",

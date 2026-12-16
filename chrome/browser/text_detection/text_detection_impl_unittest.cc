@@ -11,9 +11,9 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
-#include "chrome/browser/screen_ai/public/test/fake_optical_character_recognizer.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/accessibility/ocr/optical_character_recognizer.h"
+#include "components/accessibility/ocr/test/fake_optical_character_recognizer.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"

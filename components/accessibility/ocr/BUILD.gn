@@ -12,6 +12,8 @@ source_set("ocr") {
     "ocr_service_handler.h",
     "ocr_service_handler_factory.cc",
     "ocr_service_handler_factory.h",
+    "optical_character_recognizer.cc",
+    "optical_character_recognizer.h",
   ]
 
   public_deps = [
@@ -27,6 +29,20 @@ source_set("ocr") {
     "//content/public/browser",
     "//ui/accessibility:ax_base",
   ]
+}
+
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "test/fake_optical_character_recognizer.cc",
+    "test/fake_optical_character_recognizer.h",
+  ]
+
+  deps = [
+    "//base",
+    "//services/screen_ai/public/mojom",
+  ]
+  public_deps = [ ":ocr" ]
 }
 
 source_set("unit_tests") {
