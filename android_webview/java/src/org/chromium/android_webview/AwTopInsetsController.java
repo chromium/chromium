@@ -102,7 +102,8 @@ public class AwTopInsetsController {
 
     /**
      * Updates the touch offset at the start of a touch, hover, or scroll event so it stays fixed
-     * during a touch sequence even if the bar moves under the finger.
+     * during a touch sequence even if the bar moves under the finger. Touches on the selection
+     * handles come here too: the handles have windows of their own.
      */
     public void onMotionEvent(MotionEvent event) {
         if (mMaxInset == 0) return;

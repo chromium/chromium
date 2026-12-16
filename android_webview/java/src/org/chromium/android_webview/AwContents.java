@@ -1546,6 +1546,10 @@ public class AwContents implements SmartClipProvider {
         return mTopInsetsController;
     }
 
+    public ObserverList<PopupTouchHandleDrawable> getTouchHandleDrawablesForTesting() {
+        return mTouchHandleDrawables;
+    }
+
     private void setInternalAccessAdapter(InternalAccessDelegate internalAccessAdapter) {
         mCurrentInternalAccessAdapter = internalAccessAdapter;
         mViewEventSink.setAccessDelegate(mCurrentInternalAccessAdapter);
@@ -4587,7 +4591,8 @@ public class AwContents implements SmartClipProvider {
 
     @CalledByNative
     private PopupTouchHandleDrawable onCreateTouchHandle() {
-        return PopupTouchHandleDrawable.create(mTouchHandleDrawables, mWebContents, mContainerView);
+        return PopupTouchHandleDrawable.create(
+                mTouchHandleDrawables, mWebContents, mContainerView, mTopInsetsController);
     }
 
     /** Callback for generateMHTML. */
