@@ -126,7 +126,6 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_progress_indicator.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_slider.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_validation_message.h"
 #include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
@@ -5544,7 +5543,8 @@ AXObject* AXObjectCacheImpl::GetOrCreateValidationMessageObject() {
     if (IsFrozen()) {
       return nullptr;
     }
-    message_ax_object = MakeGarbageCollected<AXValidationMessage>(*this);
+    message_ax_object =
+        MakeGarbageCollected<AXObject>(*this, AXObject::ValidationMessageTag{});
     CHECK(message_ax_object);
     CHECK(!message_ax_object->IsDetached());
     // Cache the validation message container for reuse.

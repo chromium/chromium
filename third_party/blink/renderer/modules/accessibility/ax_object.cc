@@ -87,6 +87,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html/forms/listed_element.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_area_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
@@ -123,6 +124,7 @@
 #include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
 #include "third_party/blink/renderer/core/layout/layout_image.h"
+#include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
@@ -161,6 +163,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder_stream.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/text/unicode.h"
@@ -516,6 +519,11 @@ AXObject::AXObject(AXObjectCacheImpl& ax_object_cache, bool is_node_object)
       cached_live_region_root_(nullptr),
       ax_object_cache_(&ax_object_cache) {
   ++number_of_live_ax_objects_;
+}
+
+AXObject::AXObject(AXObjectCacheImpl& ax_object_cache, ValidationMessageTag)
+    : AXObject(ax_object_cache, /*is_node_object=*/false) {
+  is_validation_message_ = true;
 }
 
 AXObject::~AXObject() {
@@ -3209,11 +3217,32 @@ bool AXObject::IsSlider() const {
   return false;
 }
 
-bool AXObject::IsValidationMessage() const {
-  return false;
-}
-
 namespace {
+
+ListedElement* RelatedValidationMessageFormControlIfVisible(
+    const AXObjectCacheImpl& ax_object_cache) {
+  AXObject* focused_object = ax_object_cache.FocusedObject();
+  if (!focused_object) {
+    return nullptr;
+  }
+
+  Element* element = focused_object->GetElement();
+  if (!element) {
+    return nullptr;
+  }
+
+  ListedElement* form_control = ListedElement::From(*element);
+  if (!form_control || !form_control->IsValidationMessageVisible()) {
+    return nullptr;
+  }
+
+  // The method IsValidationMessageVisible() is a superset of
+  // IsNotCandidateOrValid(), but has the benefit of not being true until user
+  // has tried to submit data. Waiting until the error message is visible
+  // before presenting to screen reader is preferable over hearing about the
+  // error while the user is still attempting to input data in the first place.
+  return form_control;
+}
 
 // Returns the ARIA role implied for a focusgroup item, or kUnknown when no
 // role should be inferred. This encapsulates the accessibility policy for
@@ -4156,6 +4185,9 @@ void AXObject::OnInheritedCachedValuesChanged() {
 
 bool AXObject::ComputeIsIgnored(
     IgnoredReasons* ignored_reasons) const {
+  if (is_validation_message_) {
+    return false;
+  }
   return ShouldIgnoreForHiddenOrInert(ignored_reasons);
 }
 
@@ -4413,7 +4445,67 @@ bool AXObject::IsBlockedByAriaModalDialog(
   return true;
 }
 
+Document* AXObject::GetDocument() const {
+  CHECK(is_validation_message_);
+  return &AXObjectCache().GetDocument();
+}
+
+ax::mojom::blink::Role AXObject::NativeRoleIgnoringAria() const {
+  CHECK(is_validation_message_);
+  return ax::mojom::blink::Role::kAlert;
+}
+
+void AXObject::AddChildren() {
+  CHECK(is_validation_message_);
+}
+
+String AXObject::TextAlternative(bool recursive,
+                                 const AXObject* aria_label_or_description_root,
+                                 AXObjectSet& visited,
+                                 ax::mojom::blink::NameFrom& name_from,
+                                 AXRelatedObjectVector* related_objects,
+                                 NameSources* name_sources,
+                                 const AXObject* name_root) const {
+  if (!is_validation_message_) {
+    return String();
+  }
+  // If nameSources is non-null, relatedObjects is used in filling it in, so it
+  // must be non-null as well.
+  if (name_sources) {
+    DCHECK(related_objects);
+  }
+
+  ListedElement* form_control_element =
+      RelatedValidationMessageFormControlIfVisible(AXObjectCache());
+  if (!form_control_element) {
+    return String();
+  }
+
+  StringBuilder message;
+  message.Append(form_control_element->validationMessage());
+  if (const String sub_message = form_control_element->ValidationSubMessage()) {
+    message.Append(' ');
+    message.Append(sub_message);
+  }
+
+  String message_string = message.ReleaseString();
+  if (name_sources) {
+    name_sources->push_back(NameSource(true));
+    name_sources->back().type = ax::mojom::blink::NameFrom::kContents;
+    name_sources->back().text = message_string;
+  }
+
+  return message_string;
+}
+
 bool AXObject::IsVisible() const {
+  if (is_validation_message_) {
+    bool is_visible =
+        RelatedValidationMessageFormControlIfVisible(AXObjectCache());
+    DCHECK(!is_visible || ParentObject() == AXObjectCache().Root())
+        << "A visible validation message's parent must be the root object'.";
+    return is_visible;
+  }
   // TODO(accessibility) Consider exposing inert objects as visible, since they
   // are visible. It should be fine, since the objexcts are ignored.
   return !IsDetached() && !IsAriaHidden() && !IsInert() && !IsHiddenViaStyle();
@@ -6164,6 +6256,12 @@ bool AXObject::IsActiveLiveRegionRoot() const {
 }
 
 const AtomicString& AXObject::LiveRegionStatus() const {
+  if (is_validation_message_) {
+    static const base::NoDestructor<AtomicString> live_region_status_assertive(
+        AtomicString::FromLiteral<"assertive">());
+    return *live_region_status_assertive;
+  }
+
   static const base::NoDestructor<AtomicString> live_region_status_undefined(
       AtomicString::FromLiteral<"undefined">());
 
@@ -6184,6 +6282,13 @@ const AtomicString& AXObject::LiveRegionStatus() const {
 }
 
 const AtomicString& AXObject::LiveRegionRelevant() const {
+  if (is_validation_message_) {
+    static const base::NoDestructor<AtomicString>
+        live_region_relevant_additions(
+            AtomicString::FromLiteral<"additions">());
+    return *live_region_relevant_additions;
+  }
+
   static const base::NoDestructor<AtomicString> default_live_region_relevant(
       AtomicString::FromLiteral<"additions text">());
   const AtomicString& relevant =
@@ -6739,7 +6844,7 @@ AXObject* AXObject::ElementAccessibilityHitTest(const gfx::Point& point) const {
     return const_cast<AXObject*>(this);
   }
   for (const auto& child : ChildrenIncludingIgnored()) {
-    if (child->IsValidationMessage() &&
+    if (child->is_validation_message_ &&
         child->GetBoundsInFrameCoordinates().Contains(physical_point)) {
       return child->ElementAccessibilityHitTest(point);
     }
@@ -7995,6 +8100,28 @@ void AXObject::GetRelativeBounds(AXObject** out_container,
   *out_container = nullptr;
   out_bounds_in_container = gfx::RectF();
   out_container_transform.MakeIdentity();
+
+  if (is_validation_message_) {
+    // TODO(accessibility): Currently returns the bounds of the focused form
+    // control. If this becomes an issue, return the bounds of the alert itself.
+    if (clips_children) {
+      *clips_children = false;
+    }
+    ListedElement* listed_element =
+        RelatedValidationMessageFormControlIfVisible(AXObjectCache());
+    if (!listed_element) {
+      return;
+    }
+    HTMLElement& form_control = listed_element->ToHTMLElement();
+    LayoutObject* layout_object = form_control.GetLayoutObject();
+    if (!layout_object) {
+      return;
+    }
+    *out_container = ParentObject();
+    out_bounds_in_container =
+        gfx::RectF(layout_object->AbsoluteBoundingBoxRect());
+    return;
+  }
 
   if (IsInCanvasSubtreeWithoutCanvasTransform()) {
     return;

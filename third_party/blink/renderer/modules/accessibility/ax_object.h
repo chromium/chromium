@@ -269,6 +269,11 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 #endif
 
  public:
+  // Tag used to construct a mock alert AXObject for a native HTML validation
+  // message popup.
+  struct ValidationMessageTag {};
+  AXObject(AXObjectCacheImpl&, ValidationMessageTag);
+
   AXObject(const AXObject&) = delete;
   AXObject& operator=(const AXObject&) = delete;
 
@@ -361,7 +366,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   virtual bool IsList() const;
   virtual bool IsProgressIndicator() const;
   virtual bool IsSlider() const;
-  virtual bool IsValidationMessage() const;
 
   bool IsNodeObject() const { return is_node_object_; }
 
@@ -626,9 +630,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
                                  ax::mojom::blink::NameFrom& name_from,
                                  AXRelatedObjectVector* related_objects,
                                  NameSources* name_sources,
-                                 const AXObject* name_root) const {
-    return String();
-  }
+                                 const AXObject* name_root) const;
   virtual String TextFromDescendants(
       AXObjectSet& visited,
       const AXObject* aria_label_or_description_root,
@@ -856,7 +858,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // (3) Determine the native role using other ARIA properties (without using
   // the ARIA role).
-  virtual ax::mojom::blink::Role NativeRoleIgnoringAria() const = 0;
+  virtual ax::mojom::blink::Role NativeRoleIgnoringAria() const;
 
   // (4) Determine the role using the ARIA role and native role. Use
   // RoleValue() instead if the role does not need to be recomputed.
@@ -1065,8 +1067,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Containing element that controls aria-live properties.
   AXObject* LiveRegionRoot() const { return cached_live_region_root_; }
   AXObject* LiveRegionRoot();
-  virtual const AtomicString& LiveRegionStatus() const;
-  virtual const AtomicString& LiveRegionRelevant() const;
+  const AtomicString& LiveRegionStatus() const;
+  const AtomicString& LiveRegionRelevant() const;
   bool LiveRegionAtomic() const;
 
   const AtomicString& ContainerLiveRegionStatus() const;
@@ -1381,7 +1383,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // use of LayoutTreeBuilderTraversal, which is used often in the accessibility
   // module, and built on top of FlatTreeTraversal.
   static bool CanSafelyUseFlatTreeTraversalNow(Document& document);
-  virtual bool CanHaveChildren() const { return true; }
+  virtual bool CanHaveChildren() const { return !is_validation_message_; }
   void UpdateChildrenIfNecessary();
   bool NeedsToUpdateChildren() const;
   void SetNeedsToUpdateChildren(bool update = true);
@@ -1427,7 +1429,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // otherwise returns nullptr.
   Element* GetElement() const;
 
-  virtual Document* GetDocument() const = 0;
+  virtual Document* GetDocument() const;
   LocalFrameView* DocumentFrameView() const;
   virtual Element* AnchorElement() const { return nullptr; }
   virtual Element* ActionElement() const { return nullptr; }
@@ -1606,7 +1608,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // The final role, taking into account the ARIA role and native role.
   ax::mojom::blink::Role role_;
 
-  virtual void AddChildren() = 0;
+  virtual void AddChildren();
 
   // Collapses multiple whitespace characters into one. Used by GetName().
   String SimplifyName(const String&,
@@ -1749,6 +1751,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Whether this is an AXNodeObject.
   bool is_node_object_ : 1 = false;
+  // Whether this is a mock alert object for a native validation message popup.
+  bool is_validation_message_ : 1 = false;
 
   bool children_dirty_ : 1 = false;
   // True if any child AXObject has set its `parent_` to this object since the

@@ -1290,7 +1290,7 @@ TEST_F(AXObjectCacheSerializationTest,
   EXPECT_TRUE(cache.pending_objects_to_serialize_.empty());
 }
 
-// A node-less AXObject, like AXValidationMessage, with hooks for controlling
+// A node-less AXObject, like a validation message, with hooks for controlling
 // notifications and removals during queued dispatch.
 class QueuedDispatchTestAXObject final : public AXObject {
  public:
