@@ -27,6 +27,7 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.view.View.OnClickListener;
 
@@ -136,6 +137,8 @@ public class AccountMenuMediatorTest {
     // tier.
     private static final int AI_SUBSCRIPTION_TIER = 1;
     private static final String FIRST_PROFILE_NAME = "Person 1";
+    private static final String PROFILE_1 = "Profile 1";
+    private static final String PROFILE_2 = "Profile 2";
 
     private final FakeAccountManagerFacade mFakeAccountManagerFacade =
             spy(new FakeAccountManagerFacade());
@@ -968,15 +971,38 @@ public class AccountMenuMediatorTest {
 
         ListItem firstRow = mModelList.get(mModelList.size() - 3);
         assertEquals(ItemType.PROFILE_ROW, firstRow.type);
-        assertEquals("Profile 1", firstRow.model.get(ProfileRowProperties.NAME));
+        assertEquals(PROFILE_1, firstRow.model.get(ProfileRowProperties.NAME));
         assertTrue(firstRow.model.get(ProfileRowProperties.IS_SECTION_TOP));
         assertFalse(firstRow.model.get(ProfileRowProperties.IS_SECTION_BOTTOM));
 
         ListItem secondRow = mModelList.get(mModelList.size() - 2);
         assertEquals(ItemType.PROFILE_ROW, secondRow.type);
-        assertEquals("Profile 2", secondRow.model.get(ProfileRowProperties.NAME));
+        assertEquals(PROFILE_2, secondRow.model.get(ProfileRowProperties.NAME));
         assertFalse(secondRow.model.get(ProfileRowProperties.IS_SECTION_TOP));
         assertTrue(secondRow.model.get(ProfileRowProperties.IS_SECTION_BOTTOM));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    })
+    public void testBrowseAs_updatesProfileAvatarOnChange() {
+        // Creates the "Default" and "Profile 1" profiles.
+        mProfileAttributesStorage.setPrimaryAccountIds(
+                List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
+        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+
+        ListItem profileRow = mModelList.get(mModelList.size() - 2);
+        assertEquals(PROFILE_1, profileRow.model.get(ProfileRowProperties.NAME));
+        assertNull(profileRow.model.get(ProfileRowProperties.AVATAR));
+
+        Bitmap avatar = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        mProfileAttributesStorage.setAvatar(PROFILE_1, avatar);
+
+        profileRow = mModelList.get(mModelList.size() - 2);
+        assertEquals(PROFILE_1, profileRow.model.get(ProfileRowProperties.NAME));
+        assertNotNull(profileRow.model.get(ProfileRowProperties.AVATAR));
     }
 
     @Test

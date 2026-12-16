@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.profiles;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.filters.MediumTest;
@@ -39,12 +41,20 @@ public class ProfileAttributesStorageIntegrationTest {
 
     private final CallbackHelper mAuthInfoChangedCallbackHelper = new CallbackHelper();
     private @Nullable String mAuthInfoChangedProfilePath;
+    private final CallbackHelper mAvatarChangedCallbackHelper = new CallbackHelper();
+    private @Nullable String mAvatarChangedProfilePath;
     private final ProfileAttributesStorage.Observer mObserver =
             new ProfileAttributesStorage.Observer() {
                 @Override
                 public void onProfileAuthInfoChanged(String profilePath) {
                     mAuthInfoChangedProfilePath = profilePath;
                     mAuthInfoChangedCallbackHelper.notifyCalled();
+                }
+
+                @Override
+                public void onProfileAvatarChanged(String profilePath) {
+                    mAvatarChangedProfilePath = profilePath;
+                    mAvatarChangedCallbackHelper.notifyCalled();
                 }
             };
 
@@ -84,6 +94,39 @@ public class ProfileAttributesStorageIntegrationTest {
                                 ProfileAttributesStorage.get()
                                         .getPrimaryAccountIdsForAllProfiles()
                                         .isEmpty()));
+    }
+
+    @Test
+    @MediumTest
+    public void testSigninAndSignoutUpdateAvatar() throws Exception {
+        // Verify that signing in sets the profile avatar and notifies observers.
+        int avatarCallCount = mAvatarChangedCallbackHelper.getCallCount();
+
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        mAvatarChangedCallbackHelper.waitForCallback(avatarCallCount);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var entries = ProfileAttributesStorage.get().getAllProfilesAttributes();
+                    assertEquals(1, entries.size());
+                    assertEquals(entries.get(0).getPath(), mAvatarChangedProfilePath);
+                    var summaries = ProfileAttributesStorage.get().getSummariesForAllProfiles();
+                    assertEquals(1, summaries.size());
+                    assertNotNull(summaries.get(0).getAvatar());
+                });
+
+        // Verify that signing out clears the profile avatar.
+        int authCallCount = mAuthInfoChangedCallbackHelper.getCallCount();
+
+        mSigninTestRule.signOut();
+        mAuthInfoChangedCallbackHelper.waitForCallback(authCallCount);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var summaries = ProfileAttributesStorage.get().getSummariesForAllProfiles();
+                    assertEquals(1, summaries.size());
+                    assertNull(summaries.get(0).getAvatar());
+                });
     }
 
     @Test

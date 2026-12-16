@@ -112,11 +112,13 @@ public class ProfileAttributesStorageTest {
         mStorage.onProfileAdded("added");
         mStorage.onProfileWasRemoved("removed");
         mStorage.onProfileAuthInfoChanged("auth");
+        mStorage.onProfileAvatarChanged("avatar");
         mStorage.onProfileIsOmittedChanged("omitted");
 
         verify(mObserverMock).onProfileAdded("added");
         verify(mObserverMock).onProfileWasRemoved("removed");
         verify(mObserverMock).onProfileAuthInfoChanged("auth");
+        verify(mObserverMock).onProfileAvatarChanged("avatar");
         verify(mObserverMock).onProfileIsOmittedChanged("omitted");
     }
 

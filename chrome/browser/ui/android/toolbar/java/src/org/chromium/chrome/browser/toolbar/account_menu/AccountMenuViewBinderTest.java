@@ -558,4 +558,34 @@ public class AccountMenuViewBinderTest {
         rowView.performClick();
         verify(mClickListener).onClick(rowView);
     }
+
+    @Test
+    public void testBindProfileRow_avatarTogglesTintList() {
+        TextView rowView =
+                (TextView)
+                        LayoutInflater.from(mActivity)
+                                .inflate(
+                                        R.layout.account_menu_item,
+                                        new FrameLayout(mActivity),
+                                        false);
+        PropertyModel model =
+                ProfileRowProperties.createModel(
+                        "Profile 1",
+                        /* avatar= */ null,
+                        mClickListener,
+                        /* isSectionTop= */ true,
+                        /* isSectionBottom= */ true);
+        PropertyModelChangeProcessor.create(model, rowView, AccountMenuViewBinder::bindProfileRow);
+
+        assertNotNull(rowView.getCompoundDrawablesRelative()[0]);
+        assertNotNull(rowView.getCompoundDrawableTintList());
+
+        model.set(ProfileRowProperties.AVATAR, mAvatar);
+        assertEquals(mAvatar, rowView.getCompoundDrawablesRelative()[0]);
+        assertNull(rowView.getCompoundDrawableTintList());
+
+        model.set(ProfileRowProperties.AVATAR, null);
+        assertNotNull(rowView.getCompoundDrawablesRelative()[0]);
+        assertNotNull(rowView.getCompoundDrawableTintList());
+    }
 }

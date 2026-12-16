@@ -61,6 +61,10 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/flags/android/chrome_feature_list.h"
+#endif
+
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
@@ -1956,6 +1960,36 @@ TEST_F(ProfileAttributesStorageTest, PersistGAIAPicture) {
 
   EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_image, *entry->GetGAIAPicture()));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ProfileAttributesStorageTest,
+       LoadGAIAPictureOnStartupWithAndroidMultiprofile) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+
+  base::FilePath profile_path = AddTestingProfile();
+  ProfileAttributesEntry* entry =
+      storage()->GetProfileAttributesWithPath(profile_path);
+  gfx::Image gaia_image(gfx::test::CreateImage(100, 50));
+
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(profile_path)).Times(1);
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(profile_path)).Times(1);
+  entry->SetGAIAPicture("GAIA_IMAGE_URL_WITH_SIZE_0", gaia_image);
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+
+  // Recreate storage so its constructor runs LoadGAIAPictureIfNeeded().
+  DisableObserver();
+  ResetProfileAttributesStorage();
+  entry = storage()->GetProfileAttributesWithPath(profile_path);
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_TRUE(entry->IsGAIAPictureLoaded());
+  const gfx::Image* loaded_image = entry->GetGAIAPicture();
+  ASSERT_NE(nullptr, loaded_image);
+  EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_image, *loaded_image));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(ProfileAttributesStorageTest, RemoveProfileClearsCachedGAIAPicture) {
   const base::FilePath path_0 = AddTestingProfile();
