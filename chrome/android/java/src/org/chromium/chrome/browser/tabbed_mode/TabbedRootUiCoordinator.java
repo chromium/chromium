@@ -109,6 +109,7 @@ import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.data_sharing.InstantMessageDelegateFactory;
 import org.chromium.chrome.browser.data_sharing.InstantMessageDelegateImpl;
 import org.chromium.chrome.browser.desktop_site.DesktopSiteSettingsIphController;
+import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.dragdrop.ChromeTabbedOnDragListener;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.extensions.ExtensionsUrlOverrideRegistryManagerFactory;
@@ -287,6 +288,7 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiId;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinatorFactory;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.chrome.browser.ui.side_ui.ViewMarginAdjusterForSideUi;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninController;
 import org.chromium.chrome.browser.ui.signin.FullscreenSigninPromoLauncher;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
@@ -320,6 +322,7 @@ import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncController;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -1573,7 +1576,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mWindowAndroid,
                             mProfileSupplier,
                             mActivityLifecycleDispatcher,
-                            new CustomTabLauncherImpl());
+                            new CustomTabLauncherImpl(),
+                            this::createTtcSigninCoordinator);
         }
 
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER)) {
@@ -1585,6 +1589,27 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mActivity,
                             url -> CustomTabActivity.showInfoPage(mActivity, url));
         }
+    }
+
+    /** Creates the coordinator of the sign-in flow that TTC shows to a signed-out user. */
+    private BottomSheetSigninAndHistorySyncCoordinator createTtcSigninCoordinator(
+            BottomSheetSigninAndHistorySyncCoordinator.Delegate delegate) {
+        // Sign-in is for the regular profile, also in an incognito window.
+        OneshotSupplierImpl<Profile> profileSupplier = new OneshotSupplierImpl<>();
+        new OneShotCallback<>(
+                mProfileSupplier, profile -> profileSupplier.set(profile.getOriginalProfile()));
+        return SigninAndHistorySyncActivityLauncherImpl.get()
+                .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        mWindowAndroid,
+                        mActivity,
+                        mActivityResultTracker,
+                        delegate,
+                        DeviceLockActivityLauncherImpl.get(),
+                        profileSupplier,
+                        getBottomSheetControllerSupplier().asNonNull(),
+                        mModalDialogManagerSupplier,
+                        mSnackbarManagerSupplier,
+                        SigninAccessPoint.TTC_ENTRY_POINT);
     }
 
     /** Returns the window's floating pill layer, creating it on first use. */

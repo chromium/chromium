@@ -27,22 +27,35 @@ import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
+import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
 
+import java.util.function.Function;
+
 /**
  * Runs TTC sessions for one activity and keeps the session pill's {@link PropertyModel} in sync
- * with the {@link TtcKeyedService}: follows the active profile, starts and ends sessions (showing
- * the first run dialog and asking for the microphone permission first), and mirrors the service's
- * state into the model and into the window's {@link TtcEntryPoint}.
+ * with the {@link TtcKeyedService}: follows the active profile, starts and ends sessions (sending a
+ * signed-out user to sign in, showing the first run dialog and asking for the microphone permission
+ * first), and mirrors the service's state into the model and into the window's {@link
+ * TtcEntryPoint}.
  *
  * <p>The session belongs to the profile and is shared by every window. This mediator reports its
  * window's visibility to the profile's {@link TtcSessionWindowTracker}, which ends the session once
@@ -70,6 +83,8 @@ class TtcSessionMediator
     private final TtcEntryPoint mEntryPoint;
     // Opens the page the first run dialog's "Learn more" link points to.
     private final CustomTabLauncher mCustomTabLauncher;
+    // Shows sign-in to a user who starts a session while signed out.
+    private final BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     private final Callback<Profile> mProfileObserver = this::onProfileAvailable;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
     private final Runnable mHideAfterErrorTask = this::hideAfterError;
@@ -85,6 +100,9 @@ class TtcSessionMediator
     // The service for the current profile, or null when no session can run against it (the
     // feature is off, or the profile has no service / isn't enabled for it).
     private @Nullable TtcKeyedService mService;
+
+    // Whether the sign-in flow is running. It can't be started again until it completes.
+    private boolean mSigninFlowActive;
 
     // Whether the pill is showing an error and should stay visible until the hide task runs,
     // even if the session has already ended.
@@ -113,6 +131,8 @@ class TtcSessionMediator
      * @param entryPoint The window's toolbar entry point, which this publishes the session state to
      *     and takes clicks from. Whether the toolbar shows it is up to the toolbar.
      * @param customTabLauncher Opens the page the first run dialog's "Learn more" link points to.
+     * @param signinCoordinatorFactory Creates the coordinator of the sign-in flow for a user who
+     *     starts a session while signed out, given the flow's delegate.
      */
     TtcSessionMediator(
             PropertyModel model,
@@ -120,13 +140,33 @@ class TtcSessionMediator
             MonotonicObservableSupplier<Profile> profileSupplier,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             TtcEntryPoint entryPoint,
-            CustomTabLauncher customTabLauncher) {
+            CustomTabLauncher customTabLauncher,
+            Function<
+                            BottomSheetSigninAndHistorySyncCoordinator.Delegate,
+                            BottomSheetSigninAndHistorySyncCoordinator>
+                    signinCoordinatorFactory) {
         mModel = model;
         mWindowAndroid = windowAndroid;
         mProfileSupplier = profileSupplier;
         mLifecycleDispatcher = lifecycleDispatcher;
         mEntryPoint = entryPoint;
         mCustomTabLauncher = customTabLauncher;
+        mSigninCoordinator =
+                signinCoordinatorFactory.apply(
+                        new BottomSheetSigninAndHistorySyncCoordinator.Delegate() {
+                            @Override
+                            public void onFlowComplete(
+                                    SigninAndHistorySyncCoordinator.Result result) {
+                                mSigninFlowActive = false;
+                                // Carry on with starting the session. Not if one started
+                                // meanwhile, e.g. from another window: toggling would end it.
+                                if (result.hasSignedIn
+                                        && mService != null
+                                        && !mService.isSessionActive()) {
+                                    toggleSession();
+                                }
+                            }
+                        });
         // Tapping the pill, or the voice plate's menu item, ends the session.
         // TtcKeyedService#endSession() is a no-op when no session is active.
         mModel.set(
@@ -174,6 +214,7 @@ class TtcSessionMediator
         mEntryPoint.setToggleHandler(null);
         mLifecycleDispatcher.unregister(this);
         mProfileSupplier.removeObserver(mProfileObserver);
+        mSigninCoordinator.destroy();
         // Only ends the session if no other window is still showing it.
         detachFromService();
         mProfile = null;
@@ -186,9 +227,9 @@ class TtcSessionMediator
     }
 
     /**
-     * Ends the session if one is active, otherwise starts one, first showing the first run dialog
-     * if the user hasn't completed it yet, and then asking for the microphone permission if it
-     * hasn't been granted.
+     * Ends the session if one is active, otherwise starts one. A signed-out user is sent to sign in
+     * first. Then this shows the first run dialog if the user hasn't completed it yet, and asks for
+     * the microphone permission if it hasn't been granted.
      */
     void toggleSession() {
         if (mService == null) return;
@@ -196,11 +237,53 @@ class TtcSessionMediator
             mService.endSession();
             return;
         }
+        if (!isSignedIn()) {
+            startSignin();
+            return;
+        }
         if (needsFre()) {
             showFreDialog();
             return;
         }
         startSessionWithPermission();
+    }
+
+    /** Whether the profile has an account. A session can't start without one. */
+    private boolean isSignedIn() {
+        IdentityManager identityManager =
+                IdentityServicesProvider.get().getIdentityManager(assumeNonNull(mProfile));
+        return identityManager != null && identityManager.hasPrimaryAccount();
+    }
+
+    /**
+     * Shows the sign-in bottom sheet, unless it is showing already. Once the user has signed in,
+     * starting the session carries on.
+     */
+    private void startSignin() {
+        // The shortcut can come again while the flow runs, and the flow can't be started twice.
+        // TODO(crbug.com/516671304): Ask the sign-in code whether a flow is running, once it can
+        // tell, instead of keeping this flag.
+        if (mSigninFlowActive) return;
+        // If sign-in isn't allowed, the flow only shows an error and doesn't report completion.
+        SigninManager signinManager =
+                IdentityServicesProvider.get().getSigninManager(assumeNonNull(mProfile));
+        mSigninFlowActive = signinManager != null && signinManager.isSigninAllowed();
+        Context context = assumeNonNull(mWindowAndroid.getContext().get());
+        AccountPickerBottomSheetStrings strings =
+                new AccountPickerBottomSheetStrings.Builder(
+                                context.getString(
+                                        R.string.signin_account_picker_bottom_sheet_title))
+                        .build();
+        BottomSheetSigninAndHistorySyncConfig config =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                strings,
+                                NoAccountSigninMode.BOTTOM_SHEET,
+                                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                                HistorySyncConfig.OptInMode.NONE,
+                                context.getString(R.string.history_sync_title),
+                                context.getString(R.string.history_sync_subtitle))
+                        .build();
+        mSigninCoordinator.startSigninFlow(config);
     }
 
     /**

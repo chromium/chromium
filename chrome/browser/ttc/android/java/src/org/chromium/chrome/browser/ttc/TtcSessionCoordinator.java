@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer.PillType;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.ViewProvider;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -25,6 +26,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Owns the TTC session UI for one activity. The session itself (start / end, first run experience,
@@ -79,6 +81,8 @@ public class TtcSessionCoordinator {
      *     TtcSessionWindowTracker}, which ends the session once no window is visible, since
      *     microphone capture can't continue in the background.
      * @param customTabLauncher Opens the page the first run dialog's "Learn more" link points to.
+     * @param signinCoordinatorFactory Creates the coordinator of the sign-in flow for a user who
+     *     starts a session while signed out, given the flow's delegate.
      */
     public TtcSessionCoordinator(
             View anchorView,
@@ -86,7 +90,11 @@ public class TtcSessionCoordinator {
             WindowAndroid windowAndroid,
             MonotonicObservableSupplier<Profile> profileSupplier,
             ActivityLifecycleDispatcher lifecycleDispatcher,
-            CustomTabLauncher customTabLauncher) {
+            CustomTabLauncher customTabLauncher,
+            Function<
+                            BottomSheetSigninAndHistorySyncCoordinator.Delegate,
+                            BottomSheetSigninAndHistorySyncCoordinator>
+                    signinCoordinatorFactory) {
         mAnchorView = anchorView;
         mFloatingPillLayer = floatingPillLayer;
         PropertyModel model =
@@ -129,7 +137,8 @@ public class TtcSessionCoordinator {
                         profileSupplier,
                         lifecycleDispatcher,
                         TtcEntryPoint.from(windowAndroid),
-                        customTabLauncher);
+                        customTabLauncher,
+                        signinCoordinatorFactory);
     }
 
     public void destroy() {
@@ -157,9 +166,9 @@ public class TtcSessionCoordinator {
     }
 
     /**
-     * Ends the session if one is active, otherwise starts one, first showing the first run dialog
-     * if the user hasn't completed it yet, and then asking for the microphone permission if it
-     * hasn't been granted.
+     * Ends the session if one is active, otherwise starts one. A signed-out user is sent to sign in
+     * first. Then this shows the first run dialog if the user hasn't completed it yet, and asks for
+     * the microphone permission if it hasn't been granted.
      */
     public void toggleSession() {
         mMediator.toggleSession();

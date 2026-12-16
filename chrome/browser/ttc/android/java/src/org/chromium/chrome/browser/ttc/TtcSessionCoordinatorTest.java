@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer.PillType;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
@@ -80,6 +81,7 @@ public class TtcSessionCoordinatorTest {
     @Mock private FloatingPillLayer mFloatingPillLayer;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
     @Mock private CustomTabLauncher mCustomTabLauncher;
+    @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private SettingsNavigation mSettingsNavigation;
     @Captor private ArgumentCaptor<View> mPillCaptor;
     @Captor private ArgumentCaptor<TtcKeyedService.Observer> mServiceObserverCaptor;
@@ -128,7 +130,8 @@ public class TtcSessionCoordinatorTest {
                         mWindowAndroid,
                         mProfileSupplier,
                         mLifecycleDispatcher,
-                        mCustomTabLauncher);
+                        mCustomTabLauncher,
+                        delegate -> mSigninCoordinator);
     }
 
     @Test

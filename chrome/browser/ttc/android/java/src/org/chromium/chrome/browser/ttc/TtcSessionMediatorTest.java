@@ -57,12 +57,17 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.Activit
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncCoordinator;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.base.WindowAndroid;
@@ -107,12 +112,17 @@ public class TtcSessionMediatorTest {
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
     @Mock private CustomTabLauncher mCustomTabLauncher;
+    @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
+    @Mock private IdentityManager mIdentityManager;
+    @Mock private SigninManager mSigninManager;
 
     @Spy private PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
 
     private PropertyModel mModel;
     private SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
     private TtcEntryPoint mEntryPoint;
+    // The delegate that the mediator of createMediator() gave the sign-in flow.
+    private BottomSheetSigninAndHistorySyncCoordinator.Delegate mSigninDelegate;
     // Held here because WindowAndroid only keeps a weak reference to its context.
     private Context mContext;
 
@@ -151,6 +161,10 @@ public class TtcSessionMediatorTest {
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
+        IdentityServicesProvider.setIdentityManagerForTesting(mIdentityManager);
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(true);
+        IdentityServicesProvider.setSigninManagerForTesting(mSigninManager);
+        when(mSigninManager.isSigninAllowed()).thenReturn(true);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -165,7 +179,11 @@ public class TtcSessionMediatorTest {
                 mProfileSupplier,
                 mLifecycleDispatcher,
                 mEntryPoint,
-                mCustomTabLauncher);
+                mCustomTabLauncher,
+                delegate -> {
+                    mSigninDelegate = delegate;
+                    return mSigninCoordinator;
+                });
     }
 
     private TtcSessionMediator createMediator() {
@@ -185,7 +203,8 @@ public class TtcSessionMediatorTest {
                 profileSupplier,
                 mOtherLifecycleDispatcher,
                 new TtcEntryPoint(),
-                mCustomTabLauncher);
+                mCustomTabLauncher,
+                delegate -> mSigninCoordinator);
     }
 
     private TtcSessionMediator createOtherWindowMediator(
@@ -289,6 +308,85 @@ public class TtcSessionMediatorTest {
         mediator.toggleSession();
         verify(mService).startSession();
         verify(mWindowAndroid, never()).requestPermissions(any(), any());
+    }
+
+    // With the first run dialog still to show, to check that sign-in comes before it.
+    @Test
+    @EnableFeatures(ChromeFeatureList.TTC_FRE)
+    public void testToggleStartsSigninWhenSignedOut() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.toggleSession();
+        verify(mSigninCoordinator).startSigninFlow(any());
+        verify(mService, never()).startSession();
+        verify(mModalDialogManager, never()).showDialog(any(), anyInt());
+    }
+
+    // The shortcut can come again while the sign-in flow runs, which can't be started twice.
+    @Test
+    public void testToggleDoesNotRestartSigninWhileItRuns() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.toggleSession();
+        mediator.toggleSession();
+        verify(mSigninCoordinator).startSigninFlow(any());
+
+        mSigninDelegate.onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
+        mediator.toggleSession();
+        verify(mSigninCoordinator, times(2)).startSigninFlow(any());
+    }
+
+    @Test
+    public void testSessionStartsAfterSignin() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+        mediator.toggleSession();
+        verify(mService, never()).startSession();
+
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(true);
+        mSigninDelegate.onFlowComplete(
+                new SigninAndHistorySyncCoordinator.Result(
+                        /* hasSignedIn= */ true, /* hasOptedInHistorySync= */ false));
+        verify(mService).startSession();
+    }
+
+    // E.g. one started from another window once the user was signed in. Toggling would end it.
+    @Test
+    public void testSigninDoesNotEndSessionStartedMeanwhile() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+        mediator.toggleSession();
+
+        when(mService.isSessionActive()).thenReturn(true);
+        mSigninDelegate.onFlowComplete(
+                new SigninAndHistorySyncCoordinator.Result(
+                        /* hasSignedIn= */ true, /* hasOptedInHistorySync= */ false));
+        verify(mService, never()).endSession();
+    }
+
+    // The sign-in flow only shows an error then, and doesn't report that it completed.
+    @Test
+    public void testToggleStartsSigninAgainWhenSigninIsNotAllowed() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        when(mSigninManager.isSigninAllowed()).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.toggleSession();
+        mediator.toggleSession();
+        verify(mSigninCoordinator, times(2)).startSigninFlow(any());
+    }
+
+    @Test
+    public void testSignedOutUserCanEndActiveSession() {
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(false);
+        when(mService.isSessionActive()).thenReturn(true);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.toggleSession();
+        verify(mService).endSession();
+        verify(mSigninCoordinator, never()).startSigninFlow(any());
     }
 
     @Test
@@ -896,7 +994,8 @@ public class TtcSessionMediatorTest {
                 incognitoProfileSupplier,
                 mOtherLifecycleDispatcher,
                 new TtcEntryPoint(),
-                mCustomTabLauncher);
+                mCustomTabLauncher,
+                delegate -> mSigninCoordinator);
 
         mediator.onStopWithNative();
         verify(mService).endSession();
