@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/vector_icons/vector_icons.h"
@@ -219,8 +220,22 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
           gfx::Insets::VH(kTabRowPaddingVertical, kTabRowPaddingHorizontal));
       row->SetBetweenChildSpacing(kTabRowSpacing);
 
-      const std::u16string display_title =
-          Truncate(tab.title, kMaxTabTitleLength);
+      // Format the origin up front so untitled tabs can reuse it as a title.
+      const std::u16string origin_text =
+          url_formatter::FormatOriginForSecurityDisplay(
+              tab.origin, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC);
+      // Collapse and bound the title before checking whether it is blank.
+      std::u16string display_title = Truncate(tab.title, kMaxTabTitleLength);
+      // Track origin reuse so the row avoids printing the same string twice.
+      const bool used_origin_as_title =
+          display_title.empty() && !origin_text.empty();
+      // Prefer the origin when the tab has no title yet (e.g., while loading).
+      if (used_origin_as_title) {
+        display_title = origin_text;
+      } else if (display_title.empty()) {
+        // Fall back to a localized label when the tab origin is also opaque.
+        display_title = l10n_util::GetStringUTF16(IDS_DEFAULT_TAB_TITLE);
+      }
 
       auto checkbox = std::make_unique<views::Checkbox>();
       checkbox->SetChecked(true);
@@ -251,10 +266,8 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
       title_label->SetSubpixelRenderingEnabled(false);
       text_column->AddChildView(std::move(title_label));
 
-      const std::u16string origin_text =
-          url_formatter::FormatOriginForSecurityDisplay(
-              tab.origin, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC);
-      if (!origin_text.empty()) {
+      // Omit the secondary origin line when it already serves as the title.
+      if (!origin_text.empty() && !used_origin_as_title) {
         auto origin_label = std::make_unique<views::Label>(
             origin_text, views::style::CONTEXT_DIALOG_BODY_TEXT,
             views::style::STYLE_BODY_4);

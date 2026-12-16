@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -16,13 +17,17 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/events/test/test_event.h"
+#include "ui/views/accessibility/accessibility_paint_checks.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/combobox/combobox.h"
@@ -354,6 +359,48 @@ TEST_F(AgentTaskPermissionDialogTest, TruncatesLongAgentText) {
     EXPECT_LE(text.size(), kMaxTaskTitleLength + kMaxTaskDescriptionLength + 1)
         << text;
   }
+
+  CloseDialogNow();
+}
+
+// Untitled tabs still need a visible and accessible name for row controls.
+TEST_F(AgentTaskPermissionDialogTest, EmptyTabTitleFallsBackToOriginOrDefault) {
+  AgentTaskPermissionRequest request = CreateRequest();
+  // Exercise an empty title on a tab with a displayable origin.
+  request.write_tabs[0].title.clear();
+  // Exercise a whitespace-only title that collapses to empty without an origin.
+  request.read_tabs[0].title = u"  \n\t ";
+  // Clear the origin to verify the opaque-origin fallback string.
+  request.read_tabs[0].origin = url::Origin();
+  ShowDialog(std::move(request));
+
+  // Verify focusable row controls pass the paint-time accessibility DCHECKs.
+  views::RunAccessibilityPaintChecks(dialog_widget_);
+
+  const std::vector<views::Checkbox*> checkboxes = GetTabCheckboxes();
+  const std::vector<views::Combobox*> comboboxes = GetTabComboboxes();
+  ASSERT_EQ(2u, checkboxes.size());
+  ASSERT_EQ(2u, comboboxes.size());
+
+  const std::u16string untitled =
+      l10n_util::GetStringUTF16(IDS_DEFAULT_TAB_TITLE);
+  // Check that the checkbox and combobox reuse the formatted origin.
+  EXPECT_EQ(u"airline.example",
+            checkboxes[0]->GetViewAccessibility().GetCachedName());
+  EXPECT_THAT(
+      base::UTF16ToUTF8(comboboxes[0]->GetViewAccessibility().GetCachedName()),
+      HasSubstr("airline.example"));
+  // Check that the opaque-origin row falls back to the localized default title.
+  EXPECT_EQ(untitled, checkboxes[1]->GetViewAccessibility().GetCachedName());
+  EXPECT_THAT(
+      base::UTF16ToUTF8(comboboxes[1]->GetViewAccessibility().GetCachedName()),
+      HasSubstr(base::UTF16ToUTF8(untitled)));
+
+  const std::vector<std::u16string> texts = GetDialogLabelTexts();
+  // Ensure the reused origin is not duplicated on a second label line.
+  EXPECT_EQ(1, std::ranges::count(texts, u"airline.example"));
+  // Ensure the default title is rendered visibly for the opaque-origin row.
+  EXPECT_EQ(1, std::ranges::count(texts, untitled));
 
   CloseDialogNow();
 }
