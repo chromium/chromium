@@ -24334,6 +24334,8 @@ Called by update_net_error_codes.py.-->
   <int value="27" label="MalformedSecondPRFInput"/>
   <int value="28" label="PRFInputTooLarge"/>
   <int value="29" label="UserIdTooLarge"/>
+  <int value="30" label="MissingAlgorithm"/>
+  <int value="31" label="UnsupportedAlgorithm"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/webauthn/ios/passkey_request_parser.h:PasskeysParsingError) -->

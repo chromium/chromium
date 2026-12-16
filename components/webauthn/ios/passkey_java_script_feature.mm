@@ -7,6 +7,7 @@
 #import "base/base64url.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/no_destructor.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
@@ -236,11 +237,13 @@ PasskeyJavaScriptFeature::AttestationData::AttestationData(
     std::vector<uint8_t> attestation_object,
     std::vector<uint8_t> authenticator_data,
     std::vector<uint8_t> public_key_spki_der,
+    device::CoseAlgorithmIdentifier public_key_algorithm,
     std::string client_data_json,
     passkey_model_utils::ExtensionOutputData extension_output_data)
     : attestation_object(std::move(attestation_object)),
       authenticator_data(std::move(authenticator_data)),
       public_key_spki_der(std::move(public_key_spki_der)),
+      public_key_algorithm(public_key_algorithm),
       client_data_json(std::move(client_data_json)),
       extension_output_data(std::move(extension_output_data)) {}
 
@@ -319,6 +322,7 @@ void PasskeyJavaScriptFeature::ResolveAttestationRequest(
           .Append(Base64UrlEncode(attestation_data.attestation_object))
           .Append(Base64UrlEncode(attestation_data.authenticator_data))
           .Append(Base64UrlEncode(attestation_data.public_key_spki_der))
+          .Append(base::strict_cast<int>(attestation_data.public_key_algorithm))
           .Append(attestation_data.client_data_json)
           .Append(ToAuthenticationExtensionsClientOutputsJSON(
               std::move(attestation_data.extension_output_data))));

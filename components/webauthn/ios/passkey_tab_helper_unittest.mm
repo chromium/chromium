@@ -913,9 +913,9 @@ TEST_F(PasskeyTabHelperTest, ConditionalCreateDoesNotPerformUserVerification) {
         device::PublicKeyCredentialRpEntity(kRpId), /*challenge=*/{},
         requirement, PasskeyRequestParams::RequestType::kConditionalCreate,
         PasskeyExtensionData());
-    RegistrationRequestParams params(std::move(request_params),
-                                     device::PublicKeyCredentialUserEntity(),
-                                     /*exclude_credentials=*/{});
+    RegistrationRequestParams params(
+        std::move(request_params), device::PublicKeyCredentialUserEntity(),
+        /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
     EXPECT_FALSE(params.ShouldPerformUserVerification(
         /*is_biometric_authentication_enabled=*/true));
     EXPECT_FALSE(params.ShouldPerformUserVerification(
@@ -1279,9 +1279,9 @@ TEST_F(PasskeyTabHelperTest, AutomaticPasskeyUpgradeOffTheRecordDenied) {
       device::UserVerificationRequirement::kPreferred, request_type,
       std::move(extension_data));
   device::PublicKeyCredentialUserEntity user_entity;
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   EXPECT_FALSE(
       passkey_tab_helper()->HasAutomaticPasskeyUpgradeEligibility(params));
@@ -1317,9 +1317,9 @@ TEST_F(PasskeyTabHelperTest, ConditionalCreateUpgradePrefDisabled) {
       device::UserVerificationRequirement::kPreferred, request_type,
       std::move(extension_data));
   device::PublicKeyCredentialUserEntity user_entity;
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
 
@@ -1356,9 +1356,9 @@ TEST_F(PasskeyTabHelperTest,
       PasskeyExtensionData());
   device::PublicKeyCredentialUserEntity user_entity({1, 2, 3}, kUsername,
                                                     kUserDisplayName);
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
 
@@ -1404,9 +1404,9 @@ TEST_F(PasskeyTabHelperTest,
       PasskeyExtensionData());
   device::PublicKeyCredentialUserEntity user_entity({1, 2, 3}, kUsername,
                                                     kUserDisplayName);
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
 
@@ -1442,9 +1442,9 @@ TEST_F(PasskeyTabHelperTest, ConditionalCreateOffTheRecordDefersToRenderer) {
       device::UserVerificationRequirement::kPreferred, request_type,
       std::move(extension_data));
   device::PublicKeyCredentialUserEntity user_entity;
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
 
@@ -2556,9 +2556,9 @@ TEST_F(PasskeyTabHelperDeviceAuthorizationTest,
       PasskeyExtensionData());
   device::PublicKeyCredentialUserEntity user_entity({1, 2, 3}, kUsername,
                                                     kUserDisplayName);
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
 
@@ -3011,9 +3011,9 @@ TEST_F(PasskeyTabHelperTest, ModalPasskeyCreationLogsCreateResolvedGpm) {
       PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
   device::PublicKeyCredentialUserEntity user_entity({1, 2, 3}, kUsername,
                                                     kUserDisplayName);
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
   ASSERT_TRUE(client_->DidShowCreationBottomSheet());
 
@@ -3058,9 +3058,9 @@ TEST_F(PasskeyTabHelperTest, ConditionalPasskeyCreationLogsCreateResolvedGpm) {
       PasskeyExtensionData());
   device::PublicKeyCredentialUserEntity user_entity({1, 2, 3}, kUsername,
                                                     kUserDisplayName);
-  RegistrationRequestParams params(std::move(request_params),
-                                   std::move(user_entity),
-                                   /*exclude_credentials=*/{});
+  RegistrationRequestParams params(
+      std::move(request_params), std::move(user_entity),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs256);
 
   base::HistogramTester histogram_tester;
   passkey_tab_helper()->HandleCreateRequestedEvent(std::move(params));
@@ -3401,7 +3401,8 @@ TEST_F(PasskeyTabHelperTest, LocalhostIframeInsideBrokenCertTopLevelDefers) {
       /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
       PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
   passkey_tab_helper()->HandleCreateRequestedEvent(RegistrationRequestParams(
-      std::move(request_params), device::PublicKeyCredentialUserEntity(), {}));
+      std::move(request_params), device::PublicKeyCredentialUserEntity(), {},
+      device::CoseAlgorithmIdentifier::kEs256));
 
   EXPECT_FALSE(client_->DidShowCreationBottomSheet());
   EXPECT_NE(sub_frame_ptr->GetLastJavaScriptCall().find(kDeferToRendererJsCall),
@@ -3439,7 +3440,8 @@ TEST_F(PasskeyTabHelperTest, LocalhostIframeInsideDisallowedTopLevelDefers) {
       /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
       PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
   passkey_tab_helper()->HandleCreateRequestedEvent(RegistrationRequestParams(
-      std::move(request_params), device::PublicKeyCredentialUserEntity(), {}));
+      std::move(request_params), device::PublicKeyCredentialUserEntity(), {},
+      device::CoseAlgorithmIdentifier::kEs256));
 
   EXPECT_FALSE(client_->DidShowCreationBottomSheet());
   EXPECT_NE(sub_frame_ptr->GetLastJavaScriptCall().find(kDeferToRendererJsCall),

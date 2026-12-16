@@ -282,18 +282,29 @@ NSString* const kCheckPublicKeyByteLengthJs =
 NSString* const kGetFirstByteOfPublicKeyJs =
     @"new Uint8Array(window.credentialResult.response.getPublicKey())[0]";
 
+NSString* const kGetPublicKeyAlgorithmJs =
+    @"window.credentialResult.response.getPublicKeyAlgorithm()";
+
+NSString* const kGetToJsonPublicKeyAlgorithmJs =
+    @"window.credentialResult.toJSON().response.publicKeyAlgorithm";
+
 NSString* const kResolveAttestationRequestWithEmptyPublicKeyFormat =
     @"__gCrWeb.getRegisteredApi('passkey').getFunction('"
-    @"resolveAttestationRequest')('%@', 'AQ', '', '', '', '', {})";
+    @"resolveAttestationRequest')('%@', 'AQ', '', '', '', -7, '', {})";
 
 NSString* const kResolveAttestationRequestWithPublicKeyFormat =
     @"__gCrWeb.getRegisteredApi('passkey').getFunction('"
-    @"resolveAttestationRequest')('%@', 'AQ', '', '', 'AQ==', '', {})";
+    @"resolveAttestationRequest')('%@', 'AQ', '', '', 'AQ==', -7, '', {})";
 
 NSString* const kResolveAttestationRequestFormat =
     @"__gCrWeb.getRegisteredApi('passkey').getFunction('"
-    @"resolveAttestationRequest')('%@', 'AQ', 'AQ==', 'AQ==', 'AQ==', '{}', "
-    @"{})";
+    @"resolveAttestationRequest')('%@', 'AQ', 'AQ==', 'AQ==', 'AQ==', -7, "
+    @"'{}', {})";
+
+NSString* const kResolveAttestationRequestWithAlgorithmFormat =
+    @"__gCrWeb.getRegisteredApi('passkey').getFunction('"
+    @"resolveAttestationRequest')('%@', 'AQ', 'AQ==', 'AQ==', 'AQ==', %d, "
+    @"'{}', {})";
 
 NSString* const kResolveAssertionRequestFormat =
     @"__gCrWeb.getRegisteredApi('passkey').getFunction('"
@@ -353,6 +364,7 @@ NSString* const kRequestIdKey = @"requestId";
 NSString* const kRequestKey = @"request";
 NSString* const kRpEntityKey = @"rpEntity";
 NSString* const kUserEntityKey = @"userEntity";
+NSString* const kAlgorithmKey = @"algorithm";
 NSString* const kExcludeCredentialsKey = @"excludeCredentials";
 NSString* const kExtensionsKey = @"extensions";
 NSString* const kRemoteFrameIdKey = @"remoteFrameId";
@@ -552,17 +564,19 @@ TEST_F(PasskeyControllerJavaScriptTest,
 
   NSDictionary* body = message_handler().lastReceivedMessage.body;
   NSArray* allKeys = body.allKeys;
-  EXPECT_EQ(allKeys.count, 8ul);
+  EXPECT_EQ(allKeys.count, 9ul);
   EXPECT_TRUE([allKeys containsObject:kEventKey]);
   EXPECT_TRUE([allKeys containsObject:kFrameIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestKey]);
   EXPECT_TRUE([allKeys containsObject:kRpEntityKey]);
   EXPECT_TRUE([allKeys containsObject:kUserEntityKey]);
+  EXPECT_TRUE([allKeys containsObject:kAlgorithmKey]);
   EXPECT_TRUE([allKeys containsObject:kExcludeCredentialsKey]);
   EXPECT_TRUE([allKeys containsObject:kExtensionsKey]);
 
   EXPECT_NSEQ(kHandleCreateRequestEvent, body[kEventKey]);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
 }
 
 TEST_F(PasskeyControllerJavaScriptTest,
@@ -577,17 +591,19 @@ TEST_F(PasskeyControllerJavaScriptTest,
 
   NSDictionary* body = message_handler().lastReceivedMessage.body;
   NSArray* allKeys = body.allKeys;
-  EXPECT_EQ(allKeys.count, 8ul);
+  EXPECT_EQ(allKeys.count, 9ul);
   EXPECT_TRUE([allKeys containsObject:kEventKey]);
   EXPECT_TRUE([allKeys containsObject:kFrameIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestKey]);
   EXPECT_TRUE([allKeys containsObject:kRpEntityKey]);
   EXPECT_TRUE([allKeys containsObject:kUserEntityKey]);
+  EXPECT_TRUE([allKeys containsObject:kAlgorithmKey]);
   EXPECT_TRUE([allKeys containsObject:kExcludeCredentialsKey]);
   EXPECT_TRUE([allKeys containsObject:kExtensionsKey]);
 
   EXPECT_NSEQ(kHandleCreateRequestEvent, body[kEventKey]);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
 
   NSDictionary* rpEntity = body[kRpEntityKey];
   EXPECT_TRUE(rpEntity != nil);
@@ -635,17 +651,19 @@ TEST_F(PasskeyControllerJavaScriptTest,
 
   NSDictionary* body = message_handler().lastReceivedMessage.body;
   NSArray* allKeys = body.allKeys;
-  EXPECT_EQ(allKeys.count, 8ul);
+  EXPECT_EQ(allKeys.count, 9ul);
   EXPECT_TRUE([allKeys containsObject:kEventKey]);
   EXPECT_TRUE([allKeys containsObject:kFrameIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestIdKey]);
   EXPECT_TRUE([allKeys containsObject:kRequestKey]);
   EXPECT_TRUE([allKeys containsObject:kRpEntityKey]);
   EXPECT_TRUE([allKeys containsObject:kUserEntityKey]);
+  EXPECT_TRUE([allKeys containsObject:kAlgorithmKey]);
   EXPECT_TRUE([allKeys containsObject:kExcludeCredentialsKey]);
   EXPECT_TRUE([allKeys containsObject:kExtensionsKey]);
 
   EXPECT_NSEQ(kHandleCreateRequestEvent, body[kEventKey]);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
 }
 
 TEST_F(PasskeyControllerJavaScriptTest,
@@ -1031,6 +1049,8 @@ TEST_F(PasskeyControllerJavaScriptTest,
       }));
   NSDictionary* body = message_handler().lastReceivedMessage.body;
   EXPECT_NSEQ(kHandleCreateRequestEvent, body[kEventKey]);
+  // Empty `pubKeyCredParams` defaults to ES256 (-7) per WebAuthn Level 3.
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
 
   NSString* requestId = body[kRequestIdKey];
   ASSERT_TRUE(requestId != nil);
@@ -1219,6 +1239,44 @@ TEST_F(PasskeyControllerJavaScriptTest,
   id firstByte =
       web::test::ExecuteJavaScript(web_view(), kGetFirstByteOfPublicKeyJs);
   EXPECT_NSEQ(@1, firstByte);
+}
+
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalCreateReturnsResolvedPublicKeyAlgorithm) {
+  GURL create_url = server().GetURL(kNavigatorCredentialsCreateWithResultUrl);
+
+  ASSERT_TRUE(LoadUrl(create_url));
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  ASSERT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+
+  NSString* request_id = body[kRequestIdKey];
+  ASSERT_TRUE(request_id != nil);
+
+  NSString* resolve_js =
+      [NSString stringWithFormat:kResolveAttestationRequestWithAlgorithmFormat,
+                                 request_id, -35];
+  web::test::ExecuteJavaScriptInWebView(web_view(), resolve_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        NSObject* result = web::test::ExecuteJavaScript(
+            web_view(), kCheckCredentialResultDefinedJs);
+        return [result isKindOfClass:[NSNumber class]] &&
+               static_cast<NSNumber*>(result).boolValue;
+      }));
+
+  NSObject* public_key_algorithm =
+      web::test::ExecuteJavaScript(web_view(), kGetPublicKeyAlgorithmJs);
+  EXPECT_NSEQ(public_key_algorithm, @(-35));
+
+  NSObject* to_json_public_key_algorithm =
+      web::test::ExecuteJavaScript(web_view(), kGetToJsonPublicKeyAlgorithmJs);
+  EXPECT_NSEQ(to_json_public_key_algorithm, @(-35));
 }
 
 TEST_F(PasskeyControllerJavaScriptTest,
@@ -1641,7 +1699,7 @@ TEST_F(PasskeyControllerJavaScriptTest,
   NSString* resolve_js = [NSString
       stringWithFormat:@"__gCrWeb.getRegisteredApi('passkey').getFunction('"
                        @"resolveAttestationRequest')('%@', 'AQ', 'AQ==', "
-                       @"'AQ==', 'AQ==', '{\"v\":\"\\u20ac\"}', {})",
+                       @"'AQ==', 'AQ==', -7, '{\"v\":\"\\u20ac\"}', {})",
                        request_id];
   web::test::ExecuteJavaScriptInWebView(web_view(), resolve_js);
 

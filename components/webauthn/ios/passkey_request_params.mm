@@ -123,10 +123,12 @@ AssertionRequestParams::~AssertionRequestParams() = default;
 RegistrationRequestParams::RegistrationRequestParams(
     PasskeyRequestParams request_params,
     device::PublicKeyCredentialUserEntity user_entity,
-    std::vector<device::PublicKeyCredentialDescriptor> exclude_credentials)
+    std::vector<device::PublicKeyCredentialDescriptor> exclude_credentials,
+    device::CoseAlgorithmIdentifier algorithm)
     : PasskeyRequestParams(std::move(request_params)),
       user_entity_(std::move(user_entity)),
-      exclude_credentials_(std::move(exclude_credentials)) {}
+      exclude_credentials_(std::move(exclude_credentials)),
+      algorithm_(algorithm) {}
 
 RegistrationRequestParams::RegistrationRequestParams(
     RegistrationRequestParams&& other) = default;
@@ -140,6 +142,10 @@ PasskeyModel::UserEntity RegistrationRequestParams::UserEntity() const {
   return PasskeyModel::UserEntity(user_entity_.id,
                                   user_entity_.name.value_or(""),
                                   user_entity_.display_name.value_or(""));
+}
+
+device::CoseAlgorithmIdentifier RegistrationRequestParams::Algorithm() const {
+  return algorithm_;
 }
 
 RegistrationRequestParams::~RegistrationRequestParams() = default;

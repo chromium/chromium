@@ -22,8 +22,13 @@ const GPM_AAGUID = new Uint8Array([
   // clang-format on
 ]);
 
-// The algorithm supported for passkey registration or assertion.
+// The COSE algorithm identifiers supported for passkey registration.
 const ES256: COSEAlgorithmIdentifier = -7;
+
+// Returns whether `algorithm` is supported for passkey registration.
+function isSupportedAlgorithm(algorithm: COSEAlgorithmIdentifier): boolean {
+  return algorithm === ES256;
+}
 
 // The supported AuthenticatorAttachment is 'platform'.
 const PLATFORM: AuthenticatorAttachment = 'platform';
@@ -35,26 +40,36 @@ const CROSS_PLATFORM: AuthenticatorAttachment = 'cross-platform';
 // The supported PublicKeyCredentialType is 'public-key'.
 const PUBLIC_KEY: PublicKeyCredentialType = 'public-key';
 
-// Checks whether the provided pubKeyCredParams contains at least one algorithm
-// supported by the browser passkey provider.
-function hasSupportedAlgorithm(
-    pubKeyCredParams?: PublicKeyCredentialParameters[]): boolean {
+// Selects the first algorithm from `pubKeyCredParams` (in relying-party
+// preference order) that is supported by the browser passkey provider, or
+// returns null if none are supported.
+function selectSupportedAlgorithm(
+    pubKeyCredParams?: PublicKeyCredentialParameters[]):
+    COSEAlgorithmIdentifier|null {
   // If pubKeyCredParams is not present or empty, the default is ES256 (-7)
   // and RS256 (-257) (https://w3c.github.io/webauthn/#sctn-createCredential).
-  // Since ES256 is supported by the browser, return true.
-  if (!pubKeyCredParams ||
+  // Since ES256 is supported by the browser, return ES256.
+  if (pubKeyCredParams === undefined ||
       (Array.isArray(pubKeyCredParams) && pubKeyCredParams.length === 0)) {
-    return true;
+    return ES256;
   }
 
   // If pubKeyCredParams is not an Array (e.g. a non-array iterable like a Set,
   // or malformed data), defer to WebKit to handle WebIDL sequence conversion.
   if (!Array.isArray(pubKeyCredParams)) {
-    return false;
+    return null;
   }
 
-  return pubKeyCredParams.some(
-      param => param && param.type === PUBLIC_KEY && param.alg === ES256);
+  for (const param of pubKeyCredParams) {
+    if (!param || param.type !== PUBLIC_KEY) {
+      continue;
+    }
+    const alg = param.alg;
+    if (isSupportedAlgorithm(alg)) {
+      return alg;
+    }
+  }
+  return null;
 }
 
 // Checks whether provided aaguid is equal to Google Password Manager's aaguid.
@@ -853,6 +868,7 @@ function isValidCredential(credential: Credential|null): boolean {
 function createAuthenticatorAttestationResponse(
     attestationObj: ArrayBuffer, authenticatorData: ArrayBuffer,
     publicKeySpkiDer: ArrayBuffer|null,
+    publicKeyAlgorithm: COSEAlgorithmIdentifier,
     clientDataJson: string): AuthenticatorAttestationResponse {
   const response = {
     attestationObject: attestationObj,
@@ -865,7 +881,7 @@ function createAuthenticatorAttestationResponse(
           return publicKeySpkiDer;
         },
     getPublicKeyAlgorithm(): COSEAlgorithmIdentifier {
-      return ES256;
+      return publicKeyAlgorithm;
     },
     getTransports(): AuthenticatorTransport[] {
       // Passkeys created by GPM have the 'hybrid' and 'internal' transports.
@@ -1070,7 +1086,8 @@ function createPassthroughAssertionRequest(
 // Creates a registration request from the provided parameters.
 function createRegistrationRequest(
     publicKeyOptions: PublicKeyCredentialCreationOptions,
-    isConditional: boolean, signal?: AbortSignal): PasskeyRequestResult {
+    algorithm: COSEAlgorithmIdentifier, isConditional: boolean,
+    signal?: AbortSignal): PasskeyRequestResult {
   if (signal?.aborted) {
     return {
       promise: Promise.reject(getAbortError()),
@@ -1092,6 +1109,7 @@ function createRegistrationRequest(
     'request': extractRequestInformation(publicKeyOptions, isConditional),
     'rpEntity': extractRelyingPartyEntity(publicKeyOptions),
     'userEntity': extractUserEntity(publicKeyOptions.user),
+    'algorithm': algorithm,
     'excludeCredentials': publicKeyCredentialDescriptorAsSerializedDescriptors(
         publicKeyOptions.excludeCredentials),
     'extensions': serializeExtensions(publicKeyOptions.extensions),
@@ -1298,14 +1316,17 @@ const credentialsContainer: CredentialsContainer = {
     hasPendingRequest = true;
 
     let promise: Promise<Credential|null>;
-    if (shouldHandlePasskeyRequests(isConditional) &&
+    const canHandleRequest = shouldHandlePasskeyRequests(isConditional) &&
         options.publicKey.challenge && options.publicKey.user &&
         options.publicKey.user.id &&
         options.publicKey.authenticatorSelection?.authenticatorAttachment !==
-            CROSS_PLATFORM &&
-        hasSupportedAlgorithm(options.publicKey.pubKeyCredParams)) {
+            CROSS_PLATFORM;
+    const selectedAlgorithm = canHandleRequest ?
+        selectSupportedAlgorithm(options.publicKey.pubKeyCredParams) :
+        null;
+    if (selectedAlgorithm !== null) {
       const browserRegistrationRequest = createRegistrationRequest(
-          options.publicKey, isConditional, options.signal);
+          options.publicKey, selectedAlgorithm, isConditional, options.signal);
       promise = browserRegistrationRequest.promise.then(result => {
         if (result === null) {
           return null;
@@ -1429,7 +1450,7 @@ function resolveAssertionRequest(
 function resolveAttestationRequest(
     requestId: string, id64: string, attestationObject64: string,
     authenticatorData64: string, publicKeySpkiDer64: string,
-    clientDataJson: string,
+    publicKeyAlgorithm: COSEAlgorithmIdentifier, clientDataJson: string,
     extensions: AuthenticationExtensionsClientOutputsJSON): void {
   const response: AuthenticatorAttestationResponse =
       createAuthenticatorAttestationResponse(
@@ -1438,7 +1459,7 @@ function resolveAttestationRequest(
           publicKeySpkiDer64 ?
               decodeBase64URLToArrayBuffer(publicKeySpkiDer64) :
               null,
-          clientDataJson);
+          publicKeyAlgorithm, clientDataJson);
 
   resolveCredentialPromise(requestId, id64, response, extensions);
 }

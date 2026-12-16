@@ -102,14 +102,14 @@ CreatePasskeyAndAttestationObject(
     std::string client_data_json,
     std::string_view rp_id,
     const PasskeyModel::UserEntity& user_entity,
+    device::CoseAlgorithmIdentifier algorithm,
     const passkey_model_utils::ExtensionInputData& extension_input_data,
     bool did_complete_uv) {
   passkey_model_utils::ExtensionOutputData extension_output_data;
   auto [passkey, public_key_spki_der] =
       passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           rp_id, user_entity, trusted_vault_key, device_authorization_key,
-          extension_input_data, &extension_output_data,
-          device::CoseAlgorithmIdentifier::kEs256);
+          extension_input_data, &extension_output_data, algorithm);
 
   device::AttestationObject attestation_object =
       passkey_model_utils::MakeAttestationObjectForCreation(
@@ -120,8 +120,8 @@ CreatePasskeyAndAttestationObject(
           PasskeyJavaScriptFeature::AttestationData(
               *cbor::Writer::Write(attestation_object.AsCBOR()),
               attestation_object.authenticator_data().SerializeToByteArray(),
-              std::move(public_key_spki_der), std::move(client_data_json),
-              std::move(extension_output_data))};
+              std::move(public_key_spki_der), algorithm,
+              std::move(client_data_json), std::move(extension_output_data))};
 }
 
 // Utility function to create an assertion object from the provided parameters.
@@ -1172,7 +1172,7 @@ void PasskeyTabHelper::CompletePasskeyCreation(
       passkey_model_utils::FindLatestDeviceAuthorizationKey(
           device_authorization_keys),
       std::move(client_data_json), params.RpId(), params.UserEntity(),
-      extension_input_data, did_complete_uv);
+      params.Algorithm(), extension_input_data, did_complete_uv);
 
   if (!webauthn::passkey_model_utils::IsPasskeyValid(passkey)) {
     DeferToRendererForFrame(web_frame, passkey_request_id, params.Type());

@@ -42,6 +42,7 @@ constexpr std::string kRpEntity = "rpEntity";
 
 // Parameters exclusive to the "handleCreateRequest" event.
 constexpr std::string kUserEntity = "userEntity";
+constexpr std::string kAlgorithm = "algorithm";
 constexpr std::string kExcludeCredentials = "excludeCredentials";
 
 // Parameter exclusive to the "handleGetRequest" event.
@@ -153,6 +154,10 @@ struct TestRequestParams {
   bool has_user_entity_dict = true;
   std::optional<std::string> user_id = kBase64url;
 
+  // Algorithm parameter (stored as double to mirror WKScriptMessage
+  // conversion).
+  std::optional<double> algorithm = -7.0;
+
   // Credential list (allow or exclude) parameters.
   std::optional<std::string> credential_list_name;
   std::optional<std::string> credential_type = device::kPublicKey;
@@ -211,6 +216,10 @@ struct TestRequestParams {
       }
 
       request_params_dict.Set(kUserEntity, std::move(user_entity_dict));
+    }
+
+    if (algorithm.has_value()) {
+      request_params_dict.Set(kAlgorithm, *algorithm);
     }
 
     if (credential_list_name.has_value()) {
@@ -689,6 +698,61 @@ TEST_F(PasskeyRequestParserTest, NoError) {
   auto registration_request_params =
       BuildRegistrationRequestParams(ValidRequestInfo(), dict);
   ASSERT_TRUE(registration_request_params.has_value());
+  EXPECT_EQ(registration_request_params->Algorithm(),
+            device::CoseAlgorithmIdentifier::kEs256);
+}
+
+TEST_F(PasskeyRequestParserTest, RegistrationAlgorithmParsing) {
+  // Missing algorithm.
+  {
+    TestRequestParams params;
+    params.algorithm = std::nullopt;
+    params.VerifyRegistrationError(PasskeysParsingError::kMissingAlgorithm);
+  }
+  // Unsupported COSE algorithm (RS256).
+  {
+    TestRequestParams params;
+    params.algorithm = -257.0;
+    params.VerifyRegistrationError(PasskeysParsingError::kUnsupportedAlgorithm);
+  }
+  // Non-integer double.
+  {
+    TestRequestParams params;
+    params.algorithm = -7.5;
+    params.VerifyRegistrationError(PasskeysParsingError::kUnsupportedAlgorithm);
+  }
+  // Out-of-int32_t-range integer double (-2^32 - 7 would wrap to -7).
+  {
+    TestRequestParams params;
+    params.algorithm = -4294967303.0;
+    params.VerifyRegistrationError(PasskeysParsingError::kUnsupportedAlgorithm);
+  }
+  // Wrong JSON value type (string instead of number).
+  {
+    TestRequestParams params;
+    params.algorithm = std::nullopt;
+    base::DictValue dict = params.BuildDict();
+    dict.Set(kAlgorithm, "-7");
+    base::expected<RegistrationRequestParams, PasskeysParsingError>
+        registration_request_params =
+            BuildRegistrationRequestParams(ValidRequestInfo(), dict);
+    ASSERT_FALSE(registration_request_params.has_value());
+    EXPECT_EQ(registration_request_params.error(),
+              PasskeysParsingError::kMissingAlgorithm);
+  }
+  // Supported ES256 (-7) as int.
+  {
+    TestRequestParams params;
+    params.algorithm = std::nullopt;
+    base::DictValue dict = params.BuildDict();
+    dict.Set(kAlgorithm, -7);
+    base::expected<RegistrationRequestParams, PasskeysParsingError>
+        registration_request_params =
+            BuildRegistrationRequestParams(ValidRequestInfo(), dict);
+    ASSERT_TRUE(registration_request_params.has_value());
+    EXPECT_EQ(registration_request_params->Algorithm(),
+              device::CoseAlgorithmIdentifier::kEs256);
+  }
 }
 
 TEST_F(PasskeyRequestParserTest, ToAuthenticationExtensionsClientOutputsJSON) {

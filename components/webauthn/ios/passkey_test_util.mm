@@ -8,6 +8,7 @@
 
 #import "base/rand_util.h"
 #import "components/webauthn/ios/passkey_request_params.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/security/security_style.h"
 #import "ios/web/public/security/ssl_status.h"
@@ -80,7 +81,8 @@ RegistrationRequestParams BuildRegistrationRequestParams(
   device::PublicKeyCredentialUserEntity user_entity;
   return RegistrationRequestParams(
       BuildPasskeyRequestParams(user_verification, request_id, frame_id),
-      std::move(user_entity), exclude_credentials);
+      std::move(user_entity), exclude_credentials,
+      device::CoseAlgorithmIdentifier::kEs256);
 }
 
 AssertionRequestParams BuildAssertionRequestParams(

@@ -23,8 +23,10 @@ source_set("ios") {
     "passkey_tab_helper.mm",
   ]
 
-  public_deps =
-      [ "//components/webauthn/core/browser/device_authorization:types" ]
+  public_deps = [
+    "//components/webauthn/core/browser/device_authorization:types",
+    "//device/fido/public",
+  ]
 
   deps = [
     ":features",

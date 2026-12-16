@@ -11,6 +11,7 @@
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/ios/ios_passkey_client.h"
+#import "device/fido/public/fido_constants.h"
 #import "device/fido/public/public_key_credential_descriptor.h"
 #import "device/fido/public/public_key_credential_rp_entity.h"
 #import "device/fido/public/public_key_credential_user_entity.h"
@@ -131,7 +132,8 @@ class RegistrationRequestParams : public PasskeyRequestParams {
   RegistrationRequestParams(
       PasskeyRequestParams request_params,
       device::PublicKeyCredentialUserEntity user_entity,
-      std::vector<device::PublicKeyCredentialDescriptor> exclude_credentials);
+      std::vector<device::PublicKeyCredentialDescriptor> exclude_credentials,
+      device::CoseAlgorithmIdentifier algorithm);
   RegistrationRequestParams(RegistrationRequestParams&& other);
   ~RegistrationRequestParams();
 
@@ -141,6 +143,9 @@ class RegistrationRequestParams : public PasskeyRequestParams {
   // Converts `user_entity_` to PasskeyModel::UserEntity.
   PasskeyModel::UserEntity UserEntity() const;
 
+  // Returns the selected COSE signing algorithm for passkey creation.
+  device::CoseAlgorithmIdentifier Algorithm() const;
+
  private:
   // The user entity, including name and ID.
   const device::PublicKeyCredentialUserEntity user_entity_;
@@ -149,6 +154,8 @@ class RegistrationRequestParams : public PasskeyRequestParams {
   // then another passkey for the same RP ID can not be added to the same
   // credential provider.
   const std::vector<device::PublicKeyCredentialDescriptor> exclude_credentials_;
+  // The selected COSE signing algorithm for passkey creation.
+  const device::CoseAlgorithmIdentifier algorithm_;
 };
 
 // Parameters for PublicKeyCredential.signalUnknownCredential.

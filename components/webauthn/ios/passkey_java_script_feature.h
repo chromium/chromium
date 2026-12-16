@@ -9,6 +9,7 @@
 #import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/ios/passkey_request_params.h"
 #import "components/webauthn/ios/passkey_types.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
 
 namespace webauthn {
@@ -31,6 +32,7 @@ class PasskeyJavaScriptFeature : public web::JavaScriptFeature {
         std::vector<uint8_t> attestation_object,
         std::vector<uint8_t> authenticator_data,
         std::vector<uint8_t> public_key_spki_der,
+        device::CoseAlgorithmIdentifier public_key_algorithm,
         std::string client_data_json,
         passkey_model_utils::ExtensionOutputData extension_output_data);
     AttestationData(AttestationData&& other);
@@ -39,6 +41,7 @@ class PasskeyJavaScriptFeature : public web::JavaScriptFeature {
     std::vector<uint8_t> attestation_object;
     std::vector<uint8_t> authenticator_data;
     std::vector<uint8_t> public_key_spki_der;
+    device::CoseAlgorithmIdentifier public_key_algorithm;
     std::string client_data_json;
     passkey_model_utils::ExtensionOutputData extension_output_data;
   };

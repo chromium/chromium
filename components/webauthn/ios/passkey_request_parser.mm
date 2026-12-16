@@ -4,7 +4,11 @@
 
 #import "components/webauthn/ios/passkey_request_parser.h"
 
+#import <cmath>
+#import <cstdint>
+
 #import "base/base64url.h"
+#import "base/numerics/safe_conversions.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/webauthn/core/browser/gpm_user_verification_policy.h"
@@ -55,6 +59,7 @@ constexpr char kRpEntity[] = "rpEntity";
 
 // Parameters exclusive to the "handleCreateRequest" event.
 constexpr char kUserEntity[] = "userEntity";
+constexpr char kAlgorithm[] = "algorithm";
 constexpr char kExcludeCredentials[] = "excludeCredentials";
 
 // Parameter exclusive to the "handleGetRequest" event.
@@ -498,9 +503,25 @@ BuildRegistrationRequestParams(IOSPasskeyClient::RequestInfo request_info,
     return base::unexpected(user_entity.error());
   }
 
-  return RegistrationRequestParams(std::move(*request_params),
-                                   std::move(*user_entity),
-                                   std::move(*credentials));
+  // `ios/web` converts all JS numbers from WKScriptMessage to `DOUBLE`.
+  std::optional<double> algorithm_double = dict.FindDouble(kAlgorithm);
+  if (!algorithm_double.has_value()) {
+    return base::unexpected(PasskeysParsingError::kMissingAlgorithm);
+  }
+  if (!std::isfinite(*algorithm_double) ||
+      std::trunc(*algorithm_double) != *algorithm_double ||
+      !base::IsValueInRangeForNumericType<int32_t>(*algorithm_double)) {
+    return base::unexpected(PasskeysParsingError::kUnsupportedAlgorithm);
+  }
+  const int32_t algorithm = static_cast<int32_t>(*algorithm_double);
+  if (!passkey_model_utils::IsSupportedAlgorithm(algorithm)) {
+    return base::unexpected(PasskeysParsingError::kUnsupportedAlgorithm);
+  }
+
+  return RegistrationRequestParams(
+      std::move(*request_params), std::move(*user_entity),
+      std::move(*credentials),
+      static_cast<device::CoseAlgorithmIdentifier>(algorithm));
 }
 
 base::DictValue ToAuthenticationExtensionsClientOutputsJSON(
