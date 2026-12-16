@@ -9423,6 +9423,12 @@ const FeatureEntry kFeatureEntries[] = {
                                     kWebUIOmniboxPopupDebugVariations,
                                     "WebUIOmniboxPopupDebugVariations")},
 
+    {"webui-omnibox-popup-webui-context-menu",
+     flag_descriptions::kWebUIOmniboxPopupWebUIContextMenuName,
+     flag_descriptions::kWebUIOmniboxPopupWebUIContextMenuDescription,
+     kOsDesktop,
+     FEATURE_VALUE_TYPE(omnibox::kWebUIOmniboxPopupWebUIContextMenu)},
+
 #if BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
     {"use-webui-bookmarks-android",

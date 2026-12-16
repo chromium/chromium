@@ -4,10 +4,16 @@
 
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_aim_handler.h"
 
+#include "base/feature_list.h"
 #include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_aim_popup_webui_content.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/gfx/geometry/point.h"
 
@@ -31,8 +37,11 @@ searchbox::mojom::SearchContextPtr ToSearchContext(
 
 OmniboxPopupAimHandler::OmniboxPopupAimHandler(
     mojo::PendingReceiver<omnibox_popup_aim::mojom::PageHandler> receiver,
-    mojo::PendingRemote<omnibox_popup_aim::mojom::Page> page)
-    : receiver_(this, std::move(receiver)), page_(std::move(page)) {}
+    mojo::PendingRemote<omnibox_popup_aim::mojom::Page> page,
+    content::WebContents* web_contents)
+    : receiver_(this, std::move(receiver)),
+      page_(std::move(page)),
+      web_contents_(web_contents) {}
 
 OmniboxPopupAimHandler::~OmniboxPopupAimHandler() = default;
 
@@ -60,6 +69,24 @@ void OmniboxPopupAimHandler::RequestClose(const std::string& input) {
 void OmniboxPopupAimHandler::ShowContextMenu(const gfx::Point& point) {
   if (embedder_) {
     embedder_->ShowContextMenu(point, nullptr);
+  }
+}
+
+void OmniboxPopupAimHandler::ExecuteContextMenuInputAction(
+    omnibox::InputType input_type) {
+  // Don't expose the WebUI context menu's browser-side actions unless the
+  // menu is enabled.
+  if (!base::FeatureList::IsEnabled(
+          omnibox::kWebUIOmniboxPopupWebUIContextMenu)) {
+    mojo::ReportBadMessage(
+        "ExecuteContextMenuInputAction requires the WebUI context menu "
+        "feature.");
+    return;
+  }
+  if (auto* helper =
+          OmniboxPopupWebContentsHelper::FromWebContents(web_contents_)) {
+    helper->ExecuteContextMenuAction(
+        omnibox_popup::mojom::ContextMenuAction::NewInputType(input_type));
   }
 }
 

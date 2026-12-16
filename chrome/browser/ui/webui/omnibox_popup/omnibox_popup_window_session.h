@@ -130,6 +130,15 @@ class OmniboxPopupWindowSession {
   // Tells the window's popup view that `popup_handler_` exists.
   void NotifyPopupHandlerReady();
 
+  // Creates `composebox_handler_` without notifying readiness listeners.
+  void BindComposeboxHandler(
+      mojo::PendingReceiver<composebox::mojom::PageHandler> handler,
+      mojo::PendingRemote<searchbox::mojom::Page> searchbox_page,
+      mojo::PendingReceiver<searchbox::mojom::PageHandler> searchbox_handler);
+  // Tells `OmniboxPopupWebContentsHelper` listeners that `composebox_handler_`
+  // is bound.
+  void NotifyComposeboxHandlerReady();
+
   const raw_ref<TopChromeWebUIController> owner_;
   // The profile of the window showing the popup.
   const raw_ref<Profile> profile_;

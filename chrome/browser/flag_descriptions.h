@@ -3992,6 +3992,13 @@ inline constexpr char kWebUIOmniboxPopupSelectionControlName[] =
 inline constexpr char kWebUIOmniboxPopupSelectionControlDescription[] =
     "If enabled, the WebUI omnibox popup will control its own selection state.";
 
+inline constexpr char kWebUIOmniboxPopupWebUIContextMenuName[] =
+    "WebUI Omnibox Popup WebUI Context Menu";
+inline constexpr char kWebUIOmniboxPopupWebUIContextMenuDescription[] =
+    "If enabled, the add context (\"+\") menu of the WebUI omnibox popups is "
+    "rendered in WebUI, dropping down below the omnibox, instead of as a "
+    "native menu. Requires the WebUI omnibox popups.";
+
 inline constexpr char kWebUIOmniboxSimplificationName[] =
     "WebUI Omnibox Simplification";
 inline constexpr char kWebUIOmniboxSimplificationDescription[] =

@@ -60,6 +60,8 @@ class OmniboxPopupHandler : public omnibox_popup::mojom::PageHandler,
 
   // omnibox_popup::mojom::PageHandler:
   void ShowContextMenu(const gfx::Point& point) override;
+  void ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuActionPtr action) override;
   void CloseUI() override;
   void OnSelectionChanged(const gfx::Range& selection,
                           uint32_t sequence_number,

@@ -47,6 +47,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/ime/input_method.h"
 #include "ui/base/ime/text_input_type.h"
@@ -104,6 +105,28 @@ void OmniboxPopupHandler::AttachToOmniboxController(
 void OmniboxPopupHandler::ShowContextMenu(const gfx::Point& point) {
   if (embedder_) {
     embedder_->ShowContextMenu(point, nullptr);
+  }
+}
+
+void OmniboxPopupHandler::ExecuteContextMenuAction(
+    omnibox_popup::mojom::ContextMenuActionPtr action) {
+  // Don't expose the WebUI context menu's browser-side actions unless the
+  // menu is enabled.
+  if (!base::FeatureList::IsEnabled(
+          omnibox::kWebUIOmniboxPopupWebUIContextMenu)) {
+    mojo::ReportBadMessage(
+        "ExecuteContextMenuAction requires the WebUI context menu feature.");
+    return;
+  }
+  if ((action->is_tool() && action->get_tool() < 0) ||
+      (action->is_model() && action->get_model() < 0)) {
+    mojo::ReportBadMessage(
+        "ExecuteContextMenuAction requires non-negative tool/model keys.");
+    return;
+  }
+  if (auto* helper =
+          OmniboxPopupWebContentsHelper::FromWebContents(web_contents_)) {
+    helper->ExecuteContextMenuAction(std::move(action));
   }
 }
 

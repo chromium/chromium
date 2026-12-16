@@ -130,6 +130,15 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   }
 
   void ExecuteCommand(int command_id, int event_flags) override;
+  // Runs the item for `input_type`, `tool` or `model`, whichever is
+  // specified, in that order of precedence. Used by the WebUI context menu,
+  // which renders the items itself and only reports the picked item. Only runs
+  // items the input state allows and enables, matching `menu_model()` and
+  // `IsCommandIdEnabled()`. If the input state hasn't arrived yet, runs the
+  // item once it arrives, if it allows the item.
+  void ExecuteWebUIMenuAction(omnibox::InputType input_type,
+                              omnibox::ToolKey tool,
+                              omnibox::ModelKey model);
   bool IsCommandIdEnabled(int command_id) const override;
   bool IsCommandIdVisible(int command_id) const override;
   std::u16string GetTooltipForCommandId(int command_id) const;
@@ -247,8 +256,18 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   void OnFaviconDataAvailable(
       int command_id,
       const favicon_base::FaviconImageResult& image_result);
-  // Runs an input, tool or model item from the input state. Callers check that
-  // the item is enabled.
+  // An item picked in the WebUI context menu. See `ExecuteWebUIMenuAction()`.
+  struct WebUIMenuAction {
+    omnibox::InputType input_type;
+    omnibox::ToolKey tool;
+    omnibox::ModelKey model;
+  };
+  bool IsWebUIMenuActionEnabled(const WebUIMenuAction& action) const;
+  void RunWebUIMenuAction(const WebUIMenuAction& action, bool allow_defer);
+
+  // Runs an input, tool or model item from the input state. Shared by the
+  // native menu, through `ExecuteCommand()`, and the WebUI menu, through
+  // `ExecuteWebUIMenuAction()`. Callers check that the item is enabled.
   void AddInput(omnibox::InputType input_type);
   void SelectTool(omnibox::ToolKey tool);
   void SelectModel(omnibox::ModelKey model);
@@ -324,6 +343,11 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   std::optional<int> single_tab_command_id_;
 
   omnibox::InputState input_state_;
+  // A WebUI menu action waiting for the input state. See
+  // `ExecuteWebUIMenuAction()`.
+  std::optional<WebUIMenuAction> pending_webui_menu_action_;
+  // Whether `input_state_` holds a state from the searchbox handler.
+  bool input_state_received_ = false;
 
   std::map<omnibox::InputType, MenuItemInfo> input_type_info_;
   std::map<int, omnibox::InputType> input_type_for_command_id_;

@@ -10286,6 +10286,7 @@ from previous Chrome versions.
   <int value="-1416754663" label="enable-mac-views-native-app-windows"/>
   <int value="-1416610483" label="WallpaperPerDesk:enabled"/>
   <int value="-1416184931" label="TranslateRankerEnforcement:enabled"/>
+  <int value="-1415424562" label="WebUIOmniboxPopupWebUIContextMenu:disabled"/>
   <int value="-1415244717" label="CrostiniVirtualKeyboardSupport:disabled"/>
   <int value="-1414699084" label="CameraAppLowStorageWarning:enabled"/>
   <int value="-1414531531" label="NtpModulesRedesignedLayout:disabled"/>
@@ -21781,6 +21782,7 @@ from previous Chrome versions.
   <int value="1942174659" label="ArcSyncInstallPriority:enabled"/>
   <int value="1942542793" label="CrosPrivacyHubV0:disabled"/>
   <int value="1942607039" label="NtpReducedLogoSpace:enabled"/>
+  <int value="1942609140" label="WebUIOmniboxPopupWebUIContextMenu:enabled"/>
   <int value="1942911276" label="enable-grouped-history"/>
   <int value="1943083555" label="NotificationScheduleService:enabled"/>
   <int value="1943477177" label="HubSlideAnimation:enabled"/>

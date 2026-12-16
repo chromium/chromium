@@ -17,6 +17,7 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_context_menu_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -35,6 +36,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_tab_selection_listener.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
 #include "chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
@@ -189,13 +191,17 @@ OmniboxPopupWebUIBaseContent::ReleaseContentsWrapper() {
   SetWebContents(nullptr);
   tab_selection_listener_.reset();
   context_menu_.reset();
+  pending_context_menu_action_.reset();
+  composebox_handler_ready_subscription_ = {};
+  webui_context_menu_controller_.reset();
   file_chooser_deactivation_blocker_.reset();
   debounce_resize_timer_.Stop();
   return std::move(contents_wrapper_);
 }
 
 bool OmniboxPopupWebUIBaseContent::CanReleaseContentsWrapper() {
-  if (!contents_wrapper_ || file_chooser_open_ || context_menu_) {
+  if (!contents_wrapper_ || file_chooser_open_ || context_menu_ ||
+      pending_context_menu_action_) {
     return false;
   }
   content::WebContents* web_contents = contents_wrapper_->web_contents();
@@ -381,25 +387,106 @@ void OmniboxPopupWebUIBaseContent::ShowUI() {
   }
 }
 
+content::WebContents*
+OmniboxPopupWebUIBaseContent::GetAimWebContentsForContextMenu() {
+  // The context menu acts on the AI Mode popup, which isn't created for
+  // ineligible profiles.
+  auto* aim_presenter = presenter_delegate_
+                            ? presenter_delegate_->GetOmniboxPopupAimPresenter()
+                            : nullptr;
+  if (!aim_presenter) {
+    return nullptr;
+  }
+  // The AI Mode popup's content may not exist yet if its creation is deferred.
+  return aim_presenter
+      ->GetOrCreateWebUIContent(
+          OmniboxPopupPresenterBase::CreationReason::kContextMenu)
+      ->GetWrappedWebContents();
+}
+
 void OmniboxPopupWebUIBaseContent::ShowCustomContextMenu(
     gfx::Point point,
     std::unique_ptr<ui::MenuModel> menu_model) {
-  // The menu acts on the AI Mode popup, which isn't created for ineligible
-  // profiles.
-  auto* aim_presenter = presenter_delegate_->GetOmniboxPopupAimPresenter();
-  if (!aim_presenter) {
+  content::WebContents* aim_web_contents = GetAimWebContentsForContextMenu();
+  if (!aim_web_contents) {
     return;
   }
-  // The AI Mode popup's content may not exist yet if its creation is deferred.
-  auto* aim_content = aim_presenter->GetOrCreateWebUIContent(
-      OmniboxPopupPresenterBase::CreationReason::kContextMenu);
   ConvertPointToScreen(this, &point);
   context_menu_ = std::make_unique<OmniboxContextMenu>(
       GetWidget(), presenter_delegate_->GetOmniboxPopupFileSelector(),
-      aim_content->GetWrappedWebContents(),
+      aim_web_contents,
       base::BindRepeating(&OmniboxPopupWebUIBaseContent::OnMenuClosed,
                           base::Unretained(this)));
   context_menu_->RunMenuAt(point, ui::mojom::MenuSourceType::kMouse);
+}
+
+void OmniboxPopupWebUIBaseContent::ExecuteContextMenuAction(
+    omnibox_popup::mojom::ContextMenuActionPtr action) {
+  pending_context_menu_action_.reset();
+  composebox_handler_ready_subscription_ = {};
+  content::WebContents* aim_web_contents = GetAimWebContentsForContextMenu();
+  if (!aim_web_contents) {
+    return;
+  }
+  if (!OmniboxContextMenuController::GetContextualSearchboxHandler(
+          aim_web_contents)) {
+    // Creating the AI Mode popup on demand only starts its navigation. Wait
+    // until the page binds its composebox handler so both input-state
+    // validation and Drive uploads have a live handler.
+    pending_context_menu_action_ = std::move(action);
+    composebox_handler_ready_subscription_ =
+        OmniboxPopupWebContentsHelper::GetOrCreateForWebContents(
+            aim_web_contents)
+            ->RegisterComposeboxHandlerReady(base::BindOnce(
+                &OmniboxPopupWebUIBaseContent::RunPendingContextMenuAction,
+                weak_factory_.GetWeakPtr(), aim_web_contents->GetWeakPtr()));
+    return;
+  }
+  RunContextMenuAction(aim_web_contents, std::move(action));
+}
+
+void OmniboxPopupWebUIBaseContent::RunPendingContextMenuAction(
+    base::WeakPtr<content::WebContents> aim_web_contents) {
+  composebox_handler_ready_subscription_ = {};
+  auto action = std::move(pending_context_menu_action_);
+  auto* aim_presenter = presenter_delegate_
+                            ? presenter_delegate_->GetOmniboxPopupAimPresenter()
+                            : nullptr;
+  auto* current_aim_content =
+      aim_presenter ? aim_presenter->GetWebUIContent() : nullptr;
+  if (!action || !aim_web_contents || !current_aim_content ||
+      current_aim_content->GetWrappedWebContents() != aim_web_contents.get() ||
+      !OmniboxContextMenuController::GetContextualSearchboxHandler(
+          aim_web_contents.get())) {
+    return;
+  }
+  RunContextMenuAction(aim_web_contents.get(), std::move(action));
+}
+
+void OmniboxPopupWebUIBaseContent::RunContextMenuAction(
+    content::WebContents* aim_web_contents,
+    omnibox_popup::mojom::ContextMenuActionPtr action) {
+  omnibox::InputType input_type = omnibox::InputType::INPUT_TYPE_UNSPECIFIED;
+  omnibox::ToolKey tool = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  omnibox::ModelKey model = omnibox::ModelMode::MODEL_MODE_UNSPECIFIED;
+  switch (action->which()) {
+    case omnibox_popup::mojom::ContextMenuAction::Tag::kInputType:
+      input_type = action->get_input_type();
+      break;
+    case omnibox_popup::mojom::ContextMenuAction::Tag::kTool:
+      tool = action->get_tool();
+      break;
+    case omnibox_popup::mojom::ContextMenuAction::Tag::kModel:
+      model = action->get_model();
+      break;
+  }
+  // Replacing an earlier controller is safe: flows it started, like the file
+  // picker, are owned by the file selector and only hold weak pointers.
+  webui_context_menu_controller_ =
+      std::make_unique<OmniboxContextMenuController>(
+          presenter_delegate_->GetOmniboxPopupFileSelector(), aim_web_contents);
+  webui_context_menu_controller_->ExecuteWebUIMenuAction(input_type, tool,
+                                                         model);
 }
 
 void OmniboxPopupWebUIBaseContent::ResizeDueToAutoResize(
@@ -605,6 +692,10 @@ void OmniboxPopupWebUIBaseContent::BindContentsToWindow() {
       ->set_advance_focus_callback(
           base::BindRepeating(&OmniboxPopupWebUIBaseContent::AdvanceFocus,
                               weak_factory_.GetWeakPtr()));
+  OmniboxPopupWebContentsHelper::FromWebContents(GetWebContents())
+      ->set_context_menu_action_callback(base::BindRepeating(
+          &OmniboxPopupWebUIBaseContent::ExecuteContextMenuAction,
+          weak_factory_.GetWeakPtr()));
 
   // Set ViewType::kComponent so `ChromeSpeechRecognitionManagerDelegate`
   // allows speech recognition in `CheckRenderFrameType()`.

@@ -44,7 +44,9 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -70,8 +72,10 @@
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/actions/actions.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/compositor/compositor.h"
@@ -1462,6 +1466,137 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
   auto* menu_controller = views::MenuController::GetActiveInstance();
   ASSERT_TRUE(menu_controller);
   menu_controller->Cancel(views::MenuController::ExitType::kAll);
+}
+
+// Picking a tool in the WebUI "+" menu before the AIM popup exists creates the
+// AIM content on demand and runs the action once its composebox handler binds.
+IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
+                       WebUIContextMenuActionCreatesAimAndRunsDeferred) {
+  omnibox::SearchboxConfig& config =
+      static_cast<MockAimEligibilityService*>(
+          AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()))
+          ->config();
+  config.mutable_rule_set();
+  auto* tool_config = config.add_tool_configs();
+  tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  tool_config->mutable_rule()->set_allow_all_input_types(true);
+
+  auto* aim_presenter = location_bar()->GetOmniboxPopupAimPresenter();
+  ASSERT_TRUE(aim_presenter);
+  ASSERT_FALSE(aim_presenter->GetWebUIContent());
+
+  auto* popup_view = location_bar()->GetOmniboxPopupView();
+  ASSERT_TRUE(popup_view);
+  ASSERT_TRUE(popup_view->popup_host());
+  location_bar()->GetOmniboxController()->popup_state_manager()->SetPopupState(
+      OmniboxPopupState::kClassic);
+  popup_view->popup_host()->Show();
+  OmniboxPopupWebUIBaseContent* classic_content =
+      popup_view->popup_host()->GetWebUIContent();
+  ASSERT_TRUE(classic_content);
+  ASSERT_FALSE(aim_presenter->GetWebUIContent());
+
+  OmniboxPopupWebContentsHelper::FromWebContents(
+      classic_content->GetWrappedWebContents())
+      ->ExecuteContextMenuAction(
+          omnibox_popup::mojom::ContextMenuAction::NewTool(
+              omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH));
+
+  // The action creates the AIM content on demand and defers until the page
+  // binds its composebox handler.
+  OmniboxPopupWebUIBaseContent* aim_content = aim_presenter->GetWebUIContent();
+  ASSERT_TRUE(aim_content);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* popup_ui = aim_content->contents_wrapper()->GetWebUIController();
+    auto* handler =
+        popup_ui ? popup_ui->GetContextualSearchboxHandler() : nullptr;
+    auto* model = handler ? handler->input_state_model() : nullptr;
+    return model && model->GetInputState().active_tool ==
+                        omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH;
+  }));
+  EXPECT_EQ(location_bar()
+                ->GetOmniboxController()
+                ->popup_state_manager()
+                ->popup_state(),
+            OmniboxPopupState::kAim);
+}
+
+// When the AIM popup is already loaded, `ExecuteContextMenuAction()` unpacks
+// model and input-type actions through `BindContentsToWindow()` immediately.
+IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
+                       WebUIContextMenuActionRunsWithLoadedAim) {
+  omnibox::SearchboxConfig& config =
+      static_cast<MockAimEligibilityService*>(
+          AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()))
+          ->config();
+  config.mutable_rule_set();
+  config.add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  auto* regular_model = config.add_model_configs();
+  regular_model->set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  regular_model->mutable_rule()->set_allow_all_input_types(true);
+  regular_model->mutable_rule()->set_allow_all_tools(true);
+  auto* pro_model = config.add_model_configs();
+  pro_model->set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  pro_model->mutable_rule()->set_allow_all_input_types(true);
+  pro_model->mutable_rule()->set_allow_all_tools(true);
+
+  auto* aim_presenter = location_bar()->GetOmniboxPopupAimPresenter();
+  ASSERT_TRUE(aim_presenter);
+  OmniboxPopupWebUIBaseContent* aim_content =
+      aim_presenter->GetOrCreateWebUIContent(
+          OmniboxPopupPresenterBase::CreationReason::kContextMenu);
+  ASSERT_TRUE(aim_content);
+  ASSERT_TRUE(content::WaitForLoadStop(aim_content->GetWrappedWebContents()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* popup_ui = aim_content->contents_wrapper()->GetWebUIController();
+    return popup_ui && popup_ui->GetContextualSearchboxHandler() != nullptr;
+  }));
+
+  auto* popup_view = location_bar()->GetOmniboxPopupView();
+  ASSERT_TRUE(popup_view);
+  ASSERT_TRUE(popup_view->popup_host());
+  location_bar()->GetOmniboxController()->popup_state_manager()->SetPopupState(
+      OmniboxPopupState::kClassic);
+  popup_view->popup_host()->Show();
+  OmniboxPopupWebUIBaseContent* classic_content =
+      popup_view->popup_host()->GetWebUIContent();
+  ASSERT_TRUE(classic_content);
+  auto* classic_helper = OmniboxPopupWebContentsHelper::FromWebContents(
+      classic_content->GetWrappedWebContents());
+  ASSERT_TRUE(classic_helper);
+
+  // Model action sets the active model and opens AI Mode.
+  auto* handler = aim_content->contents_wrapper()
+                      ->GetWebUIController()
+                      ->GetContextualSearchboxHandler();
+  ASSERT_TRUE(handler);
+  ASSERT_NE(handler->GetValidInputState().active_model,
+            omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  classic_helper->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewModel(
+          omnibox::ModelMode::MODEL_MODE_GEMINI_PRO));
+  ASSERT_TRUE(handler->input_state_model());
+  EXPECT_EQ(handler->input_state_model()->GetInputState().active_model,
+            omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  EXPECT_EQ(location_bar()
+                ->GetOmniboxController()
+                ->popup_state_manager()
+                ->popup_state(),
+            OmniboxPopupState::kAim);
+
+  // Input-type action opens the file picker via `OmniboxPopupFileSelector`.
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  bool dialog_opened = false;
+  factory.SetOpenCallback(
+      base::BindLambdaForTesting([&]() { dialog_opened = true; }));
+  classic_helper->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewInputType(
+          omnibox::InputType::INPUT_TYPE_LENS_IMAGE));
+  EXPECT_TRUE(dialog_opened);
+  if (ui::FakeSelectFileDialog* dialog = factory.GetLastDialog()) {
+    dialog->CallFileSelectionCanceled();
+  }
 }
 
 namespace {

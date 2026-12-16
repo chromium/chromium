@@ -425,6 +425,7 @@ OmniboxContextMenuController::OmniboxContextMenuController(
     }
   }
   if (input_state_model) {
+    input_state_received_ = true;
     input_state_subscription_ = input_state_model->Subscribe(
         base::BindRepeating(&OmniboxContextMenuController::OnInputStateChanged,
                             weak_ptr_factory_.GetWeakPtr()));
@@ -997,9 +998,15 @@ void OmniboxContextMenuController::OnFaviconDataAvailable(
 void OmniboxContextMenuController::OnInputStateChanged(
     const omnibox::InputState& new_state) {
   input_state_ = new_state;
+  input_state_received_ = true;
   BuildMenu();
   if (menu_model_->menu_model_delegate()) {
     menu_model_->menu_model_delegate()->OnMenuStructureChanged();
+  }
+  if (pending_webui_menu_action_) {
+    WebUIMenuAction action = *pending_webui_menu_action_;
+    pending_webui_menu_action_.reset();
+    RunWebUIMenuAction(action, /*allow_defer=*/false);
   }
 }
 
@@ -1670,6 +1677,67 @@ void OmniboxContextMenuController::SetActiveModelMode(
   } else if (auto* context =
                  GetOrCreatePendingSearchboxContext(web_contents_.get())) {
     context->model = model_mode;
+  }
+}
+
+void OmniboxContextMenuController::ExecuteWebUIMenuAction(
+    omnibox::InputType input_type,
+    omnibox::ToolKey tool,
+    omnibox::ModelKey model) {
+  // Tabs are added through the searchbox handler, not through this method.
+  if (input_type == omnibox::InputType::INPUT_TYPE_BROWSER_TAB) {
+    return;
+  }
+  RunWebUIMenuAction({input_type, tool, model}, /*allow_defer=*/true);
+}
+
+bool OmniboxContextMenuController::IsWebUIMenuActionEnabled(
+    const WebUIMenuAction& action) const {
+  auto is_enabled = [](const auto& info, const auto& value) {
+    auto it = info.find(value);
+    return it != info.end() && it->second.enabled;
+  };
+  if (action.input_type != omnibox::InputType::INPUT_TYPE_UNSPECIFIED) {
+    return is_enabled(input_type_info_, action.input_type);
+  }
+  if (action.tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+    return is_enabled(tool_info_, action.tool);
+  }
+  if (action.model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED) {
+    return is_enabled(model_info_, action.model);
+  }
+  return false;
+}
+
+void OmniboxContextMenuController::RunWebUIMenuAction(
+    const WebUIMenuAction& action,
+    bool allow_defer) {
+  if (!input_state_received_) {
+    // The input state decides which items are allowed. Run the action once
+    // it arrives.
+    if (allow_defer) {
+      pending_webui_menu_action_ = action;
+    }
+    return;
+  }
+  // Like the native menu, only run allowed, enabled items. The WebUI menu is
+  // built from the renderer's copy of the input state, which can be stale.
+  // Check the browser's input state directly instead of through
+  // `IsCommandIdEnabled()`, which logs that the item was shown.
+  if (!IsWebUIMenuActionEnabled(action)) {
+    return;
+  }
+  // `IsCommandIdEnabled()` also requires an omnibox controller in the
+  // omnibox popup.
+  if (GetOmniboxPopupUI() && !GetOmniboxController()) {
+    return;
+  }
+  if (action.input_type != omnibox::InputType::INPUT_TYPE_UNSPECIFIED) {
+    AddInput(action.input_type);
+  } else if (action.tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+    SelectTool(action.tool);
+  } else {
+    SelectModel(action.model);
   }
 }
 
