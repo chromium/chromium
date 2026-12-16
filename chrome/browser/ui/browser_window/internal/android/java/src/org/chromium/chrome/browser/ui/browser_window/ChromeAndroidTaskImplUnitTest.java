@@ -17,6 +17,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.any;
@@ -279,7 +280,11 @@ public class ChromeAndroidTaskImplUnitTest {
 
         // Assert.
         verify(mockTabModel, times(1))
-                .associateWithBrowserWindow(FAKE_NATIVE_ANDROID_BROWSER_WINDOW_PTR);
+                .associateWithBrowserWindow(
+                        argThat(
+                                ptr ->
+                                        getFakeNativeAndroidBrowserWindowPtr(ptr)
+                                                == FAKE_NATIVE_ANDROID_BROWSER_WINDOW_PTR));
     }
 
     @Test
@@ -497,7 +502,11 @@ public class ChromeAndroidTaskImplUnitTest {
 
         // Assert.
         verify(newMockTabModel, times(1))
-                .associateWithBrowserWindow(FAKE_NATIVE_ANDROID_BROWSER_WINDOW_PTR);
+                .associateWithBrowserWindow(
+                        argThat(
+                                ptr ->
+                                        getFakeNativeAndroidBrowserWindowPtr(ptr)
+                                                == FAKE_NATIVE_ANDROID_BROWSER_WINDOW_PTR));
     }
 
     @Test
@@ -3448,8 +3457,11 @@ public class ChromeAndroidTaskImplUnitTest {
         // Assert
         verify(incognitoTabModel)
                 .associateWithBrowserWindow(
-                        ChromeAndroidTaskUnitTestSupport
-                                .FAKE_INCOGNITO_NATIVE_ANDROID_BROWSER_WINDOW_PTR);
+                        argThat(
+                                ptr ->
+                                        getFakeNativeAndroidBrowserWindowPtr(ptr)
+                                                == ChromeAndroidTaskUnitTestSupport
+                                                        .FAKE_INCOGNITO_NATIVE_ANDROID_BROWSER_WINDOW_PTR));
 
         var allPtrs = chromeAndroidTask.getAllNativeBrowserWindowPtrs();
         assertEquals(2, allPtrs.size());

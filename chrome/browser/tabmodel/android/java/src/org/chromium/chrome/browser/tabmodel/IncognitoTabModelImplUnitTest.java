@@ -6,11 +6,14 @@ package org.chromium.chrome.browser.tabmodel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.jni_zero.JniRawPtr;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -26,6 +29,7 @@ import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabModelImpl.IncognitoTabModelDelegate;
+import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 
 import java.util.function.Supplier;
@@ -137,5 +141,32 @@ public class IncognitoTabModelImplUnitTest {
 
         verify(newMockTabModel).setActive(true);
         assertTrue(newMockTabModel.isActiveModel());
+    }
+
+    @Test
+    public void testBrowserWindowAssociationForwardedAndCleared() {
+        JniRawPtr<NativeBrowserWindowInterface> browserWindow = JniRawPtr.createForTesting(1L);
+        try {
+            mIncognitoTabModel.associateWithBrowserWindow(browserWindow);
+
+            MockTab tab1 = new MockTab(1, mProfile);
+            mIncognitoTabModel.addTab(
+                    tab1, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+            verify(mMockTabModel).associateWithBrowserWindow(browserWindow);
+
+            mIncognitoTabModel.dissociateWithBrowserWindow();
+            verify(mMockTabModel).dissociateWithBrowserWindow();
+
+            mIncognitoTabModel.removeTab(tab1);
+            MockTabModel newMockTabModel = spy(new MockTabModel(mProfile, null));
+            mTabModelSupplier = () -> newMockTabModel;
+
+            MockTab tab2 = new MockTab(2, mProfile);
+            mIncognitoTabModel.addTab(
+                    tab2, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+            verify(newMockTabModel, never()).associateWithBrowserWindow(any());
+        } finally {
+            browserWindow.release();
+        }
     }
 }

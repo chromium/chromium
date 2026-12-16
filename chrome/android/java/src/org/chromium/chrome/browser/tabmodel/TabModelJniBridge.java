@@ -77,8 +77,7 @@ public abstract class TabModelJniBridge implements TabModelInternal {
     /** Native TabModelJniBridge pointer, which will be set by {@link #initializeNative()}. */
     private @Nullable JniUniquePtr<NativeTabModelJniBridge> mNativeTabModelJniBridge;
 
-    /** Native AndroidBrowserWindow pointer. */
-    private long mNativeAndroidBrowserWindow;
+    private boolean mIsAssociatedWithBrowserWindow;
 
     /**
      * @param profile The profile this TabModel belongs to.
@@ -180,12 +179,12 @@ public abstract class TabModelJniBridge implements TabModelInternal {
     }
 
     @Override
-    public void associateWithBrowserWindow(long nativeAndroidBrowserWindow) {
+    public void associateWithBrowserWindow(
+            JniPtr<NativeBrowserWindowInterface> nativeAndroidBrowserWindow) {
         // Ensure this isn't set multiple times.
-        assert mNativeAndroidBrowserWindow == 0;
-        assert nativeAndroidBrowserWindow != 0;
+        assert !mIsAssociatedWithBrowserWindow;
 
-        mNativeAndroidBrowserWindow = nativeAndroidBrowserWindow;
+        mIsAssociatedWithBrowserWindow = true;
         TabModelJniBridgeJni.get()
                 .associateWithBrowserWindow(
                         assertNonNull(mNativeTabModelJniBridge), nativeAndroidBrowserWindow);
@@ -193,11 +192,11 @@ public abstract class TabModelJniBridge implements TabModelInternal {
 
     @Override
     public void dissociateWithBrowserWindow() {
-        assert mNativeAndroidBrowserWindow != 0;
+        assert mIsAssociatedWithBrowserWindow;
 
         TabModelJniBridgeJni.get()
                 .dissociateWithBrowserWindow(assertNonNull(mNativeTabModelJniBridge));
-        mNativeAndroidBrowserWindow = 0;
+        mIsAssociatedWithBrowserWindow = false;
     }
 
     @CalledByNative
@@ -885,7 +884,8 @@ public abstract class TabModelJniBridge implements TabModelInternal {
         void tabAddedToModel(JniPtr<NativeTabModelJniBridge> self, @JniType("TabAndroid*") Tab tab);
 
         void associateWithBrowserWindow(
-                JniPtr<NativeTabModelJniBridge> self, long nativeAndroidBrowserWindow);
+                JniPtr<NativeTabModelJniBridge> self,
+                JniPtr<NativeBrowserWindowInterface> browserWindow);
 
         void dissociateWithBrowserWindow(JniPtr<NativeTabModelJniBridge> self);
 

@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
+import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
@@ -98,7 +99,8 @@ public interface TabModel extends TabList {
      *
      * @param nativeAndroidBrowserWindow The native AndroidBrowserWindow pointer.
      */
-    void associateWithBrowserWindow(long nativeAndroidBrowserWindow);
+    void associateWithBrowserWindow(
+            JniPtr<NativeBrowserWindowInterface> nativeAndroidBrowserWindow);
 
     /**
      * Dissociates this tab model from a native {@code AndroidBrowserWindow}. This should be called

@@ -434,8 +434,7 @@ final class ChromeAndroidTaskImpl
                                     .mActivityScopedObjects
                                     .mActivityWindowAndroid);
             mInternalActivityScopedObjects.addBrowserWindow(browserWindow);
-            long ptr = browserWindow.getOrCreateLegacyNativePtr();
-            incognitoModel.associateWithBrowserWindow(ptr);
+            incognitoModel.associateWithBrowserWindow(browserWindow.getOrCreateNativePtr());
             mChromeAndroidTaskImpl.mAndroidBrowserWindowObserverNotifier.notifyBrowserWindowAdded(
                     browserWindow);
             mChromeAndroidTaskImpl.mAndroidBrowserWindowObserverNotifier.updateActiveBrowserWindow(
@@ -1473,7 +1472,7 @@ final class ChromeAndroidTaskImpl
             }
 
             // Associate the new AndroidBrowserWindow with TabModel.
-            tabModel.associateWithBrowserWindow(newBrowserWindow.getOrCreateLegacyNativePtr());
+            tabModel.associateWithBrowserWindow(newBrowserWindow.getOrCreateNativePtr());
 
             // Create a new InternalActivityScopedObjects instance, and
             // add it to the top of the deque.
@@ -1506,7 +1505,7 @@ final class ChromeAndroidTaskImpl
                                         activityWindowAndroid);
                         internalActivityScopedObjects.addBrowserWindow(regularBrowserWindow);
                         regularModel.associateWithBrowserWindow(
-                                regularBrowserWindow.getOrCreateLegacyNativePtr());
+                                regularBrowserWindow.getOrCreateNativePtr());
                         mAndroidBrowserWindowObserverNotifier.notifyBrowserWindowAdded(
                                 regularBrowserWindow);
                     }

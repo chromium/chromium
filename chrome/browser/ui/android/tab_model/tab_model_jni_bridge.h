@@ -50,7 +50,7 @@ class TabModelJniBridge : public TabModel {
 
   ~TabModelJniBridge() override;
 
-  void AssociateWithBrowserWindow(int64_t native_android_browser_window);
+  void AssociateWithBrowserWindow(BrowserWindowInterface* browser_window);
   void DissociateWithBrowserWindow();
   void TabAddedToModel(TabAndroid* tab);
   TabAndroid* DuplicateTab(TabAndroid* tab);

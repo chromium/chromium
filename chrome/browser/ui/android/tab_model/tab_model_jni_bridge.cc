@@ -145,19 +145,17 @@ TabModelJniBridge::TabModelJniBridge(
 }
 
 void TabModelJniBridge::AssociateWithBrowserWindow(
-    int64_t native_android_browser_window) {
-  BrowserWindowInterface* android_browser_window =
-      reinterpret_cast<BrowserWindowInterface*>(native_android_browser_window);
-  CHECK(android_browser_window != nullptr);
+    BrowserWindowInterface* browser_window) {
+  CHECK(browser_window != nullptr);
 
   scoped_unowned_user_data_ =
       std::make_unique<ui::ScopedUnownedUserData<TabListInterface>>(
-          android_browser_window->GetUnownedUserDataHost(), *this);
+          browser_window->GetUnownedUserDataHost(), *this);
   auto injector = std::make_unique<tabs_api::AndroidTabStripApiInjector>(
       this, TabLaunchType::FROM_CHROME_UI);
   tab_strip_service_feature_ = std::make_unique<TabStripServiceFeature>(
-      std::move(injector), android_browser_window->GetUnownedUserDataHost());
-  SetSessionId(android_browser_window->GetSessionID());
+      std::move(injector), browser_window->GetUnownedUserDataHost());
+  SetSessionId(browser_window->GetSessionID());
 }
 
 void TabModelJniBridge::DissociateWithBrowserWindow() {
