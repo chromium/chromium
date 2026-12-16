@@ -27,6 +27,8 @@ NSString* const kToolbarAssistantButtonIdentifier =
     @"kToolbarAssistantButtonIdentifier";
 NSString* const kToolbarOpenNewTabButtonIdentifier =
     @"ToolbarOpenNewTabButtonIdentifier";
+NSString* const kToolbarButtonBlueDotIdentifier =
+    @"ToolbarButtonBlueDotIdentifier";
 
 constexpr CGFloat kToolbarPromoBannerHeight = 50;
 

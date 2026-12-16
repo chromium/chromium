@@ -45,19 +45,11 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
     actions_.mutator = mutator_;
     actions_.popupMenuHandler = popup_menu_handler_;
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
-    view_controller_ = CreateViewController(/*shows_assistant_button=*/true);
-  }
-
-  // Returns a sidebar view controller, with the assistant button if
-  // `shows_assistant_button`.
-  VerticalSidebarViewController* CreateViewController(
-      bool shows_assistant_button) {
-    return [[VerticalSidebarViewController alloc]
+    view_controller_ = [[VerticalSidebarViewController alloc]
         initWithButtonFactory:[[ToolbarButtonFactory alloc]
                                   initWithIncognito:NO]
                       actions:actions_
-            layoutGuideCenter:layout_guide_center_
-         showsAssistantButton:shows_assistant_button];
+            layoutGuideCenter:layout_guide_center_];
   }
 
   ~VerticalSidebarViewControllerTest() override {
@@ -389,15 +381,4 @@ TEST_F(VerticalSidebarViewControllerTest, AssistantButtonOwnsGuideWhileShown) {
   EXPECT_EQ(other_view,
             [layout_guide_center_
                 referencedViewUnderName:kAppBarAssistantButtonGuide]);
-}
-
-// Tests that a sidebar without the assistant button (Legacy IA) never shows
-// one, nor takes its guide.
-TEST_F(VerticalSidebarViewControllerTest, NoAssistantButtonWithoutIt) {
-  view_controller_ = CreateViewController(/*shows_assistant_button=*/false);
-  view_controller_.active = YES;
-  [view_controller_ setAssistantButtonVisible:YES enabled:YES invoked:NO];
-  EXPECT_FALSE(Button(kToolbarAssistantButtonIdentifier));
-  EXPECT_FALSE([layout_guide_center_
-      referencedViewUnderName:kAppBarAssistantButtonGuide]);
 }

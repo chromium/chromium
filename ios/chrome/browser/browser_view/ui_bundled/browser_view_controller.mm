@@ -91,7 +91,6 @@
 #import "ios/chrome/browser/tabs/ui_bundled/switch_to_tab_animation_view.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/accessory/toolbar_accessory_presenter.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_configuration.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
@@ -2050,10 +2049,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 }
 
 - (UIColor*)popupBackgroundColorForPresenter:(OmniboxPopupPresenter*)presenter {
-  ToolbarConfiguration* configuration = [[ToolbarConfiguration alloc]
-      initWithStyle:_isOffTheRecord ? ToolbarStyle::kIncognito
-                                    : ToolbarStyle::kNormal];
-  return configuration.backgroundColor;
+  return [UIColor colorNamed:kBackgroundColor];
 }
 
 - (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {

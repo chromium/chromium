@@ -27,6 +27,8 @@ extern NSString* const kToolbarAssistantButtonIdentifier;
 // Accessibility identifier of the new tab button, only shown in the iPhone Duo
 // vertical sidebar.
 extern NSString* const kToolbarOpenNewTabButtonIdentifier;
+// Accessibility identifier of a toolbar button's blue dot.
+extern NSString* const kToolbarButtonBlueDotIdentifier;
 
 // The height of the promo banner displayed in the toolbar.
 extern const CGFloat kToolbarPromoBannerHeight;

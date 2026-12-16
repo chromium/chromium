@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_constants.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_buttons_utils.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
@@ -243,6 +244,7 @@ UIColor* ActiveHighlightBackgroundColor() {
     // Do not add the blue dot to the background as the background will be
     // masked.
     _blueDotView = ConfigureAndAddBlueDotView(self);
+    _blueDotView.accessibilityIdentifier = kToolbarButtonBlueDotIdentifier;
   }
   _blueDotView.hidden = !hasBlueDot;
   if (hasBlueDot) {

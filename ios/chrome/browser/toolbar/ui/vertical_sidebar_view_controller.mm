@@ -31,9 +31,7 @@
   // grid button, which is hidden while the sidebar is shown.
   ToolbarTabGridBadgeButton* _tabGridButton;
   ToolbarButton* _toolsMenuButton;
-  // Whether the sidebar has the assistant button, while it's visible.
-  BOOL _showsAssistantButton;
-  // The assistant button, if `_showsAssistantButton`, once the view is loaded.
+  // The assistant button, once the view is loaded.
   ToolbarButton* _assistantButton;
   // The assistant button's state, received before the view is loaded too.
   BOOL _assistantButtonVisible;
@@ -53,14 +51,12 @@
 
 - (instancetype)initWithButtonFactory:(ToolbarButtonFactory*)buttonFactory
                               actions:(ToolbarButtonActions*)actions
-                    layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter
-                 showsAssistantButton:(BOOL)showsAssistantButton {
+                    layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter {
   self = [super initWithNibName:nil bundle:nil];
   if (self) {
     _buttonFactory = buttonFactory;
     _actions = actions;
     _layoutGuideCenter = layoutGuideCenter;
-    _showsAssistantButton = showsAssistantButton;
   }
   return self;
 }
@@ -100,15 +96,13 @@
   [self setUpButton:_toolsMenuButton ofType:ToolbarButtonTypeTools];
   _toolsMenuButton.iphHighlighted = _toolsMenuIPHHighlighted;
   _toolsMenuButton.hasBlueDot = _overflowMenuHasBlueDot;
-  if (_showsAssistantButton) {
-    _assistantButton = [_buttonFactory makeAssistantButton];
-    [self setUpButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
-    _assistantButton.enabled = _assistantButtonEnabled;
-    _assistantButton.showsActiveHighlight = _assistantButtonInvoked;
-    _assistantButton.accessibilityLabel = l10n_util::GetNSString(
-        _assistantButtonInvoked ? IDS_IOS_APP_BAR_CLOSE_GEMINI
-                                : IDS_IOS_APP_BAR_ASK_GEMINI);
-  }
+  _assistantButton = [_buttonFactory makeAssistantButton];
+  [self setUpButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
+  _assistantButton.enabled = _assistantButtonEnabled;
+  _assistantButton.showsActiveHighlight = _assistantButtonInvoked;
+  _assistantButton.accessibilityLabel = l10n_util::GetNSString(
+      _assistantButtonInvoked ? IDS_IOS_APP_BAR_CLOSE_GEMINI
+                              : IDS_IOS_APP_BAR_ASK_GEMINI);
   [self updateGroups];
 
   // As in the toolbar, taps on the navigation buttons disabled by the actor
@@ -205,7 +199,7 @@
     return;
   }
   _assistantButtonVisible = visible;
-  if (!_assistantButton) {
+  if (!self.viewLoaded) {
     return;
   }
   [self updateGroups];
@@ -270,15 +264,13 @@
 // Gives the named layout guides to the shown buttons while the sidebar is
 // active, or releases the ones they have otherwise.
 - (void)updateLayoutGuides {
-  NSMutableDictionary<GuideName*, UIView*>* buttonsByGuide = [@{
+  NSDictionary<GuideName*, UIView*>* buttonsByGuide = @{
     kBackButtonGuide : _backButton,
     kForwardButtonGuide : _forwardButton,
     kTabSwitcherGuide : _tabGridButton,
     kToolsMenuGuide : _toolsMenuButton,
-  } mutableCopy];
-  if (_assistantButton) {
-    buttonsByGuide[kAppBarAssistantButtonGuide] = _assistantButton;
-  }
+    kAppBarAssistantButtonGuide : _assistantButton,
+  };
   for (GuideName* guide in buttonsByGuide) {
     UIView* button = buttonsByGuide[guide];
     BOOL shown = button != _assistantButton || [self isAssistantButtonShown];

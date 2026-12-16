@@ -992,8 +992,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
       [[VerticalSidebarViewController alloc]
           initWithButtonFactory:[self createToolbarButtonFactory]
                         actions:_toolbarButtonActions
-              layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)
-           showsAssistantButton:YES];
+              layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)];
   if (incognito) {
     sidebar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   }
