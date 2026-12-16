@@ -25,7 +25,6 @@ import android.util.Pair;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -36,6 +35,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowContextImpl;
@@ -64,8 +64,6 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
-import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridgeJni;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
@@ -77,22 +75,22 @@ import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelJniBridge;
-import org.chromium.chrome.browser.tabmodel.TabModelJniBridgeJni;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabPersistentStoreImpl;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.io.DataInputStream;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 /** Tests for {@link TabbedModeTabModelOrchestrator}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
 public class TabbedModeTabModelOrchestratorUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private TabCreatorManager mTabCreatorManager;
     @Mock private ProfileProvider mProfileProvider;
@@ -104,8 +102,6 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Mock private Destroyable mDeclutterLease;
     @Mock private TabContentManager mTabContentManager;
     @Mock private DeferredStartupHandler mDeferredStartupHandler;
-    @Mock private TabModelJniBridge.Natives mTabModelJniBridgeJni;
-    @Mock private RecentlyClosedBridge.Natives mRecentlyClosedBridgeJni;
     @Mock private TabWindowManager mTabWindowManager;
     @Mock private TabModelSelectorBase mTabModelSelector;
     @Mock private TabModel mTabModel;
@@ -119,10 +115,6 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
             new OneshotSupplierImpl<>();
     private SessionStateCryptor mSessionStateCryptor;
-    private final List<TabModelJniBridge> mInitializedTabModels = new ArrayList<>();
-    private long mNextTabModelBridgePtr = 1L;
-    private JniUniquePtr<RecentlyClosedBridge.NativeRecentlyClosedTabsBridge>
-            mNativeRecentlyClosedBridge;
     private final SettableNonNullObservableSupplier<Boolean> mDeferredStartupPostedSupplier =
             ObservableSuppliers.createNonNull(false);
 
@@ -149,27 +141,8 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     public void setUp() {
         mChromeActivity = Robolectric.buildActivity(ChromeTabbedActivity.class).get();
         mProfileProviderSupplier.set(mProfileProvider);
-        when(mProfile.isNativeInitialized()).thenReturn(true);
-        when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
-        when(mTabModelSelector.getCurrentTabModelSupplier())
-                .thenReturn(ObservableSuppliers.createMonotonic(mTabModel));
-        when(mTabModelSelector.getProfile(anyBoolean())).thenReturn(mProfile);
-        when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
         mSessionStateCryptor = new SessionStateCryptor();
-        TabModelJniBridgeJni.setInstanceForTesting(mTabModelJniBridgeJni);
-        when(mTabModelJniBridgeJni.init(any(), any(), anyInt(), any(), anyInt()))
-                .thenAnswer(
-                        inv -> {
-                            mInitializedTabModels.add(inv.getArgument(0));
-                            return JniUniquePtr.createForTesting(mNextTabModelBridgePtr++);
-                        });
-        RecentlyClosedBridgeJni.setInstanceForTesting(mRecentlyClosedBridgeJni);
-        mNativeRecentlyClosedBridge = JniUniquePtr.createForTesting(1L);
-        when(mRecentlyClosedBridgeJni.init(any(), any())).thenReturn(mNativeRecentlyClosedBridge);
         TabStateStorageServiceFactory.setForTesting(mTabStateStorageService);
-        when(mTabStateStorageService.generateKey(any())).thenReturn(new byte[1]);
         PersistentStoreCleanerFactory.setForTesting(mPersistentStoreCleaner);
     }
 
@@ -178,13 +151,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         // TabbedModeTabModelOrchestrator gets a new TabModelSelector from TabWindowManagerSingleton
         // for every test case, so TabWindowManagerSingleton has to be reset to avoid running out of
         // assignment slots.
-        mNativeRecentlyClosedBridge.destroy();
         ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
-        for (TabModelJniBridge model : mInitializedTabModels) {
-            if (model.isNativeInitialized()) {
-                model.destroy();
-            }
-        }
         ArchivedTabModelOrchestrator.setInstanceForTesting(null);
         TabArchiveSettings.getInstance().resetSettingsForTesting();
         TabWindowManagerSingleton.resetTabModelSelectorFactoryForTesting();
@@ -293,7 +260,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
 
     @Test
     public void testCleanupInstance() {
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
+        when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
         when(mTabWindowManager.requestSelector(
                         any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new Pair<>(0, mTabModelSelector));
@@ -316,27 +283,8 @@ public class TabbedModeTabModelOrchestratorUnitTest {
 
     @Test
     public void testDestroy() {
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.createNullable());
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         Holder<Boolean> storesInitializedCalled = new Holder<>(false);
         TabModelOrchestratorObserver observer =
@@ -370,26 +318,9 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testDeclutterPassCompletionReleasesLease() {
         TabArchiveSettings.getInstance().setArchiveEnabled(/* enabled= */ true);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
@@ -407,26 +338,10 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testRecurringDeclutterPassSchedulesAndAcquiresLease() {
         TabArchiveSettings.getInstance().setArchiveEnabled(/* enabled= */ true);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
@@ -453,26 +368,10 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     public void testRecurringDeclutterPassResumesWhenArchiveReEnabled() {
         TabArchiveSettings.getInstance().setArchiveEnabled(/* enabled= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
@@ -511,26 +410,9 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testRescuePassCompletionReleasesLease() {
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
@@ -547,26 +429,8 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testDeclutterLeaseDisabledWhenFlagDisabled() {
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
@@ -579,25 +443,10 @@ public class TabbedModeTabModelOrchestratorUnitTest {
 
     @Test
     public void testOnNativeLibraryReadyRegistersActivityOrchestratorImmediately() {
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(false);
-        when(mTabWindowManager.requestSelector(
-                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new Pair<>(0, mTabModelSelector));
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
-
-        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
-        orchestrator.createTabModels(
-                mChromeActivity,
-                mModalDialogManager,
-                mProfileProviderSupplier,
-                mTabCreatorManager,
-                mNextTabPolicySupplier,
-                mMismatchedIndicesHandler,
-                0,
-                SupportedProfileType.MIXED);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        TabbedModeTabModelOrchestrator orchestrator =
+                createOrchestratorWithMockSelector(/* tabStateInitialized= */ false);
 
         assertFalse(ArchivedTabModelOrchestrator.isOrchestratorRegistered(orchestrator));
         orchestrator.onNativeLibraryReady(mTabContentManager);
@@ -660,11 +509,10 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.DEFER_ARCHIVED_TAB_MODEL_CREATION)
     public void testArchivedTabModelDeferredTask_queuesImmediatelyWhenFlagDisabled() {
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
-        when(mTab.isLoading()).thenReturn(true);
         TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
+        verify(mTabModelSelector, never()).getCurrentTab();
         verify(mDeferredStartupHandler).addDeferredTask(any());
         verify(mDeferredStartupHandler).queueDeferredTasksOnIdleHandler();
         assertFalse(mDeferredStartupPostedSupplier.hasObservers());
@@ -674,12 +522,11 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @EnableFeatures(ChromeFeatureList.DEFER_ARCHIVED_TAB_MODEL_CREATION)
     public void
             testArchivedTabModelDeferredTask_queuesImmediatelyWhenDeferredStartupAlreadyPosted() {
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
-        when(mTab.isLoading()).thenReturn(true);
         mDeferredStartupPostedSupplier.set(true);
         TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
+        verify(mTabModelSelector, never()).getCurrentTab();
         verify(mDeferredStartupHandler).addDeferredTask(any());
         verify(mDeferredStartupHandler).queueDeferredTasksOnIdleHandler();
         assertFalse(mDeferredStartupPostedSupplier.hasObservers());
@@ -691,6 +538,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
             testArchivedTabModelDeferredTask_unsubscribesWithoutTouchingDeferredStartupOnDestroy() {
         when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         when(mTab.isLoading()).thenReturn(true);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
         TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
@@ -698,8 +546,6 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         verify(mDeferredStartupHandler, never()).addDeferredTask(any());
         verify(mDeferredStartupHandler, never()).queueDeferredTasksOnIdleHandler();
 
-        // Required by ActiveTabCache#stopTracking when mShadowTabPersistentStore is destroyed.
-        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
         orchestrator.destroy();
         assertFalse(mDeferredStartupPostedSupplier.hasObservers());
         verify(mDeferredStartupHandler, never()).addDeferredTask(any());
@@ -715,6 +561,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     public void testArchivedTabModelDeferredTask_cancelsQueuedTaskOnDestroy() {
         when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         when(mTab.isLoading()).thenReturn(true);
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
         TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.onNativeLibraryReady(mTabContentManager);
@@ -722,8 +569,6 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
         verify(mDeferredStartupHandler).queueDeferredTasksOnIdleHandler();
 
-        // Required by ActiveTabCache#stopTracking when mShadowTabPersistentStore is destroyed.
-        when(mTabModel.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
         orchestrator.destroy();
 
         mRunnableCaptor.getValue().run();
@@ -733,27 +578,36 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.DEFER_ARCHIVED_TAB_MODEL_CREATION)
     public void testArchivedTabModelDeferredTask_ignoresCallAfterDestroy() {
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
-        when(mTab.isLoading()).thenReturn(true);
         TabbedModeTabModelOrchestrator orchestrator = createOrchestratorForDeferredTaskTest();
 
         orchestrator.destroy();
         orchestrator.onNativeLibraryReady(mTabContentManager);
 
+        verify(mTabModelSelector, never()).getCurrentTab();
         verify(mDeferredStartupHandler, never()).addDeferredTask(any());
         verify(mDeferredStartupHandler, never()).queueDeferredTasksOnIdleHandler();
         assertFalse(mDeferredStartupPostedSupplier.hasObservers());
     }
 
     private TabbedModeTabModelOrchestrator createOrchestratorForDeferredTaskTest() {
-        when(mTabModel.getProfile()).thenReturn(mProfile);
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
+        return createOrchestratorWithMockSelector(/* tabStateInitialized= */ true);
+    }
+
+    private TabbedModeTabModelOrchestrator createOrchestratorWithMockSelector(
+            boolean tabStateInitialized) {
+        when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
+        when(mTabModelSelector.getCurrentTabModelSupplier())
+                .thenReturn(ObservableSuppliers.createMonotonic(mTabModel));
         when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        when(mTabModelSelector.getProfile(anyBoolean())).thenReturn(mProfile);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mTabStateStorageService.generateKey(any())).thenReturn(new byte[1]);
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(tabStateInitialized);
         when(mTabWindowManager.requestSelector(
                         any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new Pair<>(0, mTabModelSelector));
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
         DeferredStartupHandler.setInstanceForTests(mDeferredStartupHandler);
 
         TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
