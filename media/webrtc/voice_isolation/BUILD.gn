@@ -31,16 +31,16 @@ source_set("voice_isolation") {
   defines = [ "IS_MEDIA_WEBRTC_IMPL" ]
 
   deps = [
+    "//third_party/litert:tflite_public_headers",
     "//third_party/tflite:buildflags",
-    "//third_party/tflite:tflite_public_headers",
   ]
 
   public_deps = [
     "//base",
     "//components/optimization_guide/core/inference:op_resolver",
     "//media",
+    "//third_party/litert:tflite",
     "//third_party/pffft",
-    "//third_party/tflite",
   ]
 }
 
@@ -69,7 +69,7 @@ source_set("test_support") {
   ]
   public_deps = [
     "//third_party/flatbuffers",
-    "//third_party/tflite",
+    "//third_party/litert:tflite",
   ]
   data = [ "test_model_stateful_1_2_160_2.tflite" ]
 }
@@ -84,7 +84,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/flatbuffers",
-    "//third_party/tflite",
+    "//third_party/litert:tflite",
   ]
   sources = [
     "band_split_voice_isolation_unittest.cc",
@@ -108,7 +108,7 @@ source_set("perftests") {
     "//media/webrtc",
     "//testing/gtest",
     "//testing/perf",
-    "//third_party/tflite",
+    "//third_party/litert:tflite",
   ]
 }
 

@@ -8,9 +8,6 @@ import("//media/media_options.gni")
 import("//testing/test.gni")
 
 source_set("audio") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   sources = [
     "audio_manager_power_user.h",
     "crossfader.cc",
@@ -132,7 +129,7 @@ source_set("audio") {
 
     public_deps += [
       "//media/webrtc",
-      "//third_party/tflite",
+      "//third_party/litert:tflite",
     ]
   }
 
@@ -163,9 +160,6 @@ component("testing_api_support") {
 }
 
 source_set("tests") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   testonly = true
 
   sources = [
@@ -209,7 +203,7 @@ source_set("tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/flatbuffers",
-    "//third_party/tflite",
+    "//third_party/litert:tflite",
   ]
 
   if (is_win || is_mac || is_linux || is_chromeos) {

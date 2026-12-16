@@ -15,7 +15,7 @@
 #include "services/audio/ml_model_manager.h"
 #include "services/audio/test/fake_ml_model_handles.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/tflite/src/tensorflow/lite/model_builder.h"
+#include "third_party/litert/src/tflite/model_builder.h"
 
 namespace audio {
 namespace {

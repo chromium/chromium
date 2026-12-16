@@ -38,7 +38,7 @@ component("webrtc") {
     deps += [ "//components/optimization_guide/core/inference:op_resolver" ]
   }
 
-  public_deps = [ "//third_party/tflite" ]
+  public_deps = [ "//third_party/litert:tflite" ]
 
   if (chrome_wide_echo_cancellation_supported) {
     public_deps += [ "//media/webrtc/voice_isolation" ]

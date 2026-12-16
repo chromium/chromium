@@ -18,9 +18,9 @@
 #include "base/path_service.h"
 #include "base/test/insecure_random_generator.h"
 #include "media/webrtc/voice_isolation/stft_voice_isolation.h"
-#include "third_party/tflite/src/tensorflow/lite/model_builder.h"
-#include "third_party/tflite/src/tensorflow/lite/schema/schema_generated.h"
-#include "third_party/tflite/src/tensorflow/lite/version.h"
+#include "third_party/litert/src/tflite/model_builder.h"
+#include "third_party/litert/src/tflite/schema/schema_generated.h"
+#include "third_party/litert/src/tflite/version.h"
 
 namespace media {
 

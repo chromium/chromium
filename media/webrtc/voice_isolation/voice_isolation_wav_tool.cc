@@ -27,7 +27,7 @@
 #include "media/base/audio_parameters.h"
 #include "media/base/audio_sample_types.h"
 #include "media/webrtc/voice_isolation/voice_isolation.h"
-#include "third_party/tflite/src/tensorflow/lite/model_builder.h"
+#include "third_party/litert/src/tflite/model_builder.h"
 
 int main(int argc, char** argv) {
   // Needed by singletons and histograms, e.g. the ThreadPool startup metrics.

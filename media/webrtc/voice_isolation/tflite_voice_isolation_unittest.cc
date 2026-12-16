@@ -25,8 +25,8 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/flatbuffers/src/include/flatbuffers/flatbuffers.h"
-#include "third_party/tflite/src/tensorflow/lite/schema/schema_generated.h"
-#include "third_party/tflite/src/tensorflow/lite/version.h"
+#include "third_party/litert/src/tflite/schema/schema_generated.h"
+#include "third_party/litert/src/tflite/version.h"
 
 namespace media {
 namespace {

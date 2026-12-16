@@ -15,7 +15,7 @@
 #include "build/build_config.h"
 #include "media/webrtc/ml_model_handle.h"
 #include "services/audio/ml_model_manager.h"
-#include "third_party/tflite/src/tensorflow/lite/model_builder.h"
+#include "third_party/litert/src/tflite/model_builder.h"
 
 namespace audio {
 

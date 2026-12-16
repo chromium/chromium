@@ -6,7 +6,7 @@ include_rules = [
    "+media/webrtc",
    "+sandbox",
    "+services/audio/public",
-   "+third_party/tflite",
+   "+third_party/litert/src/tflite",
    "+ui/base",
 ]
 

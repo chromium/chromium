@@ -28,7 +28,7 @@
 #include "media/webrtc/voice_isolation/voice_isolation_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/perf/perf_result_reporter.h"
-#include "third_party/tflite/src/tensorflow/lite/model_builder.h"
+#include "third_party/litert/src/tflite/model_builder.h"
 
 // Local comparison tool for measuring Voice Isolation CPU cost per call. This
 // benchmark is not run by continuous integration; by default it runs on the

@@ -47,7 +47,7 @@ source_set("test_support") {
     public_deps = [
       "//media/webrtc",
       "//media/webrtc/voice_isolation:test_support",
-      "//third_party/tflite",
+      "//third_party/litert:tflite",
     ]
   }
 }
