@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/webauthn/gpm_pin_service.h"
 #include "device/fido/public/features.h"
 
@@ -31,6 +32,7 @@ GpmPinServiceFactory::GpmPinServiceFactory()
     : ProfileKeyedServiceFactory("GpmPinService",
                                  ProfileSelections::BuildForRegularProfile()) {
   CHECK(base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys));
+  DependsOn(IdentityManagerFactory::GetInstance());
 }
 
 GpmPinServiceFactory::~GpmPinServiceFactory() = default;
@@ -39,7 +41,9 @@ std::unique_ptr<KeyedService>
 GpmPinServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   CHECK(base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys));
-  return std::make_unique<GpmPinService>();
+  Profile* profile = Profile::FromBrowserContext(context);
+  return std::make_unique<GpmPinService>(
+      IdentityManagerFactory::GetForProfile(profile));
 }
 
 }  // namespace webauthn

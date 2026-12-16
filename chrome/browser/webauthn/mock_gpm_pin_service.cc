@@ -6,7 +6,8 @@
 
 namespace webauthn {
 
-MockGpmPinService::MockGpmPinService() = default;
+MockGpmPinService::MockGpmPinService()
+    : GpmPinService(/*identity_manager=*/nullptr) {}
 
 MockGpmPinService::~MockGpmPinService() = default;
 

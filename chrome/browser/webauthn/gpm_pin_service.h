@@ -8,11 +8,16 @@
 #include <optional>
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm_pin_availability.h"
 #include "components/keyed_service/core/keyed_service.h"
 
 struct CoreAccountInfo;
+
+namespace signin {
+class IdentityManager;
+}  // namespace signin
 
 namespace webauthn {
 
@@ -50,10 +55,17 @@ class GpmPinService : public KeyedService {
   using DoesPinExistCallback =
       base::OnceCallback<void(std::optional<bool> pin_exists)>;
 
-  GpmPinService();
+  // `identity_manager` may be null; every operation then asynchronously
+  // reports failure or an unknown state. When non-null, `identity_manager`
+  // must outlive `GpmPinService` (or remain valid until `Shutdown()` is
+  // called).
+  explicit GpmPinService(signin::IdentityManager* identity_manager);
   GpmPinService(const GpmPinService&) = delete;
   GpmPinService& operator=(const GpmPinService&) = delete;
   ~GpmPinService() override;
+
+  // KeyedService:
+  void Shutdown() override;
 
   // Fetches the PIN from the security domain service, falling back to the
   // locally cached state if that fails. Call before prompting for the PIN so
@@ -74,6 +86,11 @@ class GpmPinService : public KeyedService {
   // Checks whether a GPM PIN exists for `account`.
   virtual void DoesPinExist(const CoreAccountInfo& account,
                             DoesPinExistCallback callback);
+
+ private:
+  bool IsCurrentPrimaryAccount(const CoreAccountInfo& account) const;
+
+  raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
 };
 
 }  // namespace webauthn
