@@ -395,9 +395,8 @@ void CheckCurrentURLContainsString(std::string string) {
         performAction:grey_tap()];
 
   } else {
-    id<GREYMatcher> cancelButton = grey_anyOf(
-        grey_accessibilityID(kOmniboxPopupCloseButtonAccessibilityIdentifier),
-        grey_accessibilityID(kOmniboxCancelButtonAccessibilityIdentifier), nil);
+    id<GREYMatcher> cancelButton =
+        grey_accessibilityID(kOmniboxCancelButtonAccessibilityIdentifier);
     [[EarlGrey
         selectElementWithMatcher:grey_allOf(cancelButton,
                                             grey_sufficientlyVisible(), nil)]

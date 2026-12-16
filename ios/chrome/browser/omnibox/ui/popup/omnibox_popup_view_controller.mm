@@ -29,7 +29,6 @@
 #import "ios/chrome/browser/omnibox/ui/popup/row/omnibox_popup_row_delegate.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/elements/self_sizing_table_view.h"
-#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -56,12 +55,6 @@ const CGFloat kHeaderPaddingBottom = 10.0f;
 const CGFloat kHeaderPadding = 2.0f;
 /// Top padding for table view headers.
 const CGFloat kHeaderTopPadding = 16.0f;
-/// The size for the close button.
-const CGFloat kCloseButtonSize = 30.0f;
-/// The alpha for the close button.
-const CGFloat kCloseButtonAlpha = 0.6f;
-/// The padding for the close button.
-const CGFloat kCloseButtonPadding = 16.0f;
 }  // namespace
 
 @interface OmniboxPopupViewController () <
@@ -135,10 +128,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
   OmniboxPresentationContext _presentationContext;
   // Table view that displays the results.
   SelfSizingTableView* _tableView;
-  // Close button.
-  UIButton* _closeButton;
-  // Top constraints for the table view.
-  NSLayoutConstraint* _constraintTableToCloseButton;
   // The additional vertical insets for the content of the popup.
   UIEdgeInsets _additionalVerticalContentInset;
   raw_ptr<favicon::LargeIconService> _largeIconService;
@@ -259,7 +248,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
   }
 
   _useBottomOmniboxInPopup = useBottomOmniboxInPopup;
-  [self updateCloseButtonVisibility];
   [_tableView reloadData];
 }
 
@@ -270,30 +258,9 @@ const CGFloat kCloseButtonPadding = 16.0f;
 
   [self configureCarouselAttributeProvider];
   [self setupTableView];
-  [self setupCloseButton];
   [self.view addSubview:_tableView];
-  [self.view addSubview:_closeButton];
 
-  AddSameConstraintsToSides(_tableView, self.view,
-                            LayoutSides::kBottom | LayoutSides::kHorizontal);
-  AddSameConstraintsToSidesWithInsets(
-      _closeButton, self.view, LayoutSides::kTop | LayoutSides::kTrailing,
-      NSDirectionalEdgeInsetsMake(kCloseButtonPadding, 0, 0,
-                                  kCloseButtonPadding));
-  AddSizeConstraints(_closeButton,
-                     CGSizeMake(kCloseButtonSize, kCloseButtonSize));
-
-  _constraintTableToCloseButton =
-      [_tableView.topAnchor constraintEqualToAnchor:_closeButton.bottomAnchor];
-  _constraintTableToCloseButton.priority = UILayoutPriorityRequired;
-
-  [self updateCloseButtonVisibility];
-
-  NSLayoutConstraint* constraintTableToContainerTop =
-      [_tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor];
-  constraintTableToContainerTop.priority =
-      _constraintTableToCloseButton.priority - 1;
-  [NSLayoutConstraint activateConstraints:@[ constraintTableToContainerTop ]];
+  AddSameConstraints(_tableView, self.view);
 
   // Initialize the same size as the parent view, autoresize will correct this.
   [self.view setFrame:CGRectZero];
@@ -318,7 +285,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
 - (void)viewDidAppear:(BOOL)animated {
   [super viewDidAppear:animated];
   [self adjustMarginsToMatchOmniboxWidth];
-  [self updateCloseButtonVisibility];
 }
 
 - (void)viewWillTransitionToSize:(CGSize)size
@@ -1127,19 +1093,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
 
 #pragma mark - Private Methods
 
-- (BOOL)showCloseButton {
-  BOOL allowedInContext =
-      _presentationContext != OmniboxPresentationContext::kComposebox &&
-      _presentationContext != OmniboxPresentationContext::kLensOverlay;
-  return _useBottomOmniboxInPopup && IsPortrait(self.view.window) &&
-         allowedInContext;
-}
-
-- (void)updateCloseButtonVisibility {
-  _constraintTableToCloseButton.active = [self showCloseButton];
-  _closeButton.hidden = ![self showCloseButton];
-}
-
 - (void)configureCarouselAttributeProvider {
   if (self.largeIconService) {
     _carouselAttributeProvider = [[FaviconAttributesProvider alloc]
@@ -1198,32 +1151,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
     _touchDownPrerenderRecognizer.prerenderDelegate = self;
     [_tableView addGestureRecognizer:_touchDownPrerenderRecognizer];
   }
-}
-
-- (void)setupCloseButton {
-  _closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
-  _closeButton.translatesAutoresizingMaskIntoConstraints = NO;
-  UIImageSymbolConfiguration* symbolConfiguration = [UIImageSymbolConfiguration
-      configurationWithPointSize:kCloseButtonSize
-                          weight:UIImageSymbolWeightRegular
-                           scale:UIImageSymbolScaleMedium];
-  UIImage* buttonImage = SymbolWithPalette(
-      SymbolWithConfiguration(SymbolXMarkCircleFill, symbolConfiguration), @[
-        [[UIColor tertiaryLabelColor]
-            colorWithAlphaComponent:kCloseButtonAlpha],
-        [UIColor tertiarySystemFillColor]
-      ]);
-  [_closeButton setImage:buttonImage forState:UIControlStateNormal];
-
-  [_closeButton addTarget:self
-                   action:@selector(closeButtonTapped)
-         forControlEvents:UIControlEventTouchUpInside];
-  _closeButton.accessibilityIdentifier =
-      kOmniboxPopupCloseButtonAccessibilityIdentifier;
-}
-
-- (void)closeButtonTapped {
-  [self.mutator closeButtonTapped];
 }
 
 /// Returns suggestion at `indexPath` if available.
@@ -1390,7 +1317,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
   }
   [self updateBackgroundColor];
   [self updateTableViewForCurrentSizeClass];
-  [self updateCloseButtonVisibility];
   [self adjustMarginsToMatchOmniboxWidth];
   [self.mutator onTraitCollectionChange];
 }
