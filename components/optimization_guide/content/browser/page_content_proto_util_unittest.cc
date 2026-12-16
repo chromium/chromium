@@ -1561,8 +1561,7 @@ TEST_F(PageContentProtoUtilTest, ConvertFormControlData) {
   form_control_node->content_attributes->form_control_data->is_checked = true;
   form_control_node->content_attributes->form_control_data->is_required = false;
   form_control_node->content_attributes->form_control_data->is_readonly = true;
-  // Provide interaction info so we can verify the temporary mapping from
-  // read-only to disabled while the proto lacks a dedicated field.
+  // Provide interaction info to verify read-only is not mapped to disabled.
   form_control_node->content_attributes->node_interaction_info =
       blink::mojom::AIPageContentNodeInteractionInfo::New();
   form_control_node->content_attributes->node_interaction_info->is_disabled =
@@ -1612,12 +1611,11 @@ TEST_F(PageContentProtoUtilTest, ConvertFormControlData) {
   EXPECT_EQ(form_control_data_proto.placeholder(), "placeholder");
   EXPECT_TRUE(form_control_data_proto.is_checked());
   EXPECT_FALSE(form_control_data_proto.is_required());
-  // Read-only is mapped to disabled until deprecation.
-  EXPECT_TRUE(page_content.proto.root_node()
-                  .children_nodes(0)
-                  .content_attributes()
-                  .interaction_info()
-                  .is_disabled());
+  EXPECT_FALSE(page_content.proto.root_node()
+                   .children_nodes(0)
+                   .content_attributes()
+                   .interaction_info()
+                   .is_disabled());
   EXPECT_TRUE(form_control_data_proto.is_readonly());
   ASSERT_EQ(form_control_data_proto.select_options_size(), 2);
   EXPECT_EQ(form_control_data_proto.select_options(0).value(), "option value");

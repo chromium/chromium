@@ -938,16 +938,6 @@ base::expected<void, AIPageContentError> ConvertAttributes(
     ConvertNodeInteractionInfo(*mojom_attributes.node_interaction_info,
                                proto_attributes->mutable_interaction_info());
   }
-  if (mojom_attributes.node_interaction_info &&
-      mojom_attributes.form_control_data &&
-      mojom_attributes.form_control_data->is_readonly) {
-    // Temporarily map readonly to disabled. This is a lossy workaround that
-    // preserves "do not edit" intent for consumers that only read proto data.
-    //
-    // TODO(linnan): Remove when consumers are migrated to
-    // FormControlData.is_readonly.
-    proto_attributes->mutable_interaction_info()->set_is_disabled(true);
-  }
 
   if (mojom_attributes.text_info) {
     if (mojom_attributes.attribute_type !=
