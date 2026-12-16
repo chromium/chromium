@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Fermer la carte.</translation>
 <translation id="4861953997778766866">Tout le monde peut modifier vos groupes d'onglets partagés</translation>
 <translation id="4871719318659334896">Fermer le groupe</translation>
+<translation id="4873349390401707819">Ajoutez des onglets à votre recherche</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restaurer et ouvrir le groupe d'onglets <ph name="TITLE_OF_GROUP" /> de couleur <ph name="COLOR_NAME" /> comprenant <ph name="TABS_COUNT_ONE" /> onglet.}one{Restaurer et ouvrir le groupe d'onglets <ph name="TITLE_OF_GROUP" /> de couleur <ph name="COLOR_NAME" /> comprenant <ph name="TABS_COUNT_MANY" /> onglet.}other{Restaurer et ouvrir le groupe d'onglets <ph name="TITLE_OF_GROUP" /> de couleur <ph name="COLOR_NAME" /> comprenant <ph name="TABS_COUNT_MANY" /> onglets.}}</translation>
 <translation id="4881695831933465202">Ouvrir</translation>
 <translation id="4894777338623123366">Partage de l'écran de l'onglet en cours</translation>

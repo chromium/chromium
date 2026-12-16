@@ -2624,6 +2624,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3786224729726357296">Kustuta saidi <ph name="SITE" /> andmed ja load</translation>
 <translation id="3786890785076278600">Staatiline rida</translation>
 <translation id="3787434344076711519">Tõlke ootel</translation>
+<translation id="378881628763859478">Teie järgmine koosolek on homme kell <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePointi ja OneDrive'i failid</translation>
 <translation id="3789493399245366422">täisekraan, täisekraanirežiim, maksimeeri, maksimeerimine, kaasahaarav, peida tööriistariba, esitlus, F11</translation>
 <translation id="3789841737615482174">Installi</translation>
@@ -2906,6 +2907,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Seaded on salvestatud. Sünkroonimine algas.</translation>
+<translation id="4090539374356483788">Täna pole koosolekuid</translation>
 <translation id="4091346685368677743">Jaga koos süsteemiheliga. See seade vaigistatakse, et vältida heli tagasisidet.</translation>
 <translation id="4092709865241032354">Selleks et aidata Google'i paroolihalduril teie sisselogimisteavet salvestada, lisage sellele saidile oma kasutajanimi</translation>
 <translation id="4093955363990068916">Kohalik fail:</translation>
@@ -4046,6 +4048,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5357010010552553606">Täisekraani automaatne aktiveerimine pole lubatud</translation>
 <translation id="5359910752122114278">1 tulemus</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> vaheleht</translation>
+<translation id="5361178654165527562">Siin kuvatakse järgmise seitsme päeva koosolekud</translation>
 <translation id="5362741141255528695">Privaatvõtme faili valimine.</translation>
 <translation id="536278396489099088">ChromeOS-i süsteemi olek ja aruanded</translation>
 <translation id="5362916924854054326">Ära kuva SharePointi ja OneDrive'i faile</translation>
@@ -5657,6 +5660,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="71200494435060621">Liituge kasutajana <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Nutikad sidekriipsud</translation>
 <translation id="7123030151043029868">Lubatud automaatselt mitu faili alla laadida</translation>
+<translation id="7123552243137865079">Tänased ja homsed koosolekud kuvatakse siin</translation>
 <translation id="7124712201233930202">Vastuolu teie organisatsiooni reeglitega</translation>
 <translation id="7125576351373654452">Logige sisse, et saada kõigis oma seadmetes juurdepääs oma laiendustele ja muule sisule.</translation>
 <translation id="7127980134843952133">Allalaadimiste ajalugu</translation>
@@ -6614,6 +6618,7 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8160775796528709999">Lisage oma helile ja videole subtiitrid, lubades seadetes funktsiooni Reaalajas subtiitrid</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Jätka sirvimist</translation>
+<translation id="8162119658466024976">Teie järgmise koosoleku aeg on <ph name="DAY" /> kell <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Teisalda vaheleht uude aknasse}other{Teisalda vahelehed uude aknasse}}</translation>
 <translation id="8163152278172770963">Ära luba saitidel automaatselt pilt pildis režiimi siseneda</translation>
 <translation id="8163708146810922598">vanimad</translation>

@@ -2615,6 +2615,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="3786224729726357296">Odstrániť dáta a povolenia webu <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statická čiara</translation>
 <translation id="3787434344076711519">Čaká sa na preklad</translation>
+<translation id="378881628763859478">Vaše ďalšie stretnutie je zajtra o <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Súbory SharePoint a OneDrive</translation>
 <translation id="3789493399245366422">celá obrazovka, maximalizovať, pohlcujúci, skryť panel s nástrojmi, prezentácia, F11</translation>
 <translation id="3789841737615482174">Inštalovať</translation>
@@ -2896,6 +2897,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Nastavenia boli uložené. Synchronizácia sa začala.</translation>
+<translation id="4090539374356483788">Dnes nemáte žiadne stretnutia</translation>
 <translation id="4091346685368677743">Zdieľať so zvukom systému. Zvuk tohto zariadenia sa vypne, aby nedochádzalo k spätnej väzbe.</translation>
 <translation id="4092709865241032354">Ak chcete pomôcť Správcovi hesiel Google ukladať vaše prihlasovacie údaje, pridajte si používateľské meno pre tento web</translation>
 <translation id="4093955363990068916">Miestny súbor:</translation>
@@ -4029,6 +4031,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5357010010552553606">Automatický prechod na celú obrazovku nie je povolený</translation>
 <translation id="5359910752122114278">1 výsledok</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> karta</translation>
+<translation id="5361178654165527562">Tu sa zobrazia stretnutia na nasledujúcich sedem dní</translation>
 <translation id="5362741141255528695">Vybrať súbor súkromného kľúča.</translation>
 <translation id="536278396489099088">Stav a reporty systému ChromeOS</translation>
 <translation id="5362916924854054326">Nezobrazovať súbory SharePoint a OneDrive</translation>
@@ -5643,6 +5646,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="71200494435060621">Pripojte sa ako <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Inteligentné pomlčky</translation>
 <translation id="7123030151043029868">Môže automaticky sťahovať viacero súborov</translation>
+<translation id="7123552243137865079">Tu sa zobrazia stretnutia na dnes a zajtra</translation>
 <translation id="7124712201233930202">Pravidlá vašej organizácie neboli splnené</translation>
 <translation id="7125576351373654452">Prihláste sa a získajte tak vo všetkých svojich zariadeniach rozšírenia a ďalšie položky</translation>
 <translation id="7127980134843952133">História sťahovania</translation>
@@ -6597,6 +6601,7 @@ Súbor kľúča uložte na bezpečné miesto. Budete ho potrebovať na vytvoreni
 <translation id="8160775796528709999">Zapnite v nastaveniach živý prepis a získajte pre svoj zvuk a video titulky</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Pokračovať v prehliadaní</translation>
+<translation id="8162119658466024976">Vaše ďalšie stretnutie: <ph name="DAY" /> o <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Presunúť kartu do nového okna}few{Presunúť karty do nového okna}many{Presunúť karty do nového okna}other{Presunúť karty do nového okna}}</translation>
 <translation id="8163152278172770963">Nepovoliť webom automaticky spúšťať obraz v obraze</translation>
 <translation id="8163708146810922598">najstaršie</translation>

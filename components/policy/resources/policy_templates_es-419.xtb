@@ -3521,6 +3521,15 @@ Si el valor se establece en <ph name="DEFAULT_ENUM_VALUE" />, se aplica el compo
 Si el valor se establece en <ph name="ENABLED_ENUM_VALUE" />, las entidades se detectan, se subrayan y se activan si presionas una vez o mantienes presionado.
 Si el valor se establece como <ph name="DISABLED_ENUM_VALUE" />, las entidades no se detectan y no se pueden realizar acciones.
 Si el valor se establece como <ph name="LONGPRESSONLY_ENUM_VALUE" />, se detectan las entidades y solo se puede realizar una acción si se mantiene presionado.</translation>
+<translation id="3007580483324589978">Esta política dejó de estar disponible en la versión M150 y no tiene efecto a partir de la versión M161, ya que se quitó la compatibilidad con el perfil móvil.
+
+      Antes de la versión M161, esta política configuraba el directorio que <ph name="PRODUCT_NAME" /> usaba para almacenar la copia móvil de los perfiles si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estaba habilitada. Si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estaba inhabilitada o no se había establecido, no se usaba el valor almacenado en ella.
+
+      Consulta la lista de variables que se pueden usar en https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables.
+
+      En plataformas que no son de Windows, se debía establecer esta política para que funcionaran los perfiles móviles.
+
+      En Windows, si no se establecía esta política, se usaba la ruta de acceso predeterminada del perfil móvil.</translation>
 <translation id="3010907817113180883">Tasa de recopilación de la señal de monitoreo de funcionamiento de la actividad del dispositivo en milisegundos.</translation>
 <translation id="3015732569734756809">Cuando el control con gestos faciales está activo, puedes usar la cabeza para controlar el cursor del mouse y usar
 gestos faciales para realizar acciones del sistema. Esto te permite controlar tu dispositivo
@@ -9080,6 +9089,11 @@ Nota: Esta política solo se aplica a las plataformas que admiten extensiones.</
 <translation id="6362589180545896213">Inhabilitar la decodificación de video acelerada por hardware mediante GPU</translation>
 <translation id="6362805033373293870">Permitir el Organizador de pestañas sin mejorar los modelos de IA.</translation>
 <translation id="6363485842496031347">La configuración de la combinación de teclas Borrar usa la combinación de teclas que contiene la tecla modificadora alt</translation>
+<translation id="6364012476388926576">Esta política dejó de estar disponible en la versión M150 y no tiene efecto a partir de la versión M161, ya que se quitó la compatibilidad con el perfil móvil. Los administradores deben dejar de usar esta configuración y migrar a otra; <ph name="PRODUCT_NAME" /> ya no leerá ni actualizará los datos del perfil móvil.
+
+      Antes de M161, habilitar este parámetro de configuración hacía que los parámetros de configuración almacenados en los perfiles de <ph name="PRODUCT_NAME" />, como favoritos, datos de Autocompletar, contraseñas, etc., también se escribieran en un archivo almacenado en la carpeta del perfil de usuario móvil o en una ubicación especificada por el administrador a través de la política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. Si se habilitaba esta política, se inhabilitaba la sincronización en la nube.
+
+      Si esta política estaba inhabilitada o no se establecía, solo se usaban los perfiles locales normales.</translation>
 <translation id="6364336078281746235">Forzar la prioridad en primer plano para URLs específicas</translation>
 <translation id="6366574325767783825">Si estableces la política como verdadera o no la estableces, <ph name="PRODUCT_NAME" /> aceptará contenidos web que se presenten como intercambios HTTP firmados.
 

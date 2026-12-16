@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Loka spjaldi.</translation>
 <translation id="4861953997778766866">Allir geta gert breytingar á samnýttu flipahópunum þínum</translation>
 <translation id="4871719318659334896">Loka hópi</translation>
+<translation id="4873349390401707819">Bættu flipum við leitina þína</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Endurheimtu og opnaðu flipahópinn <ph name="TITLE_OF_GROUP" /> með <ph name="TABS_COUNT_ONE" /> flipa, <ph name="COLOR_NAME" /> á litinn.}one{Endurheimtu og opnaðu flipahópinn <ph name="TITLE_OF_GROUP" /> með <ph name="TABS_COUNT_MANY" /> flipa, <ph name="COLOR_NAME" /> á litinn.}other{Endurheimtu og opnaðu flipahópinn <ph name="TITLE_OF_GROUP" /> með <ph name="TABS_COUNT_MANY" /> flipum, <ph name="COLOR_NAME" /> á litinn.}}</translation>
 <translation id="4881695831933465202">Opna</translation>
 <translation id="4894777338623123366">Deilir flipa</translation>

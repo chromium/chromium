@@ -97,6 +97,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1090126737595388931">Nessuna applicazione in esecuzione in background</translation>
 <translation id="109038914521989341">Indica il motivo per cui desideri copiare questi dati:</translation>
 <translation id="1092336815781089546">Disattiva per passare alla pagina Focus</translation>
+<translation id="1092750063697752984">Il tuo smartphone utilizza un account diverso con più informazioni salvate. Per portare l'account su questo computer, crea un profilo in una nuova finestra. Le schede correnti rimangono aperte.</translation>
 <translation id="1094158807129647987">Chiedi informazioni su "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Gestore delle password di Google sul web</translation>
 <translation id="1097016918605049747">Impossibile tradurre questa pagina</translation>
@@ -112,6 +113,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1108938384783527433">Sincronizzazione della cronologia</translation>
 <translation id="1109482864356262001">Le funzionalità che richiedono sensori di movimento o della luce non funzioneranno</translation>
 <translation id="1110155001042129815">Attendi</translation>
+<translation id="1110313526420181175">Passa all'account su un altro dispositivo</translation>
 <translation id="111168944932507021">Seleziona gruppo di schede</translation>
 <translation id="1112227834592480032">Seleziona il pulsante Google Lens, quindi fai clic e trascina su un problema</translation>
 <translation id="1112420131909513020">Una scheda in secondo piano sta usando il Bluetooth</translation>
@@ -390,6 +392,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Rimuovi app}other{Rimuovi app}}</translation>
 <translation id="1419086691207546433">Aggiungi estensioni per mantenere l'organizzazione, semplificare le attività e migliorare la navigazione</translation>
 <translation id="1419274664315195766">Controllo ultimo aggiornamento:</translation>
+<translation id="14201241782450007">Il tuo tablet utilizza un account diverso con più informazioni salvate. Puoi utilizzare quell'account anche su questo computer. Le schede correnti rimangono aperte.</translation>
 <translation id="1421334842435688311">Informazioni sulla posizione della cella</translation>
 <translation id="1421514190500081936">Inserisci un motivo per il download di questi dati:</translation>
 <translation id="1422159345171879700">Carica script non sicuri</translation>
@@ -2254,6 +2257,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3429174588714165399">Crea una scorciatoia per questa pagina</translation>
 <translation id="343084100869297747">Le app web isolate seguono automaticamente questa impostazione</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> - <ph name="MEMORY_VALUE" /> di spazio liberato</translation>
+<translation id="3433226814703931041">Passa all'account sul tuo smartphone</translation>
 <translation id="3434025015623587566">Gestore delle password di Google richiede un maggiore accesso</translation>
 <translation id="3434512374684753970">Audio e video</translation>
 <translation id="3435738964857648380">Sicurezza</translation>
@@ -2357,6 +2361,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="354949590254473526">Inserisci un URL Query DNS personalizzato</translation>
 <translation id="3549827561154008969">Download ripreso</translation>
 <translation id="3551320343578183772">Chiudi scheda</translation>
+<translation id="3552587109852915854">Il tuo tablet utilizza un account diverso con più informazioni salvate. Per portare quell'account su questo computer, crea un profilo in una nuova finestra. Le schede correnti rimangono aperte.</translation>
 <translation id="3553442438687311630">Autenticazione Microsoft</translation>
 <translation id="3554493885489666172">Il dispositivo è gestito da <ph name="PROFILE_NAME" />. Gli amministratori possono accedere ai dati in qualsiasi profilo su questo dispositivo.</translation>
 <translation id="3555812735919707620">Rimuovi estensione</translation>
@@ -2811,6 +2816,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3980708588513986958">Visualizza e gestisci le tue skill</translation>
 <translation id="398095528354975981">Nascondi queste schede</translation>
 <translation id="3981760180856053153">È stato inserito un tipo non valido per il salvataggio.</translation>
+<translation id="398335557938868146">Cambia account</translation>
 <translation id="3983586614702900908">dispositivi di un fornitore sconosciuto</translation>
 <translation id="3984135167056005094">Non includere l'indirizzo email</translation>
 <translation id="398477389655464998">Copia link al testo evidenziato</translation>
@@ -3271,6 +3277,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4510195992002502722">Impossibile inviare il feedback. Nuovo tentativo in corso…</translation>
 <translation id="4511344327646819192">Per impedire ad altri di utilizzare la tua password, modificala su <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">Feedback</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# password}other{# password}}</translation>
 <translation id="4516395361210407049">I pulsanti della barra degli strumenti sono stati reimpostati</translation>
 <translation id="4519331665958994620">I siti possono richiedere l'autorizzazione per utilizzare la videocamera</translation>
 <translation id="452039078290142656">dispositivi sconosciuti di <ph name="VENDOR_NAME" /></translation>
@@ -3328,6 +3335,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4580596421317071374">Le password vengono salvate in <ph name="GOOGLE_PASSWORD_MANAGER" /> su questo dispositivo.</translation>
 <translation id="4582297591746054421">In genere, i siti leggono gli appunti per funzionalità come il mantenimento della formattazione del testo copiato</translation>
 <translation id="4582563038311694664">Ripristina tutte le impostazioni</translation>
+<translation id="458270732699112320">Crea un profilo per l'account su un altro dispositivo</translation>
 <translation id="4584094413232466841">Rimuovere queste informazioni dalla compilazione automatica di Chrome?</translation>
 <translation id="4584770411839426377">Finestra</translation>
 <translation id="4584836561445313300">La tua organizzazione potrà vedere e gestire i dati di navigazione esistenti, ad esempio le password e altro ancora</translation>
@@ -3452,6 +3460,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4710347732286177840">Seleziona la regione dello schermo per la domanda aggiuntiva</translation>
 <translation id="4711638718396952945">Ripristina impostazioni</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">Passa all'account sul tablet</translation>
 <translation id="4713409221649555176">Elimina alla chiusura di tutte le finestre</translation>
 <translation id="4714414859110184926">Usa le passkey</translation>
 <translation id="4715398813921022332">Gestisce molte attività, quindi un unico download copre più funzionalità</translation>
@@ -3722,6 +3731,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4992066212339426712">Riattiva audio</translation>
 <translation id="4994754230098574403">Configurazione in corso</translation>
 <translation id="4995676741161760215">On, estensione abilitata</translation>
+<translation id="4996127101220660414">Il tuo smartphone utilizza un account diverso con più informazioni salvate. Puoi utilizzare quell'account anche su questo computer. Le schede correnti rimangono aperte.</translation>
 <translation id="4997086284911172121">Nessuna connessione Internet.</translation>
 <translation id="4999850761179946438">Chiedi a Gemini informazioni su questa immagine</translation>
 <translation id="5001526427543320409">Cookie di terze parti</translation>
@@ -3867,6 +3877,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5163910114647549394">Scheda spostata alla fine della tabstrip</translation>
 <translation id="5166614864040402649">Torna alla visualizzazione affiancata aprendo Impostazioni, poi Visualizza e selezionando Pannello laterale.</translation>
 <translation id="5170568018924773124">Mostra nella cartella</translation>
+<translation id="5170728736029349208">Crea un profilo per l'account sul tablet</translation>
 <translation id="5171045022955879922">Cerca o digita un URL</translation>
 <translation id="5171343362375269016">Memoria sostituita</translation>
 <translation id="5173668317844998239">Aggiungi ed elimina le impronte salvate nel tuo token di sicurezza</translation>
@@ -4248,6 +4259,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5587592231724900065">Un'estensione controlla questa impostazione</translation>
 <translation id="5588712142463367677">Filtra i siti sulla pagina</translation>
 <translation id="5591465468509111843">Molto larga</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">Il microfono è disattivato nelle Impostazioni di sistema del Mac</translation>
 <translation id="5594899180331219722">Seleziona file</translation>
 <translation id="5595307023264033512">Spazio di archiviazione totale usato dai siti: <ph name="TOTAL_USAGE" /></translation>
@@ -6103,6 +6115,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7620616707541471029">Scegli un account per continuare</translation>
 <translation id="762200934554267613">I siti possono chiedere di accedere ad altri servizi e app su questo dispositivo</translation>
 <translation id="7622768823216805500">In genere, i siti installano gestori dei pagamenti per funzionalità di acquisto come il pagamento semplificato</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# voce di compilazione automatica}other{# voci di compilazione automatica}}</translation>
 <translation id="7625568159987162309">Visualizza le autorizzazioni e i dati memorizzati sui siti</translation>
 <translation id="7625823789272218216">Posizionamento nuova scheda a sinistra</translation>
 <translation id="762730429396410864">Imposta manualmente il livello di prestazioni della CPU segnalato ai siti web</translation>
@@ -6188,6 +6201,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="7716648931428307506">Seleziona la posizione di salvataggio della password</translation>
 <translation id="7716781361494605745">URL delle policy dell'autorità di certificazione Netscape</translation>
 <translation id="7719367874908701697">Zoom delle pagine</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# elemento dell'elenco di lettura}other{# elementi dell'elenco di lettura}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, scopri i dettagli</translation>
 <translation id="7721258531237831532">La tua organizzazione richiede un profilo</translation>
 <translation id="7724603315864178912">Taglia</translation>
@@ -6268,6 +6282,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="7810202088502699111">I popup sono stati bloccati in questa pagina.</translation>
 <translation id="7810951505946824824">La realizzazione di Chrome è stata possibile grazie al progetto open source Chromium e altri software <ph name="BEGIN_HIGHLIGHT" />open source<ph name="END_HIGHLIGHT" />.</translation>
 <translation id="7811263553491007091">Riprova o seleziona uno dei temi generati in precedenza riportati di seguito.</translation>
+<translation id="7811562792995120469">Accesso effettuato come <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">Fai clic con il tasto destro del mouse qui e seleziona "Mostra schede verticalmente"</translation>
 <translation id="7811986034759500329">Imposta nelle impostazioni di sistema</translation>
 <translation id="7812170317334653156">Google Calendar nascosto</translation>
@@ -7258,6 +7273,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8871043459130124414">Accede solo dopo aver fatto clic sull'estensione</translation>
 <translation id="8871696467337989339">Stai utilizzando una segnalazione della riga di comando non supportata: <ph name="BAD_FLAG" />. Stabilità e sicurezza ne risentiranno.</translation>
 <translation id="8871974300055371298">Impostazioni contenuti</translation>
+<translation id="8872391180696784709">Un altro dispositivo utilizza un account diverso con più informazioni salvate. Puoi utilizzare quell'account anche su questo computer. Le schede correnti rimangono aperte.</translation>
 <translation id="8872506776304248286">Apri nell'app</translation>
 <translation id="887292602123626481">Scopri di più sui motori di ricerca predefiniti</translation>
 <translation id="8873075098103007382">Organizza tutto con i gruppi di schede</translation>
@@ -7336,6 +7352,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8970887620466824814">C'è stato un problema.</translation>
 <translation id="8972513834460200407">Rivolgiti al tuo amministratore di rete per verificare che il firewall non blocchi i download dai server di Google.</translation>
 <translation id="8973263196882835828">&amp;Attiva Sottotitoli in tempo reale</translation>
+<translation id="8973364424200579960">Crea un profilo per l'account sul tuo smartphone</translation>
 <translation id="8973557916016709913">Rimuovi livello di zoom</translation>
 <translation id="897414447285476047">File di destinazione incompleto a causa di un problema di connessione.</translation>
 <translation id="8974261761101622391">Trova un'alternativa per <ph name="EXTENSION_NAME" /></translation>
@@ -7499,6 +7516,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="9133568201369135151">Raccolta dei dati diagnostici completata. Alcune delle tue informazioni personali sono incluse in questi dati.</translation>
 <translation id="9133985615769429248">Se condividi questo dispositivo con altre persone, puoi usare il blocco schermo per verificare la tua identità ogni volta che usi una password salvata</translation>
 <translation id="9134066738478820307">I siti possono usare identificatori per riprodurre contenuti protetti</translation>
+<translation id="9137727811098628699">Un altro dispositivo utilizza un account diverso con più informazioni salvate. Per portare quell'account su questo computer, crea un profilo in una nuova finestra. Le schede correnti rimangono aperte.</translation>
 <translation id="9137916601698928395">Apri link come <ph name="USER" /></translation>
 <translation id="9138978632494473300">Aggiungi scorciatoie per le seguenti posizioni:</translation>
 <translation id="9140050311673642960">Approfondisci qualcosa di nuovo</translation>

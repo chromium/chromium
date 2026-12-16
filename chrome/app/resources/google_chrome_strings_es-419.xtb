@@ -413,6 +413,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="5152381187352661267">Habilidades en Chrome</translation>
 <translation id="5163087008893166964">Te damos la bienvenida a Chrome; se abrió una nueva ventana del navegador</translation>
 <translation id="5166439563123238795">Chrome necesita permiso para hacer un seguimiento de tus manos</translation>
+<translation id="5168954962162525521">Pregunta sobre esta página</translation>
 <translation id="5169778651486082413">Usa tus contraseñas con Chrome en tu teléfono</translation>
 <translation id="5170938038195470297">No se puede usar tu perfil porque pertenece a una nueva versión de Google Chrome. Es posible que algunas características no estén disponibles. Especifica un directorio de perfil diferente o usa una nueva versión de Chrome.</translation>
 <translation id="5174969993834422967">Por lo general, bloqueas las notificaciones. Si quieres permitir que este sitio te envíe notificaciones, haz clic en el ícono de notificaciones que se encuentra en la esquina derecha de la barra de ubicación.</translation>
@@ -859,6 +860,7 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="93760716455950538">Reiniciar ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Dejar de compartir pestaña con la Búsqueda de Google}other{Dejar de compartir # pestañas con la Búsqueda de Google}}</translation>
 <translation id="945522503751344254">Enviar comentarios</translation>
+<translation id="977913350136942227">Cerrar Google Lens</translation>
 <translation id="983803489796659991">No se pudo completar la instalación porque el servidor de actualización no tiene ningún dato hash para la aplicación.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> permite alternar de un perfil de Chrome a otro</translation>
 </translationbundle>

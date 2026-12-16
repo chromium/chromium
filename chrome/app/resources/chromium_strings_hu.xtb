@@ -369,6 +369,7 @@
 <translation id="5088350632679445418">Új témaszál indítása a Keresővel</translation>
 <translation id="5123973130450702873">A Chromiumnak engedélyre van szüksége ahhoz, hogy követhesse az Ön kézmozgását</translation>
 <translation id="5141988424377517949">Nem látogatta meg mostanában. A Chromium eltávolította a következőket: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> és <ph name="PERMISSION_3" />.</translation>
+<translation id="5168954962162525521">Kérdés az oldalról</translation>
 <translation id="5171868502429358653">Bejelentkezés a Chromiumba</translation>
 <translation id="5174969993834422967">Ön általában letiltja az értesítéseket. Ha azt szeretné, hogy ez a webhely küldjön értesítéseket, kattintson a helysáv jobb sarkában lévő értesítési ikonra.</translation>
 <translation id="5174983315706567306">Nincs elég lemezterület.</translation>
@@ -701,6 +702,7 @@ A Chromium nem tudja visszaállítani a beállításait.</translation>
 <translation id="81770708095080097">Ez a fájl veszélyes, ezért a Chromium letiltotta.</translation>
 <translation id="8177354974561647890">Ha ezt a profilt szeretné használni a Keresés a Chromiummal szolgáltatással, nyissa meg a Chromiumot, és jelentkezzen be.</translation>
 <translation id="8177472873527554730">Nem található tartalom az oldalon</translation>
+<translation id="8177569936387833594">Képkereső bezárása</translation>
 <translation id="8200109504272824693">Adja meg összetett jelszavát, ha a Chromium-adatokat szeretné használni és tárolni a fiókjában (<ph name="USER_EMAIL" />)</translation>
 <translation id="820759916613250543">A kép megkeresése a Képkereső használatával</translation>
 <translation id="8221491193165283816">Ön általában letiltja az értesítéseket. Ha azt szeretné, hogy ez a webhely küldjön értesítéseket, kattintson ide.</translation>

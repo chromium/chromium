@@ -2608,6 +2608,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3786224729726357296">Vymazat data a oprávnění webu <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statická čára</translation>
 <translation id="3787434344076711519">Čekání na překlad</translation>
+<translation id="378881628763859478">Další schůzku máte zítra v <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Soubory SharePoint a OneDrive</translation>
 <translation id="3789493399245366422">celá obrazovka, maximalizovat, pohlcující, skrýt lištu, prezentace, F11</translation>
 <translation id="3789841737615482174">Instalovat</translation>
@@ -2888,6 +2889,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Nastavení byla uložena. Synchronizace byla zahájena.</translation>
+<translation id="4090539374356483788">Dnes nemáte žádné schůzky</translation>
 <translation id="4091346685368677743">Sdílet se systémovým zvukem. Zařízení bude ztlumeno, aby nedocházelo k ozvěně.</translation>
 <translation id="4092709865241032354">Pomozte Správci hesel Google s uložením vašich přihlašovacích údajů tím, že zadáte své uživatelské jméno pro tento web</translation>
 <translation id="4093955363990068916">Místní soubor:</translation>
@@ -4020,6 +4022,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5357010010552553606">Zákaz automaticky aktivovat režim celé obrazovky</translation>
 <translation id="5359910752122114278">1 výsledek</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> karta</translation>
+<translation id="5361178654165527562">Tady se zobrazí schůzky na příštích 7 dní</translation>
 <translation id="5362741141255528695">Vyberte soubor soukromého klíče.</translation>
 <translation id="536278396489099088">Stav a hlášení systému ChromeOS</translation>
 <translation id="5362916924854054326">Nezobrazovat soubory SharePoint a OneDrive</translation>
@@ -5626,6 +5629,7 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="71200494435060621">Přidat se jako <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Chytré pomlčky</translation>
 <translation id="7123030151043029868">Povolení stahovat automaticky několik souborů</translation>
+<translation id="7123552243137865079">Tady se zobrazí schůzky na dnes a zítra</translation>
 <translation id="7124712201233930202">Nejsou splněny zásady vaší organizace</translation>
 <translation id="7125576351373654452">Přihlaste se, ať máte rozšíření a další obsah na všech svých zařízeních</translation>
 <translation id="7127980134843952133">Historie stahování</translation>
@@ -6575,6 +6579,7 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="8160775796528709999">Když v nastavení povolíte okamžité titulky, budou se u zvuku a videí zobrazovat titulky</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Vrátit se k procházení</translation>
+<translation id="8162119658466024976">Další schůzka: <ph name="DAY" /> v <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Přesunout kartu do nového okna}few{Přesunout karty do nového okna}many{Přesunout karty do nového okna}other{Přesunout karty do nového okna}}</translation>
 <translation id="8163152278172770963">Nepovolovat webům automaticky aktivovat režim obrazu v obraze</translation>
 <translation id="8163708146810922598">nejstarší</translation>

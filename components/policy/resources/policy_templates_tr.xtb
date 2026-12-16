@@ -3468,6 +3468,15 @@ Değer <ph name="DEFAULT_ENUM_VALUE" /> olarak ayarlanırsa <ph name="DEFAULT_EN
 Değer <ph name="ENABLED_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanır, altları çizilir ve tek dokunuşla ya da uzun basmayla tetiklenir.
 Değer <ph name="DISABLED_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanmaz ve bunlarla ilgili işlem yapılamaz.
 Değer <ph name="LONGPRESSONLY_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanır ve bunlarla ilgili işlem yalnızca uzun basmayla yapılabilir.</translation>
+<translation id="3007580483324589978">Bu politikanın desteği M150 sürümünde sonlandırıldı ve dolaşım profili desteği kaldırıldığı için M161 sürümünden itibaren geçerli olmayacak.
+
+      M161'den önce bu politika, <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> politikası etkinleştirildiğinde profillerin dolaşım kopyasını depolamak için <ph name="PRODUCT_NAME" /> tarafından kullanılan dizini yapılandırıyordu. <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> politikası devre dışı veya ayarlanmadan bırakıldıysa bu politikada depolanan değer kullanılmıyordu.
+
+      Kullanılabilecek değişkenlerin listesi için https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables sayfasına bakın.
+
+      Windows dışı platformlarda, dolaşım profillerinin çalışması için bu politikanın ayarlanması gerekiyordu.
+
+      Windows'da ise bu politika ayarlanmadan bırakıldığında varsayılan dolaşım profili yolu kullanılıyordu.</translation>
 <translation id="3010907817113180883">Milisaniye olarak cihaz etkinliği sinyalini toplama hızı.</translation>
 <translation id="3015732569734756809">Yüzle kumanda özelliği etkinken başınızı kullanarak fare imlecini kumanda edebilir, yüz hareketlerinizi kullanarak ise sistem işlemleri gerçekleştirebilirsiniz. Böylece cihazınızı ellerinizi kullanmadan kumanda edebilirsiniz.
 
@@ -8870,6 +8879,11 @@ Not: Bu politika yalnızca uzantıları destekleyen platformlarda geçerlidir.</
 <translation id="6362589180545896213">GPU donanımı video kodu çözmeyi devre dışı bırak</translation>
 <translation id="6362805033373293870">Yapay zeka modellerini daha iyi hale getirmeden Sekme Düzenleyici'ye izin ver.</translation>
 <translation id="6363485842496031347">Delete kısayol ayarı, alt tuşu değiştiriciyi içeren kısayolu kullanır</translation>
+<translation id="6364012476388926576">Bu politikanın desteği M150 sürümünde sonlandırıldı ve dolaşım profili desteği kaldırıldığı için M161 sürümünden itibaren geçerli olmayacak. Yöneticiler bu yapılandırmadan geçiş yapmalıdır. <ph name="PRODUCT_NAME" /> artık dolaşım profili verilerini okumayacak veya güncellemeyecektir.
+
+      M161'den önce bu ayarın etkinleştirilmesi, <ph name="PRODUCT_NAME" /> profillerinde depolanan ayarların (ör. yer işaretleri, otomatik doldurma verileri, şifreler) Dolaşım kullanıcı profili klasöründe depolanan bir dosyaya veya <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> politikası aracılığıyla yönetici tarafından belirtilen bir konuma yazılmasına da neden oluyordu. Bu politikanın etkinleştirilmesi bulut senkronizasyonunu devre dışı bırakıyordu.
+
+      Bu politika devre dışı veya ayarlanmadan bırakıldığında yalnızca normal yerel profiller kullanılıyordu.</translation>
 <translation id="6364336078281746235">Belirli URL'ler için ön plan önceliğini zorla</translation>
 <translation id="6366574325767783825">Politika True (Doğru) değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, İmzalanmış HTTP Takası olarak yayınlanan web içeriklerini kabul eder.
 

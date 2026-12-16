@@ -293,6 +293,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1285484354230578868">Emmagatzemar les dades al compte de Google Drive</translation>
 <translation id="1286901453440314450">Certificats no fiables</translation>
 <translation id="1288235441231062220">S'ha arribat al límit de <ph name="MAX_CHARS" /> caràcters</translation>
+<translation id="1291216973208695748">Envia comentaris addicionals</translation>
 <translation id="1293556467332435079">Fitxers</translation>
 <translation id="12951065153783848">La teva organització gestiona el teu compte</translation>
 <translation id="129553762522093515">Tancades recentment</translation>
@@ -6061,6 +6062,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7568014768212280234">El grup de pestanyes és ple i no s'hi poden unir membres nous amb l'enllaç</translation>
 <translation id="756876171895853918">Personalitza l'avatar</translation>
 <translation id="7568790562536448087">Actualització</translation>
+<translation id="7569074589409043705">Escriu comentaris</translation>
 <translation id="7569983096843329377">Negre</translation>
 <translation id="7573594921350120855">Els llocs web solen utilitzar la càmera de vídeo per a funcions de comunicació com ara el xat de vídeo</translation>
 <translation id="7576690715254076113">Intercala</translation>

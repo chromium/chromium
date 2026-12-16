@@ -16,6 +16,7 @@
 <translation id="1008261151167010035">Le <ph name="BRAND" /> mémorise votre mode de connexion et vous connecte automatiquement quand c'est possible. Lorsque la connexion automatique est désactivée, une confirmation vous est demandée à chaque fois.</translation>
 <translation id="1008557486741366299">Pas maintenant</translation>
 <translation id="100881991356161927">Nom du site</translation>
+<translation id="1009435228598430690">Onglets partagés : <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Page ne répondant pas}one{Page ne répondant pas}other{Pages ne répondant pas}}</translation>
 <translation id="1011431628606634753">Modifier votre code de récupération pour le Gestionnaire de mots de passe de Google</translation>
 <translation id="1015318665228971643">Modifier le nom du dossier</translation>
@@ -236,6 +237,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1227260640693522019">Château</translation>
 <translation id="1227660082540388410">Modifier la clé d'accès</translation>
 <translation id="1227993798763400520">Échec de la diffusion. Veuillez réessayer.</translation>
+<translation id="123061949293974774">Repasser à <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">La page n'est pas en <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">La page n'est pas en <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Les sites peuvent demander à capturer et utiliser votre saisie à la souris</translation>
@@ -484,6 +486,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1512642802859169995">Le fichier "<ph name="FILE_NAME" />" étant chiffré, demandez à son propriétaire de le déchiffrer.</translation>
 <translation id="151501797353681931">Importés depuis Safari</translation>
 <translation id="1517467582299994451">Pour caster avec un code, activez les paramètres de synchronisation du navigateur Chrome</translation>
+<translation id="1518936887781519196">Modifié · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Gérer les certificats</translation>
 <translation id="1524903662136734524">Ajouter depuis Drive</translation>
 <translation id="1526274304859009691">Connectez-vous pour accéder à vos extensions et à d'autres données de <ph name="DEVICE" /></translation>
@@ -802,6 +805,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1869433484041798909">Bouton de favori</translation>
 <translation id="1871098866036088250">Ouvrir dans le navigateur Chrome</translation>
 <translation id="1871131409931646355">Historique complet des téléchargements</translation>
+<translation id="1871706713528993521">Le champ de recherche et vos raccourcis</translation>
 <translation id="1872846000961079826">Lors du changement de mot de passe, le contenu des pages relatives au mot de passe et les informations associées sont envoyés à Google et peuvent être examinés par des réviseurs humains pour améliorer la qualité de cette fonctionnalité</translation>
 <translation id="1873513359268939357">Calendrier Outlook</translation>
 <translation id="1873920700418191231">Accorder de nouveau des autorisations pour <ph name="WEBSITE" /></translation>
@@ -1540,6 +1544,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="268053382412112343">&amp;Historique</translation>
 <translation id="2683638487103917598">Dossier trié</translation>
 <translation id="2690024944919328218">Afficher les options linguistiques</translation>
+<translation id="2691456337999647108">Impossible de caster la vidéo protégée</translation>
 <translation id="2692901429679246677">Aqua</translation>
 <translation id="2694330288297637442">Travail sur la tâche en cours. Demander à Gemini</translation>
 <translation id="2695943520968279338">Découvrir les extensions</translation>
@@ -2608,6 +2613,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3786224729726357296">Supprimer les données et autorisations de <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Ligne statique</translation>
 <translation id="3787434344076711519">En attente de traduction</translation>
+<translation id="378881628763859478">Votre prochaine réunion est prévue demain à <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Fichiers SharePoint et OneDrive</translation>
 <translation id="3789493399245366422">plein écran, maximiser, immersif, masquer la barre d'outils, présentation, F11</translation>
 <translation id="3789841737615482174">Installer</translation>
@@ -2889,6 +2895,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Paramètres enregistrés. Synchronisation démarrée.</translation>
+<translation id="4090539374356483788">Aucune réunion aujourd'hui</translation>
 <translation id="4091346685368677743">Partager avec l'audio du système. Le son de cet appareil sera coupé pour éviter l'effet Larsen.</translation>
 <translation id="4092709865241032354">Pour aider le Gestionnaire de mots de passe de Google à enregistrer vos informations de connexion, ajoutez votre nom d'utilisateur pour ce site</translation>
 <translation id="4093955363990068916">Fichier local :</translation>
@@ -3276,6 +3283,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4531451811601110068">Réessayez ou contactez votre administrateur pour obtenir de l'aide</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 clé d'accès}one{{COUNT} clé d'accès}other{{COUNT} clés d'accès}}</translation>
 <translation id="4532646538815530781">Ce site utilise des capteurs de mouvement.</translation>
+<translation id="4533776209722472459">Conserver <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">Temps CPU</translation>
 <translation id="4535127706710932914">Profil par défaut</translation>
 <translation id="4538417792467843292">Supprimer le mot</translation>
@@ -4021,6 +4029,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5357010010552553606">Non autorisés à passer automatiquement en plein écran</translation>
 <translation id="5359910752122114278">1 résultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> onglet</translation>
+<translation id="5361178654165527562">Les réunions des sept prochains jours s'afficheront ici</translation>
 <translation id="5362741141255528695">Sélectionnez le fichier de clé privée.</translation>
 <translation id="536278396489099088">État et rapports du système ChromeOS</translation>
 <translation id="5362916924854054326">Ne pas afficher les fichiers SharePoint et OneDrive</translation>
@@ -4037,6 +4046,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5376169624176189338">Cliquez pour revenir en arrière, maintenez pour voir l'historique</translation>
 <translation id="5376931455988532197">Fichier trop volumineux.</translation>
 <translation id="5379140238605961210">Continuer à bloquer l'accès au micro</translation>
+<translation id="5382844068579584645">Nouveaux looks et cartes pour cette page selon votre thème. Vos widgets restent tels quels, juste en dessous.</translation>
 <translation id="5386856927586721327">Posez une question sur le contenu de votre écran avec <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">Modifier le <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Règles Enterprise modifiées. Bouton de tests ajouté à la barre d'outils. Cliquez dessus pour pouvoir activer les tests.</translation>
@@ -4717,6 +4727,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6155141482566063812">Votre écran est partagé par un onglet d'arrière-plan</translation>
 <translation id="6156323911414505561">Afficher la barre de favoris</translation>
 <translation id="6156863943908443225">Cache des scripts</translation>
+<translation id="6157917544115107235">Vous devrez peut-être actualiser les onglets de certaines applis Google, comme Gmail ou YouTube.</translation>
 <translation id="615930144153753547">Les sites peuvent afficher des images</translation>
 <translation id="6160625263637492097">Fournir des certificats pour l'authentification</translation>
 <translation id="6160887111111841751">Les informations enregistrées s'afficheront ici</translation>
@@ -4928,6 +4939,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6390046581187330789">{COUNT,plural, =0{Aucun}=1{Pour <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> et 1 autre}one{Pour <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> et {COUNT} autre}other{Pour <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> et {COUNT} autres}}</translation>
 <translation id="6393156038355142111">Suggérer un mot de passe sécurisé</translation>
 <translation id="6393550101331051049">Autorisé à afficher du contenu non sécurisé</translation>
+<translation id="6394271730634470150">Sélectionner depuis cet écran</translation>
 <translation id="6394634179843537518">Ajouter un fichier</translation>
 <translation id="6395423953133416962">Envoyer les <ph name="BEGIN_LINK1" />informations système<ph name="END_LINK1" /> et les <ph name="BEGIN_LINK2" />statistiques<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Relancez Chrome pour commencer à naviguer avec Gemini Enterprise</translation>
@@ -5271,6 +5283,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6756882635793733911">Posez des questions sur n'importe quel élément à l'écran</translation>
 <translation id="6757615605516049275">Veuillez déverrouiller <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">Avertissement : Ce site peut voir les modifications que vous apportez</translation>
+<translation id="6760445870754327294">Nouveau sur votre page "Nouvel onglet"</translation>
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Données des sites non autorisées sur l'appareil</translation>
 <translation id="6762861159308991328">Vous pouvez modifier la façon dont les liens s'ouvrent dans les paramètres de l'appli</translation>
@@ -5335,6 +5348,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6815787852028615386">Ce fichier est trompeur et peut apporter des modifications inattendues à votre appareil</translation>
 <translation id="6816637904848970547">Utiliser les flèches vers le haut et vers le bas pour parcourir la liste.</translation>
 <translation id="6818198425579322765">Langue source</translation>
+<translation id="6819620738406509436">Pour commencer à utiliser cette extension, ouvrez le menu des extensions dans la barre d'outils et cliquez sur l'extension</translation>
 <translation id="6820107710950761542">Pour en savoir plus, contactez votre administrateur ou consultez <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /></translation>
 <translation id="6821439254917412979">Retirer <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">Style Petite sélection</translation>
@@ -5629,6 +5643,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="71200494435060621">Rejoindre en tant que <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Tirets longs</translation>
 <translation id="7123030151043029868">Autorisé à télécharger automatiquement plusieurs fichiers</translation>
+<translation id="7123552243137865079">Les réunions d'aujourd'hui et de demain s'afficheront ici</translation>
 <translation id="7124712201233930202">Les règles de votre organisation ne sont pas respectées</translation>
 <translation id="7125576351373654452">Connectez-vous pour accéder à vos extensions et à d'autres données sur tous vos appareils</translation>
 <translation id="7127980134843952133">Historique des téléchargements</translation>
@@ -5739,6 +5754,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7235873936132740888">Les sites peuvent traiter des tâches particulières lorsque vous cliquez sur certains types de liens (ils peuvent, par exemple, créer un e-mail via votre client de messagerie ou ajouter des événements dans votre agenda en ligne)</translation>
 <translation id="7237454422623102448">Réglages système</translation>
 <translation id="7237820815228048635">Pour <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Synchronisez l'historique pour voir les onglets d'autres appareils</translation>
 <translation id="7239401402533584029">Vous aide à rédiger des textes plus peaufinés et plus inspirés sur le Web</translation>
 <translation id="7241763419756062043">Choisissez la qualité de vos recherches et de votre navigation</translation>
 <translation id="7243092385765551741">Supprimer la clé d'accès ?</translation>
@@ -5861,6 +5877,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7364796246159120393">Choisir un fichier</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - Épinglée</translation>
 <translation id="7366415735885268578">Ajouter un site</translation>
+<translation id="7368269419268714200">Partager cet écran pour sélectionner une zone</translation>
 <translation id="7368695150573390554">Toutes les données hors ligne seront supprimées</translation>
 <translation id="736877393389250337">Impossible d'ouvrir <ph name="URL" /> dans <ph name="ALTERNATIVE_BROWSER_NAME" />. Veuillez contacter votre administrateur système.</translation>
 <translation id="7368927539449986686">Modifier une recherche sur un site</translation>
@@ -6005,6 +6022,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7508707215237589321">Supprimer "<ph name="CERT_NAME" />" ?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Fermer l'onglet et supprimer le groupe ?}=1{Fermer les onglets et supprimer le groupe ?}one{Fermer les onglets et supprimer le groupe ?}other{Fermer les onglets et supprimer les groupes ?}}</translation>
 <translation id="7509539379068593709">Désinstaller l'appli</translation>
+<translation id="7511089201454813690">Conserver ma page telle quelle</translation>
 <translation id="7513438205469584978">Suggestions basées sur votre <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />activité Google<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Télécharger</translation>
 <translation id="7515139121338932179">Pour partager votre fenêtre, utilisez le sélecteur de fenêtre de votre système</translation>
@@ -6039,6 +6057,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7552196109089297786">Se déconnecter de Microsoft</translation>
 <translation id="7552846755917812628">Essayez les astuces suivantes :</translation>
 <translation id="7554791636758816595">Nouvel onglet</translation>
+<translation id="755673540429820145">Essayer le préréglage <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">Toujours</translation>
 <translation id="7563576896417108627">Personnalisez et configurez <ph name="APP_NAME" />. Mise à jour disponible.</translation>
 <translation id="756445078718366910">Ouvrir une fenêtre du navigateur</translation>
@@ -6060,6 +6079,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7586498138629385861">Chrome continuera à fonctionner tant que des applications Chrome sont ouvertes.</translation>
 <translation id="7587297195142686341">Gemini peut se connecter pour vous</translation>
 <translation id="7589448773774086276">Nouvelle vue fractionnée avec l'onglet actuel</translation>
+<translation id="7592220421768782272">Aucun widget</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (code d'erreur : <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Ouvrez depuis la barre de menu du Mac</translation>
 <translation id="7600054753482800821">&amp;Gérer les moteurs de recherche et la recherche sur les sites</translation>
@@ -6578,6 +6598,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8160775796528709999">Activez l'option "Sous-titres instantanés" dans les paramètres afin de bénéficier de sous-titres pour vos contenus vidéo et audio</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Reprendre la navigation</translation>
+<translation id="8162119658466024976">Votre prochaine réunion est prévue le <ph name="DAY" /> à <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Déplacer l'onglet vers une nouvelle fenêtre}one{Déplacer l'onglet vers une nouvelle fenêtre}other{Déplacer les onglets vers une nouvelle fenêtre}}</translation>
 <translation id="8163152278172770963">Ne pas autoriser les sites à passer en Picture-in-picture automatiquement</translation>
 <translation id="8163708146810922598">le plus ancien</translation>
@@ -7182,6 +7203,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="8805140816472474147">Confirmez les paramètres de synchronisation pour lancer la synchronisation.</translation>
 <translation id="8805255531353778052">Économies considérables</translation>
 <translation id="8805385115381080995">La navigation est plus rapide, car les sites sont moins susceptibles de vous demander de confirmer que vous êtes une personne bien réelle</translation>
+<translation id="8806541647632154365">Pour commencer à utiliser cette extension, cliquez sur son icône dans la barre d'outils ou sélectionnez-la dans le menu des extensions</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">Chat</translation>
 <translation id="8809147117840417135">Turquoise clair</translation>
@@ -7444,6 +7466,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="909554839118732438">Fermer les fenêtres de navigation privée</translation>
 <translation id="9095819602391364796">Ne pas autoriser les sites à contrôler et à reprogrammer vos appareils MIDI</translation>
 <translation id="9096776523567481218">pas installé localement</translation>
+<translation id="9097305144250507866">Nombre maximal d'onglets partagés atteint</translation>
 <translation id="9099383880226822604">Forêt tropicale</translation>
 <translation id="9100765901046053179">Paramètres avancés</translation>
 <translation id="9100928301185810363">Curseur placé sur un groupe sans nom – <ph name="GROUP_CONTENTS" /></translation>

@@ -2633,6 +2633,7 @@
 <translation id="3786224729726357296">Διαγραφή δεδομένων και αδειών ιστοτόπου για τον ιστότοπο <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Στατική γραμμή</translation>
 <translation id="3787434344076711519">Αναμονή για μετάφραση</translation>
+<translation id="378881628763859478">Η επόμενη σύσκεψή σας είναι αύριο στις <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Αρχεία SharePoint και OneDrive</translation>
 <translation id="3789493399245366422">πλήρης οθόνη, μεγιστοποίηση, καθηλωτική, απόκρυψη γραμμής εργαλείων, παρουσίαση, F11</translation>
 <translation id="3789841737615482174">Εγκατάσταση</translation>
@@ -2915,6 +2916,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Οι ρυθμίσεις αποθηκεύτηκαν. Ο συγχρονισμός ξεκίνησε.</translation>
+<translation id="4090539374356483788">Δεν υπάρχουν συσκέψεις σήμερα</translation>
 <translation id="4091346685368677743">Κοινή χρήση με ήχο συστήματος. Θα γίνει σίγαση αυτής της συσκευής για την αποφυγή της ηχητικής ανατροφοδότησης.</translation>
 <translation id="4092709865241032354">Για να βοηθήσετε τη Διαχείριση κωδικών πρόσβασης να αποθηκεύσει τα στοιχεία σύνδεσης, προσθέστε το όνομα χρήστη για αυτόν τον ιστότοπο</translation>
 <translation id="4093955363990068916">Τοπικό αρχείο:</translation>
@@ -4055,6 +4057,7 @@
 <translation id="5357010010552553606">Δεν επιτρέπεται η αυτόματη είσοδος σε πλήρη οθόνη</translation>
 <translation id="5359910752122114278">1 αποτέλεσμα</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> καρτέλα</translation>
+<translation id="5361178654165527562">Οι συσκέψεις για τις επόμενες 7 ημέρες εμφανίζονται εδώ</translation>
 <translation id="5362741141255528695">Επιλέξτε το αρχείο ιδιωτικού κλειδιού.</translation>
 <translation id="536278396489099088">Κατάσταση συστήματος Chrome OS και αναφορές</translation>
 <translation id="5362916924854054326">Να μην εμφανίζονται αρχεία SharePoint και OneDrive</translation>
@@ -5667,6 +5670,7 @@
 <translation id="71200494435060621">Συμμετοχή ως <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Έξυπνες παύλες</translation>
 <translation id="7123030151043029868">Επιτρέπεται να πραγματοποιούν αυτόματη λήψη πολλών αρχείων</translation>
+<translation id="7123552243137865079">Οι συσκέψεις για σήμερα και αύριο εμφανίζονται εδώ</translation>
 <translation id="7124712201233930202">Δεν συμμορφώνεται με τις πολιτικές του οργανισμού σας</translation>
 <translation id="7125576351373654452">Συνδεθείτε, για να χρησιμοποιείτε τις επεκτάσεις και άλλα στοιχεία σε όλες τις συσκευές σας</translation>
 <translation id="7127980134843952133">Ιστορικό λήψεων</translation>
@@ -6624,6 +6628,7 @@
 <translation id="8160775796528709999">Λάβετε υπότιτλους για ήχο και βίντεο, ενεργοποιώντας τους Ζωντανούς υπότιτλους στις ρυθμίσεις.</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Συνέχιση περιήγησης</translation>
+<translation id="8162119658466024976">Η επόμενη σύσκεψή σας είναι <ph name="DAY" /> στις <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Μετακίνηση καρτέλας σε νέο παράθυρο}other{Μετακίνηση καρτελών σε νέο παράθυρο}}</translation>
 <translation id="8163152278172770963">Να μην επιτρέπεται στους ιστοτόπους η αυτόματη είσοδος στη λειτουργία picture-in-picture</translation>
 <translation id="8163708146810922598">παλαιότερα</translation>

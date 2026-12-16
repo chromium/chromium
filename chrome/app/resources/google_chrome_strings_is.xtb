@@ -867,6 +867,7 @@ Ekki er hægt að vista ný bókamerki á reikningnum þínum fyrr en þú eyði
 <translation id="93760716455950538">Endurræsa ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Hætta að deila flipa með Google-leit}one{Hætta að deila # flipa með Google-leit}other{Hætta að deila # flipum með Google-leit}}</translation>
 <translation id="945522503751344254">Senda ábendingu</translation>
+<translation id="977913350136942227">Loka Google-linsu</translation>
 <translation id="983803489796659991">Uppsetning mistókst vegna þess að uppfærsluþjónninn er ekki með tætigögn fyrir forritið.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> getur skipt á milli Chrome prófíla</translation>
 </translationbundle>

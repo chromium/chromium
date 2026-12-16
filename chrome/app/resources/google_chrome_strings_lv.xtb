@@ -863,6 +863,7 @@ Jaunas grāmatzīmes nevar saglabāt jūsu kontā, kamēr neizdzēsīsiet dažas
 <translation id="93760716455950538">Chrome OS Flex restartēšana</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Pārtraukt cilnes kopīgošanu ar pakalpojumu Google meklēšana}zero{Pārtraukt # ciļņu kopīgošanu ar pakalpojumu Google meklēšana}one{Pārtraukt # cilnes kopīgošanu ar pakalpojumu Google meklēšana}other{Pārtraukt # ciļņu kopīgošanu ar pakalpojumu Google meklēšana}}</translation>
 <translation id="945522503751344254">Sūtīt atsauksmes</translation>
+<translation id="977913350136942227">Aizvērt Google Lens</translation>
 <translation id="983803489796659991">Instalēšana neizdevās, jo atjauninājumu serverim nav nekādu jaukšanas datu lietojumprogrammai.</translation>
 <translation id="989816563149873169">Lai pārslēgtos starp Chrome profiliem, izmantojiet īsinājumtaustiņu <ph name="SHORTCUT" />.</translation>
 </translationbundle>

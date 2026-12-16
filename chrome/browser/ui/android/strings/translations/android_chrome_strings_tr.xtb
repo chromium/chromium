@@ -863,6 +863,7 @@ Sadece parolanıza sahip olan kişiler şifrelenmiş verilerinizi okuyabilir. Pa
 <translation id="4326079409704643112">Chrome verilerini kullanmak ve Google Hesabınıza kaydetmek için kimliğinizi doğrulayın</translation>
 <translation id="4335835283689002019">Güvenli Tarama kapalı</translation>
 <translation id="4343250402091037179">Belirli bir sitede veya Chrome'un bir bölümünde arama yapmak için ilgili kısayolu adres çubuğuna yazdıktan sonra tercih ettiğiniz klavye kısayoluna basın.</translation>
+<translation id="4349691813584114052">Sekmeler yeniden açılamıyor</translation>
 <translation id="4351244548802238354">İletişim kutusunu kapat</translation>
 <translation id="4352287748243729941"><ph name="PROVIDER" /> şifrenizi kullanmak istiyor musunuz?</translation>
 <translation id="4355272626458588338">Önemli gördüğünüz sayfalara yer işareti koyarak geri dönebilirsiniz.</translation>
@@ -1573,6 +1574,7 @@ Diğer Google hizmetlerinden yapılan aramalar ve etkinlikler gibi Google hesab�
 <translation id="6965382102122355670">Tamam</translation>
 <translation id="6965978654500191972">Cihaz</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Paylaşılan sekme gruplarında yeni etkinlik içeren <ph name="TABS_COUNT_ONE" /> sekmeyi göster}other{Paylaşılan sekme gruplarında yeni etkinlik içeren <ph name="TABS_COUNT_MANY" /> sekmeyi göster}}</translation>
+<translation id="6970220839340059505">Sekme yeniden açılamıyor</translation>
 <translation id="6971555615916967190">Okuma Modu tercihleri ekranın yarısına kadar açıldı</translation>
 <translation id="6971862865055170158">Onaylama</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, Yeni veya güncellenmiş sekme</translation>

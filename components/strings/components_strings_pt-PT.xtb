@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Carregar a página mais tarde</translation>
 <translation id="1010225406377140704">Contacte o remetente para pedir um novo link</translation>
 <translation id="1011206368273183593">A preparar os ficheiros</translation>
+<translation id="1014131330798096362">Este padrão não parece corresponder a um domínio de endereço de email válido. Os utilizadores podem não conseguir iniciar sessão ou as respetivas sessões podem ser terminadas.</translation>
 <translation id="1014509239502131234">A anular o resultado</translation>
 <translation id="1015730422737071372">Forneça mais detalhes</translation>
 <translation id="1016671033299705843">Adicione uma carta de condução em segurança</translation>
@@ -2212,6 +2213,7 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realidade virtual</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Os dados são enviados por uma página Web</translation>
 <translation id="4675391562155186035">Chave de acesso • O seu perfil do Chrome</translation>
 <translation id="467662567472608290">Este servidor não conseguiu provar que é o domínio <ph name="DOMAIN" />; o respetivo certificado de segurança contém erros. Isto pode ser o resultado de uma configuração incorreta ou de um invasor a intercetar a sua ligação.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> quer responder a eventos de acessibilidade.</translation>
@@ -4479,6 +4481,7 @@ Detalhes adicionais:
 <translation id="8406071103346257942">parar de usar o seu bloqueio de ecrã para preencher palavras-passe</translation>
 <translation id="8407618705357144341">Associação ao Microsoft Entra:</translation>
 <translation id="8409413588194360210">controladores de pagamento</translation>
+<translation id="8410622133567216434">O conteúdo enviado pelas páginas que visita em determinados Websites, como pedidos em segundo plano, entradas de formulários ou comandos, é enviado para o Google Cloud ou terceiros para análise. Com base nas políticas da sua organização, os dados podem ser analisados para detetar conteúdo confidencial ou armazenados para revisão por um administrador.</translation>
 <translation id="8410956920192583322">Mensalmente ou em 4 prestações</translation>
 <translation id="8412145213513410671">Falhas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Tem de introduzir a mesma frase de acesso duas vezes.</translation>

@@ -861,6 +861,7 @@ Bazı yer işaretlerini silene kadar hesabınıza yeni yer işaretleri kaydedile
 <translation id="93760716455950538">ChromeOS Flex'i yeniden başlatın</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Sekmeyi Google Arama ile paylaşmayı durdur}other{# sekmeyi Google Arama ile paylaşmayı durdur}}</translation>
 <translation id="945522503751344254">Geri bildirim gönder</translation>
+<translation id="977913350136942227">Google Lens'i kapat</translation>
 <translation id="983803489796659991">Güncelleme sunucusunda uygulamanın karma verisi bulunmadığından yükleme işlemi başarısız oldu.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" />, Chrome profilleri arasında geçiş yapabilir</translation>
 </translationbundle>

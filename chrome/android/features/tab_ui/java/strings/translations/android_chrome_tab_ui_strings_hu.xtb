@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">A kártya elvetése.</translation>
 <translation id="4861953997778766866">Bárki módosíthatja a megosztott lapcsoportokat</translation>
 <translation id="4871719318659334896">Csoport bezárása</translation>
+<translation id="4873349390401707819">Lapok hozzáadása a kereséshez</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{A(z) <ph name="TITLE_OF_GROUP" /> nevű, <ph name="TABS_COUNT_ONE" /> lapot tartalmazó, <ph name="COLOR_NAME" /> színű lapcsoport visszaállítása és megnyitása.}other{A(z) <ph name="TITLE_OF_GROUP" /> nevű, <ph name="TABS_COUNT_MANY" /> lapot tartalmazó, <ph name="COLOR_NAME" /> színű lapcsoport visszaállítása és megnyitása}}</translation>
 <translation id="4881695831933465202">Megnyitás</translation>
 <translation id="4894777338623123366">Folyamatban van a lap képernyőjének megosztása</translation>
