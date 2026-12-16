@@ -29,6 +29,7 @@
 #include "components/live_caption/live_caption_controller.h"
 #include "components/live_caption/pref_names.h"
 #include "components/optimization_guide/content/browser/media_transcript_provider.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/soda/mock_soda_installer.h"
 #include "components/soda/soda_installer.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"

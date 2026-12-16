@@ -17,19 +17,15 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
-#include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_user_status_fetcher.h"
-#include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/host/glic_webui.mojom.h"
-#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/host/glic_webui.mojom-forward.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/tribool.h"
@@ -41,8 +37,22 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 class AccountCapabilities;
+class AccountInfo;
+class GoogleServiceAuthError;
+class GURL;
 class Profile;
 class ProfileAttributesStorage;
+
+struct CoreAccountId;
+struct CoreAccountInfo;
+
+namespace signin {
+class PrimaryAccountChangeEvent;
+}  // namespace signin
+
+namespace signin_metrics {
+enum class SourceForRefreshTokenOperation;
+}  // namespace signin_metrics
 
 namespace glic {
 
@@ -55,13 +65,6 @@ class GlicProviderSpec;
 namespace prefs {
 enum class FreStatus;
 }  // namespace prefs
-namespace mojom {
-// TODO(crbug.com/406500707): This forward declaration is needed because we use
-// allow_circular_includes_from. Our build rules should be refactored to avoid
-// this.
-enum class ProfileReadyState : int32_t;
-enum class InvocationSource : int32_t;
-}  // namespace mojom
 
 // Trial and group names for the GlicHotkeyDefaultScope synthetic field trial.
 inline constexpr char kGlicHotkeyDefaultScopeTrialName[] =
