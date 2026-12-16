@@ -1218,6 +1218,56 @@ TEST_F(ActorTaskTest, InterruptEdgeCases) {
   ExpectState(ActorTask::State::kFinished);
 }
 
+TEST_F(ActorTaskTest, PauseClearsInterruptReason) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  bool notified = false;
+  base::CallbackListSubscription subscription =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask& task) {
+                notified = true;
+                EXPECT_EQ(task.GetState(), ActorTask::State::kPausedByUser);
+                EXPECT_EQ(task.GetInterruptReason(), std::nullopt);
+              }));
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->Pause(/*from_actor=*/false);
+  EXPECT_TRUE(notified);
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
+TEST_F(ActorTaskTest, PauseByActorClearsInterruptReason) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
+  task_->Pause(/*from_actor=*/true);
+  ExpectState(ActorTask::State::kPausedByActor);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
+TEST_F(ActorTaskTest, StopClearsInterruptReason) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  ExpectStopNotification(ActorTask::State::kCancelled);
+  task_->Stop(ActorTask::StoppedReason::kStoppedByUser);
+  ExpectState(ActorTask::State::kCancelled);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
 TEST_F(ActorTaskTest, UninterruptDefaultsToReflectingWhenIdle) {
   task_->SetState(ActorTask::State::kReflecting);
   ASSERT_FALSE(task_->GetExecutionEngine().IsExecutingActCall());

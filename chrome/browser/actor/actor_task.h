@@ -224,6 +224,8 @@ class ActorTask : public base::SupportsUserData {
   // and remove it from the public interface.
   void SetState(State new_state);
 
+  // Only populated while in `State::kWaitingOnUser`; cleared on any transition
+  // out of `State::kWaitingOnUser`.
   std::optional<InterruptReason> GetInterruptReason() const {
     return interrupt_reason_;
   }

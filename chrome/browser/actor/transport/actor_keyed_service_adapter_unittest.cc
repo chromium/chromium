@@ -898,10 +898,12 @@ TEST_F(ActorKeyedServiceAdapterTest,
             proto::PauseTaskResponse::STATUS_OK);
   EXPECT_EQ(actor_service_->GetTask(task_id)->GetState(),
             ActorTask::State::kPausedByUser);
+  EXPECT_FALSE(
+      actor_service_->GetTask(task_id)->GetInterruptReason().has_value());
 
-  // `Pause()` leaves `interrupt_reason_` populated as
-  // `kWaitingUserConfirmation`; resuming must still go through `Resume()`
-  // rather than `Uninterrupt()` (which no-ops outside `kWaitingOnUser`).
+  // `Pause()` clears `interrupt_reason_` when leaving `kWaitingOnUser`;
+  // resuming from `kPausedByUser` goes through `Resume()` rather than
+  // `Uninterrupt()` (which no-ops outside `kWaitingOnUser`).
   proto::ResumeTaskRequest resume_request;
   resume_request.mutable_observation_config()->set_level(
       proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);

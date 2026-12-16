@@ -299,12 +299,12 @@ TEST_F(ActorTaskUiModelImplTest, PausedByActorAsksUserToActOnPage) {
   EXPECT_FALSE(TaskViewOf(task.id()).user_request);
 }
 
-TEST_F(ActorTaskUiModelImplTest, PausedByActorIgnoresEarlierInterruptReason) {
+TEST_F(ActorTaskUiModelImplTest, PausedByActorReplacesEarlierInterruptReason) {
   ActorTask& task = CreateRunningTask();
   task.Interrupt(/*retain_user_control=*/false,
                  ActorTask::InterruptReason::kWaitingUserConfirmation);
-  // The interrupt reason stays set after the actor pauses the task.
   task.Pause(/*from_actor=*/true);
+  EXPECT_EQ(task.GetInterruptReason(), std::nullopt);
 
   const TaskView task_view = TaskViewOf(task.id());
   ASSERT_TRUE(task_view.user_request);

@@ -80,8 +80,7 @@ Lifecycle GetLifecycle(const ActorTask& task) {
 //   to: `kOther`. No reason stands for a sign-in yet, so `kSignIn` isn't
 //   produced.
 UserRequest::Kind GetUserRequestKind(const ActorTask& task) {
-  // A task the actor paused has handed its page to the user. Check this first:
-  // the interrupt reason of an earlier interruption can still be set.
+  // A task the actor paused has handed its page to the user.
   if (task.GetState() == State::kPausedByActor) {
     return UserRequest::Kind::kActOnPage;
   }

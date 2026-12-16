@@ -418,6 +418,7 @@ void ActorTask::SetState(State new_state) {
   state_ = new_state;
   if (state_ != State::kWaitingOnUser) {
     interrupted_task_needs_user_control_ = false;
+    interrupt_reason_ = std::nullopt;
   }
   // A takeover ends once the actor controls the task again or the task ends.
   if (IsCompleted() || IsUnderActorControl()) {
