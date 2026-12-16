@@ -60,6 +60,7 @@ public class BookmarkPopupCoordinator {
     private final PropertyModel mPropertyModel;
     private final AnchoredPopupWindow mPopupWindow;
     private final BookmarkImageFetcher mBookmarkImageFetcher;
+    private boolean mIsDestroyed;
 
     /**
      * Constructs the BookmarkPopupCoordinator. This represents the MVC component responsible for
@@ -163,9 +164,8 @@ public class BookmarkPopupCoordinator {
                         profile,
                         shoppingService,
                         priceDropNotificationManager,
-                        () -> mPopupWindow.dismiss());
-        mPopupWindow.addOnDismissListener(mMediator::destroy);
-        mPopupWindow.addOnDismissListener(mView::destroy);
+                        this::destroy);
+        mPopupWindow.addOnDismissListener(this::destroy);
     }
 
     /**
@@ -177,14 +177,24 @@ public class BookmarkPopupCoordinator {
      */
     public void show(
             BookmarkId bookmarkId, @BookmarkPopupLaunchType int launchType, boolean isNewBookmark) {
+        if (mIsDestroyed) return;
         mMediator.show(bookmarkId, launchType, isNewBookmark);
+        if (mIsDestroyed) return;
         mPopupWindow.show();
+        if (!mPopupWindow.isShowing()) {
+            destroy();
+            return;
+        }
         mView.focusTitleInput();
     }
 
     /** Destroys the coordinator, dismissing the popup. */
     public void destroy() {
+        if (mIsDestroyed) return;
+        mIsDestroyed = true;
         mPopupWindow.dismiss();
+        mMediator.destroy();
+        mView.destroy();
     }
 
     /**

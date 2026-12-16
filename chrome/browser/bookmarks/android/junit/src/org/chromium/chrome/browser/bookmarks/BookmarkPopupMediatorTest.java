@@ -71,6 +71,7 @@ public class BookmarkPopupMediatorTest {
     @Captor private ArgumentCaptor<Runnable> mModelLoadedCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mIsTrackedCallbackCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mSetTrackingCallbackCaptor;
+    @Captor private ArgumentCaptor<BookmarkModelObserver> mBookmarkModelObserverCaptor;
 
     private final BookmarkId mBookmarkId = new BookmarkId(1, BookmarkType.NORMAL);
     private final BookmarkId mParentId = new BookmarkId(2, BookmarkType.NORMAL);
@@ -114,6 +115,8 @@ public class BookmarkPopupMediatorTest {
                         /* dateLastOpened= */ 0,
                         /* isAccountBookmark= */ false);
 
+        when(mBookmarkModel.isBookmarkModelLoaded()).thenReturn(true);
+        when(mBookmarkModel.doesBookmarkExist(mBookmarkId)).thenReturn(true);
         when(mBookmarkModel.getBookmarkById(mBookmarkId)).thenReturn(mBookmarkItem);
         PriceTrackingUtilsJni.setInstanceForTesting(mMockPriceTrackingUtilsJni);
         when(mBookmarkModel.getBookmarkById(mParentId)).thenReturn(mParentItem);
@@ -592,6 +595,46 @@ public class BookmarkPopupMediatorTest {
                         createShoppingMeta());
         mMediator.onSubscribe(subscription, /* succeeded= */ true);
         verify(mPriceDropNotificationManager).createNotificationChannel();
+    }
+
+    @Test
+    public void testBookmarkDeletedWhilePopupOpen_DismissesPopup() {
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverCaptor.capture());
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+
+        mBookmarkModelObserverCaptor.getValue().bookmarkModelChanged();
+        verify(mDismissRunnable, never()).run();
+
+        when(mBookmarkModel.doesBookmarkExist(mBookmarkId)).thenReturn(false);
+        mBookmarkModelObserverCaptor.getValue().bookmarkModelChanged();
+
+        verify(mDismissRunnable).run();
+
+        mMediator.destroy();
+        verify(mBookmarkModel).removeObserver(mBookmarkModelObserverCaptor.getValue());
+    }
+
+    @Test
+    public void testActionsOnDeletedBookmark_SkipModelMutationsAndDismiss() {
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+        when(mBookmarkModel.doesBookmarkExist(mBookmarkId)).thenReturn(false);
+
+        mPropertyModel.get(BookmarkPopupProperties.DONE_BUTTON_CLICK_LISTENER).run();
+        mPropertyModel.get(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER).run();
+        mPropertyModel.get(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER).run();
+
+        verify(mBookmarkModel, never()).setBookmarkTitle(any(), any());
+        verify(mBookmarkModel, never()).deleteBookmark(any());
+        verify(mBookmarkManagerOpener, never()).startEditActivity(any(), any(), any());
+        verify(mDismissRunnable, times(/* wantedNumberOfInvocations= */ 3)).run();
+    }
+
+    @Test
+    public void testShow_BookmarkMissingOnModelLoad_DismissesPopup() {
+        when(mBookmarkModel.getBookmarkById(mBookmarkId)).thenReturn(null);
+        showAndLoad(BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+
+        verify(mDismissRunnable).run();
     }
 
     private void showAndLoad(@BookmarkPopupLaunchType int launchType, boolean isNewBookmark) {

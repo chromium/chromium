@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
@@ -159,6 +160,46 @@ public class BookmarkPopupCoordinatorTest {
                 coordinator
                         .getPropertyModelForTesting()
                         .get(BookmarkPopupProperties.IMAGE_VISIBLE));
+    }
+
+    @Test
+    public void testShow_BookmarkMissingOnSyncModelLoad_DoesNotShowAndRemovesObserver() {
+        BookmarkId bookmarkId = new BookmarkId(1, BookmarkType.NORMAL);
+        doAnswer(
+                        invocation -> {
+                            Runnable r = invocation.getArgument(0);
+                            r.run();
+                            return null;
+                        })
+                .when(mBookmarkModel)
+                .finishLoadingBookmarkModel(any());
+
+        mCoordinator.show(bookmarkId, BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ false);
+
+        assertFalse(mCoordinator.getPopupWindowForTesting().isShowing());
+        verify(mBookmarkModel).removeObserver(any());
+    }
+
+    @Test
+    public void testShow_PopupFailsToShow_DestroysAndRemovesObserver() {
+        View detachedAnchor = new View(mActivity);
+        BookmarkPopupCoordinator coordinator =
+                new BookmarkPopupCoordinator(
+                        mActivity,
+                        mProfile,
+                        detachedAnchor,
+                        /* omniboxView= */ null,
+                        mBookmarkManagerOpener,
+                        mShoppingService,
+                        mPriceDropNotificationManager);
+
+        coordinator.show(
+                new BookmarkId(1, BookmarkType.NORMAL),
+                BookmarkPopupLaunchType.BOOKMARK,
+                /* isNewBookmark= */ false);
+
+        assertFalse(coordinator.getPopupWindowForTesting().isShowing());
+        verify(mBookmarkModel).removeObserver(any());
     }
 
     @Test
