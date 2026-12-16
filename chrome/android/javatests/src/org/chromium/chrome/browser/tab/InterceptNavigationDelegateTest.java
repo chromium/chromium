@@ -4,11 +4,11 @@
 
 package org.chromium.chrome.browser.tab;
 
-import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -22,7 +22,6 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
@@ -53,7 +52,7 @@ import java.util.concurrent.TimeoutException;
 public class InterceptNavigationDelegateTest {
     @Rule
     public AutoResetCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
+            ChromeTransitTestRules.autoResetCtaActivityRule();
 
     private static final String BASE_PAGE = "/chrome/test/data/navigation_interception/";
     private static final String NAVIGATION_FROM_TIMEOUT_PAGE =
@@ -83,6 +82,8 @@ public class InterceptNavigationDelegateTest {
     private final CallbackHelper mSubframeExternalProtocolCalled = new CallbackHelper();
     private WebPageStation mInitialPage;
     private WebPageStation mLoadedTestPage;
+    private InterceptNavigationDelegateClientImpl mClient;
+    private InterceptNavigationDelegateImpl mDelegate;
 
     class TestExternalNavigationHandler extends ExternalNavigationHandler {
         public TestExternalNavigationHandler() {
@@ -112,10 +113,9 @@ public class InterceptNavigationDelegateTest {
         final Tab tab = mInitialPage.loadedTabElement.value();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    InterceptNavigationDelegateClientImpl client =
-                            new InterceptNavigationDelegateClientImpl(tab);
-                    InterceptNavigationDelegateImpl delegate =
-                            new InterceptNavigationDelegateImpl(client) {
+                    mClient = InterceptNavigationDelegateClientImpl.createForTesting(tab);
+                    mDelegate =
+                            new InterceptNavigationDelegateImpl(mClient) {
                                 @Override
                                 public void shouldIgnoreNavigation(
                                         NavigationHandle navigationHandle,
@@ -150,13 +150,26 @@ public class InterceptNavigationDelegateTest {
                                             lastInteractionMillis);
                                 }
                             };
-                    client.initializeWithDelegate(delegate);
-                    delegate.setExternalNavigationHandler(new TestExternalNavigationHandler());
-                    delegate.associateWithWebContents(tab.getWebContents());
+                    mClient.initializeWithDelegate(mDelegate);
+                    mDelegate.setExternalNavigationHandler(new TestExternalNavigationHandler());
+                    mDelegate.associateWithWebContents(tab.getWebContents());
                 });
-        mTestServer =
-                EmbeddedTestServer.createAndStartServer(
-                        ApplicationProvider.getApplicationContext());
+        mTestServer = mActivityTestRule.getTestServer();
+    }
+
+    @After
+    public void tearDown() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mDelegate != null) {
+                        mDelegate.associateWithWebContents(null);
+                        mDelegate = null;
+                    }
+                    if (mClient != null) {
+                        mClient.destroy();
+                        mClient = null;
+                    }
+                });
     }
 
     @Test
@@ -256,7 +269,6 @@ public class InterceptNavigationDelegateTest {
     @Test
     @MediumTest
     @EnableFeatures(ChromeFeatureList.PRERENDER2)
-    @DisabledTest(message = "flaky, see crbug.com/454050513")
     public void testExternalAppPrerenderingNavigation() {
         // Ensure that a prerendering main frame doesn't call into the delegate.
         mLoadedTestPage =
@@ -268,8 +280,12 @@ public class InterceptNavigationDelegateTest {
         // should still only hear about the navigation in the primary main
         // frame, not the prerendering one.
         TouchCommon.singleClickView(mActivityTestRule.getActivityTab().getView());
-        waitTillExpectedCallsComplete(2, DEFAULT_MAX_TIME_TO_WAIT_IN_MS);
-        Assert.assertEquals(2, mNavParamHistory.size());
-        Assert.assertEquals(2, mExternalNavParamHistory.size());
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(mNavParamHistory.size(), Matchers.is(2));
+                    Criteria.checkThat(mExternalNavParamHistory.size(), Matchers.is(2));
+                },
+                DEFAULT_MAX_TIME_TO_WAIT_IN_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 }
