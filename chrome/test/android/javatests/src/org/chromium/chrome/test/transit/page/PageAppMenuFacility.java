@@ -56,6 +56,7 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
     protected @Nullable Item mNewIncognitoWindow;
     protected @Nullable Item mAddToGroup;
     protected @Nullable Item mReaderMode;
+    protected @Nullable Item mFindInPage;
     protected Item mNewWindow;
     protected Item mBookmarks;
     protected @Nullable Item mBookmarksParent;
@@ -217,6 +218,12 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
     /** Select "Settings" from the app menu. */
     public SettingsFacility<MainSettings> openSettings() {
         return mSettings.scrollToAndSelectTo().reach(SettingsFacility.showing(MainSettings.class));
+    }
+
+    /** Select "Find in page" from the app menu. */
+    public FindToolbarFacility openFindInPage() {
+        assertNotNull(mFindInPage);
+        return mFindInPage.scrollToAndSelectTo().enterFacility(new FindToolbarFacility());
     }
 
     /** Select "Show Reading Mode" from the app menu and wait for the distilled title. */
