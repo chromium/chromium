@@ -4,16 +4,25 @@
 
 #include "components/zucchini/element_detection.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/buildflags.h"
 #include "components/zucchini/disassembler_no_op.h"
 #include "components/zucchini/image_utils.h"
+#include "components/zucchini/test_utils.h"
 #include "components/zucchini/version_info.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -99,6 +108,21 @@ class ElementDetectionTest : public ::testing::Test {
   ExeTypeMap exe_map_;
 };
 
+// Expects no matches from `ElementFinder` and returns detector call count.
+size_t CountDetectorCalls(ConstBufferView view, offset_t init_pos) {
+  size_t calls = 0;
+  ElementFinder finder(
+      view,
+      base::BindLambdaForTesting(
+          [&](ConstBufferView region) -> std::optional<Element> {
+            ++calls;
+            return Element({0, region.size()}, kExeTypeNoOp);
+          }),
+      init_pos);
+  EXPECT_EQ(std::nullopt, finder.GetNext());
+  return calls;
+}
+
 TEST_F(ElementDetectionTest, ElementFinderEmpty) {
   std::vector<uint8_t> buffer(10, 0);
   ElementFinder finder(
@@ -129,6 +153,93 @@ TEST_F(ElementDetectionTest, ElementFinder) {
   EXPECT_EQ(ElementVector({{{4, 3}, kExeTypeWin32X64}}),
             TestElementFinder({0, 1, 1, 0, 2, 2, 2}, /* init_pos= */ 3U));
 }
+
+TEST_F(ElementDetectionTest, ElementFinderClampsInitPos) {
+  const std::vector<uint8_t> buffer(10, 1);
+  EXPECT_EQ(0U, CountDetectorCalls(ConstBufferView(buffer),
+                                   /*init_pos=*/kOffsetBound));
+}
+
+TEST_F(ElementDetectionTest, ElementFinderAdvancesPastZeroSizeElement) {
+  const std::vector<uint8_t> buffer(4, 0);
+  size_t calls = 0;
+  ElementFinder finder(
+      ConstBufferView(buffer),
+      base::BindLambdaForTesting(
+          [&](ConstBufferView region) -> std::optional<Element> {
+            ++calls;
+            if (region.size() == buffer.size()) {
+              return Element({0, 0}, kExeTypeNoOp);
+            }
+            return std::nullopt;
+          }),
+      /*init_pos=*/0U);
+  std::optional<Element> element = finder.GetNext();
+  ASSERT_TRUE(element.has_value());
+  EXPECT_EQ(Element({0, 0}, kExeTypeNoOp), *element);
+  EXPECT_EQ(std::nullopt, finder.GetNext());
+  EXPECT_EQ(buffer.size(), calls);
+}
+
+TEST(ElementDetectionDeathTest, ElementFinderRejectsOutOfBoundsElement) {
+  const std::vector<uint8_t> buffer(4, 0);
+  ElementFinder finder(
+      ConstBufferView(buffer),
+      base::BindRepeating([](ConstBufferView region) -> std::optional<Element> {
+        return Element({0, region.size() + 1}, kExeTypeNoOp);
+      }),
+      /*init_pos=*/0U);
+  EXPECT_CHECK_DEATH(finder.GetNext());
+}
+
+TEST_F(ElementDetectionTest, ElementFinderScansAtOffsetBound) {
+  std::optional<ScopedVirtualBuffer> buffer =
+      ScopedVirtualBuffer::Create(kOffsetBound);
+  if (!buffer) {
+    GTEST_SKIP() << "Failed to reserve virtual address space of size "
+                 << kOffsetBound;
+  }
+  size_t calls = 0;
+  ElementFinder finder(
+      buffer->as_const_view(),
+      base::BindLambdaForTesting(
+          [&](ConstBufferView region) -> std::optional<Element> {
+            ++calls;
+            EXPECT_EQ(1U, region.size());
+            return Element({0, 1}, kExeTypeNoOp);
+          }),
+      /*init_pos=*/kOffsetBound - 1);
+  std::optional<Element> element = finder.GetNext();
+  ASSERT_TRUE(element.has_value());
+  EXPECT_EQ(Element({kOffsetBound - 1, 1}, kExeTypeNoOp), *element);
+  EXPECT_EQ(std::nullopt, finder.GetNext());
+  EXPECT_EQ(1U, calls);
+}
+
+class ElementFinderOversizedImageTest
+    : public ::testing::TestWithParam<uint64_t> {};
+
+TEST_P(ElementFinderOversizedImageTest, RejectsOversizedImage) {
+  const uint64_t size = GetParam();
+  if (size > std::numeric_limits<size_t>::max()) {
+    GTEST_SKIP() << "Size exceeds addressable memory on this platform: "
+                 << size;
+  }
+  std::optional<ScopedVirtualBuffer> buffer =
+      ScopedVirtualBuffer::Create(base::checked_cast<size_t>(size));
+  if (!buffer) {
+    GTEST_SKIP() << "Failed to reserve virtual address space of size " << size;
+  }
+  EXPECT_EQ(0U, CountDetectorCalls(buffer->as_const_view(), /*init_pos=*/0U));
+  EXPECT_EQ(0U, CountDetectorCalls(buffer->as_const_view(),
+                                   /*init_pos=*/kOffsetBound));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ElementFinderOversizedImageTest,
+                         ::testing::Values(uint64_t{kOffsetBound} + 1,
+                                           uint64_t{1} << 32,
+                                           (uint64_t{1} << 32) + 4096));
 
 TEST(ElementDetectionVersionTest, GetSupportedDisassemblers) {
   const base::span<const DisassemblerVersionInfo> disassemblers =

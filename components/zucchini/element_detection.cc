@@ -8,11 +8,15 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/numerics/safe_conversions.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/buildflags.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/disassembler_no_op.h"
@@ -210,9 +214,10 @@ std::optional<Element> DetectElementFromDisassembler(ConstBufferView image) {
 ElementFinder::ElementFinder(ConstBufferView image,
                              ElementDetector detector,
                              offset_t init_pos)
-    : image_(image),
+    // Images larger than `kOffsetBound` are unsupported; scan nothing.
+    : image_(image.size() > kOffsetBound ? ConstBufferView() : image),
       detector_(std::move(detector)),
-      pos_(std::min(init_pos, static_cast<offset_t>(image.size()))) {}
+      pos_(std::min(init_pos, base::checked_cast<offset_t>(image_.size()))) {}
 
 ElementFinder::~ElementFinder() = default;
 
@@ -222,8 +227,13 @@ std::optional<Element> ElementFinder::GetNext() {
         UNSAFE_TODO(image_.begin() + pos_), image_.end());
     std::optional<Element> element = detector_.Run(test_image);
     if (element) {
+      // Defensive only. `DetectElementFromDisassembler()` always returns an
+      // element with size in `[kMinProgramSize, test_image.size()]`. The CHECK
+      // and `pos_ + offset_t{1}` below guard against misbehaving custom
+      // detectors (out-of-bounds or zero-size elements).
+      CHECK(element->FitsIn(test_image.size()));
       element->offset += pos_;
-      pos_ = element->EndOffset();
+      pos_ = std::max(element->EndOffset(), pos_ + offset_t{1});
       return element;
     }
   }

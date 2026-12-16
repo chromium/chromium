@@ -55,6 +55,11 @@ std::optional<Element> DetectElementFromDisassembler(ConstBufferView image);
 // A class to scan through an image and iteratively detect elements.
 class ElementFinder {
  public:
+  // Scans `image` starting from `init_pos`. `init_pos` is an unvalidated
+  // caller-supplied scan start (for example, from -start-scan-at) and is
+  // clamped to `image.size()`. `kOffsetBound` is the maximum supported image
+  // size (see `offset_t` in image_utils.h); finds no elements if `image` is
+  // larger.
   ElementFinder(ConstBufferView image,
                 ElementDetector detector,
                 offset_t init_pos);
