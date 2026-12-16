@@ -5,6 +5,7 @@
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,12 +39,18 @@ constexpr char kLocalTestPolicies[] =
 
 class TestChromeBrowserPolicyConnector : public ChromeBrowserPolicyConnector {
  public:
-  explicit TestChromeBrowserPolicyConnector(bool create_test_provider)
-      : create_test_provider_(create_test_provider) {}
+  explicit TestChromeBrowserPolicyConnector(
+      bool create_test_provider,
+      std::optional<bool> policy_test_page_enabled = std::nullopt,
+      version_info::Channel channel = version_info::Channel::DEV)
+      : create_test_provider_(create_test_provider),
+        policy_test_page_enabled_(policy_test_page_enabled),
+        channel_(channel) {}
 
   void Shutdown() override {
     platform_provider_ = nullptr;
     ChromeBrowserPolicyConnector::Shutdown();
+    SetLocalTestPolicyProviderForTesting(nullptr);
   }
 
   MockConfigurationPolicyProvider* platform_provider() {
@@ -62,22 +69,30 @@ class TestChromeBrowserPolicyConnector : public ChromeBrowserPolicyConnector {
     policies.Set(key::kAuthServerAllowlist, POLICY_LEVEL_MANDATORY,
                  POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
                  base::Value("https://managed.example/"), nullptr);
+    if (policy_test_page_enabled_.has_value()) {
+      policies.Set(key::kPolicyTestPageEnabled, POLICY_LEVEL_MANDATORY,
+                   POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+                   base::Value(*policy_test_page_enabled_), nullptr);
+    }
     platform_provider->UpdateChromePolicy(policies);
     platform_provider_ = platform_provider.get();
     std::vector<std::unique_ptr<ConfigurationPolicyProvider>> providers;
     providers.push_back(std::move(platform_provider));
     if (create_test_provider_) {
-      auto test_provider =
-          LocalTestPolicyProvider::CreateIfAllowed(version_info::Channel::DEV);
-      test_provider->set_active(false);
-      SetLocalTestPolicyProviderForTesting(test_provider.get());
-      providers.push_back(std::move(test_provider));
+      if (auto test_provider =
+              LocalTestPolicyProvider::CreateIfAllowed(channel_)) {
+        test_provider->set_active(false);
+        SetLocalTestPolicyProviderForTesting(test_provider.get());
+        providers.push_back(std::move(test_provider));
+      }
     }
     return providers;
   }
 
  private:
   const bool create_test_provider_;
+  const std::optional<bool> policy_test_page_enabled_;
+  const version_info::Channel channel_;
   raw_ptr<MockConfigurationPolicyProvider> platform_provider_ = nullptr;
 };
 
@@ -95,9 +110,15 @@ class ChromeBrowserPolicyConnectorLocalTestPoliciesTest : public testing::Test {
     }
   }
 
-  void CreateConnector(bool create_test_provider = true) {
+  void CreateConnector(
+      bool create_test_provider = true,
+      std::optional<bool> policy_test_page_enabled = std::nullopt,
+      version_info::Channel channel = version_info::Channel::DEV) {
+    if (connector_) {
+      connector_->Shutdown();
+    }
     connector_ = std::make_unique<TestChromeBrowserPolicyConnector>(
-        create_test_provider);
+        create_test_provider, policy_test_page_enabled, channel);
     connector_->GetPolicyService();
   }
 
@@ -178,6 +199,69 @@ TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
   EXPECT_TRUE(test_provider->is_active());
   EXPECT_EQ(kLocalTestPolicies, test_provider->GetPolicies());
   ExpectAuthServerAllowlistPolicy("https://test.example/");
+}
+
+// Tests that `PolicyTestPageEnabled` set to false blocks applying local test
+// policies and still clears `kLocalTestPoliciesForNextStartup`.
+TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
+       PolicyTestPageDisabledBlocksAndClearsPref) {
+  CreateConnector(/*create_test_provider=*/true,
+                  /*policy_test_page_enabled=*/false);
+  LocalTestPolicyProvider* test_provider =
+      static_cast<LocalTestPolicyProvider*>(
+          connector_->local_test_policy_provider());
+  ASSERT_TRUE(test_provider);
+  ASSERT_FALSE(test_provider->is_active());
+  local_state_.SetString(policy_prefs::kLocalTestPoliciesForNextStartup,
+                         kLocalTestPolicies);
+
+  connector_->MaybeApplyLocalTestPolicies(&local_state_);
+  ProcessPolicyUpdates();
+
+  EXPECT_FALSE(
+      local_state_.HasPrefPath(policy_prefs::kLocalTestPoliciesForNextStartup));
+  EXPECT_FALSE(test_provider->is_active());
+  EXPECT_TRUE(test_provider->GetPolicies().empty());
+  ExpectAuthServerAllowlistPolicy("https://managed.example/");
+}
+
+// Tests that reusing `local_state_` with `kLocalTestPoliciesForNextStartup`
+// written on an allowed channel does not bypass channel restrictions on Stable
+// or Beta, and clears the pref so switching back later does not apply it.
+TEST_F(ChromeBrowserPolicyConnectorLocalTestPoliciesTest,
+       ReusingUserDataDirAcrossChannelsRespectsChannelRestriction) {
+  for (version_info::Channel disallowed_channel :
+       {version_info::Channel::STABLE, version_info::Channel::BETA}) {
+    SCOPED_TRACE(version_info::GetChannelString(disallowed_channel));
+    local_state_.SetString(policy_prefs::kLocalTestPoliciesForNextStartup,
+                           kLocalTestPolicies);
+
+    CreateConnector(/*create_test_provider=*/true,
+                    /*policy_test_page_enabled=*/std::nullopt,
+                    disallowed_channel);
+    EXPECT_FALSE(connector_->local_test_policy_provider());
+
+    connector_->MaybeApplyLocalTestPolicies(&local_state_);
+    ProcessPolicyUpdates();
+
+    EXPECT_FALSE(local_state_.HasPrefPath(
+        policy_prefs::kLocalTestPoliciesForNextStartup));
+    ExpectAuthServerAllowlistPolicy("https://managed.example/");
+
+    // Launching again on an allowed channel with the same `local_state_` must
+    // not apply the previously cleared test policies.
+    CreateConnector(/*create_test_provider=*/true,
+                    /*policy_test_page_enabled=*/std::nullopt,
+                    version_info::Channel::DEV);
+    const auto* dev_test_provider = static_cast<const LocalTestPolicyProvider*>(
+        connector_->local_test_policy_provider());
+    ASSERT_TRUE(dev_test_provider);
+    connector_->MaybeApplyLocalTestPolicies(&local_state_);
+    ProcessPolicyUpdates();
+
+    EXPECT_FALSE(dev_test_provider->is_active());
+    ExpectAuthServerAllowlistPolicy("https://managed.example/");
+  }
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

@@ -4,12 +4,18 @@
 
 #include "components/policy/core/common/policy_utils.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/notreached.h"
+#include "build/build_config.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/core/common/policy_service.h"
 #include "components/policy/core/common/schema.h"
+#include "components/policy/policy_constants.h"
 #include "components/policy/resources/webui/mojom/policy.mojom.h"
 #include "components/prefs/pref_service.h"
 
@@ -63,12 +69,15 @@ bool IsPolicyTestingEnabled(PrefService* pref_service,
   }
 #endif
 
-#if !defined(NDEBUG)
-  // The page should be available in debug builds.
-  return true;
-#else
   return false;
-#endif
+}
+
+bool IsPolicyTestPageDisabledByPolicy(const PolicyService& policy_service) {
+  const PolicyMap& chrome_policies = policy_service.GetPolicies(
+      PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()));
+  const base::Value* policy_test_page_enabled = chrome_policies.GetValue(
+      key::kPolicyTestPageEnabled, base::Value::Type::BOOLEAN);
+  return policy_test_page_enabled && !policy_test_page_enabled->GetBool();
 }
 
 base::DictValue GetPolicyNameToTypeMapping(const base::ListValue& policy_names,

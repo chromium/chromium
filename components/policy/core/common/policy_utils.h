@@ -17,6 +17,7 @@ class PrefService;
 
 namespace policy {
 
+class PolicyService;
 class Schema;
 
 namespace utils {
@@ -33,12 +34,18 @@ using PolicyNameToTypeMap =
 // (`base::flat_map`).
 using PolicySchemaMap = base::flat_map<std::string, PolicyNameToTypeMap>;
 
-// Returns a boolean representing whether chrome://policy/test is available on
-// `channel` and if it is not blocked by policy or a disabled feature flag. This
-// page is available by default on Canary and exceptionally on Beta on iOS since
-// iOS does not have a Canary.
+// Returns whether `chrome://policy/test` is available on `channel` and not
+// blocked by `kPolicyTestPageEnabled` in `pref_service`. Available by default
+// on Canary, Dev, and Default channels, and on Beta on iOS where Canary and
+// Dev are not easily accessible.
 bool POLICY_EXPORT IsPolicyTestingEnabled(PrefService* pref_service,
                                           version_info::Channel channel);
+
+// Returns whether `PolicyTestPageEnabled` is explicitly set to false in
+// `policy_service`'s Chrome policies. Used during startup before any profile
+// `PrefService` exists.
+bool POLICY_EXPORT
+IsPolicyTestPageDisabledByPolicy(const PolicyService& policy_service);
 
 base::DictValue POLICY_EXPORT
 GetPolicyNameToTypeMapping(const base::ListValue& policy_names,

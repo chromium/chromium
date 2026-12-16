@@ -36,11 +36,10 @@
 #include "components/policy/core/common/local_test_policy_provider.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/policy_logger.h"
-#include "components/policy/core/common/policy_map.h"
-#include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_proto_decoders.h"
 #include "components/policy/core/common/policy_types.h"
+#include "components/policy/core/common/policy_utils.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/common/content_switches.h"
@@ -256,18 +255,6 @@ void ChromeBrowserPolicyConnector::SetLocalTestPolicyProviderForTesting(
 
 void ChromeBrowserPolicyConnector::MaybeApplyLocalTestPolicies(
     PrefService* local_state) {
-  // Early return if the policy test page is disabled by any policy. This is
-  // done because that policy is a profile level policy and we have not yet
-  // loaded any profile to access its prefs.
-  const auto& chrome_policies =
-      GetPolicyService()->GetPolicies(policy::PolicyNamespace(
-          policy::PolicyDomain::POLICY_DOMAIN_CHROME, std::string()));
-  if (auto* policy_test_page_enabled = chrome_policies.GetValue(
-          policy::key::kPolicyTestPageEnabled, base::Value::Type::BOOLEAN);
-      policy_test_page_enabled && !policy_test_page_enabled->GetBool()) {
-    return;
-  }
-
   std::string policies_to_apply =
       local_state->GetString(policy_prefs::kLocalTestPoliciesForNextStartup);
   if (policies_to_apply.empty()) {
@@ -279,7 +266,9 @@ void ChromeBrowserPolicyConnector::MaybeApplyLocalTestPolicies(
       local_test_provider_for_testing_ ? static_cast<LocalTestPolicyProvider*>(
                                              local_test_provider_for_testing_)
                                        : local_test_provider_.get();
-  if (!test_provider || !test_provider->LoadJsonPolicies(policies_to_apply)) {
+  if (!test_provider ||
+      utils::IsPolicyTestPageDisabledByPolicy(*GetPolicyService()) ||
+      !test_provider->LoadJsonPolicies(policies_to_apply)) {
     return;
   }
   test_provider->set_active(true);

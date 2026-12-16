@@ -24,6 +24,7 @@
 #import "components/policy/core/common/policy_loader_ios.h"
 #import "components/policy/core/common/policy_logger.h"
 #import "components/policy/core/common/policy_pref_names.h"
+#import "components/policy/core/common/policy_utils.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/policy/model/chrome_browser_cloud_management_controller_ios.h"
 #import "ios/chrome/browser/policy/model/device_management_service_configuration_ios.h"
@@ -79,6 +80,7 @@ void BrowserPolicyConnectorIOS::MaybeApplyLocalTestPolicies(
   local_state->ClearPref(
       policy::policy_prefs::kLocalTestPoliciesForNextStartup);
   if (!local_test_provider_ ||
+      policy::utils::IsPolicyTestPageDisabledByPolicy(*GetPolicyService()) ||
       !local_test_provider_->LoadJsonPolicies(policies_to_apply)) {
     return;
   }

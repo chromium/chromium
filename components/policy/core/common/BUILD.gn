@@ -582,6 +582,7 @@ source_set("unit_tests") {
     "policy_proto_decoders_unittest.cc",
     "policy_service_impl_unittest.cc",
     "policy_statistics_collector_unittest.cc",
+    "policy_utils_unittest.cc",
     "proxy_policy_provider_unittest.cc",
     "remote_commands/remote_commands_invalidator_unittest.cc",
     "remote_commands/remote_commands_queue_unittest.cc",
