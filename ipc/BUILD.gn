@@ -202,6 +202,7 @@ if (use_blink) {
   test("ipc_tests") {
     data_deps = [ "//testing/buildbot/filters:ipc_tests_filters" ]
     sources = [
+      "channel_associated_routing_unittest.cc",
       "ipc_channel_unittest.cc",
       "ipc_message_unittest.cc",
       "ipc_mojo_bootstrap_unittest.cc",

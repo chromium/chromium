@@ -12,17 +12,18 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/circular_deque.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback.h"
 #include "base/hash/hash.h"
-#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
@@ -48,14 +49,14 @@
 #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
 #include "mojo/public/cpp/bindings/interface_endpoint_controller.h"
 #include "mojo/public/cpp/bindings/interface_id.h"
+#include "mojo/public/cpp/bindings/lib/validation_errors.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/message_header_validator.h"
-#include "mojo/public/cpp/bindings/mojo_buildflags.h"
 #include "mojo/public/cpp/bindings/pipe_control_message_handler.h"
 #include "mojo/public/cpp/bindings/pipe_control_message_handler_delegate.h"
 #include "mojo/public/cpp/bindings/pipe_control_message_proxy.h"
-#include "mojo/public/cpp/bindings/scoped_message_error_crash_key.h"
 #include "mojo/public/cpp/bindings/sequence_local_sync_event_watcher.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace IPC {
 
@@ -164,8 +165,45 @@ class ScopedUrgentMessageNotification {
   raw_ptr<UrgentMessageObserver> observer_;
 };
 
+bool IsInvalidSyncMessage(const mojo::Message& message,
+                          mojo::InterfaceEndpointClient* client) {
+  if (!message.has_flag(mojo::Message::kFlagIsSync) ||
+      message.has_flag(mojo::Message::kFlagIsResponse)) {
+    return false;
+  }
+  if (!client) {
+    return false;
+  }
+  return !std::ranges::contains(client->sync_method_ordinals(), message.name());
+}
+
+void ReportInvalidSyncMessage(mojo::Message* message,
+                              const char* interface_name) {
+  mojo::internal::ReportValidationErrorForMessage(
+      message, mojo::internal::VALIDATION_ERROR_MESSAGE_HEADER_INVALID_FLAGS,
+      interface_name, message->name(), /*is_response=*/false);
+}
+
 }  // namespace
 
+// AssociatedGroupController for legacy IPC::Channel pipes.
+//
+// Threading:
+// - Pipe I/O runs on the IO thread (`task_runner_`).
+// - Most endpoints bind on `proxy_task_runner_`, or virtual TaskQueues sharing
+//   its OS thread (e.g. in Blink; see crbug.com/1209188).
+// - Endpoints may also bind on the IO thread.
+// - `ScopedAllowOffSequenceChannelAssociatedBindings` allows binding an
+//   endpoint on another sequence altogether, provided the caller guarantees it
+//   is bound before any incoming messages can arrive for it.
+//
+// Interface IDs:
+// - ID 0 (`kPrimaryInterfaceId`) is unused.
+// - ID 1 and ID (1 | kInterfaceIdNamespaceMask) are reserved for the bootstrap
+//   `mojom::Channel` endpoints.
+// - Locally allocated IDs start at 2; if `set_interface_id_namespace_bit_` is
+//   true, locally allocated IDs also have the `kInterfaceIdNamespaceMask` bit
+//   set.
 class ChannelAssociatedGroupController
     : public mojo::AssociatedGroupController,
       public mojo::MessageReceiver,
@@ -280,12 +318,8 @@ class ChannelAssociatedGroupController
 
     {
       base::AutoLock locker(lock_);
-      Endpoint* sender_endpoint = new Endpoint(this, sender_id);
-      Endpoint* receiver_endpoint = new Endpoint(this, receiver_id);
-      endpoints_.insert({ sender_id, sender_endpoint });
-      endpoints_.insert({ receiver_id, receiver_endpoint });
-      sender_endpoint->set_handle_created();
-      receiver_endpoint->set_handle_created();
+      CHECK(TryInsertEndpoint(sender_id));
+      CHECK(TryInsertEndpoint(receiver_id));
     }
 
     mojo::ScopedInterfaceEndpointHandle sender_handle =
@@ -337,23 +371,18 @@ class ChannelAssociatedGroupController
         id = next_interface_id_++;
         if (set_interface_id_namespace_bit_)
           id |= mojo::kInterfaceIdNamespaceMask;
-      } while (endpoints_.contains(id));
-
-      Endpoint* endpoint = new Endpoint(this, id);
-      if (encountered_error_)
-        endpoint->set_peer_closed();
-      endpoint->set_handle_created();
-      endpoints_.insert({id, endpoint});
+      } while (!TryInsertEndpoint(id));
     }
 
     if (!NotifyAssociation(&handle_to_send, id)) {
-      // The peer handle of |handle_to_send|, which is supposed to join this
+      // The peer handle of `handle_to_send`, which is supposed to join this
       // associated group, has been closed.
       {
         base::AutoLock locker(lock_);
-        Endpoint* endpoint = FindEndpoint(id);
-        if (endpoint)
+        Endpoint* endpoint = FindEndpointById(id);
+        if (endpoint) {
           MarkClosedAndMaybeRemove(endpoint);
+        }
       }
 
       control_message_proxy_.NotifyPeerEndpointClosed(
@@ -364,31 +393,23 @@ class ChannelAssociatedGroupController
 
   mojo::ScopedInterfaceEndpointHandle CreateLocalEndpointHandle(
       mojo::InterfaceId id) override {
-    if (!mojo::IsValidInterfaceId(id))
-      return mojo::ScopedInterfaceEndpointHandle();
-
-    // Unless it is the primary ID, |id| is from the remote side and therefore
-    // its namespace bit is supposed to be different than the value that this
-    // router would use.
-    if (!mojo::IsPrimaryInterfaceId(id) &&
-        set_interface_id_namespace_bit_ ==
-            mojo::HasInterfaceIdNamespaceBitSet(id)) {
+    if (!IsRemoteInterfaceId(id)) {
       return mojo::ScopedInterfaceEndpointHandle();
     }
 
     base::AutoLock locker(lock_);
-    bool inserted = false;
-    Endpoint* endpoint = FindOrInsertEndpoint(id, &inserted);
-    if (inserted) {
-      DCHECK(!endpoint->handle_created());
-      if (encountered_error_)
-        endpoint->set_peer_closed();
-    } else {
-      if (endpoint->handle_created())
-        return mojo::ScopedInterfaceEndpointHandle();
+    Endpoint* endpoint = TryInsertEndpoint(id);
+    if (!endpoint) {
+      return mojo::ScopedInterfaceEndpointHandle();
     }
-
-    endpoint->set_handle_created();
+    if (auto iter = pre_closed_remote_endpoints_.find(id);
+        iter != pre_closed_remote_endpoints_.end()) {
+      if (iter->second) {
+        endpoint->set_disconnect_reason(iter->second);
+      }
+      endpoint->set_peer_closed();
+      pre_closed_remote_endpoints_.erase(iter);
+    }
     return CreateScopedInterfaceEndpointHandle(id);
   }
 
@@ -401,7 +422,7 @@ class ChannelAssociatedGroupController
       base::AutoLock locker(lock_);
       DCHECK(endpoints_.contains(id));
       Endpoint* endpoint = endpoints_[id].get();
-      DCHECK(!endpoint->client());
+      DCHECK(!endpoint->has_client());
       DCHECK(!endpoint->closed());
       MarkClosedAndMaybeRemove(endpoint);
     }
@@ -411,6 +432,9 @@ class ChannelAssociatedGroupController
   }
 
   void NotifyLocalEndpointOfPeerClosure(mojo::InterfaceId id) override {
+    if (!mojo::IsValidInterfaceId(id) || mojo::IsPrimaryInterfaceId(id)) {
+      return;
+    }
     if (!task_runner_->RunsTasksInCurrentSequence()) {
       task_runner_->PostTask(
           FROM_HERE, base::BindOnce(&ChannelAssociatedGroupController::
@@ -418,7 +442,8 @@ class ChannelAssociatedGroupController
                                     base::WrapRefCounted(this), id));
       return;
     }
-    OnPeerAssociatedEndpointClosed(id, std::nullopt);
+    HandlePeerAssociatedEndpointClosed(id, std::nullopt,
+                                       PeerClosureSource::kLocal);
   }
 
   mojo::InterfaceEndpointController* AttachEndpointClient(
@@ -433,13 +458,14 @@ class ChannelAssociatedGroupController
     base::AutoLock locker(lock_);
     DCHECK(endpoints_.contains(id));
 
-    Endpoint* endpoint = endpoints_[id].get();
+    scoped_refptr<Endpoint> endpoint = endpoints_[id];
     endpoint->AttachClient(client, std::move(runner));
 
-    if (endpoint->peer_closed())
-      NotifyEndpointOfError(endpoint, true /* force_async */);
+    if (endpoint->peer_closed()) {
+      NotifyEndpointOfError(endpoint.get(), /*force_async=*/true);
+    }
 
-    return endpoint;
+    return endpoint.get();
   }
 
   void DetachEndpointClient(
@@ -489,6 +515,18 @@ class ChannelAssociatedGroupController
   }
 
  private:
+  // Pairs an InterfaceId with a controller-wide monotonic generation so
+  // deferred tasks can disambiguate lookups if an ID is reused.
+  struct EndpointToken {
+    mojo::InterfaceId id = mojo::kInvalidInterfaceId;
+    uint64_t generation = 0;
+  };
+
+  enum class PeerClosureSource {
+    kRemote,
+    kLocal,
+  };
+
   class Endpoint;
   class ControlMessageProxyThunk;
   friend class Endpoint;
@@ -541,16 +579,28 @@ class ChannelAssociatedGroupController
     mojo::Message value_;
   };
 
+  // Tracks the lifecycle and dispatch state of one associated interface
+  // endpoint. Accessed from the IO thread (`controller_->task_runner_`),
+  // `controller_->proxy_task_runner_`, optional off-sequence task runners, and
+  // arbitrary threads associating or closing handles.
+  //
+  // `controller_->lock_` guards mutable state (with `task_runner_` and
+  // `sync_watcher_` also readable without the lock on the client's bound
+  // sequence). `client_` is only exposed via `GetClientForCurrentSequence()`.
   class Endpoint : public base::RefCountedThreadSafe<Endpoint>,
                    public mojo::InterfaceEndpointController {
    public:
-    Endpoint(ChannelAssociatedGroupController* controller, mojo::InterfaceId id)
-        : controller_(controller), id_(id) {}
+    Endpoint(ChannelAssociatedGroupController* controller,
+             mojo::InterfaceId id,
+             uint64_t generation)
+        : controller_(controller), generation_(generation), id_(id) {}
 
     Endpoint(const Endpoint&) = delete;
     Endpoint& operator=(const Endpoint&) = delete;
 
     mojo::InterfaceId id() const { return id_; }
+    uint64_t generation() const { return generation_; }
+    EndpointToken token() const { return {id_, generation_}; }
 
     bool closed() const {
       controller_->lock_.AssertAcquired();
@@ -572,17 +622,8 @@ class ChannelAssociatedGroupController
       peer_closed_ = true;
     }
 
-    bool handle_created() const {
-      controller_->lock_.AssertAcquired();
-      return handle_created_;
-    }
-
-    void set_handle_created() {
-      controller_->lock_.AssertAcquired();
-      handle_created_ = true;
-    }
-
     std::optional<mojo::DisconnectReason> disconnect_reason() const {
+      controller_->lock_.AssertAcquired();
       if (!disconnect_reason_) {
         return std::nullopt;
       }
@@ -591,21 +632,48 @@ class ChannelAssociatedGroupController
 
     void set_disconnect_reason(
         const std::optional<mojo::DisconnectReason>& disconnect_reason) {
+      controller_->lock_.AssertAcquired();
       disconnect_reason_ =
           disconnect_reason
               ? std::make_unique<mojo::DisconnectReason>(*disconnect_reason)
               : nullptr;
     }
 
-    base::SequencedTaskRunner* task_runner() const {
-      return task_runner_.get();
+    bool has_client() const {
+      controller_->lock_.AssertAcquired();
+      return client_ != nullptr;
     }
 
-    bool was_bound_off_sequence() const { return was_bound_off_sequence_; }
-
-    mojo::InterfaceEndpointClient* client() const {
+    const char* client_interface_name() const {
       controller_->lock_.AssertAcquired();
-      return client_;
+      return client_ ? client_->interface_name() : "unknown interface";
+    }
+
+    scoped_refptr<base::SequencedTaskRunner> client_task_runner() const {
+      controller_->lock_.AssertAcquired();
+      DCHECK(client_ && task_runner_);
+      return task_runner_;
+    }
+
+    bool IsInvalidSyncMessage(const mojo::Message& message) const {
+      controller_->lock_.AssertAcquired();
+      return IPC::IsInvalidSyncMessage(message, client_.get());
+    }
+
+    mojo::InterfaceEndpointClient* GetClientForCurrentSequence() const {
+      controller_->lock_.AssertAcquired();
+      if (!client_ || !task_runner_->RunsTasksInCurrentSequence()) {
+        return nullptr;
+      }
+      return client_.get();
+    }
+
+    scoped_refptr<base::SequencedTaskRunner> GetDispatchTaskRunner() const {
+      controller_->lock_.AssertAcquired();
+      if (client_ && use_custom_task_runner_) {
+        return task_runner_;
+      }
+      return controller_->proxy_task_runner_;
     }
 
     void AttachClient(mojo::InterfaceEndpointClient* client,
@@ -613,13 +681,12 @@ class ChannelAssociatedGroupController
       controller_->lock_.AssertAcquired();
       DCHECK(!client_);
       DCHECK(!closed_);
+      DCHECK(client);
+      DCHECK(runner);
 
       task_runner_ = std::move(runner);
       client_ = client;
-
-      if (off_sequence_binding_allowed) {
-        was_bound_off_sequence_ = true;
-      }
+      use_custom_task_runner_ = off_sequence_binding_allowed;
     }
 
     void DetachClient() {
@@ -629,6 +696,7 @@ class ChannelAssociatedGroupController
 
       task_runner_ = nullptr;
       client_ = nullptr;
+      use_custom_task_runner_ = false;
       sync_watcher_.reset();
     }
 
@@ -654,8 +722,9 @@ class ChannelAssociatedGroupController
 
     MessageWrapper PopSyncMessage(uint32_t id) {
       controller_->lock_.AssertAcquired();
-      if (sync_messages_.empty() || sync_messages_.front().first != id)
+      if (sync_messages_.empty() || sync_messages_.front().first != id) {
         return MessageWrapper();
+      }
       MessageWrapper message = std::move(sync_messages_.front().second);
       sync_messages_.pop_front();
       return message;
@@ -714,11 +783,20 @@ class ChannelAssociatedGroupController
 
     bool SyncWatchExclusive(uint64_t request_id) override {
       MessageWrapper message = WaitForIncomingSyncReply(request_id);
-      if (message.value().IsNull() || !client_) {
+      if (message.value().IsNull()) {
         return false;
       }
 
-      if (!client_->HandleIncomingMessage(&message.value())) {
+      mojo::InterfaceEndpointClient* client = nullptr;
+      {
+        base::AutoLock locker(controller_->lock_);
+        client = GetClientForCurrentSequence();
+      }
+      if (!client) {
+        return false;
+      }
+
+      if (!client->HandleIncomingMessage(&message.value())) {
         base::AutoLock locker(controller_->lock_);
         controller_->RaiseError();
         return false;
@@ -755,23 +833,34 @@ class ChannelAssociatedGroupController
       base::AutoLock locker(controller_->lock_);
       bool more_to_process = false;
       if (!sync_messages_.empty()) {
+        mojo::InterfaceEndpointClient* client = GetClientForCurrentSequence();
+        if (!client) {
+          return;
+        }
         MessageWrapper message_wrapper =
             std::move(sync_messages_.front().second);
         sync_messages_.pop_front();
 
-        bool dispatch_succeeded;
-        mojo::InterfaceEndpointClient* client = client_;
+        const bool is_invalid_sync =
+            IsInvalidSyncMessage(message_wrapper.value());
+        const char* interface_name = client->interface_name();
+        bool dispatch_succeeded = false;
         {
           base::AutoUnlock unlocker(controller_->lock_);
-          dispatch_succeeded =
-              client->HandleIncomingMessage(&message_wrapper.value());
+          if (is_invalid_sync) {
+            ReportInvalidSyncMessage(&message_wrapper.value(), interface_name);
+          } else {
+            dispatch_succeeded =
+                client->HandleIncomingMessage(&message_wrapper.value());
+          }
         }
 
         if (!sync_messages_.empty())
           more_to_process = true;
 
-        if (!dispatch_succeeded)
+        if (!is_invalid_sync && !dispatch_succeeded) {
           controller_->RaiseError();
+        }
       }
 
       if (!more_to_process)
@@ -798,7 +887,8 @@ class ChannelAssociatedGroupController
         SignalSyncMessageEvent();
     }
 
-    uint32_t GenerateSyncMessageId() {
+    uint32_t GenerateSyncMessageId()
+        EXCLUSIVE_LOCKS_REQUIRED(controller_->lock_) {
       // Overflow is fine.
       uint32_t id = next_sync_message_id_++;
       DCHECK(sync_messages_.empty() || sync_messages_.front().first != id);
@@ -827,21 +917,26 @@ class ChannelAssociatedGroupController
       MessageWrapper message;
     };
 
-    uint32_t next_sync_message_id_ = 0;
+    uint32_t next_sync_message_id_ GUARDED_BY(controller_->lock_) = 0;
     const raw_ptr<ChannelAssociatedGroupController> controller_;
+    const uint64_t generation_;
     const mojo::InterfaceId id_;
 
-    bool closed_ = false;
-    bool peer_closed_ = false;
-    bool handle_created_ = false;
-    bool was_bound_off_sequence_ = false;
-    // Rarely set; out of line to keep Endpoint small.
-    std::unique_ptr<mojo::DisconnectReason> disconnect_reason_;
-    raw_ptr<mojo::InterfaceEndpointClient> client_ = nullptr;
+    bool closed_ GUARDED_BY(controller_->lock_) = false;
+    bool peer_closed_ GUARDED_BY(controller_->lock_) = false;
+    bool use_custom_task_runner_ GUARDED_BY(controller_->lock_) = false;
+    // The browser process can hold 10k+ live Endpoints (see
+    // crbug.com/576572140); `disconnect_reason_` is large and rarely set.
+    std::unique_ptr<mojo::DisconnectReason> disconnect_reason_
+        GUARDED_BY(controller_->lock_);
+    raw_ptr<mojo::InterfaceEndpointClient> client_
+        GUARDED_BY(controller_->lock_) = nullptr;
     scoped_refptr<base::SequencedTaskRunner> task_runner_;
     std::unique_ptr<mojo::SequenceLocalSyncEventWatcher> sync_watcher_;
-    base::circular_deque<std::pair<uint32_t, MessageWrapper>> sync_messages_;
-    raw_ptr<ExclusiveSyncWait> exclusive_wait_ = nullptr;
+    base::circular_deque<std::pair<uint32_t, MessageWrapper>> sync_messages_
+        GUARDED_BY(controller_->lock_);
+    raw_ptr<ExclusiveSyncWait> exclusive_wait_ GUARDED_BY(controller_->lock_) =
+        nullptr;
   };
 
   class ControlMessageProxyThunk : public MessageReceiver {
@@ -867,22 +962,17 @@ class ChannelAssociatedGroupController
     DCHECK(!connector_);
 
     base::AutoLock locker(lock_);
-    for (auto iter = endpoints_.begin(); iter != endpoints_.end();) {
-      Endpoint* endpoint = iter->second.get();
-      ++iter;
-
-      if (!endpoint->closed()) {
-        // This happens when a NotifyPeerEndpointClosed message been received,
-        // but the interface ID hasn't been used to create local endpoint
-        // handle.
-        DCHECK(!endpoint->client());
-        DCHECK(endpoint->peer_closed());
-        MarkClosed(endpoint);
-      } else {
-        MarkPeerClosed(endpoint);
-      }
+    for (auto& [id, endpoint] : endpoints_) {
+      DCHECK(!endpoint->has_client());
+      // `AssociateInterface()` can race with a concurrent `State::Close()`
+      // after `NotifyAssociation()` succeeds, leaving an unowned endpoint with
+      // `closed() == false` at controller teardown. Ensure both flags are set
+      // before `~Endpoint()` runs.
+      endpoint->set_closed();
+      MarkPeerClosed(endpoint.get());
     }
     endpoints_.clear();
+    pre_closed_remote_endpoints_.clear();
 
     GetMemoryDumpProvider().RemoveController(this);
   }
@@ -957,68 +1047,71 @@ class ChannelAssociatedGroupController
 
     base::AutoLock locker(lock_);
     encountered_error_ = true;
+    pre_closed_remote_endpoints_.clear();
 
-    std::vector<uint32_t> endpoints_to_remove;
+    // Defer destroying erased endpoints until iteration is done. Dropping the
+    // last ref can run `~Endpoint()` -> `~MessageWrapper()`, which can
+    // re-entrantly erase entries from `endpoints_`.
+    std::vector<scoped_refptr<Endpoint>> endpoints_to_remove;
     std::vector<scoped_refptr<Endpoint>> endpoints_to_notify;
     for (auto iter = endpoints_.begin(); iter != endpoints_.end();) {
       Endpoint* endpoint = iter->second.get();
-      ++iter;
 
-      if (endpoint->client()) {
+      if (endpoint->has_client()) {
         endpoints_to_notify.push_back(endpoint);
       }
 
       if (MarkPeerClosed(endpoint)) {
-        endpoints_to_remove.push_back(endpoint->id());
+        endpoints_to_remove.push_back(std::move(iter->second));
+        iter = endpoints_.erase(iter);
+      } else {
+        ++iter;
       }
     }
 
     for (auto& endpoint : endpoints_to_notify) {
       // Because a notification may in turn detach any endpoint, we have to
       // check each client again here.
-      if (endpoint->client())
-        NotifyEndpointOfError(endpoint.get(), false /* force_async */);
-    }
-
-    for (uint32_t id : endpoints_to_remove) {
-      endpoints_.erase(id);
+      if (endpoint->has_client()) {
+        NotifyEndpointOfError(endpoint.get(), /*force_async=*/false);
+      }
     }
   }
 
   void NotifyEndpointOfError(Endpoint* endpoint, bool force_async)
       EXCLUSIVE_LOCKS_REQUIRED(lock_) {
-    DCHECK(endpoint->task_runner() && endpoint->client());
-    if (endpoint->task_runner()->RunsTasksInCurrentSequence() && !force_async) {
-      mojo::InterfaceEndpointClient* client = endpoint->client();
+    DCHECK(endpoint->has_client());
+    if (mojo::InterfaceEndpointClient* client =
+            force_async ? nullptr : endpoint->GetClientForCurrentSequence()) {
       std::optional<mojo::DisconnectReason> reason(
           endpoint->disconnect_reason());
 
       base::AutoUnlock unlocker(lock_);
       client->NotifyError(reason);
     } else {
-      endpoint->task_runner()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ChannelAssociatedGroupController::
-                             NotifyEndpointOfErrorOnEndpointThread,
-                         this, endpoint->id(),
-                         // This is safe as `endpoint` is verified to be in
-                         // `endpoints_` (a map with ownership) before use.
-                         base::UnsafeDangling(endpoint)));
+      scoped_refptr<base::SequencedTaskRunner> task_runner =
+          endpoint->client_task_runner();
+      EndpointToken token = endpoint->token();
+
+      base::AutoUnlock unlocker(lock_);
+      task_runner->PostTask(
+          FROM_HERE, base::BindOnce(&ChannelAssociatedGroupController::
+                                        NotifyEndpointOfErrorOnEndpointThread,
+                                    this, token));
     }
   }
 
-  // `endpoint` might be a dangling ptr and must be checked before dereference.
-  void NotifyEndpointOfErrorOnEndpointThread(mojo::InterfaceId id,
-                                             MayBeDangling<Endpoint> endpoint) {
+  void NotifyEndpointOfErrorOnEndpointThread(EndpointToken token) {
     base::AutoLock locker(lock_);
-    auto iter = endpoints_.find(id);
-    if (iter == endpoints_.end() || iter->second.get() != endpoint)
+    Endpoint* endpoint = FindEndpointByToken(token);
+    if (!endpoint || !endpoint->peer_closed()) {
       return;
-    if (!endpoint->client())
+    }
+    if (!endpoint->GetClientForCurrentSequence()) {
       return;
+    }
 
-    DCHECK(endpoint->task_runner()->RunsTasksInCurrentSequence());
-    NotifyEndpointOfError(endpoint, false /* force_async */);
+    NotifyEndpointOfError(endpoint, /*force_async=*/false);
   }
 
   // Marks `endpoint` as closed and returns true if and only if its peer was
@@ -1043,53 +1136,96 @@ class ChannelAssociatedGroupController
     }
   }
 
-  void MarkPeerClosedAndMaybeRemove(Endpoint* endpoint)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
-    if (MarkPeerClosed(endpoint)) {
-      endpoints_.erase(endpoint->id());
-    }
+  bool IsRemoteInterfaceId(mojo::InterfaceId id) const {
+    return mojo::IsValidInterfaceId(id) && !mojo::IsPrimaryInterfaceId(id) &&
+           mojo::HasInterfaceIdNamespaceBitSet(id) !=
+               set_interface_id_namespace_bit_;
   }
 
-  Endpoint* FindOrInsertEndpoint(mojo::InterfaceId id, bool* inserted)
+  void RecordPreClosedRemoteEndpoint(
+      mojo::InterfaceId id,
+      const std::optional<mojo::DisconnectReason>& reason)
       EXCLUSIVE_LOCKS_REQUIRED(lock_) {
-    DCHECK(!inserted || !*inserted);
-
-    Endpoint* endpoint = FindEndpoint(id);
-    if (!endpoint) {
-      endpoint = new Endpoint(this, id);
-      endpoints_.insert({id, endpoint});
-      if (inserted)
-        *inserted = true;
+    DCHECK(IsRemoteInterfaceId(id));
+    // No need to track anything if the pipe has already encountered an error,
+    // i.e. is disconnected.
+    if (encountered_error_) {
+      return;
     }
-    return endpoint;
+    // Ignore duplicate IDs, e.g. from a buggy peer, keeping the first
+    // DisconnectReason.
+    pre_closed_remote_endpoints_.try_emplace(id, reason);
   }
 
-  Endpoint* FindEndpoint(mojo::InterfaceId id) EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+  Endpoint* TryInsertEndpoint(mojo::InterfaceId id)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+    auto [iter, inserted] = endpoints_.try_emplace(id);
+    if (!inserted) {
+      return nullptr;
+    }
+    auto endpoint =
+        base::MakeRefCounted<Endpoint>(this, id, next_endpoint_generation_++);
+    if (encountered_error_) {
+      endpoint->set_peer_closed();
+    }
+    iter->second = std::move(endpoint);
+    return iter->second.get();
+  }
+
+  // Looks up an endpoint by raw InterfaceId (e.g., when handling an incoming
+  // message from the pipe). Callers resuming work for a previously resolved
+  // Endpoint must use FindEndpointByToken() so InterfaceId reuse cannot match
+  // a newer Endpoint.
+  Endpoint* FindEndpointById(mojo::InterfaceId id)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
     auto iter = endpoints_.find(id);
     return iter != endpoints_.end() ? iter->second.get() : nullptr;
+  }
+
+  // Looks up the exact Endpoint instance identified by `token`, returning
+  // nullptr if it has been removed (even if its InterfaceId was reused).
+  Endpoint* FindEndpointByToken(EndpointToken token)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+    Endpoint* endpoint = FindEndpointById(token.id);
+    return endpoint && endpoint->generation() == token.generation ? endpoint
+                                                                  : nullptr;
   }
 
   // mojo::MessageReceiver:
   bool Accept(mojo::Message* message) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-    if (!message->DeserializeAssociatedEndpointHandles(this))
+    if (!message->DeserializeAssociatedEndpointHandles(this)) {
+      message->NotifyBadMessage(
+          "Failed to deserialize associated endpoint handles");
       return false;
+    }
 
     if (mojo::PipeControlMessageHandler::IsPipeControlMessage(message))
       return control_message_handler_.Accept(message);
 
     mojo::InterfaceId id = message->interface_id();
-    if (!mojo::IsValidInterfaceId(id))
+    if (!mojo::IsValidInterfaceId(id) || mojo::IsPrimaryInterfaceId(id)) {
+      message->NotifyBadMessage("Invalid interface ID");
       return false;
+    }
 
     base::ReleasableAutoLock locker(&lock_);
-    Endpoint* endpoint = FindEndpoint(id);
-    if (!endpoint)
+    Endpoint* endpoint = FindEndpointById(id);
+    if (!endpoint || endpoint->closed() || endpoint->peer_closed()) {
       return true;
+    }
 
-    mojo::InterfaceEndpointClient* client = endpoint->client();
-    if (!client || !endpoint->task_runner()->RunsTasksInCurrentSequence()) {
+    if (endpoint->IsInvalidSyncMessage(*message)) {
+      const char* interface_name = endpoint->client_interface_name();
+      locker.Release();
+      ReportInvalidSyncMessage(message, interface_name);
+      return false;
+    }
+
+    mojo::InterfaceEndpointClient* client =
+        endpoint->GetClientForCurrentSequence();
+    if (!client) {
       // The ChannelProxy for this channel is bound to `proxy_task_runner_` and
       // by default legacy IPCs must dispatch to either the IO thread or the
       // proxy task runner. We generally impose the same constraint on
@@ -1112,12 +1248,11 @@ class ChannelAssociatedGroupController
       //
       // Finally, it's also possible that an endpoint was bound to an
       // alternative task runner and it really does want its messages to
-      // dispatch there. In that case `was_bound_off_sequence()` will be true to
-      // signal that we should really use that task runner.
+      // dispatch there. In that case `use_custom_task_runner_` is true and
+      // `GetDispatchTaskRunner()` returns the bound task runner.
       const scoped_refptr<base::SequencedTaskRunner> task_runner =
-          client && endpoint->was_bound_off_sequence()
-              ? endpoint->task_runner()
-              : proxy_task_runner_.get();
+          endpoint->GetDispatchTaskRunner();
+      const EndpointToken token = endpoint->token();
 
       ScopedUrgentMessageNotification scoped_urgent_message_notification(
           message->has_flag(mojo::Message::kFlagIsUrgent)
@@ -1129,7 +1264,7 @@ class ChannelAssociatedGroupController
         // Sync messages may need to be handled by the endpoint if it's blocking
         // on a sync reply. We pass ownership of the message to the endpoint's
         // sync message queue. If the endpoint was blocking, it will dequeue the
-        // message and dispatch it. Otherwise the posted |AcceptSyncMessage()|
+        // message and dispatch it. Otherwise the posted `AcceptSyncMessage()`
         // call will dequeue the message and dispatch it.
         std::optional<uint32_t> message_id =
             endpoint->EnqueueSyncMessage(std::move(message_wrapper));
@@ -1138,40 +1273,41 @@ class ChannelAssociatedGroupController
               FROM_HERE,
               base::BindOnce(
                   &ChannelAssociatedGroupController::AcceptSyncMessage, this,
-                  id, *message_id,
+                  token, *message_id,
                   std::move(scoped_urgent_message_notification)));
         }
         return true;
       }
 
-      // If |task_runner| has been torn down already, this PostTask will fail
-      // and destroy |message|. That operation may need to in turn destroy
-      // in-transit associated endpoints and thus acquire |lock_|. We no longer
+      // If `task_runner` has been torn down already, this PostTask will fail
+      // and destroy `message`. That operation may need to in turn destroy
+      // in-transit associated endpoints and thus acquire `lock_`. We no longer
       // need the lock to be held now, so we can release it before the PostTask.
       {
-        // Grab interface name from |client| before releasing the lock to ensure
-        // that |client| is safe to access.
+        // Grab interface name before releasing the lock to ensure that
+        // `endpoint` is safe to access.
         base::TaskAnnotator::ScopedSetIpcHash scoped_set_ipc_hash(
-            client ? client->interface_name() : "unknown interface");
+            endpoint->client_interface_name());
         locker.Release();
         task_runner->PostTask(
             FROM_HERE,
             base::BindOnce(
                 &ChannelAssociatedGroupController::AcceptOnEndpointThread, this,
-                std::move(*message),
+                token, std::move(*message),
                 std::move(scoped_urgent_message_notification)));
       }
       return true;
     }
 
     locker.Release();
-    // It's safe to access |client| here without holding a lock, because this
-    // code runs on a proxy thread and |client| can't be destroyed from any
-    // thread.
+    // It's safe to access `client` here without holding a lock, because this
+    // code runs on the endpoint's sequence and `client` can't be destroyed from
+    // any other sequence.
     return client->HandleIncomingMessage(message);
   }
 
   void AcceptOnEndpointThread(
+      EndpointToken token,
       mojo::Message message,
       ScopedUrgentMessageNotification scoped_urgent_message_notification) {
     TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("mojom"),
@@ -1179,18 +1315,17 @@ class ChannelAssociatedGroupController
 
     mojo::InterfaceId id = message.interface_id();
     DCHECK(mojo::IsValidInterfaceId(id) && !mojo::IsPrimaryInterfaceId(id));
+    DCHECK_EQ(id, token.id);
 
     base::AutoLock locker(lock_);
-    Endpoint* endpoint = FindEndpoint(id);
-    if (!endpoint)
+    Endpoint* endpoint = FindEndpointByToken(token);
+    if (!endpoint) {
       return;
+    }
 
-    mojo::InterfaceEndpointClient* client = endpoint->client();
-    if (!client)
-      return;
-
-    if (!endpoint->task_runner()->RunsTasksInCurrentSequence() &&
-        !proxy_task_runner_->RunsTasksInCurrentSequence()) {
+    mojo::InterfaceEndpointClient* client =
+        endpoint->GetClientForCurrentSequence();
+    if (!client) {
       return;
     }
 
@@ -1224,37 +1359,55 @@ class ChannelAssociatedGroupController
   }
 
   void AcceptSyncMessage(
-      mojo::InterfaceId interface_id,
+      EndpointToken token,
       uint32_t message_id,
       ScopedUrgentMessageNotification scoped_urgent_message_notification) {
     TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("mojom"),
                  "ChannelAssociatedGroupController::AcceptSyncMessage");
 
     base::AutoLock locker(lock_);
-    Endpoint* endpoint = FindEndpoint(interface_id);
-    if (!endpoint)
+    Endpoint* endpoint = FindEndpointByToken(token);
+    if (!endpoint) {
       return;
+    }
 
-    // Careful, if the endpoint is detached its members are cleared. Check for
-    // that before dereferencing.
-    mojo::InterfaceEndpointClient* client = endpoint->client();
-    if (!client)
+    // Pop before checking `client` below so an undispatchable sync message
+    // (e.g. pre-bind or post-close) cannot stay stranded in `sync_messages_`.
+    MessageWrapper message_wrapper = endpoint->PopSyncMessage(message_id);
+
+    // A null message means this entry was already consumed by a sync wait on
+    // the endpoint's sequence.
+    if (message_wrapper.value().IsNull()) {
       return;
+    }
 
-    if (!endpoint->task_runner()->RunsTasksInCurrentSequence() &&
-        !proxy_task_runner_->RunsTasksInCurrentSequence()) {
+    // `client` can be null if the endpoint has not been bound yet, was detached
+    // (e.g. via `Unbind()`), is in the process of closing (i.e.
+    // `closed_ && !peer_closed_` is true), or was bound on another sequence
+    // (the IO thread or via `ScopedAllowOffSequenceChannelAssociatedBindings`)
+    // after this speculative task was posted to `proxy_task_runner_`.
+    //
+    // In all cases, drop the message: ChannelAssociatedGroupController does not
+    // buffer messages across `Unbind()`, endpoints bound off
+    // `proxy_task_runner_` do not support messages arriving before they are
+    // bound, and re-posting here would break FIFO ordering against newer
+    // messages already posted directly to the bound sequence.
+    mojo::InterfaceEndpointClient* client =
+        endpoint->GetClientForCurrentSequence();
+    if (!client) {
       return;
     }
 
     // Using client->interface_name() is safe here because this is a static
     // string defined for each mojo interface.
     TRACE_EVENT0("mojom", client->interface_name());
-    MessageWrapper message_wrapper = endpoint->PopSyncMessage(message_id);
 
-    // The message must have already been dequeued by the endpoint waking up
-    // from a sync wait. Nothing to do.
-    if (message_wrapper.value().IsNull())
+    if (endpoint->IsInvalidSyncMessage(message_wrapper.value())) {
+      const char* interface_name = client->interface_name();
+      base::AutoUnlock unlocker(lock_);
+      ReportInvalidSyncMessage(&message_wrapper.value(), interface_name);
       return;
+    }
 
     bool result = false;
     {
@@ -1266,23 +1419,48 @@ class ChannelAssociatedGroupController
       RaiseError();
   }
 
+  void HandlePeerAssociatedEndpointClosed(
+      mojo::InterfaceId id,
+      const std::optional<mojo::DisconnectReason>& reason,
+      PeerClosureSource source) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+    scoped_refptr<ChannelAssociatedGroupController> keepalive(this);
+    base::AutoLock locker(lock_);
+    scoped_refptr<Endpoint> endpoint = FindEndpointById(id);
+    if (!endpoint) {
+      if (source == PeerClosureSource::kRemote && IsRemoteInterfaceId(id)) {
+        RecordPreClosedRemoteEndpoint(id, reason);
+      }
+      return;
+    }
+
+    if (!endpoint->peer_closed()) {
+      if (reason) {
+        endpoint->set_disconnect_reason(reason);
+      }
+      if (MarkPeerClosed(endpoint.get())) {
+        DCHECK(!endpoint->has_client());
+        endpoints_.erase(id);
+      } else if (endpoint->has_client()) {
+        NotifyEndpointOfError(endpoint.get(), /*force_async=*/false);
+      }
+    }
+  }
+
   // mojo::PipeControlMessageHandlerDelegate:
   bool OnPeerAssociatedEndpointClosed(
       mojo::InterfaceId id,
       const std::optional<mojo::DisconnectReason>& reason) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-    scoped_refptr<ChannelAssociatedGroupController> keepalive(this);
-    base::AutoLock locker(lock_);
-    scoped_refptr<Endpoint> endpoint = FindOrInsertEndpoint(id, nullptr);
-    if (reason)
-      endpoint->set_disconnect_reason(reason);
-    if (!endpoint->peer_closed()) {
-      if (endpoint->client())
-        NotifyEndpointOfError(endpoint.get(), false /* force_async */);
-      MarkPeerClosedAndMaybeRemove(endpoint.get());
+    if (!mojo::IsValidInterfaceId(id) || mojo::IsPrimaryInterfaceId(id)) {
+      mojo::ReportBadMessage(
+          "Invalid interface ID in PeerAssociatedEndpointClosed");
+      return false;
     }
 
+    HandlePeerAssociatedEndpointClosed(id, reason, PeerClosureSource::kRemote);
     return true;
   }
 
@@ -1331,8 +1509,16 @@ class ChannelAssociatedGroupController
 
   // ID #1 is reserved for the mojom::Channel interface.
   uint32_t next_interface_id_ GUARDED_BY(lock_) = 2;
+  uint64_t next_endpoint_generation_ GUARDED_BY(lock_) = 1;
 
   std::map<uint32_t, scoped_refptr<Endpoint>> endpoints_ GUARDED_BY(lock_);
+  // Pre-closed endpoints are remote endpoints for which the controller has
+  // already received a PeerAssociatedEndpointClosed event before the local
+  // endpoint handle is created (e.g. the peer closed its handle before the
+  // carrier message was sent, or an IO-thread close overtook an off-thread
+  // send).
+  absl::flat_hash_map<mojo::InterfaceId, std::optional<mojo::DisconnectReason>>
+      pre_closed_remote_endpoints_ GUARDED_BY(lock_);
 };
 
 namespace {
