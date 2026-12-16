@@ -109,6 +109,20 @@ class WaylandPointerTest : public WaylandTestSimple {
     });
   }
 
+  void SendVerticalAxisEvent(
+      int offset,
+      uint32_t axis_source = WL_POINTER_AXIS_SOURCE_FINGER) {
+    PostToServerAndWait(
+        [offset, axis_source](wl::TestWaylandServerThread* server) {
+          auto* const pointer = server->seat()->pointer()->resource();
+          wl_pointer_send_axis_source(pointer, axis_source);
+          wl_pointer_send_axis(pointer, server->GetNextTime(),
+                               WL_POINTER_AXIS_VERTICAL_SCROLL,
+                               wl_fixed_from_int(offset));
+          wl_pointer_send_frame(pointer);
+        });
+  }
+
   void SendRightButtonPress() {
     PostToServerAndWait([](wl::TestWaylandServerThread* server) {
       auto* const pointer = server->seat()->pointer()->resource();
@@ -1069,22 +1083,14 @@ TEST_F(WaylandPointerTest, NoFlingAfterPauseBeforeLift) {
     events.push_back(event->Clone());
   });
 
-  auto send_axis = [this](int offset) {
-    PostToServerAndWait([offset](wl::TestWaylandServerThread* server) {
-      SendAxisEvents(server->seat()->pointer()->resource(),
-                     server->GetNextTime(), WL_POINTER_AXIS_SOURCE_FINGER,
-                     WL_POINTER_AXIS_VERTICAL_SCROLL, offset);
-    });
-  };
-
   // Fast scroll.
   for (int n = 0; n < 2; ++n) {
     task_environment_.FastForwardBy(base::Milliseconds(1));
-    send_axis(10);
+    SendVerticalAxisEvent(10);
   }
   // Rest the fingers, then move slightly while lifting them.
   task_environment_.FastForwardBy(base::Milliseconds(400));
-  send_axis(1);
+  SendVerticalAxisEvent(1);
   task_environment_.FastForwardBy(base::Milliseconds(1));
   SendAxisStopEvents();
 
@@ -1132,6 +1138,143 @@ TEST_F(WaylandPointerTest, FlingWithAxisStopInSeparateFrames) {
   auto* fling_start = events[2]->AsScrollEvent();
   EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
   EXPECT_GT(0.0f, fling_start->y_offset());
+}
+
+// A pause split across two sub-timeout gaps (e.g. 120ms + slight jitter +
+// 120ms before lift) exceeds the cumulative 200ms fling window and must not
+// produce a fling from pre-pause scroll frames.
+TEST_F(WaylandPointerTest, NoFlingAfterSplitPauseBeforeLift) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  for (int n = 0; n < 2; ++n) {
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    SendVerticalAxisEvent(10);
+  }
+  task_environment_.FastForwardBy(base::Milliseconds(120));
+  SendVerticalAxisEvent(1);
+  task_environment_.FastForwardBy(base::Milliseconds(120));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(4u, events.size());
+  ASSERT_TRUE(events[3]->IsScrollEvent());
+  auto* fling_start = events[3]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  EXPECT_EQ(0.0f, fling_start->y_offset());
+}
+
+// A sub-timeout pause followed by slight jitter and lift must not ignore the
+// pause and emit the stale pre-pause slope.
+TEST_F(WaylandPointerTest, SubTimeoutPauseWithJitterDampensFlingVelocity) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  for (int n = 0; n < 2; ++n) {
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    SendVerticalAxisEvent(10);
+  }
+  task_environment_.FastForwardBy(base::Milliseconds(150));
+  SendVerticalAxisEvent(1);
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(4u, events.size());
+  ASSERT_TRUE(events[3]->IsScrollEvent());
+  auto* fling_start = events[3]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  // Anchoring the regression at (0, 0) dampens the velocity to ~1000 px/s
+  // instead of returning the stale pre-pause slope (~120000 px/s).
+  EXPECT_GT(2000.0f, std::abs(fling_start->y_offset()));
+}
+
+// A short 2-frame flick after being idle longer than the fling timeout must
+// not let the first frame's idle dt suppress the fling velocity.
+TEST_F(WaylandPointerTest, TwoFrameFlickAfterIdlePreservesFlingVelocity) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  // Idle period before a quick 2-frame flick.
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  SendVerticalAxisEvent(10);
+  task_environment_.FastForwardBy(base::Milliseconds(5));
+  SendVerticalAxisEvent(10);
+  task_environment_.FastForwardBy(base::Milliseconds(5));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(3u, events.size());
+  ASSERT_TRUE(events[2]->IsScrollEvent());
+  auto* fling_start = events[2]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  // With the idle frame pruned by the cumulative cutoff, velocity is driven by
+  // the 5ms scroll interval (~-24000 px/s) rather than the 500ms idle dt.
+  EXPECT_LT(fling_start->y_offset(), -5000.0f);
+}
+
+// An ordinary constant-velocity flick must not be dampened by the delay
+// between the last scroll event and axis_stop (as long as it is within
+// kFlingStartTimeout).
+TEST_F(WaylandPointerTest, OrdinaryFlickVelocityUnaffectedByAxisStopDelay) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  for (int n = 0; n < 3; ++n) {
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+    SendVerticalAxisEvent(10);
+  }
+  task_environment_.FastForwardBy(base::Milliseconds(20));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(4u, events.size());
+  ASSERT_TRUE(events[0]->IsScrollEvent());
+  ASSERT_TRUE(events[3]->IsScrollEvent());
+  auto* fling_start = events[3]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  const float expected_velocity =
+      events[0]->AsScrollEvent()->y_offset() / 0.01f;
+  EXPECT_NEAR(expected_velocity, fling_start->y_offset(), 1.0f);
+}
+
+// A single non-finger axis frame followed by axis_stop must not produce a
+// non-zero fling velocity.
+TEST_F(WaylandPointerTest, NoFlingFromSingleNonFingerAxisFrame) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  SendVerticalAxisEvent(10, WL_POINTER_AXIS_SOURCE_WHEEL);
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(2u, events.size());
+  ASSERT_TRUE(events[1]->IsScrollEvent());
+  auto* fling_start = events[1]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  EXPECT_EQ(0.0f, fling_start->y_offset());
 }
 
 }  // namespace ui

@@ -125,8 +125,9 @@ constexpr int kGestureScrollFingerCount = 2;
 // Maximum size of the latest pointer scroll data set to be stored.
 constexpr int kPointerScrollDataSetMaxSize = 3;
 
-// Maximum time delta between last scroll event and lifting of fingers.
-constexpr int kFlingStartTimeoutMs = 200;
+// Maximum cumulative time window before axis_stop for scroll samples to
+// contribute to fling velocity.
+constexpr base::TimeDelta kFlingStartTimeout = base::Milliseconds(200);
 
 }  // namespace
 
@@ -1238,44 +1239,34 @@ gfx::Vector2dF WaylandEventSource::ComputeFlingVelocity() {
     float y_;   // Cumulative sum of y.
   };
 
-  const size_t count = pointer_scroll_data_set_.size();
-
-  if (count == 0) {
-    return gfx::Vector2dF();
-  }
-
-  // Prevents small jumps if someone scrolls fast, immediately stops scrolling
-  // and then waits a little before lifting fingers from touchpad.
-  if (pointer_scroll_data_->dt > base::Milliseconds(kFlingStartTimeoutMs)) {
-    return gfx::Vector2dF();
-  }
-
-  if (count == 1) {
-    const auto& pointer_frame = pointer_scroll_data_set_.front();
-    const float dt =
-        pointer_frame.dt.InSecondsF() + pointer_scroll_data_->dt.InSecondsF();
-    if (!dt) {
-      return gfx::Vector2dF();
-    }
-    return gfx::Vector2dF(pointer_frame.dx / dt, pointer_frame.dy / dt);
-  }
-
   RegressionSums sums = {0, 0, 0, 0, 0, 0};
 
-  float time = pointer_scroll_data_->dt.InSecondsF();
+  // Anchor the regression at (t=0, x=0, y=0) at the newest scroll frame so
+  // that the newest frame's delta does not cancel out of the slope, while
+  // pointer_scroll_data_->dt only counts toward the cumulative
+  // kFlingStartTimeout window instead of damping ordinary flick velocities.
+  size_t count = 1;
+  base::TimeDelta elapsed = pointer_scroll_data_->dt;
+  float time = 0;
   float x_coord = 0;
   float y_coord = 0;
 
-  // Formula matches libgestures's RegressScrollVelocity()
-  // from src/platform/gestures/src/immediate_interpreter.cc
+  // Formula is based on libgestures's RegressScrollVelocity() from
+  // src/platform/gestures/src/immediate_interpreter.cc, anchored at (0, 0) to
+  // reconstruct position samples from Wayland's scroll deltas.
   for (const auto& frame : pointer_scroll_data_set_) {
     if (frame.axis_source &&
         *frame.axis_source != WL_POINTER_AXIS_SOURCE_FINGER) {
       break;
     }
+    elapsed += frame.dt;
+    if (elapsed > kFlingStartTimeout) {
+      break;
+    }
     time += frame.dt.InSecondsF();
     x_coord += frame.dx;
     y_coord += frame.dy;
+    ++count;
 
     sums.tt_ += time * time;
     sums.t_ += time;
@@ -1285,20 +1276,18 @@ gfx::Vector2dF WaylandEventSource::ComputeFlingVelocity() {
     sums.y_ += y_coord;
   }
 
-  // Note the regression determinant only depends on the values of t, and should
-  // never be zero so long as (1) count > 1, and (2) dt[0] != d[1]. The
-  // condition of (1) was already caught at the beginning of the method.
-  const float det = count * sums.tt_ - sums.t_ * sums.t_;
-  if (!det) {
-    // This will return the average scroll value if dt values are
-    // non-zero.
-    if (sums.t_) {
-      return gfx::Vector2dF(x_coord / sums.t_, y_coord / sums.t_);
-    }
+  if (count == 1) {
     return gfx::Vector2dF();
   }
 
-  const float det_inv = 1.0 / det;
+  const float det = count * sums.tt_ - sums.t_ * sums.t_;
+  if (!det) {
+    // All included frames had a zero dt; fall back to elapsed (= stop.dt).
+    const float dt = elapsed.InSecondsF();
+    return dt ? gfx::Vector2dF(x_coord / dt, y_coord / dt) : gfx::Vector2dF();
+  }
+
+  const float det_inv = 1.0f / det;
   return gfx::Vector2dF((count * sums.tx_ - sums.t_ * sums.x_) * det_inv,
                         (count * sums.ty_ - sums.t_ * sums.y_) * det_inv);
 }
@@ -1371,9 +1360,9 @@ void WaylandEventSource::ProcessPointerScrollData() {
         dx = dx / kAxisValueScale * MouseWheelEvent::kWheelDelta;
         dy = dy / kAxisValueScale * MouseWheelEvent::kWheelDelta;
       }
-      MouseWheelEvent event(
-          gfx::ToRoundedVector2d(gfx::Vector2dF(dx, dy)),
-          pointer_location_, pointer_location_, timestamp, flags, 0);
+      MouseWheelEvent event(gfx::ToRoundedVector2d(gfx::Vector2dF(dx, dy)),
+                            pointer_location_, pointer_location_, timestamp,
+                            flags, 0);
       pointer_frames_.push_back(
           std::make_unique<FrameData>(event, base::NullCallback()));
     } else if (*pointer_scroll_data_->axis_source ==
@@ -1393,24 +1382,18 @@ void WaylandEventSource::ProcessPointerScrollData() {
       float dx = pointer_scroll_data_->dx;
       float dy = pointer_scroll_data_->dy;
       if (IsWaylandUnscaledTouchpadScrollingEnabled()) {
-        float touchpad_scroll_scaling_factor = static_cast<float>(
-            GetWaylandUnscaledTouchpadScrollingNewFactor());
+        float touchpad_scroll_scaling_factor =
+            static_cast<float>(GetWaylandUnscaledTouchpadScrollingNewFactor());
         dx = dx * touchpad_scroll_scaling_factor;
         dy = dy * touchpad_scroll_scaling_factor;
       }
       ScrollEvent event(EventType::kScroll, pointer_location_,
-                        pointer_location_, timestamp, flags, dx, dy,
-                        dx, dy,
+                        pointer_location_, timestamp, flags, dx, dy, dx, dy,
                         kGestureScrollFingerCount);
       pointer_frames_.push_back(
           std::make_unique<FrameData>(event, base::NullCallback()));
     }
 
-    // A pause longer than kFlingStartTimeoutMs means the fingers rested on the
-    // touchpad, so earlier frames must not contribute to the fling velocity.
-    if (pointer_scroll_data_->dt > base::Milliseconds(kFlingStartTimeoutMs)) {
-      pointer_scroll_data_set_.clear();
-    }
     if (pointer_scroll_data_set_.size() + 1 > kPointerScrollDataSetMaxSize) {
       pointer_scroll_data_set_.pop_back();
     }
