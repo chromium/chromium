@@ -10689,6 +10689,24 @@
             ]
         }
     ],
+    "GlicKeyboardPrintHoldback": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "PrintHotkeyDisabled",
+                    "disable_features": [
+                        "GlicKeyboardPrint"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicMarketingAutoOpen": [
         {
             "platforms": [
