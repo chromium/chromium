@@ -19,6 +19,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ref.h"
@@ -869,6 +870,14 @@ Widget::MoveLoopResult DesktopWindowTreeHostWin::RunMoveLoop(
   // The move loop can destroy `this` before it returns (e.g. reverting a tab
   // drag closes the window from inside the loop).
   auto weak_this = GetWeakPtr();
+  // `RunMoveLoop()` pumps nestable tasks (including renderer IPCs), so a web
+  // page could otherwise call `StartDragAndDrop()` and enter a competing
+  // `::DoDragDrop()` content drag-and-drop loop while the user is moving the
+  // window (including before `WM_ENTERSIZEMOVE` fires or while unwinding after
+  // window teardown). Suppress drag-and-drop for the full `RunMoveLoop()`
+  // scope.
+  const base::ScopedClosureRunner suppress_data_drag =
+      DesktopDragDropClientWin::ScopedSuppressForWindowMove();
   const bool moved = message_handler_->RunMoveLoop(drag_offset, hide_on_escape);
 
   // The loop swallows the WM_LBUTTONUP that ends the drag, so Aura never

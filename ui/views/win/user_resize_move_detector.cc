@@ -4,24 +4,31 @@
 
 #include "ui/views/win/user_resize_move_detector.h"
 
-#include <windows.h>
-
+#include "base/check_op.h"
 #include "ui/views/win/hwnd_message_handler_delegate.h"
 
 namespace views {
 
-static bool g_in_move_resize_loop = false;
+namespace {
+
+int g_move_resize_loop_count = 0;
+
+}  // namespace
 
 UserResizeMoveDetector::UserResizeMoveDetector(
     HWNDMessageHandlerDelegate* hwnd_delegate)
     : hwnd_delegate_(hwnd_delegate) {}
 
+UserResizeMoveDetector::~UserResizeMoveDetector() {
+  Reset();
+}
+
 void UserResizeMoveDetector::OnEnterSizeMove() {
   if (state_ == State::kNotResizing) {
     state_ = State::kInSizeMove;
     // The native modal size/move loop is on the stack from here until
-    // WM_EXITSIZEMOVE.
-    g_in_move_resize_loop = true;
+    // `WM_EXITSIZEMOVE` or window teardown.
+    ++g_move_resize_loop_count;
   }
 }
 
@@ -40,18 +47,29 @@ void UserResizeMoveDetector::OnMoving() {
 }
 
 void UserResizeMoveDetector::OnExitSizeMove() {
-  if (state_ == State::kInSizing) {
+  const State prev_state = state_;
+  Reset();
+  if (!hwnd_delegate_) {
+    return;
+  }
+  if (prev_state == State::kInSizing) {
     hwnd_delegate_->HandleEndUserResize();
-  } else if (state_ == State::kInMoving) {
+  } else if (prev_state == State::kInMoving) {
     hwnd_delegate_->HandleEndUserDrag();
   }
-  g_in_move_resize_loop = false;
-  state_ = State::kNotResizing;
+}
+
+void UserResizeMoveDetector::Reset() {
+  if (state_ != State::kNotResizing) {
+    state_ = State::kNotResizing;
+    --g_move_resize_loop_count;
+    CHECK_GE(g_move_resize_loop_count, 0);
+  }
 }
 
 // static
 bool UserResizeMoveDetector::InMoveResizeLoop() {
-  return g_in_move_resize_loop;
+  return g_move_resize_loop_count > 0;
 }
 
 }  // namespace views

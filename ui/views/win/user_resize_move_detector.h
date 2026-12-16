@@ -16,6 +16,9 @@ class HWNDMessageHandlerDelegate;
 class UserResizeMoveDetector {
  public:
   explicit UserResizeMoveDetector(HWNDMessageHandlerDelegate* hwnd_delegate);
+  UserResizeMoveDetector(const UserResizeMoveDetector&) = delete;
+  UserResizeMoveDetector& operator=(const UserResizeMoveDetector&) = delete;
+  ~UserResizeMoveDetector();
 
   // Called on WM_ENTERSIZEMOVE.
   void OnEnterSizeMove();
@@ -28,6 +31,10 @@ class UserResizeMoveDetector {
 
   // Called on WM_EXITSIZEMOVE.
   void OnExitSizeMove();
+
+  // Clears any active size/move loop state held by this detector without
+  // invoking delegate callbacks.
+  void Reset();
 
   // Returns true if any window is being resized or moved..
   static bool InMoveResizeLoop();

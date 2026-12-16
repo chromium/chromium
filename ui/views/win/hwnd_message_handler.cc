@@ -17,6 +17,8 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/heap_array.h"
 #include "base/debug/gdi_debug_util_win.h"
 #include "base/feature_list.h"
@@ -532,6 +534,8 @@ HWNDMessageHandler::HWNDMessageHandler(HWNDMessageHandlerDelegate* delegate,
       background_fullscreen_hack_(false) {}
 
 HWNDMessageHandler::~HWNDMessageHandler() {
+  CHECK_EQ(menu_depth_, 0);
+
   // Unhook MoveLoopMouseWatcher, to prevent call backs to this after deletion.
   MoveLoopMouseWatcher::UnhookForHost(this);
 
@@ -628,6 +632,15 @@ void HWNDMessageHandler::CloseNow() {
 }
 
 void HWNDMessageHandler::DestroyHandler() {
+  user_resize_move_detector_.Reset();
+  // Clear global menu-loop state if the window is destroyed before
+  // `WM_EXITMENULOOP` arrives.
+  if (menu_depth_ > 0) {
+    CHECK(g_is_in_native_menu_loop);
+    g_is_in_native_menu_loop = false;
+    menu_depth_ = 0;
+  }
+
   delegate_ = nullptr;
   observation_.Reset();
   user_resize_move_detector_.set_hwnd_delegate(nullptr);

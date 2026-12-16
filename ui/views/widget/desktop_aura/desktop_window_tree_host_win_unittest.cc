@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -638,11 +639,150 @@ TEST_F(DesktopWindowTreeHostWinTest, IsInNativeMoveResizeLoopOnEnterSizeMove) {
   EXPECT_FALSE(host->IsInNativeMoveResizeLoop());
 }
 
+TEST_F(DesktopWindowTreeHostWinTest,
+       MoveResizeLoopTrackingHandlesWindowDestroy) {
+  auto create_window = [this]() {
+    auto widget = std::make_unique<Widget>();
+    widget->Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                              Widget::InitParams::TYPE_WINDOW));
+    widget->Show();
+    return widget;
+  };
+  auto get_hwnd = [](const Widget& widget) {
+    return widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  };
+
+  std::unique_ptr<Widget> widget_b = create_window();
+  auto* host_b = static_cast<DesktopWindowTreeHostWin*>(
+      widget_b->GetNativeWindow()->GetHost());
+  HWND hwnd_b = get_hwnd(*widget_b);
+
+  // Destroying the window currently inside a move/resize loop resets global
+  // loop state even though `WM_EXITSIZEMOVE` is never delivered.
+  {
+    std::unique_ptr<Widget> widget_a = create_window();
+    EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_FALSE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+    ::SendMessage(get_hwnd(*widget_a), WM_ENTERSIZEMOVE, 0, 0);
+    EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_TRUE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+    widget_a->CloseNow();
+    EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_FALSE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+  }
+
+  // Subsequent move/resize loops on another window still work, and destroying
+  // an unrelated window while that modal loop is active keeps the loop reported
+  // as active until `WM_EXITSIZEMOVE` arrives.
+  ::SendMessage(hwnd_b, WM_ENTERSIZEMOVE, 0, 0);
+  EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_TRUE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+  create_window()->CloseNow();
+  EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_TRUE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+  ::SendMessage(hwnd_b, WM_EXITSIZEMOVE, 0, 0);
+  EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_FALSE(HWNDMessageHandler::IsInNativeMoveResizeLoop());
+}
+
+TEST_F(DesktopWindowTreeHostWinTest, MenuLoopTrackingHandlesWindowDestroy) {
+  auto create_window = [this]() {
+    auto widget = std::make_unique<Widget>();
+    widget->Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                              Widget::InitParams::TYPE_WINDOW));
+    widget->Show();
+    return widget;
+  };
+  auto get_hwnd = [](const Widget& widget) {
+    return widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  };
+
+  std::unique_ptr<Widget> widget_b = create_window();
+  auto* host_b = static_cast<DesktopWindowTreeHostWin*>(
+      widget_b->GetNativeWindow()->GetHost());
+  HWND hwnd_b = get_hwnd(*widget_b);
+
+  // Destroying the window currently inside a menu loop resets global loop state
+  // even though `WM_EXITMENULOOP` is never delivered.
+  {
+    std::unique_ptr<Widget> widget_a = create_window();
+    EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_FALSE(HWNDMessageHandler::IsInNativeMenuLoop());
+    ::SendMessage(get_hwnd(*widget_a), WM_ENTERMENULOOP, 0, 0);
+    EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_TRUE(HWNDMessageHandler::IsInNativeMenuLoop());
+    widget_a->CloseNow();
+    EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+    EXPECT_FALSE(HWNDMessageHandler::IsInNativeMenuLoop());
+  }
+
+  // Subsequent menu loops on another window still work, and destroying an
+  // unrelated window while that modal loop is active keeps the loop reported as
+  // active until `WM_EXITMENULOOP` arrives.
+  ::SendMessage(hwnd_b, WM_ENTERMENULOOP, 0, 0);
+  EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_TRUE(HWNDMessageHandler::IsInNativeMenuLoop());
+  create_window()->CloseNow();
+  EXPECT_TRUE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_TRUE(HWNDMessageHandler::IsInNativeMenuLoop());
+  ::SendMessage(hwnd_b, WM_EXITMENULOOP, 0, 0);
+  EXPECT_FALSE(host_b->IsInNativeMoveResizeLoop());
+  EXPECT_FALSE(HWNDMessageHandler::IsInNativeMenuLoop());
+}
+
 namespace {
 
 bool IsDataDragSuppressed() {
   return DesktopDragDropClientWin::IsDragInProgressOrSuppressedForTesting();
 }
+
+// Intercepts `SC_MOVE` on `hwnd` so a test can run deterministically inside
+// `RunMoveLoop()` without entering a blocking native modal loop or firing
+// `WM_ENTERSIZEMOVE`.
+class ScopedSysCommandMoveHook {
+ public:
+  ScopedSysCommandMoveHook(HWND hwnd, base::OnceClosure on_move_command)
+      : hwnd_(hwnd), on_move_command_(std::move(on_move_command)) {
+    CHECK_EQ(instance_, nullptr);
+    instance_ = this;
+    original_wndproc_ = reinterpret_cast<WNDPROC>(::SetWindowLongPtr(
+        hwnd_, GWLP_WNDPROC,
+        reinterpret_cast<LONG_PTR>(&ScopedSysCommandMoveHook::WndProc)));
+  }
+
+  ScopedSysCommandMoveHook(const ScopedSysCommandMoveHook&) = delete;
+  ScopedSysCommandMoveHook& operator=(const ScopedSysCommandMoveHook&) = delete;
+
+  ~ScopedSysCommandMoveHook() {
+    if (::IsWindow(hwnd_) && original_wndproc_) {
+      ::SetWindowLongPtr(hwnd_, GWLP_WNDPROC,
+                         reinterpret_cast<LONG_PTR>(original_wndproc_));
+    }
+    instance_ = nullptr;
+  }
+
+ private:
+  static LRESULT CALLBACK WndProc(HWND hwnd,
+                                  UINT message,
+                                  WPARAM w_param,
+                                  LPARAM l_param) {
+    CHECK(instance_);
+    if (hwnd == instance_->hwnd_ && message == WM_SYSCOMMAND &&
+        w_param == (SC_MOVE | 0x0002)) {
+      if (instance_->on_move_command_) {
+        std::move(instance_->on_move_command_).Run();
+      }
+      return 0;
+    }
+    return ::CallWindowProc(instance_->original_wndproc_, hwnd, message,
+                            w_param, l_param);
+  }
+
+  static inline ScopedSysCommandMoveHook* instance_ = nullptr;
+  HWND hwnd_;
+  base::OnceClosure on_move_command_;
+  WNDPROC original_wndproc_ = nullptr;
+};
 
 }  // namespace
 
@@ -703,6 +843,55 @@ TEST_F(DesktopWindowTreeHostWinTest, OverlappingWindowMoveSuppression) {
   EXPECT_TRUE(IsDataDragSuppressed());
 
   second.RunAndReset();
+  EXPECT_FALSE(IsDataDragSuppressed());
+}
+
+// Verifies that data drags are rejected while `RunMoveLoop()` is active and
+// that suppression clears once `RunMoveLoop()` returns.
+TEST_F(DesktopWindowTreeHostWinTest, SuppressesDataDragDuringRunMoveLoop) {
+  Widget widget;
+  widget.Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                           Widget::InitParams::TYPE_WINDOW));
+  widget.Show();
+
+  aura::Window* root_window = widget.GetNativeWindow()->GetRootWindow();
+  auto* host = static_cast<DesktopWindowTreeHostWin*>(root_window->GetHost());
+  HWND hwnd = root_window->GetHost()->GetAcceleratedWidget();
+  aura::client::DragDropClient* client =
+      aura::client::GetDragDropClient(root_window);
+  ASSERT_TRUE(client);
+
+  struct DragStartObserver : aura::client::DragDropClientObserver {
+    void OnDragStarted() override { drag_started = true; }
+    bool drag_started = false;
+  } drag_observer;
+  base::ScopedObservation<aura::client::DragDropClient,
+                          aura::client::DragDropClientObserver>
+      drag_observation(&drag_observer);
+  drag_observation.Observe(client);
+
+  bool saw_move_command = false;
+  ScopedSysCommandMoveHook hook(
+      hwnd, base::BindLambdaForTesting([&]() {
+        saw_move_command = true;
+        EXPECT_FALSE(host->IsInNativeMoveResizeLoop());
+        ASSERT_TRUE(IsDataDragSuppressed());
+
+        auto data = std::make_unique<ui::OSExchangeData>();
+        data->SetString(u"payload");
+        EXPECT_EQ(ui::mojom::DragOperation::kNone,
+                  client->StartDragAndDrop(
+                      std::move(data), root_window, widget.GetNativeWindow(),
+                      gfx::Point(10, 10), ui::DragDropTypes::DRAG_COPY,
+                      ui::mojom::DragEventSource::kMouse));
+        EXPECT_FALSE(drag_observer.drag_started);
+        EXPECT_FALSE(client->IsDragDropInProgress());
+      }));
+
+  EXPECT_FALSE(IsDataDragSuppressed());
+  widget.RunMoveLoop(gfx::Vector2d(), Widget::MoveLoopSource::kMouse,
+                     Widget::MoveLoopEscapeBehavior::kDontHide);
+  EXPECT_TRUE(saw_move_command);
   EXPECT_FALSE(IsDataDragSuppressed());
 }
 
