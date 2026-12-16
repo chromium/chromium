@@ -944,11 +944,14 @@ void CloudPolicyClient::FetchPolicyInternal(
   for (const auto& type_to_fetch : types_to_fetch) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     fetch_request = AddPolicyFetchRequest(policy_request, type_to_fetch);
-    // Only set browser device identifier for CBCM Chrome cloud policy on
-    // desktop.
+    // Only set browser device identifier for CBCM Chrome cloud policy and
+    // Enterprise Companion policy fetches on desktop.
     if (type_to_fetch.policy_type() ==
-        dm_protocol::kChromeMachineLevelUserCloudPolicyType) {
+            dm_protocol::kChromeMachineLevelUserCloudPolicyType ||
+        type_to_fetch.policy_type() ==
+            dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType) {
 #if BUILDFLAG(IS_WIN)
+      CHECK(!cbcm_policy_fetch_request);
       cbcm_policy_fetch_request = fetch_request;
 #else
       fetch_request->set_allocated_browser_device_identifier(
@@ -981,8 +984,8 @@ void CloudPolicyClient::FetchPolicyInternal(
   // since it is now the invalidation version used for the latest fetch.
   fetched_invalidation_version_ = invalidation_version_;
 
-  // CBCM policy fetch request on Windows needs to get device identifier on a
-  // background COM thread.
+  // CBCM and Enterprise Companion policy fetch requests on Windows need to get
+  // device identifier on a background COM thread.
 #if BUILDFLAG(IS_WIN)
   if (cbcm_policy_fetch_request) {
     GetBrowserDeviceIdentifierAsync(

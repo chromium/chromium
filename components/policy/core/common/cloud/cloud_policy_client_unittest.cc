@@ -2032,6 +2032,37 @@ TEST_F(CloudPolicyClientMultipleThreadsTest,
               it->second.SerializePartialAsString());
   }
 }
+
+TEST_F(CloudPolicyClientMultipleThreadsTest,
+       PolicyFetchWithBrowserDeviceIdentifierForEnterpriseCompanion) {
+  RegisterClient();
+
+  client_->AddPolicyTypeToFetch(
+      dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType, std::string());
+
+  ExpectAndCaptureJob(GetPolicyResponse());
+
+  RunClientTaskAndWaitPolicyFetch(base::BindLambdaForTesting(
+      [this]() { client_->FetchPolicy(kPolicyFetchReason); }));
+
+  EXPECT_EQ(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+            job_type_);
+  ASSERT_TRUE(job_request_.has_policy_request());
+
+  em::PolicyFetchRequest expected_user_request =
+      GetPolicyRequest().policy_request().requests(0);
+
+  em::PolicyFetchRequest expected_apps_request = expected_user_request;
+  expected_apps_request.set_policy_type(
+      dm_protocol::kGoogleUpdateMachineLevelAppsPolicyType);
+  expected_apps_request.clear_device_dm_token();
+  expected_apps_request.set_allocated_browser_device_identifier(
+      GetBrowserDeviceIdentifier().release());
+
+  EXPECT_THAT(job_request_.policy_request().requests(),
+              testing::UnorderedElementsAre(MatchProto(expected_user_request),
+                                            MatchProto(expected_apps_request)));
+}
 #endif
 
 // Tests that previous OAuth token is no longer sent in policy fetch after its
