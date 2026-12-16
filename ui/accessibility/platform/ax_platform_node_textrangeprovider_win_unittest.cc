@@ -5112,11 +5112,6 @@ TEST_F(AXPlatformNodeTextRangeProviderTest, GetAttributeValueAcrossInlineRuns) {
     update.nodes.push_back(box);
   }
   const AXTree* tree = Init(update);
-  // Use AXNode's platform-leaf semantics for static text with inline children.
-  for (const AXNodeData& data : update.nodes) {
-    AXNode* node = tree->GetFromId(data.id);
-    AXPlatformNodeFromNode(node)->GetDelegate()->SetNode(*node);
-  }
   auto* owner =
       static_cast<AXPlatformNodeWin*>(AXPlatformNodeFromNode(GetRoot()));
 
@@ -5225,10 +5220,6 @@ TEST_F(AXPlatformNodeTextRangeProviderTest,
       update.nodes.push_back(box);
     }
     const AXTree* tree = Init(update);
-    for (const AXNodeData& data : update.nodes) {
-      AXNode* node = tree->GetFromId(data.id);
-      AXPlatformNodeFromNode(node)->GetDelegate()->SetNode(*node);
-    }
     auto* owner =
         static_cast<AXPlatformNodeWin*>(AXPlatformNodeFromNode(GetRoot()));
     ComPtr<ITextRangeProvider> range;
@@ -5298,10 +5289,6 @@ TEST_F(AXPlatformNodeTextRangeProviderTest,
     update.nodes.push_back(box);
   }
   const AXTree* tree = Init(update);
-  for (const AXNodeData& data : update.nodes) {
-    AXNode* node = tree->GetFromId(data.id);
-    AXPlatformNodeFromNode(node)->GetDelegate()->SetNode(*node);
-  }
   auto* owner =
       static_cast<AXPlatformNodeWin*>(AXPlatformNodeFromNode(GetRoot()));
   ASSERT_EQ(owner->GetNativeViewAccessible(),

@@ -67,7 +67,6 @@ class AXPlatformNodeCocoaTest
   AXPlatformNodeCocoa* GetCocoaNode(AXNode* node) const {
     TestAXNodeWrapper* wrapper =
         TestAXNodeWrapper::GetOrCreate(GetTree(), node);
-    wrapper->SetNode(*node);
     return [[AXPlatformNodeCocoa alloc]
         initWithNode:(ui::AXPlatformNodeBase*)wrapper->ax_platform_node()];
   }
