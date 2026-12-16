@@ -388,12 +388,11 @@ GeneratePasskeyAndEncryptSecrets(
     encrypted.set_hmac_secret(base::RandBytesAsString(kHmacSecretSize));
   }
   CHECK(EncryptWebauthnCredentialSpecificsData(
-      trusted_vault_key.key, device_authorization_key, encrypted, &specifics));
+      trusted_vault_key, device_authorization_key, encrypted, &specifics));
   CHECK(base::FeatureList::IsEnabled(
             features::kDeviceAuthorizationPasskeyEncryption)
             ? specifics.has_security_domain_encrypted()
             : specifics.has_encrypted());
-  specifics.set_key_version(trusted_vault_key.version);
 
   if (extension_output_data) {
     *extension_output_data = extension_input_data.ToOutputData(encrypted);
@@ -516,7 +515,7 @@ bool HasValidTrustedVaultKeyForPasskey(
 }
 
 bool EncryptWebauthnCredentialSpecificsData(
-    base::span<const uint8_t> trusted_vault_key,
+    const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
     base::optional_ref<const DeviceAuthorizationKey> device_authorization_key,
     const sync_pb::WebauthnCredentialSpecifics_Encrypted& in,
     sync_pb::WebauthnCredentialSpecifics* out) {
@@ -545,16 +544,18 @@ bool EncryptWebauthnCredentialSpecificsData(
       return false;
     }
     *out->mutable_security_domain_encrypted() =
-        EncryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key),
+        EncryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key.key),
                       security_domain_plaintext,
                       kAadWebauthnCredentialSpecificsSecurityDomainEncrypted);
+    out->set_key_version(trusted_vault_key.version);
     out->set_device_authorization_key_version(
         device_authorization_key->version());
     return true;
   }
   *out->mutable_encrypted() =
-      EncryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key), plaintext,
-                    kAadWebauthnCredentialSpecificsEncrypted);
+      EncryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key.key),
+                    plaintext, kAadWebauthnCredentialSpecificsEncrypted);
+  out->set_key_version(trusted_vault_key.version);
   return true;
 }
 

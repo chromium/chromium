@@ -178,15 +178,15 @@ bool HasValidTrustedVaultKeyForPasskey(
     const sync_pb::WebauthnCredentialSpecifics& specifics);
 
 // Attempts to encrypt data from a `WebauthnCredentialSpecifics_Encrypted`
-// entity and writes it to the `encrypted_data` field of `out`, which must be
-// non-null. `trusted_vault_key` must be the security domain secret of the
-// `hw_protected` domain. `device_authorization_key` must have the most recent
-// version. The return value indicates whether serialization and encryption
-// succeeded.
+// entity and writes it to the `encrypted_data` and `key_version` fields of
+// `out`, which must be non-null. `trusted_vault_key` must be the security
+// domain secret and version of the `hw_protected` domain.
+// `device_authorization_key` must have the most recent version. The return
+// value indicates whether serialization and encryption succeeded.
 // TODO(crbug.com/570578262): Pass `device_authorization_key` using
 // `crypto::ProcessBound`.
 bool EncryptWebauthnCredentialSpecificsData(
-    base::span<const uint8_t> trusted_vault_key,
+    const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
     base::optional_ref<const DeviceAuthorizationKey> device_authorization_key,
     const sync_pb::WebauthnCredentialSpecifics_Encrypted& in,
     sync_pb::WebauthnCredentialSpecifics* out);
