@@ -23,7 +23,7 @@ export type {OrganizerListElement} from './organizer_list.js';
 export {INITIAL_ITEM_COUNT, OrganizerListSectionElement, OrganizerSectionToggleAction} from './organizer_list_section.js';
 export type {OrganizerListSectionClient, OrganizerListSectionDelegate} from './organizer_list_section_delegate.js';
 export {OrganizerListSectionHeaderElement, OrganizerSectionMenuOption} from './organizer_list_section_header.js';
-export type {OrganizerListSectionItem, OrganizerListSectionItemElement, OrganizerListSectionItemIcon} from './organizer_list_section_item.js';
+export type {OrganizerListSectionItem, OrganizerListSectionItemElement} from './organizer_list_section_item.js';
 export {OrganizerListSectionItemIconType} from './organizer_list_section_item.js';
 export type {OrganizerListSectionItemDescriptionElement} from './organizer_list_section_item_description.js';
 export type {OrganizerListSectionItemTitleElement} from './organizer_list_section_item_title.js';

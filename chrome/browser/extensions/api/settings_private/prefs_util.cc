@@ -307,8 +307,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
       {::prefs::kTabSearchPinnedToTabstrip, settings_api::PrefType::kBoolean},
       {::prefs::kTabScrollButtonsPinnedToTabstrip,
        settings_api::PrefType::kBoolean},
-      {::prefs::kOrganizerPanelPinnedToTabstrip,
-       settings_api::PrefType::kBoolean},
       {::prefs::kEverythingMenuPinnedToTabstrip,
        settings_api::PrefType::kBoolean},
       {tab_groups::prefs::kAutoPinNewTabGroups,

@@ -1087,10 +1087,6 @@ inline constexpr char kUserAgentReduction[] = "user_agent_reduction";
 inline constexpr char kSidePanelIdToWidth[] = "side_panel.id_to_width";
 
 #if !BUILDFLAG(IS_ANDROID)
-// Boolean determining whether the organizer panel entrypoint is displayed in
-// the tab strip.
-inline constexpr char kOrganizerPanelEntrypointEnabled[] =
-    "organizer_panel.entrypoint_enabled";
 // Dictionary mapping organizer panel section IDs to a boolean indicating
 // whether the section is expanded.
 inline constexpr char kOrganizerPanelSectionsExpanded[] =
@@ -1122,10 +1118,6 @@ inline constexpr char kGoogleSearchSidePanelEnabled[] =
 inline constexpr char kTabSearchPinnedToTabstrip[] =
     "tab_search.pinned_to_tabstrip";
 
-// Boolean determining whether the organizer panel button is pinned to the tab
-// strip.
-inline constexpr char kOrganizerPanelPinnedToTabstrip[] =
-    "organizer_panel.pinned_to_tabstrip";
 inline constexpr char kProjectsPanelPinnedToTabstrip[] =
     "projects_panel.pinned_to_tabstrip";
 
