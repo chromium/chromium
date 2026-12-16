@@ -170,11 +170,11 @@ cr-icon-button[disabled] {
  * color in native (e.g. the performance intervention button) keep it through
  * their more specific #button rules. Disabled toolbar-chip-buttons paint their
  * icon in the inactive color through toolbar-chip-button's own [disabled]
- * styles, unless one of the colors above is set. cr-button (extensions) is not
- * included: native extension action buttons (ToolbarActionView) are not
- * ToolbarButtons, and the extensions menu button draws its icon through
- * icon-from-table, whose color is set inline from the icon table, so CSS
- * cannot recolor it. */
+ * styles, unless one of the colors above is set. Extension buttons
+ * (extension.css) are not included: native extension action buttons
+ * (ToolbarActionView) are not ToolbarButtons, and the extensions menu button
+ * doesn't have the icon-button class, so its icon keeps the chip's foreground
+ * color. */
 :host(.help-anchor-highlight)
     cr-icon-button.iph-visual-target:not([is-activated]) {
   --cr-icon-button-fill-color: var(--color-toolbar-feature-promo-highlight);

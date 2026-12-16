@@ -25,6 +25,16 @@ toolbar-chip-button[flat-edge] {
   --toolbar-chip-bg-color: var(--color-toolbar-background-subtle-emphasis);
 }
 
+/* Paint the extensions menu button's icon in the chip's foreground color (the
+ * toolbar icon color by default), like native ExtensionsToolbarButton, which
+ * is a ToolbarButton. Otherwise icon-from-table uses the icon table's color,
+ * kColorMenuIcon. That color follows light/dark mode but not the theme, so
+ * e.g. a light theme in dark mode gets a light icon on a light toolbar.
+ * Extension action icons are full-color images and ignore this. */
+icon-from-table {
+  --icon-from-table-color-override: currentColor;
+}
+
 :host {
   min-width: 0;
   interpolate-size: allow-keywords;

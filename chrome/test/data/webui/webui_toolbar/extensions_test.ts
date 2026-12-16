@@ -10,7 +10,7 @@ import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/re
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AnimationTracker, BrowserProxyImpl, ExtensionHoverCardUpdateType, FlatEdge, helpBubbleBrowserProxyFactory, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, BrowserProxyImpl, ExtensionHoverCardUpdateType, FlatEdge, helpBubbleBrowserProxyFactory, IconTable, IconType, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {BrowserProxy, ExtensionActionId, ExtensionActionInfo, ExtensionsElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 interface DragChannelMessage {
@@ -1566,6 +1566,39 @@ suite('Extensions', function() {
       const button = element.shadowRoot.querySelector('toolbar-chip-button')!;
       assertEquals('menu', button.ariaHasPopup);
       assertEquals('menu', button.$.button.getAttribute('aria-haspopup'));
+    }
+  });
+
+  test('Extensions menu button icon uses the toolbar icon color', async () => {
+    const iconTable = IconTable.getInstance();
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--color-toolbar-button-icon', 'rgb(0, 255, 0)');
+    try {
+      iconTable.applyUpdates([{
+        handleId: 3n,
+        iconUrlOrName: 'puppy.svg',
+        iconType: IconType.kMaskUrl,
+        color: {value: 0xFFFF0000},
+      }]);
+
+      const menuButton =
+          container.shadowRoot.querySelectorAll('webui-toolbar-extension')[2]!;
+      menuButton.state = {...menuButton.state, icon: {handleId: 3n}};
+      await microtasksFinished();
+
+      const iconFromTable =
+          menuButton.shadowRoot.querySelector('icon-from-table')!;
+      await iconFromTable.updateComplete;
+      const renderer =
+          iconFromTable.shadowRoot.querySelector('#maskIconContainer');
+      assertTrue(!!renderer);
+      // The icon table's color (kColorMenuIcon, which follows light/dark mode
+      // but not the theme) is ignored in favor of the toolbar icon color, as
+      // in native ExtensionsToolbarButton.
+      assertEquals('rgb(0, 255, 0)', getComputedStyle(renderer).color);
+    } finally {
+      rootStyle.removeProperty('--color-toolbar-button-icon');
+      iconTable.reset();
     }
   });
 
