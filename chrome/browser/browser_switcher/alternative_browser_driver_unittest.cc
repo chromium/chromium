@@ -10,11 +10,15 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/scoped_environment_variable_override.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_switcher/browser_switcher_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -237,6 +241,33 @@ TEST_F(AlternativeBrowserDriverTest,
   EXPECT_EQ(2u, cmd_line.argv().size());
   EXPECT_EQ(L"something.exe", cmd_line.argv()[0]);
   EXPECT_EQ(L"http://evil.com/%A%", cmd_line.argv()[1]);
+}
+
+TEST_F(AlternativeBrowserDriverTest, TryLaunchRefusesBatchScripts) {
+  content::BrowserTaskEnvironment task_environment;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  for (const char* filename :
+       {"launch.bat", "launch.cmd", "launch.btm", "launch.BAT"}) {
+    base::FilePath script_path = temp_dir.GetPath().AppendASCII(filename);
+    ASSERT_TRUE(base::WriteFile(script_path, "@echo off\r\n"));
+    SetBrowserPath(script_path.AsUTF8Unsafe());
+    base::test::TestFuture<bool> future;
+    driver()->TryLaunch(GURL("http://example.com/?x&calc"),
+                        future.GetCallback());
+    EXPECT_FALSE(future.Get()) << filename;
+  }
+
+  // Trailing dots/spaces are stripped by Windows when resolving filenames.
+  base::FilePath cmd_path = temp_dir.GetPath().AppendASCII("trailing.cmd");
+  ASSERT_TRUE(base::WriteFile(cmd_path, "@echo off\r\n"));
+  for (const char* suffix : {".", " ", ". "}) {
+    SetBrowserPath(cmd_path.AsUTF8Unsafe() + suffix);
+    base::test::TestFuture<bool> future;
+    driver()->TryLaunch(GURL("http://example.com/"), future.GetCallback());
+    EXPECT_FALSE(future.Get()) << suffix;
+  }
 }
 #endif  // BUILDFLAG(IS_WIN)
 

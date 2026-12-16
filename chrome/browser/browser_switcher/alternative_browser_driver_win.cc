@@ -11,11 +11,13 @@
 #include <shlobj.h>
 #include <wininet.h>
 
+#include <algorithm>
 #include <string_view>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/process/launch.h"
@@ -34,6 +36,11 @@
 namespace browser_switcher {
 
 namespace {
+
+// When enabled, refuses to launch batch scripts (.bat, .cmd, .btm) as the
+// alternative browser on Windows.
+BASE_FEATURE(kBrowserSwitcherRejectBatchScripts,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 using LaunchCallback = AlternativeBrowserDriver::LaunchCallback;
 
@@ -269,6 +276,20 @@ base::CommandLine CreateCommandLine(const GURL& url,
   return cmd_line;
 }
 
+bool IsBatchScriptPath(const base::FilePath& path) {
+  std::wstring_view path_view = path.value();
+  // Windows strips trailing dots and spaces when resolving filenames.
+  while (!path_view.empty() &&
+         (path_view.back() == L'.' || path_view.back() == L' ')) {
+    path_view.remove_suffix(1);
+  }
+  static constexpr std::wstring_view kBatchExtensions[] = {L".bat", L".cmd",
+                                                           L".btm"};
+  return std::ranges::any_of(kBatchExtensions, [&](std::wstring_view ext) {
+    return base::EndsWith(path_view, ext, base::CompareCase::INSENSITIVE_ASCII);
+  });
+}
+
 bool TryLaunchWithExec(const GURL& url,
                        const std::string& path,
                        const std::vector<std::string>& args) {
@@ -277,6 +298,12 @@ bool TryLaunchWithExec(const GURL& url,
   CHECK(url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile());
 
   auto cmd_line = CreateCommandLine(url, path, args);
+  if (base::FeatureList::IsEnabled(kBrowserSwitcherRejectBatchScripts) &&
+      IsBatchScriptPath(cmd_line.GetProgram())) {
+    LOG(ERROR) << "Refusing to launch the alternative browser: "
+               << "batch scripts are not supported.";
+    return false;
+  }
 
   base::LaunchOptions options;
 
