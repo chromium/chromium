@@ -4,6 +4,10 @@
 
 //! Minimal C++ wrapper for jxl-rs decoder.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
 mod gain_map;
 
 use jxl::api::ExtraChannel;
@@ -12,6 +16,7 @@ use jxl::api::{
     JxlColorProfile, JxlColorType, JxlDataFormat, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer,
     JxlParallelRunner, JxlParallelRunnerFun, JxlPixelFormat, JxlSignature, VisibleFrameInfo,
 };
+use safe_conversions::IntCast;
 use std::sync::Mutex;
 
 #[cxx::bridge(namespace = "blink::jxl_rs")]
@@ -268,7 +273,9 @@ fn jxl_rs_scan_decoder_create(sample_limit: u64) -> Box<JxlRsDecoder> {
     opts.request_aux_boxes = vec![JxlAuxBoxType::HDR_GAIN_MAP];
     opts.adjust_orientation = false;
     if sample_limit > 0 {
-        opts.sample_limit = Some(sample_limit as usize);
+        // Saturate: a limit too large for `usize` just means "no smaller
+        // limit", whereas truncating could make it arbitrarily small.
+        opts.sample_limit = Some(sample_limit.saturating_as::<usize>());
     }
 
     Box::new(JxlRsDecoder {
@@ -286,7 +293,8 @@ fn jxl_rs_decoder_create(sample_limit: u64, premultiply_alpha: bool) -> Box<JxlR
     }
     opts.adjust_orientation = false;
     if sample_limit > 0 {
-        opts.sample_limit = Some(sample_limit as usize);
+        // See `jxl_rs_scan_decoder_create()`.
+        opts.sample_limit = Some(sample_limit.saturating_as::<usize>());
     }
 
     Box::new(JxlRsDecoder {
@@ -535,11 +543,13 @@ impl From<&JxlBasicInfo> for JxlRsBasicInfo {
             .as_ref()
             .map(|a| (a.num_loops, a.tps_numerator, a.tps_denominator))
             .unwrap_or((0, 1, 1000));
+        // jxl-rs parses the image size as `u32` (and caps the number of extra
+        // channels at 4096), so these always fit and never actually saturate.
         Self {
-            width: info.size.0 as u32,
-            height: info.size.1 as u32,
+            width: info.size.0.saturating_as::<u32>(),
+            height: info.size.1.saturating_as::<u32>(),
             bits_per_sample: info.bit_depth.bits_per_sample(),
-            num_extra_channels: info.extra_channels.len() as u32,
+            num_extra_channels: info.extra_channels.len().saturating_as::<u32>(),
             has_black_channel,
             has_alpha,
             alpha_premultiplied: false,
