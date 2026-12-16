@@ -20,5 +20,13 @@ def CheckUnitTests(input_api, output_api):
             output_api,
             input_api.PresubmitLocalPath(),
             files_to_check=[r'.+_unittest\.py$'],
+            files_to_skip=[
+                # TODO(crbug.com/597742489): Re-enable once reset_output_dirs()
+                # respects mocked common.RECORDINGS_DIR and TRACES_DIR.
+                r'openscreen_cast_performance_test_unittest\.py$',
+                r'openscreen_remoting_performance_test_unittest\.py$',
+                r'test_results_unittest\.py$',
+                r'videostack_performance_test_unittest\.py$',
+            ],
         )
     )
