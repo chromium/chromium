@@ -73,6 +73,7 @@ import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
+import org.chromium.components.signin.Tribool;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
@@ -292,10 +293,21 @@ public class AccountMenuMediator
                     createIncognitoItem(/* isSectionTop= */ true, /* isSectionBottom= */ true));
         }
 
-        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && !hasSupervisedPrimaryAccount()) {
             addBrowseAsSection();
             mModelList.add(createAddProfileItem());
         }
+    }
+
+    /**
+     * Returns whether the current profile has a primary account that is (or may be) subject to
+     * parental controls. Defaults to true when the capability is unknown.
+     */
+    private boolean hasSupervisedPrimaryAccount() {
+        @Nullable AccountInfo primaryAccount = mIdentityManager.getPrimaryAccountInfo();
+        return primaryAccount != null
+                && primaryAccount.getAccountCapabilities().isSubjectToParentalControls()
+                        != Tribool.FALSE;
     }
 
     /** Cleans up observers and resources. */

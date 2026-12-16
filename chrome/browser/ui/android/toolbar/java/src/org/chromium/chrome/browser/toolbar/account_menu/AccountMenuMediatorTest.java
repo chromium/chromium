@@ -103,6 +103,7 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninPromoAction;
+import org.chromium.components.signin.test.util.AccountCapabilitiesBuilder;
 import org.chromium.components.signin.test.util.FakeAccountManagerFacade;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
@@ -949,6 +950,65 @@ public class AccountMenuMediatorTest {
         ChromeFeatureList.ANDROID_MULTIPROFILE,
         SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
     })
+    public void testMultiprofile_supervisedAccount_hidesOtherProfilesAndAddProfile() {
+        // Creates the "Default" and "Profile 1" profiles.
+        mProfileAttributesStorage.setPrimaryAccountIds(
+                List.of(TestAccounts.CHILD_ACCOUNT.getId(), TestAccounts.ACCOUNT2.getId()));
+        signInAndUpdateMenu(TestAccounts.CHILD_ACCOUNT);
+
+        assertMultiprofileItemsHidden();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    })
+    public void testMultiprofile_unknownSupervisionAccount_hidesOtherProfilesAndAddProfile() {
+        AccountInfo unknownSupervisionAccount =
+                new AccountInfo.Builder(TestAccounts.ACCOUNT1)
+                        .accountCapabilities(new AccountCapabilitiesBuilder().build())
+                        .build();
+        // Creates the "Default" and "Profile 1" profiles.
+        mProfileAttributesStorage.setPrimaryAccountIds(
+                List.of(unknownSupervisionAccount.getId(), TestAccounts.ACCOUNT2.getId()));
+        signInAndUpdateMenu(unknownSupervisionAccount);
+
+        assertMultiprofileItemsHidden();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    })
+    public void testMultiprofile_nonSupervisedAccount_showsOtherProfilesAndAddProfile() {
+        AccountInfo nonSupervisedAccount =
+                new AccountInfo.Builder(TestAccounts.ACCOUNT1)
+                        .accountCapabilities(
+                                new AccountCapabilitiesBuilder()
+                                        .setIsSubjectToParentalControls(false)
+                                        .build())
+                        .build();
+        // Creates the "Default" and "Profile 1" profiles.
+        mProfileAttributesStorage.setPrimaryAccountIds(
+                List.of(nonSupervisedAccount.getId(), TestAccounts.ACCOUNT2.getId()));
+        signInAndUpdateMenu(nonSupervisedAccount);
+
+        ListItem headerItem = mModelList.get(mModelList.size() - 3);
+        assertEquals(ItemType.SECTION_HEADER, headerItem.type);
+        ListItem profileRow = mModelList.get(mModelList.size() - 2);
+        assertEquals(ItemType.PROFILE_ROW, profileRow.type);
+        assertEquals(PROFILE_1, profileRow.model.get(ProfileRowProperties.NAME));
+        assertEquals(
+                mModelList.size() - 1, findMenuItemIndex(R.string.account_menu_add_chrome_profile));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    })
     public void testBrowseAs_showsOtherProfiles() {
         // TODO(crbug.com/589721784): Add a render test for the profile rows once the account menu
         // render tests land.
@@ -1325,6 +1385,18 @@ public class AccountMenuMediatorTest {
 
         verify(mDismissCallback).run();
         verify(mTrustedVaultBackend).createRecoverabilityDegradedIntent(TestAccounts.ACCOUNT1);
+    }
+
+    private void assertMultiprofileItemsHidden() {
+        for (ListItem item : mModelList) {
+            assertNotEquals(ItemType.SECTION_HEADER, item.type);
+            assertNotEquals(ItemType.PROFILE_ROW, item.type);
+            if (item.type == ItemType.MENU_ITEM) {
+                assertNotEquals(
+                        R.string.account_menu_add_chrome_profile,
+                        item.model.get(MenuItemProperties.TITLE_ID));
+            }
+        }
     }
 
     private void setAccountManaged(AccountInfo account, boolean isManaged) {
