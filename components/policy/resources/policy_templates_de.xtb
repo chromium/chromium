@@ -773,6 +773,7 @@ Ist die Richtlinie nicht konfiguriert, ist die Emoji-Auswahl für normale Nutzer
       Diese Richtlinie wurde eingestellt. Bitte verwende stattdessen die Richtlinie <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Diese Richtlinie wird ab <ph name="PRODUCT_NAME" />-Version 29 nicht mehr verwendet.</translation>
 <translation id="1509839615768187049">Integrierten DNS-Client immer verwenden</translation>
+<translation id="1511498704766927420"><ph name="CLASS_TOOLS_NAME" />-Sitzungsereignisse nicht melden</translation>
 <translation id="1514888685242892912"><ph name="PRODUCT_NAME" /> aktivieren</translation>
 <translation id="1514959848081381646">Mit dieser Richtlinie werden die KI-Modus-Integrationen von Google in der Adressleiste und im Suchfeld auf der Seite „Neuer Tab“ gesteuert.
 
@@ -10219,6 +10220,7 @@ Wenn diese Richtlinie nicht festgelegt ist oder absichtlich leer gelassen wird, 
 
       Wenn die Richtlinie nicht konfiguriert ist, wird die Richtlinie <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> angewandt, aber Nutzer können diese Einstellung ändern.</translation>
 <translation id="7238335422094660594">Anbieter der <ph name="UIA_NAME" /> aktivieren.</translation>
+<translation id="7239488312666138853"><ph name="CLASS_TOOLS_NAME" />-Sitzungsereignisse melden</translation>
 <translation id="7241007908714447207">Ursprüngen der isolierten Web-App erlauben, um die Erlaubnis zu bitten, eine Verbindung zu Smartcard-Lesegeräten herzustellen.</translation>
 <translation id="7241016798422122577">Mimik-Steuerung auf dem Anmeldebildschirm aktivieren</translation>
 <translation id="7244600351241637530">Durch Aktivieren dieser Einstellung können Nutzer, die der Verwendung von Phone Hub zugestimmt haben, Fotos und Videos, die kürzlich mit ihrem Smartphone aufgenommen wurden, auf einem Chrome OS-Gerät abrufen und herunterladen.
@@ -11426,6 +11428,13 @@ Weitere Informationen zur Datenverarbeitung bei auf generativer KI basierenden 
 <translation id="8050080920415773384">Natives Drucken</translation>
 <translation id="8056237304861875584">Aktivieren der Aufgabenfortsetzung für Phone Hub zulassen.</translation>
 <translation id="8056273037819805106">Die <ph name="PRODUCT_OS_NAME" />-Anmeldedaten werden für die Netzwerkauthentifizierung bei einem verwalteten Proxy verwendet.</translation>
+<translation id="8056285250219133363">Meldet Ereignisse zum Start und Ende von <ph name="CLASS_TOOLS_NAME" />-Sitzungen für verknüpfte Nutzer.
+
+Wenn die Richtlinie auf „True“ gesetzt ist, wird zu Beginn sowie am Ende einer <ph name="CLASS_TOOLS_NAME" />-Sitzung, an der der Nutzer als Schüler/Student teilnimmt, ein Ereignis gemeldet. Jedes Ereignis enthält die Sitzungs-ID, den vom <ph name="CLASS_TOOLS_NAME" />-Server aufgezeichneten Beginn der Sitzung und die geplante Sitzungsdauer. Ein Endereignis enthält auch den Grund für das Ende der Sitzung, z. B. dass die Lehrkraft sie beendet hat, die geplante Zeit abgelaufen ist oder der Nutzer sich vor dem Ende abgemeldet hat.
+
+Wenn die Richtlinie auf „False“ gesetzt oder nicht konfiguriert ist, werden <ph name="CLASS_TOOLS_NAME" />-Sitzungsereignisse nicht gemeldet.
+
+Diese Richtlinie gilt nur für Nutzer, für die <ph name="CLASS_TOOLS_NAME" /> über die Richtlinie „<ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />“ als Schüler/Student aktiviert ist.</translation>
 <translation id="8056800559672904373">Ein verwaltetes Konto muss ein primäres Konto sein und darf nicht mit sekundären Konten verknüpft sein; das Importieren bestehender Browserdaten ist bei der Profilerstellung möglich</translation>
 <translation id="8059164285174960932">URL, unter der Remote-Zugriff-Clients ihr Authentifizierungs-Token abrufen sollten</translation>
 <translation id="8059262352692096329">Liste der URL-Muster. Netzwerkanfragen, die von Websites initiiert werden, die durch übereinstimmende Ursprünge bereitgestellt werden, und an das lokale Gerät gerichtet sind, unterliegen keinen <ph name="LOCAL_NETWORK_ACCESS" />-Prüfungen.
@@ -13218,6 +13227,13 @@ Wenn die Richtlinie nicht konfiguriert ist, wird das Infofeld für die Auswahl v
       Ist diese Richtlinie deaktiviert, erlaubt <ph name="PRODUCT_NAME" /> die Neuinstallation und Aktualisierung solcher Erweiterungen nicht. Diese Richtlinie hat keine Auswirkung auf <ph name="PRODUCT_NAME" /> 78 und höher.
 
       Wenn sie nicht konfiguriert wird, ist sie in <ph name="PRODUCT_NAME" /> 73 bis 75 aktiviert und in <ph name="PRODUCT_NAME" /> 76 bis 77 deaktiviert.</translation>
+<translation id="93970466163985958">Wenn die Richtlinie aktiviert oder nicht konfiguriert ist, wird die WPAD-Optimierung (Web Proxy Auto-Discovery) in <ph name="PRODUCT_NAME" /> aktiviert.
+
+      Ist sie deaktiviert, ist auch die WPAD-Optimierung deaktiviert, sodass <ph name="PRODUCT_NAME" /> länger auf DNS-basierte WPAD-Server warten muss.
+
+      Unabhängig davon, ob die Richtlinie konfiguriert ist, kann die WPAD-Optimierung nicht von Nutzern geändert werden.
+
+      Unter <ph name="ANDROID_NAME" /> wird diese Richtlinie nur angewendet, wenn die automatische Proxy-Erkennung aktiviert ist, z. B. über die Richtlinie „<ph name="PROXY_SETTINGS_POLICY_NAME" />“.</translation>
 <translation id="93985900824506396">Cipher Suites von 3DES werden in TLS deaktiviert</translation>
 <translation id="940706688964479124">Liste von Dateitypen, die nach dem Download automatisch geöffnet werden sollen</translation>
 <translation id="942977875497446094">Browser automatisch nach dem Anmelden starten</translation>

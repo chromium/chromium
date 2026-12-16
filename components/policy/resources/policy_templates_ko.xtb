@@ -3441,6 +3441,15 @@ false로 설정되면 기능에 액세스할 수 없습니다.</translation>
 값이 <ph name="ENABLED_ENUM_VALUE" />로 설정되면, 한 번 탭하거나 길게 눌렀을 때 항목이 감지되고 밑줄이 표시되며 트리거됩니다.
 값이 <ph name="DISABLED_ENUM_VALUE" />로 설정되면 항목이 감지되지 않으며 조치를 취할 수 없습니다.
 값이 <ph name="LONGPRESSONLY_ENUM_VALUE" />로 설정되면 항목이 감지되며 길게 눌러야만 실행할 수 있습니다.</translation>
+<translation id="3007580483324589978">로밍 프로필 지원이 삭제되었으므로 이 정책은 M150에서 지원 중단되었으며 M161부터는 영향을 미치지 않습니다.
+
+      M161 이전에는 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 정책이 사용 설정된 경우 이 정책을 통해 <ph name="PRODUCT_NAME" />에서 프로필의 로밍 사본을 저장하는 데 사용되는 디렉터리를 구성했습니다. <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 정책을 사용 중지하거나 설정하지 않으면 이 정책에 저장된 값이 사용되지 않습니다.
+
+      사용할 수 있는 변수 목록은 https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables를 참고하세요.
+
+      Windows 이외의 플랫폼에서는 로밍 프로필이 작동하려면 이 정책을 설정해야 했습니다.
+
+      Windows에서 이 정책을 설정하지 않으면 기본 로밍 프로필 경로가 사용되었습니다.</translation>
 <translation id="3010907817113180883">기기 활동 하트비트 수집 속도(밀리초)</translation>
 <translation id="3015732569734756809">페이스 컨트롤이 활성화된 경우 고개를 돌려 마우스 커서를 제어하고 얼굴 동작으로 시스템 작업을 수행할 수 있습니다. 이 정책을 통해 핸즈프리로 기기를 제어할 수 있습니다.
 
@@ -8867,6 +8876,11 @@ Origin-Agent-Cluster: 헤더가 설정되지 않았을 때 M111의 기본값은 
 <translation id="6362589180545896213">GPU 하드웨어 동영상 디코딩 사용 중지</translation>
 <translation id="6362805033373293870">AI 모델 개선 없이 탭 정리 도구를 허용합니다.</translation>
 <translation id="6363485842496031347">단축키 삭제 설정은 Alt 수정자가 포함된 단축키를 사용합니다.</translation>
+<translation id="6364012476388926576">로밍 프로필 지원이 삭제되었으므로 이 정책은 M150에서 지원 중단되었으며 M161부터는 영향을 미치지 않습니다. 관리자는 이 구성에서 이전해야 합니다. <ph name="PRODUCT_NAME" />에서 더 이상 로밍 프로필 데이터를 읽거나 업데이트하지 않습니다.
+
+      M161 이전에는 이 설정을 사용 설정하면 북마크, 자동 완성 데이터, 비밀번호 등 <ph name="PRODUCT_NAME" /> 프로필에 저장된 설정도 로밍 사용자 프로필 폴더에 저장된 파일 또는 관리자가 <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> 정책을 통해 지정한 위치에 기록되었습니다. 이 정책을 사용 설정하면 클라우드 동기화가 사용 중지됩니다.
+
+      이 정책을 사용 중지하거나 설정하지 않은 경우에는 일반 로컬 프로필만 사용되었습니다.</translation>
 <translation id="6364336078281746235">특정 URL에 포그라운드 우선순위 강제 적용</translation>
 <translation id="6366574325767783825">정책을 True로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 서명된 HTTP 교환(SXG)으로 제공된 웹 콘텐츠를 허용합니다.
 
