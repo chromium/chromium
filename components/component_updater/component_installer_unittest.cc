@@ -17,6 +17,7 @@
 #include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -721,6 +722,32 @@ TEST_F(ComponentInstallerTest, UninstallWithoutRegister) {
   run_loop.Run();
 
   EXPECT_FALSE(base::PathExists(base_dir));
+}
+
+// Verifies that Uninstall() invokes OnCustomUninstall() without creating
+// directories when the component directory does not exist on disk.
+TEST_F(ComponentInstallerTest, UninstallWhenDirectoryDoesNotExist) {
+  base::RunLoop run_loop;
+  auto installer = base::MakeRefCounted<ComponentInstaller>(
+      std::make_unique<MockInstallerPolicy>(
+          MockInstallerPolicy::ComponentReadyCallback(),
+          base::BindPostTaskToCurrentDefault(run_loop.QuitClosure())));
+
+  // Point DIR_COMPONENT_USER at a non-existent directory so that creating the
+  // component directory would also create missing_user_dir and leave it behind
+  // after deleting the leaf component directory.
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath missing_user_dir =
+      temp_dir.GetPath().AppendASCII("missing");
+  base::ScopedPathOverride scoped_path_override(
+      DIR_COMPONENT_USER, missing_user_dir, /*is_absolute=*/true,
+      /*create=*/false);
+
+  installer->Uninstall();
+  run_loop.Run();
+
+  EXPECT_FALSE(base::PathExists(missing_user_dir));
 }
 
 }  // namespace component_updater

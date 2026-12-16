@@ -250,7 +250,7 @@ class ComponentInstaller final : public update_client::CrxInstaller {
   void DeleteUnselectedComponentVersions(
       const base::FilePath& base_dir,
       std::optional<base::Version> selected_version);
-  std::optional<base::FilePath> GetComponentDirectory();
+  std::optional<base::FilePath> GetOrCreateComponentDirectory();
   void ComponentReady(base::DictValue manifest);
   void UninstallOnTaskRunner();
 

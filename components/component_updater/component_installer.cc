@@ -493,7 +493,8 @@ void ComponentInstaller::DeleteUnselectedComponentVersions(
   }
 }
 
-std::optional<base::FilePath> ComponentInstaller::GetComponentDirectory() {
+std::optional<base::FilePath>
+ComponentInstaller::GetOrCreateComponentDirectory() {
   base::FilePath base_component_dir;
   if (!base::PathService::Get(DIR_COMPONENT_USER, &base_component_dir)) {
     return std::nullopt;
@@ -536,7 +537,7 @@ void ComponentInstaller::StartRegistration(
       FindPreinstallation(root, registration_info)) {
   }
 
-  std::optional<base::FilePath> base_dir = GetComponentDirectory();
+  std::optional<base::FilePath> base_dir = GetOrCreateComponentDirectory();
 
   if (!base_dir) {
     return;
@@ -552,20 +553,29 @@ void ComponentInstaller::UninstallOnTaskRunner() {
   CHECK(task_runner_);
   CHECK(task_runner_->RunsTasksInCurrentSequence());
 
-  const std::optional<base::FilePath> base_dir = GetComponentDirectory();
-  if (!base_dir) {
-    return;
-  }
   // Only try to delete any files that are in our user-level install path.
-  base::FilePath userInstallPath;
-  if (!base::PathService::Get(DIR_COMPONENT_USER, &userInstallPath)) {
+  base::FilePath user_install_path;
+  if (!base::PathService::Get(DIR_COMPONENT_USER, &user_install_path)) {
     return;
   }
-  if (!userInstallPath.IsParent(*base_dir)) {
+  // Resolve the component path directly instead of calling
+  // GetOrCreateComponentDirectory(), which creates (and on ChromeOS chmods) the
+  // directory.
+  const base::FilePath base_dir =
+      user_install_path.Append(installer_policy_->GetRelativeInstallDir());
+  // Guard against an empty relative install dir (a path is not its own parent)
+  // so we never enumerate or delete DIR_COMPONENT_USER itself.
+  if (!user_install_path.IsParent(base_dir)) {
+    return;
+  }
+  if (!base::DirectoryExists(base_dir)) {
+    // Still run custom uninstall hooks (e.g. clearing prefs or unloading
+    // in-memory state) even when no files exist on disk.
+    installer_policy_->OnCustomUninstall();
     return;
   }
 
-  base::FileEnumerator file_enumerator(*base_dir, false,
+  base::FileEnumerator file_enumerator(base_dir, false,
                                        base::FileEnumerator::DIRECTORIES);
   for (base::FilePath path = file_enumerator.Next(); !path.value().empty();
        path = file_enumerator.Next()) {
@@ -589,9 +599,9 @@ void ComponentInstaller::UninstallOnTaskRunner() {
   }
 
   // Delete the base directory if it's empty now.
-  if (base::IsDirectoryEmpty(*base_dir)) {
-    if (!base::DeleteFile(*base_dir)) {
-      DVLOG(0) << "Couldn't delete " << base_dir->value();
+  if (base::IsDirectoryEmpty(base_dir)) {
+    if (!base::DeleteFile(base_dir)) {
+      DVLOG(0) << "Couldn't delete " << base_dir.value();
     }
   }
 
