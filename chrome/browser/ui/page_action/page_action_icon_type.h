@@ -49,7 +49,7 @@ enum class PageActionIconType {
   kLensOverlay = 29,
   kDiscounts = 30,
   kOptimizationGuide = 31,
-  kCollaborationMessaging = 32,
+  // DEPRECATED: kCollaborationMessaging = 32,
   // DEPRECATED: kChangePassword = 33,
   kLensOverlayHomework = 34,
   kAiMode = 35,

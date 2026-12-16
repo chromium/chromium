@@ -513,8 +513,6 @@ actions::ActionId MojomPageActionIdToActionId(
       return kActionCommerceDiscounts;
     case MojomPageActionId::kActionShowPasswordsBubbleOrPage:
       return kActionShowPasswordsBubbleOrPage;
-    case MojomPageActionId::kActionShowCollaborationRecentActivity:
-      return kActionShowCollaborationRecentActivity;
     case MojomPageActionId::kActionAutofillMandatoryReauth:
       return kActionAutofillMandatoryReauth;
     case MojomPageActionId::kActionFind:
@@ -591,8 +589,6 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
       return MojomPageActionId::kActionCommerceDiscounts;
     case kActionShowPasswordsBubbleOrPage:
       return MojomPageActionId::kActionShowPasswordsBubbleOrPage;
-    case kActionShowCollaborationRecentActivity:
-      return MojomPageActionId::kActionShowCollaborationRecentActivity;
     case kActionAutofillMandatoryReauth:
       return MojomPageActionId::kActionAutofillMandatoryReauth;
     case kActionFind:

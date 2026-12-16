@@ -274,7 +274,7 @@ chromium-metrics-reviews@google.com.
   <int value="29" label="Lens Overlay"/>
   <int value="30" label="Discounts"/>
   <int value="31" label="Optimization Guide"/>
-  <int value="32" label="Collaboration Messaging"/>
+  <int value="32" label="(Deprecated) Collaboration Messaging"/>
   <int value="33" label="(Deprecated) Change Password"/>
   <int value="34" label="Lens Overlay Homework"/>
   <int value="35" label="AI Mode"/>

@@ -166,7 +166,6 @@
 #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_page_action_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
@@ -667,16 +666,6 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
           GetUserDataFactory()
               .CreateInstance<tab_groups::CollaborationMessagingTabData>(tab,
                                                                          &tab);
-    }
-
-    if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-        page_action_controller_->ActionExists(
-            kActionShowCollaborationRecentActivity)) {
-      collaboration_messaging_page_action_controller_ =
-          GetUserDataFactory()
-              .CreateInstance<CollaborationMessagingPageActionController>(
-                  tab, tab, *page_action_controller_,
-                  *collaboration_messaging_tab_data_);
     }
 
     if (base::FeatureList::IsEnabled(commerce::kInStockNotification) &&

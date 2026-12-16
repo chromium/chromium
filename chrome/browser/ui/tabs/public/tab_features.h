@@ -50,7 +50,6 @@ class BookmarkPageActionController;
 class BreadcrumbManagerTabHelper;
 class BrowserSyncedTabDelegate;
 class ChromeFacilitatedPaymentsClient;
-class CollaborationMessagingPageActionController;
 class CommitLimitOOMRecoveryTracker;
 class ConnectionHelpTabHelper;
 class CookieControlsPageActionController;
@@ -571,10 +570,6 @@ class TabFeatures {
   // Contains the recent collaboration message for a shared tab.
   std::unique_ptr<tab_groups::CollaborationMessagingTabData>
       collaboration_messaging_tab_data_;
-
-  // Responsible for managing the "Show Collaboration History" page action.
-  std::unique_ptr<CollaborationMessagingPageActionController>
-      collaboration_messaging_page_action_controller_;
 
   // Manages the Cookie Controls page action.
   std::unique_ptr<CookieControlsPageActionController>

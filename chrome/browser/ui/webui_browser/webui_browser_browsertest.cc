@@ -62,7 +62,6 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_bubble_delegate_view.h"
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_controller.h"
@@ -1357,8 +1356,7 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
   promo_widget->CloseNow();
 }
 
-IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
-                       RecentActivityActionAndDataSharingFlows) {
+IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest, DataSharingFlows) {
   ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
   ASSERT_EQ(nullptr, ToolbarButtonProvider::From(browser()));
   auto* window = WebUIBrowserWindow::FromBrowser(browser());
@@ -1372,26 +1370,6 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
 
   TabStripModel* model = browser()->GetTabStripModel();
   const tab_groups::TabGroupId group = model->AddToNewGroup({0});
-
-  // Exercise kActionShowCollaborationRecentActivity without BrowserView.
-  auto* recent_activity_coordinator =
-      RecentActivityBubbleCoordinator::From(browser());
-  ASSERT_TRUE(recent_activity_coordinator);
-  auto* action_item = actions::ActionManager::Get().FindAction(
-      kActionShowCollaborationRecentActivity,
-      BrowserActions::From(browser())->root_action_item());
-  ASSERT_TRUE(action_item);
-
-  action_item->InvokeAction();
-  ASSERT_TRUE(recent_activity_coordinator->IsShowing());
-  RecentActivityBubbleDialogView* activity_bubble =
-      recent_activity_coordinator->GetBubble();
-  ASSERT_TRUE(activity_bubble);
-
-  // Re-invoking while showing must not crash.
-  action_item->InvokeAction();
-  EXPECT_EQ(activity_bubble, recent_activity_coordinator->GetBubble());
-  activity_bubble->GetWidget()->CloseNow();
 
   // Exercise DataSharingBubbleController share flow (anchored via
   // BrowserElements) and join modal flow (parented on native window).

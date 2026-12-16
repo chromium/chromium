@@ -10,7 +10,6 @@ source_set("saved_tab_groups") {
   sources = [
     "collaboration_messaging_observer.h",
     "collaboration_messaging_observer_factory.h",
-    "collaboration_messaging_page_action_controller.h",
     "collaboration_messaging_tab_data.h",
     "instant_message_queue_processor.h",
     "local_tab_group_listener.h",
@@ -33,7 +32,6 @@ source_set("saved_tab_groups") {
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
     "//chrome/browser/ui/toasts",
-    "//chrome/browser/ui/views/page_action",
     "//components/collaboration/public",
     "//components/data_sharing/public:group_data",
     "//components/keyed_service/core",
@@ -62,7 +60,6 @@ source_set("impl") {
   sources = [
     "collaboration_messaging_observer.cc",
     "collaboration_messaging_observer_factory.cc",
-    "collaboration_messaging_page_action_controller.cc",
     "collaboration_messaging_tab_data.cc",
     "instant_message_queue_processor.cc",
     "local_tab_group_listener.cc",
@@ -104,7 +101,6 @@ source_set("impl") {
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/bookmarks",
     "//chrome/browser/ui/browser_window",
-    "//chrome/browser/ui/page_action:icon_type",
     "//chrome/browser/ui/sessions:session_tab_group_utils",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:pick_up_cuj_controller",
@@ -115,7 +111,6 @@ source_set("impl") {
     "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/data_sharing",
-    "//chrome/browser/ui/views/page_action",
     "//chrome/browser/ui/views/tabs/groups",
     "//chrome/common",
     "//chrome/common:channel_info",
@@ -160,7 +155,6 @@ source_set("impl") {
 source_set("unit_tests") {
   testonly = true
   sources = [
-    "collaboration_messaging_page_action_controller_unittest.cc",
     "collaboration_messaging_tab_data_unittest.cc",
     "instant_message_queue_processor_unittest.cc",
     "tab_group_menu_utils_unittest.cc",
@@ -182,7 +176,6 @@ source_set("unit_tests") {
     "//chrome/browser/ui/toasts",
     "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views:layout_provider",
-    "//chrome/browser/ui/views/page_action:test_support",
     "//chrome/common",
     "//chrome/test:test_support",
     "//components/collaboration/public",
@@ -212,7 +205,6 @@ source_set("browser_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
     "collaboration_messaging_observer_browsertest.cc",
-    "collaboration_messaging_page_action_controller_browsertest.cc",
     "saved_tab_group_web_contents_listener_browsertest.cc",
     "tab_group_sync_delegate_browsertest.cc",
     "tab_group_sync_navigation_browser_test.cc",
@@ -247,7 +239,6 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/bookmarks/saved_tab_groups",
     "//chrome/browser/ui/views/frame",
     "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/browser/ui/views/page_action:interactive_test_support",
     "//chrome/browser/ui/views/tabs:tab",
     "//chrome/browser/ui/views/tabs:tab_group",
     "//chrome/browser/ui/views/tabs/groups",

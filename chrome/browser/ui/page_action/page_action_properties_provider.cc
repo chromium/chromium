@@ -175,16 +175,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
         },
     },
     {
-        kActionShowCollaborationRecentActivity,
-        {
-            .histogram_name = "ShowCollaborationRecentActivity",
-            .type = PageActionIconType::kCollaborationMessaging,
-            .element_identifier =
-                kCollaborationMessagingPageActionIconElementId,
-            .priority = page_actions::PageActionPriorityCategory::kQuietUtility,
-        },
-    },
-    {
         kActionAutofillMandatoryReauth,
         {
             .histogram_name = "MandatoryReauth",

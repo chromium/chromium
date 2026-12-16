@@ -230,10 +230,7 @@ source_set("interactive_ui_tests") {
 
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
-  sources = [
-    "collaboration_messaging_page_action_icon_view_interactive_uitest.cc",
-    "page_action_interactive_uitest.cc",
-  ]
+  sources = [ "page_action_interactive_uitest.cc" ]
 
   deps = [
     ":interactive_test_support",

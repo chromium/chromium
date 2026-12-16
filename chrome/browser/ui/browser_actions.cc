@@ -165,7 +165,6 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
@@ -187,7 +186,6 @@
 #include "chrome/browser/ui/views/location_bar/lens_overlay_homework_page_action_controller.h"
 #include "chrome/browser/ui/views/media_router/cast_browser_controller.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/toolbar/ai_overlay_toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/chrome_labs/chrome_labs_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
@@ -213,7 +211,6 @@
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/collaboration/public/messaging/activity_log.h"
 #include "components/commerce/core/metrics/discounts_metric_collector.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/contextual_tasks/public/features.h"
@@ -2142,77 +2139,6 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           features::IsRoundedIconsEnabled()
               ? kDownloadIcon
               : kDownloadToolbarButtonChromeRefreshOldIcon)
-          .Build());
-
-  root_action_item_->AddChild(
-      actions::ActionItem::Builder(
-          base::BindRepeating(
-              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
-                 actions::ActionInvocationContext context) {
-                views::BubbleAnchor page_action_anchor;
-                if (ToolbarButtonProvider* toolbar_button_provider =
-                        ToolbarButtonProvider::From(bwi)) {
-                  page_action_anchor =
-                      toolbar_button_provider->GetPageActionBubbleAnchor(
-                          kActionShowCollaborationRecentActivity);
-                }
-                if (!page_action_anchor) {
-                  if (BrowserElements* elements = BrowserElements::From(bwi)) {
-                    for (const ui::ElementIdentifier id :
-                         {kCollaborationMessagingPageActionIconElementId,
-                          kLocationBarElementId}) {
-                      if (ui::TrackedElement* element =
-                              elements->GetElement(id)) {
-                        page_action_anchor = views::BubbleAnchor(element);
-                        break;
-                      }
-                    }
-                  }
-                }
-                if (!page_action_anchor) {
-                  return;
-                }
-
-                tabs::TabInterface* tab = bwi->GetActiveTabInterface();
-                CHECK(tab);
-
-                Profile* profile = bwi->GetProfile();
-                CHECK(profile);
-
-                RecentActivityBubbleCoordinator* bubble_coordinator =
-                    RecentActivityBubbleCoordinator::From(bwi);
-                if (!bubble_coordinator || bubble_coordinator->IsShowing()) {
-                  return;
-                }
-
-                const std::optional<tab_groups::TabGroupId> group =
-                    tab->GetGroup();
-                CHECK(group.has_value());
-
-                const tab_groups::TabGroupId group_id = group.value();
-                int32_t tab_id = tab->GetHandle().raw_value();
-                auto* web_contents = tab->GetContents();
-
-                const std::vector<collaboration::messaging::ActivityLogItem>
-                    tab_activity_log =
-                        tab_groups::SavedTabGroupUtils::GetRecentActivity(
-                            profile, group_id, tab_id);
-                const std::vector<collaboration::messaging::ActivityLogItem>
-                    group_activity_log =
-                        tab_groups::SavedTabGroupUtils::GetRecentActivity(
-                            profile, group_id);
-
-                bubble_coordinator->ShowForCurrentTab(
-                    page_action_anchor, web_contents, tab_activity_log,
-                    group_activity_log, profile);
-              },
-              bwi))
-          .SetActionId(kActionShowCollaborationRecentActivity)
-          .SetImage(ui::ImageModel().FromVectorIcon(
-              features::IsRoundedIconsEnabled()
-                  ? kPersonFilledIcon
-                  : kPersonFilledPaddedSmallOldIcon,
-              ui::kColorIcon))
           .Build());
 
   auto* ai_mode_button_service =

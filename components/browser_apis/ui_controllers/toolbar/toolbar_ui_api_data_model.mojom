@@ -546,7 +546,6 @@ enum PageActionId {
   kActionCommercePriceInsights,
   kActionCommerceDiscounts,
   kActionShowPasswordsBubbleOrPage,
-  kActionShowCollaborationRecentActivity,
   kActionAutofillMandatoryReauth,
   kActionFind,
   kActionShowCookieControls,

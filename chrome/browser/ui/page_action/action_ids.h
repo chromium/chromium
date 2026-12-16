@@ -37,7 +37,6 @@ inline constexpr auto kActionIds = std::to_array<actions::ActionId>({
     kActionCommercePriceInsights,
     kActionCommerceDiscounts,
     kActionShowPasswordsBubbleOrPage,
-    kActionShowCollaborationRecentActivity,
     kActionAutofillMandatoryReauth,
     kActionFind,
     kActionShowCookieControls,

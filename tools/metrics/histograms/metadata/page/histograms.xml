@@ -466,8 +466,6 @@ chromium-metrics-reviews@google.com.
   <variant name="PwaInstall" summary="PWA install"/>
   <variant name="ReadingMode" summary="Reading mode"/>
   <variant name="SavePayments" summary="Save payments (card or IBAN)"/>
-  <variant name="ShowCollaborationRecentActivity"
-      summary="Collaboration recent activity"/>
   <variant name="ShowFileSystemAccess" summary="File System Access"/>
   <variant name="Translate" summary="Translate"/>
   <variant name="VirtualCardEnroll" summary="Virtual card enroll"/>
