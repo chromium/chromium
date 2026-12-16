@@ -4370,8 +4370,6 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
-                        "BrowsingHistoryFilterByActor",
-                        "BrowsingHistoryFilterByDevice",
                         "BrowsingHistoryFilterByTime"
                     ]
                 }
@@ -4390,8 +4388,6 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
-                        "BrowsingHistoryFilterByActor",
-                        "BrowsingHistoryFilterByDevice",
                         "BrowsingHistoryFilterByDomain",
                         "BrowsingHistoryFilterByTime"
                     ]
