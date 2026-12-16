@@ -22,6 +22,8 @@ source_set("colocation") {
     "//chrome/browser/profiles:profile_util",
     "//components/keyed_service/core",
     "//components/prefs",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
     "//components/sync_device_info",
   ]
 
@@ -30,6 +32,7 @@ source_set("colocation") {
     "//chrome/browser/browser_actuator/local_actuation:names",
     "//chrome/browser/browser_actuator/local_actuation:service_name",
     "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/signin",
     "//chrome/browser/sync:factories",
     "//chrome/common:constants",
     "//components/browser_actuator/colocation",
@@ -37,6 +40,7 @@ source_set("colocation") {
     "//components/network_time",
     "//content/public/browser",
     "//crypto",
+    "//google_apis",
   ]
 
   frameworks = [
@@ -79,6 +83,7 @@ source_set("unit_tests") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/sync:factories",
     "//chrome/common:constants",
     "//chrome/test:test_support",
@@ -88,11 +93,15 @@ source_set("unit_tests") {
     "//components/browser_actuator/public:feature_list",
     "//components/network_time",
     "//components/prefs:test_support",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
     "//components/sync",
     "//components/sync_device_info:test_support",
     "//components/sync_preferences:test_support",
     "//content/test:test_support",
     "//crypto:test_support",
+    "//google_apis",
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",

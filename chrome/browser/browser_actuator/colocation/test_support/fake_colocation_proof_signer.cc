@@ -46,9 +46,23 @@ void FakeColocationProofSigner::Sign(base::span<const uint8_t> payload,
   std::move(callback).Run(ColocationSignature(signing_keyset_, signature_));
 }
 
+void FakeColocationProofSigner::DeleteKey() {
+  ++delete_key_call_count_;
+  signing_keyset_.clear();
+  signature_.clear();
+  if (on_delete_key_) {
+    on_delete_key_.Run();
+  }
+}
+
 void FakeColocationProofSigner::SetOnEnsureKeyPublished(
     base::RepeatingClosure callback) {
   on_ensure_key_published_ = std::move(callback);
+}
+
+void FakeColocationProofSigner::SetOnDeleteKey(
+    base::RepeatingClosure callback) {
+  on_delete_key_ = std::move(callback);
 }
 
 void FakeColocationProofSigner::SetSigningKey(

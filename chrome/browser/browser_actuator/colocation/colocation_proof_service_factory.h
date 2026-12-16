@@ -30,9 +30,9 @@ class ColocationProofSigner;
 // Creates a `ColocationProofService` for each regular profile when
 // `kBrowserActuatorColocationProof` is enabled, Chrome runs from its default
 // user data directory, the binary carries the
-// `kLocalActuationKeychainAccessGroup` entitlement, and `ProfileManager` and
-// `DeviceInfoSyncService` are present. Returns `nullptr` unless a test signer
-// factory is set via `SetSignerFactoryForTesting()`.
+// `kLocalActuationKeychainAccessGroup` entitlement, and `ProfileManager`,
+// `IdentityManager`, and `DeviceInfoSyncService` are present. Returns `nullptr`
+// unless a test signer factory is set via `SetSignerFactoryForTesting()`.
 class ColocationProofServiceFactory : public ProfileKeyedServiceFactory {
  public:
   using SignerFactoryForTesting =

@@ -47,6 +47,11 @@
 #include "components/network_time/network_time_tracker.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_info_sync_service.h"
@@ -58,6 +63,8 @@
 #include "crypto/apple/fake_keychain_v2.h"
 #include "crypto/apple/scoped_fake_keychain_v2.h"
 #include "google/protobuf/any.pb.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -179,6 +186,7 @@ class ColocationProofServiceTest : public testing::Test {
         &local_state_prefs_,
         /*url_loader_factory=*/nullptr,
         network_time::NetworkTimeTracker::FETCHES_ON_DEMAND_ONLY);
+    SignIn();
   }
 
   void SetUp() override {
@@ -190,7 +198,13 @@ class ColocationProofServiceTest : public testing::Test {
   ~ColocationProofServiceTest() override {
     if (service_) {
       service_->Shutdown();
+      service_.reset();
     }
+  }
+
+  void SignIn(std::string_view email = "user@example.com") {
+    identity_test_env_.MakePrimaryAccountAvailable(
+        std::string(email), signin::ConsentLevel::kSignin);
   }
 
   FakeColocationProofSigner* CreateServiceWithDefaultKeys() {
@@ -208,7 +222,8 @@ class ColocationProofServiceTest : public testing::Test {
     FakeColocationProofSigner* raw_signer = signer.get();
     service_ = std::make_unique<ColocationProofService>(
         std::string(kKeychainAccount), std::move(profile_path), &profile_prefs_,
-        profile_manager_->profile_manager(), &device_info_sync_service_,
+        profile_manager_->profile_manager(),
+        identity_test_env_.identity_manager(), &device_info_sync_service_,
         network_time_tracker_.get(), std::move(signer),
         task_environment_.GetMockClock(), task_environment_.GetMockTickClock());
     return raw_signer;
@@ -220,8 +235,13 @@ class ColocationProofServiceTest : public testing::Test {
         /*latency=*/base::TimeDelta(), base::TimeTicks() + kInitialTicksOffset);
   }
 
+  void SetKeychainAccessGroup(std::string_view access_group) {
+    fake_keychain_.reset();
+    fake_keychain_.emplace(access_group);
+  }
+
   crypto::apple::FakeKeychainV2& keychain() {
-    return *fake_keychain_.keychain();
+    return *fake_keychain_->keychain();
   }
 
   // Returns the bytes of the proof stored under `kKeychainAccount`, if any.
@@ -272,12 +292,13 @@ class ColocationProofServiceTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::test::ScopedFeatureList scoped_feature_list_;
-  crypto::apple::ScopedFakeKeychainV2 fake_keychain_{
-      kLocalActuationKeychainAccessGroup};
+  std::optional<crypto::apple::ScopedFakeKeychainV2> fake_keychain_{
+      std::in_place, kLocalActuationKeychainAccessGroup};
   TestingPrefServiceSimple local_state_prefs_;
   TestingPrefServiceSimple profile_prefs_;
   std::unique_ptr<TestingProfileManager> profile_manager_;
   std::unique_ptr<network_time::NetworkTimeTracker> network_time_tracker_;
+  signin::IdentityTestEnvironment identity_test_env_;
   TestDeviceInfoSyncService device_info_sync_service_;
   std::unique_ptr<ColocationProofService> service_;
 };
@@ -1009,6 +1030,10 @@ TEST_F(ColocationProofServiceTest,
   ASSERT_EQ(signer->sign_call_count(), 1);
 
   profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
   task_environment_.FastForwardBy(base::Hours(25));
   EXPECT_EQ(signer->sign_call_count(), 1);
 
@@ -1018,6 +1043,7 @@ TEST_F(ColocationProofServiceTest,
   device_info_sync_service_.NotifyDeviceInfoChange();
   task_environment_.RunUntilIdle();
   EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
 }
 
 TEST_F(ColocationProofServiceTest, ForcingEphemeralProfilesDropsPendingSign) {
@@ -1050,11 +1076,24 @@ TEST_F(ColocationProofServiceTest,
                                                  base::ToVector(kSignature1)));
   profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
   task_environment_.RunUntilIdle();
-  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
   EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
 
   task_environment_.FastForwardBy(base::Hours(25));
   EXPECT_EQ(signer->sign_call_count(), 1);
+
+  // Clearing the forced-ephemeral pref lets a newer write succeed over the
+  // invalidated Keychain write.
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, false);
+  ASSERT_EQ(signer->deferred_sign_count(), 2u);
+  signer->ResolvePendingSign(1,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature2)));
+  task_environment_.RunUntilIdle();
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
 }
 
 TEST_F(ColocationProofServiceTest,
@@ -1247,6 +1286,472 @@ TEST_F(ColocationProofServiceTest,
   std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
   ASSERT_TRUE(proof.has_value());
   EXPECT_EQ(proof->timestamp_seconds(), initial_seconds);
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignedOutWritesNothingAndDeletesLeftoverProofAndKey) {
+  identity_test_env_.ClearPrimaryAccount();
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount, base::as_byte_span(SerializeColocationProofAsAny(
+                            kSignature1, /*seconds=*/123))));
+
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->sign_call_count(), 0);
+}
+
+TEST_F(ColocationProofServiceTest, SignOutDeletesProofStopsTimerAndDeletesKey) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  ASSERT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  identity_test_env_.ClearPrimaryAccount();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutWhileSignInFlightDropsSignDeletesOldProofAndKey) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  // Start a refresh, then sign out before `Sign()` replies.
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_EQ(signer->deferred_sign_count(), 2u);
+
+  identity_test_env_.ClearPrimaryAccount();
+  signer->ResolvePendingSign(1,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature2)));
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutWhileKeychainWriteInFlightDeletesProofWithoutRearmingTimer) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Post `WriteProof()`, then sign out before its reply returns.
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  identity_test_env_.ClearPrimaryAccount();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutThenSignInWritesWithNewKeyAndNewClientId) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  identity_test_env_.ClearPrimaryAccount();
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  ASSERT_FALSE(ReadUnpackedProof().has_value());
+  ASSERT_EQ(signer->delete_key_call_count(), 1);
+
+  SignIn("second@example.com");
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  device_info_sync_service_.local_provider().SetReady(kOtherClientId, kKeyset2);
+  task_environment_.RunUntilIdle();
+
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutThenImmediateSignInWaitsForSyncToClearOrRotateLocalDeviceInfo) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  // Signing out and immediately signing into another account while
+  // `LocalDeviceInfo` still holds Account A's `kClientId` deletes the proof
+  // and waits for Sync to clear or rotate `LocalDeviceInfo`.
+  identity_test_env_.ClearPrimaryAccount();
+  SignIn("second@example.com");
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_EQ(signer->sign_call_count(), 1);
+
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  device_info_sync_service_.local_provider().SetReady(kOtherClientId, kKeyset2);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutWithSyncDeleteKeyDoesNotReenterIntoSign) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  signer->SetOnDeleteKey(base::BindLambdaForTesting([&] {
+    device_info_sync_service_.local_provider().SetDeviceState(kClientId, {});
+    device_info_sync_service_.NotifyDeviceInfoChange();
+  }));
+  identity_test_env_.ClearPrimaryAccount();
+  SignIn("second@example.com");
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->delete_key_call_count(), 1);
+  EXPECT_EQ(signer->ensure_key_published_call_count(), 0);
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       ForcingEphemeralProfilesDeletesExistingProofAndRewritesWhenCleared) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, false);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignOutKeepsRetiredKeysetAcrossLocalDeviceInfoClear) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  identity_test_env_.ClearPrimaryAccount();
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  ASSERT_FALSE(ReadUnpackedProof().has_value());
+
+  SignIn("second@example.com");
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset2);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       LocalDeviceInfoClearedBeforeSignOutStillRetiresTargetKeyset) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+
+  identity_test_env_.ClearPrimaryAccount();
+  task_environment_.RunUntilIdle();
+
+  SignIn("second@example.com");
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset2);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       SignInPausedDeletesProofWithoutRotatingKeyAndRewritesOnRecovery) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  identity_test_env_.SetRefreshTokenForPrimaryAccount();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+}
+
+TEST_F(ColocationProofServiceTest,
+       StartupSignInPausedDeletesLeftoverProofWithoutDeletingKey) {
+  const std::string leftover_proof =
+      SerializeColocationProofAsAny(kSignature1, 1);
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount, base::as_byte_span(leftover_proof)));
+  ASSERT_TRUE(ReadStoredProofBytes().has_value());
+
+  identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadStoredProofBytes().has_value());
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+}
+
+TEST_F(ColocationProofServiceTest,
+       StartupDefersWriteAndKeepsProofUntilRefreshTokensLoad) {
+  const std::string existing_proof =
+      SerializeColocationProofAsAny(kSignature2, 1);
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount, base::as_byte_span(existing_proof)));
+
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature2));
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+  proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_THAT(base::as_byte_span(proof->signature()),
+              ElementsAreArray(kSignature1));
+}
+
+TEST_F(ColocationProofServiceTest,
+       StartupPausedProfileDeletesProofOnlyAfterRefreshTokensLoad) {
+  const std::string leftover_proof =
+      SerializeColocationProofAsAny(kSignature1, 1);
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount, base::as_byte_span(leftover_proof)));
+  ASSERT_TRUE(ReadStoredProofBytes().has_value());
+
+  identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_TRUE(ReadStoredProofBytes().has_value());
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(ReadStoredProofBytes().has_value());
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+}
+
+TEST_F(ColocationProofServiceTest,
+       RefreshTokensLoadedBeforeLocalDeviceInfoSubscribesAndWritesWhenReady) {
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 0);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+}
+
+TEST_F(ColocationProofServiceTest,
+       NonPrimaryAndTransientAuthErrorsDoNotDeleteOrRewriteProof) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  const AccountInfo secondary =
+      identity_test_env_.MakeAccountAvailable("secondary@example.com");
+  identity_test_env_.SetInvalidRefreshTokenForAccount(secondary.GetAccountId());
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+
+  const CoreAccountInfo primary =
+      identity_test_env_.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  service_->OnErrorStateOfRefreshTokenUpdatedForAccount(
+      primary, GoogleServiceAuthError::FromConnectionError(0),
+      signin_metrics::SourceForRefreshTokenOperation::kUnknown);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_EQ(signer->delete_key_call_count(), 0);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       FailedKeychainDeleteRetriesAfterOneHourWhileIneligible) {
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  // Force `DeleteProof()` to fail while signing out so it schedules a 1h retry.
+  SetKeychainAccessGroup("wrong.access.group");
+  identity_test_env_.ClearPrimaryAccount();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  SetKeychainAccessGroup(kLocalActuationKeychainAccessGroup);
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount,
+      base::as_byte_span(SerializeColocationProofAsAny(kSignature1, 1))));
+  ASSERT_TRUE(ReadStoredProofBytes().has_value());
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_FALSE(ReadStoredProofBytes().has_value());
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  // Recover into a valid signed-in session, then fail Keychain delete during
+  // sign-in pause and recover while local `DeviceInfo` is still absent.
+  SignIn("second@example.com");
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  device_info_sync_service_.local_provider().SetDeviceState(kOtherClientId,
+                                                            kKeyset2);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  SetKeychainAccessGroup("wrong.access.group");
+  identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  SetKeychainAccessGroup(kLocalActuationKeychainAccessGroup);
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      kKeychainAccount,
+      base::as_byte_span(SerializeColocationProofAsAny(kSignature2, 2))));
+  ASSERT_TRUE(ReadStoredProofBytes().has_value());
+
+  identity_test_env_.SetRefreshTokenForPrimaryAccount();
+  task_environment_.RunUntilIdle();
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_FALSE(ReadStoredProofBytes().has_value());
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
 }
 
 }  // namespace

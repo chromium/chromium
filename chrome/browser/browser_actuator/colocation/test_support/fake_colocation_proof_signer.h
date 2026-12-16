@@ -32,9 +32,13 @@ class FakeColocationProofSigner : public ColocationProofSigner {
   // ColocationProofSigner:
   void EnsureKeyPublished() override;
   void Sign(base::span<const uint8_t> payload, SignCallback callback) override;
+  void DeleteKey() override;
 
   // Runs `callback` on each `EnsureKeyPublished()` call.
   void SetOnEnsureKeyPublished(base::RepeatingClosure callback);
+
+  // Runs `callback` on each `DeleteKey()` call.
+  void SetOnDeleteKey(base::RepeatingClosure callback);
 
   // Sets the keyset and signature `Sign()` returns. Undoes
   // `SetReturnNullopt(true)`.
@@ -57,6 +61,7 @@ class FakeColocationProofSigner : public ColocationProofSigner {
   int ensure_key_published_call_count() const {
     return ensure_key_published_call_count_;
   }
+  int delete_key_call_count() const { return delete_key_call_count_; }
   // Returns how many `Sign()` calls were held, including those already run.
   size_t deferred_sign_count() const { return deferred_callbacks_.size(); }
   int sign_call_count() const { return sign_call_count_; }
@@ -66,12 +71,14 @@ class FakeColocationProofSigner : public ColocationProofSigner {
 
  private:
   base::RepeatingClosure on_ensure_key_published_;
+  base::RepeatingClosure on_delete_key_;
   std::vector<uint8_t> signing_keyset_;
   std::vector<uint8_t> signature_;
   bool return_nullopt_ = false;
   bool defer_sign_ = false;
   std::vector<SignCallback> deferred_callbacks_;
   int ensure_key_published_call_count_ = 0;
+  int delete_key_call_count_ = 0;
   int sign_call_count_ = 0;
   std::vector<uint8_t> last_signed_payload_;
 };

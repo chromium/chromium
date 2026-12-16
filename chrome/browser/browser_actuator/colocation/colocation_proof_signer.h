@@ -54,6 +54,14 @@ class ColocationProofSigner {
   virtual void Sign(base::span<const uint8_t> payload,
                     base::OnceCallback<void(std::optional<ColocationSignature>)>
                         callback) = 0;
+
+  // Deletes the profile's co-location key and unpublishes its public keyset
+  // from local `DeviceInfo`, without generating a replacement key. Call
+  // `EnsureKeyPublished()` once a new key is needed. May notify
+  // `DeviceInfoTracker` observers before returning. Implementations should be
+  // cheap and idempotent when no key exists, as signed-out profiles call this
+  // on every startup.
+  virtual void DeleteKey() = 0;
 };
 
 }  // namespace browser_actuator

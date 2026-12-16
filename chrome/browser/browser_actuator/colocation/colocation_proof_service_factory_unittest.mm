@@ -19,10 +19,12 @@
 #include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/browser_actuator/colocation/colocation_proof_keychain_store_mac.h"
 #include "chrome/browser/browser_actuator/colocation/colocation_proof_signer.h"
 #include "chrome/browser/browser_actuator/colocation/test_support/fake_colocation_proof_signer.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
@@ -33,6 +35,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/pref_names.h"
@@ -41,6 +44,8 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/fake_device_info_sync_service.h"
 #include "components/sync_device_info/fake_device_info_tracker.h"
@@ -59,6 +64,7 @@ namespace {
 using ::base::apple::CFToNSPtrCast;
 
 constexpr auto kKeyset = std::to_array<uint8_t>({0x08, 0x01, 0x02, 0x03});
+constexpr auto kSignature = std::to_array<uint8_t>({0x30, 0x06, 0xaa, 0xbb});
 
 // Enables `kBrowserActuatorColocationProof`, the default user data directory,
 // the Keychain access group entitlement, and a fake signer so individual tests
@@ -70,13 +76,20 @@ class ColocationProofServiceFactoryTest : public testing::Test {
     chrome::SetUsingDefaultUserDataDirectoryForTesting(true);
     ColocationProofServiceFactory::SetSignerFactoryForTesting(
         base::BindRepeating(
-            [](Profile*) -> std::unique_ptr<ColocationProofSigner> {
-              return std::make_unique<FakeColocationProofSigner>();
-            }));
+            [](ColocationProofServiceFactoryTest* test,
+               Profile*) -> std::unique_ptr<ColocationProofSigner> {
+              auto signer = std::make_unique<FakeColocationProofSigner>();
+              test->raw_signer_ = signer.get();
+              return signer;
+            },
+            base::Unretained(this)));
   }
 
   ~ColocationProofServiceFactoryTest() override {
     ColocationProofServiceFactory::SetSignerFactoryForTesting({});
+    raw_signer_ = nullptr;
+    custom_profile_.reset();
+    profile_manager_.reset();
     chrome::SetUsingDefaultUserDataDirectoryForTesting(std::nullopt);
   }
 
@@ -89,21 +102,13 @@ class ColocationProofServiceFactoryTest : public testing::Test {
     return *profile_manager_;
   }
 
-  // Makes the factory's signers sign with `kKeyset`.
-  void UseSigningKey() {
-    ColocationProofServiceFactory::SetSignerFactoryForTesting(
-        base::BindRepeating(
-            [](Profile*) -> std::unique_ptr<ColocationProofSigner> {
-              auto signer = std::make_unique<FakeColocationProofSigner>();
-              static constexpr auto kSignature =
-                  std::to_array<uint8_t>({0x30, 0x06, 0xaa, 0xbb});
-              signer->SetSigningKey(kKeyset, kSignature);
-              return signer;
-            }));
+  void SetDefaultSigningKey() {
+    ASSERT_TRUE(raw_signer_);
+    raw_signer_->SetSigningKey(kKeyset, kSignature);
   }
 
   // Returns factories that give a profile local `DeviceInfo` publishing
-  // `kKeyset`.
+  // `kKeyset` plus `IdentityTestEnvironment` support.
   TestingProfile::TestingFactories DeviceInfoWithKeysetFactories() {
     TestingProfile::TestingFactories testing_factories;
     testing_factories.emplace_back(
@@ -120,7 +125,18 @@ class ColocationProofServiceFactoryTest : public testing::Test {
                               base::ToVector(kKeyset)});
               return service;
             }));
-    return testing_factories;
+    return IdentityTestEnvironmentProfileAdaptor::
+        GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+            std::move(testing_factories));
+  }
+
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> SignInProfile(
+      Profile* profile) {
+    auto adaptor =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile);
+    adaptor->identity_test_env()->MakePrimaryAccountAvailable(
+        "user@example.com", signin::ConsentLevel::kSignin);
+    return adaptor;
   }
 
   base::test::ScopedFeatureList feature_list_;
@@ -129,6 +145,8 @@ class ColocationProofServiceFactoryTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<TestingProfileManager> profile_manager_;
+  std::unique_ptr<TestingProfile> custom_profile_;
+  raw_ptr<FakeColocationProofSigner> raw_signer_ = nullptr;
 };
 
 TEST_F(ColocationProofServiceFactoryTest, CreatesServiceForRegularProfile) {
@@ -140,11 +158,19 @@ TEST_F(ColocationProofServiceFactoryTest, CreatesServiceForRegularProfile) {
 }
 
 TEST_F(ColocationProofServiceFactoryTest, WritesProofUnderProfileKey) {
-  UseSigningKey();
   TestingProfile* profile = EnsureProfileManager().CreateTestingProfile(
       "regular", DeviceInfoWithKeysetFactories());
 
   ASSERT_NE(ColocationProofServiceFactory::GetForProfile(profile), nullptr);
+  ASSERT_TRUE(raw_signer_);
+  EXPECT_EQ(raw_signer_->delete_key_call_count(), 1);
+  EXPECT_EQ(raw_signer_->sign_call_count(), 0);
+
+  // `TestingProfile` starts signed out, so `ColocationProofService` deletes
+  // any stale key before sign-in configures `kKeyset`.
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(profile);
   task_environment_.RunUntilIdle();
 
   const std::vector<base::apple::ScopedCFTypeRef<CFDictionaryRef>> items =
@@ -158,8 +184,10 @@ TEST_F(ColocationProofServiceFactoryTest, WritesProofUnderProfileKey) {
 TEST_F(ColocationProofServiceFactoryTest,
        ReturnsNullWithoutProfileManagerInTests) {
   ASSERT_EQ(TestingBrowserProcess::GetGlobal()->profile_manager(), nullptr);
-  TestingProfile profile;
-  EXPECT_EQ(ColocationProofServiceFactory::GetForProfile(&profile), nullptr);
+  custom_profile_ = std::make_unique<TestingProfile>();
+  EXPECT_EQ(ColocationProofServiceFactory::GetForProfile(custom_profile_.get()),
+            nullptr);
+  EXPECT_EQ(raw_signer_, nullptr);
 }
 
 TEST_F(ColocationProofServiceFactoryTest,
@@ -227,11 +255,32 @@ TEST_F(ColocationProofServiceFactoryTest,
       "regular", std::move(testing_factories));
 
   EXPECT_EQ(ColocationProofServiceFactory::GetForProfile(profile), nullptr);
+  EXPECT_EQ(raw_signer_, nullptr);
+}
+
+TEST_F(ColocationProofServiceFactoryTest,
+       SignedOutProfileDeletesLeftoverProofAndWritesNothing) {
+  TestingProfileManager& manager = EnsureProfileManager();
+  const base::FilePath profile_path =
+      manager.profiles_dir().AppendASCII("signed_out");
+  ASSERT_TRUE(WriteColocationProofToKeychain(
+      GetLocalActuationProfileKey(profile_path), kKeyset));
+
+  custom_profile_ = TestingProfile::Builder()
+                        .SetPath(profile_path)
+                        .AddTestingFactories(DeviceInfoWithKeysetFactories())
+                        .Build();
+  EXPECT_NE(ColocationProofServiceFactory::GetForProfile(custom_profile_.get()),
+            nullptr);
+  ASSERT_TRUE(raw_signer_);
+  EXPECT_EQ(raw_signer_->delete_key_call_count(), 1);
+  EXPECT_EQ(raw_signer_->sign_call_count(), 0);
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 }
 
 TEST_F(ColocationProofServiceFactoryTest,
        CreatesServiceWhenEphemeralProfilesAreForced) {
-  UseSigningKey();
   auto prefs = std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
   RegisterUserProfilePrefs(prefs->registry());
   prefs->SetBoolean(prefs::kForceEphemeralProfiles, true);
@@ -240,13 +289,17 @@ TEST_F(ColocationProofServiceFactoryTest,
       "ephemeral_pref", std::move(prefs), u"ephemeral_pref", /*avatar_id=*/0,
       DeviceInfoWithKeysetFactories());
   EXPECT_NE(ColocationProofServiceFactory::GetForProfile(profile), nullptr);
+  ASSERT_TRUE(raw_signer_);
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(profile);
   task_environment_.RunUntilIdle();
+  EXPECT_EQ(raw_signer_->sign_call_count(), 0);
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 }
 
 TEST_F(ColocationProofServiceFactoryTest,
        WritesProofOnceProfileCreatedHiddenIsShown) {
-  UseSigningKey();
   // The profile picker creates profiles ephemeral and omitted.
   TestingProfileManager& manager = EnsureProfileManager();
   const base::FilePath profile_path =
@@ -268,13 +321,16 @@ TEST_F(ColocationProofServiceFactoryTest,
   manager.profile_attributes_storage()->AddProfile(
       std::move(other_init_params));
 
-  std::unique_ptr<TestingProfile> profile =
-      TestingProfile::Builder()
-          .SetPath(profile_path)
-          .AddTestingFactories(DeviceInfoWithKeysetFactories())
-          .Build();
-  ASSERT_NE(ColocationProofServiceFactory::GetForProfile(profile.get()),
+  custom_profile_ = TestingProfile::Builder()
+                        .SetPath(profile_path)
+                        .AddTestingFactories(DeviceInfoWithKeysetFactories())
+                        .Build();
+  ASSERT_NE(ColocationProofServiceFactory::GetForProfile(custom_profile_.get()),
             nullptr);
+  ASSERT_TRUE(raw_signer_);
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(custom_profile_.get());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 
@@ -297,19 +353,6 @@ TEST_F(ColocationProofServiceFactoryTest,
 }
 
 TEST_F(ColocationProofServiceFactoryTest, ProfileBecomingOmittedStopsRefresh) {
-  FakeColocationProofSigner* raw_signer = nullptr;
-  ColocationProofServiceFactory::SetSignerFactoryForTesting(base::BindRepeating(
-      [](FakeColocationProofSigner** out_signer,
-         Profile*) -> std::unique_ptr<ColocationProofSigner> {
-        auto signer = std::make_unique<FakeColocationProofSigner>();
-        static constexpr auto kSignature =
-            std::to_array<uint8_t>({0x30, 0x06, 0xaa, 0xbb});
-        signer->SetSigningKey(kKeyset, kSignature);
-        *out_signer = signer.get();
-        return signer;
-      },
-      &raw_signer));
-
   TestingProfileManager& manager = EnsureProfileManager();
   const base::FilePath profile_path =
       manager.profiles_dir().AppendASCII("regular_omitted_later");
@@ -318,14 +361,16 @@ TEST_F(ColocationProofServiceFactoryTest, ProfileBecomingOmittedStopsRefresh) {
   init_params.profile_name = u"Regular";
   manager.profile_attributes_storage()->AddProfile(std::move(init_params));
 
-  std::unique_ptr<TestingProfile> profile =
-      TestingProfile::Builder()
-          .SetPath(profile_path)
-          .AddTestingFactories(DeviceInfoWithKeysetFactories())
-          .Build();
+  custom_profile_ = TestingProfile::Builder()
+                        .SetPath(profile_path)
+                        .AddTestingFactories(DeviceInfoWithKeysetFactories())
+                        .Build();
+  ASSERT_TRUE(raw_signer_);
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(custom_profile_.get());
   task_environment_.RunUntilIdle();
-  ASSERT_TRUE(raw_signer);
-  ASSERT_EQ(raw_signer->sign_call_count(), 1);
+  ASSERT_EQ(raw_signer_->sign_call_count(), 1);
   ASSERT_EQ(fake_keychain_->keychain()->items().size(), 1u);
 
   ProfileAttributesEntry* entry =
@@ -334,16 +379,14 @@ TEST_F(ColocationProofServiceFactoryTest, ProfileBecomingOmittedStopsRefresh) {
   ASSERT_TRUE(entry);
   entry->SetIsEphemeral(true);
   entry->SetIsOmitted(true);
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
   task_environment_.FastForwardBy(base::Hours(25));
-  EXPECT_EQ(raw_signer->sign_call_count(), 1);
-
-  profile.reset();
-  ColocationProofServiceFactory::SetSignerFactoryForTesting({});
+  EXPECT_EQ(raw_signer_->sign_call_count(), 1);
 }
 
 TEST_F(ColocationProofServiceFactoryTest,
        ProfileShownWhileEphemeralProfilesForcedStillDoesNotWrite) {
-  UseSigningKey();
   TestingProfileManager& manager = EnsureProfileManager();
   const base::FilePath profile_path =
       manager.profiles_dir().AppendASCII("hidden_ephemeral");
@@ -358,12 +401,15 @@ TEST_F(ColocationProofServiceFactoryTest,
   RegisterUserProfilePrefs(prefs->registry());
   prefs->SetBoolean(prefs::kForceEphemeralProfiles, true);
 
-  std::unique_ptr<TestingProfile> profile =
-      TestingProfile::Builder()
-          .SetPath(profile_path)
-          .SetPrefService(std::move(prefs))
-          .AddTestingFactories(DeviceInfoWithKeysetFactories())
-          .Build();
+  custom_profile_ = TestingProfile::Builder()
+                        .SetPath(profile_path)
+                        .SetPrefService(std::move(prefs))
+                        .AddTestingFactories(DeviceInfoWithKeysetFactories())
+                        .Build();
+  ASSERT_TRUE(raw_signer_);
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(custom_profile_.get());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 
@@ -373,12 +419,12 @@ TEST_F(ColocationProofServiceFactoryTest,
   ASSERT_TRUE(entry);
   entry->SetIsOmitted(false);
   task_environment_.RunUntilIdle();
+  EXPECT_EQ(raw_signer_->sign_call_count(), 0);
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 }
 
 TEST_F(ColocationProofServiceFactoryTest,
        CreatesServiceForProfileBeingDeleted) {
-  UseSigningKey();
   TestingProfileManager& manager = EnsureProfileManager();
   const base::FilePath profile_path =
       manager.profiles_dir().AppendASCII("deleted_profile");
@@ -388,13 +434,16 @@ TEST_F(ColocationProofServiceFactoryTest,
   manager.profile_attributes_storage()->AddProfile(std::move(init_params));
   MarkProfileDirectoryForDeletion(profile_path);
 
-  std::unique_ptr<TestingProfile> profile =
-      TestingProfile::Builder()
-          .SetPath(profile_path)
-          .AddTestingFactories(DeviceInfoWithKeysetFactories())
-          .Build();
-  EXPECT_NE(ColocationProofServiceFactory::GetForProfile(profile.get()),
+  custom_profile_ = TestingProfile::Builder()
+                        .SetPath(profile_path)
+                        .AddTestingFactories(DeviceInfoWithKeysetFactories())
+                        .Build();
+  EXPECT_NE(ColocationProofServiceFactory::GetForProfile(custom_profile_.get()),
             nullptr);
+  ASSERT_TRUE(raw_signer_);
+  SetDefaultSigningKey();
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor =
+      SignInProfile(custom_profile_.get());
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 
@@ -402,10 +451,11 @@ TEST_F(ColocationProofServiceFactoryTest,
   // down must not re-enable proof writes.
   manager.profile_attributes_storage()->RemoveProfile(profile_path);
   static_cast<syncer::FakeDeviceInfoSyncService*>(
-      DeviceInfoSyncServiceFactory::GetForProfile(profile.get()))
+      DeviceInfoSyncServiceFactory::GetForProfile(custom_profile_.get()))
       ->GetDeviceInfoTracker()
       ->SetIsSyncingOverride(true);
   task_environment_.RunUntilIdle();
+  EXPECT_EQ(raw_signer_->sign_call_count(), 0);
   EXPECT_TRUE(fake_keychain_->keychain()->items().empty());
 }
 

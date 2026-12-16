@@ -20,11 +20,13 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/network_time/network_time_tracker.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "content/public/browser/browser_context.h"
 #include "crypto/apple/keychain_util.h"
@@ -56,6 +58,7 @@ ColocationProofServiceFactory::ColocationProofServiceFactory()
     : ProfileKeyedServiceFactory("ColocationProofService",
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(DeviceInfoSyncServiceFactory::GetInstance());
+  DependsOn(IdentityManagerFactory::GetInstance());
 }
 
 ColocationProofServiceFactory::~ColocationProofServiceFactory() = default;
@@ -84,9 +87,11 @@ ColocationProofServiceFactory::BuildServiceInstanceForBrowserContext(
     CHECK_IS_TEST();
     return nullptr;
   }
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
   syncer::DeviceInfoSyncService* device_info_sync_service =
       DeviceInfoSyncServiceFactory::GetForProfile(profile);
-  if (!device_info_sync_service) {
+  if (!identity_manager || !device_info_sync_service) {
     return nullptr;
   }
 
@@ -95,8 +100,8 @@ ColocationProofServiceFactory::BuildServiceInstanceForBrowserContext(
     CHECK_IS_TEST();
     signer = signer_factory_for_testing_.Run(profile);
   }
-  // TODO(crbug.com/534995082): Create the Secure Enclave signer here once it,
-  // key rotation, and sign-out/profile-deletion proof removal land.
+  // TODO(crbug.com/534995082): Create the Secure Enclave signer here once it
+  // and profile-deletion / DeviceInfo-loss proof removal land.
   if (!signer) {
     return nullptr;
   }
@@ -107,8 +112,8 @@ ColocationProofServiceFactory::BuildServiceInstanceForBrowserContext(
   // proof up by it.
   return std::make_unique<ColocationProofService>(
       GetLocalActuationProfileKey(profile->GetPath()), profile->GetPath(),
-      profile->GetPrefs(), profile_manager, device_info_sync_service,
-      network_time_tracker, std::move(signer));
+      profile->GetPrefs(), profile_manager, identity_manager,
+      device_info_sync_service, network_time_tracker, std::move(signer));
 }
 
 }  // namespace browser_actuator
