@@ -108,16 +108,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/input/android/android_input_callback.cc:AInputEventType)-->
 
-<!-- LINT.IfChange(AndroidBookmarkAllTabsResult) -->
-
-<enum name="AndroidBookmarkAllTabsResult">
-  <int value="0" label="Success"/>
-  <int value="1" label="Failure: Tab model was null"/>
-  <int value="2" label="Failure: Tab list was empty"/>
-</enum>
-
-<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkAllTabsHandler.java:BookmarkAllTabsResult) -->
-
 <!-- LINT.IfChange(AndroidBottomBarCandidateAction) -->
 
 <enum name="AndroidBottomBarCandidateAction">

@@ -6,9 +6,6 @@ package org.chromium.chrome.browser.bookmarks;
 
 import android.app.Activity;
 
-import androidx.annotation.IntDef;
-
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -22,32 +19,12 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController.MenuOrKeyboardActionHandler;
 import org.chromium.ui.base.WindowAndroid;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 import java.util.function.Supplier;
 
 /** Handles the "bookmark all tabs" action. */
 @NullMarked
 public class BookmarkAllTabsHandler implements MenuOrKeyboardActionHandler {
-    // These values are persisted to logs. Entries should not be renumbered and
-    // numeric values should never be reused.
-    // LINT.IfChange(BookmarkAllTabsResult)
-    @IntDef({
-        BookmarkAllTabsResult.SUCCESS,
-        BookmarkAllTabsResult.MODEL_NULL,
-        BookmarkAllTabsResult.TAB_LIST_EMPTY,
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    public @interface BookmarkAllTabsResult {
-        int SUCCESS = 0;
-        int MODEL_NULL = 1;
-        int TAB_LIST_EMPTY = 2;
-
-        int NUM_ENTRIES = 3;
-    }
-
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:AndroidBookmarkAllTabsResult)
     private final Supplier<@Nullable SnackbarManager> mSnackbarManagerSupplier;
     private final Supplier<@Nullable TabModelSelector> mTabModelSelectorSupplier;
     private final WindowAndroid mWindowAndroid;
@@ -78,15 +55,9 @@ public class BookmarkAllTabsHandler implements MenuOrKeyboardActionHandler {
             WindowAndroid windowAndroid,
             SnackbarManager snackbarManager) {
         RecordUserAction.record("Android.BookmarkAllTabs");
-        if (tabModel == null) {
-            recordResult(BookmarkAllTabsResult.MODEL_NULL);
-            return;
-        }
+        if (tabModel == null) return;
         List<Tab> tabs = TabModelUtils.convertTabListToListOfTabs(tabModel);
-        if (tabs.isEmpty()) {
-            recordResult(BookmarkAllTabsResult.TAB_LIST_EMPTY);
-            return;
-        }
+        if (tabs.isEmpty()) return;
 
         Profile profile = tabModel.getProfile();
         if (profile == null) return;
@@ -96,7 +67,6 @@ public class BookmarkAllTabsHandler implements MenuOrKeyboardActionHandler {
                     Activity activity = windowAndroid.getActivity().get();
                     if (activity == null) return;
 
-                    recordResult(BookmarkAllTabsResult.SUCCESS);
                     BookmarkUtils.addTabsToBookmarks(
                             activity,
                             bookmarkModel,
@@ -104,11 +74,6 @@ public class BookmarkAllTabsHandler implements MenuOrKeyboardActionHandler {
                             snackbarManager,
                             new BookmarkManagerOpenerImpl());
                 });
-    }
-
-    private static void recordResult(@BookmarkAllTabsResult int result) {
-        RecordHistogram.recordEnumeratedHistogram(
-                "Android.BookmarkAllTabs.Result", result, BookmarkAllTabsResult.NUM_ENTRIES);
     }
 
     @Override

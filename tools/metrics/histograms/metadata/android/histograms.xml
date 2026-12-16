@@ -1235,18 +1235,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Android.BookmarkAllTabs.Result"
-    enum="AndroidBookmarkAllTabsResult" expires_after="2027-01-26">
-  <owner>mklw@google.com</owner>
-  <owner>clank-large-form-factors@google.com</owner>
-  <summary>
-    Records the result of the 'Bookmark all tabs' action from either the tab
-    strip context menu or keyboard shortcut. Recorded when the user activates
-    the action. We track this to monitor the failure rate of this action and the
-    reason of failure (null tab model, empty tab list).
-  </summary>
-</histogram>
-
 <histogram name="Android.BottomBar.DefaultPinState.OnStartup"
     enum="AndroidBottomBarDefaultPinState" expires_after="2027-05-26">
   <owner>polardz@google.com</owner>
