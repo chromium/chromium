@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/credential_exchange/model/credential_importer.h"
 
-#import <optional>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
@@ -112,10 +111,10 @@ constexpr int kSupportedCredentialTypesCount = 2;
                              [weakSelf onAllCredentialTypesProcessed];
                            }));
 
-  std::optional<trusted_vault::TrustedVaultKeyAndVersion> trustedVaultKey;
+  std::vector<uint8_t> trustedVaultKey;
   if (_passkeys.count != 0) {
     CHECK_GE(trustedVaultKeys.size(), 1u);
-    trustedVaultKey = trustedVaultKeys.back();
+    trustedVaultKey = trustedVaultKeys.back().key;
   }
 
   base::ThreadPool::PostTaskAndReplyWithResult(
@@ -124,7 +123,7 @@ constexpr int kSupportedCredentialTypesCount = 2;
       }),
       base::BindOnce(^(std::vector<webauthn::PasskeyImportCandidate> passkeys) {
         [weakSelf startImportingPasskeys:std::move(passkeys)
-                         trustedVaultKey:trustedVaultKey];
+                         trustedVaultKey:std::move(trustedVaultKey)];
       }));
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::TaskPriority::USER_VISIBLE}, base::BindOnce(^{
@@ -303,19 +302,15 @@ constexpr int kSupportedCredentialTypesCount = 2;
 // Triggers initial processing of `passkeys` handled by `_passkeyImporter`.
 - (void)startImportingPasskeys:
             (std::vector<webauthn::PasskeyImportCandidate>)passkeys
-               trustedVaultKey:
-                   (std::optional<trusted_vault::TrustedVaultKeyAndVersion>)
-                       trustedVaultKey {
+               trustedVaultKey:(std::vector<uint8_t>)trustedVaultKey {
   if (passkeys.empty()) {
     _allCredentialTypesProcessedClosure.Run();
     return;
   }
 
-  CHECK(trustedVaultKey.has_value());
-
   __weak __typeof(self) weakSelf = self;
   _passkeyImporter->StartImport(
-      std::move(passkeys), std::move(*trustedVaultKey),
+      std::move(passkeys), std::move(trustedVaultKey),
       base::BindOnce(^(const webauthn::ImportProcessingResult& result) {
         [weakSelf onPasskeyParsingFinished:result];
       }));

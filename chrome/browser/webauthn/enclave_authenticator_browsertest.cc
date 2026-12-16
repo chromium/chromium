@@ -96,7 +96,6 @@
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/test/mock_trusted_vault_throttling_connection.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
-#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/webauthn/core/browser/cryptauth_cmtg_device_key_provider.h"
 #include "components/webauthn/core/browser/fake_cmtg_device_key_provider.h"
@@ -5789,15 +5788,15 @@ IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorP384DisabledBrowserTest,
   passkey.set_user_id(std::string(1, '\0'));
   passkey.set_user_name("foo");
   passkey.set_creation_time(1);
+  passkey.set_key_version(kSecretVersion);
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
   const std::vector<uint8_t> p384_pkcs8 =
       crypto::test::FixedEcP384PrivateKeyForTesting().ToPrivateKeyInfo();
   encrypted_data.set_private_key(p384_pkcs8.data(), p384_pkcs8.size());
   ASSERT_TRUE(
       webauthn::passkey_model_utils::EncryptWebauthnCredentialSpecificsData(
-          trusted_vault::TrustedVaultKeyAndVersion(
-              base::ToVector(kSecurityDomainSecret), kSecretVersion),
-          /*device_authorization_key=*/std::nullopt, encrypted_data, &passkey));
+          kSecurityDomainSecret, /*device_authorization_key=*/std::nullopt,
+          encrypted_data, &passkey));
   passkey_model().AddNewPasskeyForTesting(passkey);
 
   base::DictValue result =

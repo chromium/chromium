@@ -78,10 +78,9 @@ PasskeyImporter::PasskeyImporter(PasskeyModel& passkey_model)
 
 PasskeyImporter::~PasskeyImporter() = default;
 
-void PasskeyImporter::StartImport(
-    std::vector<PasskeyImportCandidate> passkeys,
-    trusted_vault::TrustedVaultKeyAndVersion trusted_vault_key,
-    ProcessingCallback processing_callback) {
+void PasskeyImporter::StartImport(std::vector<PasskeyImportCandidate> passkeys,
+                                  std::vector<uint8_t> trusted_vault_key,
+                                  ProcessingCallback processing_callback) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&PasskeyImporter::ProcessPasskeys,
@@ -102,7 +101,7 @@ void PasskeyImporter::FinishImport(
 
 void PasskeyImporter::ProcessPasskeys(
     std::vector<PasskeyImportCandidate> passkeys,
-    trusted_vault::TrustedVaultKeyAndVersion trusted_vault_key,
+    std::vector<uint8_t> trusted_vault_key,
     ProcessingCallback processing_callback) {
   ImportProcessingResult result;
   for (const PasskeyImportCandidate& candidate : passkeys) {

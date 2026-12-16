@@ -133,7 +133,7 @@ ArchivableCredential* CreateSecurityDomainEncryptedCredential(
   secrets.set_private_key("testprivatekey");
   sync_pb::WebauthnCredentialSpecifics passkey;
   CHECK(webauthn::passkey_model_utils::EncryptWebauthnCredentialSpecificsData(
-      GetValidTrustedVaultKey(), da_key, secrets, &passkey));
+      GetValidTrustedVaultKey().key, da_key, secrets, &passkey));
   NSNumber* key_version =
       trusted_vault_key_version ? @(*trusted_vault_key_version) : nil;
   return TestPasskeyCredential(TestPasskeyCredentialOverrides{
