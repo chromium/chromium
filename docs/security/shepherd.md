@@ -143,6 +143,8 @@ which _are_ valid. As a rule:
     * If it's a Graphics bug (including Skia, Dawn, ANGLE), put it in [hotlist 8198490](https://issues.chromium.org/hotlists/8198490)
     * If it's a BoringSSL bug, put it in [component 1590116](https://issues.chromium.org/components/1590116)
     * If it's a V8 (Javascript or WebAssembly) bug, put it in [hotlist 8308879](https://issues.chromium.org/hotlists/8308879)
+    * If it's a WebView bug, put it in [hotlist 8919030](https://issues.chromium.org/hotlists/8919030)
+    * If it's a DevTools bug, put it in [hotlist 9142038](https://issues.chromium.org/hotlists/9142038)
     * If it only affects ChromeOS then move the issue into the ChromeOS security
       triage queue which is [component 1335705](https://b.corp.google.com/components/1335705).
       Since this bug is being moved between trackers you will need to use your
