@@ -199,6 +199,14 @@ bool DisplayLockDocumentState::ActivatableDisplayLocksForced() const {
 }
 
 void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
+  // ::backdrop is added to the top layer alongside or after its originating
+  // element, which already owns top-layer display-lock state. Updating locks
+  // when ::backdrop is created during style recalc would mutate unrelated locks
+  // while `CanDirtyStyle()` is false.
+  if (element->IsBackdropPseudoElement()) {
+    return;
+  }
+
   // If flat tree traversal is forbidden, then we need to schedule an event to
   // do this work later.
   if (document_->IsFlatTreeTraversalForbidden() ||
@@ -227,7 +235,14 @@ void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
   }
 }
 
-void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element*) {
+void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element* element) {
+  // ::backdrop is disposed during style recalc and is removed from the top
+  // layer before its originating element notifies here. Recomputing locks for
+  // ::backdrop would risk unlocking an unrelated lock mid-recalc.
+  if (element->IsBackdropPseudoElement()) {
+    return;
+  }
+
   // If flat tree traversal is forbidden, then we need to schedule an event to
   // do this work later.
   if (document_->IsFlatTreeTraversalForbidden() ||
@@ -245,12 +260,22 @@ void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element*) {
     context->ClearHasTopLayerElement();
   // We don't use the given element here, but rather all elements that are still
   // in the top layer.
-  for (auto element : document_->TopLayerElements())
-    MarkAncestorContextsHaveTopLayerElement(element.Get());
+  for (auto top_layer_element : document_->TopLayerElements()) {
+    // ::backdrop's originating element is already in `TopLayerElements()` and
+    // owns top-layer display-lock state.
+    if (top_layer_element->IsBackdropPseudoElement()) {
+      continue;
+    }
+    if (auto* context = top_layer_element->GetDisplayLockContext()) {
+      context->NotifyHasTopLayerElement();
+    }
+    MarkAncestorContextsHaveTopLayerElement(top_layer_element.Get());
+  }
 }
 
 bool DisplayLockDocumentState::MarkAncestorContextsHaveTopLayerElement(
     Element* element) {
+  CHECK(!element->IsBackdropPseudoElement());
   if (display_lock_contexts_.empty())
     return false;
 
