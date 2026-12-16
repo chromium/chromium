@@ -22,11 +22,13 @@
 namespace contextual_tasks {
 
 DesktopQueryContextualizerDelegate::DesktopQueryContextualizerDelegate(
+    Profile* profile,
     GetSessionHandleCallback get_session_callback,
     GetViewportEncodingOptionsCallback get_viewport_options_callback,
     ContextualTasksContextService* service,
     GetBrowserWindowInterfaceCallback get_browser_window_interface_callback)
-    : get_session_callback_(std::move(get_session_callback)),
+    : profile_(profile),
+      get_session_callback_(std::move(get_session_callback)),
       get_viewport_options_callback_(std::move(get_viewport_options_callback)),
       service_(service),
       get_browser_window_interface_callback_(
@@ -159,8 +161,10 @@ void DesktopQueryContextualizerDelegate::GetRelevantTabsForQuery(
 
 tabs::TabInterface* DesktopQueryContextualizerDelegate::GetTab(
     QueryContextualizer::TabId id) {
-  tabs::TabHandle handle = tabs::TabHandle(id);
-  return handle.Get();
+  // Tab handles are global across profiles, so only return tabs from the
+  // profile this delegate serves.
+  tabs::TabInterface* tab = tabs::TabHandle(id).Get();
+  return tab && profile_ && tab->GetProfile() == profile_ ? tab : nullptr;
 }
 
 }  // namespace contextual_tasks

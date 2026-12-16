@@ -287,6 +287,91 @@ IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
+                       GetTabPreview_RejectsTabFromDifferentProfile) {
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab =
+      incognito_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(incognito_tab);
+  ASSERT_NE(incognito_tab->GetProfile(), browser()->GetProfile());
+
+  base::test::TestFuture<const std::optional<std::string>&> future;
+  handler_->GetTabPreview(incognito_tab->GetHandle().raw_value(),
+                          future.GetCallback());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
+                       AddTabContext_RejectsTabFromDifferentProfile) {
+  // A tab from the handler's own profile is accepted.
+  tabs::TabInterface* regular_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      regular_future;
+  handler_->AddTabContext(regular_tab->GetHandle().raw_value(),
+                          /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kOther,
+                          regular_future.GetCallback());
+  ASSERT_TRUE(regular_future.Get().has_value());
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab =
+      incognito_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(incognito_tab);
+  ASSERT_NE(incognito_tab->GetProfile(), browser()->GetProfile());
+
+  const std::vector<base::UnguessableToken> tokens_before =
+      handler_->GetUploadedContextTokens();
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  handler_->AddTabContext(incognito_tab->GetHandle().raw_value(),
+                          /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kOther,
+                          future.GetCallback());
+
+  base::expected<base::UnguessableToken,
+                 contextual_search::ContextUploadErrorType>
+      result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  // The rejected tab's context token is cleaned up.
+  EXPECT_EQ(handler_->GetUploadedContextTokens(), tokens_before);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
+                       WaitForTabFaviconLoad_RejectsTabFromDifferentProfile) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url =
+      embedded_test_server()->GetURL("/favicon/page_with_favicon.html");
+
+  // A tab from the handler's own profile returns its favicon.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  tabs::TabInterface* regular_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(regular_tab);
+  base::test::TestFuture<const std::optional<GURL>&> regular_future;
+  handler_->WaitForTabFaviconLoad(regular_tab->GetHandle().raw_value(),
+                                  regular_future.GetCallback());
+  ASSERT_TRUE(regular_future.Get().has_value());
+
+  // The same page in an Incognito tab is rejected.
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(incognito_browser, url));
+  tabs::TabInterface* incognito_tab =
+      incognito_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(incognito_tab);
+  ASSERT_NE(incognito_tab->GetProfile(), browser()->GetProfile());
+
+  base::test::TestFuture<const std::optional<GURL>&> future;
+  handler_->WaitForTabFaviconLoad(incognito_tab->GetHandle().raw_value(),
+                                  future.GetCallback());
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
                        SmartTabSharingActive) {
   base::test::TestFuture<bool> get_future;
   handler_->GetSmartTabSharingActive(get_future.GetCallback());

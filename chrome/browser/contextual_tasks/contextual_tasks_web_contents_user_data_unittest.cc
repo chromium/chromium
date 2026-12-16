@@ -1565,6 +1565,8 @@ TEST_F(
       ->NavigateAndCommit(GURL("https://example.com/open-tab"));
 
   tabs::MockTabInterface mock_open_tab;
+  ON_CALL(mock_open_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_open_tab, GetContents())
       .WillByDefault(testing::Return(open_tab_contents));
   std::vector<tabs::TabInterface*> all_tabs = {&mock_open_tab};
@@ -2006,6 +2008,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   content::WebContentsTester::For(other_tab_contents)
       ->NavigateAndCommit(GURL("https://example.com/pre-handshake"));
   tabs::MockTabInterface mock_other_tab;
+  ON_CALL(mock_other_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_other_tab, GetContents())
       .WillByDefault(testing::Return(other_tab_contents));
   std::vector<tabs::TabInterface*> all_tabs = {&mock_other_tab};
@@ -2024,6 +2028,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   content::WebContentsTester::For(other_tab_contents)
       ->NavigateAndCommit(GURL("chrome://newtab"));
   tabs::MockTabInterface mock_self_tab;
+  ON_CALL(mock_self_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_self_tab, GetContents())
       .WillByDefault(testing::Return(web_contents_));
   all_tabs = {&mock_other_tab, &mock_self_tab};
@@ -2105,6 +2111,8 @@ TEST_F(
       sessions::SessionTabHelper::IdForTab(background_tab_contents);
 
   tabs::MockTabInterface mock_active_tab;
+  ON_CALL(mock_active_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_active_tab, GetContents())
       .WillByDefault(testing::Return(active_tab_contents));
   ON_CALL(mock_tab_list, GetActiveTab())
@@ -2194,6 +2202,8 @@ TEST_F(
       sessions::SessionTabHelper::IdForTab(active_tab_contents);
 
   tabs::MockTabInterface mock_active_tab;
+  ON_CALL(mock_active_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_active_tab, GetContents())
       .WillByDefault(testing::Return(active_tab_contents));
   ON_CALL(mock_tab_list, GetActiveTab())
@@ -2259,6 +2269,8 @@ TEST_F(
       sessions::SessionTabHelper::IdForTab(background_tab_contents);
 
   tabs::MockTabInterface mock_active_tab;
+  ON_CALL(mock_active_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_active_tab, GetContents())
       .WillByDefault(testing::Return(active_tab_contents));
   ON_CALL(mock_tab_list, GetActiveTab())
@@ -2942,6 +2954,8 @@ TEST_F(
       sessions::SessionTabHelper::IdForTab(active_contents);
 
   tabs::MockTabInterface mock_active_tab;
+  ON_CALL(mock_active_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_active_tab, GetContents())
       .WillByDefault(testing::Return(active_contents));
   ON_CALL(mock_active_tab, GetBrowserWindowInterface())
@@ -3115,6 +3129,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
       sessions::SessionTabHelper::IdForTab(tab_contents);
 
   tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
   ON_CALL(mock_tab, GetContents()).WillByDefault(testing::Return(tab_contents));
 
   bool hold_callback = false;
