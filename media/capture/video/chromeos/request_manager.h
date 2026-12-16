@@ -78,6 +78,10 @@ class CAPTURE_EXPORT RequestManager final
     : public cros::mojom::Camera3CallbackOps,
       public CaptureMetadataDispatcher {
  public:
+  // Number of consecutive CAMERA3_MSG_ERROR_REQUEST notifications that
+  // triggers a fatal error.
+  static constexpr size_t kMaxConsecutiveRequestErrors = 60;
+
   using BlobifyCallback = base::RepeatingCallback<mojom::BlobPtr(
       base::span<const uint8_t> buffer,
       const VideoCaptureFormat& capture_format,
@@ -314,6 +318,10 @@ class CAPTURE_EXPORT RequestManager final
 
   // A flag indicating whether the capture loops is running.
   bool capturing_;
+
+  // The number of consecutive CAMERA3_MSG_ERROR_REQUEST notifications received
+  // without a successful frame buffer completion.
+  size_t consecutive_request_errors_ = 0;
 
   // The number of partial stages.  |partial_result_count_| is learned by
   // querying |static_metadata_|.  In case the result count is absent in

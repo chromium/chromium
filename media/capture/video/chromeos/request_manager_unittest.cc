@@ -4,6 +4,7 @@
 
 #include "media/capture/video/chromeos/request_manager.h"
 
+#include <cerrno>
 #include <map>
 #include <memory>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
@@ -116,7 +118,8 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
   enum class NotifyAndProcessCaptureResultMode {
     Default,
     PartialResult,
-    ResultError
+    ResultError,
+    RequestError
   };
 
   void SetUp() override {
@@ -165,8 +168,17 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
     }
   }
 
+  void QuitRunLoop() {
+    if (run_loop_) {
+      run_loop_->Quit();
+    }
+  }
+
+  void RunUntilIdle() { scoped_test_environment_.RunUntilIdle(); }
+
   cros::mojom::CameraMetadataPtr GetFakeStaticMetadata(
-      int32_t partial_result_count) {
+      int32_t partial_result_count,
+      uint8_t pipeline_max_depth = 1) {
     cros::mojom::CameraMetadataPtr static_metadata =
         cros::mojom::CameraMetadata::New();
     static_metadata->entry_count = 2;
@@ -203,7 +215,6 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
         cros::mojom::CameraMetadataTag::ANDROID_REQUEST_PIPELINE_MAX_DEPTH;
     entry->type = cros::mojom::EntryType::TYPE_BYTE;
     entry->count = 1;
-    uint8_t pipeline_max_depth = 1;
     entry->data.assign(
         &pipeline_max_depth,
         UNSAFE_TODO(&pipeline_max_depth + entry->count * sizeof(uint8_t)));
@@ -233,24 +244,31 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
                           request, callback);
   }
 
+  void ProcessCaptureRequestRequestError(
+      cros::mojom::Camera3CaptureRequestPtr& request,
+      base::OnceCallback<void(int32_t)>& callback) {
+    ProcessCaptureRequest(NotifyAndProcessCaptureResultMode::RequestError,
+                          request, callback);
+  }
+
   void ProcessCaptureRequest(NotifyAndProcessCaptureResultMode mode,
                              cros::mojom::Camera3CaptureRequestPtr& request,
                              base::OnceCallback<void(int32_t)>& callback) {
     if (quit_) {
       return;
     }
-    std::move(callback).Run(0);
 
     if (!use_buffer_management_apis_) {
       NotifyAndProcessCaptureResult(mode, request->frame_number,
                                     std::move(request->output_buffers));
-      return;
+    } else {
+      mock_callback_ops_->RequestStreamBuffers(
+          PrepareBufferRequest(request),
+          base::BindOnce(&RequestManagerTest::RequestStreamBuffersCallback,
+                         base::Unretained(this), mode, request->frame_number));
     }
 
-    mock_callback_ops_->RequestStreamBuffers(
-        PrepareBufferRequest(request),
-        base::BindOnce(&RequestManagerTest::RequestStreamBuffersCallback,
-                       base::Unretained(this), mode, request->frame_number));
+    std::move(callback).Run(0);
   }
 
   void RequestStreamBuffersCallback(
@@ -258,7 +276,8 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
       uint32_t frame_number,
       cros::mojom::Camera3BufferRequestStatus status,
       std::vector<cros::mojom::Camera3StreamBufferRetPtr> buffers) {
-    if (quit_) {
+    if (quit_ ||
+        status != cros::mojom::Camera3BufferRequestStatus::CAMERA3_BUF_REQ_OK) {
       return;
     }
     std::vector<cros::mojom::Camera3StreamBufferPtr> output_buffers;
@@ -312,6 +331,19 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
             frame_number,
             cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_RESULT));
         break;
+
+      case NotifyAndProcessCaptureResultMode::RequestError:
+        mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+            frame_number,
+            cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_REQUEST));
+        for (auto& buffer : output_buffers) {
+          buffer->status =
+              cros::mojom::Camera3BufferStatus::CAMERA3_BUFFER_STATUS_ERROR;
+        }
+        mock_callback_ops_->ProcessCaptureResult(PrepareCapturedResult(
+            frame_number, cros::mojom::CameraMetadata::New(),
+            /*partial_result=*/0, std::move(output_buffers)));
+        break;
     }
   }
 
@@ -332,6 +364,11 @@ class RequestManagerTest : public ::testing::TestWithParam<bool> {
   std::map<uint32_t, RequestManager::CaptureResult>& GetPendingResults() {
     EXPECT_NE(nullptr, request_manager_.get());
     return request_manager_->pending_results_;
+  }
+
+  size_t GetConsecutiveRequestErrors() const {
+    EXPECT_NE(nullptr, request_manager_.get());
+    return request_manager_->consecutive_request_errors_;
   }
 
   StreamBufferManager* GetStreamBufferManager() {
@@ -733,6 +770,313 @@ TEST_P(RequestManagerTest, SubmitCapturedJpegBufferUnderflowTest) {
   EXPECT_CALL(*GetMockVideoCaptureClient(), OnError(_, _, _)).Times(1);
 
   SubmitCapturedJpegBuffer(kFrameNumber, buffer_ipc_id, kStreamType);
+}
+
+// Test that consecutive request errors below the limit are reset when a
+// successful frame buffer is received, even if the total non-consecutive error
+// count exceeds the limit.
+TEST_P(RequestManagerTest, ConsecutiveRequestErrorsResetOnSuccessTest) {
+  constexpr size_t kErrorsBeforeSuccess =
+      RequestManager::kMaxConsecutiveRequestErrors - 1;
+  size_t request_index = 0;
+
+  EXPECT_CALL(*GetMockVideoCaptureClient(), OnError(_, _, _)).Times(0);
+
+  auto* mock_client = GetMockVideoCaptureClient();
+  mock_client->SetFrameCb(base::BindOnce(
+      [](RequestManagerTest* test,
+         unittest_internal::MockVideoCaptureClient* client) {
+        EXPECT_EQ(0u, test->GetConsecutiveRequestErrors());
+        // Expect a second successful frame after another burst of errors.
+        client->SetFrameCb(base::BindOnce(
+            [](RequestManagerTest* test) {
+              EXPECT_EQ(0u, test->GetConsecutiveRequestErrors());
+              test->QuitCaptureLoop();
+            },
+            base::Unretained(test)));
+      },
+      base::Unretained(this), base::Unretained(mock_client)));
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .Times(AtLeast(2 * kErrorsBeforeSuccess + 2))
+      .WillRepeatedly([this, &request_index](
+                          cros::mojom::Camera3CaptureRequestPtr& request,
+                          base::OnceCallback<void(int32_t)>& callback) {
+        const size_t current = request_index++;
+        const bool is_success_frame = (current == kErrorsBeforeSuccess) ||
+                                      (current == 2 * kErrorsBeforeSuccess + 1);
+        if (is_success_frame) {
+          ProcessCaptureRequestDefault(request, callback);
+        } else {
+          ProcessCaptureRequestRequestError(request, callback);
+        }
+      });
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_, GetFakeStaticMetadata(/* partial_result_count */ 1),
+      PrepareCaptureStream(/* max_buffers */ 1));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+}
+
+// Test that reaching the consecutive request error limit transitions to error
+// state and stops issuing further capture requests.
+TEST_P(RequestManagerTest, ConsecutiveRequestErrorsExceedLimitTest) {
+  GetMockVideoCaptureClient()->SetFrameCb(base::BindOnce(
+      [](RequestManagerTest* test) {
+        ADD_FAILURE() << "No frame should be submitted";
+        test->QuitCaptureLoop();
+      },
+      base::Unretained(this)));
+
+  EXPECT_CALL(
+      *GetMockVideoCaptureClient(),
+      OnError(media::VideoCaptureError::kCrosHalV3BufferManagerFatalDeviceError,
+              _, _))
+      .Times(1)
+      .WillOnce(InvokeWithoutArgs(this, &RequestManagerTest::QuitRunLoop));
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .Times(RequestManager::kMaxConsecutiveRequestErrors)
+      .WillRepeatedly(
+          Invoke(this, &RequestManagerTest::ProcessCaptureRequestRequestError));
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_, GetFakeStaticMetadata(/* partial_result_count */ 1),
+      PrepareCaptureStream(/* max_buffers */ 1));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+
+  // Drain any trailing ProcessCaptureResult(STATUS_ERROR) for the last frame
+  // and send an extra error notification to verify no additional capture
+  // requests or duplicate OnError calls occur after entering error state.
+  mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+      RequestManager::kMaxConsecutiveRequestErrors,
+      cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_REQUEST));
+  mock_callback_ops_.FlushForTesting();
+  RunUntilIdle();
+
+  EXPECT_EQ(CameraDeviceContext::State::kError, device_context_->GetState());
+}
+
+// Test that with pipeline depth > 1, hitting the consecutive request error
+// limit calls OnError once and stops issuing new capture requests while
+// in-flight error results drain.
+TEST_P(RequestManagerTest,
+       ConsecutiveRequestErrorsWithPipelineDepthGreaterThanOneTest) {
+  constexpr uint8_t kPipelineDepth = 4;
+  size_t request_count = 0;
+  size_t requests_at_error = 0;
+
+  EXPECT_CALL(
+      *GetMockVideoCaptureClient(),
+      OnError(media::VideoCaptureError::kCrosHalV3BufferManagerFatalDeviceError,
+              _, _))
+      .Times(1)
+      .WillOnce([this, &request_count, &requests_at_error]() {
+        requests_at_error = request_count;
+        QuitRunLoop();
+      });
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .Times(AtLeast(RequestManager::kMaxConsecutiveRequestErrors))
+      .WillRepeatedly(
+          [this, &request_count](cros::mojom::Camera3CaptureRequestPtr& request,
+                                 base::OnceCallback<void(int32_t)>& callback) {
+            ++request_count;
+            ProcessCaptureRequestRequestError(request, callback);
+          });
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_,
+      GetFakeStaticMetadata(/* partial_result_count */ 1, kPipelineDepth),
+      PrepareCaptureStream(/* max_buffers */ kPipelineDepth));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+
+  // Flush remaining in-flight callbacks and ensure no further requests are
+  // issued after OnError fired.
+  mock_callback_ops_.FlushForTesting();
+  RunUntilIdle();
+
+  EXPECT_EQ(requests_at_error, request_count);
+  EXPECT_EQ(CameraDeviceContext::State::kError, device_context_->GetState());
+}
+
+// Test that stopping/restarting preview resets the consecutive request error
+// counter and error notifications received while not capturing are ignored.
+TEST_P(RequestManagerTest,
+       ConsecutiveRequestErrorsResetOnRestartAndIgnoredWhenNotCapturingTest) {
+  constexpr size_t kErrorsPerSession =
+      RequestManager::kMaxConsecutiveRequestErrors - 1;
+  size_t session_request_index = 0;
+  bool first_session = true;
+
+  EXPECT_CALL(*GetMockVideoCaptureClient(), OnError(_, _, _)).Times(0);
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .WillRepeatedly([this, &session_request_index, &first_session](
+                          cros::mojom::Camera3CaptureRequestPtr& request,
+                          base::OnceCallback<void(int32_t)>& callback) {
+        const size_t current = session_request_index++;
+        if (first_session) {
+          if (current < kErrorsPerSession) {
+            ProcessCaptureRequestRequestError(request, callback);
+          } else {
+            // All previous errors have been processed; pause before completing
+            // this request so we can stop preview while errors == limit - 1.
+            std::move(callback).Run(0);
+            QuitRunLoop();
+          }
+          return;
+        }
+        if (current < kErrorsPerSession) {
+          ProcessCaptureRequestRequestError(request, callback);
+        } else {
+          ProcessCaptureRequestDefault(request, callback);
+        }
+      });
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_, GetFakeStaticMetadata(/* partial_result_count */ 1),
+      PrepareCaptureStream(/* max_buffers */ 1));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+  EXPECT_EQ(kErrorsPerSession, GetConsecutiveRequestErrors());
+
+  // Stop preview and send more than the limit of error notifications while not
+  // capturing; all should be ignored and the counter should remain 0.
+  request_manager_->StopPreview(base::NullCallback());
+  EXPECT_EQ(0u, GetConsecutiveRequestErrors());
+
+  for (size_t i = 0; i < RequestManager::kMaxConsecutiveRequestErrors + 5;
+       ++i) {
+    mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+        static_cast<uint32_t>(1000 + i),
+        cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_REQUEST));
+  }
+  mock_callback_ops_.FlushForTesting();
+  RunUntilIdle();
+  EXPECT_EQ(0u, GetConsecutiveRequestErrors());
+
+  // Reconfigure and restart preview. Another burst of limit - 1 consecutive
+  // errors followed by a valid frame should succeed without error.
+  first_session = false;
+  session_request_index = 0;
+  GetMockVideoCaptureClient()->SetFrameCb(base::BindOnce(
+      [](RequestManagerTest* test) {
+        EXPECT_EQ(0u, test->GetConsecutiveRequestErrors());
+        test->QuitCaptureLoop();
+      },
+      base::Unretained(this)));
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_, GetFakeStaticMetadata(/* partial_result_count */ 1),
+      PrepareCaptureStream(/* max_buffers */ 1));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+}
+
+// Test that a ProcessCaptureRequest failure (e.g. -ENODEV) stops the capture
+// loop synchronously so queued in-flight results and notifications do not
+// issue further requests or duplicate OnError calls.
+TEST_P(RequestManagerTest, ProcessCaptureRequestFailureStopsCaptureLoopTest) {
+  constexpr uint8_t kPipelineDepth = 2;
+
+  GetMockVideoCaptureClient()->SetFrameCb(base::BindOnce(
+      [](RequestManagerTest* test) {
+        ADD_FAILURE() << "No frame should be submitted";
+        test->QuitCaptureLoop();
+      },
+      base::Unretained(this)));
+
+  EXPECT_CALL(*GetMockVideoCaptureClient(),
+              OnError(media::VideoCaptureError::
+                          kCrosHalV3BufferManagerProcessCaptureRequestFailed,
+                      _, _))
+      .Times(1);
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .Times(kPipelineDepth)
+      .WillOnce(
+          Invoke(this, &RequestManagerTest::ProcessCaptureRequestRequestError))
+      .WillOnce([](cros::mojom::Camera3CaptureRequestPtr& request,
+                   base::OnceCallback<void(int32_t)>& callback) {
+        std::move(callback).Run(-ENODEV);
+      });
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_,
+      GetFakeStaticMetadata(/* partial_result_count */ 1, kPipelineDepth),
+      PrepareCaptureStream(/* max_buffers */ kPipelineDepth));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  // Queue a trailing fatal error notification (e.g. from ForceClose) alongside
+  // frame 0's already-queued error result/buffer request and drain all
+  // callbacks.
+  mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+      1, cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_DEVICE));
+  mock_callback_ops_.FlushForTesting();
+  RunUntilIdle();
+
+  EXPECT_EQ(CameraDeviceContext::State::kError, device_context_->GetState());
+}
+
+// Test that CAMERA3_MSG_ERROR_DEVICE stops the capture loop synchronously so
+// queued in-flight error results and notifications with pipeline depth >= 2 do
+// not issue further requests or duplicate OnError calls.
+TEST_P(RequestManagerTest,
+       DeviceErrorWithPipelineDepthGreaterThanOneStopsCaptureLoopTest) {
+  constexpr uint8_t kPipelineDepth = 2;
+
+  GetMockVideoCaptureClient()->SetFrameCb(base::BindOnce(
+      [](RequestManagerTest* test) {
+        ADD_FAILURE() << "No frame should be submitted";
+        test->QuitCaptureLoop();
+      },
+      base::Unretained(this)));
+
+  EXPECT_CALL(
+      *GetMockVideoCaptureClient(),
+      OnError(media::VideoCaptureError::kCrosHalV3BufferManagerFatalDeviceError,
+              _, _))
+      .Times(1)
+      .WillOnce(InvokeWithoutArgs(this, &RequestManagerTest::QuitRunLoop));
+
+  EXPECT_CALL(*GetMockCaptureInterface(), DoProcessCaptureRequest(_, _))
+      .Times(kPipelineDepth)
+      .WillOnce([this](cros::mojom::Camera3CaptureRequestPtr& request,
+                       base::OnceCallback<void(int32_t)>& callback) {
+        mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+            request->frame_number,
+            cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_DEVICE));
+        std::move(callback).Run(0);
+      })
+      .WillOnce([this](cros::mojom::Camera3CaptureRequestPtr& request,
+                       base::OnceCallback<void(int32_t)>& callback) {
+        ProcessCaptureRequestRequestError(request, callback);
+        mock_callback_ops_->Notify(PrepareErrorNotifyMessage(
+            request->frame_number,
+            cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_DEVICE));
+      });
+
+  request_manager_->SetUpStreamsAndBuffers(
+      capture_params_,
+      GetFakeStaticMetadata(/* partial_result_count */ 1, kPipelineDepth),
+      PrepareCaptureStream(/* max_buffers */ kPipelineDepth));
+  request_manager_->StartPreview(cros::mojom::CameraMetadata::New());
+
+  DoLoop();
+
+  mock_callback_ops_.FlushForTesting();
+  RunUntilIdle();
+
+  EXPECT_EQ(CameraDeviceContext::State::kError, device_context_->GetState());
 }
 
 INSTANTIATE_TEST_SUITE_P(, RequestManagerTest, ::testing::Bool());

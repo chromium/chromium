@@ -188,6 +188,7 @@ void RequestManager::SetUpStreamsAndBuffers(
   CHECK_EQ(pipeline_depth.size(), 1u);
   pipeline_depth_ = pipeline_depth[0];
   preview_buffers_queued_ = 0;
+  consecutive_request_errors_ = 0;
 
   // Set the last received frame number for each stream types to be undefined.
   for (const auto& stream : streams) {
@@ -223,6 +224,7 @@ void RequestManager::StartPreview(
   DCHECK(repeating_request_settings_.is_null());
 
   capturing_ = true;
+  consecutive_request_errors_ = 0;
   repeating_request_settings_ = std::move(preview_settings);
 
   PrepareCaptureRequest();
@@ -232,6 +234,7 @@ void RequestManager::StopPreview(base::OnceCallback<void(int32_t)> callback) {
   DCHECK(ipc_task_runner_->BelongsToCurrentThread());
 
   capturing_ = false;
+  consecutive_request_errors_ = 0;
   repeating_request_settings_ = nullptr;
   if (callback) {
     capture_interface_->Flush(std::move(callback));
@@ -584,6 +587,7 @@ void RequestManager::OnProcessedCaptureRequest(int32_t result) {
     return;
   }
   if (result != 0) {
+    StopPreview(base::NullCallback());
     device_context_->SetErrorState(
         media::VideoCaptureError::
             kCrosHalV3BufferManagerProcessCaptureRequestFailed,
@@ -838,6 +842,7 @@ void RequestManager::HandleNotifyError(
   switch (error_code) {
     case cros::mojom::Camera3ErrorMsgCode::CAMERA3_MSG_ERROR_DEVICE:
       // Fatal error and no more frames will be produced by the device.
+      StopPreview(base::NullCallback());
       device_context_->SetErrorState(
           media::VideoCaptureError::kCrosHalV3BufferManagerFatalDeviceError,
           FROM_HERE, "Fatal device error");
@@ -851,6 +856,16 @@ void RequestManager::HandleNotifyError(
       // The HAL will call ProcessCaptureResult with the buffers' state set to
       // STATUS_ERROR.  The content of the buffers will be dropped and the
       // buffers will be reused in SubmitCaptureResult.
+      if (++consecutive_request_errors_ >= kMaxConsecutiveRequestErrors) {
+        const size_t error_count = consecutive_request_errors_;
+        StopPreview(base::NullCallback());
+        device_context_->SetErrorState(
+            media::VideoCaptureError::kCrosHalV3BufferManagerFatalDeviceError,
+            FROM_HERE,
+            "Exceeded maximum consecutive request errors: " +
+                base::NumberToString(error_count));
+        return;
+      }
       warning_msg =
           std::string("An error occurred while processing request for frame ") +
           base::NumberToString(frame_number);
@@ -1039,6 +1054,7 @@ void RequestManager::SubmitCaptureResult(
   // Deliver the captured data to client.
   if (stream_buffer->status ==
       cros::mojom::Camera3BufferStatus::CAMERA3_BUFFER_STATUS_OK) {
+    consecutive_request_errors_ = 0;
     if (stream_type == StreamType::kPreviewOutput ||
         stream_type == StreamType::kRecordingOutput) {
       SubmitCapturedPreviewRecordingBuffer(frame_number, buffer_ipc_id,
