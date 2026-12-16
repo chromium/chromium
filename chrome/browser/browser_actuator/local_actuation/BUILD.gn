@@ -70,6 +70,33 @@ source_set("profile_dir_validation") {
   deps = [ "//chrome/browser/profiles" ]
 }
 
+# Handles `EnsureProfileWindow` requests on the UI sequence; split from
+# `:local_actuation` so its handler tests can link independently.
+source_set("ensure_profile_window") {
+  sources = [
+    "ensure_profile_window_handler.cc",
+    "ensure_profile_window_handler.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    ":profile_dir_validation",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/common:constants",
+    "//components/browser_actuator/local_actuation/proto",
+    "//components/prefs",
+    "//ui/base",
+  ]
+}
+
 # Owns the browser process's `MachRequestServer` and routes verified requests
 # on the UI sequence.
 source_set("local_actuation") {
@@ -118,15 +145,19 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "ensure_profile_window_handler_unittest.cc",
     "local_actuation_peer_verifier_unittest.cc",
     "local_actuation_service_name_unittest.cc",
     "local_actuation_service_unittest.cc",
     "local_actuation_wire_format_unittest.cc",
     "mach_request_server_unittest.cc",
     "profile_dir_validation_unittest.cc",
+    "test/fake_test_browser.cc",
+    "test/fake_test_browser.h",
   ]
 
   deps = [
+    ":ensure_profile_window",
     ":local_actuation",
     ":mach_server",
     ":names",
@@ -137,10 +168,25 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/signin",
+    "//chrome/browser/ui:browser_manager_service",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/common:constants",
+    "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
     "//components/browser_actuator/local_actuation/proto",
     "//components/browser_actuator/public:feature_list",
+    "//components/policy/core/common:common_constants",
+    "//components/prefs",
+    "//content/test:test_support",
     "//crypto:test_support",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/base:test_support",
   ]
 }
