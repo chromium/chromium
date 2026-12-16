@@ -18,11 +18,12 @@ include_rules = [
   "+chrome/browser/ash/login/session",
   "+chrome/browser/profiles",
   "+chrome/browser/speech",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
   ".*browsertest\\.cc": [
     "+chrome/browser/browser_process.h",
+    "+chrome/test/base",
   ],
 }

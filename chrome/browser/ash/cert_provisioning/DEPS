@@ -19,10 +19,13 @@ include_rules = [
   "+chrome/browser/ash/policy/core",
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  "cert_provisioning_test_helpers\\.(cc|h)": [
+    "+chrome/test/base",
+  ],
   "cert_provisioning_scheduler_user_service\\.cc": [
     "+chrome/browser/invalidation/profile_invalidation_provider_factory.h",
   ],

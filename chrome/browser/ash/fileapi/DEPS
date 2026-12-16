@@ -23,10 +23,13 @@ include_rules = [
   "+chrome/browser/browser_process.h",
   "+chrome/browser/media_galleries/fileapi",
   "+chrome/browser/profiles",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   # FileChangeService subscribes to the permission context it is handed;
   # its keyed service factory is what resolves that from the profile.
   "file_change_service(_factory|_unittest)?\\.cc": [

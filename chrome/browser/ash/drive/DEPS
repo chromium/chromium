@@ -17,10 +17,13 @@ include_rules = [
   "+chrome/browser/ash/file_manager",
   "+chrome/browser/ash/profiles",
   "+chrome/browser/profiles",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*(_unittest\\.cc|_browser_test_base\\.h)": [
+    "+chrome/test/base",
+  ],
   "drive_integration_service\\.cc": [
     "+ui/message_center/message_center.h",
   ],

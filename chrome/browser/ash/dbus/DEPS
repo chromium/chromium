@@ -33,7 +33,6 @@ include_rules = [
   "+chrome/browser/ash/settings",
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
-  "+chrome/test/base",
 
   "+mojo/core",
 ]
@@ -42,6 +41,7 @@ specific_include_rules = {
   # Only tests need these //chrome dependencies.
   ".*_(unittest|browsertest|apitest|uitest)\\.cc": [
     "+chrome/browser/enterprise/browser_management",
+    "+chrome/test/base",
   ],
   "cryptohome_key_delegate_service_provider_browsertest\\.cc": [
     "+chrome/browser/browser_process.h",

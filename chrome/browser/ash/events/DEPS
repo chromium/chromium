@@ -18,10 +18,13 @@ include_rules = [
   "+chrome/browser/ash/preferences/preferences.h",
   "+chrome/browser/extensions/extension_commands_global_registry.h",
   "+chrome/browser/ui/ash/login",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   "event_rewriter_delegate_impl\\.cc": [
     "+ui/message_center/message_center.h",
   ],

@@ -18,13 +18,19 @@ include_rules = [
   "+chrome/browser/web_applications/web_app_helpers.h",
   "+chrome/browser/web_applications/web_app_install_info.h",
   "+chrome/browser/web_applications/web_app_provider.h",
-  "+chrome/test/base",
 
   # Dependencies outside of //chrome:
   "+ui/message_center/message_center.h",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*(unittest|uitest)\\.cc": [
+    "+chrome/test/base",
+  ],
+  "campaigns_manager_test_helper\\.(cc|h)": [
+    "+chrome/test/base",
+  ],
   "campaigns_manager_interactive_uitest\\.cc": [
     "+chrome/browser/feature_engagement",
     "+chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h",

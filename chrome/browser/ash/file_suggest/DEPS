@@ -22,10 +22,13 @@ include_rules = [
   "+chrome/browser/ash/login/users",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash/holding_space",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   "file_suggest_keyed_service_factory\\.cc": [
     "+chrome/browser/browser_process.h",
   ],

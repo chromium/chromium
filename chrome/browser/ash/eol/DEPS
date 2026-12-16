@@ -17,14 +17,15 @@ include_rules = [
   "+chrome/browser/ash/extended_updates",
   "+chrome/browser/ash/login/session",
   "+chrome/browser/ash/login/test",
-  "+chrome/test/base",
 
   "+ui/message_center/message_center.h",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
   ".*test\\.cc": [
     "+chrome/browser/ui/browser_window/public/global_browser_collection.h",
+    "+chrome/test/base",
   ],
 
   "eol_notification_browsertest\\.cc": [
