@@ -419,8 +419,7 @@ class SyncServiceImpl : public SyncService,
 
   // Records histograms about the history opt-in state.
   void RecordHistoryOptInStateOnSigninHistograms(
-      signin_metrics::AccessPoint access_point,
-      signin::ConsentLevel consent_level);
+      signin_metrics::AccessPoint access_point);
 
   // Called when a SetupInProgressHandle issued by this instance is destroyed.
   void OnSetupInProgressHandleDestroyed();
