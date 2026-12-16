@@ -19,6 +19,8 @@ enum class PermissionDialogDecision {
   kAllowThisTime = 1,
   // The user explicitly granted access permanently for the origin.
   kAlwaysAllow = 2,
+  // The user dismissed the dialog without choosing a permission option.
+  kDismissed = 3,
 };
 
 // Configuration object for OverlayRequests for dialogs that ask for camera or

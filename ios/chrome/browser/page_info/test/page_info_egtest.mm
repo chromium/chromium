@@ -210,19 +210,26 @@ void AddEntryToHistoryService(GURL url, base::Time timestamp) {
   };
   GREYAssert(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, condition),
              @"Permissions dialog was not shown.");
-  id<GREYMatcher> allowButtonLabelMatcher = grey_anyOf(
-      grey_accessibilityLabel(l10n_util::GetNSString(
-          IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_GRANT)),
-      grey_accessibilityLabel(l10n_util::GetNSString(
-          IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALLOW_THIS_TIME)),
-      nil);
-
-  id<GREYMatcher> allowButtonMatcher =
-      grey_allOf(grey_ancestor(dialogMatcher), allowButtonLabelMatcher,
+  id<GREYMatcher> legacyAllowButtonMatcher =
+      grey_allOf(grey_ancestor(dialogMatcher),
+                 grey_accessibilityLabel(l10n_util::GetNSString(
+                     IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_GRANT)),
                  grey_accessibilityTrait(UIAccessibilityTraitStaticText), nil);
+  id<GREYMatcher> allowButtonMatcher = grey_anyOf(
+      chrome_test_util::ActionSheetItemWithAccessibilityLabelId(
+          IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALLOW_THIS_TIME),
+      legacyAllowButtonMatcher, nil);
+  // Check both `grey_enabled()` (for legacy `UIButton`) and absence of
+  // `UIAccessibilityTraitNotEnabled` (for `UIAlertController` action views,
+  // which are not `UIControl` subclasses).
+  id<GREYMatcher> enabledAllowButtonMatcher = grey_allOf(
+      allowButtonMatcher, grey_enabled(),
+      grey_not(grey_accessibilityTrait(UIAccessibilityTraitNotEnabled)), nil);
 
-  [[[EarlGrey selectElementWithMatcher:allowButtonMatcher]
-      assertWithMatcher:grey_sufficientlyVisible()] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:enabledAllowButtonMatcher];
+  [[EarlGrey selectElementWithMatcher:enabledAllowButtonMatcher]
+      performAction:grey_tap()];
 }
 
 // Checks `expectedStatesForPermissions` matches the actual states for
