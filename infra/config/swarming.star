@@ -9,7 +9,7 @@ They are actually shared with a bunch other projects.
 
 load("@chromium-luci//branches.star", "branches")
 load("@chromium-luci//swarming.star", "swarming")
-load("//project.star", "ACTIVE_MILESTONES")
+load("//project.star", "ACTIVE_MILESTONES", "settings")
 
 # Set up permissions that apply to all Chromium pools.
 swarming.root_permissions(
@@ -48,13 +48,27 @@ branches.binding(
     groups = ["mdb/chrome-peep-fleet-operations-fte-team"],
 )
 
-# LED users that can trigger tasks in *any* realm in *any* pool.
-#
-# This should be used relatively sparingly. Prefer to configure the permissions
-# more precisely. E.g. see "chromium-led-users" below.
+# LED users that can trigger tasks in all main pools, for repair/maintenance
+# purposes. Note that we don't want "@root" here, as that would also open up
+# realms that must not allow raw swarming tasks (eg: pools/trusted-robots and
+# the trusted.robots bucket). So just list out each realm instead.
 swarming.task_triggerers(
-    builder_realm = "@root",
-    pool_realm = "@root",
+    builder_realm = [
+        "ci",
+        "try",
+        "webrtc",
+    ] + ([
+        # These buckets don't exist on the milestone branches.
+        "build",
+        "findit",
+        "reviver",
+    ] if settings.is_main else []),
+    pool_realm = [
+        "pools/ci",
+        "pools/findit",
+        "pools/try",
+        "pools/tests",
+    ],
     groups = [
         "mdb/chrome-browser-infra",
         "mdb/chrome-ops-browser-build-team",
