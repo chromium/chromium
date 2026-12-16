@@ -42,12 +42,14 @@ import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.net.test.util.TestWebServer;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -399,6 +401,7 @@ public class AwContentRestrictionTest extends AwParameterizedTest {
     @MediumTest
     @Feature({"AndroidWebView"})
     @EnableFeatures({AwFeatures.WEBVIEW_CONTENT_RESTRICTION_SUPPORT})
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/597508278
     public void testInterstitialLinksMeetMinTouchTargetSize() throws Throwable {
         // Navigate to an allowed site first so both Back and Learn more links are visible.
         mActivityTestRule.loadUrlSync(
