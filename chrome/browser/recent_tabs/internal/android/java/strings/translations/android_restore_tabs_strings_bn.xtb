@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">নির্বাচিত</translation>
 <translation id="1356944128023012143">নতুন ওয়ার্কফ্লোতে ফিরিয়ে আনতে সিঙ্ক করা ডিভাইসের তালিকা ও সেই ডিভাইসে বেছে নেওয়া ট্যাব বন্ধ করা হয়েছে।</translation>
 <translation id="1816430105422765050">এই মেনু আইটেমের অধীনে সিঙ্ক করা অন্য ডিভাইসে পরিবর্তন করুন।</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> ট্যাব গ্রুপ বেছে নিন</translation>
 <translation id="2575169127313449202">নিচে তালিকাভুক্ত করা ডিভাইস থেকে ট্যাব পেতে পারবেন</translation>
 <translation id="3575801299326994724">বর্তমানে বেছে নেওয়া ডিভাইস থেকে ফিরিয়ে আনতে বেছে নেওয়া ট্যাবের পর্যালোচনা করুন।</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" />টি ট্যাব, শেষবার আপডেট করা হয়েছে: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" />টি ট্যাব, শেষবার আপডেট করা হয়েছে: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" />টি ট্যাব, শেষবার আপডেট করা হয়েছে: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">নির্বাচিত নেই</translation>
 <translation id="8003146088970081079">যে ডিভাইস থেকে ট্যাব পেতে চান তা বেছে নিন</translation>
 <translation id="8019269305087157499">এখান থেকে খুলুন</translation>
+<translation id="8534376667493353823">আগে থেকে খোলা আছে</translation>
 </translationbundle>

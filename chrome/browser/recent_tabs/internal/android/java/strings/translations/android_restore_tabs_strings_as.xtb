@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">বাছনি কৰা আছে</translation>
 <translation id="1356944128023012143">ছিংক কৰা ডিভাইচৰ সূচী আৰু নতুন পুনঃস্থাপন কাৰ্যপ্ৰবাহত পুনঃস্থাপন কৰিবলগীয়া সেই ডিভাইচৰ বাছনি কৰা টেবসমূহ বন্ধ কৰা হৈছে।</translation>
 <translation id="1816430105422765050">এই মেনুত থকা বস্তুটোৰ অন্তৰ্গত ছিংক কৰা আন ডিভাইচলৈ সলনি কৰক।</translation>
+<translation id="2279895109976596821">টেবৰ গোট <ph name="GROUP_TITLE" /> বাছনি কৰক</translation>
 <translation id="2575169127313449202">আপুনি তলত সূচীবদ্ধ কৰা ডিভাইচটোৰ পৰা টেবসমূহ পাব পাৰে</translation>
 <translation id="3575801299326994724">বৰ্তমান বাছনি কৰা ডিভাইচৰ পৰা পুনঃস্থাপন কৰিবলগীয়া বাছনি কৰা টেবসমূহ পৰ্যালোচনা কৰক।</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> টা টেব, অন্তিমবাৰ আপডে’ট কৰা হৈছে: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> টা টেব, অন্তিমবাৰ আপডে’ট কৰা হৈছে: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> টা টেব, অন্তিমবাৰ আপডে’ট কৰা হৈছে: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">বাছনি কৰা হোৱা নাই</translation>
 <translation id="8003146088970081079">সেই ডিভাইচটো বাছনি কৰক য’ৰ পৰা আপুনি টেবসমূহ পাব বিচাৰে</translation>
 <translation id="8019269305087157499">ইয়াৰ পৰা খোলক</translation>
+<translation id="8534376667493353823">ইতিমধ্যে খোলা আছে</translation>
 </translationbundle>

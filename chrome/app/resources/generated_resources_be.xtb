@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> запамінае вашы даныя для ўваходу і, калі магчыма, будзе выконваць уваход аўтаматычна. Калі гэтая функцыя выключана, ад вас будзе патрабавацца пацвярджэнне пры кожным уваходзе.</translation>
 <translation id="1008557486741366299">Не зараз</translation>
 <translation id="100881991356161927">Назва сайта</translation>
+<translation id="1009435228598430690">Абагуленыя ўкладкі: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Старонка не адказвае}one{Старонкі не адказваюць}few{Старонкі не адказваюць}many{Старонкі не адказваюць}other{Старонкі не адказваюць}}</translation>
 <translation id="1011431628606634753">Змяніце рэзервовы PIN-код для Менеджара пароляў Google</translation>
 <translation id="1015318665228971643">Змяніць назву папкі</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">Замак</translation>
 <translation id="1227660082540388410">Змяненне ключа доступу</translation>
 <translation id="1227993798763400520">Збой трансляцыі. Паўтарыце спробу.</translation>
+<translation id="123061949293974774">Пераключыцца назад на набор налад "<ph name="PRESET_NAME" />"</translation>
 <translation id="1230961867057865279">Мова старонкі – не <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">Мова старонкі – не <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Сайты могуць запытваць дазвол на атрыманне і выкарыстанне ўводу з дапамогай мышы</translation>
@@ -485,6 +487,7 @@
 <translation id="1512642802859169995">Файл "<ph name="FILE_NAME" />" зашыфраваны. Папрасіце ўладальніка файла расшыфраваць яго.</translation>
 <translation id="151501797353681931">Імпартаваныя з Safari</translation>
 <translation id="1517467582299994451">Каб трансляцыю можна было запускаць з дапамогай кода, уключыце сінхранізацыю ў браўзеры Chrome</translation>
+<translation id="1518936887781519196">Зменена · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Кіраваць сертыфікатамі</translation>
 <translation id="1524903662136734524">Дадаць з Дыска</translation>
 <translation id="1526274304859009691">Увайдзіце, каб атрымаць доступ да сваіх пашырэнняў і іншых даных на гэтай прыладзе: <ph name="DEVICE" /></translation>
@@ -803,6 +806,7 @@
 <translation id="1869433484041798909">Кнопка закладкі</translation>
 <translation id="1871098866036088250">Адкрываць у браўзеры Chrome</translation>
 <translation id="1871131409931646355">Поўная гісторыя спампоўвання</translation>
+<translation id="1871706713528993521">Поле пошуку і вашы ярлыкі</translation>
 <translation id="1872846000961079826">У ходзе змянення пароля змесціва са старонак з паролямі і звязаная інфармацыя адпраўляюцца ў Google, дзе іх могуць разглядаць спецыялісты, каб палепшыць якасць гэтай функцыі</translation>
 <translation id="1873513359268939357">Каляндар Outlook</translation>
 <translation id="1873920700418191231">Даць дазволы вэб-сайту <ph name="WEBSITE" /> зноў</translation>
@@ -1540,6 +1544,7 @@
 <translation id="268053382412112343">Гі&amp;сторыя</translation>
 <translation id="2683638487103917598">Папка адсартавана</translation>
 <translation id="2690024944919328218">Паказаць параметры маўлення</translation>
+<translation id="2691456337999647108">Не ўдаецца трансліраваць абароненае відэа</translation>
 <translation id="2692901429679246677">Вада</translation>
 <translation id="2694330288297637442">Ідзе выкананне задачы. Спытаць Gemini</translation>
 <translation id="2695943520968279338">Праглядзець пашырэнне</translation>
@@ -3279,6 +3284,7 @@
 <translation id="4531451811601110068">Вы можаце паўтарыць спробу або звярнуцца па дапамогу да адміністратара</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 ключ доступу}one{{COUNT} ключ доступу}few{{COUNT} ключы доступу}many{{COUNT} ключоў доступу}other{{COUNT} ключа доступу}}</translation>
 <translation id="4532646538815530781">Гэты сайт выкарыстоўвае датчыкі руху.</translation>
+<translation id="4533776209722472459">Захаваць набор налад "<ph name="PRESET_NAME" />"</translation>
 <translation id="4533985347672295764">Час ЦП</translation>
 <translation id="4535127706710932914">Стандартны профіль</translation>
 <translation id="4538417792467843292">Выдаліць слова</translation>
@@ -4043,6 +4049,7 @@
 <translation id="5376169624176189338">Каб перайсці назад, націсніце кнопкай мышы, каб паглядзець гісторыю – утрымлівайце</translation>
 <translation id="5376931455988532197">Файл занадта вялікі</translation>
 <translation id="5379140238605961210">Працягваць блакіраваць доступ да мікрафона</translation>
+<translation id="5382844068579584645">Новы выгляд і карткі для гэтай старонкі ў вашай тэме. Вашы віджэты застануцца ўнізе ў нязменным выглядзе.</translation>
 <translation id="5386856927586721327">Задайце пытанне пра тое, што бачыце на экране, з дапамогай <ph name="LENS_ICON" />Google Аб’ектыва</translation>
 <translation id="5387116558048951800">Змяніць: <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Карпаратыўная палітыка змянілася. Кнопка эксперыментаў дададзена на панэль інструментаў. Націсніце на яе, каб адкрыць дыялогавае акно для ўключэння эксперыментаў.</translation>
@@ -4723,6 +4730,7 @@
 <translation id="6155141482566063812">Фонавая ўкладка абагульвае ваш экран</translation>
 <translation id="6156323911414505561">Паказваць панэль закладак</translation>
 <translation id="6156863943908443225">Кэш сцэнарыя</translation>
+<translation id="6157917544115107235">Магчыма, вам трэба будзе абнавіць укладкі некаторых праграм Google, напрыклад Gmail або YouTube.</translation>
 <translation id="615930144153753547">Сайты могуць паказваць відарысы</translation>
 <translation id="6160625263637492097">Выдаванне сертыфікатаў для аўтэнтыфікацыі</translation>
 <translation id="6160887111111841751">Тут будзе паказана інфармацыя, якую вы захавалі</translation>
@@ -4934,6 +4942,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{Няма}=1{Для <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> і яшчэ 1 дамена}one{Для <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> і яшчэ {COUNT} дамена}few{Для <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> і яшчэ {COUNT} даменаў}many{Для <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> і яшчэ {COUNT} даменаў}other{Для <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> і яшчэ {COUNT} дамена}}</translation>
 <translation id="6393156038355142111">Прапанаваць надзейны пароль</translation>
 <translation id="6393550101331051049">Дазволена паказваць небяспечнае змесціва</translation>
+<translation id="6394271730634470150">Выбраць на гэтым экране</translation>
 <translation id="6394634179843537518">Дадайце файл</translation>
 <translation id="6395423953133416962">Адпраўляць <ph name="BEGIN_LINK1" />звесткі пра сістэму<ph name="END_LINK1" /> і <ph name="BEGIN_LINK2" />значэнні паказчыкаў<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Перазапусціце браўзер, каб пачаць працу з Gemini Enterprise ў Chrome</translation>
@@ -5281,6 +5290,7 @@
 <translation id="6756882635793733911">Задавайце пытанні пра любое змесціва, якое бачыце на экране</translation>
 <translation id="6757615605516049275">Разблакіруйце прыладу "<ph name="TOKEN_NAME" />".</translation>
 <translation id="6760354150216532978">Папярэджанне: гэты сайт можа адсочваць змяненні, якія вы ўносіце</translation>
+<translation id="6760445870754327294">Новае на старонцы новай укладкі</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Даныя сайта забаронена захоўваць на прыладзе</translation>
 <translation id="6762861159308991328">Вы можаце змяніць спосаб, якім адкрываюцца спасылкі, у наладах праграмы</translation>
@@ -5345,6 +5355,7 @@
 <translation id="6815787852028615386">Файл з’яўляецца падманным і можа ўнесці нечаканыя змяненні ў прыладу</translation>
 <translation id="6816637904848970547">Для перамяшчэння па спісе выкарыстоўвайце клавішы са стрэлкамі ўверх і ўніз.</translation>
 <translation id="6818198425579322765">З якой мовы перакладаць старонку</translation>
+<translation id="6819620738406509436">Каб пачаць выкарыстоўваць гэта пашырэнне, адкрыйце меню пашырэнняў на панэлі інструментаў і націсніце на гэта пашырэнне</translation>
 <translation id="6820107710950761542">Звярніцеся да адміністратара ці паглядзіце дадатковую інфармацыю на старонцы <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /></translation>
 <translation id="6821439254917412979">Адмацаваць пашырэнне "<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6822549133264420850">Стыль "Малы фокус"</translation>
@@ -5749,6 +5760,7 @@
 <translation id="7235873936132740888">Пры націсканні пэўных тыпаў спасылак сайты могуць выконваць адмысловыя задачы, напрыклад, ствараць новыя паведамленні ў паштовым кліенце або дадаваць новыя падзеі ў каляндар у інтэрнэце</translation>
 <translation id="7237454422623102448">сістэмныя налады</translation>
 <translation id="7237820815228048635">Для даменаў <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Сінхранізуйце гісторыю, каб бачыць укладкі з іншых прылад</translation>
 <translation id="7239401402533584029">Дапамагае з напісаннем любога тэксту ў інтэрнэце, натхняе на стварэнне новага і паляпшае якасць ужо гатовага.</translation>
 <translation id="7241763419756062043">Задайце параметры пошуку і прагляду сайтаў</translation>
 <translation id="7243092385765551741">Выдаліць ключ доступу?</translation>
@@ -5871,6 +5883,7 @@
 <translation id="7364796246159120393">Выбраць файл</translation>
 <translation id="7365995455115045224">Укладка "<ph name="WINDOW_TITLE" />" замацавана</translation>
 <translation id="7366415735885268578">Дадаванне сайта</translation>
+<translation id="7368269419268714200">Абагульце гэты экран, каб выбраць вобласць экрана</translation>
 <translation id="7368695150573390554">Усе пазасеткавыя даныя будуць выдалены</translation>
 <translation id="736877393389250337">Адрас "<ph name="URL" />" адкрыць у браўзеры <ph name="ALTERNATIVE_BROWSER_NAME" /> не ўдалося. Звярніцеся да сістэмнага адміністратара.</translation>
 <translation id="7368927539449986686">Наладжванне пошуку па сайце</translation>
@@ -6015,6 +6028,7 @@
 <translation id="7508707215237589321">Выдаліць "<ph name="CERT_NAME" />"?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Закрыць укладку і выдаліць групу?}=1{Закрыць укладкі і выдаліць групу?}one{Закрыць укладкі і выдаліць групы?}few{Закрыць укладкі і выдаліць групы?}many{Закрыць укладкі і выдаліць групы?}other{Закрыць укладкі і выдаліць групы?}}</translation>
 <translation id="7509539379068593709">Выдаліць праграму</translation>
+<translation id="7511089201454813690">Пакінуць старонку без змяненняў</translation>
 <translation id="7513438205469584978">Прапановы на аснове вашых <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />дзеянняў у Google<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Спампаваць</translation>
 <translation id="7515139121338932179">Каб абагуліць акно, скарыстайце сістэмны сродак выбару вокнаў</translation>
@@ -6049,6 +6063,7 @@
 <translation id="7552196109089297786">Выйсці з уліковага запісу Microsoft</translation>
 <translation id="7552846755917812628">Паспрабуйце наступнае:</translation>
 <translation id="7554791636758816595">Новая ўкладка</translation>
+<translation id="755673540429820145">Паспрабаваць набор налад "<ph name="PRESET_NAME" />"</translation>
 <translation id="7561196759112975576">Заўсёды</translation>
 <translation id="7563576896417108627"><ph name="APP_NAME" />: наладжванне і кіраванне. Ёсць абнаўленне.</translation>
 <translation id="756445078718366910">Адкрыць акно браўзера</translation>
@@ -6070,6 +6085,7 @@
 <translation id="7586498138629385861">Chrome будзе працягваць працаваць, пакуль праграмы Chrome адкрыты.</translation>
 <translation id="7587297195142686341">Gemini можа ўваходзіць на сайты ад вашага імя</translation>
 <translation id="7589448773774086276">Новы падзелены экран з бягучай укладкай</translation>
+<translation id="7592220421768782272">Няма віджэтаў</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (код памылкі <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Адкрыйце з панэлі меню Mac</translation>
 <translation id="7600054753482800821">Кіраваць пошукавымі сістэмамі і пошукам на сайце</translation>
@@ -7186,6 +7202,7 @@
 <translation id="8805140816472474147">Каб пачаць сінхранізацыю, пацвердзіце яе налады.</translation>
 <translation id="8805255531353778052">Вялізная эканомія</translation>
 <translation id="8805385115381080995">Прагляд старонак робіцца хутчэйшым, бо сайты з меншай імавернасцю будуць прасіць вас пацвердзіць, што вы сапраўды чалавек</translation>
+<translation id="8806541647632154365">Каб пачаць выкарыстоўваць гэта пашырэнне, націсніце на яго значок на панэлі інструментаў або выберыце яго ў меню пашырэнняў</translation>
 <translation id="8808478386290700967">Вэб-крама</translation>
 <translation id="8808686172382650546">Кот</translation>
 <translation id="8809147117840417135">Светла-бірузовы</translation>
@@ -7445,6 +7462,7 @@
 <translation id="909554839118732438">Закрыць вокны ў рэжыме інкогніта</translation>
 <translation id="9095819602391364796">Не дазваляць сайтам кіраваць прыладамі MIDI і перапраграміраваць іх</translation>
 <translation id="9096776523567481218">не ўсталявана лакальна</translation>
+<translation id="9097305144250507866">Дасягнута максімальная колькасць абагуленых укладак</translation>
 <translation id="9099383880226822604">Трапічны лес</translation>
 <translation id="9100765901046053179">Дадатковыя налады</translation>
 <translation id="9100928301185810363">Выбрана група без назвы – <ph name="GROUP_CONTENTS" /></translation>

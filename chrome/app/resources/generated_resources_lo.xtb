@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> ຈະຈື່ວິທີທີ່ທ່ານເຂົ້າສູ່ລະບົບ ແລະ ຈະເຂົ້າສູ່ລະບົບໃຫ້ທ່ານໂດຍອັດຕະໂນມັດເມື່ອເປັນໄປໄດ້. ເມື່ອປິດການຕັ້ງຄ່ານີ້, ລະບົບຈະຂໍໃຫ້ທ່ານຢືນຢັນທຸກໆເທື່ອ.</translation>
 <translation id="1008557486741366299">ບໍ່ແມ່ນດຽວນີ້</translation>
 <translation id="100881991356161927">ຊື່ເວັບໄຊ</translation>
+<translation id="1009435228598430690">ແຖບທີ່ແບ່ງປັນ: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{ໜ້າ​ບໍ່​ຕອບ​ຮັບ}other{ໜ້າ​ບໍ່​ຕອບ​ຮັບ}}</translation>
 <translation id="1011431628606634753">ປ່ຽນ PIN ການກູ້ຄືນຂອງທ່ານສຳລັບຕົວຈັດການລະຫັດຜ່ານ Google</translation>
 <translation id="1015318665228971643">ແກ້ໄຂຊື່ໂຟນເດີ</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">ຜາສາດ</translation>
 <translation id="1227660082540388410">ແກ້ໄຂກະແຈຜ່ານ</translation>
 <translation id="1227993798763400520">ສົ່ງສັນຍານບໍ່ສຳເລັດ. ກະລຸນາລອງໃໝ່.</translation>
+<translation id="123061949293974774">ສະຫຼັບກັບໄປໃຊ້ <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">ໜ້າບໍ່ຢູ່ໃນ <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">ໜ້າບໍ່ຢູ່ໃນ <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">ເວັບໄຊຕ່າງໆສາມາດຂໍບັນທຶກ ແລະ ໃຊ້ອິນພຸດເມົ້າຂອງທ່ານໄດ້</translation>
@@ -486,6 +488,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> ມີການເຂົ້າລະຫັດໄວ້. ຂໍໃຫ້ເຈົ້າຂອງມັນຖອດລະຫັດ.</translation>
 <translation id="151501797353681931">​ນໍາ​ເຂົ້າ​ຈາກ Safari ແລ້ວ</translation>
 <translation id="1517467582299994451">ເພື່ອສົ່ງສັນຍານດ້ວຍລະຫັດ, ກະລຸນາເປີດການຕັ້ງຄ່າການຊິ້ງໂປຣແກຣມທ່ອງເວັບ Chrome</translation>
+<translation id="1518936887781519196">ແກ້ໄຂແລ້ວ · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">ຈັດການໃບ​ຢັ້ງ​ຢືນ</translation>
 <translation id="1524903662136734524">ເພີ່ມຈາກ Drive</translation>
 <translation id="1526274304859009691">ເຂົ້າສູ່ລະບົບເພື່ອຮັບສ່ວນຂະຫຍາຍ ແລະ ຂໍ້ມູນອື່ນໆຂອງທ່ານຈາກ <ph name="DEVICE" /></translation>
@@ -812,6 +815,7 @@
 <translation id="1869433484041798909">ປຸ່ມບຸກມາກ</translation>
 <translation id="1871098866036088250">ເປີດໃນໂປຣແກຣມທ່ອງເວັບ Chrome</translation>
 <translation id="1871131409931646355">ປະຫວັດການດາວໂຫຼດແບບເຕັມ</translation>
+<translation id="1871706713528993521">ກ່ອງຊອກຫາ ແລະ ທາງລັດຂອງທ່ານ</translation>
 <translation id="1872846000961079826">ໃນລະຫວ່າງການປ່ຽນລະຫັດຜ່ານ, ລະບົບຈະສົ່ງເນື້ອຫາຈາກໜ້າທີ່ມີລະຫັດຜ່ານ ແລະ ຂໍ້ມູນທີ່ກ່ຽວຂ້ອງໃຫ້ Google ແລະ ຈະໄດ້ຮັບການກວດສອບໂດຍທີມງານເພື່ອປັບປຸງຄຸນນະພາບຂອງຄຸນສົມບັດນີ້</translation>
 <translation id="1873513359268939357">Outlook ປະຕິທິນ</translation>
 <translation id="1873920700418191231">ອະນຸຍາດສິດການອະນຸຍາດອີກຄັ້ງສຳລັບ <ph name="WEBSITE" /></translation>
@@ -1553,6 +1557,7 @@
 <translation id="268053382412112343">ປະຫວັດ</translation>
 <translation id="2683638487103917598">ຮຽງລຳດັບໂຟນເດີແລ້ວ</translation>
 <translation id="2690024944919328218">ສະແດງຕົວເລືອກພາສາ</translation>
+<translation id="2691456337999647108">ບໍ່ສາມາດສົ່ງສັນຍານວິດີໂອທີ່ມີການປົກປ້ອງໄດ້</translation>
 <translation id="2692901429679246677">ນ້ຳ</translation>
 <translation id="2694330288297637442">ກຳລັງດຳເນີນການກັບໜ້າວຽກ. ຖາມ Gemini</translation>
 <translation id="2695943520968279338">ຄົ້ນພົບສ່ວນຂະຫຍາຍ</translation>
@@ -3290,6 +3295,7 @@
 <translation id="4531451811601110068">ທ່ານສາມາດລອງໃໝ່ ຫຼື ຕິດຕໍ່ຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານເພື່ອຂໍຄວາມຊ່ວຍເຫຼືອກໍໄດ້</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 ກະແຈຜ່ານ}other{{COUNT} ກະແຈຜ່ານ}}</translation>
 <translation id="4532646538815530781">ເວັບໄຊນີ້ກຳລັງໃຊ້ເຊັນເຊີກວດຈັບການເຄື່ອນໄຫວ.</translation>
+<translation id="4533776209722472459">ເກັບ <ph name="PRESET_NAME" /> ໄວ້</translation>
 <translation id="4533985347672295764">ເວລາ CPU</translation>
 <translation id="4535127706710932914">ໂປຣໄຟລ໌ມາດຕະຖານ</translation>
 <translation id="4538417792467843292">ລຶບຄໍາເວົ້າ</translation>
@@ -4054,6 +4060,7 @@
 <translation id="5376169624176189338">ຄລິກເພື່ອກັບຄືນ, ປ່ອຍຄ້າງໄວ້ເພື່ອເບິ່ງປະຫວັດ</translation>
 <translation id="5376931455988532197">ໄຟລ໌ຍາວເກີນໄປ</translation>
 <translation id="5379140238605961210">ສືບ​ຕໍ່ບລັອກການເຂົ້າຫາໄມໂຄຣໂຟນ</translation>
+<translation id="5382844068579584645">ໜ້າຕາ ແລະ ບັດໃໝ່ສຳລັບໜ້ານີ້ ໃນຮູບແບບສີສັນຂອງທ່ານ. ວິດເຈັດຂອງທ່ານຈະຍັງຄົງຢູ່ທາງລຸ່ມຄືເກົ່າ.</translation>
 <translation id="5386856927586721327">ຖາມກ່ຽວກັບໜ້າຈໍຂອງທ່ານດ້ວຍ <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">ແກ້ໄຂ <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">ປ່ຽນນະໂຍບາຍອົງກອນແລ້ວ. ເພີ່ມປຸ່ມການທົດລອງໃສ່ແຖບເຄື່ອງມືແລ້ວ. ຄລິກປຸ່ມເພື່ອເປີດກ່ອງໂຕ້ຕອບເພື່ອເປີດການນຳໃຊ້ການທົດລອງ.</translation>
@@ -4734,6 +4741,7 @@
 <translation id="6155141482566063812">ແຖບໃນພື້ນຫຼັງກຳລັງແບ່ງປັນໜ້າຈໍຂອງທ່ານ</translation>
 <translation id="6156323911414505561">ສະແດງແຖບບຸກມາກ</translation>
 <translation id="6156863943908443225">ແຄຊ໌ຕົວໜັງສື</translation>
+<translation id="6157917544115107235">ທ່ານອາດຕ້ອງໂຫຼດຂໍ້ມູນແຖບສຳລັບແອັບ Google ບາງແອັບຄືນໃໝ່ ເຊັ່ນ: Gmail ຫຼື YouTube.</translation>
 <translation id="615930144153753547">ເວັບໄຊສາມາດສະແດງຮູບໄດ້</translation>
 <translation id="6160625263637492097">ໃຫ້​ໃບ​ຢັ້ງ​ຢືນ​ສຳ​ລັບ​ການ​ຮັບ​ຮອງ</translation>
 <translation id="6160887111111841751">ຂໍ້ມູນທີ່ບັນທຶກໄວ້ຈະປາກົດບ່ອນນີ້</translation>
@@ -4945,6 +4953,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{ບໍ່ມີ}=1{ສຳລັບ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> ແລະ ອີກ 1 ໂດເມນ}other{ສຳລັບ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> ແລະ ອີກ {COUNT} ໂດເມນ}}</translation>
 <translation id="6393156038355142111">ແນະນຳລະຫັດຜ່ານທີ່ຄາດເດົາໄດ້ຍາກ</translation>
 <translation id="6393550101331051049">ໄດ້ຮັບອະນຸຍາດໃຫ້ສະແດງເນື້ອຫາທີ່ບໍ່ປອດໄພ</translation>
+<translation id="6394271730634470150">ເລືອກຈາກໜ້າຈໍນີ້</translation>
 <translation id="6394634179843537518">ເພີ່ມໄຟລ໌</translation>
 <translation id="6395423953133416962">ສົ່ງ <ph name="BEGIN_LINK1" />ຂໍ້​ມູນ​ລະ​ບົບ<ph name="END_LINK1" /> ແລະ <ph name="BEGIN_LINK2" />ເມຕຣິກ<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">ເລີ່ມເປີດໃຊ້ໃໝ່ເພື່ອເລີ່ມການທ່ອງເວັບດ້ວຍ Gemini Enterprise ໃນ Chrome</translation>
@@ -5286,6 +5295,7 @@
 <translation id="6756882635793733911">ຖາມກ່ຽວກັບສິ່ງໃດກໍຕາມຢູ່ໜ້າຈໍຂອງທ່ານ</translation>
 <translation id="6757615605516049275">ກະລຸນາປົດລັອກ <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">ຄຳເຕືອນ: ເວັບໄຊນີ້ຈະເຫັນການແກ້ໄຂທີ່ທ່ານເຮັດ</translation>
+<translation id="6760445870754327294">ສິ່ງໃໝ່ຢູ່ແຖບໃໝ່ຂອງທ່ານ</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">ບໍ່ອະນຸຍາດຂໍ້ມູນເວັບໄຊຢູ່ອຸປະກອນ</translation>
 <translation id="6762861159308991328">ທ່ານສາມາດປ່ຽນວິທີການເປີດລິ້ງໄດ້ໃນການຕັ້ງຄ່າແອັບ</translation>
@@ -5350,6 +5360,7 @@
 <translation id="6815787852028615386">ໄຟລ໌ນີ້ຫຼອກລວງ ແລະ ອາດສ້າງການປ່ຽນແປງທີ່ບໍ່ຄາດຄິດຕໍ່ອຸປະກອນຂອງທ່ານໄດ້.</translation>
 <translation id="6816637904848970547">ໃຊ້ປຸ່ມລູກສອນຂຶ້ນ ແລະ ລົງເພື່ອນຳທາງໄປຫາລາຍຊື່.</translation>
 <translation id="6818198425579322765">ພາສາຂອງໜ້າເວັບທີ່ຈະແປ</translation>
+<translation id="6819620738406509436">ເພື່ອເລີ່ມໃຊ້ສ່ວນຂະຫຍາຍນີ້, ໃຫ້ເປີດເມນູສ່ວນຂະຫຍາຍໃນແຖບເຄື່ອງມື ແລ້ວຄລິກສ່ວນຂະຫຍາຍນີ້</translation>
 <translation id="6820107710950761542">ຕິດຕໍ່ຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານ ຫຼື ກວດເບິ່ງ <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> ສຳລັບຂໍ້ມູນເພີ່ມເຕີມ</translation>
 <translation id="6821439254917412979">ຖອດປັກມຸດ <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">ຮູບແບບໂຟກັສຂະໜາດນ້ອຍ</translation>
@@ -5753,6 +5764,7 @@
 <translation id="7235873936132740888">ເວັບໄຊສາມາດຈັດການໜ້າວຽກພິເສດເມື່ອທ່ານຄລິກໃສ່ລິ້ງບາງປະເພດໄດ້ ເຊັ່ນ: ການສ້າງຂໍ້ຄວາມໃໝ່ໃນໂປຣແກຣມອີເມວຂອງທ່ານ ຫຼື ການເພີ່ມນັດໝາຍໃໝ່ໃສ່ປະຕິທິນອອນລາຍຂອງທ່ານ</translation>
 <translation id="7237454422623102448">ການຕັ້ງຄ່າລະບົບ</translation>
 <translation id="7237820815228048635">ສຳລັບ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">ຊິ້ງປະຫວັດເພື່ອເບິ່ງແຖບຈາກອຸປະກອນອື່ນ</translation>
 <translation id="7239401402533584029">ຊ່ວຍໃຫ້ທ່ານຂຽນສິ່ງຕ່າງໆຢູ່ເວັບດ້ວຍການຂັດເພີ່ມເຕີມເລັກນ້ອຍ ຫຼື ແຮງບັນດານໃຈສ້າງສັນ</translation>
 <translation id="7241763419756062043">ເລືອກຄຸນນະພາບການຊອກຫາ ແລະ ການທ່ອງເວັບຂອງທ່ານ</translation>
 <translation id="7243092385765551741">ລຶບກະແຈຜ່ານບໍ?</translation>
@@ -5875,6 +5887,7 @@
 <translation id="7364796246159120393">ເລືອກ​ໄຟລ​໌</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - ປັກໝຸດແລ້ວ</translation>
 <translation id="7366415735885268578">ເພີ່ມເວັບໄຊ</translation>
+<translation id="7368269419268714200">ແບ່ງປັນໜ້າຈໍນີ້ເພື່ອເລືອກພື້ນທີ່</translation>
 <translation id="7368695150573390554">ຂໍ້ມູນອອບລາຍໃດກໍຕາມຈະຖືກລຶບອອກ</translation>
 <translation id="736877393389250337">ບໍ່ສາມາດເປີດ <ph name="URL" /> ໄດ້ໃນ <ph name="ALTERNATIVE_BROWSER_NAME" />. ກະລຸນາຕິດຕໍ່ຫາຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານ.</translation>
 <translation id="7368927539449986686">ແກ້ໄຂການຊອກຫາເວັບໄຊ</translation>
@@ -6019,6 +6032,7 @@
 <translation id="7508707215237589321">ລຶບ "<ph name="CERT_NAME" />" ບໍ?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{ປິດແຖບ ແລະ ລຶບກຸ່ມບໍ?}=1{ປິດແຖບ ແລະ ລຶບກຸ່ມບໍ?}other{ປິດແຖບ ແລະ ລຶບກຸ່ມບໍ?}}</translation>
 <translation id="7509539379068593709">ຖອນການຕິດຕັ້ງແອັບ</translation>
+<translation id="7511089201454813690">ຮັກສາໜ້າຂອງຂ້ອຍໄວ້ຄືເກົ່າ</translation>
 <translation id="7513438205469584978">ຄຳແນະນຳອີງຕາມ <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />ການເຄື່ອນໄຫວ Google<ph name="END_LINK_GOOGLE_ACTIVITY" /> ຂອງທ່ານ</translation>
 <translation id="7514365320538308">ດາວ​ໂຫລດ</translation>
 <translation id="7515139121338932179">ເພື່ອແບ່ງປັນໜ້າຈໍຂອງທ່ານ, ໃຫ້ໃຊ້ຕົວເລືອກໜ້າຈໍຂອງລະບົບຂອງທ່ານ</translation>
@@ -6053,6 +6067,7 @@
 <translation id="7552196109089297786">ອອກຈາກລະບົບ Microsoft</translation>
 <translation id="7552846755917812628">ລອງຄຳແນະນຳຕໍ່ໄປນີ້:</translation>
 <translation id="7554791636758816595">ແຖບ​ໃຫມ່</translation>
+<translation id="755673540429820145">ລອງໃຊ້ຄ່າທີ່ກຳນົດລ່ວງໜ້າ <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">ຢູ່ສະເໝີ</translation>
 <translation id="7563576896417108627">ປັບແຕ່ງ ແລະ ຄວບຄຸມ <ph name="APP_NAME" />. ມີການອັບເດດພ້ອມໃຫ້ບໍລິການ.</translation>
 <translation id="756445078718366910">ເປີດໜ້າ​ຕ່າງບຣາວ​ເຊີ</translation>
@@ -6074,6 +6089,7 @@
 <translation id="7586498138629385861">Chrome ຈະສືບຕໍ່ແລ່ນຢູ່ໃນຂະນະທີ່ແອັບ Chrome ເປີດ.</translation>
 <translation id="7587297195142686341">Gemini ສາມາດເຂົ້າສູ່ລະບົບໃຫ້ທ່ານໄດ້</translation>
 <translation id="7589448773774086276">ມຸມມອງແບບແຍກໃໝ່ພ້ອມແຖບປັດຈຸບັນ</translation>
+<translation id="7592220421768782272">ບໍ່ມີວິດເຈັດ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ລະ​ຫັດ​ຄວາມ​ຜິດ​ພ​າດ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">ເປີດຈາກແຖບເມນູຂອງ Mac</translation>
 <translation id="7600054753482800821">&amp;ຈັດການໂປຣແກຣມຊອກຫາ ແລະ ການຊອກຫາເວັບໄຊ</translation>
@@ -7189,6 +7205,7 @@
 <translation id="8805140816472474147">ຢືນຢັນການຕັ້ງຄ່າການຊິ້ງຂໍ້ມູນເພື່ອເລີ່ມການຊິ້ງຂໍ້ມູນ.</translation>
 <translation id="8805255531353778052">ປະຢັດໜ່ວຍຄວາມຈຳໄດ້ຫຼາຍເປັນຢ່າງຍິ່ງ</translation>
 <translation id="8805385115381080995">ການທ່ອງເວັບແມ່ນໄວຂຶ້ນເພາະວ່າເວັບໄຊມີແນວໂນ້ມໜ້ອຍທີ່ຈະຂໍໃຫ້ທ່ານຢັ້ງຢືນວ່າທ່ານແມ່ນບຸກຄົນທີ່ແທ້ຈິງ</translation>
+<translation id="8806541647632154365">ເພື່ອເລີ່ມໃຊ້ສ່ວນຂະຫຍາຍນີ້, ໃຫ້ຄລິກໄອຄອນຂອງສ່ວນຂະຫຍາຍໃນແຖບເຄື່ອງມື ຫຼື ເລືອກຈາກເມນູສ່ວນຂະຫຍາຍ</translation>
 <translation id="8808478386290700967">ຮ້ານ​ຄ້າ​ເວັບ</translation>
 <translation id="8808686172382650546">ແມວ</translation>
 <translation id="8809147117840417135">ສີຂຽວອົມຟ້າອ່ອນ</translation>
@@ -7451,6 +7468,7 @@
 <translation id="909554839118732438">ປິດໂໝດບໍ່ເປີດເຜີຍຕົວຕົນ</translation>
 <translation id="9095819602391364796">ບໍ່ອະນຸຍາດໃຫ້ເວັບໄຊຄວບຄຸມ ແລະ ຕັ້ງໂປຣແກຣມໃໝ່ໃນອຸປະກອນ MIDI ຂອງທ່ານ</translation>
 <translation id="9096776523567481218">ບໍ່ໄດ້ຕິດຕັ້ງໄວ້ໃນເຄື່ອງ</translation>
+<translation id="9097305144250507866">ຮອດຂີດຈຳກັດຈຳນວນສູງສຸດຂອງແຖບທີ່ແບ່ງປັນແລ້ວ</translation>
 <translation id="9099383880226822604">ປ່າຝົນ</translation>
 <translation id="9100765901046053179">ການ​ຕັ້ງຄ່າຂັ້ນສູງ</translation>
 <translation id="9100928301185810363">ໂຟກັສຢູ່ກຸ່ມທີ່ບໍ່ມີຊື່ - <ph name="GROUP_CONTENTS" /></translation>

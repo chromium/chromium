@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Gælunafn</translation>
 <translation id="169048873465870056">Fjarlægja flipa og eyða hópi?</translation>
 <translation id="1692115862433274081">Nota annan reikning</translation>
+<translation id="1692775886887472370">Skoða áætlun um sjálfvirka vöfrun</translation>
 <translation id="1698090540708020240">Flytja inn aðgangsorð...</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> valin</translation>
 <translation id="1702583479431863204">Vefsvæði var losað</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Eyða eftir einn mánuð</translation>
 <translation id="2161446265348023004">Skipta yfir í opinn glugga</translation>
 <translation id="2164946989711475905">Skrá inn…</translation>
+<translation id="2169879829959363619">Gemini velur hvaða vefsvæði á að nota til að ljúka verkefninu og gæti deilt persónuupplýsingunum þínum. Þú berð ábyrgð á aðgerðum Gemini í verkefnum.</translation>
 <translation id="2175927920773552910">QR-kóði</translation>
 <translation id="2180338296831857171">Eyða heimilisföngum</translation>
 <translation id="218350106843433823">Sjálfvirk útfylling aðgangsorða og aðgangslykla</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Flipinn sem var síðast opinn í öllum tækjunum þínum</translation>
 <translation id="325717987950204592">Ýttu á „Persónuvernd og öryggi“</translation>
 <translation id="3259451381796379533">Þessi reikningur mun ekki virka með Gemini. Skráðu þig inn með öðrum Google-reikningi</translation>
+<translation id="3265340268770723962">Samþykkja áætlun</translation>
 <translation id="3265736395246760288">Skráðu þig inn hraðar úr öllum samstilltu tækjunum þínim.</translation>
 <translation id="3268166994745151153">Þetta þýðir að þú munt glata núverandi framvindu</translation>
 <translation id="3272527697863656322">Hætta við</translation>
@@ -1498,6 +1501,7 @@ Einnig þarf að vera kveikt á Handoff í hlutanum General í Settings og tæki
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Stjórna tengdum forritum</translation>
 <translation id="567881659373499783">Útgáfa <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Notaðu Gemini af varkárni og hugaðu að <ph name="BEGIN_LINK" />öryggi<ph name="END_LINK" />. Þú berð ábyrgð á aðgerðum Gemini í verkefnum, þar á meðal mistökum og <ph name="BEGIN_LINK" />óvæntum niðurstöðum<ph name="END_LINK" />, svo sem kaupum.</translation>
 <translation id="5683499062697987550">Staðfestu að þetta sért þú til að nota og vista aðgangsorð á Google-reikningnum þínum.</translation>
 <translation id="5684761169742812828">Þetta aðgangsorð var afhjúpað í öryggisbroti á netinu. Ef þú hefur ekki tíma til að breyta því strax mælir Google með að þú lokir ekki viðvöruninni til að minna þig á að gera það seinna.</translation>
 <translation id="5691020463738411542">Samstilla kjörstillingar öruggrar vefskoðunar á milli tækja</translation>
@@ -2569,6 +2573,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8900845556227858314">Vafraforrit</translation>
 <translation id="8903042868629070803">Ef þú ert 18 ára eða eldri notar Google einnig ferilinn þinn til að <ph name="BEGIN_LINK" />þjálfa skapandi gervigreindarlíkön<ph name="END_LINK" />. Þú getur hvenær sem er <ph name="BEGIN_LINK" />slökkt á þessu<ph name="END_LINK" /> fyrir síðara spjall.</translation>
 <translation id="890565330728586731">Til baka</translation>
+<translation id="8907218563710492903">Alltaf</translation>
 <translation id="8907722425137681851">Leita á síðu…</translation>
 <translation id="8909135823018751308">Deila…</translation>
 <translation id="8909459547399237818">Veldu „Aðgangsorðastjórnun“ og ýttu svo á „Bæta við græju“</translation>

@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> kommer ihåg hur du loggade in och loggar in dig automatiskt när det är möjligt. När funktionen är inaktiverad måste du bekräfta varje gång.</translation>
 <translation id="1008557486741366299">Inte nu</translation>
 <translation id="100881991356161927">Webbplatsnamn:</translation>
+<translation id="1009435228598430690">Delade flikar: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{sida svarar inte}other{sidor svarar inte}}</translation>
 <translation id="1011431628606634753">Ändra återställningspinkoden för Google Lösenordshantering</translation>
 <translation id="1015318665228971643">Redigera mappnamn</translation>
@@ -237,6 +238,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1227260640693522019">Slott</translation>
 <translation id="1227660082540388410">Redigera nyckel</translation>
 <translation id="1227993798763400520">Det gick inte att casta. Försök igen.</translation>
+<translation id="123061949293974774">Byt tillbaka till <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">Sidan är inte på <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">Sidan är inte på <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Webbplatser kan be om tillåtelse att registrera och använda musindata</translation>
@@ -292,6 +294,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1285484354230578868">Spara data i Google Drive-kontot</translation>
 <translation id="1286901453440314450">Icke betrodda certifikat</translation>
 <translation id="1288235441231062220">Teckenbegränsningen på <ph name="MAX_CHARS" /> har uppnåtts</translation>
+<translation id="1291216973208695748">Lämna ytterligare feedback</translation>
 <translation id="1293556467332435079">Filer</translation>
 <translation id="12951065153783848">Din organisation hanterar ditt konto</translation>
 <translation id="129553762522093515">Nyligen stängda</translation>
@@ -486,6 +489,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> är krypterad. Be ägaren att dekryptera den.</translation>
 <translation id="151501797353681931">Importerat från Safari</translation>
 <translation id="1517467582299994451">Om du vill casta med en kod aktiverar du synkroniseringsinställningarna i webbläsaren Chrome</translation>
+<translation id="1518936887781519196">Redigerades · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Hantera certifikat</translation>
 <translation id="1524903662136734524">Lägg till från Drive</translation>
 <translation id="1526274304859009691">Logga in om du vill ha dina tillägg och annat från <ph name="DEVICE" /></translation>
@@ -813,6 +817,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1869433484041798909">Knappen Bokmärke</translation>
 <translation id="1871098866036088250">Öppna i Chrome-webbläsaren</translation>
 <translation id="1871131409931646355">Fullständig nedladdningshistorik</translation>
+<translation id="1871706713528993521">Sökrutan och dina genvägar</translation>
 <translation id="1872846000961079826">När lösenordet ändras skickas innehåll från lösenordssidor och relaterad information till Google och kan granskas av människor för att förbättra kvaliteten på den här funktionen</translation>
 <translation id="1873513359268939357">Outlook Kalender</translation>
 <translation id="1873920700418191231">Tillåt behörigheter igen för <ph name="WEBSITE" /></translation>
@@ -1554,6 +1559,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="268053382412112343">Hi&amp;storik</translation>
 <translation id="2683638487103917598">Mappens innehåll har sorterats</translation>
 <translation id="2690024944919328218">Visa språkalternativ</translation>
+<translation id="2691456337999647108">Det går inte att casta skyddad video</translation>
 <translation id="2692901429679246677">Cyan</translation>
 <translation id="2694330288297637442">Arbetar med uppgiften. Fråga Gemini</translation>
 <translation id="2695943520968279338">Upptäck tillägg</translation>
@@ -3293,6 +3299,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4531451811601110068">Försök igen eller kontakta administratören för att få hjälp</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 nyckel}other{{COUNT} nycklar}}</translation>
 <translation id="4532646538815530781">Den här webbplatsen använder enhetens rörelsesensorer.</translation>
+<translation id="4533776209722472459">Behåll <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">CPU-tid</translation>
 <translation id="4535127706710932914">Standardprofil</translation>
 <translation id="4538417792467843292">Ta bort ord</translation>
@@ -4058,6 +4065,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5376169624176189338">Klicka för att gå tillbaka, håll ned för att se historik</translation>
 <translation id="5376931455988532197">Filen är för stor</translation>
 <translation id="5379140238605961210">Fortsätt att blockera mikrofonåtkomsten</translation>
+<translation id="5382844068579584645">Nytt utseende och nya kort för den här sidan, i ditt tema. Dina widgetar finns kvar precis nedanför, precis som de är.</translation>
 <translation id="5386856927586721327">Fråga om skärmen med <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">Redigera <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Företagets policy har ändrats. En knapp för experiment har lagts till i verktygsfältet. Om du klickar på den öppnas en dialogruta där du kan aktivera experiment.</translation>
@@ -4738,6 +4746,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6155141482566063812">En flik i bakgrunden delar din skärm</translation>
 <translation id="6156323911414505561">Visa bokmärkesfältet</translation>
 <translation id="6156863943908443225">Cacheminne för skript</translation>
+<translation id="6157917544115107235">Du kan behöva uppdatera flikarna för vissa Google-appar, till exempel Gmail eller YouTube.</translation>
 <translation id="615930144153753547">Webbplatser får visa bilder</translation>
 <translation id="6160625263637492097">Tillhandahåll certifikat för autentisering</translation>
 <translation id="6160887111111841751">Sparade uppgifter visas här</translation>
@@ -4949,6 +4958,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6390046581187330789">{COUNT,plural, =0{Inga}=1{För <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> och 1 till}other{För <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> och {COUNT} till}}</translation>
 <translation id="6393156038355142111">Föreslå ett starkt lösenord</translation>
 <translation id="6393550101331051049">Får visa osäkert innehåll</translation>
+<translation id="6394271730634470150">Välj från den här skärmen</translation>
 <translation id="6394634179843537518">Lägg till en fil</translation>
 <translation id="6395423953133416962">Skicka <ph name="BEGIN_LINK1" />systeminformation<ph name="END_LINK1" /> och <ph name="BEGIN_LINK2" />statistik<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Starta om för att börja surfa med Gemini Enterprise i Chrome</translation>
@@ -5290,6 +5300,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="6756882635793733911">Fråga om vad som helst på skärmen</translation>
 <translation id="6757615605516049275">Lås upp <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">Varning! Den här webbplatsen kan se ändringar du gör</translation>
+<translation id="6760445870754327294">Nytt på sidan Ny flik</translation>
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Webbplatsdata på enheten tillåts inte</translation>
 <translation id="6762861159308991328">Du kan ändra hur länkar öppnas i appinställningarna</translation>
@@ -5354,6 +5365,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="6815787852028615386">Den här filen är bedräglig och kan göra oväntade ändringar på enheten</translation>
 <translation id="6816637904848970547">Navigera i listan med uppåt- och nedåtpilarna.</translation>
 <translation id="6818198425579322765">Språk på sidan som ska översättas</translation>
+<translation id="6819620738406509436">Öppna tilläggsmenyn i verktygsfältet och klicka på tillägget för att börja använda det</translation>
 <translation id="6820107710950761542">Kontakta administratören eller läs mer på <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /></translation>
 <translation id="6821439254917412979">Lossa <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">Format med litet fokus</translation>
@@ -5759,6 +5771,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7235873936132740888">Särskilda uppgifter kan hanteras på webbplatser när du klickar på vissa typer av länkar, som att skapa ett nytt meddelande i e-postklienten eller lägga till nya händelser i din onlinekalender</translation>
 <translation id="7237454422623102448">Systeminställningar</translation>
 <translation id="7237820815228048635">För <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Synkronisera historiken om du vill se flikar från andra enheter</translation>
 <translation id="7239401402533584029">Hjälper dig att skriva vad som helst på webben med lite extra finess eller kreativ inspiration</translation>
 <translation id="7241763419756062043">Välj kvalitet för sökning och surfning</translation>
 <translation id="7243092385765551741">Vill du radera nyckeln?</translation>
@@ -5881,6 +5894,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7364796246159120393">Välj fil</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – fäst</translation>
 <translation id="7366415735885268578">Lägg till en webbplats</translation>
+<translation id="7368269419268714200">Dela den här skärmen för att välja ett område</translation>
 <translation id="7368695150573390554">All offlinedata raderas</translation>
 <translation id="736877393389250337">Det gick inte att öppna <ph name="URL" /> i <ph name="ALTERNATIVE_BROWSER_NAME" />. Kontakta systemadministratören.</translation>
 <translation id="7368927539449986686">Redigera webbplatssökning</translation>
@@ -6025,6 +6039,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7508707215237589321">Vill du radera <ph name="CERT_NAME" />?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Vill du stänga fliken och radera gruppen?}=1{Vill du stänga fliken och radera gruppen?}other{Vill du stänga flikarna och radera grupperna?}}</translation>
 <translation id="7509539379068593709">Avinstallera app</translation>
+<translation id="7511089201454813690">Behåll sidan som den är</translation>
 <translation id="7513438205469584978">Förslag baserat på din <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google-aktivitet<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Ladda ned</translation>
 <translation id="7515139121338932179">Använd systemets fönsterväljare för att dela fönstret</translation>
@@ -6059,6 +6074,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7552196109089297786">Logga ut från Microsoft</translation>
 <translation id="7552846755917812628">Testa följande tips:</translation>
 <translation id="7554791636758816595">Ny flik</translation>
+<translation id="755673540429820145">Testa förinställningen <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">Alltid</translation>
 <translation id="7563576896417108627">Anpassa och kontrollera <ph name="APP_NAME" />. Det finns en uppdatering.</translation>
 <translation id="756445078718366910">Öppna webbläsarfönster</translation>
@@ -6067,6 +6083,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7568014768212280234">Fligruppen är full. Nya medlemmar kan inte gå med i den med länken.</translation>
 <translation id="756876171895853918">Anpassa avataren</translation>
 <translation id="7568790562536448087">Uppdaterar</translation>
+<translation id="7569074589409043705">Skriv feedback</translation>
 <translation id="7569983096843329377">Svart</translation>
 <translation id="7573594921350120855">Åtkomst till videokameran brukar kunna behövas för kommunikationsfunktioner på webbplatsen, t.ex. videochatt</translation>
 <translation id="7576690715254076113">Jämför</translation>
@@ -6080,6 +6097,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7586498138629385861">Chrome fortsätter köras när Chrome-appar är öppna.</translation>
 <translation id="7587297195142686341">Gemini kan logga in åt dig</translation>
 <translation id="7589448773774086276">Ny delad vy med aktuell flik</translation>
+<translation id="7592220421768782272">Inga widgetar</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (felkod <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Öppna från menyraden på Mac</translation>
 <translation id="7600054753482800821">&amp;Hantera sökmotorer och webbplatssökning</translation>
@@ -6211,6 +6229,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7744047395460924128">Visa utskriftshistoriken</translation>
 <translation id="7744192722284567281">Upptäckt i ett dataintrång</translation>
 <translation id="7745554356330788383">Läs in sidan igen så att de uppdaterade inställningarna för <ph name="EXTENSION_NAME" /> tillämpas på webbplatsen</translation>
+<translation id="7746547737780904959">Förinställningar</translation>
 <translation id="7750228210027921155">Bild-i-bild</translation>
 <translation id="7751260505918304024">Visa alla</translation>
 <translation id="7752832973194460442">Information om Android-appar</translation>
@@ -7196,6 +7215,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8805140816472474147">Bekräfta synkroniseringsinställningarna för att börja synkronisera.</translation>
 <translation id="8805255531353778052">Stora besparingar</translation>
 <translation id="8805385115381080995">Du kan surfa snabbare eftersom det blir mindre sannolikt att en webbplats ber dig att verifiera att du är en riktig person</translation>
+<translation id="8806541647632154365">Om du vill börja använda tillägget klickar du på dess ikon i verktygsfältet eller väljer det på tilläggsmenyn</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">Katt</translation>
 <translation id="8809147117840417135">Ljust blågrön</translation>
@@ -7458,6 +7478,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="909554839118732438">Stäng inkognitoläget</translation>
 <translation id="9095819602391364796">Tillåt inte webbplatser att styra eller omprogrammera dina MIDI-enheter</translation>
 <translation id="9096776523567481218">inte installerad lokalt</translation>
+<translation id="9097305144250507866">Maximalt antal delade flikar har nåtts</translation>
 <translation id="9099383880226822604">Regnskog</translation>
 <translation id="9100765901046053179">Avancerade inställningar</translation>
 <translation id="9100928301185810363">Fokus på namnlös grupp – <ph name="GROUP_CONTENTS" /></translation>

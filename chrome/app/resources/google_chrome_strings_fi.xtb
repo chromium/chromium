@@ -860,6 +860,7 @@ Uusia kirjanmerkkejä ei voi tallentaa tilillesi, ennen kuin poistat joitakin. J
 <translation id="93760716455950538">Käynnistä ChromeOS Flex uudelleen</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Peru välilehden jakaminen Google Haulle}other{Peru # välilehden jakaminen Google Haulle}}</translation>
 <translation id="945522503751344254">Lähetä palautetta</translation>
+<translation id="977913350136942227">Sulje Google Lens</translation>
 <translation id="983803489796659991">Asennus epäonnistui, koska päivityspalvelimella ei ole tiivistedataa sovelluksesta.</translation>
 <translation id="989816563149873169">Valitsemalla <ph name="SHORTCUT" /> voit vaihdella eri Chrome-profiilien välillä</translation>
 </translationbundle>

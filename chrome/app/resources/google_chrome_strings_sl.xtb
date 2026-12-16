@@ -868,6 +868,7 @@ Novih zaznamkov ni mogoče shraniti v račun, dokler nekaterih ne izbrišete. Č
 <translation id="93760716455950538">Znova zaženite ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Prekliči deljenje zavihka z Iskanjem Google}one{Prekliči deljenje # zavihka z Iskanjem Google}two{Prekliči deljenje # zavihkov z Iskanjem Google}few{Prekliči deljenje # zavihkov z Iskanjem Google}other{Prekliči deljenje # zavihkov z Iskanjem Google}}</translation>
 <translation id="945522503751344254">Pošiljanje povratnih informacij</translation>
+<translation id="977913350136942227">Zapriranje storitve Google Lens</translation>
 <translation id="983803489796659991">Namestitev ni uspela, ker strežnik za posodobitve nima podatkov o zgoščeni vrednosti za aplikacijo.</translation>
 <translation id="989816563149873169">Bližnjica <ph name="SHORTCUT" /> omogoča preklop med profili v Chromu</translation>
 </translationbundle>

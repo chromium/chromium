@@ -3061,6 +3061,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="6060009363608157444">Invalid DnsOverHttps mode.</translation>
 <translation id="6062405040252994646">Tool</translation>
 <translation id="6062937464449575061">Untrack Price</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Ask questions about this tab with AI Mode</translation>
 <translation id="6070432475334343308">One or more files were not uploaded to <ph name="FOLDER_NAME" /> on <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Content bookmark parser service</translation>

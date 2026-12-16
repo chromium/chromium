@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Закрыць картку.</translation>
 <translation id="4861953997778766866">Кожны карыстальнік можа ўносіць змяненні ў вашы абагуленыя групы ўкладак</translation>
 <translation id="4871719318659334896">Закрыць групу</translation>
+<translation id="4873349390401707819">Дадаць укладкі ў пошукавы запыт</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Аднавіць і адкрыць групу ўкладак "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_ONE" /> укладкай, колер: <ph name="COLOR_NAME" />.}one{Аднавіць і адкрыць групу ўкладак "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> укладкай, колер: <ph name="COLOR_NAME" />.}few{Аднавіць і адкрыць групу ўкладак "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> укладкамі, колер: <ph name="COLOR_NAME" />.}many{Аднавіць і адкрыць групу ўкладак "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> укладкамі, колер: <ph name="COLOR_NAME" />.}other{Аднавіць і адкрыць групу ўкладак "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> укладкі, колер: <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Адкрыць</translation>
 <translation id="4894777338623123366">Абагульваецца экран з укладкай</translation>

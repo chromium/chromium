@@ -3397,6 +3397,15 @@ Si se le asigna el valor <ph name="DEFAULT_ENUM_VALUE" />, se aplicará el compo
 Si se le asigna el valor <ph name="ENABLED_ENUM_VALUE" />, las entidades se detectarán, se subrayarán y se activarán con un toque o manteniéndolas pulsadas.
 Si se le asigna el valor <ph name="DISABLED_ENUM_VALUE" />, las entidades no se detectarán y no se podrá interactuar con ellas.
 Si se le asigna el valor <ph name="LONGPRESSONLY_ENUM_VALUE" />, se detectarán las entidades y solo se podrán interactuar con ellas al mantenerlas pulsadas.</translation>
+<translation id="3007580483324589978">Esta política se declaró obsoleta en la versión M150 y no tiene efecto desde la versión M161, ya que se ha retirado la compatibilidad con perfiles itinerantes.
+
+      Antes de la versión M161, esta política configuraba el directorio que usaba <ph name="PRODUCT_NAME" /> para almacenar la copia de itinerancia de los perfiles si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estaba habilitada. Si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> se inhabilitaba o no se definía, no se usaba el valor almacenado en esta política.
+
+      Consulta la lista de variables que se podían usar en https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables.
+
+      En plataformas que no son de Windows, esta política debía definirse para que los perfiles itinerantes funcionaran.
+
+      En Windows, si no se definía esta política, se usaba la ruta predeterminada del perfil itinerante.</translation>
 <translation id="3010907817113180883">Frecuencia de recogida de la señal de latido de actividad de los dispositivos en milisegundos.</translation>
 <translation id="3015732569734756809">Cuando el control con gestos faciales está activo, puedes utilizar la cabeza para controlar el cursor del ratón y usar gestos faciales para realizar acciones del sistema. De esta forma, puedes controlar tu dispositivo sin usar las manos.
 
@@ -8782,6 +8791,11 @@ Nota: Esta política solo se aplica a las plataformas compatibles con extensione
 <translation id="6362589180545896213">Inhabilitar la decodificación de vídeo del hardware GPU</translation>
 <translation id="6362805033373293870">Permitir la función Organizador de pestañas sin mejorar los modelos de IA.</translation>
 <translation id="6363485842496031347">Los ajustes de Supr usan la combinación de teclas que incluye la tecla modificadora Alt</translation>
+<translation id="6364012476388926576">Esta política se declaró obsoleta en la versión M150 y no tiene efecto desde la versión M161, ya que se ha retirado la compatibilidad con perfiles itinerantes. Los administradores deben dejar de usar esta configuración. <ph name="PRODUCT_NAME" /> dejará de leer o actualizar los datos de los perfiles itinerantes.
+
+      Antes de la versión M161, si se habilitaba esta opción, la configuración almacenada en los perfiles de <ph name="PRODUCT_NAME" /> (como los marcadores, los datos de Autocompletar, las contraseñas, etc.) también se escribía en un archivo almacenado en la carpeta de perfil de usuario itinerante o en una ubicación especificada por el administrador mediante la política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. Si se habilitaba esta política, se inhabilitaba la sincronización en la nube.
+
+      Si se inhabilitaba esta política o no se definía, solo se usaban los perfiles locales normales.</translation>
 <translation id="6364336078281746235">Forzar la prioridad de primer plano para URLs concretas</translation>
 <translation id="6366574325767783825">Si se le asigna el valor "Habilitada" a esta política o no se le asigna ninguno, <ph name="PRODUCT_NAME" /> aceptará contenidos web de tipo Signed HTTP Exchanges.
 

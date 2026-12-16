@@ -296,6 +296,7 @@
 <translation id="1285484354230578868">მონაცემების შენახვა თქვენს Google Drive ანგარიშზე</translation>
 <translation id="1286901453440314450">არასანდო სერტიფიკატები</translation>
 <translation id="1288235441231062220"><ph name="MAX_CHARS" /> სიმბოლოს ლიმიტი მიღწეულია</translation>
+<translation id="1291216973208695748">მოგვაწოდეთ დამატებითი გამოხმაურება</translation>
 <translation id="1293556467332435079">ფაილები</translation>
 <translation id="12951065153783848">თქვენი ორგანიზაცია მართავს თქვენს ანგარიშს</translation>
 <translation id="129553762522093515">ბოლოს დახურული</translation>
@@ -6080,6 +6081,7 @@
 <translation id="7568014768212280234">თქვენი ჩანართების ჯგუფი შევსებულია და ახალი წევრები ბმულის მეშვეობით გაწევრიანებას ვერ შეძლებენ</translation>
 <translation id="756876171895853918">ავატარის მორგება</translation>
 <translation id="7568790562536448087">განახლება</translation>
+<translation id="7569074589409043705">გამოხმაურების დაწერა</translation>
 <translation id="7569983096843329377">შავი</translation>
 <translation id="7573594921350120855">როგორც წესი, საიტების მიერ თქვენი ვიდეოკამერა გამოიყენება კომუნიკაციასთან დაკავშირებული ისეთი ფუნქციების უზრუნველსაყოფად, როგორიცაა ვიდეოჩეთი</translation>
 <translation id="7576690715254076113">შეჯერება</translation>
@@ -6227,6 +6229,7 @@
 <translation id="7744047395460924128">თქვენი ბეჭდვის ისტორიის ნახვა</translation>
 <translation id="7744192722284567281">დაფიქსირდა პერსონალურ მონაცემთა გაჟონვისას</translation>
 <translation id="7745554356330788383">გადატვირთეთ ეს გვერდი, ამ საიტზე „<ph name="EXTENSION_NAME" />“-ისთვის განახლებული პარამეტრები რომ ამოქმედდეს</translation>
+<translation id="7746547737780904959">წინასწარ დაყენებული</translation>
 <translation id="7750228210027921155">გამოსახულება გამოსახულებაში</translation>
 <translation id="7751260505918304024">ყველას ჩვენება</translation>
 <translation id="7752832973194460442">Android აპების ინფორმაცია</translation>

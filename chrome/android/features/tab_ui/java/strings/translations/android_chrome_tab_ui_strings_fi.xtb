@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Hylkää kortti.</translation>
 <translation id="4861953997778766866">Kaikki voivat tehdä muutoksia jaettuihin välilehtiryhmiin</translation>
 <translation id="4871719318659334896">Sulje ryhmä</translation>
+<translation id="4873349390401707819">Lisää välilehtiä hakuun</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Palauta ja avaa välilehtiryhmä (<ph name="TITLE_OF_GROUP" />), jossa on <ph name="TABS_COUNT_ONE" /> välilehti, väri <ph name="COLOR_NAME" />.}other{Palauta ja avaa välilehtiryhmä (<ph name="TITLE_OF_GROUP" />), jossa on <ph name="TABS_COUNT_MANY" /> välilehteä, väri <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Avaa</translation>
 <translation id="4894777338623123366">Välilehden jakamisnäyttö</translation>

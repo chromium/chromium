@@ -867,6 +867,7 @@ Naujų žymių negalima išsaugoti paskyroje, kol ištrinsite kai kurias žymes.
 <translation id="93760716455950538">„ChromeOS Flex“ paleidimas iš naujo</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Panaikinti skirtuko bendrinimą su „Google“ paieška}one{Panaikinti # skirtuko bendrinimą su „Google“ paieška}few{Panaikinti # skirtukų bendrinimą su „Google“ paieška}many{Panaikinti # skirtuko bendrinimą su „Google“ paieška}other{Panaikinti # skirtukų bendrinimą su „Google“ paieška}}</translation>
 <translation id="945522503751344254">Siųsti atsiliepimą</translation>
+<translation id="977913350136942227">Uždaryti „Google Lens“</translation>
 <translation id="983803489796659991">Įdiegti nepavyko, nes atnaujinimo serveryje nėra jokių programos maišos duomenų.</translation>
 <translation id="989816563149873169">Naudojant spartųjį klavišą <ph name="SHORTCUT" /> galima perjungti „Chrome“ profilius</translation>
 </translationbundle>

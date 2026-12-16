@@ -864,6 +864,7 @@
 <translation id="2413528052993050574">ဒီဆာဗာက <ph name="DOMAIN" /> ဖြစ်တာကို သက်သေထူ မပြနိုင်ခဲ့ပါ၊ ၎င်း၏ လုံခြုံရေး လက်မှတ်ကို ရုပ်သိမ်းခဲ့တာ ဖြစ်နိုင်သည်။ ဖွဲ့စည်းစီစဉ်မှု အမှားကြောင့် သို့မဟုတ် တိုက်ခိုက်လိုသူက သင်၏ ချိတ်ဆက်မှုကို ကြားဖြတ်ယူနေ၍ ထိုသို့ ဖြစ်လာနိုင်ခဲ့ပါသည်။</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">အမှောင်</translation>
+<translation id="2425492359998362660">လက်မှတ်ထိုးမထားပါ</translation>
 <translation id="2429702686644080813">သင့်ဗီဒီယိုကို သိမ်းရန် လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="2429716554270894715">အထည် (ရေလုံ)</translation>
 <translation id="2436186046335138073">လင့် <ph name="PROTOCOL" /> အားလုံးကို <ph name="HANDLER_HOSTNAME" />အား ဖွင့်ခွင့် ပြုမလား?</translation>
@@ -1033,6 +1034,7 @@
 <translation id="2679659833697380">သင့်အချက်အလက်ကို စက်တွင် သိမ်းထားသည်</translation>
 <translation id="2683195745483370038">အခြားရလဒ်များ တွေ့ရှိသည်</translation>
 <translation id="2686919536310834199">‘ကူရေးပေးပါ’ အတွက် အကြံပြုချက်ပို့ရန်။</translation>
+<translation id="2687416458665007743">ဆက်တင်များတွင် ပိုလေ့လာပြီး စီမံရန်</translation>
 <translation id="2687555958734450033">အကောင်းဆုံး အံကိုက်ညှိရန်</translation>
 <translation id="2688186765492306706">၅၀၀ x ၇၆၀ မီလီမီတာ</translation>
 <translation id="2688969097326701645">ရှေ့ဆက်ပါ</translation>
@@ -1182,6 +1184,7 @@
 <translation id="2962073860865348475">၁၂ x ၁၈ လက်မ</translation>
 <translation id="2965779286557330949">စက္ကန့်အနည်းငယ်သာ လိုပါတော့သည်…</translation>
 <translation id="2967098518029543669">သင်၏ Google Account တွင် သိမ်းရန်</translation>
+<translation id="2970246374182665350">သင် လက်မှတ်ထိုးဝင်ထားစဉ် <ph name="DOMAIN" /> သည် ပံ့ပိုးထားသော ဝဘ်ဆိုက်များတွင် <ph name="EMAIL" /> ကို အတည်ပြုပေးနိုင်သဖြင့် သင်က ဝင်စာစစ်ရန် မလိုတော့ပါ။ <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;ပြန်လုပ်ရန်</translation>
 <translation id="2974468223369775963">ဤအိုင်ဘီအေအန် (IBAN) ကို သင်၏ Google Account တွင် သိမ်း၍မရလိုက်ပါ။ ယင်းအစား ဤစက်ပေါ်ရှိ Chrome တွင် ၎င်းကို သိမ်းလိုက်သည်။ ဤအိုင်ဘီအေအန် (IBAN) ကို နောက်တစ်ကြိမ်အသုံးပြုချိန်၌ Chrome က သင့်ကို ထပ်မေးပါမည်။</translation>
 <translation id="297667759942911166">တဘ်အုပ်စုများတွင် ပူးတွဲလုပ်ကိုင်ခြင်း</translation>

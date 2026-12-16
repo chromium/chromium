@@ -860,6 +860,7 @@ Não é possível guardar novos marcadores na sua conta até eliminar alguns. Se
 <translation id="93760716455950538">Reinicie o ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Cancelar partilha do separador com a Pesquisa Google}other{Cancelar partilha de # separadores com a Pesquisa Google}}</translation>
 <translation id="945522503751344254">Enviar feedback</translation>
+<translation id="977913350136942227">Fechar Google Lens</translation>
 <translation id="983803489796659991">A instalação falhou porque o servidor de atualização não tem dados hash para a aplicação.</translation>
 <translation id="989816563149873169">O atalho <ph name="SHORTCUT" /> permite alternar entre perfis do Chrome</translation>
 </translationbundle>

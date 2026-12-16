@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" />ចងចាំ​របៀបដែលអ្នក​បានចូលគណនី និង​នាំអ្នក​ចូលគណនី​ដោយស្វ័យប្រវត្តិ នៅពេល​ដែលអាច។ នៅពេលបិទ អ្នកនឹង​ត្រូវបាន​ស្នើឱ្យ​បញ្ជាក់​គ្រប់ពេល។</translation>
 <translation id="1008557486741366299">មិនមែនឥឡូវនេះទេ</translation>
 <translation id="100881991356161927">ឈ្មោះ​គេហទំព័រ</translation>
+<translation id="1009435228598430690">ផ្ទាំង​ដែលបាន​បង្ហាញ៖ <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{ទំព័រមិនឆ្លើយតបទេ}other{ទំព័រមិនឆ្លើយតបទេ}}</translation>
 <translation id="1011431628606634753">ប្ដូរកូដ PIN ស្ដារឡើងវិញរបស់អ្នកសម្រាប់កម្មវិធីគ្រប់គ្រងពាក្យសម្ងាត់</translation>
 <translation id="1015318665228971643">កែសម្រួលឈ្មោះថត</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">ប្រាសាទ</translation>
 <translation id="1227660082540388410">កែកូដសម្ងាត់</translation>
 <translation id="1227993798763400520">មិន​អាច​ភ្ជាប់​បានទេ។ សូមព្យាយាមម្តងទៀត។</translation>
+<translation id="123061949293974774">ប្ដូរទៅ <ph name="PRESET_NAME" /> វិញ</translation>
 <translation id="1230961867057865279">ទំព័រ​ដែលមិនមែនជា​ភាសា<ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">ទំព័រ​ដែលមិនមែនជា​ភាសា<ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">គេហទំព័រអាចស្នើសុំចាប់យក និងប្រើការបញ្ចូលពីម៉ៅស៍របស់អ្នក</translation>
@@ -486,6 +488,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> ត្រូវបានអ៊ីនគ្រីប។ សូមស្នើឱ្យម្ចាស់ឯកសារនេះឱ្យធ្វើការ​ឌិគ្រីប។</translation>
 <translation id="151501797353681931">បាននាំចូលពី Safari</translation>
 <translation id="1517467582299994451">ដើម្បីបញ្ជូនដោយ​ប្រើ​កូដ សូម​បើក​ការ​កំណត់​សមកាលកម្ម​កម្មវិធីរុករកតាមអ៊ីនធឺណិត Chrome</translation>
+<translation id="1518936887781519196">បានកែ · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">គ្រប់គ្រងវិញ្ញាបនប័ត្រ</translation>
 <translation id="1524903662136734524">បញ្ចូលពី​ថាស</translation>
 <translation id="1526274304859009691">ចូលគណនី ដើម្បី​ទទួលបាន​កម្មវិធីបន្ថែម​របស់អ្នក និង​អ្វីៗជាច្រើនទៀត​ពី<ph name="DEVICE" /></translation>
@@ -814,6 +817,7 @@
 <translation id="1869433484041798909">ប៊ូតុង​ចំណាំ</translation>
 <translation id="1871098866036088250">បើកនៅក្នុង​កម្មវិធីរុករក​តាមអ៊ីនធឺណិត Chrome</translation>
 <translation id="1871131409931646355">ប្រវត្តិ​ទាញយក​ពេញលេញ</translation>
+<translation id="1871706713528993521">ប្រអប់​ស្វែងរក និងផ្លូវកាត់របស់អ្នក</translation>
 <translation id="1872846000961079826">ក្នុងអំឡុងពេលផ្លាស់ប្ដូរពាក្យសម្ងាត់ ខ្លឹមសារពីទំព័រពាក្យសម្ងាត់ និងព័ត៌មានដែលពាក់ព័ន្ធត្រូវបានបញ្ជូនទៅ Google និងអាចត្រូវបានត្រួតពិនិត្យដោយមនុស្ស ដើម្បីកែលម្អគុណភាពនៃមុខងារនេះ</translation>
 <translation id="1873513359268939357">ប្រតិទិន Outlook</translation>
 <translation id="1873920700418191231">ផ្ដល់​ការ​អនុញ្ញាត​ម្ដ​ងទៀត​សម្រាប់ <ph name="WEBSITE" /></translation>
@@ -1556,6 +1560,7 @@
 <translation id="268053382412112343">ប្រវតិ្ត</translation>
 <translation id="2683638487103917598">បានតម្រៀបថត</translation>
 <translation id="2690024944919328218">បង្ហាញជម្រើសភាសា</translation>
+<translation id="2691456337999647108">មិនអាចបញ្ជូនវីដេអូដែលបានការពារបានទេ</translation>
 <translation id="2692901429679246677">បៃតងស្រាល</translation>
 <translation id="2694330288297637442">កំពុង​ធ្វើកិច្ចការ។ សួរ Gemini</translation>
 <translation id="2695943520968279338">រកឃើញ​កម្មវិធី​បន្ថែម</translation>
@@ -3296,6 +3301,7 @@
 <translation id="4531451811601110068">អ្នកអាច​ព្យាយាម​ម្ដងទៀត ឬ​ទាក់ទងទៅ​អ្នកគ្រប់គ្រង​របស់អ្នក ដើម្បី​ទទួលបាន​ជំនួយ</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{កូដសម្ងាត់ 1}other{កូដសម្ងាត់ {COUNT}}}</translation>
 <translation id="4532646538815530781">គេហទំព័រ​នេះ​កំពុង​ប្រើ​ឧបករណ៍​ចាប់​ចលនា។</translation>
+<translation id="4533776209722472459">រក្សាទុក <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">ម៉ោង CPU</translation>
 <translation id="4535127706710932914">ទម្រង់លំនាំដើម</translation>
 <translation id="4538417792467843292">លុបពាក្យ</translation>
@@ -4063,6 +4069,7 @@
 <translation id="5376169624176189338">ចុចដើម្បីត្រលប់ក្រោយ រង់ចាំដើម្បីមើលប្រវត្តិ</translation>
 <translation id="5376931455988532197">ឯកសារធំណាស់</translation>
 <translation id="5379140238605961210">បន្តរារាំងការចូលប្រើម៉ៃក្រូហ្វូន</translation>
+<translation id="5382844068579584645">រូបរាង និងកាតថ្មីៗសម្រាប់ទំព័រនេះនៅក្នុងទម្រង់រចនារបស់អ្នក។ ធាតុ​ក្រាហ្វិក​របស់អ្នក​ស្ថិតនៅ​ខាងក្រោម​ដោយផ្ទាល់​ដូចដែល​ពួកវា​ស្ថិតនៅ។</translation>
 <translation id="5386856927586721327">សួរ​អំពី​អេក្រង់​របស់អ្នក​ដោយប្រើ <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">កែ <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">បានផ្លាស់ប្ដូរ​គោលការណ៍សហគ្រាស។ បានបញ្ចូលប៊ូតុង​ពិសោធន៍ទៅ​របារឧបករណ៍។ សូមចុច​ប៊ូតុងនេះ ដើម្បីបើក​ប្រអប់សម្រាប់បើកការពិសោធ។</translation>
@@ -4745,6 +4752,7 @@
 <translation id="6155141482566063812">ផ្ទាំងផ្ទៃ​ខាងក្រោយ​កំពុង​ចែករំលែក​អេក្រង់​របស់អ្នក</translation>
 <translation id="6156323911414505561">បង្ហាញ​របាចំណាំ</translation>
 <translation id="6156863943908443225">ឃ្លាំងសម្ងាត់ស្គ្រីប</translation>
+<translation id="6157917544115107235">អ្នកប្រហែលជាត្រូវផ្ទុកផ្ទាំងឡើងវិញសម្រាប់កម្មវិធី Google មួយចំនួន ដូចជា Gmail ឬ YouTube ជាដើម។</translation>
 <translation id="615930144153753547">គេហទំព័រអាចបង្ហាញរូបភាព</translation>
 <translation id="6160625263637492097">ផ្តល់ជូនវិញ្ញាបនបត្រសម្រាប់ការផ្ទៀងផ្ទាត់</translation>
 <translation id="6160887111111841751">ព័ត៌មានដែលបានរក្សាទុកនឹងបង្ហាញនៅទីនេះ</translation>
@@ -4957,6 +4965,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{គ្មាន}=1{សម្រាប់ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> និង 1 ទៀត}other{សម្រាប់ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> និង {COUNT} ទៀត}}</translation>
 <translation id="6393156038355142111">ណែនាំ​ពាក្យ​សម្ងាត់​ខ្លាំង</translation>
 <translation id="6393550101331051049">អនុញ្ញាតឱ្យបង្ហាញខ្លឹមសារគ្មានសុវត្ថិភាព</translation>
+<translation id="6394271730634470150">ជ្រើសរើសពីអេក្រង់នេះ</translation>
 <translation id="6394634179843537518">បញ្ចូល​ឯកសារ</translation>
 <translation id="6395423953133416962">ផ្ញើ <ph name="BEGIN_LINK1" />ព័ត៌មានប្រព័ន្ធ<ph name="END_LINK1" /> និង <ph name="BEGIN_LINK2" />ម៉ាទ្រិក<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">ចាប់​ផ្ដើមឡើងវិញ ដើម្បី​ចាប់ផ្ដើម​រុករក​តាមរយៈ Gemini Enterprise ក្នុង Chrome</translation>
@@ -5298,6 +5307,7 @@
 <translation id="6756882635793733911">សួរអំពី​អ្វីក៏បាន​នៅលើ​អេក្រង់​របស់អ្នក</translation>
 <translation id="6757615605516049275">សូម​ដោះសោ <ph name="TOKEN_NAME" />។</translation>
 <translation id="6760354150216532978">សូមប្រុងប្រយ័ត្ន៖ គេហទំព័រនេះ​អាចមើលឃើញ​ការកែ​ដែលអ្នកធ្វើ</translation>
+<translation id="6760445870754327294">ថ្មីនៅលើផ្ទាំងថ្មីរបស់អ្នក</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">មិនអនុញ្ញាត​ទិន្នន័យ​គេហទំព័រ​នៅលើ​ឧបករណ៍ទេ</translation>
 <translation id="6762861159308991328">អ្នកអាចប្ដូរ​របៀបដែល​តំណបើក​នៅក្នុង​ការកំណត់​កម្មវិធី</translation>
@@ -5362,6 +5372,7 @@
 <translation id="6815787852028615386">ឯកសារនេះ​មានលក្ខណៈ​បោកប្រាស់ និង​អាចធ្វើការផ្លាស់ប្ដូរ​ដែលមិនបាន​រំពឹងទុក​ចំពោះ​ឧបករណ៍​របស់អ្នក</translation>
 <translation id="6816637904848970547">ប្រើ​គ្រាប់ចុច​ព្រួញឡើងលើ និង​ចុះក្រោម ដើម្បី​រុករក​បញ្ជី។</translation>
 <translation id="6818198425579322765">ភាសា​ទំព័រ​ដែលត្រូវ​បកប្រែ</translation>
+<translation id="6819620738406509436">ដើម្បី​ចាប់ផ្ដើម​ប្រើ​កម្មវិធីបន្ថែម​នេះ សូមបើក​ម៉ឺនុយ​កម្មវិធីបន្ថែម​នៅក្នុង​របារឧបករណ៍ រួចចុច​កម្មវិធីបន្ថែម​នេះ</translation>
 <translation id="6820107710950761542">ទាក់ទងទៅ​អ្នកគ្រប់គ្រង​របស់អ្នក ឬ​ពិនិត្យមើល <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> ដើម្បី​ទទួលបាន​ព័ត៌មាន​បន្ថែម</translation>
 <translation id="6821439254917412979">ដកខ្ទាស់ <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">រចនាបថ​ផ្ដោតខ្នាតតូច</translation>
@@ -5766,6 +5777,7 @@
 <translation id="7235873936132740888">គេហទំព័រអាចចាត់ចែងកិច្ចការពិសេសៗ នៅពេលអ្នកចុចលើប្រភេទតំណជាក់លាក់ដូចជា ការបង្កើតសារថ្មីនៅក្នុងកម្មវិធីផ្ញើអ៊ីមែលរបស់អ្នក ឬការបញ្ចូលព្រឹត្តិការណ៍ថ្មីទៅក្នុងប្រតិទិនលើអ៊ីនធឺណិតរបស់អ្នកជាដើម</translation>
 <translation id="7237454422623102448">ការកំណត់​ប្រព័ន្ធ</translation>
 <translation id="7237820815228048635">សម្រាប់ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">ធ្វើ​សមកាលកម្ម​ប្រវត្តិ ដើម្បី​មើលឃើញ​ផ្ទាំង​ឧបករណ៍​ផ្សេងទៀត</translation>
 <translation id="7239401402533584029">ជួយអ្នក​ក្នុងការ​សរសេរ​អ្វីមួយ​នៅលើ​បណ្ដាញ​ដោយមាន​ការបំផុសគំនិត​ច្នៃប្រឌិត ឬ​ការកែលម្អ​បន្ថែម​បន្តិចបន្តួច</translation>
 <translation id="7241763419756062043">ជ្រើសរើស​គុណភាពរុករក និង​ការស្វែងរករបស់អ្នក</translation>
 <translation id="7243092385765551741">លុបកូដសម្ងាត់ឬ?</translation>
@@ -5889,6 +5901,7 @@
 <translation id="7364796246159120393">ជ្រើសរើសឯកសារ</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - បានខ្ទាស់</translation>
 <translation id="7366415735885268578">បញ្ចូល​ទំព័រ</translation>
+<translation id="7368269419268714200">បង្ហាញ​អេក្រង់នេះ ដើម្បី​ជ្រើសរើស​តំបន់</translation>
 <translation id="7368695150573390554">រាល់​ទិន្នន័យ​គ្មានអ៊ីនធឺណិត​នឹងត្រូវ​បានលុប</translation>
 <translation id="736877393389250337">មិនអាច​បើក <ph name="URL" /> នៅក្នុង <ph name="ALTERNATIVE_BROWSER_NAME" /> បានទេ។ សូម​ទាក់ទង​អ្នកគ្រប់គ្រង​ប្រព័ន្ធ​របស់អ្នក។</translation>
 <translation id="7368927539449986686">កែការស្វែងរក​នៅលើ​គេហទំព័រ</translation>
@@ -6033,6 +6046,7 @@
 <translation id="7508707215237589321">លុប "<ph name="CERT_NAME" />" ឬ?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{បិទផ្ទាំង និងលុបក្រុមឬ?}=1{បិទផ្ទាំង និងលុបក្រុមឬ?}other{បិទផ្ទាំង និងលុបក្រុមឬ?}}</translation>
 <translation id="7509539379068593709">លុប​កម្មវិធី</translation>
+<translation id="7511089201454813690">រក្សាទំព័ររបស់ខ្ញុំដូចដើម</translation>
 <translation id="7513438205469584978">ការណែនាំ​ដែល​ផ្អែកលើ<ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />សកម្មភាព Google<ph name="END_LINK_GOOGLE_ACTIVITY" /> របស់អ្នក</translation>
 <translation id="7514365320538308">ទាញយក</translation>
 <translation id="7515139121338932179">ដើម្បី​បង្ហាញ​វិនដូ​របស់អ្នក សូមប្រើផ្ទាំងជ្រើសរើសវិនដូនៃប្រព័ន្ធរបស់អ្នក</translation>
@@ -6067,6 +6081,7 @@
 <translation id="7552196109089297786">ចេញ​ពី​គណនី Microsoft</translation>
 <translation id="7552846755917812628">សាកល្បងធ្វើតាមគន្លឹះខាងក្រោម៖</translation>
 <translation id="7554791636758816595">ផ្ទាំងថ្មី</translation>
+<translation id="755673540429820145">សាកល្បង​ប្រើ​ការកំណត់ <ph name="PRESET_NAME" /> ជាមុន</translation>
 <translation id="7561196759112975576">ជានិច្ច</translation>
 <translation id="7563576896417108627">គ្រប់គ្រង និង​ប្ដូរ <ph name="APP_NAME" /> តាម​បំណង។ មាន​កំណែថ្មី។</translation>
 <translation id="756445078718366910">បើកផ្ទាំងកម្មវិធីរុករក</translation>
@@ -6088,6 +6103,7 @@
 <translation id="7586498138629385861">Chrome នឹងបន្តដំណើរការ ខណៈពេលដែល Chrome កម្មវិធីបើក។</translation>
 <translation id="7587297195142686341">Gemini អាច​ចូលគណនី​ជំនួស​អ្នកបាន</translation>
 <translation id="7589448773774086276">ទិដ្ឋភាព​បំបែកថ្មី​ដែលមាន​ផ្ទាំង​បច្ចុប្បន្ន</translation>
+<translation id="7592220421768782272">គ្មាន​ធាតុក្រាហ្វិក​ទេ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (កំហុសឆ្គងលេខកូដ <ph name="ERROR_CODE" />)។</translation>
 <translation id="7597816893408026784">បើក​ពីរបារម៉ឺនុយ Mac</translation>
 <translation id="7600054753482800821">&amp;គ្រប់គ្រង​ម៉ាស៊ីន​ស្វែងរក និង​ការស្វែងរក​នៅលើគេហទំព័រ</translation>
@@ -7206,6 +7222,7 @@
 <translation id="8805140816472474147">បញ្ជាក់​ការកំណត់​សមកាលកម្ម ដើម្បីចាប់ផ្តើម​សមកាលកម្ម។</translation>
 <translation id="8805255531353778052">ការសន្សំសំចៃច្រើនខ្លាំង</translation>
 <translation id="8805385115381080995">ការរុករក​មានលក្ខណៈកាន់តែ​លឿន ដោយសារ​គេហទំព័រ​មិន​សូវទំនង​ជា​សុំ​ឱ្យ​អ្នក​ផ្ទៀងផ្ទាត់​ថា អ្នក​ជាមនុស្ស​ពិត​ប្រាកដ​ទេ</translation>
+<translation id="8806541647632154365">ដើម្បី​ចាប់ផ្ដើម​ប្រើ​កម្មវិធីបន្ថែម​នេះ សូមចុច​រូបតំណាង​របស់វា​នៅក្នុង​របារឧបករណ៍ ឬ​ជ្រើសរើសវា​ពីម៉ឺនុយ​កម្មវិធីបន្ថែម</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">ឆ្មា</translation>
 <translation id="8809147117840417135">បៃតង​ស្រាល</translation>
@@ -7469,6 +7486,7 @@
 <translation id="909554839118732438">បិទផ្ទាំងឯកជន</translation>
 <translation id="9095819602391364796">មិនអនុញ្ញាតឱ្យ​គេហទំព័រ​គ្រប់គ្រង និង​សរសេរកម្មវិធី​ឧបករណ៍ MIDI របស់អ្នក​ឡើងវិញ</translation>
 <translation id="9096776523567481218">មិន​ត្រូវ​បាន​ដំឡើង​នៅក្នុង​ឧបករណ៍​ទេ</translation>
+<translation id="9097305144250507866">បានឈានដល់ចំនួនអតិបរមានៃផ្ទាំងដែលបានចែករំលែកហើយ</translation>
 <translation id="9099383880226822604">ព្រៃឈើត្រូពិច</translation>
 <translation id="9100765901046053179">ការកំណត់កម្រិតខ្ពស់</translation>
 <translation id="9100928301185810363">បានផ្ដោតលើ​ក្រុម​ដែលគ្មាន​ឈ្មោះ - <ph name="GROUP_CONTENTS" /></translation>

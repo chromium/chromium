@@ -665,6 +665,7 @@ Nếu bạn đặt chính sách này thành một giá trị lớn hơn 0 và nh
 
 Xin lưu ý rằng các chế độ cài đặt khác về việc cập nhật thiết bị, chẳng hạn như ghim phiên bản (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), tắt tính năng cập nhật (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) hoặc chế độ cài đặt kênh phát hành (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), có thể khiến thiết bị không nhận được các bản cập nhật cần thiết để bắt đầu quá trình chuyển đổi, ngay cả khi bạn đã đặt ngày mục tiêu tại đây. Chính sách này luôn được áp dụng, trạng thái chưa đặt tương ứng với chế độ mặc định của Google, vì giá trị của chính sách này có thể ảnh hưởng đến quá trình xử lý các chính sách cập nhật thiết bị.</translation>
 <translation id="1447252610864877219">Cho phép ứng dụng Gemini thực hiện hành động trên các trang web.</translation>
+<translation id="1448532609997015362">Bật tính năng mã hoá tiêu đề RTP (cryptex) cho WebRTC</translation>
 <translation id="1449083855104537880">Khi bạn đặt chính sách này thành True, các tùy chọn hỗ trợ tiếp cận sẽ hiển thị trong trình đơn ở khay hệ thống. Nếu bạn đặt chính sách này thành False, thì các tùy chọn sẽ không xuất hiện trong trình đơn.
 
       Nếu bạn đặt chính sách này, thì người dùng sẽ không thể thay đổi được. Nếu bạn không đặt chính sách này, thì các tùy chọn hỗ trợ tiếp cận sẽ không xuất hiện trong trình đơn, nhưng người dùng có thể chọn hiển thị các tùy chọn này thông qua trang Cài đặt.
@@ -779,6 +780,7 @@ Nếu bạn không đặt chính sách này, thì bộ chọn biểu tượng c�
       Chính sách này không còn dùng nữa, vui lòng sử dụng <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Chính sách này đã chấm dứt kể từ phiên bản <ph name="PRODUCT_NAME" /> 29.</translation>
 <translation id="1509839615768187049">Luôn dùng ứng dụng DNS tích hợp sẵn</translation>
+<translation id="1511498704766927420">Không báo cáo sự kiện trong phiên <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Bật <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Chính sách này kiểm soát phần tích hợp chế độ AI của Google trong thanh địa chỉ và hộp tìm kiếm trên trang Thẻ mới.
 
@@ -1091,6 +1093,20 @@ Trên <ph name="MAC_OS_NAME" />, chính sách này chỉ có trên các phiên b
 Đối với thiết bị được quản lý, khi bạn không đặt chính sách <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> hoặc đặt thành tắt, thì các chính sách này sẽ bị bỏ qua ở cấp trình duyệt. Trên các nền tảng khác không phải là <ph name="PRODUCT_OS_NAME" />, chính sách đó chỉ được hỗ trợ trên trình duyệt đã đăng ký bằng <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> cho <ph name="PRODUCT_NAME" />.
 
 Đối với Hồ sơ được quản lý, khi bạn không đặt chính sách <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> hoặc đặt thành tắt, thì các chính sách này sẽ bị bỏ qua ở cấp Hồ sơ.</translation>
+<translation id="167696939740943514">Chính sách này kiểm soát việc mã hoá tiêu đề RTP theo định nghĩa trong RFC 9335 ("cryptex")
+cho WebRTC.
+
+Nếu bạn đặt chính sách này thành Bật, thì tính năng mã hoá tiêu đề RTP sẽ được thương lượng cho
+WebRTC, trừ phi trang web đặt rtpHeaderEncryptionPolicy thành "tắt".
+
+Nếu bạn đặt chính sách này thành Tắt, thì tính năng mã hoá tiêu đề RTP sẽ không được đề xuất
+hoặc chấp nhận cho WebRTC trừ phi trang web đặt rtpHeaderEncryptionPolicy thành
+"yêu cầu".
+
+Nếu bạn không đặt chính sách này, thì giá trị sẽ được đặt theo quy trình
+phát hành mặc định cho tính năng mã hoá tiêu đề RTP cho WebRTC.
+
+Chính sách này chỉ là biện pháp tạm thời và sẽ bị xoá sau một số mốc quan trọng.</translation>
 <translation id="1678137412645922426">Kiểm soát việc sử dụng <ph name="AES_KL_NAME" /> để mã hoá bộ nhớ của người dùng (nếu có hỗ trợ)</translation>
 <translation id="1682063842123336408">Ổ đĩa cần có dung lượng trống (tính bằng GB) để cài đặt <ph name="PLUGIN_VM_NAME" />.
 
@@ -3402,6 +3418,15 @@ Nếu bạn đặt giá trị thành <ph name="DEFAULT_ENUM_VALUE" /> thì hành
 Nếu bạn đặt giá trị thành <ph name="ENABLED_ENUM_VALUE" /> thì hệ thống có thể phát hiện, gạch chân và kích hoạt thực thể dựa trên một thao tác nhấn hoặc nhấn và giữ.
 Nếu bạn đặt giá trị thành <ph name="DISABLED_ENUM_VALUE" /> thì hệ thống sẽ không phát hiện thực thể và thực thể sẽ không có khả năng tương tác.
 Nếu bạn đặt giá trị thành <ph name="LONGPRESSONLY_ENUM_VALUE" /> thì hệ thống sẽ phát hiện các thực thể và thực thể chỉ có khả năng tương tác với thao tác nhấn và giữ.</translation>
+<translation id="3007580483324589978">Chính sách này không còn được dùng trong M150 và không có hiệu lực kể từ M161 do tính năng hỗ trợ cấu hình chuyển vùng đã bị loại bỏ.
+
+      Trước M161, chính sách này định cấu hình thư mục mà <ph name="PRODUCT_NAME" /> dùng để lưu trữ bản sao chuyển vùng của hồ sơ nếu bạn bật chính sách <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />. Nếu bạn tắt hoặc không đặt chính sách <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />, giá trị được lưu trữ trong chính sách này sẽ không được sử dụng.
+
+      Hãy tham khảo trang https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables để biết danh sách các biến có thể sử dụng.
+
+      Trên các nền tảng không phải Windows, bạn phải đặt chính sách này thì cấu hình chuyển vùng mới hoạt động được.
+
+      Trên Windows, nếu bạn không đặt chính sách này, đường dẫn tới cấu hình chuyển vùng mặc định sẽ được sử dụng.</translation>
 <translation id="3010907817113180883">Chu kỳ thu thập gói heartbeat về hoạt động trên thiết bị tính bằng mili giây.</translation>
 <translation id="3015732569734756809">Khi tính năng điều khiển bằng khuôn mặt đang hoạt động, bạn có thể dùng chuyển động của đầu để điều khiển con trỏ chuột và dùng cử chỉ khuôn mặt để thực hiện các thao tác trên hệ thống. Nhờ đó, bạn có thể điều khiển thiết bị mà không dùng tay.
 
@@ -4054,6 +4079,7 @@ Tính năng này đã bị loại bỏ trong Chrome 145. Bạn nên sử dụng 
       Để biết thông tin chi tiết về các mẫu URL trang web hợp lệ, vui lòng truy cập vào https://chromeenterprise.google/policies/url-patterns. Cho phép sử dụng ký tự đại diện <ph name="WILDCARD_VALUE" />. Chính sách này chỉ đối chiếu dựa trên nguồn gốc, nên mọi đường dẫn trong mẫu URL sẽ bị bỏ qua.
 
       Nếu bạn không đặt chính sách này cho một trang web, thì hệ thống sẽ áp dụng chính sách của <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> cho trang web đó (nếu có), còn không thì quyền kiểm soát sẽ tuân theo chế độ mặc định của trình duyệt và cho phép người dùng chọn quyền này trên từng trang web.</translation>
+<translation id="3435774311504119791">Sử dụng giá trị mặc định cho tính năng mã hoá tiêu đề RTP cho WebRTC</translation>
 <translation id="3435796032110614169">Cho phép xóa lịch sử lệnh in</translation>
 <translation id="3435849940943480491">Các tiện ích bị buộc cài đặt sẽ luôn được bật trong Chế độ biệt lập và không tắt được</translation>
 <translation id="3436217793443508863">Khoảng thời gian (tính bằng mili giây) kể từ khi không có hoạt động đầu vào của người dùng cho đến thời điểm màn hình bị khóa khi chạy bằng pin</translation>
@@ -8881,6 +8907,11 @@ Lưu ý: Chính sách này chỉ áp dụng cho những nền tảng hỗ trợ 
 <translation id="6362589180545896213">Tắt tính năng giải mã video có tăng tốc phần cứng GPU</translation>
 <translation id="6362805033373293870">Cho phép Trình sắp xếp thẻ nhưng không tham gia cải tiến mô hình AI.</translation>
 <translation id="6363485842496031347">Chế độ cài đặt phím tắt Delete sử dụng phím tắt chứa phím bổ trợ alt</translation>
+<translation id="6364012476388926576">Chính sách này không còn được dùng trong M150 và không có hiệu lực kể từ M161 do tính năng hỗ trợ cấu hình chuyển vùng đã bị loại bỏ. Quản trị viên nên di chuyển khỏi cấu hình này; <ph name="PRODUCT_NAME" /> sẽ không còn đọc hoặc cập nhật dữ liệu cấu hình chuyển vùng nữa.
+
+      Trước M161, việc bật chế độ cài đặt này đã khiến các chế độ cài đặt được lưu trữ trong hồ sơ <ph name="PRODUCT_NAME" /> như dấu trang, dữ liệu tự động điền, mật khẩu, v.v. cũng được ghi vào một tệp lưu trữ trong thư mục Cấu hình chuyển vùng của người dùng hoặc một vị trí do Quản trị viên chỉ định thông qua chính sách <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. Việc bật chính sách này đã tắt tính năng đồng bộ hoá trên đám mây.
+
+      Nếu bạn tắt hoặc không đặt chính sách này, người dùng chỉ dùng được các hồ sơ cục bộ thông thường.</translation>
 <translation id="6364336078281746235">Buộc các URL cụ thể chạy ở chế độ ưu tiên nền trước</translation>
 <translation id="6366574325767783825">Nếu bạn không đặt hoặc đặt chính sách này thành True, thì <ph name="PRODUCT_NAME" /> sẽ chấp nhận nội dung web được phân phối dưới dạng Signed HTTP Exchanges.
 
@@ -10422,6 +10453,7 @@ Chúng tôi sẽ ngừng hỗ trợ chế độ cài đặt chính sách này k�
 
       Khi bạn không đặt chính sách này, chính sách <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> sẽ được áp dụng. Tuy nhiên, người dùng có thể thay đổi chế độ cài đặt này.</translation>
 <translation id="7238335422094660594">Bật trình cung cấp <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Báo cáo các sự kiện trong phiên <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Cho phép các nguồn gốc của Ứng dụng web tách biệt yêu cầu kết nối với máy đọc thẻ thông minh.</translation>
 <translation id="7241016798422122577">Bật tính năng điều khiển bằng khuôn mặt trên màn hình đăng nhập</translation>
 <translation id="7244600351241637530">Nếu chế độ cài đặt này được bật, người dùng đã chọn tham gia Trung tâm điều khiển điện thoại sẽ xem và tải được ảnh cũng như video mới chụp/quay trên điện thoại của họ trên ChromeOS.
@@ -10570,6 +10602,7 @@ Nếu miền không có trong danh sách thì <ph name="PASSWORD_MANAGER_NAME" /
 Nếu bạn không đặt chính sách này thì <ph name="PASSWORD_MANAGER_NAME" /> sẽ hoạt động đối với tất cả các miền.
 
 Để biết thông tin chi tiết về các mẫu <ph name="URL_LABEL" /> hợp lệ, vui lòng xem tại https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">Bật tính năng mã hoá tiêu đề RTP cho WebRTC</translation>
 <translation id="7357148531287978404">Tắt đầu vào âm thanh</translation>
 <translation id="7358299261566939984">Bật ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">Bật <ph name="LACROS_NAME" /></translation>
@@ -10975,6 +11008,7 @@ Các mẫu URL không được xung đột với <ph name="WEB_PRINTING_BLOCKED_
 <translation id="7635106595080609261">Khi bạn đặt thành Bật hoặc không đặt chính sách này, Chrome có thể hiện hộp thoại chọn tệp và người dùng có thể mở hộp thoại này.
 
       Khi bạn đặt chính sách này thành Tắt, bất cứ khi nào người dùng thực hiện thao tác làm kích hoạt hộp thoại chọn tệp (chẳng hạn như nhập dấu trang, tải tệp lên, lưu đường liên kết, v.v), một thông báo sẽ xuất hiện. Người dùng được xem là đã nhấp vào nút Hủy trên hộp thoại chọn tệp.</translation>
+<translation id="7636125652726482842">Tắt tính năng mã hoá tiêu đề RTP cho WebRTC</translation>
 <translation id="7637522465980672147">Bật tính năng điều khiển bằng khuôn mặt</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Cho phép sử dụng các thông báo hệ thống</translation>
@@ -11656,6 +11690,13 @@ Nếu bạn không đặt chính sách này, thì tính năng này sẽ được
 <translation id="8050080920415773384">In bản gốc</translation>
 <translation id="8056237304861875584">Chính sách Cho phép tiếp tục nhiệm vụ trong Trung tâm điều khiển điện thoại sẽ được bật.</translation>
 <translation id="8056273037819805106">Thông tin đăng nhập <ph name="PRODUCT_OS_NAME" /> sẽ được dùng để xác thực mạng với một proxy được quản lý.</translation>
+<translation id="8056285250219133363">Báo cáo các sự kiện bắt đầu và kết thúc trong phiên <ph name="CLASS_TOOLS_NAME" /> cho người dùng được liên kết.
+
+Nếu bạn đặt chính sách này thành True (Đúng), thì hệ thống sẽ báo cáo một sự kiện khi phiên <ph name="CLASS_TOOLS_NAME" /> mà người dùng tham gia với tư cách là học viên bắt đầu và báo cáo một sự kiện khác khi phiên đó kết thúc. Mỗi sự kiện bao gồm mã phiên, thời gian bắt đầu phiên do máy chủ <ph name="CLASS_TOOLS_NAME" /> ghi lại và thời lượng phiên theo lịch. Sự kiện kết thúc cũng bao gồm lý do phiên đó kết thúc, chẳng hạn như do giáo viên kết thúc phiên, hết thời lượng theo lịch hoặc người dùng đăng xuất trước khi phiên kết thúc.
+
+Nếu bạn không đặt hoặc đặt chính sách này thành False (Sai), thì các sự kiện trong phiên <ph name="CLASS_TOOLS_NAME" /> sẽ không được báo cáo.
+
+Chính sách này chỉ áp dụng cho những người dùng đã bật <ph name="CLASS_TOOLS_NAME" /> với tư cách là học viên thông qua chính sách <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Tài khoản được quản lý phải là tài khoản chính và không có tài khoản phụ, đồng thời người dùng có thể nhập dữ liệu duyệt web hiện có vào thời điểm tạo hồ sơ</translation>
 <translation id="8059164285174960932">URL nơi ứng dụng truy cập từ xa sẽ lấy mã thông báo xác thực</translation>
 <translation id="8059262352692096329">Danh sách mẫu URL. Yêu cầu mạng gửi tới thiết bị cục bộ, nếu được khởi tạo từ các trang web có nguồn gốc trùng khớp, sẽ không phải trải qua các bước kiểm tra <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13470,6 +13511,13 @@ Nếu bạn không đặt chính sách này thì theo mặc định, bong bóng 
       Nếu bạn đặt chính sách này thành Tắt, thì <ph name="PRODUCT_NAME" /> sẽ không cho phép cài đặt (và cập nhật) các tiện ích đó. Chính sách này không ảnh hưởng đến <ph name="PRODUCT_NAME" /> 78 trở lên.
 
       Nếu bạn không đặt chính sách này, thì chính sách này sẽ ở trạng thái Bật trong <ph name="PRODUCT_NAME" /> 73 đến 75 và Tắt trong <ph name="PRODUCT_NAME" /> 76 và 77.</translation>
+<translation id="93970466163985958">Nếu bạn không đặt hoặc đặt chính sách này thành Enabled (Bật), tính năng tối ưu hoá WPAD (Tự động phát hiện proxy web) sẽ bật trong <ph name="PRODUCT_NAME" />.
+
+      Nếu bạn đặt chính sách này thành Disabled (Tắt), tính năng tối ưu hoá WPAD sẽ tắt. Điều này khiến <ph name="PRODUCT_NAME" /> phải đợi máy chủ WPAD dựa trên DNS trong khoảng thời gian lâu hơn.
+
+      Cho dù bạn có đặt chính sách này hay không thì người dùng cũng không thể thay đổi chế độ cài đặt tối ưu hoá WPAD.
+
+      Trên <ph name="ANDROID_NAME" />, chính sách này chỉ có hiệu lực khi bạn bật tính năng tự động phát hiện proxy, chẳng hạn như thông qua chính sách <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Bộ thuật toán mật mã 3DES sẽ bị tắt trong TLS</translation>
 <translation id="940706688964479124">Danh sách các loại tệp tự động mở khi tải xuống</translation>
 <translation id="942977875497446094">Tự động chạy trình duyệt khi khởi động</translation>

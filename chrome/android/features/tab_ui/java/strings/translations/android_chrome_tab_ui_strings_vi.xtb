@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Loại bỏ thẻ.</translation>
 <translation id="4861953997778766866">Mọi người đều có thể thay đổi nhóm thẻ bạn đã chia sẻ</translation>
 <translation id="4871719318659334896">Đóng nhóm</translation>
+<translation id="4873349390401707819">Thêm các thẻ vào nội dung tìm kiếm</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Khôi phục và mở nhóm thẻ <ph name="TITLE_OF_GROUP" /> có <ph name="TABS_COUNT_ONE" /> thẻ, màu <ph name="COLOR_NAME" />.}other{Khôi phục và mở nhóm thẻ <ph name="TITLE_OF_GROUP" /> có <ph name="TABS_COUNT_MANY" /> thẻ, màu <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Mở</translation>
 <translation id="4894777338623123366">Đang chia sẻ màn hình thẻ</translation>

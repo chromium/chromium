@@ -2612,6 +2612,7 @@ l‘<ph name="BEGIN_LINK" />
 <translation id="3786224729726357296">Supprimer les autorisations et les données relatives aux sites pour <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Ligne statique</translation>
 <translation id="3787434344076711519">En attente de traduction</translation>
+<translation id="378881628763859478">Votre prochaine réunion est demain à <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Fichiers SharePoint et OneDrive</translation>
 <translation id="3789493399245366422">plein écran, plein-écran, maximiser, immersif, masquer la barre d'outils, présentation, F11</translation>
 <translation id="3789841737615482174">Installer</translation>
@@ -2893,6 +2894,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Paramètres enregistrés. Synchronisation lancée.</translation>
+<translation id="4090539374356483788">Aucune réunion aujourd'hui</translation>
 <translation id="4091346685368677743">Partager avec l'audio du système. Le son de cet appareil sera désactivé pour éviter l'effet Larsen.</translation>
 <translation id="4092709865241032354">Pour aider le gestionnaire de mots de passe Google à enregistrer vos renseignements de connexion, ajoutez votre nom d'utilisateur pour ce site</translation>
 <translation id="4093955363990068916">Fichier local :</translation>
@@ -4026,6 +4028,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5357010010552553606">Non autorisé à passer automatiquement au mode Plein écran</translation>
 <translation id="5359910752122114278">1 résultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> onglet</translation>
+<translation id="5361178654165527562">Les réunions des sept prochains jours s'affichent ici</translation>
 <translation id="5362741141255528695">Sélectionnez le fichier de clé privée.</translation>
 <translation id="536278396489099088">État du système ChromeOS et rapports connexes</translation>
 <translation id="5362916924854054326">Ne pas afficher les fichiers SharePoint et OneDrive</translation>
@@ -5633,6 +5636,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="71200494435060621">Se joindre en tant que <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Tirets intelligents</translation>
 <translation id="7123030151043029868">Autorisés à télécharger automatiquement plusieurs fichiers</translation>
+<translation id="7123552243137865079">Les réunions d'aujourd'hui et de demain s'affichent ici</translation>
 <translation id="7124712201233930202">Les politiques de votre organisation ne sont pas respectées</translation>
 <translation id="7125576351373654452">Connectez-vous pour récupérer vos extensions et plus encore sur tous vos appareils</translation>
 <translation id="7127980134843952133">Historique des téléchargements</translation>
@@ -6579,6 +6583,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8160775796528709999">Activez l'option de sous-titres instantanés dans les paramètres pour afficher les sous-titres de vos contenus vidéo et audio</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Reprendre la navigation</translation>
+<translation id="8162119658466024976">Votre prochaine réunion est <ph name="DAY" /> à <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Déplacer l'onglet vers une nouvelle fenêtre}one{Déplacer l'onglet vers une nouvelle fenêtre}other{Déplacer les onglets vers une nouvelle fenêtre}}</translation>
 <translation id="8163152278172770963">Ne pas autoriser les sites à entrer automatiquement l'Incrustation d'image</translation>
 <translation id="8163708146810922598">La plus ancienne</translation>

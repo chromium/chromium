@@ -863,6 +863,7 @@
 <translation id="93760716455950538">ChromeOS Flex রিস্টার্ট করুন</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google Search-এর সাথে ট্যাব শেয়ার করা বন্ধ করুন}one{Google Search-এর সাথে #টি ট্যাব শেয়ার করা বন্ধ করুন}other{Google Search-এর সাথে #টি ট্যাব শেয়ার করা বন্ধ করুন}}</translation>
 <translation id="945522503751344254">মতামত জানান</translation>
+<translation id="977913350136942227">Google Lens বন্ধ করুন</translation>
 <translation id="983803489796659991">ইনস্টলেশন করা যায়নি, কারণ আপডেট সার্ভারের অ্যাপ্লিকেশনের জন্য কোনও হ্যাশ ডেটা নেই।</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> ব্যবহার করে একটি Chrome প্রোফাইল থেকে আরেকটিতে পাল্টানো যায়</translation>
 </translationbundle>
