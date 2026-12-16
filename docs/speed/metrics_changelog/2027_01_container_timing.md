@@ -4,7 +4,7 @@
 
 Chrome 160 moves Container Timing paint attribution and `PerformanceContainerTiming` entry creation from presentation time to paint time, matching Element Timing and the updated [Container Timing specification](https://github.com/w3c/container-timing/pull/88).
 
-Previously, paints were attributed through the container tree when presentation feedback arrived, so DOM mutations, attribute edits, or element removals between paint and presentation could alter or drop the entry, and entries captured the `navigationId` active at presentation rather than paint. Starting in Chrome 160, Chrome resolves container roots, updates painted regions, and creates entries at the end of paint, then fills in `paintTime`, `presentationTime`, and `navigationId` when presentation completes. Removing or changing `containertiming`, or disconnecting a container root after paint, no longer alters entries already created for that paint.
+Previously, paints were attributed through the container tree when presentation feedback arrived, so DOM mutations, attribute edits, or element removals between paint and presentation could alter or drop the entry, and entries captured the `navigationId` active at presentation rather than paint. Starting in Chrome 160, Chrome resolves container roots, updates painted regions, and creates entries at the end of paint, then fills in `paintTime`, `presentationTime`, and the paint-time `navigationId` when presentation completes. Removing or changing `containertiming`, or disconnecting a container root after paint, no longer alters entries already created for that paint.
 
 References:
 

@@ -13,7 +13,7 @@ This is a list of changes to [Soft Navigation Heuristics](https://developer.chro
 * Chrome 156
   * Metric definition improvement: [Bypass LCP and `InteractionContentfulPaint` minimum entropy check for non-CORS cross-origin images](2026_10_lcp_soft_navigations.md)
   * Metric definition improvement: [Exclude Android WebView default video poster images from Paint Timing](2026_10_lcp_soft_navigations.md)
-  * Metric bug fix: Stop exposing pseudo-elements through `InteractionContentfulPaint.largestContentfulPaint.element` ([8545831](https://chromium-review.googlesource.com/c/chromium/src/+/8545831); backported to Chrome 156 Stable refresh `156.0.8078.42` via [8583283](https://chromium-review.googlesource.com/c/chromium/src/+/8583283) and ChromeOS Chrome 150 LTS `150.0.7871.287` via [8595540](https://chromium-review.googlesource.com/c/chromium/src/+/8595540)).
+  * Metric bug fix: Stop exposing pseudo-elements through `InteractionContentfulPaint.largestContentfulPaint.element` ([8545831](https://chromium-review.googlesource.com/c/chromium/src/+/8545831); backported to Chrome 156 starting in `156.0.8078.42` via [8583283](https://chromium-review.googlesource.com/c/chromium/src/+/8583283) and ChromeOS Chrome 150 LTS `150.0.7871.287` via [8595540](https://chromium-review.googlesource.com/c/chromium/src/+/8595540)).
 * Chrome 154
   * Metric bug fix: Ignore out-of-lifecycle paints (such as printing and drag-image rendering) during paint timing so they do not emit spurious `InteractionContentfulPaint` entries ([8262301](https://chromium-review.googlesource.com/c/chromium/src/+/8262301)).
 * Chrome 151

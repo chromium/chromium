@@ -2,6 +2,8 @@
 
 This is a list of changes to [Container Timing](https://w3c.github.io/container-timing/).
 
+* Chrome 161
+  * Metric definition improvement: [Align Container Timing image reporting with Paint Timing](2027_01_container_timing_2.md)
 * Chrome 160
   * Metric definition improvement: [Attribute paints and create PerformanceContainerTiming entries at paint time](2027_01_container_timing.md)
   * Metric definition improvement: [Stop recording paints per container root after user input or scroll](2027_01_container_timing.md)
