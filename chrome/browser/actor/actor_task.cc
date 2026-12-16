@@ -619,6 +619,11 @@ void ActorTask::Stop(StoppedReason stop_reason) {
     result_code = mojom::ActionResultCode::kUserNavigatedAway;
   }
 
+  // Set before running `callback_for_act_` so the client can read
+  // stopped_reason() while handling the interrupted Act. The task counts as
+  // stopping from here on.
+  stopped_reason_ = stop_reason;
+
   if (callback_for_act_) {
     // A task can be stopped while still in `kCreated` or `kReflecting` if an
     // Act request is waiting on asynchronous tab addition before transitioning
@@ -636,7 +641,6 @@ void ActorTask::Stop(StoppedReason stop_reason) {
 
   end_time_ = base::Time::Now();
   State final_state = GetTaskStateFromStoppedReason(stop_reason);
-  stopped_reason_ = stop_reason;
   // Remove all the tabs from the task.
   ActorSurfaceHandle last_actor_surface_handle;
   while (!controlled_tabs_.empty()) {

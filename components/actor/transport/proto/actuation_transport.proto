@@ -49,7 +49,7 @@ message ServerToBrowserPayload {
 
 // Root container for upstream actuation messages sent from the browser to the
 // server.
-// Next ID: 9
+// Next ID: 10
 message BrowserToServerPayload {
   // Task identifier echoed from the originating ServerToBrowserPayload.task_id.
   string task_id = 1;
@@ -76,6 +76,10 @@ message BrowserToServerPayload {
 
     // Result of a ResolveYieldRequest.
     ResolveYieldResponse resolve_yield = 8;
+
+    // Sent instead of the response to a request when the task is no longer
+    // running in the browser.
+    TaskStopped task_stopped = 9;
   }
 }
 
@@ -640,6 +644,38 @@ message StopTaskResponse {
 
   // Outcome of the stop task request.
   Status status = 1;
+}
+
+// Upstream message indicating the task is no longer running in the browser.
+// The browser no longer knows the task, so later requests for it fail.
+// Next ID: 2
+message TaskStopped {
+  // Why the task stopped.
+  enum Reason {
+    // Unset or unrecognized reason. Treated as an unrecoverable error.
+    REASON_UNSPECIFIED = 0;
+
+    // The user explicitly stopped the task from browser UI.
+    STOPPED_BY_USER = 1;
+
+    // The user manually navigated the acting tab away.
+    USER_NAVIGATED_AWAY = 2;
+
+    // The acting tab was closed or detached.
+    TAB_DETACHED = 3;
+
+    // The browser or profile is shutting down.
+    BROWSER_SHUTDOWN = 4;
+
+    // The task stopped due to an internal browser failure.
+    CHROME_FAILURE = 5;
+
+    // The requested task_id is unknown or already stopped.
+    TASK_NOT_FOUND = 6;
+  }
+
+  // Why the task stopped.
+  Reason reason = 1;
 }
 
 // Downstream request to pause an active task.

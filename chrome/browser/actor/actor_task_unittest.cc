@@ -1140,6 +1140,27 @@ TEST_F(ActorTaskTest, CancelOngoingActions) {
             mojom::ActionResultCode::kTaskPaused);
 }
 
+TEST_F(ActorTaskTest, StoppedReasonIsSetWhenStopRunsActCallback) {
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(
+      std::make_unique<FakeToolRequest>(on_invoke_future.GetCallback(),
+                                        /*on_destroy=*/base::DoNothing()));
+  std::optional<ActorTask::StoppedReason> stopped_reason_in_callback;
+  task_->Act(
+      std::move(actions),
+      base::BindLambdaForTesting(
+          [&](std::vector<ToolResultWithLatencyInfo>, TabObservationStrategy) {
+            stopped_reason_in_callback = task_->stopped_reason();
+          }));
+  ASSERT_TRUE(on_invoke_future.Wait());
+
+  task_->Stop(ActorTask::StoppedReason::kStoppedByUser);
+
+  EXPECT_EQ(stopped_reason_in_callback,
+            ActorTask::StoppedReason::kStoppedByUser);
+}
+
 TEST_F(ActorTaskTest, ActEdgeCases) {
   // Case 1: Act when paused.
   ExpectStateChangeNotification(ActorTask::State::kPausedByActor);

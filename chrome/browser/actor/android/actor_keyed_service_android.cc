@@ -158,7 +158,7 @@ void ActorKeyedServiceAndroid::NotifyBackgroundSetupFailed(
 
 void ActorKeyedServiceAndroid::OnTaskStateChanged(ActorTask& task) {
   JNIEnv* env = AttachCurrentThread();
-  if (task.stopped_reason().has_value()) {
+  if (task.IsCompleted() && task.stopped_reason().has_value()) {
     Java_ActorKeyedService_onTaskStopped(
         env, java_obj_, task.id().GetUnsafeValue(),
         static_cast<int>(task.stopped_reason().value()));
