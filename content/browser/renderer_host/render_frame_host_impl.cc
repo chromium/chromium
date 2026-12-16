@@ -2091,7 +2091,7 @@ bool DoesParentAllowUnboundedElementEscape(RenderFrameHostImpl* child) {
 // Intersecting with ancestor clip rects would partially fix this; ancestor
 // content painted over the iframe can't be accounted for this way. The
 // renderer has the same issue in
-// LayoutObject::AbsoluteBoundingBoxRectForUnboundedElement().
+// blink::ComputeUnboundedElementBounds().
 gfx::Rect GetFrameBoundsInScreen(RenderFrameHostImpl* rfh,
                                  RenderWidgetHostViewBase* root_view) {
   auto* view = static_cast<RenderWidgetHostViewBase*>(

@@ -65,6 +65,7 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "ui/base/mojom/window_show_state.mojom-blink.h"
 #include "ui/display/screen_info.h"
+#include "ui/gfx/geometry/insets.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "components/stylus_handwriting/win/features.h"
@@ -3796,6 +3797,62 @@ class WebFrameWidgetUnboundedSimTest : public SimTest {
         Compositor().LayerTreeHost()->GetSettings().enable_unbounded_element);
   }
 
+ protected:
+  // Enables unbounded elements with `privilege`, sets up a 400x300 viewport on
+  // a 1000x800 screen, shows the element with id `id` (with a user activation
+  // unless privileged) and runs a frame. Returns the element, or null.
+  HTMLElement* ShowUnboundedElementWithId(
+      const char* id,
+      WebV8Features::UnboundedElementPrivilege privilege) {
+    ContextFeatureSettings::From(
+        MainFrame().GetFrame()->DomWindow(),
+        ContextFeatureSettings::CreationMode::kCreateIfNotExists)
+        ->EnableUnboundedElement(privilege);
+
+    VisualProperties visual_properties;
+    visual_properties.screen_infos =
+        display::ScreenInfos(display::ScreenInfo());
+    visual_properties.screen_infos.mutable_current().rect =
+        gfx::Rect(0, 0, 1000, 800);
+    visual_properties.screen_infos.mutable_current().available_rect =
+        gfx::Rect(0, 0, 1000, 800);
+    visual_properties.new_size_device_px = gfx::Size(400, 300);
+    visual_properties.compositor_viewport_pixel_rect = gfx::Rect(400, 300);
+    GetWebFrameWidget().ApplyVisualProperties(visual_properties);
+    GetWebFrameWidget().widget_base_for_testing()->UpdateScreenRects(
+        gfx::Rect(0, 0, 400, 300), gfx::Rect(0, 0, 400, 300),
+        base::DoNothing());
+    Compositor().BeginFrame();
+
+    auto* element =
+        To<HTMLElement>(GetDocument().getElementById(AtomicString(id)));
+    if (!element) {
+      return nullptr;
+    }
+    if (privilege != WebV8Features::UnboundedElementPrivilege::kPrivileged) {
+      LocalFrame::NotifyUserActivation(
+          MainFrame().GetFrame(),
+          mojom::blink::UserActivationNotificationType::kTest);
+    }
+    ScriptState* script_state =
+        ToScriptStateForMainWorld(MainFrame().GetFrame());
+    ScriptState::Scope scope(script_state);
+    element->showUnboundedElement(script_state,
+                                  ShowUnboundedElementOptions::Create());
+    // Sends the ink overflow insets.
+    Compositor().BeginFrame();
+    return element;
+  }
+
+  // Returns the last sent bounds of `element` inset by the last sent ink
+  // overflow insets.
+  gfx::Rect LastSentBoundsWithoutInkOverflow(const HTMLElement& element) {
+    gfx::Rect bounds = element.LastSentUnboundedBounds();
+    bounds.Inset(
+        GetWebFrameWidget().LastSentUnboundedInkOverflowInsetsForTesting());
+    return bounds;
+  }
+
  private:
   ScopedUnboundedElementForTest scoped_unbounded_{true};
 };
@@ -4214,6 +4271,239 @@ TEST_F(WebFrameWidgetUnboundedSimTest,
   ASSERT_TRUE(Compositor().NeedsBeginFrame());
   Compositor().BeginFrame();
   EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(30, 10, 80, 120));
+}
+
+TEST_F(WebFrameWidgetUnboundedSimTest, UnboundedBoundsWithoutInkOverflow) {
+  SimRequest request("https://example.com/shadow.html", "text/html");
+  LoadURL("https://example.com/shadow.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 60px;
+        width: 100px;
+        height: 80px;
+        box-shadow: 0 0 0 20px rgba(0, 0, 0, 0.2);
+      }
+      #child {
+        position: relative;
+        left: 70px;
+        top: 20px;
+        width: 50px;
+        height: 30px;
+        box-shadow: 0 0 0 15px rgba(0, 0, 0, 0.2);
+      }
+    </style>
+    <div id="menu" unbounded></div>
+  )HTML");
+
+  HTMLElement* menu = ShowUnboundedElementWithId(
+      "menu", WebV8Features::UnboundedElementPrivilege::kPrivileged);
+  ASSERT_TRUE(menu);
+  ASSERT_TRUE(menu->IsUnboundedElementActive());
+
+  // Visual bounds include the box-shadow; hit-test bounds don't.
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(30, 40, 140, 120));
+  EXPECT_EQ(LastSentBoundsWithoutInkOverflow(*menu),
+            gfx::Rect(50, 60, 100, 80));
+
+  // A child's border box counts, but not its box-shadow.
+  auto* child = GetDocument().CreateRawElement(html_names::kDivTag);
+  child->setAttribute(html_names::kIdAttr, AtomicString("child"));
+  menu->AppendChild(child);
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(30, 40, 155, 120));
+  EXPECT_EQ(LastSentBoundsWithoutInkOverflow(*menu),
+            gfx::Rect(50, 60, 120, 80));
+
+  // Clipped overflow doesn't count.
+  menu->SetInlineStyleProperty(CSSPropertyID::kOverflow, "hidden");
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(30, 40, 140, 120));
+  EXPECT_EQ(LastSentBoundsWithoutInkOverflow(*menu),
+            gfx::Rect(50, 60, 100, 80));
+
+  // Nor does a drop-shadow filter.
+  menu->SetInlineStyleProperty(CSSPropertyID::kBoxShadow, "none");
+  menu->SetInlineStyleProperty(CSSPropertyID::kFilter,
+                               "drop-shadow(10px 10px 0px black)");
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(50, 60, 110, 90));
+  EXPECT_EQ(LastSentBoundsWithoutInkOverflow(*menu),
+            gfx::Rect(50, 60, 100, 80));
+
+  // clip-path clips both.
+  menu->SetInlineStyleProperty(CSSPropertyID::kFilter, "none");
+  menu->SetInlineStyleProperty(CSSPropertyID::kClipPath, "inset(10px)");
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(60, 70, 80, 60));
+  EXPECT_EQ(LastSentBoundsWithoutInkOverflow(*menu), gfx::Rect(60, 70, 80, 60));
+}
+
+// Unprivileged documents send no ink overflow insets.
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       UnboundedInkOverflowInsetsEmptyWithoutPrivilege) {
+  ScopedUnsafeUnboundedElementOnTheOpenWebForTest open_web(true);
+
+  SimRequest request("https://example.com/shadow.html", "text/html");
+  LoadURL("https://example.com/shadow.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 60px;
+        width: 100px;
+        height: 80px;
+        box-shadow: 0 0 0 20px rgba(0, 0, 0, 0.2);
+      }
+    </style>
+    <div id="menu" unbounded></div>
+  )HTML");
+
+  HTMLElement* menu = ShowUnboundedElementWithId(
+      "menu", WebV8Features::UnboundedElementPrivilege::kNone);
+  ASSERT_TRUE(menu);
+  ASSERT_TRUE(menu->IsUnboundedElementActive());
+
+  // Force another bounds update.
+  menu->SetInlineStyleProperty(CSSPropertyID::kBoxShadow,
+                               "0 0 0 30px rgba(0, 0, 0, 0.2)");
+  Compositor().BeginFrame();
+
+  EXPECT_EQ(menu, GetWebFrameWidget().GetActiveUnboundedElement());
+  const gfx::Rect bounds = menu->LastSentUnboundedBounds();
+  EXPECT_GT(bounds.width(), 100);
+  EXPECT_GT(bounds.height(), 80);
+  EXPECT_EQ(gfx::Insets(),
+            GetWebFrameWidget().LastSentUnboundedInkOverflowInsetsForTesting());
+}
+
+// Overflow into an `overflow-clip-margin` takes input; overflow beyond doesn't.
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       UnboundedBoundsWithoutInkOverflowIncludeOverflowClipMargin) {
+  SimRequest request("https://example.com/clip.html", "text/html");
+  LoadURL("https://example.com/clip.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 60px;
+        width: 100px;
+        height: 80px;
+        overflow: clip;
+        overflow-clip-margin: 20px;
+      }
+      #child {
+        width: 140px;
+        height: 30px;
+      }
+    </style>
+    <div id="menu" unbounded><div id="child"></div></div>
+  )HTML");
+
+  HTMLElement* menu = ShowUnboundedElementWithId(
+      "menu", WebV8Features::UnboundedElementPrivilege::kPrivileged);
+  ASSERT_TRUE(menu);
+  ASSERT_TRUE(menu->IsUnboundedElementActive());
+
+  // 40px of overflow, of which the 20px margin shows.
+  EXPECT_EQ(gfx::Rect(50, 60, 120, 80),
+            LastSentBoundsWithoutInkOverflow(*menu));
+}
+
+// The content of an `overflow: visible` `<svg>` outside of its box takes input.
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       UnboundedBoundsWithoutInkOverflowIncludeSvgOverflow) {
+  SimRequest request("https://example.com/svg.html", "text/html");
+  LoadURL("https://example.com/svg.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 60px;
+        width: 100px;
+        height: 80px;
+      }
+      svg {
+        display: block;
+        overflow: visible;
+      }
+    </style>
+    <div id="menu" unbounded>
+      <svg width="100" height="80"><rect width="140" height="30"/></svg>
+    </div>
+  )HTML");
+
+  HTMLElement* menu = ShowUnboundedElementWithId(
+      "menu", WebV8Features::UnboundedElementPrivilege::kPrivileged);
+  ASSERT_TRUE(menu);
+  ASSERT_TRUE(menu->IsUnboundedElementActive());
+
+  // The rect overflows the 100px wide box by 40px to the right.
+  EXPECT_EQ(gfx::Rect(50, 60, 140, 80), menu->LastSentUnboundedBounds());
+  EXPECT_EQ(gfx::Rect(50, 60, 140, 80),
+            LastSentBoundsWithoutInkOverflow(*menu));
+}
+
+// What an `<svg>` clips of its content doesn't take input, also with an
+// `overflow-clip-margin` or when it clips along one axis only. The box-shadow
+// makes the window larger than what the `<svg>` shows.
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       UnboundedBoundsWithoutInkOverflowExcludeClippedSvgOverflow) {
+  SimRequest request("https://example.com/svg.html", "text/html");
+  LoadURL("https://example.com/svg.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 60px;
+        width: 100px;
+        height: 80px;
+        box-shadow: 0 0 0 50px rgba(0, 0, 0, 0.2);
+      }
+      svg {
+        display: block;
+        overflow: clip;
+        overflow-clip-margin: 10px;
+      }
+    </style>
+    <div id="menu" unbounded>
+      <svg width="100" height="80"><rect width="140" height="120"/></svg>
+    </div>
+  )HTML");
+
+  HTMLElement* menu = ShowUnboundedElementWithId(
+      "menu", WebV8Features::UnboundedElementPrivilege::kPrivileged);
+  ASSERT_TRUE(menu);
+  ASSERT_TRUE(menu->IsUnboundedElementActive());
+
+  // The rect overflows the 100x80 box by 40px on each axis, of which the 10px
+  // margin shows.
+  EXPECT_EQ(gfx::Rect(50, 60, 110, 90),
+            LastSentBoundsWithoutInkOverflow(*menu));
+
+  // Clipped along x only, all of the overflow along y shows.
+  Element* svg = GetDocument().QuerySelector(AtomicString("svg"));
+  ASSERT_TRUE(svg);
+  svg->SetInlineStyleProperty(CSSPropertyID::kOverflowY, "visible");
+  Compositor().BeginFrame();
+  EXPECT_EQ(gfx::Rect(50, 60, 100, 120),
+            LastSentBoundsWithoutInkOverflow(*menu));
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

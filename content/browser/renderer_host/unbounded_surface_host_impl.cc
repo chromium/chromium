@@ -83,8 +83,20 @@ void UnboundedSurfaceHostImpl::GetCompositorFrameSink(
 }
 
 // Run when zoom happens or the element's bounds change in the renderer.
-void UnboundedSurfaceHostImpl::UpdateBounds(const gfx::Rect& bounds_in_dips) {
+void UnboundedSurfaceHostImpl::UpdateBounds(
+    const gfx::Rect& bounds_in_dips,
+    const gfx::Insets& ink_overflow_insets_in_dips) {
+  if (ink_overflow_insets_in_dips.top() < 0 ||
+      ink_overflow_insets_in_dips.left() < 0 ||
+      ink_overflow_insets_in_dips.bottom() < 0 ||
+      ink_overflow_insets_in_dips.right() < 0 ||
+      ink_overflow_insets_in_dips.width() > bounds_in_dips.width() ||
+      ink_overflow_insets_in_dips.height() > bounds_in_dips.height()) {
+    receiver_.ReportBadMessage("Ink overflow insets don't fit in the bounds");
+    return;
+  }
   bounds_in_dips_ = bounds_in_dips;
+  ink_overflow_insets_in_dips_ = ink_overflow_insets_in_dips;
   if (!window_ || !root_view_ || !frame_view_) {
     return;
   }
@@ -146,7 +158,10 @@ void UnboundedSurfaceHostImpl::OnTargetViewMoved() {
   gfx::Rect bounds_in_screen = ConstrainBounds(bounds_in_dips_);
   if (bounds_in_screen != bounds_in_screen_) {
     ApplyWindowBounds(bounds_in_screen);
+    return;
   }
+  // The element may move within a constrained window.
+  window_->SetHitTestInsets(ComputeHitTestInsets());
 }
 
 void UnboundedSurfaceHostImpl::OnLocalSurfaceIdChanged() {
@@ -158,6 +173,8 @@ void UnboundedSurfaceHostImpl::ApplyWindowBounds(
   CHECK(window_);
   const viz::LocalSurfaceId previous_id = window_->GetLocalSurfaceId();
   bounds_in_screen_ = bounds_in_screen;
+  // Before SetBounds(), which may update the platform input region.
+  window_->SetHitTestInsets(ComputeHitTestInsets());
   window_->SetBounds(bounds_in_screen_);
   if (window_->GetLocalSurfaceId() != previous_id) {
     NotifySurfaceAllocated();
@@ -196,6 +213,42 @@ gfx::Rect UnboundedSurfaceHostImpl::ConstrainBounds(
     constrained_bounds = gfx::Rect(clamped_x, clamped_y, 1, 1);
   }
   return constrained_bounds;
+}
+
+gfx::Insets UnboundedSurfaceHostImpl::ComputeHitTestInsets() const {
+  CHECK(root_view_);
+  if (ink_overflow_insets_in_dips_.IsEmpty()) {
+    return gfx::Insets();
+  }
+  // Painting over content while letting input through to it could enable
+  // clickjacking, so only privileged documents in privileged pages get this.
+  auto& render_frame_host_impl =
+      static_cast<RenderFrameHostImpl&>(render_frame_host());
+  if (render_frame_host_impl.GetUnboundedElementAuth() !=
+          RenderFrameHostImpl::UnboundedElementAuth::kAllowedPrivileged ||
+      render_frame_host_impl.GetOutermostMainFrame()
+              ->GetUnboundedElementAuth() !=
+          RenderFrameHostImpl::UnboundedElementAuth::kAllowedPrivileged) {
+    return gfx::Insets();
+  }
+  // The window bounds are converted and constrained, so map the hit-test area
+  // to the screen too. An empty area isn't mapped: a rotation could turn it
+  // into a non-empty bounding box.
+  gfx::Rect hit_test_bounds_in_dips = bounds_in_dips_;
+  hit_test_bounds_in_dips.Inset(ink_overflow_insets_in_dips_);
+  gfx::Rect hit_test_bounds_in_screen;
+  if (!hit_test_bounds_in_dips.IsEmpty()) {
+    hit_test_bounds_in_screen =
+        root_view_->ConvertSubframeBoundsToScreenWithoutConstraints(
+            hit_test_bounds_in_dips, frame_view_.get());
+    hit_test_bounds_in_screen.Intersect(bounds_in_screen_);
+  }
+  if (hit_test_bounds_in_screen.IsEmpty()) {
+    // Nothing can be hit.
+    hit_test_bounds_in_screen =
+        gfx::Rect(bounds_in_screen_.origin(), gfx::Size());
+  }
+  return bounds_in_screen_.InsetsFrom(hit_test_bounds_in_screen);
 }
 
 void UnboundedSurfaceHostImpl::NotifySurfaceAllocated() {

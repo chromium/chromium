@@ -23,7 +23,12 @@
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/hit_test.h"
 #include "ui/events/gestures/motion_event_aura.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/wm/public/activation_change_observer.h"
+
+namespace aura {
+class WindowTargeter;
+}
 
 namespace ui {
 class Layer;
@@ -52,6 +57,8 @@ class UnboundedSurfaceWindowAura : public UnboundedSurfaceWindow,
   bool IsValid() const override;
   gfx::NativeWindow GetNativeWindow() const override;
   void SetBounds(const gfx::Rect& bounds_in_screen) override;
+  void SetHitTestInsets(const gfx::Insets& insets) override;
+  gfx::Rect GetHitTestBounds() const override;
   viz::FrameSinkId GetFrameSinkId() const override;
   viz::LocalSurfaceId GetLocalSurfaceId() const override;
   void GetCompositorFrameSink(
@@ -124,6 +131,11 @@ class UnboundedSurfaceWindowAura : public UnboundedSurfaceWindow,
   // such as an HTML date picker attached via
   // RenderWidgetHostViewAura::InitAsPopup).
   bool IsInOwnerView(aura::Window* window) const;
+  // Returns the top-level window that hosts only `window_`, on platforms that
+  // give `window_` one of its own (desktop Aura). Null otherwise.
+  aura::Window* GetTopLevelHostWindow();
+  // Applies `hit_test_insets_` to event targeting.
+  void UpdateHitTestArea();
 
   viz::FrameSinkId frame_sink_id_;
   viz::FrameSinkId parent_frame_sink_id_;
@@ -131,6 +143,10 @@ class UnboundedSurfaceWindowAura : public UnboundedSurfaceWindow,
   std::unique_ptr<aura::Window> window_;
   raw_ptr<aura::Window> root_window_ = nullptr;
   float last_device_scale_factor_ = 0.0f;
+  gfx::Insets hit_test_insets_;
+  // The targeters that UpdateHitTestArea() installed, while they exist.
+  base::WeakPtr<aura::WindowTargeter> window_targeter_;
+  base::WeakPtr<aura::WindowTargeter> top_level_targeter_;
   ui::MotionEventAura pointer_state_;
   std::unique_ptr<DebugBorderDelegate> debug_border_delegate_;
   std::unique_ptr<ui::Layer> debug_border_layer_;

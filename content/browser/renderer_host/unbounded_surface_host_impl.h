@@ -14,6 +14,7 @@
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace content {
@@ -46,7 +47,8 @@ class CONTENT_EXPORT UnboundedSurfaceHostImpl
       mojo::PendingReceiver<viz::mojom::CompositorFrameSink> sink,
       mojo::PendingRemote<viz::mojom::CompositorFrameSinkClient> client)
       override;
-  void UpdateBounds(const gfx::Rect& bounds_in_dips) override;
+  void UpdateBounds(const gfx::Rect& bounds_in_dips,
+                    const gfx::Insets& ink_overflow_insets_in_dips) override;
   void DidPresentFrameAfterDismissal() override;
   void DidCancelDismissal() override;
 
@@ -75,6 +77,11 @@ class CONTENT_EXPORT UnboundedSurfaceHostImpl
   // what the requesting document is allowed to cover.
   gfx::Rect ConstrainBounds(const gfx::Rect& bounds_in_dips);
 
+  // Returns the insets, relative to `bounds_in_screen_`, of the part of the
+  // window that takes input: in privileged documents, all but the ink
+  // overflow. Events over the rest go to what is beneath.
+  gfx::Insets ComputeHitTestInsets() const;
+
   // Moves/resizes `window_` to `bounds_in_screen`, notifying the renderer if a
   // new LocalSurfaceId was allocated (e.g. on a DSF change).
   void ApplyWindowBounds(const gfx::Rect& bounds_in_screen);
@@ -91,6 +98,9 @@ class CONTENT_EXPORT UnboundedSurfaceHostImpl
 
   // The latest bounds sent by the renderer, relative to `frame_view_`.
   gfx::Rect bounds_in_dips_;
+  // The latest ink overflow insets sent by the renderer, relative to
+  // `bounds_in_dips_`.
+  gfx::Insets ink_overflow_insets_in_dips_;
   // The screen bounds last applied to `window_`.
   gfx::Rect bounds_in_screen_;
 

@@ -246,6 +246,11 @@ class AURA_EXPORT WindowTreeHost : public ui::ImeKeyEventDispatcher,
   // bounds exposed to web content exclude them.
   virtual gfx::Insets GetInvisibleFrameInsetsInDIP() const;
 
+  // Called when the hit-test area of the window that fills this host may have
+  // changed without a bounds change (e.g. its WindowTargeter's insets did), so
+  // that hosts that mirror it to the platform window's input region update it.
+  virtual void OnWindowHitTestAreaChanged();
+
   // Sets the OS capture to the root window.
   virtual void SetCapture() = 0;
 
