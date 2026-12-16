@@ -363,6 +363,92 @@ suite('NewTabPageModulesCalendarTest', () => {
           assertFalse(eventElements[3]!.doubleBooked);
           assertEquals(0, eventElements[3]!.additionalEventsCount);
         });
+
+    test(
+        'hides overflowing rows and pins footer in constrained widget height',
+        async () => {
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          loadTimeData.overrideValues({widgetPlatformEnabled: true});
+          windowProxy.setResultFor(
+              'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+
+          const host = document.createElement('div');
+          host.setAttribute('widget-platform-enabled', '');
+          host.style.display = 'flex';
+          host.style.flexDirection = 'column';
+          host.style.width = '280px';
+          host.style.height = '296px';
+
+          element = document.createElement('ntp-calendar');
+          host.append(element);
+          document.body.append(host);
+          element.events = [
+            createEvent(0, {
+              startTime: toTime(new Date('2024-07-01T10:30:00')),
+              endTime: toTime(new Date('2024-07-01T11:00:00')),
+            }),
+            createEvent(1, {
+              startTime: toTime(new Date('2024-07-01T11:30:00')),
+              endTime: toTime(new Date('2024-07-01T12:00:00')),
+            }),
+            createEvent(2, {
+              startTime: toTime(new Date('2024-07-01T12:30:00')),
+              endTime: toTime(new Date('2024-07-01T13:00:00')),
+            }),
+            createEvent(3, {
+              startTime: toTime(new Date('2024-07-01T13:30:00')),
+              endTime: toTime(new Date('2024-07-01T14:00:00')),
+            }),
+            createEvent(4, {
+              startTime: toTime(new Date('2024-07-01T14:30:00')),
+              endTime: toTime(new Date('2024-07-01T15:00:00')),
+            }),
+          ];
+          await microtasksFinished();
+          await new Promise(resolve => requestAnimationFrame(resolve));
+
+          const hostRect = host.getBoundingClientRect();
+          const seeMoreRect = element.$.seeMore.getBoundingClientRect();
+          assertTrue(Math.abs(seeMoreRect.height - 46) <= 1);
+          assertTrue(Math.abs(seeMoreRect.bottom - hostRect.bottom) <= 1);
+
+          const footerLink =
+              element.$.seeMore.querySelector<HTMLAnchorElement>('a');
+          assertTrue(!!footerLink);
+          assertTrue(Math.abs(footerLink.getBoundingClientRect().height - 36) <=
+                     1);
+
+          const rows = Array.from(
+              element.shadowRoot.querySelectorAll<HTMLElement>(
+                  '#eventsList > .row'));
+          assertEquals(5, rows.length);
+          const listRect =
+              element.shadowRoot.querySelector('#eventsList')!
+                  .getBoundingClientRect();
+          const visibleRows = rows.filter(row => !row.hidden);
+          const hiddenRows = rows.filter(row => row.hidden);
+          assertTrue(visibleRows.length >= 1);
+          assertTrue(hiddenRows.length >= 1);
+          for (const row of visibleRows) {
+            assertTrue(row.getBoundingClientRect().bottom <=
+                       listRect.bottom + 0.5);
+          }
+
+          // Growing the widget reveals previously hidden rows and keeps the
+          // footer pinned at the bottom even for a single expanded event.
+          host.style.height = '500px';
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await microtasksFinished();
+          assertEquals(5, rows.filter(row => !row.hidden).length);
+
+          element.events = [element.events[0]!];
+          await microtasksFinished();
+          assertTrue(
+              Math.abs(
+                  element.$.seeMore.getBoundingClientRect().bottom -
+                  host.getBoundingClientRect().bottom) <= 1);
+        });
   });
 
   suite('zero state', () => {

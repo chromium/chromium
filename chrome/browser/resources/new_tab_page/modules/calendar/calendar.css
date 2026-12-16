@@ -146,16 +146,17 @@ a:focus-visible {
 
 :host-context([widget-platform-enabled]) #timeline {
   flex-shrink: 0;
+  margin-bottom: 12px;
 }
 
 :host-context([widget-platform-enabled]) #eventsList {
-  border-radius: 12px;
+  border-radius: var(--ntp-module-item-border-radius, 16px);
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-height: 0;
-  overflow: clip;
+  overflow: hidden;
 }
 
 :host-context([widget-platform-enabled]) #eventsList > .row {
@@ -167,14 +168,13 @@ a:focus-visible {
   padding: 0;
 }
 
-:host-context([widget-platform-enabled]) #eventsList > .row:first-of-type {
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+:host-context([widget-platform-enabled]) #eventsList > .row[hidden] {
+  display: none;
 }
 
-:host-context([widget-platform-enabled]) #eventsList > .row:last-of-type {
-  border-bottom-left-radius: 12px;
-  border-bottom-right-radius: 12px;
+:host-context([widget-platform-enabled]) #eventsList > .row:first-of-type {
+  border-top-left-radius: var(--ntp-module-item-border-radius, 16px);
+  border-top-right-radius: var(--ntp-module-item-border-radius, 16px);
 }
 
 :host-context([widget-platform-enabled])
@@ -182,33 +182,44 @@ a:focus-visible {
   margin-bottom: 0;
 }
 
-:host-context([widget-platform-enabled]) #eventsList + #seeMore.row {
-  background-color: transparent;
-  border-radius: 0;
-  flex-shrink: 0;
-  margin: 8px 0 0;
-  padding: 0;
-}
-
 :host-context([widget-platform-enabled])
-    #eventsList:not(:has(> .row)) + #seeMore.row {
-  margin-top: 0;
+    #eventsList > .row:nth-last-child(1 of :not([hidden])) {
+  border-bottom-left-radius: var(--ntp-module-item-border-radius, 16px);
+  border-bottom-right-radius: var(--ntp-module-item-border-radius, 16px);
 }
 
-:host-context([widget-platform-enabled]) #seeMore {
+:host-context([widget-platform-enabled]) #seeMore,
+:host-context([widget-platform-enabled]) #eventsList + #seeMore.row,
+:host-context([widget-platform-enabled])
+    #eventsList:has(> .row:is([expanded], [double-booked]):last-child) +
+    #seeMore {
+  align-items: flex-end;
   background-color: transparent;
   border-radius: 0;
+  box-sizing: border-box;
+  display: flex;
   flex-shrink: 0;
-  margin-bottom: 0;
+  height: 46px;
+  margin: 0;
   margin-top: auto;
-  padding: 0;
+  padding: 10px 0 0;
 }
 
 :host-context([widget-platform-enabled]) #seeMore a {
-  border-radius: 8px;
-  display: inline-block;
-  padding: 4px 2px;
+  align-items: center;
+  border-radius: 100px;
+  display: inline-flex;
+  height: 36px;
+  padding: 0 12px;
   width: auto;
+}
+
+:host-context([widget-platform-enabled]) #seeMore:hover #hoverContainer {
+  display: none;
+}
+
+:host-context([widget-platform-enabled]) #seeMore a:hover #hoverContainer {
+  display: block;
 }
 
 #zeroState {

@@ -216,14 +216,14 @@
   column-gap: 10px;
   flex: 1;
   min-width: 0;
-  padding-block: 9px;
+  padding-block: 10px;
   padding-inline: 12px 14px;
 }
 
 :host([widget-platform-enabled][expanded]) #header {
   align-items: flex-start;
   font-weight: 400;
-  padding-block: 12px;
+  padding-block: 16px;
 }
 
 :host([widget-platform-enabled]) #startTime {
