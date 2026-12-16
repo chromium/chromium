@@ -289,6 +289,15 @@ ActivityType TabModelJniBridge::GetActivityTypeForTesting() {
   return activity_type();
 }
 
+void TabModelJniBridge::ReverseSplitForTesting(
+    const split_tabs::SplitTabId& split_id) {
+  CHECK_IS_TEST();
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> jobj = java_object_.get(env);
+  Java_TabModelJniBridge_reverseSplitForTesting(  // IN-TEST
+      env, jobj, split_id);
+}
+
 void TabModelJniBridge::SetSplitTabVisualDataForTesting(
     const split_tabs::SplitTabId& split_id,
     const split_tabs::SplitTabVisualData& visual_data) {

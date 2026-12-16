@@ -5465,6 +5465,30 @@ public class TabCollectionTabModelImplTest {
                                 splitTabId, visualData, updatedVisualData)),
                 modelObserver.mEvents);
 
+        // Act & Assert: reverseSplit
+        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.reverseSplit(splitTabId));
+        assertEquals(
+                new SplitTabData(
+                        splitTabId, List.of(incognitoTab2, incognitoTab1), updatedVisualData),
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> incognitoModel.getSplitTabData(splitTabId)));
+        assertEquals(
+                List.of(incognitoTab2, incognitoTab1),
+                incognitoModel.getForegroundTabsSupplier().get());
+        assertEquals(
+                List.of(
+                        new TestTabModelObserver.SplitTabAddedEvent(
+                                splitTabId, List.of(incognitoTab1, incognitoTab2), visualData),
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId, visualData, updatedVisualData),
+                        new TestTabModelObserver.DidMoveTabEvent(
+                                incognitoTab1, /* newIndex= */ 1, /* oldIndex= */ 0),
+                        new TestTabModelObserver.SplitTabContentsChangedEvent(
+                                splitTabId,
+                                /* prevTabs= */ List.of(incognitoTab1, incognitoTab2),
+                                /* newTabs= */ List.of(incognitoTab2, incognitoTab1))),
+                modelObserver.mEvents);
+
         // Act & Assert: unsplit
         ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.unsplit(splitTabId));
         assertEquals(
@@ -5473,8 +5497,14 @@ public class TabCollectionTabModelImplTest {
                                 splitTabId, List.of(incognitoTab1, incognitoTab2), visualData),
                         new TestTabModelObserver.SplitTabVisualsChangedEvent(
                                 splitTabId, visualData, updatedVisualData),
+                        new TestTabModelObserver.DidMoveTabEvent(
+                                incognitoTab1, /* newIndex= */ 1, /* oldIndex= */ 0),
+                        new TestTabModelObserver.SplitTabContentsChangedEvent(
+                                splitTabId,
+                                /* prevTabs= */ List.of(incognitoTab1, incognitoTab2),
+                                /* newTabs= */ List.of(incognitoTab2, incognitoTab1)),
                         new TestTabModelObserver.SplitTabRemovedEvent(
-                                splitTabId, List.of(incognitoTab1, incognitoTab2))),
+                                splitTabId, List.of(incognitoTab2, incognitoTab1))),
                 modelObserver.mEvents);
         assertEquals(Arrays.asList(splitTabId, null), tab1Observer.mSplitTabIdChanges);
         assertEquals(Arrays.asList(splitTabId, null), tab2Observer.mSplitTabIdChanges);
@@ -5640,6 +5670,224 @@ public class TabCollectionTabModelImplTest {
         assertFalse(closedTab.isDestroyed());
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.cancelTabClosure(closedTab.getId()));
         assertTabsInOrderAre(List.of(tab0, tab1, tab2, closedTab));
+    }
+
+    @Test
+    @MediumTest
+    public void testReverseSplit_ReversePaneOrderAndNotifyObservers() {
+        // Arrange: [tab0, (tab1*, tab2), tab3]
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        var visualData = new SplitTabVisualData(SplitTabLayout.STACKED, 0.3);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            SplitTabId id =
+                                    mRegularModel.createSplit(List.of(tab1, tab2), visualData);
+                            mRegularModel.setIndex(/* i= */ 1, TabSelectionType.FROM_USER);
+                            return id;
+                        });
+        assertNotNull(splitTabId);
+
+        var currentTabObserver = new TestCurrentTabObserver();
+        var foregroundTabObserver = new TestForegroundTabObserver(mRegularModel);
+
+        var splitViewVerifier =
+                new SplitViewVerifier(mCollectionModel, currentTabObserver, foregroundTabObserver);
+        splitViewVerifier.expect(
+                /* activeTab= */ tab1,
+                /* foregroundTabs= */ List.of(tab1, tab2),
+                /* splitTabDataList= */ List.of(
+                        new SplitTabData(splitTabId, List.of(tab1, tab2), visualData)),
+                /* allTabs= */ List.of(tab0, tab1, tab2, tab3),
+                /* activeTabChanges= */ List.of(),
+                /* foregroundTabChanges= */ List.of());
+        ThreadUtils.runOnUiThreadBlocking(splitViewVerifier::verify);
+
+        var modelObserver =
+                new TestTabModelObserver(
+                        /* onSplitTabRemovedCallback= */ null,
+                        /* onSplitTabVisualsChangedCallback= */ null,
+                        /* onSplitTabContentsChangedCallback= */ splitViewVerifier::verify,
+                        /* onDidMoveTabCallback= */ splitViewVerifier::verify);
+        var tab1Observer = new TestTabObserver(tab1);
+        var tab2Observer = new TestTabObserver(tab2);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.getCurrentTabSupplier().addSyncObserver(currentTabObserver);
+                    mRegularModel
+                            .getForegroundTabsSupplier()
+                            .addSyncObserver(foregroundTabObserver);
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab2.addObserver(tab2Observer);
+                });
+        List<TestTabModelObserver.Event> expectedEvents = new ArrayList<>();
+
+        try {
+            // Act & Assert: [tab0, (tab1*, tab2), tab3] -> [tab0, (tab2, tab1*), tab3].
+            splitViewVerifier.expect(
+                    /* activeTab= */ tab1,
+                    /* foregroundTabs= */ List.of(tab2, tab1),
+                    /* splitTabDataList= */ List.of(
+                            new SplitTabData(splitTabId, List.of(tab2, tab1), visualData)),
+                    /* allTabs= */ List.of(tab0, tab2, tab1, tab3),
+                    /* activeTabChanges= */ List.of(),
+                    /* foregroundTabChanges= */ List.of(List.of(tab2, tab1)));
+            expectedEvents.add(
+                    new TestTabModelObserver.DidMoveTabEvent(
+                            tab1, /* newIndex= */ 2, /* oldIndex= */ 1));
+            expectedEvents.add(
+                    new TestTabModelObserver.SplitTabContentsChangedEvent(
+                            splitTabId,
+                            /* prevTabs= */ List.of(tab1, tab2),
+                            /* newTabs= */ List.of(tab2, tab1)));
+            ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.reverseSplit(splitTabId));
+            ThreadUtils.runOnUiThreadBlocking(splitViewVerifier::verify);
+            assertEquals(expectedEvents, modelObserver.mEvents);
+            assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+            assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
+
+            // Act & Assert: [tab0, (tab2, tab1*), tab3] -> [tab0, (tab1*, tab2), tab3].
+            splitViewVerifier.expect(
+                    /* activeTab= */ tab1,
+                    /* foregroundTabs= */ List.of(tab1, tab2),
+                    /* splitTabDataList= */ List.of(
+                            new SplitTabData(splitTabId, List.of(tab1, tab2), visualData)),
+                    /* allTabs= */ List.of(tab0, tab1, tab2, tab3),
+                    /* activeTabChanges= */ List.of(),
+                    /* foregroundTabChanges= */ List.of(List.of(tab2, tab1), List.of(tab1, tab2)));
+            expectedEvents.add(
+                    new TestTabModelObserver.DidMoveTabEvent(
+                            tab2, /* newIndex= */ 2, /* oldIndex= */ 1));
+            expectedEvents.add(
+                    new TestTabModelObserver.SplitTabContentsChangedEvent(
+                            splitTabId,
+                            /* prevTabs= */ List.of(tab2, tab1),
+                            /* newTabs= */ List.of(tab1, tab2)));
+            ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.reverseSplit(splitTabId));
+            ThreadUtils.runOnUiThreadBlocking(splitViewVerifier::verify);
+            assertEquals(expectedEvents, modelObserver.mEvents);
+            assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+            assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
+
+            // Act & Assert: activate tab0, then [tab0*, (tab1, tab2), tab3] ->
+            // [tab0*, (tab2, tab1), tab3].
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> mRegularModel.setIndex(/* i= */ 0, TabSelectionType.FROM_USER));
+            splitViewVerifier.expect(
+                    /* activeTab= */ tab0,
+                    /* foregroundTabs= */ List.of(tab0),
+                    /* splitTabDataList= */ List.of(
+                            new SplitTabData(splitTabId, List.of(tab2, tab1), visualData)),
+                    /* allTabs= */ List.of(tab0, tab2, tab1, tab3),
+                    /* activeTabChanges= */ List.of(tab0),
+                    /* foregroundTabChanges= */ List.of(
+                            List.of(tab2, tab1), List.of(tab1, tab2), List.of(tab0)));
+            expectedEvents.add(
+                    new TestTabModelObserver.DidMoveTabEvent(
+                            tab1, /* newIndex= */ 2, /* oldIndex= */ 1));
+            expectedEvents.add(
+                    new TestTabModelObserver.SplitTabContentsChangedEvent(
+                            splitTabId,
+                            /* prevTabs= */ List.of(tab1, tab2),
+                            /* newTabs= */ List.of(tab2, tab1)));
+            ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.reverseSplit(splitTabId));
+            ThreadUtils.runOnUiThreadBlocking(splitViewVerifier::verify);
+            assertEquals(expectedEvents, modelObserver.mEvents);
+            assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+            assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
+        } finally {
+            // Cleanup:
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        mRegularModel.getCurrentTabSupplier().removeObserver(currentTabObserver);
+                        mRegularModel
+                                .getForegroundTabsSupplier()
+                                .removeObserver(foregroundTabObserver);
+                        mRegularModel.removeObserver(modelObserver);
+                        tab1.removeObserver(tab1Observer);
+                        tab2.removeObserver(tab2Observer);
+                    });
+        }
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testReverseSplit_CommitPendingClosures() {
+        // Arrange:
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab closedTab = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+        assertNotNull(splitTabId);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(closedTab)
+                                                .allowUndo(true)
+                                                .build(),
+                                        /* allowDialog= */ false));
+        assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.isClosurePending(closedTab.getId())));
+        assertFalse(closedTab.isDestroyed());
+
+        // Act:
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.reverseSplit(splitTabId));
+
+        // Assert:
+        assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.isClosurePending(closedTab.getId())));
+        assertTrue(closedTab.isDestroyed());
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testReverseSplit_ResetPendingTabClosureState() {
+        // Arrange:
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+        assertNotNull(splitTabId);
+        assertTabsInOrderAre(List.of(tab0, tab1, tab2, tab3));
+
+        // Act:
+        // Reversing reorders tabs to [tab0, tab2, tab1, tab3] and resets
+        // PendingTabClosureManager's rewound list, so closing and undoing tab1 restores it at
+        // index 2 rather than its pre-reverse index 1.
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.reverseSplit(splitTabId));
+        assertTabsInOrderAre(List.of(tab0, tab2, tab1, tab3));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab1).allowUndo(true).build(),
+                                        /* allowDialog= */ false));
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.cancelTabClosure(tab1.getId()));
+
+        // Assert:
+        assertTabsInOrderAre(List.of(tab0, tab2, tab1, tab3));
     }
 
     @Test
@@ -6252,6 +6500,32 @@ public class TabCollectionTabModelImplTest {
             }
         }
 
+        private static final class SplitTabContentsChangedEvent implements Event {
+            private final SplitTabId mSplitId;
+            private final List<Tab> mPrevTabs;
+            private final List<Tab> mNewTabs;
+
+            SplitTabContentsChangedEvent(
+                    SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+                mSplitId = splitId;
+                mPrevTabs = List.copyOf(prevTabs);
+                mNewTabs = List.copyOf(newTabs);
+            }
+
+            @Override
+            public boolean equals(@Nullable Object obj) {
+                return obj instanceof SplitTabContentsChangedEvent other
+                        && Objects.equals(mSplitId, other.mSplitId)
+                        && Objects.equals(mPrevTabs, other.mPrevTabs)
+                        && Objects.equals(mNewTabs, other.mNewTabs);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(mSplitId, mPrevTabs, mNewTabs);
+            }
+        }
+
         private static final class SplitTabVisualsChangedEvent implements Event {
             private final SplitTabId mSplitId;
             private final SplitTabVisualData mOldVisualData;
@@ -6283,8 +6557,16 @@ public class TabCollectionTabModelImplTest {
         /** Recorded observer events in invocation order. */
         private final List<Event> mEvents = new ArrayList<>();
 
+        /** Optional callback invoked during {@link #didMoveTab} to assert live state. */
+        private final @Nullable Runnable mOnDidMoveTabCallback;
+
         /** Optional callback invoked during {@link #onSplitTabRemoved} to assert live state. */
         private final @Nullable Runnable mOnSplitTabRemovedCallback;
+
+        /**
+         * Optional callback invoked during {@link #onSplitTabContentsChanged} to assert live state.
+         */
+        private final @Nullable Runnable mOnSplitTabContentsChangedCallback;
 
         /**
          * Optional callback invoked during {@link #onSplitTabVisualsChanged} to assert live state.
@@ -6304,13 +6586,30 @@ public class TabCollectionTabModelImplTest {
         TestTabModelObserver(
                 @Nullable Runnable onSplitTabRemovedCallback,
                 @Nullable Callback<SplitTabVisualData> onSplitTabVisualsChangedCallback) {
+            this(
+                    onSplitTabRemovedCallback,
+                    onSplitTabVisualsChangedCallback,
+                    /* onSplitTabContentsChangedCallback= */ null,
+                    /* onDidMoveTabCallback= */ null);
+        }
+
+        TestTabModelObserver(
+                @Nullable Runnable onSplitTabRemovedCallback,
+                @Nullable Callback<SplitTabVisualData> onSplitTabVisualsChangedCallback,
+                @Nullable Runnable onSplitTabContentsChangedCallback,
+                @Nullable Runnable onDidMoveTabCallback) {
             mOnSplitTabRemovedCallback = onSplitTabRemovedCallback;
             mOnSplitTabVisualsChangedCallback = onSplitTabVisualsChangedCallback;
+            mOnSplitTabContentsChangedCallback = onSplitTabContentsChangedCallback;
+            mOnDidMoveTabCallback = onDidMoveTabCallback;
         }
 
         @Override
         public void didMoveTab(Tab tab, int newIndex, int curIndex) {
             mEvents.add(new DidMoveTabEvent(tab, newIndex, curIndex));
+            if (mOnDidMoveTabCallback != null) {
+                mOnDidMoveTabCallback.run();
+            }
         }
 
         @Override
@@ -6328,6 +6627,15 @@ public class TabCollectionTabModelImplTest {
         }
 
         @Override
+        public void onSplitTabContentsChanged(
+                SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+            mEvents.add(new SplitTabContentsChangedEvent(splitId, prevTabs, newTabs));
+            if (mOnSplitTabContentsChangedCallback != null) {
+                mOnSplitTabContentsChangedCallback.run();
+            }
+        }
+
+        @Override
         public void onSplitTabVisualsChanged(
                 SplitTabId splitId,
                 SplitTabVisualData oldVisualData,
@@ -6336,6 +6644,130 @@ public class TabCollectionTabModelImplTest {
             if (mOnSplitTabVisualsChangedCallback != null) {
                 mOnSplitTabVisualsChangedCallback.onResult(newVisualData);
             }
+        }
+    }
+
+    /** Test observer for {@link TabModel#getCurrentTabSupplier()}. */
+    private static final class TestCurrentTabObserver implements Callback<@Nullable Tab> {
+        /**
+         * Recorded current {@link Tab} values in notification order (may contain {@code null} when
+         * no tab is active).
+         */
+        private final List<@Nullable Tab> mObservedCurrentTabs = new ArrayList<>();
+
+        @Override
+        public void onResult(@Nullable Tab currentTab) {
+            mObservedCurrentTabs.add(currentTab);
+        }
+
+        /**
+         * Returns the recorded {@link TabModel#getCurrentTabSupplier()} values in notification
+         * order.
+         */
+        List<@Nullable Tab> getObservedCurrentTabs() {
+            return Collections.unmodifiableList(mObservedCurrentTabs);
+        }
+    }
+
+    /**
+     * Verifies Split View state in {@link TabCollectionTabModelImpl} and recorded observer updates.
+     */
+    private static final class SplitViewVerifier {
+        private final TabCollectionTabModelImpl mTabModel;
+        private final TestCurrentTabObserver mCurrentTabObserver;
+        private final TestForegroundTabObserver mForegroundTabObserver;
+
+        private @Nullable Tab mExpectedActiveTab;
+        private List<Tab> mExpectedForegroundTabs = List.of();
+        private List<SplitTabData> mExpectedSplitTabDataList = List.of();
+        private List<Tab> mExpectedAllTabs = List.of();
+
+        /**
+         * @see TestCurrentTabObserver#getObservedCurrentTabs
+         */
+        private List<@Nullable Tab> mExpectedActiveTabChanges = List.of();
+
+        /**
+         * @see TestForegroundTabObserver#getObservedForegroundTabs
+         */
+        private List<List<Tab>> mExpectedForegroundTabChanges = List.of();
+
+        SplitViewVerifier(
+                TabCollectionTabModelImpl tabModel,
+                TestCurrentTabObserver currentTabObserver,
+                TestForegroundTabObserver foregroundTabObserver) {
+            mTabModel = tabModel;
+            mCurrentTabObserver = currentTabObserver;
+            mForegroundTabObserver = foregroundTabObserver;
+        }
+
+        /**
+         * Sets the expected state checked by subsequent {@link #verify()} calls.
+         *
+         * @param activeTab Expected current active {@link Tab}.
+         * @param foregroundTabs Expected list from {@link TabModel#getForegroundTabsSupplier()}.
+         * @param splitTabDataList Expected {@link SplitTabData} entries in the model.
+         * @param allTabs Expected Java and native tab order in the model.
+         * @param activeTabChanges Expected cumulative {@link TabModel#getCurrentTabSupplier()}
+         *     notifications. See {@link TestCurrentTabObserver#getObservedCurrentTabs}.
+         * @param foregroundTabChanges Expected cumulative {@link
+         *     TabModel#getForegroundTabsSupplier()} notifications. See {@link
+         *     TestForegroundTabObserver#getObservedForegroundTabs}.
+         */
+        void expect(
+                Tab activeTab,
+                List<Tab> foregroundTabs,
+                List<SplitTabData> splitTabDataList,
+                List<Tab> allTabs,
+                List<@Nullable Tab> activeTabChanges,
+                List<List<Tab>> foregroundTabChanges) {
+            mExpectedActiveTab = activeTab;
+            mExpectedForegroundTabs = List.copyOf(foregroundTabs);
+            mExpectedSplitTabDataList = List.copyOf(splitTabDataList);
+            mExpectedAllTabs = List.copyOf(allTabs);
+            mExpectedActiveTabChanges =
+                    Collections.unmodifiableList(new ArrayList<>(activeTabChanges));
+
+            List<List<Tab>> copiedForegroundTabChanges =
+                    new ArrayList<>(foregroundTabChanges.size());
+            for (List<Tab> tabs : foregroundTabChanges) {
+                copiedForegroundTabChanges.add(List.copyOf(tabs));
+            }
+            mExpectedForegroundTabChanges = List.copyOf(copiedForegroundTabChanges);
+        }
+
+        /**
+         * Asserts that live model state and recorded observer notifications match the latest {@link
+         * #expect} call. Must be called on the UI thread.
+         */
+        void verify() {
+            // Check active tab.
+            assertEquals(mExpectedActiveTab, mTabModel.getCurrentTabSupplier().get());
+            assertEquals(mExpectedActiveTabChanges, mCurrentTabObserver.getObservedCurrentTabs());
+
+            // Check foreground tabs.
+            assertEquals(mExpectedForegroundTabs, mTabModel.getForegroundTabsSupplier().get());
+            assertEquals(
+                    mExpectedForegroundTabChanges,
+                    mForegroundTabObserver.getObservedForegroundTabs());
+
+            // Check Split View tabs and visual data.
+            Set<SplitTabId> expectedSplitIds = new HashSet<>();
+            for (SplitTabData expectedSplitTabData : mExpectedSplitTabDataList) {
+                expectedSplitIds.add(expectedSplitTabData.splitId);
+                assertEquals(
+                        expectedSplitTabData,
+                        mTabModel.getSplitTabData(expectedSplitTabData.splitId));
+            }
+            assertEquals(expectedSplitIds, mTabModel.listSplits());
+
+            // Check all tabs in Java and native.
+            List<Tab> actualJavaTabs = new ArrayList<>();
+            for (Tab tab : mTabModel) {
+                actualJavaTabs.add(tab);
+            }
+            assertEquals(mExpectedAllTabs, actualJavaTabs);
+            assertEquals(mExpectedAllTabs, mTabModel.getAllTabsFromNativeForTesting());
         }
     }
 }

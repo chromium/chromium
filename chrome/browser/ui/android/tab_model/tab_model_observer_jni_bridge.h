@@ -98,6 +98,11 @@ class TabModelObserverJniBridge {
   void OnSplitTabRemoved(const split_tabs::SplitTabId& split_id,
                          const std::vector<tabs::TabInterface*>& tabs);
 
+  void OnSplitTabContentsChanged(
+      const split_tabs::SplitTabId& split_id,
+      const std::vector<tabs::TabInterface*>& prev_tabs,
+      const std::vector<tabs::TabInterface*>& new_tabs);
+
   void OnSplitTabVisualsChanged(
       const split_tabs::SplitTabId& split_id,
       const split_tabs::SplitTabVisualData& old_visual_data,

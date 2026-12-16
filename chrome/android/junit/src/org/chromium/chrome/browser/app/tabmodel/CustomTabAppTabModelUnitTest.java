@@ -743,6 +743,7 @@ public class CustomTabAppTabModelUnitTest {
                 UnsupportedOperationException.class,
                 () -> model.createSplit(singleTabList, splitVisualData));
         assertThrows(UnsupportedOperationException.class, () -> model.unsplit(splitTabId));
+        assertThrows(UnsupportedOperationException.class, () -> model.reverseSplit(splitTabId));
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> model.setSplitTabVisualData(splitTabId, splitVisualData));

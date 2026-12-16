@@ -229,6 +229,8 @@ public class StubTabModelUnitTest {
                 () -> stubTabModel.createSplit(tabs, splitTabVisualData));
         assertThrows(UnsupportedOperationException.class, () -> stubTabModel.unsplit(splitTabId));
         assertThrows(
+                UnsupportedOperationException.class, () -> stubTabModel.reverseSplit(splitTabId));
+        assertThrows(
                 UnsupportedOperationException.class,
                 () -> stubTabModel.setSplitTabVisualData(splitTabId, splitTabVisualData));
         assertNull(stubTabModel.getSplitTabData(splitTabId));

@@ -735,9 +735,18 @@ public interface TabModel extends TabList {
     void unsplit(SplitTabId splitTabId);
 
     /**
+     * Reverses the pane order of the {@link Tab}s in the Split View identified by {@code
+     * splitTabId}, preserving the active {@link Tab}.
+     *
+     * <p>{@code splitTabId} must exist in this {@link TabModel}.
+     */
+    void reverseSplit(SplitTabId splitTabId);
+
+    /**
      * Updates the {@link SplitTabVisualData} for the Split View identified by {@code splitTabId}.
-     * {@code splitTabId} must exist in this {@link TabModel}. No-op if its visual data already
-     * equals {@code visualData}.
+     * No-op if its visual data already equals {@code visualData}.
+     *
+     * <p>{@code splitTabId} must exist in this {@link TabModel}.
      */
     void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData);
 

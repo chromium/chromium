@@ -1810,6 +1810,56 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     @Override
+    public void reverseSplit(SplitTabId splitTabId) {
+        assertOnUiThread();
+        if (mNativeTabCollectionTabModelImplPtr == null) return;
+
+        try (ScopedStorageBatch ignored = mBatchFactory.get()) {
+            commitPendingClosures(/* notifyIfEmpty= */ false);
+
+            List<Tab> prevTabs = assumeNonNull(getSplitTabData(splitTabId)).tabs;
+            assert prevTabs.size() == 2;
+
+            // Record the first tab's position so that we can notify didMoveTab() for it later.
+            // We don't need to notify didMoveTab() for the second tab because
+            // TabStripCollection::ReverseSplit() moves the first tab past the second tab, so the
+            // second tab's index only shifts left by 1 passively (just like in moveTab()).
+            Tab prevFirstTab = prevTabs.get(0);
+            int prevFirstTabIndex = indexOf(prevFirstTab);
+
+            List<Tab> newTabs =
+                    Collections.unmodifiableList(
+                            TabCollectionTabModelImplJni.get()
+                                    .reverseSplit(
+                                            assertNonNull(mNativeTabCollectionTabModelImplPtr),
+                                            splitTabId));
+            invalidateCache();
+            if (supportsPendingClosures()) mPendingTabClosureManager.resetState();
+
+            int newIndexForPrevFirstTab = indexOf(prevFirstTab);
+
+            // Update foreground tabs before notifying TabModelObservers so observers see the
+            // updated foreground tabs state.
+            mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
+
+            // Notify didMoveTab() for the previous first tab.
+            //
+            // We should invoke didMoveTab() before onSplitTabContentsChanged() to accurately
+            // reflect how a Split View is reversed: move the first tab past the second tab. This
+            // invocation order also matches that on Windows/Mac/Linux.
+            for (TabModelObserver obs : mTabModelObservers) {
+                obs.didMoveTab(prevFirstTab, newIndexForPrevFirstTab, prevFirstTabIndex);
+            }
+
+            // TODO(crbug.com/585322252): Notify TabGroupObserver#didMoveWithinGroup() once
+            // reversing a grouped Split View is supported.
+            for (TabModelObserver obs : mTabModelObservers) {
+                obs.onSplitTabContentsChanged(splitTabId, prevTabs, newTabs);
+            }
+        }
+    }
+
+    @Override
     public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {
         assertOnUiThread();
         if (mNativeTabCollectionTabModelImplPtr == null) return;
@@ -3426,6 +3476,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 @JniType("split_tabs::SplitTabVisualData") SplitTabVisualData visualData);
 
         @Nullable SplitTabData unsplit(
+                JniPtr<NativeTabCollectionTabModelImpl> self,
+                @JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
+
+        @JniType("std::vector<TabAndroid*>")
+        List<Tab> reverseSplit(
                 JniPtr<NativeTabCollectionTabModelImpl> self,
                 @JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
 

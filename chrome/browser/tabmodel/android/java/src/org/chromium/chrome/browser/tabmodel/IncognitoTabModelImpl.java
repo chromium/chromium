@@ -765,6 +765,11 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
     }
 
     @Override
+    public void reverseSplit(SplitTabId splitTabId) {
+        mDelegateModel.reverseSplit(splitTabId);
+    }
+
+    @Override
     public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {
         mDelegateModel.setSplitTabVisualData(splitTabId, visualData);
     }

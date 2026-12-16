@@ -247,6 +247,13 @@ class MockTabListInterfaceObserver : public TabListInterfaceObserver {
                const std::vector<tabs::TabInterface*>& tabs),
               (override));
   MOCK_METHOD(void,
+              OnSplitTabContentsChanged,
+              (TabListInterface & tab_list,
+               split_tabs::SplitTabId split_id,
+               const std::vector<tabs::TabInterface*>& prev_tabs,
+               const std::vector<tabs::TabInterface*>& new_tabs),
+              (override));
+  MOCK_METHOD(void,
               OnSplitTabVisualsChanged,
               (TabListInterface & tab_list,
                split_tabs::SplitTabId split_id,
@@ -1054,6 +1061,52 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
 
   // Act:
   tab_list->CloseTab(tab_a->GetHandle());
+}
+
+IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
+                       ObserverOnSplitTabContentsChanged) {
+  chrome::android::ScopedJavaDrivenFeatureForTesting enable_split_view(
+      chrome::android::kEnableAndroidSplitView, true);
+
+  // Arrange:
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  tabs::TabInterface* tab_a = tab_list->GetTab(/*index=*/0);
+  tabs::TabInterface* tab_b =
+      tab_list->OpenTab(GURL("about:blank"), /*index=*/-1);
+  ASSERT_TRUE(tab_a);
+  ASSERT_TRUE(tab_b);
+
+  const split_tabs::SplitTabVisualData visual_data(
+      split_tabs::SplitTabLayout::kSideBySide, /*split_ratio=*/0.4);
+  std::optional<split_tabs::SplitTabId> split_id = tab_list->CreateSplit(
+      {tab_a->GetHandle(), tab_b->GetHandle()}, visual_data);
+  ASSERT_TRUE(split_id.has_value());
+
+  testing::StrictMock<MockTabListInterfaceObserver> observer;
+  base::ScopedObservation<TabListInterface, TabListInterfaceObserver>
+      observation(&observer);
+  observation.Observe(tab_list);
+
+  {
+    testing::InSequence sequence;
+    EXPECT_CALL(observer,
+                OnTabMoved(testing::Ref(*tab_list), tab_a, /*from_index=*/0,
+                           /*to_index=*/1));
+    EXPECT_CALL(observer,
+                OnSplitTabContentsChanged(testing::Ref(*tab_list), *split_id,
+                                          testing::ElementsAre(tab_a, tab_b),
+                                          testing::ElementsAre(tab_b, tab_a)))
+        .WillOnce([&] {
+          EXPECT_EQ(tab_list->GetTab(/*index=*/0), tab_b);
+          EXPECT_EQ(tab_list->GetTab(/*index=*/1), tab_a);
+          EXPECT_EQ(tab_list->GetSplitTabVisualData(*split_id), visual_data);
+        });
+  }
+
+  // Act:
+  bridge()->ReverseSplitForTesting(*split_id);
 }
 
 IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,

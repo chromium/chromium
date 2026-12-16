@@ -281,6 +281,11 @@ public class StubTabModel extends EmptyTabModel {
     }
 
     @Override
+    public void reverseSplit(SplitTabId splitTabId) {
+        throw error();
+    }
+
+    @Override
     public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {
         throw error();
     }

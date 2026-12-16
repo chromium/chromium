@@ -147,8 +147,6 @@ class TabListInterfaceObserver : public base::CheckedObserver {
   // `new_tabs`: The Split View's tabs after the change, ordered by pane
   //     position (matching their contiguous index order in `tab_list` after the
   //     change).
-  //
-  // TODO(crbug.com/585322669): Support this notification on Android.
   virtual void OnSplitTabContentsChanged(
       TabListInterface& tab_list,
       split_tabs::SplitTabId split_id,

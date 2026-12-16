@@ -422,6 +422,19 @@ jni_zero::ScopedJavaLocalRef<JSplitTabData> TabCollectionTabModelImpl::Unsplit(
   return split_tab_data;
 }
 
+std::vector<TabAndroid*> TabCollectionTabModelImpl::ReverseSplit(
+    const split_tabs::SplitTabId& split_id) {
+  CHECK(tab_strip_collection_->GetSplitTabCollection(split_id));
+  tab_strip_collection_->ReverseSplit(split_id);
+
+  // Re-fetch instead of keeping the pre-call pointer so we do not depend on
+  // ReverseSplit() preserving the same SplitTabCollection instance.
+  SplitTabCollection* split_collection =
+      tab_strip_collection_->GetSplitTabCollection(split_id);
+  CHECK(split_collection);
+  return GetTabsInSplit(*split_collection);
+}
+
 std::optional<split_tabs::SplitTabVisualData>
 TabCollectionTabModelImpl::SetSplitTabVisualData(
     const split_tabs::SplitTabId& split_id,

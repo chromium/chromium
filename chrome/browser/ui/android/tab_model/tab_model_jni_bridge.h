@@ -63,6 +63,11 @@ class TabModelJniBridge : public TabModel {
   void SetMuteSetting(const std::vector<TabAndroid*>& tabs, bool mute);
   int32_t GetNativeSessionId();
   chrome::android::ActivityType GetActivityTypeForTesting();
+
+  // TODO(crbug.com/585322789): Remove if TabListInterface::ReverseSplit() is
+  // added.
+  void ReverseSplitForTesting(const split_tabs::SplitTabId& split_id);
+
   // TODO(crbug.com/585322789): Remove once
   // TabListInterface::SetSplitTabVisualData() is added.
   void SetSplitTabVisualDataForTesting(

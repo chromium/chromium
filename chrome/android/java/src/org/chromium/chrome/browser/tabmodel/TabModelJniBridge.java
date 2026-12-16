@@ -849,6 +849,12 @@ public abstract class TabModelJniBridge implements TabModelInternal {
     @CalledByNative
     public abstract void unsplit(@JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
 
+    // TODO(crbug.com/585322789): Remove if TabListInterface::ReverseSplit() is added.
+    @CalledByNativeForTesting
+    private void reverseSplitForTesting(@JniType("split_tabs::SplitTabId") SplitTabId splitTabId) {
+        reverseSplit(splitTabId);
+    }
+
     // TODO(crbug.com/585322789): Remove once TabListInterface::SetSplitTabVisualData() is added.
     @CalledByNativeForTesting
     private void setSplitTabVisualDataForTesting(

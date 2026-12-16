@@ -877,6 +877,11 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     }
 
     @Override
+    public void reverseSplit(SplitTabId splitTabId) {
+        throw unsupported();
+    }
+
+    @Override
     public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {
         throw unsupported();
     }

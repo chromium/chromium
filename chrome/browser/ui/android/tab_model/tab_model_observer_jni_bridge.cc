@@ -258,6 +258,16 @@ void TabModelObserverJniBridge::OnSplitTabRemoved(
   }
 }
 
+void TabModelObserverJniBridge::OnSplitTabContentsChanged(
+    const split_tabs::SplitTabId& split_id,
+    const std::vector<tabs::TabInterface*>& prev_tabs,
+    const std::vector<tabs::TabInterface*>& new_tabs) {
+  for (auto& observer : interface_observers_) {
+    observer.OnSplitTabContentsChanged(*tab_model_, split_id, prev_tabs,
+                                       new_tabs);
+  }
+}
+
 void TabModelObserverJniBridge::OnSplitTabVisualsChanged(
     const split_tabs::SplitTabId& split_id,
     const split_tabs::SplitTabVisualData& old_visual_data,

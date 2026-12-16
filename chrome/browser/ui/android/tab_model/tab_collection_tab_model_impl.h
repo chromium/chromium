@@ -151,6 +151,14 @@ class TabCollectionTabModelImpl {
   jni_zero::ScopedJavaLocalRef<JSplitTabData> Unsplit(
       const split_tabs::SplitTabId& split_id);
 
+  // Reverses the pane order of the Split View with `split_id`.
+  //
+  // `split_id`: Identifies the Split View to reverse; must exist in the model.
+  //
+  // Returns the tabs in the Split View in their updated pane order after
+  // reversing.
+  std::vector<TabAndroid*> ReverseSplit(const split_tabs::SplitTabId& split_id);
+
   // Updates the SplitTabVisualData for the Split View with `split_id`.
   //
   // `split_id`: Identifies the Split View to update; must exist in the model.

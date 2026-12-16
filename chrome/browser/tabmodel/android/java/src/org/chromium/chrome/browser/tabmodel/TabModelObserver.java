@@ -301,6 +301,21 @@ public interface TabModelObserver {
     default void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {}
 
     /**
+     * Called when the tabs inside an existing Split View change (for example, when panes are
+     * reversed or swapped).
+     *
+     * <p>Observers must not mutate Split Views in this method.
+     *
+     * @param splitId The {@link SplitTabId} of the Split View whose contents changed.
+     * @param prevTabs The Split View's {@link Tab}s before the change, ordered by pane position
+     *     (matching their contiguous index order in the {@link TabModel} before the change).
+     * @param newTabs The Split View's {@link Tab}s after the change, ordered by pane position
+     *     (matching their contiguous index order in the {@link TabModel} after the change).
+     */
+    default void onSplitTabContentsChanged(
+            SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {}
+
+    /**
      * Called when the visual data of a Split View in the {@link TabModel} changes.
      *
      * <p>Observers must not mutate Split Views in this method.

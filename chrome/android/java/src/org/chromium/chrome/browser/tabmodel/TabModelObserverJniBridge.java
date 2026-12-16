@@ -236,6 +236,15 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
     }
 
     @Override
+    public final void onSplitTabContentsChanged(
+            SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+        assert mNativeTabModelObserverJniBridge != null;
+        TabModelObserverJniBridgeJni.get()
+                .onSplitTabContentsChanged(
+                        mNativeTabModelObserverJniBridge, splitId, prevTabs, newTabs);
+    }
+
+    @Override
     public final void onSplitTabVisualsChanged(
             SplitTabId splitId,
             SplitTabVisualData oldVisualData,
@@ -409,6 +418,12 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
                 JniPtr<NativeTabModelObserverJniBridge> self,
                 @JniType("split_tabs::SplitTabId") SplitTabId splitId,
                 @JniType("std::vector<tabs::TabInterface*>") List<Tab> tabs);
+
+        void onSplitTabContentsChanged(
+                JniPtr<NativeTabModelObserverJniBridge> self,
+                @JniType("split_tabs::SplitTabId") SplitTabId splitId,
+                @JniType("std::vector<tabs::TabInterface*>") List<Tab> prevTabs,
+                @JniType("std::vector<tabs::TabInterface*>") List<Tab> newTabs);
 
         void onSplitTabVisualsChanged(
                 JniPtr<NativeTabModelObserverJniBridge> self,
