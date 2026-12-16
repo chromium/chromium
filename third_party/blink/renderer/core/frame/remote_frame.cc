@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/frame/remote_frame.h"
 
+#include <optional>
+
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
@@ -806,7 +808,12 @@ void RemoteFrame::ScrollRectToVisible(
     const gfx::RectF& rect_to_scroll,
     mojom::blink::ScrollIntoViewParamsPtr params) {
   Element* owner_element = DeprecatedLocalOwner();
-  LayoutObject* owner_object = owner_element->GetLayoutObject();
+  if (!owner_element) {
+    return;
+  }
+  owner_element->GetDocument().UpdateStyleAndLayout(
+      DocumentUpdateReason::kScroll);
+  LayoutEmbeddedContent* owner_object = OwnerLayoutObject();
   if (!owner_object) {
     // The LayoutObject could be nullptr by the time we get here. For instance
     // <iframe>'s style might have been set to 'display: none' right after
@@ -814,13 +821,19 @@ void RemoteFrame::ScrollRectToVisible(
     return;
   }
 
-  scroll_into_view_util::ConvertParamsToParentFrame(
-      params, rect_to_scroll, *owner_object, *owner_object->View());
+  // Clamp unconditionally to the live frame content extent so a compromised
+  // child renderer can never scroll ancestor containers beyond its own bounds.
+  PhysicalRect content_rect = owner_object->ReplacedContentRect();
+  content_rect.Intersect(owner_object->PhysicalContentBoxRect());
+  std::optional<PhysicalRect> absolute_rect =
+      scroll_into_view_util::ClampAndMapRectToParentFrame(
+          rect_to_scroll, gfx::RectF(gfx::SizeF(content_rect.size)), params,
+          *owner_object, *owner_object->View());
+  if (!absolute_rect.has_value()) {
+    return;
+  }
 
-  PhysicalRect absolute_rect = owner_object->LocalToAncestorRect(
-      PhysicalRect::EnclosingRect(rect_to_scroll), owner_object->View());
-
-  scroll_into_view_util::ScrollRectToVisible(*owner_object, absolute_rect,
+  scroll_into_view_util::ScrollRectToVisible(*owner_object, *absolute_rect,
                                              std::move(params),
                                              /*container=*/nullptr,
                                              /*from_remote_frame=*/true);

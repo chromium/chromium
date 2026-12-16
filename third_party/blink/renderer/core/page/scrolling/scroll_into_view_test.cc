@@ -1343,6 +1343,213 @@ TEST_F(ScrollIntoViewTest, ChildFrameRectClampedAndScrollMarginNotPropagated) {
   EXPECT_EQ(scroller->scrollTop(), 401);
 }
 
+TEST_F(ScrollIntoViewTest, ChildFrameFocusedEditableClampedToViewRect) {
+  v8::HandleScope handle_scope(
+      WebView().GetPage()->GetAgentGroupScheduler().Isolate());
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_request("https://example.com/test.html", "text/html");
+  SimRequest child_request("https://sub.example.com/child.html", "text/html");
+  SimRequest zero_child_request("https://sub.example.com/zero.html",
+                                "text/html");
+  SimRequest zero_scale_request("https://sub.example.com/zero_scale.html",
+                                "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; width: 4000px; height: 4000px; }
+      iframe {
+        position: absolute;
+        left: 1000px;
+        top: 1000px;
+        border: 0;
+      }
+      #childFrame { width: 40px; height: 40px; }
+      #zeroChildFrame { width: 0; height: 0; }
+      #zeroScaleChildFrame {
+        width: 40px;
+        height: 40px;
+        transform: scale(0);
+      }
+    </style>
+    <iframe id="childFrame" src="https://sub.example.com/child.html"></iframe>
+    <iframe id="zeroChildFrame"
+            src="https://sub.example.com/zero.html"></iframe>
+    <iframe id="zeroScaleChildFrame"
+            src="https://sub.example.com/zero_scale.html"></iframe>
+  )HTML");
+
+  child_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body { margin: 0; width: 40px; height: 40px; overflow: hidden; }
+      #target { position: absolute; left: 0; top: 20px; width: 10px; height: 10px; }
+      #fixedTarget { position: fixed; left: 0; top: 20px; width: 10px; height: 10px; }
+    </style>
+    <div id="target"></div>
+    <div id="fixedTarget"></div>
+  )HTML");
+
+  zero_child_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body { margin: 0; overflow: hidden; }
+      #target { width: 10px; height: 10px; }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  zero_scale_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body { margin: 0; width: 40px; height: 40px; overflow: hidden; }
+      #target { width: 10px; height: 10px; }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  auto MakeParams = [](gfx::Vector2dF relative_location, gfx::SizeF size,
+                       bool make_visible_in_visual_viewport = true,
+                       bool can_zoom = false) {
+    auto params = scroll_into_view_util::CreateScrollIntoViewParams(
+        ScrollAlignment::LeftAlways(), ScrollAlignment::TopAlways(),
+        mojom::blink::ScrollType::kProgrammatic,
+        make_visible_in_visual_viewport,
+        mojom::blink::ScrollBehavior::kInstant);
+    params->for_focused_editable = mojom::blink::FocusedEditableParams::New();
+    params->for_focused_editable->relative_location = relative_location;
+    params->for_focused_editable->size = size;
+    params->for_focused_editable->can_zoom = can_zoom;
+    return params;
+  };
+
+  auto ResetFakeAnimation = [&]() {
+    WebView().EnableFakePageScaleAnimationForTesting(true);
+  };
+
+  auto ExpectNoAnimation = [&]() {
+    EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+              gfx::Point());
+    EXPECT_EQ(WebView().FakePageScaleAnimationPageScaleForTesting(), 0.0f);
+  };
+
+  Document* child_doc =
+      To<HTMLIFrameElement>(GetElementById("childFrame"))->contentDocument();
+  ASSERT_TRUE(child_doc);
+  LayoutObject* child_target =
+      child_doc->getElementById(AtomicString("target"))->GetLayoutObject();
+  ASSERT_TRUE(child_target);
+
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(0.0f, 50000.0f), gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(50000.0f, 0.0f), gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+
+  Document* zero_doc = To<HTMLIFrameElement>(GetElementById("zeroChildFrame"))
+                           ->contentDocument();
+  ASSERT_TRUE(zero_doc);
+  LayoutObject* zero_target =
+      zero_doc->getElementById(AtomicString("target"))->GetLayoutObject();
+  ASSERT_TRUE(zero_target);
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *zero_target, PhysicalRect(gfx::Rect(0, 0, 10, 10)),
+      MakeParams(gfx::Vector2dF(0.0f, 0.0f), gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+
+  Document* zero_scale_doc =
+      To<HTMLIFrameElement>(GetElementById("zeroScaleChildFrame"))
+          ->contentDocument();
+  ASSERT_TRUE(zero_scale_doc);
+  LayoutObject* zero_scale_target =
+      zero_scale_doc->getElementById(AtomicString("target"))->GetLayoutObject();
+  ASSERT_TRUE(zero_scale_target);
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *zero_scale_target, PhysicalRect(gfx::Rect(0, 0, 10, 10)),
+      MakeParams(gfx::Vector2dF(0.0f, 0.0f), gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+
+  LayoutObject* fixed_target =
+      child_doc->getElementById(AtomicString("fixedTarget"))->GetLayoutObject();
+  ASSERT_TRUE(fixed_target);
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *fixed_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(0.0f, 50000.0f), gfx::SizeF(10.0f, 10.0f),
+                 /*make_visible_in_visual_viewport=*/true));
+  ExpectNoAnimation();
+
+  // `make_visible_in_visual_viewport = false` matches
+  // WebFrameWidgetImpl::ScrollFocusedEditableElementIntoView and routes
+  // `#fixedTarget` through AdjustRectAndParamsForParentFrame.
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *fixed_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(0.0f, 50000.0f), gfx::SizeF(10.0f, 10.0f),
+                 /*make_visible_in_visual_viewport=*/false));
+  ExpectNoAnimation();
+
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *fixed_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(-5000.0f, -5000.0f),
+                 gfx::SizeF(100000.0f, 100000.0f),
+                 /*make_visible_in_visual_viewport=*/false));
+  EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Caret on the right edge (x == width) or outside the frame while the
+  // editable rect intersects the frame clamps the caret into the editable rect.
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target, PhysicalRect(gfx::Rect(40, 10, 1, 20)),
+      MakeParams(gfx::Vector2dF(-40.0f, -10.0f), gfx::SizeF(40.0f, 40.0f)));
+  EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target, PhysicalRect(gfx::Rect(500, 500, 10, 10)),
+      MakeParams(gfx::Vector2dF(-500.0f, -500.0f), gfx::SizeF(40.0f, 40.0f)));
+  EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Editable spanning beyond the 40x40 frame clamps to (1000, 1000, 40, 40):
+  // x = 1000 - 800 * 0.3 = 760, y = 1000 - (600 - 40) / 2 = 720.
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target, PhysicalRect(gfx::Rect(0, 20, 10, 10)),
+      MakeParams(gfx::Vector2dF(-5000.0f, -5000.0f),
+                 gfx::SizeF(100000.0f, 100000.0f)));
+  EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Subpixel caret (< 1px) collapses to empty in gfx::ToEnclosedRect; with
+  // auto-zoom enabled, ComputeScaleAndScrollForEditableElementRects must not
+  // divide by zero.
+  WebView().GetSettings()->SetAutoZoomFocusedEditableToLegibleScale(true);
+  ResetFakeAnimation();
+  scroll_into_view_util::ScrollRectToVisible(
+      *child_target,
+      PhysicalRect::EnclosingRect(gfx::RectF(0.2f, 0.2f, 0.5f, 0.5f)),
+      MakeParams(gfx::Vector2dF(-0.2f, -0.2f), gfx::SizeF(40.0f, 40.0f),
+                 /*make_visible_in_visual_viewport=*/true, /*can_zoom=*/true));
+  EXPECT_EQ(WebView().FakePageScaleAnimationPageScaleForTesting(), 1.0f);
+  EXPECT_EQ(WebView().FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+}
+
 }  // namespace
 
 }  // namespace blink

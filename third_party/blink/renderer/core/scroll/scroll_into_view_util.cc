@@ -283,7 +283,7 @@ ALWAYS_INLINE void AdjustRectToNotEmpty(PhysicalRect& rect) {
   }
 }
 
-ALWAYS_INLINE void AdjustRectAndParamsForParentFrame(
+ALWAYS_INLINE bool AdjustRectAndParamsForParentFrame(
     const LayoutBox& current_box,
     const LayoutBox* next_box,
     PhysicalRect& absolute_rect_to_scroll,
@@ -292,24 +292,33 @@ ALWAYS_INLINE void AdjustRectAndParamsForParentFrame(
   // If the next box to scroll is in another frame, we need to convert the
   // scroll box to the new frame's absolute coordinates.
   if (next_box && next_box->View() != current_box.View()) {
-    // Clamp to the child frame's viewport so ancestors are only asked to reveal
-    // a region within the child frame, matching
-    // RenderFrameHostImpl::ScrollRectToVisibleInParentFrame.
-    absolute_rect_to_scroll.Intersect(current_box.View()->ViewRect());
+    const PhysicalRect view_rect = current_box.View()->ViewRect();
 
     // Do not propagate the child element's scroll-margin into ancestor
     // documents; use the frame owner's scroll-margin (matching
     // RemoteFrame::ScrollRectToVisible).
     active_scroll_margin = next_box->Style().ScrollMarginStrut();
 
-    scroll_into_view_util::ConvertParamsToParentFrame(
-        params, gfx::RectF(absolute_rect_to_scroll), *current_box.View(),
-        *next_box->View());
-
-    absolute_rect_to_scroll = current_box.View()->LocalToAncestorRect(
-        absolute_rect_to_scroll, next_box->View(),
-        {MapCoordinatesMode::kTraverseDocumentBoundaries});
+    // Clamp to the child frame's viewport so ancestors are only asked to reveal
+    // a region within the child frame, matching
+    // RemoteFrame::ScrollRectToVisible.
+    if (params->for_focused_editable) {
+      std::optional<PhysicalRect> mapped_rect =
+          scroll_into_view_util::ClampAndMapRectToParentFrame(
+              gfx::RectF(absolute_rect_to_scroll), gfx::RectF(view_rect),
+              params, *current_box.View(), *next_box->View());
+      if (!mapped_rect.has_value()) {
+        return false;
+      }
+      absolute_rect_to_scroll = *mapped_rect;
+    } else {
+      absolute_rect_to_scroll.Intersect(view_rect);
+      absolute_rect_to_scroll = current_box.View()->LocalToAncestorRect(
+          absolute_rect_to_scroll, next_box->View(),
+          {MapCoordinatesMode::kTraverseDocumentBoundaries});
+    }
   }
+  return true;
 }
 
 // Internal result structure for PerformBubblingScrollIntoView
@@ -472,6 +481,13 @@ BubblingScrollResult PerformBubblingScrollIntoViewWithResult(
       // into view. However, making that change had some compat-impact so we
       // intentionally keep this behavior for now while
       // https://crbug.com/1334265 is resolved.
+
+      // Breaking out of the loop from a non-local-root subframe would return
+      // unconverted subframe coordinates and skip
+      // AdjustRectAndParamsForParentFrame.
+      if (!current_box->GetFrame()->IsLocalRoot()) {
+        return BubblingScrollResult{std::nullopt, any_actual_scroll};
+      }
       break;
     }
 
@@ -499,9 +515,11 @@ BubblingScrollResult PerformBubblingScrollIntoViewWithResult(
       }
     }
 
-    AdjustRectAndParamsForParentFrame(*current_box, next_box,
-                                      absolute_rect_to_scroll,
-                                      active_scroll_margin, params);
+    if (!AdjustRectAndParamsForParentFrame(*current_box, next_box,
+                                           absolute_rect_to_scroll,
+                                           active_scroll_margin, params)) {
+      return BubblingScrollResult{std::nullopt, any_actual_scroll};
+    }
 
     current_box = next_box;
   }
@@ -672,33 +690,56 @@ gfx::RectF FocusedEditableBoundsFromParams(
   return gfx::RectF(editable_location, params->for_focused_editable->size);
 }
 
-void ConvertParamsToParentFrame(mojom::blink::ScrollIntoViewParamsPtr& params,
-                                const gfx::RectF& caret_rect_in_src,
-                                const LayoutObject& src_frame,
-                                const LayoutView& dest_frame) {
-  if (!params->for_focused_editable)
-    return;
-
+std::optional<PhysicalRect> ClampAndMapRectToParentFrame(
+    const gfx::RectF& rect_in_src,
+    const gfx::RectF& frame_bounds,
+    mojom::blink::ScrollIntoViewParamsPtr& params,
+    const LayoutObject& src_frame,
+    const LayoutView& dest_frame) {
   // The source frame will be a LayoutView if the conversion is local or a
   // LayoutEmbeddedContent if we're crossing a remote boundary.
   DCHECK(src_frame.IsLayoutView() || src_frame.IsLayoutEmbeddedContent());
 
-  gfx::RectF editable_bounds_in_src =
-      FocusedEditableBoundsFromParams(caret_rect_in_src, params);
+  gfx::RectF clamped_rect = rect_in_src;
+  clamped_rect.Intersect(frame_bounds);
 
-  PhysicalRect editable_bounds_in_dest = src_frame.LocalToAncestorRect(
-      PhysicalRect::EnclosingRect(editable_bounds_in_src), &dest_frame,
+  if (auto& focused_editable = params->for_focused_editable) {
+    if (rect_in_src.IsEmpty()) {
+      return std::nullopt;
+    }
+    const gfx::PointF editable_origin =
+        rect_in_src.origin() + focused_editable->relative_location;
+    gfx::RectF clamped_editable_rect(editable_origin, focused_editable->size);
+    clamped_editable_rect.Intersect(frame_bounds);
+    if (clamped_editable_rect.IsEmpty()) {
+      return std::nullopt;
+    }
+    // Preserve scrolling when the editable is visible inside the frame but the
+    // caret sits on the right/bottom boundary or is clipped outside the frame.
+    if (clamped_rect.IsEmpty()) {
+      clamped_rect = rect_in_src;
+      clamped_rect.AdjustToFit(clamped_editable_rect);
+    }
+
+    PhysicalRect editable_bounds_in_dest = src_frame.LocalToAncestorRect(
+        PhysicalRect::EnclosingRect(clamped_editable_rect), &dest_frame,
+        {MapCoordinatesMode::kTraverseDocumentBoundaries});
+    PhysicalRect caret_rect_in_dest = src_frame.LocalToAncestorRect(
+        PhysicalRect::EnclosingRect(clamped_rect), &dest_frame,
+        {MapCoordinatesMode::kTraverseDocumentBoundaries});
+    if (editable_bounds_in_dest.IsEmpty() || caret_rect_in_dest.IsEmpty()) {
+      return std::nullopt;
+    }
+
+    focused_editable->relative_location = gfx::Vector2dF(
+        editable_bounds_in_dest.offset - caret_rect_in_dest.offset);
+    focused_editable->size = gfx::SizeF(editable_bounds_in_dest.size);
+    return caret_rect_in_dest;
+  }
+
+  return src_frame.LocalToAncestorRect(
+      PhysicalRect::EnclosingRect(clamped_rect), &dest_frame,
       {MapCoordinatesMode::kTraverseDocumentBoundaries});
-
-  PhysicalRect caret_rect_in_dest = src_frame.LocalToAncestorRect(
-      PhysicalRect::EnclosingRect(caret_rect_in_src), &dest_frame,
-      {MapCoordinatesMode::kTraverseDocumentBoundaries});
-
-  params->for_focused_editable->relative_location = gfx::Vector2dF(
-      editable_bounds_in_dest.offset - caret_rect_in_dest.offset);
-  params->for_focused_editable->size = gfx::SizeF(editable_bounds_in_dest.size);
-
-  DCHECK(!params->for_focused_editable->size.IsEmpty());
 }
 
 mojom::blink::ScrollIntoViewParamsPtr CreateScrollIntoViewParams(

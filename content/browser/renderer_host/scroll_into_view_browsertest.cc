@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
@@ -12,8 +14,10 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -32,6 +36,8 @@
 #include "third_party/re2/src/re2/re2.h"
 #include "ui/display/display_switches.h"
 #include "ui/events/event_constants.h"
+#include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 #include "url/gurl.h"
 
 #if defined(USE_AURA)
@@ -886,28 +892,26 @@ class ScrollRectToVisibleClampBrowserTestBase
   bool IsWritingModeLTR() const override { return true; }
   TestInvokeMethod GetInvokeMethod() const override { return kJavaScript; }
 
+  static blink::mojom::ScrollIntoViewParamsPtr CreateTopLeftAlignScrollParams();
+  void WaitForRootVisualCommit();
+  void ResizeChildFrame(FrameTreeNode* owner_node,
+                        const std::string& child_width,
+                        const std::string& child_height);
   void VerifyRectFromChildIsClamped();
   void VerifyValidScrollIsNotClamped();
+  void VerifyRectFromZeroSizedChildIsClamped();
+  void VerifyFocusedEditableSpanningBeyondChildIsClamped();
 };
 
-void ScrollRectToVisibleClampBrowserTestBase::VerifyRectFromChildIsClamped() {
-  ASSERT_TRUE(SetupTest("siteA(siteB)"));
-
-  // The child frame's location and size in the root document, at the initial
-  // (0,0) scroll position established by SetupTest.
-  gfx::RectF child_rect = GetClientRect(RootFrameTreeNode(), "#childframe");
-
-  double max_scroll_y = EvalJs(RootFrameTreeNode(),
-                               "document.scrollingElement.scrollHeight - "
-                               "document.scrollingElement.clientHeight")
-                            .ExtractDouble();
-  // The page is built so that there is scrollable extent well beyond the
-  // child frame; otherwise the assertion below isn't meaningful.
-  ASSERT_GT(max_scroll_y, child_rect.bottom() + 100);
-  ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollY"));
-
+blink::mojom::ScrollIntoViewParamsPtr
+ScrollRectToVisibleClampBrowserTestBase::CreateTopLeftAlignScrollParams() {
   auto params = blink::mojom::ScrollIntoViewParams::New();
   params->align_x = blink::mojom::ScrollAlignment::New();
+  params->align_x->rect_visible =
+      blink::mojom::ScrollAlignment::Behavior::kLeft;
+  params->align_x->rect_hidden = blink::mojom::ScrollAlignment::Behavior::kLeft;
+  params->align_x->rect_partial =
+      blink::mojom::ScrollAlignment::Behavior::kLeft;
   params->align_y = blink::mojom::ScrollAlignment::New();
   params->align_y->rect_visible = blink::mojom::ScrollAlignment::Behavior::kTop;
   params->align_y->rect_hidden = blink::mojom::ScrollAlignment::Behavior::kTop;
@@ -915,19 +919,61 @@ void ScrollRectToVisibleClampBrowserTestBase::VerifyRectFromChildIsClamped() {
   params->behavior = blink::mojom::ScrollBehavior::kInstant;
   params->type = blink::mojom::ScrollType::kProgrammatic;
   params->cross_origin_boundaries = true;
+  return params;
+}
+
+void ScrollRectToVisibleClampBrowserTestBase::WaitForRootVisualCommit() {
+  base::RunLoop loop;
+  RootFrameTreeNode()->current_frame_host()->InsertVisualStateCallback(
+      base::BindLambdaForTesting(
+          [&loop](bool visual_state_updated) { loop.Quit(); }));
+  loop.Run();
+}
+
+void ScrollRectToVisibleClampBrowserTestBase::ResizeChildFrame(
+    FrameTreeNode* owner_node,
+    const std::string& child_width,
+    const std::string& child_height) {
+  ASSERT_TRUE(ExecJs(owner_node, JsReplace(R"JS(
+                       const frame = document.querySelector('#childframe');
+                       frame.style.width = $1;
+                       frame.style.height = $2;
+                     )JS",
+                                           child_width, child_height)));
+}
+
+void ScrollRectToVisibleClampBrowserTestBase::VerifyRectFromChildIsClamped() {
+  ASSERT_TRUE(SetupTest("siteA(siteB)"));
+
+  gfx::RectF child_rect = GetClientRect(RootFrameTreeNode(), "#childframe");
+
+  double max_scroll_x = EvalJs(RootFrameTreeNode(),
+                               "document.scrollingElement.scrollWidth - "
+                               "document.scrollingElement.clientWidth")
+                            .ExtractDouble();
+  double max_scroll_y = EvalJs(RootFrameTreeNode(),
+                               "document.scrollingElement.scrollHeight - "
+                               "document.scrollingElement.clientHeight")
+                            .ExtractDouble();
+  ASSERT_GT(max_scroll_x, child_rect.right() + 100);
+  ASSERT_GT(max_scroll_y, child_rect.bottom() + 100);
+  ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollX"));
+  ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollY"));
 
   RenderFrameSubmissionObserver frame_observer(web_contents());
   static_cast<blink::mojom::LocalFrameHost*>(
       InnerMostFrameTreeNode()->current_frame_host())
-      ->ScrollRectToVisibleInParentFrame(gfx::RectF(0, 10000000, 1, 1),
-                                         std::move(params));
+      ->ScrollRectToVisibleInParentFrame(gfx::RectF(10000000, 10000000, 1, 1),
+                                         CreateTopLeftAlignScrollParams());
   frame_observer.WaitForScrollOffsetAtTop(
       /*expected_scroll_offset_at_top=*/false);
 
-  // The resulting scroll must stay within the child frame's extent in the
-  // embedder rather than reaching the document's maximum scroll offset.
+  double scroll_x =
+      EvalJs(RootFrameTreeNode(), "window.scrollX").ExtractDouble();
   double scroll_y =
       EvalJs(RootFrameTreeNode(), "window.scrollY").ExtractDouble();
+  EXPECT_NEAR(scroll_x, child_rect.x(), 0.5);
+  EXPECT_LT(scroll_x, max_scroll_x);
   EXPECT_NEAR(scroll_y, child_rect.y(), 0.5);
   EXPECT_LT(scroll_y, max_scroll_y);
 }
@@ -939,41 +985,149 @@ void ScrollRectToVisibleClampBrowserTestBase::VerifyValidScrollIsNotClamped() {
   double dsf =
       EvalJs(RootFrameTreeNode(), "window.devicePixelRatio").ExtractDouble();
 
+  double max_scroll_x = EvalJs(RootFrameTreeNode(),
+                               "document.scrollingElement.scrollWidth - "
+                               "document.scrollingElement.clientWidth")
+                            .ExtractDouble();
   double max_scroll_y = EvalJs(RootFrameTreeNode(),
                                "document.scrollingElement.scrollHeight - "
                                "document.scrollingElement.clientHeight")
                             .ExtractDouble();
+  ASSERT_GT(max_scroll_x, child_rect.right() + 100);
   ASSERT_GT(max_scroll_y, child_rect.bottom() + 100);
+  ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollX"));
   ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollY"));
 
-  auto params = blink::mojom::ScrollIntoViewParams::New();
-  params->align_x = blink::mojom::ScrollAlignment::New();
-  params->align_y = blink::mojom::ScrollAlignment::New();
-  params->align_y->rect_visible = blink::mojom::ScrollAlignment::Behavior::kTop;
-  params->align_y->rect_hidden = blink::mojom::ScrollAlignment::Behavior::kTop;
-  params->align_y->rect_partial = blink::mojom::ScrollAlignment::Behavior::kTop;
-  params->behavior = blink::mojom::ScrollBehavior::kInstant;
-  params->type = blink::mojom::ScrollType::kProgrammatic;
-  params->cross_origin_boundaries = true;
-
-  // Target 50 DIPs inside the child frame.
-  // We must send it in physical pixels because the Mojo call expects physical
-  // pixels (when zoom-for-dsf is enabled).
+  // Mojo expects physical pixels when zoom-for-dsf is enabled.
+  double target_x_dip = child_rect.width() - 50;
   double target_y_dip = child_rect.height() - 50;
+  double target_x_px = target_x_dip * dsf;
   double target_y_px = target_y_dip * dsf;
 
   RenderFrameSubmissionObserver frame_observer(web_contents());
   static_cast<blink::mojom::LocalFrameHost*>(
       InnerMostFrameTreeNode()->current_frame_host())
-      ->ScrollRectToVisibleInParentFrame(gfx::RectF(0, target_y_px, 1, 1),
-                                         std::move(params));
+      ->ScrollRectToVisibleInParentFrame(
+          gfx::RectF(target_x_px, target_y_px, 1, 1),
+          CreateTopLeftAlignScrollParams());
   frame_observer.WaitForScrollOffsetAtTop(
       /*expected_scroll_offset_at_top=*/false);
 
+  double scroll_x =
+      EvalJs(RootFrameTreeNode(), "window.scrollX").ExtractDouble();
   double scroll_y =
       EvalJs(RootFrameTreeNode(), "window.scrollY").ExtractDouble();
-  // It should scroll to the target.
+  EXPECT_NEAR(scroll_x, child_rect.x() + target_x_dip, 0.5);
   EXPECT_NEAR(scroll_y, child_rect.y() + target_y_dip, 0.5);
+}
+
+void ScrollRectToVisibleClampBrowserTestBase::
+    VerifyRectFromZeroSizedChildIsClamped() {
+  ASSERT_TRUE(SetupTest("siteA(siteB)"));
+
+  const std::pair<const char*, const char*> kZeroSizes[] = {
+      {"0px", "0px"},
+      {"0px", "50%"},
+      {"50%", "0px"},
+  };
+
+  for (const auto& [child_width, child_height] : kZeroSizes) {
+    SCOPED_TRACE(
+        base::StrCat({"width=", child_width, " height=", child_height}));
+
+    RenderFrameSubmissionObserver frame_observer(web_contents());
+    ASSERT_TRUE(ExecJs(RootFrameTreeNode(), "window.scrollTo(0, 0)"));
+    frame_observer.WaitForScrollOffsetAtTop(
+        /*expected_scroll_offset_at_top=*/true);
+
+    ResizeChildFrame(RootFrameTreeNode(), child_width, child_height);
+
+    gfx::RectF child_rect = GetClientRect(RootFrameTreeNode(), "#childframe");
+    double max_scroll_x = EvalJs(RootFrameTreeNode(),
+                                 "document.scrollingElement.scrollWidth - "
+                                 "document.scrollingElement.clientWidth")
+                              .ExtractDouble();
+    double max_scroll_y = EvalJs(RootFrameTreeNode(),
+                                 "document.scrollingElement.scrollHeight - "
+                                 "document.scrollingElement.clientHeight")
+                              .ExtractDouble();
+    ASSERT_GT(max_scroll_x, child_rect.right() + 100);
+    ASSERT_GT(max_scroll_y, child_rect.bottom() + 100);
+    ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollX"));
+    ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollY"));
+
+    static_cast<blink::mojom::LocalFrameHost*>(
+        InnerMostFrameTreeNode()->current_frame_host())
+        ->ScrollRectToVisibleInParentFrame(gfx::RectF(10000000, 10000000, 1, 1),
+                                           CreateTopLeftAlignScrollParams());
+    frame_observer.WaitForScrollOffsetAtTop(
+        /*expected_scroll_offset_at_top=*/false);
+
+    double scroll_x =
+        EvalJs(RootFrameTreeNode(), "window.scrollX").ExtractDouble();
+    double scroll_y =
+        EvalJs(RootFrameTreeNode(), "window.scrollY").ExtractDouble();
+    EXPECT_NEAR(scroll_x, child_rect.x(), 0.5);
+    EXPECT_LT(scroll_x, max_scroll_x);
+    EXPECT_NEAR(scroll_y, child_rect.y(), 0.5);
+    EXPECT_LT(scroll_y, max_scroll_y);
+  }
+}
+
+void ScrollRectToVisibleClampBrowserTestBase::
+    VerifyFocusedEditableSpanningBeyondChildIsClamped() {
+  ASSERT_TRUE(SetupTest("siteA(siteB)"));
+
+  gfx::RectF child_rect = GetClientRect(RootFrameTreeNode(), "#childframe");
+  double frame_height_dip =
+      EvalJs(RootFrameTreeNode(),
+             "document.querySelector('#childframe').clientHeight")
+          .ExtractDouble();
+  double dsf =
+      EvalJs(RootFrameTreeNode(), "window.devicePixelRatio").ExtractDouble();
+  ASSERT_EQ(0, EvalJs(RootFrameTreeNode(), "window.scrollY"));
+
+  // Span the editable rect far above and below the child frame so both
+  // `relative_location` origin rebasing and `size` clamping are exercised.
+  // Blink vertically centers the clamped editable rect once clamping shrinks it
+  // below the viewport height.
+  float target_y_px = static_cast<float>((frame_height_dip - 20.0) * dsf);
+  auto params = CreateTopLeftAlignScrollParams();
+  params->for_focused_editable = blink::mojom::FocusedEditableParams::New();
+  params->for_focused_editable->relative_location =
+      gfx::Vector2dF(0.0f, -target_y_px - 10000.0f);
+  params->for_focused_editable->size = gfx::SizeF(10.0f, 10000000.0f);
+  params->for_focused_editable->can_zoom = false;
+
+  {
+    ScopedFocusScrollWaiter wait_for_scroll_done(RootFrameTreeNode());
+    static_cast<blink::mojom::LocalFrameHost*>(
+        InnerMostFrameTreeNode()->current_frame_host())
+        ->ScrollRectToVisibleInParentFrame(
+            gfx::RectF(0.0f, target_y_px, 10.0f, 10.0f), std::move(params));
+  }
+
+  // Wait for one visual commit after the page-scale animation completes so the
+  // final impl-thread scroll offset has been committed to the main thread.
+  WaitForRootVisualCommit();
+
+  RenderWidgetHostView* root_view = RootFrameTreeNode()
+                                        ->current_frame_host()
+                                        ->GetRenderWidgetHost()
+                                        ->GetView();
+  ASSERT_TRUE(root_view);
+  double scale = EvalJs(RootFrameTreeNode(), "window.visualViewport.scale")
+                     .ExtractDouble();
+  double target_viewport_height =
+      root_view->GetVisibleViewportSizeDevicePx().height() / (scale * dsf);
+  ASSERT_LT(frame_height_dip, target_viewport_height);
+
+  double expected_centered_y =
+      child_rect.y() - (target_viewport_height - frame_height_dip) / 2.0;
+  double scroll_y =
+      EvalJs(RootFrameTreeNode(), "window.scrollY").ExtractDouble();
+  EXPECT_NEAR(scroll_y, expected_centered_y, 2.0);
+  EXPECT_LT(scroll_y, child_rect.y());
 }
 
 class ScrollRectToVisibleClampBrowserTest
@@ -990,6 +1144,77 @@ IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
 IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
                        ValidScrollInsideChildIsNotClamped) {
   VerifyValidScrollIsNotClamped();
+}
+
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
+                       RectFromZeroSizedChildIsClamped) {
+  VerifyRectFromZeroSizedChildIsClamped();
+}
+
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
+                       FocusedEditableOutsideChildIsIgnored) {
+  // Use a nested subframe as the embedder so an un-dropped focused-editable
+  // scroll would synchronously scroll `middle_node` (non-global-root scroller)
+  // before the subsequent associated-channel EvalJs round-trip executes.
+  ASSERT_TRUE(SetupTest("siteA(siteB(siteC))"));
+  FrameTreeNode* middle_node = RootFrameTreeNode()->child_at(0);
+  ASSERT_GT(EvalJs(middle_node,
+                   "document.scrollingElement.scrollHeight - "
+                   "document.scrollingElement.clientHeight")
+                .ExtractDouble(),
+            100.0);
+  ASSERT_EQ(0, EvalJs(middle_node, "window.scrollX"));
+  ASSERT_EQ(0, EvalJs(middle_node, "window.scrollY"));
+
+  auto params = CreateTopLeftAlignScrollParams();
+  params->for_focused_editable = blink::mojom::FocusedEditableParams::New();
+  params->for_focused_editable->relative_location =
+      gfx::Vector2dF(0.0f, 10000000.0f);
+  params->for_focused_editable->size = gfx::SizeF(100.0f, 100.0f);
+  params->for_focused_editable->can_zoom = false;
+
+  static_cast<blink::mojom::LocalFrameHost*>(
+      InnerMostFrameTreeNode()->current_frame_host())
+      ->ScrollRectToVisibleInParentFrame(gfx::RectF(0.0f, 0.0f, 10.0f, 10.0f),
+                                         std::move(params));
+
+  EXPECT_EQ(0, EvalJs(middle_node, "window.scrollX"));
+  EXPECT_EQ(0, EvalJs(middle_node, "window.scrollY"));
+}
+
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
+                       FocusedEditableFromZeroSizedChildIsIgnored) {
+  // Use a nested subframe as the embedder so an un-dropped focused-editable
+  // scroll would synchronously scroll `middle_node` before the associated-
+  // channel EvalJs round-trip executes.
+  ASSERT_TRUE(SetupTest("siteA(siteB(siteC))"));
+  FrameTreeNode* middle_node = RootFrameTreeNode()->child_at(0);
+  ResizeChildFrame(middle_node, "0px", "0px");
+  ASSERT_GT(EvalJs(middle_node,
+                   "document.scrollingElement.scrollHeight - "
+                   "document.scrollingElement.clientHeight")
+                .ExtractDouble(),
+            100.0);
+  ASSERT_EQ(0, EvalJs(middle_node, "window.scrollX"));
+  ASSERT_EQ(0, EvalJs(middle_node, "window.scrollY"));
+
+  auto params = CreateTopLeftAlignScrollParams();
+  params->for_focused_editable = blink::mojom::FocusedEditableParams::New();
+  params->for_focused_editable->size = gfx::SizeF(10.0f, 10.0f);
+  params->for_focused_editable->can_zoom = false;
+
+  static_cast<blink::mojom::LocalFrameHost*>(
+      InnerMostFrameTreeNode()->current_frame_host())
+      ->ScrollRectToVisibleInParentFrame(gfx::RectF(0.0f, 0.0f, 10.0f, 10.0f),
+                                         std::move(params));
+
+  EXPECT_EQ(0, EvalJs(middle_node, "window.scrollX"));
+  EXPECT_EQ(0, EvalJs(middle_node, "window.scrollY"));
+}
+
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampBrowserTest,
+                       FocusedEditableSpanningBeyondChildIsClamped) {
+  VerifyFocusedEditableSpanningBeyondChildIsClamped();
 }
 
 class ScrollRectToVisibleClampHighDPIBrowserTest
@@ -1013,6 +1238,15 @@ IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampHighDPIBrowserTest,
   VerifyValidScrollIsNotClamped();
 }
 
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampHighDPIBrowserTest,
+                       RectFromZeroSizedChildIsClamped) {
+  VerifyRectFromZeroSizedChildIsClamped();
+}
+
+IN_PROC_BROWSER_TEST_F(ScrollRectToVisibleClampHighDPIBrowserTest,
+                       FocusedEditableSpanningBeyondChildIsClamped) {
+  VerifyFocusedEditableSpanningBeyondChildIsClamped();
+}
 
 }  // namespace
 

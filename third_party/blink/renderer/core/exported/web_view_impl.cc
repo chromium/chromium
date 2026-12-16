@@ -2398,7 +2398,7 @@ void WebViewImpl::ComputeScaleAndScrollForEditableElementRects(
             caret_bounds_in_root_frame);
   }
 
-  if (!zoom_into_legible_scale) {
+  if (!zoom_into_legible_scale || caret_bounds_in_content.height() <= 0) {
     new_scale = PageScaleFactor();
   } else {
     // Pick a scale which is reasonably readable. This is the scale at which

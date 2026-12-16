@@ -13,6 +13,9 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame_replication_state.mojom-blink.h"
+#include "third_party/blink/public/mojom/scroll/scroll_into_view_params.mojom-blink.h"
+#include "third_party/blink/public/web/web_settings.h"
+#include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
@@ -22,6 +25,8 @@
 #include "third_party/blink/renderer/core/frame/remote_frame_view.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
+#include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
+#include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
 #include "third_party/blink/renderer/core/testing/fake_remote_frame_host.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
@@ -31,6 +36,13 @@
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 namespace blink {
 
@@ -475,5 +487,211 @@ TEST_P(RemoteFrameDidStopLoadingSimTest,
 }
 
 INSTANTIATE_TEST_SUITE_P(, RemoteFrameDidStopLoadingSimTest, ::testing::Bool());
+
+TEST_F(RemoteFrameTest, ScrollRectToVisibleClampsToFrameBounds) {
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize();
+
+  auto* web_view = web_view_helper.GetWebView();
+  web_view->Resize(gfx::Size(800, 600));
+  InitializeWithHTML(*web_view->MainFrameImpl()->GetFrame(), R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; width: 4000px; height: 4000px; }
+      #child {
+        position: absolute;
+        left: 1000px;
+        top: 1000px;
+        width: 40px;
+        height: 40px;
+        border: 0;
+      }
+    </style>
+    <iframe id="child"></iframe>
+  )HTML");
+
+  auto* remote_frame_impl = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(
+      web_view_helper.LocalMainFrame()->FirstChild(), remote_frame_impl);
+  RemoteFrame* remote_frame = remote_frame_impl->GetFrame();
+  remote_frame->SetReplicatedOrigin(
+      WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()), false);
+
+  LocalFrame* main_frame = web_view->MainFrameImpl()->GetFrame();
+  main_frame->View()->UpdateAllLifecyclePhasesForTest();
+
+  auto MakeScrollParams = []() {
+    return scroll_into_view_util::CreateScrollIntoViewParams(
+        ScrollAlignment::LeftAlways(), ScrollAlignment::TopAlways(),
+        mojom::blink::ScrollType::kProgrammatic,
+        /*make_visible_in_visual_viewport=*/true,
+        mojom::blink::ScrollBehavior::kInstant);
+  };
+
+  auto MakeEditableParams = [&](gfx::Vector2dF relative_location,
+                                gfx::SizeF size, bool can_zoom = false) {
+    auto params = MakeScrollParams();
+    params->for_focused_editable = mojom::blink::FocusedEditableParams::New();
+    params->for_focused_editable->relative_location = relative_location;
+    params->for_focused_editable->size = size;
+    params->for_focused_editable->can_zoom = can_zoom;
+    return params;
+  };
+
+  auto ResetScrollAndAnimation = [&]() {
+    web_view->MainFrameImpl()->SetScrollOffset(gfx::PointF(0, 0));
+    web_view->EnableFakePageScaleAnimationForTesting(true);
+  };
+
+  auto ExpectNoAnimation = [&]() {
+    EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+              gfx::Point());
+    EXPECT_EQ(web_view->FakePageScaleAnimationPageScaleForTesting(), 0.0f);
+  };
+
+  // Out-of-bounds rect clamps to (0, 0, 0, 0) in child space -> (1000, 1000).
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(gfx::RectF(100000, 100000, 1, 1),
+                                    MakeScrollParams());
+  EXPECT_EQ(web_view->MainFrameImpl()->GetScrollOffset(),
+            gfx::PointF(1000, 1000));
+
+  // In-bounds rect maps unchanged to (1015, 1025).
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(gfx::RectF(15, 25, 1, 1),
+                                    MakeScrollParams());
+  EXPECT_EQ(web_view->MainFrameImpl()->GetScrollOffset(),
+            gfx::PointF(1015, 1025));
+
+  // Editable spanning beyond the 40x40 frame clamps to (1000, 1000, 40, 40):
+  // x = 1000 - 800 * 0.3 = 760, y = 1000 - (600 - 40) / 2 = 720.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(0, 20, 10, 10),
+      MakeEditableParams(gfx::Vector2dF(-5000.0f, -5000.0f),
+                         gfx::SizeF(100000.0f, 100000.0f)));
+  EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Editable completely outside the 40x40 frame is dropped.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(0, 20, 10, 10),
+      MakeEditableParams(gfx::Vector2dF(0.0f, 50000.0f),
+                         gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+
+  // Empty incoming caret rect is dropped.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(0, 0, 0, 0),
+      MakeEditableParams(gfx::Vector2dF(0.0f, 0.0f), gfx::SizeF(20.0f, 20.0f)));
+  ExpectNoAnimation();
+
+  // Finite floats whose sum overflows `editable_origin.x()` to -Inf must be
+  // dropped by intersection against `frame_bounds`.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(-3e38f, 0.0f, 3.4e38f, 10.0f),
+      MakeEditableParams(gfx::Vector2dF(-3e38f, 0.0f),
+                         gfx::SizeF(3.4e38f, 10.0f)));
+  ExpectNoAnimation();
+
+  // Partially clipped caret at (-5, -5, 10, 10) rebases editable origin from
+  // (-5, -5) + (15, 25) = (10, 20), size (20, 10) -> root (1010, 1020, 20, 10):
+  // x = 1010 - 800 * 0.3 = 770, y = 1020 - (600 - 10) / 2 = 725.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(-5, -5, 10, 10),
+      MakeEditableParams(gfx::Vector2dF(15.0f, 25.0f),
+                         gfx::SizeF(20.0f, 10.0f)));
+  EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(770, 725));
+
+  // Caret on the right edge (x == width) fits into the clamped editable.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(40, 10, 1, 20),
+      MakeEditableParams(gfx::Vector2dF(-40.0f, -10.0f),
+                         gfx::SizeF(40.0f, 40.0f)));
+  EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Caret outside the frame fits into the intersecting clamped editable.
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(500, 500, 1, 20),
+      MakeEditableParams(gfx::Vector2dF(-500.0f, -500.0f),
+                         gfx::SizeF(40.0f, 40.0f)));
+  EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Subpixel caret (< 1px) rounds down to empty in gfx::ToEnclosedRect;
+  // auto-zoom must skip scaling instead of dividing by zero.
+  web_view->GetSettings()->SetAutoZoomFocusedEditableToLegibleScale(true);
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(0.2f, 0.2f, 0.5f, 0.5f),
+      MakeEditableParams(gfx::Vector2dF(-0.2f, -0.2f), gfx::SizeF(40.0f, 40.0f),
+                         /*can_zoom=*/true));
+  EXPECT_EQ(web_view->FakePageScaleAnimationPageScaleForTesting(), 1.0f);
+  EXPECT_EQ(web_view->FakePageScaleAnimationTargetPositionForTesting(),
+            gfx::Point(760, 720));
+
+  // Reset to a clean 40x40 layout before each dirty mutation so every check
+  // verifies UpdateStyleAndLayout() against a real stale-to-live transition.
+  Element* child_el =
+      main_frame->GetDocument()->getElementById(AtomicString("child"));
+  ASSERT_TRUE(child_el);
+  auto ResetChildTo40x40 = [&]() {
+    child_el->SetInlineStyleProperty(CSSPropertyID::kWidth, "40px");
+    child_el->SetInlineStyleProperty(CSSPropertyID::kHeight, "40px");
+    child_el->RemoveInlineStyleProperty(CSSPropertyID::kTransform);
+    main_frame->View()->UpdateAllLifecyclePhasesForTest();
+  };
+
+  struct ZeroSizeCase {
+    const char* width;
+    const char* height;
+  };
+  constexpr ZeroSizeCase kZeroSizeCases[] = {
+      {"0px", "0px"},
+      {"0px", "40px"},
+      {"40px", "0px"},
+  };
+  for (const auto& [width, height] : kZeroSizeCases) {
+    // Non-editable in-bounds rect (15, 25) would scroll to (1015, 1025) under
+    // stale 40x40 bounds, but clamps to (1000, 1000) against live empty bounds.
+    ResetChildTo40x40();
+    child_el->SetInlineStyleProperty(CSSPropertyID::kWidth, width);
+    child_el->SetInlineStyleProperty(CSSPropertyID::kHeight, height);
+    ResetScrollAndAnimation();
+    remote_frame->ScrollRectToVisible(gfx::RectF(15, 25, 1, 1),
+                                      MakeScrollParams());
+    EXPECT_EQ(web_view->MainFrameImpl()->GetScrollOffset(),
+              gfx::PointF(1000, 1000));
+
+    // Focused editable inside stale 40x40 bounds is dropped once live layout
+    // shrinks the frame to empty.
+    ResetChildTo40x40();
+    child_el->SetInlineStyleProperty(CSSPropertyID::kWidth, width);
+    child_el->SetInlineStyleProperty(CSSPropertyID::kHeight, height);
+    ResetScrollAndAnimation();
+    remote_frame->ScrollRectToVisible(
+        gfx::RectF(0, 0, 10, 10), MakeEditableParams(gfx::Vector2dF(0.0f, 0.0f),
+                                                     gfx::SizeF(10.0f, 10.0f)));
+    ExpectNoAnimation();
+  }
+
+  // Dirty transform: scale(0) collapses the mapped rect to empty and drops
+  // the scroll after UpdateStyleAndLayout().
+  ResetChildTo40x40();
+  child_el->SetInlineStyleProperty(CSSPropertyID::kTransform, "scale(0)");
+  ResetScrollAndAnimation();
+  remote_frame->ScrollRectToVisible(
+      gfx::RectF(0, 0, 10, 10),
+      MakeEditableParams(gfx::Vector2dF(0.0f, 0.0f), gfx::SizeF(10.0f, 10.0f)));
+  ExpectNoAnimation();
+}
 
 }  // namespace blink

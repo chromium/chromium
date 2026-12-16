@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_SCROLL_INTO_VIEW_UTIL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_SCROLL_INTO_VIEW_UTIL_H_
 
+#include <optional>
+
 #include "cc/input/scroll_snap_data.h"
 #include "third_party/blink/public/mojom/scroll/scroll_into_view_params.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_into_view_options.h"
@@ -55,13 +57,17 @@ gfx::RectF FocusedEditableBoundsFromParams(
     const gfx::RectF& caret_rect,
     const mojom::blink::ScrollIntoViewParamsPtr& params);
 
-// Whenever ScrollIntoView bubbles up across a frame boundary, the origin for
-// the absolute coordinate space changes. This function will convert any
-// parameters in `params` into the updated coordinate space.
-void ConvertParamsToParentFrame(mojom::blink::ScrollIntoViewParamsPtr& params,
-                                const gfx::RectF& caret_rect_in_src,
-                                const LayoutObject& src_frame,
-                                const LayoutView& dest_frame);
+// Clamps `rect_in_src` (and `params->for_focused_editable`, if present) to
+// `frame_bounds` in `src_frame` local coordinates and maps both into
+// `dest_frame` coordinates. Returns `std::nullopt` if a focused-editable
+// scroll cannot remain non-empty in `frame_bounds` or collapses to empty in
+// `dest_frame` (e.g. under a zero-scale transform).
+[[nodiscard]] std::optional<PhysicalRect> ClampAndMapRectToParentFrame(
+    const gfx::RectF& rect_in_src,
+    const gfx::RectF& frame_bounds,
+    mojom::blink::ScrollIntoViewParamsPtr& params,
+    const LayoutObject& src_frame,
+    const LayoutView& dest_frame);
 
 // Returns the scroll offset the scroller needs to scroll to in order to put
 // |local_expose_rect| into |scrollable_area|'s visible scroll snapport rect
