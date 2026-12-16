@@ -31,22 +31,10 @@ EncodedVideoChunk* EncodedVideoChunk::Create(ScriptState* script_state,
   auto* isolate = script_state->GetIsolate();
   DOMArrayBufferView* data = CoerceToArrayBufferView(*init->data());
 
-  // Try if we can transfer `init.data` into this chunk without copying it.
-  auto [buffer_contents, array_span] =
-      TransferArrayBuffers(isolate, init->transfer(), data, exception_state);
+  scoped_refptr<media::DecoderBuffer> buffer = TransferAndCopyToDecoderBuffer(
+      isolate, init->transfer(), data, exception_state);
   if (exception_state.HadException()) {
     return nullptr;
-  }
-
-  scoped_refptr<media::DecoderBuffer> buffer;
-  if (array_span.empty()) {
-    buffer = base::MakeRefCounted<media::DecoderBuffer>(0);
-  } else if (buffer_contents.IsValid()) {
-    buffer = media::DecoderBuffer::FromExternalMemory(
-        std::make_unique<ArrayBufferContentsExternalMemory>(
-            std::move(buffer_contents), array_span));
-  } else {
-    buffer = media::DecoderBuffer::CopyFrom(array_span);
   }
   DCHECK(buffer);
 
