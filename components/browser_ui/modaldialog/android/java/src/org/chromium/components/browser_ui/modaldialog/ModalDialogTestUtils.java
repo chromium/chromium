@@ -27,12 +27,15 @@ public class ModalDialogTestUtils {
     public interface TestDialogDismissedObserver {
         /**
          * Called when dialog is dismissed.
+         *
          * @param dismissalCause The dismissal cause.
          */
         void onDialogDismissed(@DialogDismissalCause int dismissalCause);
     }
 
-    /** @return A {@link PropertyModel} of a modal dialog that is used for testing. */
+    /**
+     * @return A {@link PropertyModel} of a modal dialog that is used for testing.
+     */
     public static PropertyModel createDialog(
             Activity activity,
             ModalDialogManager manager,
@@ -47,8 +50,8 @@ public class ModalDialogTestUtils {
     }
 
     /**
-     * @return A {@link PropertyModel} of a modal dialog that is used for testing with
-     *         primary or negative button filled.
+     * @return A {@link PropertyModel} of a modal dialog that is used for testing with primary or
+     *     negative button filled.
      */
     public static PropertyModel createDialog(
             Activity activity,
@@ -66,8 +69,7 @@ public class ModalDialogTestUtils {
     }
 
     /**
-     * @return A {@link PropertyModel} of a modal dialog that is used for testing with
-     *         dialog style
+     * @return A {@link PropertyModel} of a modal dialog that is used for testing with dialog style
      */
     public static PropertyModel createDialogWithDialogStyle(
             Activity activity,
@@ -152,6 +154,10 @@ public class ModalDialogTestUtils {
     /**
      * Checks whether the current presenter of the {@link ModalDialogManager} is as expected. If
      * {@code dialogType} is null, then the expected current presenter should be null.
+     *
+     * <p>Use this only for synchronous non-transition assertions in presenter tests. For dialog
+     * show/dismiss transitions, prefer {@code TabModalDialogFacility}, {@code
+     * ModalDialogFacility#declarePresenter}, or {@link ModalDialogState#declarePresenter}.
      */
     public static void checkCurrentPresenter(
             ModalDialogManager manager, @Nullable Integer dialogType) {

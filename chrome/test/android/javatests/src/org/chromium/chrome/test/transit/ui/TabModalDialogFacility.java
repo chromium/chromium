@@ -4,17 +4,13 @@
 
 package org.chromium.chrome.test.transit.ui;
 
-import static org.chromium.base.test.transit.Condition.awaiting;
 import static org.chromium.base.test.transit.Condition.error;
-import static org.chromium.base.test.transit.Condition.notFulfilled;
 import static org.chromium.base.test.transit.Condition.whether;
-import static org.chromium.base.test.transit.Condition.whetherEquals;
 import static org.chromium.base.test.transit.LogicalElement.uiThreadLogicalElement;
 import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.view.View;
 
-import org.chromium.base.test.transit.ActivityElement;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.ConditionalState;
 import org.chromium.base.test.transit.SimpleConditions;
@@ -26,7 +22,6 @@ import org.chromium.chrome.browser.modaldialog.ChromeTabModalPresenter;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
-import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 
 import java.util.function.Supplier;
@@ -34,31 +29,24 @@ import java.util.function.Supplier;
 /**
  * Facility for a tab modal {@link ModalDialogView} shown by {@link ChromeTabModalPresenter}.
  *
- * <p>In addition to the dialog view, expects the browser controls to be restricted while the dialog
- * is showing: tab content is obscured, the toolbar is not obscured and the menu button is disabled.
+ * <p>In addition to the dialog view, expects the {@link ModalDialogType#TAB} presenter to be
+ * showing and the browser controls to be restricted while the dialog is showing: tab content is
+ * obscured, the toolbar is not obscured and the menu button is disabled.
  *
- * <p>On exit, expects these restrictions to be lifted, unless the destination also restricts the
- * browser controls, e.g. when another queued tab modal dialog is shown in its place.
+ * <p>On exit, expects the {@link ModalDialogType#TAB} presenter to no longer be showing and these
+ * restrictions to be lifted, unless the destination also declares the same Elements, e.g. when
+ * another queued tab modal dialog is shown in its place.
  */
 @NullMarked
 public class TabModalDialogFacility extends ModalDialogFacility {
-    @Override
-    public void declareExtraElements() {
-        declareTabModalElements(assertNonNull(mHostStation.getActivityElement()));
+    public TabModalDialogFacility() {
+        declarePresenter(ModalDialogType.TAB);
     }
 
-    private <A extends ChromeActivity> void declareTabModalElements(ActivityElement<A> activity) {
-        declareEnterCondition(
-                SimpleConditions.<A>uiThreadCondition(
-                        "Showing a tab modal dialog",
-                        activity,
-                        a -> {
-                            ModalDialogManager manager = a.getModalDialogManager();
-                            if (manager == null) return awaiting("ModalDialogManager is null");
-                            if (!manager.isShowing()) return notFulfilled("No dialog showing");
-                            return whetherEquals(ModalDialogType.TAB, manager.getCurrentType());
-                        }));
-        declareBrowserControlsRestricted(this, activity);
+    @Override
+    public void declareExtraElements() {
+        super.declareExtraElements();
+        declareBrowserControlsRestricted(this, assertNonNull(mHostStation.getActivityElement()));
     }
 
     /**

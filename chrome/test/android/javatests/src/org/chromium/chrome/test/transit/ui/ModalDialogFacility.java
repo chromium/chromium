@@ -8,11 +8,20 @@ import static androidx.test.espresso.matcher.ViewMatchers.hasChildCount;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static org.chromium.base.test.transit.Condition.error;
+import static org.chromium.base.test.transit.Condition.notFulfilled;
+import static org.chromium.base.test.transit.Condition.whether;
+import static org.chromium.base.test.transit.LogicalElement.uiThreadLogicalElement;
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.CallSuper;
+
+import org.chromium.base.test.transit.ActivityElement;
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.ViewElement;
@@ -20,6 +29,8 @@ import org.chromium.base.test.transit.ViewElementMatchesCondition;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 
 /**
  * Facility for {@link ModalDialogView} hosted in a {@link ChromeActivity}.
@@ -33,6 +44,9 @@ public class ModalDialogFacility extends Facility<Station<? extends ChromeActivi
     public ViewElement<View> customViewElement;
     public ViewElement<Button> positiveButtonElement;
     public ViewElement<Button> negativeButtonElement;
+    private boolean mHasExpectedPresenter;
+    private boolean mPresenterElementDeclared;
+    private @ModalDialogType int mExpectedPresenterType;
 
     public ModalDialogFacility() {
         dialogElement = declareView(ModalDialogView.class, withId(R.id.modal_dialog_view));
@@ -107,6 +121,72 @@ public class ModalDialogFacility extends Facility<Station<? extends ChromeActivi
     public void declarePositiveButton() {
         positiveButtonElement =
                 declareView(dialogElement.descendant(Button.class, withId(R.id.positive_button)));
+    }
+
+    /**
+     * Declare a {@link org.chromium.base.test.transit.LogicalElement} verifying the host {@link
+     * ChromeActivity}'s {@link ModalDialogManager} is showing a dialog with the presenter
+     * registered for {@code dialogType}, and no longer showing it on exit unless replaced by
+     * another {@link ModalDialogFacility} with the same {@code dialogType}.
+     *
+     * <p>Do not call this in tests that show dialogs via a test-local {@link ModalDialogManager}
+     * rather than {@link ChromeActivity#getModalDialogManager()}.
+     */
+    public void declarePresenter(@ModalDialogType int dialogType) {
+        assert !mHasExpectedPresenter : "Presenter already declared";
+        mHasExpectedPresenter = true;
+        mExpectedPresenterType = dialogType;
+        if (mHostStation != null) {
+            declarePresenterElement(assertNonNull(mHostStation.getActivityElement()), dialogType);
+        }
+    }
+
+    @CallSuper
+    @Override
+    public void declareExtraElements() {
+        if (mHasExpectedPresenter && !mPresenterElementDeclared) {
+            declarePresenterElement(
+                    assertNonNull(mHostStation.getActivityElement()), mExpectedPresenterType);
+        }
+    }
+
+    private <A extends ChromeActivity> void declarePresenterElement(
+            ActivityElement<A> activity, @ModalDialogType int dialogType) {
+        mPresenterElementDeclared = true;
+        String typeName = dialogTypeName(dialogType);
+        declareElement(
+                uiThreadLogicalElement(
+                        "ModalDialogManager showing " + typeName + " dialog",
+                        a -> {
+                            ModalDialogManager manager = a.getModalDialogManager();
+                            if (manager == null) {
+                                return error("ModalDialogManager is null");
+                            }
+                            ModalDialogManager.Presenter expected =
+                                    manager.getPresenterForTest(dialogType);
+                            if (expected == null) {
+                                return error("No presenter registered for type " + typeName);
+                            }
+                            ModalDialogManager.Presenter current =
+                                    manager.getCurrentPresenterForTest();
+                            if (current == null) {
+                                return notFulfilled("No dialog showing");
+                            }
+                            return whether(
+                                    current == expected,
+                                    "currentPresenter=%s, expected=%s",
+                                    current,
+                                    expected);
+                        },
+                        activity));
+    }
+
+    private static String dialogTypeName(@ModalDialogType int dialogType) {
+        return switch (dialogType) {
+            case ModalDialogType.APP -> "APP";
+            case ModalDialogType.TAB -> "TAB";
+            default -> String.valueOf(dialogType);
+        };
     }
 
     /** Click Cancel to close the dialog with no action. */
