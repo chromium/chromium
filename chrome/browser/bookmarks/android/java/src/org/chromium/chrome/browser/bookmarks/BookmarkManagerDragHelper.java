@@ -134,14 +134,9 @@ public class BookmarkManagerDragHelper implements View.OnAttachStateChangeListen
             return true;
 
         } else if (action == MotionEvent.ACTION_MOVE) {
-            // Calculate the movement distance by subtracting the current finger pos from where it
-            // was when the user first touched the screen (ACTION_DOWN).
-            float deltaX = Math.abs(event.getRawX() - mHandleDownX);
-            float deltaY = Math.abs(event.getRawY() - mHandleDownY);
-
             // If the user has moved their finger/mouse more than the safety buffer, they are either
             // scrolling (before long-press) or dragging (after long-press selection triggered).
-            if (deltaX > mTouchSlop || deltaY > mTouchSlop) {
+            if (hasExceededTouchSlop(event)) {
                 cleanupTimers();
                 // Release visual pressed state.
                 v.setPressed(false);
@@ -223,11 +218,8 @@ public class BookmarkManagerDragHelper implements View.OnAttachStateChangeListen
             // avoid the dragging UI flashing when the user clicks on the grab handle.
             if (!isMouse || !mIsHandleTouched) return true;
 
-            float deltaX = Math.abs(event.getRawX() - mHandleDownX);
-            float deltaY = Math.abs(event.getRawY() - mHandleDownY);
-
             // Check if the mouse has moved far enough to count as a "drag".
-            if (deltaX > mTouchSlop || deltaY > mTouchSlop) {
+            if (hasExceededTouchSlop(event)) {
                 // Main command.
                 startDrag();
 
@@ -366,20 +358,24 @@ public class BookmarkManagerDragHelper implements View.OnAttachStateChangeListen
         mViewHolder.itemView.setPressed(/* pressed= */ false);
     }
 
+    private boolean hasExceededTouchSlop(MotionEvent event) {
+        float deltaX = Math.abs(event.getRawX() - mHandleDownX);
+        float deltaY = Math.abs(event.getRawY() - mHandleDownY);
+        return deltaX > mTouchSlop || deltaY > mTouchSlop;
+    }
+
     private void cleanupTimers() {
         mHandler.removeCallbacks(mSelectRunnable);
         mHandler.removeCallbacks(mStartDragRunnable);
     }
 
     private void requestDisallowIntercept() {
-        if (mRecyclerView != null) {
-            mRecyclerView.requestDisallowInterceptTouchEvent(/* disallowIntercept= */ true);
-            mDisallowInterceptRequested = true;
-        }
+        mRecyclerView.requestDisallowInterceptTouchEvent(/* disallowIntercept= */ true);
+        mDisallowInterceptRequested = true;
     }
 
     private void resetDisallowInterceptIfNeeded() {
-        if (mDisallowInterceptRequested && mRecyclerView != null) {
+        if (mDisallowInterceptRequested) {
             mRecyclerView.requestDisallowInterceptTouchEvent(/* disallowIntercept= */ false);
         }
         mDisallowInterceptRequested = false;
@@ -387,28 +383,24 @@ public class BookmarkManagerDragHelper implements View.OnAttachStateChangeListen
 
     private boolean isViewHolderDetached() {
         return mIsDestroyed
-                || mRecyclerView == null
                 || mRecyclerView.getAdapter() == null
                 || !mViewHolder.itemView.isAttachedToWindow()
                 || mViewHolder.getBindingAdapterPosition() == RecyclerView.NO_POSITION;
     }
 
     // Logic for Runnable 1: Selection (500ms). Runs when the user touches an unselected row body
-    // and
-    // holds for 500ms (and doesn't move enough to cancel it).
+    // and holds for 500ms (and doesn't move enough to cancel it).
     private void selectItem() {
         if (isViewHolderDetached()) return;
 
         mIsLongPressTriggered = true;
-        if (mSelectionDelegate != null && mBookmarkId != null) {
-            // This protects the 100ms gap after selection (500ms) but before drag start
-            // (600ms). We call the parent (RecyclerView) to stop watching touches to
-            // prevent accidental scrolling.
-            requestDisallowIntercept();
+        // This protects the 100ms gap after selection (500ms) but before drag start
+        // (600ms). We call the parent (RecyclerView) to stop watching touches to
+        // prevent accidental scrolling.
+        requestDisallowIntercept();
 
-            // Perform Action. Item is selected, updateView() is called.
-            mSelectionDelegate.toggleSelectionForItem(mBookmarkId);
-        }
+        // Perform Action. Item is selected, updateView() is called.
+        mSelectionDelegate.toggleSelectionForItem(mBookmarkId);
 
         // Chain the second timer (100ms) for drag if the user continues holding stationary; if the
         // user moves their finger during this window, ACTION_MOVE starts the drag immediately.

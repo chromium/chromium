@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.bookmarks;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeBookmarksUrl;
 
 import android.net.Uri;
 import android.text.TextUtils;
@@ -76,28 +75,24 @@ public class BookmarkUiState {
     static BookmarkUiState createStateFromUrl(Uri uri, BookmarkModel bookmarkModel) {
         String url = uri.toString();
 
-        BookmarkUiState tempState = null;
-        if (url.equals(getOriginalNativeBookmarksUrl())) {
-            assumeNonNull(bookmarkModel.getDefaultFolderViewLocation());
-            return createFolderState(bookmarkModel.getDefaultFolderViewLocation(), bookmarkModel);
-        } else if (url.startsWith(UrlConstants.BOOKMARKS_FOLDER_URL)) {
+        if (url.startsWith(UrlConstants.BOOKMARKS_FOLDER_URL)) {
             String path = uri.getLastPathSegment();
             if (path != null && !path.isEmpty()) {
-                tempState =
+                BookmarkUiState tempState =
                         new BookmarkUiState(
                                 BookmarkUiMode.FOLDER,
                                 url,
                                 BookmarkId.getBookmarkIdFromString(path),
                                 /* queryString= */ null);
+                if (tempState.isValid(bookmarkModel)) {
+                    return tempState;
+                }
             }
         }
 
-        if (tempState != null && tempState.isValid(bookmarkModel)) {
-            return tempState;
-        } else {
-            assumeNonNull(bookmarkModel.getDefaultFolderViewLocation());
-            return createFolderState(bookmarkModel.getDefaultFolderViewLocation(), bookmarkModel);
-        }
+        BookmarkId defaultFolder = bookmarkModel.getDefaultFolderViewLocation();
+        assumeNonNull(defaultFolder);
+        return createFolderState(defaultFolder, bookmarkModel);
     }
 
     public static Uri createFolderUrl(BookmarkId folderId) {
@@ -139,7 +134,7 @@ public class BookmarkUiState {
 
     /** Returns whether this state is valid. */
     boolean isValid(BookmarkModel bookmarkModel) {
-        if (mUrl == null || mUiMode == BookmarkUiMode.INVALID) return false;
+        if (mUiMode == BookmarkUiMode.INVALID) return false;
 
         if (mUiMode == BookmarkUiMode.FOLDER) {
             return mFolder != null && bookmarkModel.doesBookmarkExist(mFolder);

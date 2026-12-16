@@ -188,34 +188,8 @@ class BookmarkToolbarMediator
             // Handled to open the sorting/viewing submenu without triggering the unhandled-click
             // assert.
             return true;
-        } else if (id == R.id.sort_by_manual) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.MANUAL);
-            mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
-            return true;
-        } else if (id == R.id.sort_by_newest) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.REVERSE_CHRONOLOGICAL);
-            mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
-            return true;
-        } else if (id == R.id.sort_by_oldest) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.CHRONOLOGICAL);
-            mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
-            return true;
-        } else if (id == R.id.sort_by_last_opened) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.RECENTLY_USED);
-            mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
-            return true;
-        } else if (id == R.id.sort_by_alpha) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
-            mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
-            return true;
-        } else if (id == R.id.sort_by_reverse_alpha) {
-            assert SORT_MENU_IDS.contains(id);
-            mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.REVERSE_ALPHABETICAL);
+        } else if (SORT_MENU_IDS.contains(id)) {
+            mBookmarkUiPrefs.setBookmarkRowSortOrder(getSortOrderFromMenuId(id));
             mModel.set(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID, id);
             return true;
         } else if (id == R.id.visual_view) {
@@ -293,11 +267,9 @@ class BookmarkToolbarMediator
             return true;
         } else if (id == R.id.reading_list_mark_as_read_id
                 || id == R.id.reading_list_mark_as_unread_id) {
-            // Handle the seclection "mark as" buttons in the same block because the behavior is
+            // Handle the selection "mark as" buttons in the same block because the behavior is
             // the same other than one boolean flip.
-            for (int i = 0; i < mSelectionDelegate.getSelectedItemsAsList().size(); i++) {
-                BookmarkId bookmark =
-                        (BookmarkId) mSelectionDelegate.getSelectedItemsAsList().get(i);
+            for (BookmarkId bookmark : mSelectionDelegate.getSelectedItemsAsList()) {
                 if (bookmark.getType() != BookmarkType.READING_LIST) continue;
 
                 BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmark);
@@ -543,6 +515,24 @@ class BookmarkToolbarMediator
                 return R.id.sort_by_manual;
         }
         return Resources.ID_NULL;
+    }
+
+    private @BookmarkRowSortOrder int getSortOrderFromMenuId(@IdRes int id) {
+        if (id == R.id.sort_by_manual) {
+            return BookmarkRowSortOrder.MANUAL;
+        } else if (id == R.id.sort_by_newest) {
+            return BookmarkRowSortOrder.REVERSE_CHRONOLOGICAL;
+        } else if (id == R.id.sort_by_oldest) {
+            return BookmarkRowSortOrder.CHRONOLOGICAL;
+        } else if (id == R.id.sort_by_last_opened) {
+            return BookmarkRowSortOrder.RECENTLY_USED;
+        } else if (id == R.id.sort_by_alpha) {
+            return BookmarkRowSortOrder.ALPHABETICAL;
+        } else if (id == R.id.sort_by_reverse_alpha) {
+            return BookmarkRowSortOrder.REVERSE_ALPHABETICAL;
+        }
+        assert false : "Unhandled sort menu id.";
+        return BookmarkRowSortOrder.MANUAL;
     }
 
     // Private methods.
