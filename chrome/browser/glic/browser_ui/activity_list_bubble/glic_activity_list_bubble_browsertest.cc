@@ -328,5 +328,95 @@ IN_PROC_BROWSER_TEST_F(GlicActivityHubBubbleBrowserTest,
   EXPECT_FALSE(bubble_controller(GetBrowser())->IsBubbleShowing());
 }
 
+IN_PROC_BROWSER_TEST_F(GlicActivityHubBubbleBrowserTest,
+                       SplitChevronVisibleAndListsActiveTabOpenConversation) {
+  gfx::ScopedAnimationDurationScaleMode disable_animations(
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+
+  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance1, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance1));
+  ASSERT_TRUE(
+      RegisterConversationInClient(instance1, "conv_active", "Active Chat"));
+  ASSERT_TRUE(NotifyUserInputSubmittedInClient(instance1));
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_active"};
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return activity_manager().activities().contains(key); }, true));
+
+  // Even while the only conversation is open on the active tab, the split
+  // chevron stays visible and the bubble lists it.
+  ASSERT_OK_AND_ASSIGN(views::Button * secondary_button,
+                       WaitForSecondaryButton(GetBrowser()));
+  ClickButton(secondary_button);
+  ASSERT_TRUE(bubble_controller(GetBrowser())->IsBubbleShowing());
+
+  views::View* bubble_view = GetBubbleContentsView(GetBrowser());
+  ASSERT_NE(bubble_view, nullptr);
+  ASSERT_EQ(bubble_view->children().size(), 1u);
+
+  auto* row_0 = views::AsViewClass<GlicActivityListBubbleRowButton>(
+      bubble_view->children()[0]);
+  ASSERT_NE(row_0, nullptr);
+  EXPECT_EQ(row_0->GetTitleText(), u"Active Chat");
+
+  views::test::WidgetDestroyedWaiter bubble_destroyed(bubble_view->GetWidget());
+  ClickButton(row_0);
+  bubble_destroyed.Wait();
+  EXPECT_FALSE(bubble_controller(GetBrowser())->IsBubbleShowing());
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), tab1);
+  EXPECT_TRUE(instance1->IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicActivityHubBubbleBrowserTest,
+                       ClickingOpenFloatyRowDoesNotSwitchBrowserTab) {
+  gfx::ScopedAnimationDurationScaleMode disable_animations(
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+
+  tabs::TabInterface* source_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
+                       OpenGlicForActiveTabAndDetach());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_TRUE(
+      RegisterConversationInClient(instance, "conv_floaty", "Floating Chat"));
+  ASSERT_TRUE(NotifyUserInputSubmittedInClient(instance));
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_floaty"};
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return activity_manager().activities().contains(key); }, true));
+
+  tabs::TabInterface* other_tab = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_NE(source_tab, other_tab);
+
+  // Detaching the floaty activated the floaty widget, whereas synthetic
+  // `NotifyClick` does not activate the browser window before showing the
+  // bubble.
+  ASSERT_OK(ActivateWindow(GetBrowser()));
+
+  ASSERT_OK_AND_ASSIGN(views::Button * secondary_button,
+                       WaitForSecondaryButton(GetBrowser()));
+  ClickButton(secondary_button);
+  ASSERT_TRUE(bubble_controller(GetBrowser())->IsBubbleShowing());
+
+  views::View* bubble_view = GetBubbleContentsView(GetBrowser());
+  ASSERT_NE(bubble_view, nullptr);
+  ASSERT_EQ(bubble_view->children().size(), 1u);
+
+  auto* row_0 = views::AsViewClass<GlicActivityListBubbleRowButton>(
+      bubble_view->children()[0]);
+  ASSERT_NE(row_0, nullptr);
+  EXPECT_EQ(row_0->GetTitleText(), u"Floating Chat");
+
+  views::test::WidgetDestroyedWaiter bubble_destroyed(bubble_view->GetWidget());
+  ClickButton(row_0);
+  bubble_destroyed.Wait();
+  EXPECT_FALSE(bubble_controller(GetBrowser())->IsBubbleShowing());
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), other_tab);
+  EXPECT_TRUE(instance->IsDetached());
+  EXPECT_TRUE(instance->IsShowing());
+}
+
 }  // namespace
 }  // namespace glic

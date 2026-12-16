@@ -24,13 +24,12 @@
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_row_view_model.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
-#include "chrome/browser/glic/common/glic_tab_util.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/service/glic_activity_manager.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -361,7 +360,7 @@ GlicActivityListBubbleController::CreateRowViewModelsImpl() {
       weak_ptr_factory_.GetWeakPtr());
 
   std::vector<const GlicActivityItem*> sorted_items =
-      activity_manager->GetSortedActivities(GetActiveTab(browser_));
+      activity_manager->GetSortedActivities();
   std::vector<GlicActivityRowViewModel> rows;
   rows.reserve(sorted_items.size());
   for (const auto* item_ptr : sorted_items) {
@@ -568,7 +567,7 @@ GlicActivityListBubbleController::RegisterBubbleDestroyedCallback(
 
 void GlicActivityListBubbleController::OnTaskRowClicked(actor::TaskId task_id) {
   // Close the bubble before activating tabs/windows so synchronous focus or
-  // active-tab notifications see the bubble as closed instead of rebuilding it.
+  // window activation changes see the bubble as closed.
   CloseBubble();
   Profile* profile = browser_->GetProfile();
   actor::ui::ActorUiStateManager* manager =
@@ -576,9 +575,8 @@ void GlicActivityListBubbleController::OnTaskRowClicked(actor::TaskId task_id) {
   auto last_tab_opt =
       manager ? manager->GetLastActedOnTab(task_id) : std::nullopt;
 
-  // Mark the task seen before activating tabs so synchronous OnActiveTabChanged
-  // handlers compute the post-click state in one pass, and process the row
-  // regardless of tab navigation.
+  // Mark the task seen before activating tabs so UI state reflects the click
+  // immediately and the row is processed regardless of tab navigation.
   std::optional<std::string> fallback_conversation_id;
   if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
     if (auto* activity_manager = glic::GlicActivityManager::Get(profile)) {
@@ -617,11 +615,12 @@ void GlicActivityListBubbleController::OnTaskRowClicked(actor::TaskId task_id) {
   } else if (fallback_conversation_id.has_value() &&
              !fallback_conversation_id->empty()) {
     if (auto* glic_service = GlicKeyedService::Get(profile)) {
-      glic_service->instance_coordinator().ActivateTabWithConversation(
-          *fallback_conversation_id);
+      // TODO(b/594438480): Focusing an already-open side panel or floating
+      // panel on invocation is tracked separately.
       Target target;
       target.conversation = ConversationId(*fallback_conversation_id);
-      target.surface = LastActiveOrNew{browser_};
+      target.surface =
+          LastActiveOrNew{.window = browser_, .activate_surface = true};
       GlicInvokeOptions options(std::move(target),
                                 mojom::InvocationSource::kActorTaskIcon);
       glic_service->Invoke(std::move(options));
@@ -634,18 +633,21 @@ void GlicActivityListBubbleController::OnTaskRowClicked(actor::TaskId task_id) {
 void GlicActivityListBubbleController::OnConversationRowClicked(
     const std::string& conversation_id) {
   // Copy before closing the bubble in case destroying row views/models
-  // invalidates the referenced string, and close before activating/invoking so
-  // synchronous OnActiveTabChanged notifications see the bubble as closed.
+  // invalidates the referenced string, and close before invoking so
+  // synchronous activation/focus changes see the bubble as closed.
   const std::string conv_id = conversation_id;
   CloseBubble();
   Profile* profile = browser_->GetProfile();
   if (auto* glic_service = GlicKeyedService::Get(profile)) {
     GlicActivityKey key{GlicActivityType::kConversationResponse, conv_id};
     glic_service->activity_manager().MarkActivitySeen(key);
-    glic_service->instance_coordinator().ActivateTabWithConversation(conv_id);
+    // TODO(b/594438480): Focusing an already-open side panel or floating panel
+    // on invocation (e.g. clicking the active tab's open conversation row or an
+    // open floaty row) is tracked separately.
     Target target;
     target.conversation = ConversationId(conv_id);
-    target.surface = LastActiveOrNew{browser_};
+    target.surface =
+        LastActiveOrNew{.window = browser_, .activate_surface = true};
     GlicInvokeOptions options(std::move(target),
                               mojom::InvocationSource::kActivityListBubble);
     glic_service->Invoke(std::move(options));

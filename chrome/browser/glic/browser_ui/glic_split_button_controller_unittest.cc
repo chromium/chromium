@@ -46,7 +46,6 @@
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
-#include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -103,10 +102,6 @@ class MockGlicKeyedServiceForButtonController : public MockGlicKeyedService {
   }
 
   GlicInstanceCoordinator& instance_coordinator() const override {
-    return *window_controller_;
-  }
-
-  TestingGlicInstanceCoordinator& instance_coordinator_mock() {
     return *window_controller_;
   }
 
@@ -294,7 +289,6 @@ class GlicSplitButtonControllerTest : public testing::Test {
   BrowserWindowInterface* browser_window_interface() {
     return mock_browser_window_interface_.get();
   }
-  MockTabListInterface* tab_list() { return mock_tab_list_.get(); }
   content::BrowserTaskEnvironment& task_environment() {
     return task_environment_;
   }
@@ -716,7 +710,7 @@ TEST_F(GlicSplitButtonControllerTest,
 }
 
 TEST_F(GlicSplitButtonControllerTest,
-       SplitButtonUiStateBackgroundInstancesShowChevron) {
+       SplitButtonUiStateIdleConversationShowsChevron) {
   auto& activity_manager = glic_keyed_service()->activity_manager_impl();
 
   ASSERT_TRUE(tab_strip_controller_delegate()->last_ui_state().has_value());
@@ -725,8 +719,7 @@ TEST_F(GlicSplitButtonControllerTest,
   EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_icon,
             GlicSplitButtonUiState::SecondaryIcon::kNone);
 
-  // When an idle registered conversation exists off the active tab, the chevron
-  // appears.
+  // Any registered idle conversation keeps the split chevron visible.
   activity_manager.OnConversationActivityStateChanged(
       "conv-1",
       {.state = GlicActivityState::kIdle, .is_currently_visible = true});
@@ -745,54 +738,6 @@ TEST_F(GlicSplitButtonControllerTest,
             GlicSplitButtonUiState::SecondaryAction::kNone);
   EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_icon,
             GlicSplitButtonUiState::SecondaryIcon::kNone);
-}
-
-TEST_F(GlicSplitButtonControllerTest,
-       ActiveTabChangedClosesOrRefreshesOpenBubble) {
-  auto& activity_manager = glic_keyed_service()->activity_manager_impl();
-  auto& coordinator = glic_keyed_service()->instance_coordinator_mock();
-
-  tabs::MockTabInterface tab_1;
-  tabs::MockTabInterface tab_2;
-  tabs::MockTabInterface tab_3;
-
-  // conv-1 is showing on tab_1 only; tab_2 and tab_3 have no panel showing.
-  ON_CALL(coordinator, IsConversationPanelShowingForTab("conv-1", &tab_1))
-      .WillByDefault(testing::Return(true));
-  ON_CALL(coordinator, IsConversationPanelShowingForTab("conv-1", &tab_2))
-      .WillByDefault(testing::Return(false));
-  ON_CALL(coordinator, IsConversationPanelShowingForTab("conv-1", &tab_3))
-      .WillByDefault(testing::Return(false));
-
-  ON_CALL(*tab_list(), GetActiveTab()).WillByDefault(testing::Return(&tab_2));
-  activity_manager.OnConversationActivityStateChanged(
-      "conv-1",
-      {.state = GlicActivityState::kIdle, .is_currently_visible = true});
-  ASSERT_TRUE(tab_strip_controller_delegate()->last_ui_state().has_value());
-  EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_action,
-            GlicSplitButtonUiState::SecondaryAction::kChevron);
-
-  // Open the activity list bubble on tab_2.
-  controller()->OnSecondaryButtonClicked();
-  EXPECT_TRUE(tab_strip_controller_delegate()->is_bubble_showing());
-  EXPECT_EQ(tab_strip_controller_delegate()->show_bubble_count(), 1);
-
-  // Switching to tab_3 keeps secondary_action as kChevron and refreshes the
-  // open bubble for the new active tab.
-  ON_CALL(*tab_list(), GetActiveTab()).WillByDefault(testing::Return(&tab_3));
-  controller()->OnActiveTabChanged(*tab_list(), &tab_3);
-  EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_action,
-            GlicSplitButtonUiState::SecondaryAction::kChevron);
-  EXPECT_TRUE(tab_strip_controller_delegate()->is_bubble_showing());
-  EXPECT_EQ(tab_strip_controller_delegate()->show_bubble_count(), 2);
-
-  // Switching to tab_1 (where conv-1's side panel is already showing) leaves no
-  // secondary activities, hiding the chevron and closing the open bubble.
-  ON_CALL(*tab_list(), GetActiveTab()).WillByDefault(testing::Return(&tab_1));
-  controller()->OnActiveTabChanged(*tab_list(), &tab_1);
-  EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_action,
-            GlicSplitButtonUiState::SecondaryAction::kNone);
-  EXPECT_FALSE(tab_strip_controller_delegate()->is_bubble_showing());
 }
 
 }  // namespace glic

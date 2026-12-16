@@ -6,17 +6,15 @@
 #define CHROME_BROWSER_GLIC_BROWSER_UI_GLIC_SPLIT_BUTTON_CONTROLLER_H_
 
 #include <memory>
+#include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
-#include "build/build_config.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/service/glic_activity_types.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
-#include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -32,7 +30,7 @@ class GlicSplitButtonDelegate;
 
 // Window-scoped controller that arbitrates primary and secondary split button
 // actions and coordinates UI updates across platforms.
-class GlicSplitButtonController : public TabListInterfaceObserver {
+class GlicSplitButtonController {
  public:
   DECLARE_USER_DATA(GlicSplitButtonController);
 
@@ -45,7 +43,7 @@ class GlicSplitButtonController : public TabListInterfaceObserver {
   GlicSplitButtonController& operator=(const GlicSplitButtonController&) =
       delete;
 
-  ~GlicSplitButtonController() override;
+  virtual ~GlicSplitButtonController();
 
   // TODO(crbug.com/511309088): Rename these to toolbar and tab strip delegate
   // since they no longer necessarily correspond to vertical tab mode.
@@ -61,11 +59,6 @@ class GlicSplitButtonController : public TabListInterfaceObserver {
   const GlicSplitButtonUiState& current_ui_state() const {
     return current_ui_state_;
   }
-
-  // TabListInterfaceObserver:
-  void OnActiveTabChanged(TabListInterface& tab_list,
-                          tabs::TabInterface* tab) override;
-  void OnTabListDestroyed(TabListInterface& tab_list) override;
 
   virtual GlicSplitButtonDelegate* GetActiveDelegate();
   void CallOnBoth(base::RepeatingCallback<void(GlicSplitButtonDelegate&)> fn);
@@ -113,8 +106,6 @@ class GlicSplitButtonController : public TabListInterfaceObserver {
   // True from when the activity bubble is shown until it is destroyed.
   bool is_bubble_open_ = false;
 
-  base::ScopedObservation<TabListInterface, TabListInterfaceObserver>
-      tab_list_observation_{this};
   base::CallbackListSubscription activity_subscription_;
   std::vector<base::CallbackListSubscription>
       bubble_visibility_change_subscription_;

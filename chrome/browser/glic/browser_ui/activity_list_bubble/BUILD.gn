@@ -46,7 +46,6 @@ source_set("controller_impl") {
     "//chrome/browser/glic",
     "//chrome/browser/glic:mojo_bindings",
     "//chrome/browser/glic/browser_ui",
-    "//chrome/browser/glic/common",
     "//chrome/browser/tab_list",
     "//ui/base",
   ]

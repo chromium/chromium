@@ -16,10 +16,6 @@
 
 class Profile;
 
-namespace tabs {
-class TabInterface;
-}  // namespace tabs
-
 namespace glic {
 
 // Public read/subscribe/dismiss interface for the Profile-scoped manager of
@@ -45,11 +41,8 @@ class GlicActivityManager {
   virtual const GlicActivityItem* GetActivityForTask(
       actor::TaskId task_id) const = 0;
 
-  // Returns tracked activities visible for `active_tab`'s context (or without
-  // active-tab filtering when `active_tab` is null), sorted in canonical
-  // display priority order.
-  virtual std::vector<const GlicActivityItem*> GetSortedActivities(
-      const tabs::TabInterface* active_tab) const = 0;
+  // Returns all tracked activities sorted in canonical display priority order.
+  virtual std::vector<const GlicActivityItem*> GetSortedActivities() const = 0;
 
   // Called by UI controllers (e.g., GlicActivityListBubbleController)
   // immediately before rendering the activity list bubble so tab-dependent

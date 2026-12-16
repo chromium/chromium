@@ -883,11 +883,13 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
   EXPECT_EQ(GlicActivityIcon::kChatSpark, rows[6].icon);
   EXPECT_FALSE(rows[6].is_highlighted);
 
-  // Clicking a conversation row marks it as seen, activates the conversation's
-  // bound tab/window, and invokes `GlicKeyedService` with
-  // `mojom::InvocationSource::kActivityListBubble`.
+  // Clicking a conversation row marks it as seen and invokes `GlicKeyedService`
+  // with `LastActiveOrNew{.activate_surface = true}` and
+  // `mojom::InvocationSource::kActivityListBubble` without manually activating
+  // tabs via `ActivateTabWithConversation`.
   EXPECT_CALL(mock_glic_keyed_service_->mock_coordinator(),
-              ActivateTabWithConversation("conv_test_123"));
+              ActivateTabWithConversation(testing::_))
+      .Times(0);
   EXPECT_CALL(*mock_glic_keyed_service_, Invoke(testing::_))
       .WillOnce(
           [this](GlicInvokeOptions options) -> base::WeakPtr<GlicInstance> {
@@ -899,6 +901,7 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
             if (last_active_or_new) {
               EXPECT_EQ(last_active_or_new->window,
                         browser_window_interface_.get());
+              EXPECT_TRUE(last_active_or_new->activate_surface);
             }
             return nullptr;
           });
@@ -1079,32 +1082,33 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
 
   const GlicActivityKey key{GlicActivityType::kConversationResponse,
                             kConversationId};
-  {
-    testing::InSequence seq;
-    EXPECT_CALL(mock_glic_keyed_service_->mock_coordinator(),
-                ActivateTabWithConversation(testing::_))
-        .WillOnce([&](const std::string& conversation_id) {
-          EXPECT_FALSE(clearing_delegate.IsActivityListBubbleShowing());
-          EXPECT_EQ(kConversationId, conversation_id);
-          auto it = manager.activities().find(key);
-          EXPECT_NE(it, manager.activities().end());
-          if (it != manager.activities().end()) {
-            EXPECT_TRUE(it->second.has_been_seen);
-          }
-          return GlicInstanceCoordinator::ActivateTabResult::kSuccess;
-        });
-    EXPECT_CALL(*mock_glic_keyed_service_, Invoke(testing::_))
-        .WillOnce([&](GlicInvokeOptions options) -> GlicInvocationHandle {
-          EXPECT_FALSE(clearing_delegate.IsActivityListBubbleShowing());
-          const auto* conversation =
-              std::get_if<ConversationId>(&options.target.conversation);
-          EXPECT_NE(conversation, nullptr);
-          if (conversation) {
-            EXPECT_EQ(kConversationId, conversation->conversation_id);
-          }
-          return nullptr;
-        });
-  }
+  EXPECT_CALL(mock_glic_keyed_service_->mock_coordinator(),
+              ActivateTabWithConversation(testing::_))
+      .Times(0);
+  EXPECT_CALL(*mock_glic_keyed_service_, Invoke(testing::_))
+      .WillOnce([&](GlicInvokeOptions options) -> GlicInvocationHandle {
+        EXPECT_FALSE(clearing_delegate.IsActivityListBubbleShowing());
+        auto it = manager.activities().find(key);
+        EXPECT_NE(it, manager.activities().end());
+        if (it != manager.activities().end()) {
+          EXPECT_TRUE(it->second.has_been_seen);
+        }
+        const auto* conversation =
+            std::get_if<ConversationId>(&options.target.conversation);
+        EXPECT_NE(conversation, nullptr);
+        if (conversation) {
+          EXPECT_EQ(kConversationId, conversation->conversation_id);
+        }
+        const auto* last_active_or_new =
+            std::get_if<LastActiveOrNew>(&options.target.surface);
+        EXPECT_NE(last_active_or_new, nullptr);
+        if (last_active_or_new) {
+          EXPECT_EQ(last_active_or_new->window,
+                    browser_window_interface_.get());
+          EXPECT_TRUE(last_active_or_new->activate_surface);
+        }
+        return nullptr;
+      });
 
   controller_->OnConversationRowClicked(clearing_delegate.conversation_id());
 
@@ -1135,16 +1139,25 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
   manager.OnTabAddedToTask(task_id);
 
   EXPECT_CALL(mock_glic_keyed_service_->mock_coordinator(),
-              ActivateTabWithConversation("conv_elicit"))
-      .WillOnce(testing::Return(
-          GlicInstanceCoordinator::ActivateTabResult::kSuccess));
+              ActivateTabWithConversation(testing::_))
+      .Times(0);
   EXPECT_CALL(*mock_glic_keyed_service_, Invoke(testing::_))
-      .WillOnce([](GlicInvokeOptions options) -> GlicInvocationHandle {
+      .WillOnce([this](GlicInvokeOptions options) -> GlicInvocationHandle {
+        EXPECT_EQ(options.GetInvocationSource(),
+                  mojom::InvocationSource::kActorTaskIcon);
         const auto* conversation =
             std::get_if<ConversationId>(&options.target.conversation);
         EXPECT_NE(conversation, nullptr);
         if (conversation) {
           EXPECT_EQ("conv_elicit", conversation->conversation_id);
+        }
+        const auto* last_active_or_new =
+            std::get_if<LastActiveOrNew>(&options.target.surface);
+        EXPECT_NE(last_active_or_new, nullptr);
+        if (last_active_or_new) {
+          EXPECT_EQ(last_active_or_new->window,
+                    browser_window_interface_.get());
+          EXPECT_TRUE(last_active_or_new->activate_surface);
         }
         return nullptr;
       });

@@ -27,7 +27,6 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/service/glic_activity_manager.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -119,9 +118,6 @@ GlicSplitButtonController::GlicSplitButtonController(
 GlicSplitButtonController::~GlicSplitButtonController() = default;
 
 void GlicSplitButtonController::InitActivityHub() {
-  if (auto* tab_list = TabListInterface::From(browser_)) {
-    tab_list_observation_.Observe(tab_list);
-  }
   activity_subscription_ =
       glic_service_->activity_manager().RegisterActivityNudgeStateChange(
           base::BindRepeating(
@@ -316,25 +312,7 @@ GlicSplitButtonUiState GlicSplitButtonController::ComputeSplitButtonUiState()
 }
 
 bool GlicSplitButtonController::HasSecondaryActivities() const {
-  return !glic_service_->activity_manager()
-              .GetSortedActivities(GetActiveTab(browser_))
-              .empty();
-}
-
-void GlicSplitButtonController::OnActiveTabChanged(TabListInterface& tab_list,
-                                                   tabs::TabInterface* tab) {
-  UpdateSplitButtonState();
-  if (current_ui_state_.secondary_action ==
-      GlicSplitButtonUiState::SecondaryAction::kNone) {
-    CloseBubble();
-  } else if (activity_list_bubble_controller_ &&
-             activity_list_bubble_controller_->IsBubbleShowing()) {
-    ShowBubble();
-  }
-}
-
-void GlicSplitButtonController::OnTabListDestroyed(TabListInterface& tab_list) {
-  tab_list_observation_.Reset();
+  return !glic_service_->activity_manager().activities().empty();
 }
 
 void GlicSplitButtonController::OnActivityNudgeStateChanged(

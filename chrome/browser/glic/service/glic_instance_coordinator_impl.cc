@@ -472,17 +472,6 @@ bool GlicInstanceCoordinatorImpl::HasActiveActuationTab(
   return FindActiveGeminiActuationTab(profile_, conversation_id) != nullptr;
 }
 
-bool GlicInstanceCoordinatorImpl::IsConversationPanelShowingForTab(
-    const std::string& conversation_id,
-    const tabs::TabInterface* tab) const {
-  if (const GlicInstanceImpl* instance =
-          GetInstanceImplForConversationId(conversation_id)) {
-    return instance->IsActiveEmbedder(FloatingEmbedderKey{}) ||
-           (tab && instance->IsShowingInSidePanel(*tab));
-  }
-  return false;
-}
-
 GlicInstanceCoordinator::ActivateTabResult
 GlicInstanceCoordinatorImpl::ActivateTabWithConversation(
     const std::string& conversation_id) {

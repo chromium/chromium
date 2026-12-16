@@ -34,6 +34,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -151,7 +152,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
           alert_future.GetRepeatingCallback());
 
   ASSERT_TRUE(NotifyResponseStoppedInClient(instance));
-  EXPECT_EQ(alert_future.Get(), ActivityInterruptionLevel::kPassiveNudge);
+  EXPECT_EQ(alert_future.Take(), ActivityInterruptionLevel::kPassiveNudge);
 
   it = activity_manager().activities().find(key);
   ASSERT_NE(it, activity_manager().activities().end());
@@ -162,8 +163,10 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
             GlicActivityNudgeState::Text::kResponseReady);
 
   // Re-opening the panel marks the background response as seen via
-  // GlicInstanceObserver::OnInstanceVisibilityChanged.
+  // GlicInstanceObserver::OnInstanceVisibilityChanged and emits a silent alert
+  // so any open Activity Hub bubble refreshes.
   ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());
+  EXPECT_EQ(alert_future.Take(), ActivityInterruptionLevel::kSilent);
   EXPECT_EQ(activity_manager().GetNumUnseenActivities(), 0u);
   it = activity_manager().activities().find(key);
   ASSERT_NE(it, activity_manager().activities().end());
@@ -326,7 +329,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
-                       TracksIdleConversationAcrossTabsEvenWhenPanelClosed) {
+                       TracksIdleConversationWhilePanelOpenAndClosed) {
   tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance1, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance1));
@@ -340,36 +343,30 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
 
   tabs::TabInterface* tab2 = CreateBackgroundTab(GURL("about:blank"));
 
-  // While open on tab1, conv_bg is filtered out for tab1 and included for tab2.
-  EXPECT_TRUE(activity_manager().GetSortedActivities(tab1).empty());
-  std::vector<const GlicActivityItem*> tab2_items =
-      activity_manager().GetSortedActivities(tab2);
-  ASSERT_EQ(tab2_items.size(), 1u);
-  EXPECT_EQ(tab2_items[0]->key.id, "conv_bg");
-  EXPECT_EQ(tab2_items[0]->state, GlicActivityState::kIdle);
-  EXPECT_EQ(tab2_items[0]->title, u"Background Chat");
+  // While open on tab1, conv_bg is still included in sorted activities.
+  std::vector<const GlicActivityItem*> items =
+      activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->key.id, "conv_bg");
+  EXPECT_EQ(items[0]->state, GlicActivityState::kIdle);
+  EXPECT_EQ(items[0]->title, u"Background Chat");
 
-  // Closing the panel on tab1 means conv_bg is no longer showing on tab1, so it
-  // is included for both tab1 and tab2.
+  // Closing the panel on tab1 keeps conv_bg in sorted activities.
   ToggleGlicForActiveTab();
   ASSERT_OK(WaitForGlicClose(instance1));
 
-  std::vector<const GlicActivityItem*> tab1_items =
-      activity_manager().GetSortedActivities(tab1);
-  ASSERT_EQ(tab1_items.size(), 1u);
-  EXPECT_EQ(tab1_items[0]->key.id, "conv_bg");
-  tab2_items = activity_manager().GetSortedActivities(tab2);
-  ASSERT_EQ(tab2_items.size(), 1u);
-  EXPECT_EQ(tab2_items[0]->key.id, "conv_bg");
+  items = activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->key.id, "conv_bg");
 
-  // Closing tab1 destroys the instance and clears the conversation for tab2.
+  // Closing tab1 destroys the instance and clears the conversation.
   base::WeakPtr<GlicInstanceImpl> weak_instance = instance1->GetWeakPtr();
   ActivateTab(tab2);
   GetTabListInterface()->CloseTab(tab1->GetHandle());
   ASSERT_OK(WaitForInstanceDeletion(weak_instance));
 
   EXPECT_TRUE(activity_manager().activities().empty());
-  EXPECT_TRUE(activity_manager().GetSortedActivities(tab2).empty());
+  EXPECT_TRUE(activity_manager().GetSortedActivities().empty());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -384,7 +381,7 @@ IN_PROC_BROWSER_TEST_F(
   ToggleGlicForActiveTab();
   ASSERT_OK(WaitForGlicClose(instance1));
 
-  tabs::TabInterface* tab2 = CreateAndActivateTab(GURL("about:blank"));
+  CreateAndActivateTab(GURL("about:blank"));
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance2, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance2));
   ASSERT_TRUE(
@@ -410,20 +407,23 @@ IN_PROC_BROWSER_TEST_F(
       [&]() { return activity_manager().activities().contains(task_key); },
       true));
 
-  // While instance2 is open on tab2, conv_2 is filtered out for tab2 while the
-  // attention-needing Actor task sorts ahead of idle conv_1.
-  std::vector<const GlicActivityItem*> tab2_items =
-      activity_manager().GetSortedActivities(tab2);
-  ASSERT_EQ(tab2_items.size(), 2u);
-  EXPECT_EQ(tab2_items[0]->type(), GlicActivityType::kActorTask);
-  EXPECT_EQ(tab2_items[0]->key.id, task_id_str);
-  EXPECT_EQ(tab2_items[0]->state, GlicActivityState::kNeedsAttention);
-  EXPECT_EQ(tab2_items[0]->title, u"Book Hotel");
-  EXPECT_EQ(tab2_items[1]->key.id, "conv_1");
-  EXPECT_EQ(tab2_items[1]->state, GlicActivityState::kIdle);
+  // Even while instance2 is open on the active tab, all three activities are
+  // returned with the attention-needing Actor task first.
+  std::vector<const GlicActivityItem*> items =
+      activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 3u);
+  EXPECT_EQ(items[0]->type(), GlicActivityType::kActorTask);
+  EXPECT_EQ(items[0]->key.id, task_id_str);
+  EXPECT_EQ(items[0]->state, GlicActivityState::kNeedsAttention);
+  EXPECT_EQ(items[0]->title, u"Book Hotel");
+  EXPECT_THAT((std::vector<std::string>{items[1]->key.id, items[2]->key.id}),
+              testing::UnorderedElementsAre("conv_1", "conv_2"));
+  EXPECT_EQ(items[1]->state, GlicActivityState::kIdle);
+  EXPECT_EQ(items[2]->state, GlicActivityState::kIdle);
 
-  // Start a background response on conv_1 and close instance2 on tab2 so all
-  // three activities are visible and ordered by priority.
+  // Start a background response on conv_1 so all three activities have distinct
+  // priority levels while instance2 is still open, and verify the ordering both
+  // before and after closing instance2.
   ASSERT_TRUE(NotifyResponseStartedInClient(instance1));
   const GlicActivityKey conv1_key{GlicActivityType::kConversationResponse,
                                   "conv_1"};
@@ -435,20 +435,22 @@ IN_PROC_BROWSER_TEST_F(
       },
       true));
 
+  auto expect_priority_order = [&]() {
+    std::vector<const GlicActivityItem*> sorted =
+        activity_manager().GetSortedActivities();
+    ASSERT_EQ(sorted.size(), 3u);
+    EXPECT_EQ(sorted[0]->key.id, task_id_str);
+    EXPECT_EQ(sorted[0]->state, GlicActivityState::kNeedsAttention);
+    EXPECT_EQ(sorted[1]->key.id, "conv_1");
+    EXPECT_EQ(sorted[1]->state, GlicActivityState::kInProgress);
+    EXPECT_EQ(sorted[2]->key.id, "conv_2");
+    EXPECT_EQ(sorted[2]->state, GlicActivityState::kIdle);
+  };
+  expect_priority_order();
+
   ToggleGlicForActiveTab();
   ASSERT_OK(WaitForGlicClose(instance2));
-
-  for (tabs::TabInterface* tab : {tab1, tab2}) {
-    std::vector<const GlicActivityItem*> items =
-        activity_manager().GetSortedActivities(tab);
-    ASSERT_EQ(items.size(), 3u);
-    EXPECT_EQ(items[0]->key.id, task_id_str);
-    EXPECT_EQ(items[0]->state, GlicActivityState::kNeedsAttention);
-    EXPECT_EQ(items[1]->key.id, "conv_1");
-    EXPECT_EQ(items[1]->state, GlicActivityState::kInProgress);
-    EXPECT_EQ(items[2]->key.id, "conv_2");
-    EXPECT_EQ(items[2]->state, GlicActivityState::kIdle);
-  }
+  expect_priority_order();
 }
 
 IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
@@ -462,7 +464,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   ToggleGlicForActiveTab();
   ASSERT_OK(WaitForGlicClose(instance1));
 
-  tabs::TabInterface* tab2 = CreateAndActivateTab(GURL("about:blank"));
+  CreateAndActivateTab(GURL("about:blank"));
 
   auto create_glic_task = [&](std::string_view title) {
     actor::ActorTaskOptions options;
@@ -499,15 +501,13 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   // Only one unified activity entry exists for conv_actuate with task_1
   // attached.
   EXPECT_EQ(activity_manager().activities().size(), 1u);
-  for (tabs::TabInterface* tab : {tab1, tab2}) {
-    std::vector<const GlicActivityItem*> items =
-        activity_manager().GetSortedActivities(tab);
-    ASSERT_EQ(items.size(), 1u);
-    EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
-    EXPECT_EQ(items[0]->key.id, "conv_actuate");
-    EXPECT_TRUE(items[0]->has_actor_task());
-    EXPECT_EQ(items[0]->task_id, task_1);
-  }
+  std::vector<const GlicActivityItem*> items =
+      activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
+  EXPECT_EQ(items[0]->key.id, "conv_actuate");
+  EXPECT_TRUE(items[0]->has_actor_task());
+  EXPECT_EQ(items[0]->task_id, task_1);
 
   // Completing task_1 and starting a second actuation in the same conversation
   // updates the same unified conversation entry to task_2.
@@ -526,23 +526,19 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
       true));
 
   EXPECT_EQ(activity_manager().activities().size(), 1u);
-  for (tabs::TabInterface* tab : {tab1, tab2}) {
-    std::vector<const GlicActivityItem*> items =
-        activity_manager().GetSortedActivities(tab);
-    ASSERT_EQ(items.size(), 1u);
-    EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
-    EXPECT_EQ(items[0]->key.id, "conv_actuate");
-    EXPECT_TRUE(items[0]->has_actor_task());
-    EXPECT_EQ(items[0]->task_id, task_2);
-    EXPECT_EQ(items[0]->title, u"Checkout flight");
-  }
+  items = activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
+  EXPECT_EQ(items[0]->key.id, "conv_actuate");
+  EXPECT_TRUE(items[0]->has_actor_task());
+  EXPECT_EQ(items[0]->task_id, task_2);
+  EXPECT_EQ(items[0]->title, u"Checkout flight");
 }
 
 // Glic floaty is not supported on Android.
 #if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
-                       ExcludesDetachedFloatyConversationAcrossAllTabs) {
-  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
+                       IncludesDetachedFloatyConversation) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
                        OpenGlicForActiveTabAndDetach());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -555,27 +551,22 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   ASSERT_OK(RunUntilEqual(
       [&]() { return activity_manager().activities().contains(key); }, true));
 
-  tabs::TabInterface* unbound_tab = CreateAndActivateTab(GURL("about:blank"));
+  CreateAndActivateTab(GURL("about:blank"));
 
-  // Because conv_floaty is open in a floaty, it is excluded regardless of which
-  // tab is active.
-  EXPECT_TRUE(activity_manager().GetSortedActivities(tab1).empty());
-  EXPECT_TRUE(activity_manager().GetSortedActivities(unbound_tab).empty());
-  EXPECT_TRUE(activity_manager().GetSortedActivities(nullptr).empty());
+  // Detached floaty conversations remain included in sorted activities while
+  // open and after closing.
+  std::vector<const GlicActivityItem*> items =
+      activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->key.id, "conv_floaty");
+  EXPECT_EQ(items[0]->title, u"Floating Chat");
 
-  // Once the floaty is closed, conv_floaty is included across all tabs.
   instance->CloseAllEmbedders({});
   ASSERT_OK(WaitForGlicClose(instance));
 
-  std::vector<const GlicActivityItem*> tab1_items =
-      activity_manager().GetSortedActivities(tab1);
-  ASSERT_EQ(tab1_items.size(), 1u);
-  EXPECT_EQ(tab1_items[0]->key.id, "conv_floaty");
-
-  std::vector<const GlicActivityItem*> unbound_items =
-      activity_manager().GetSortedActivities(unbound_tab);
-  ASSERT_EQ(unbound_items.size(), 1u);
-  EXPECT_EQ(unbound_items[0]->key.id, "conv_floaty");
+  items = activity_manager().GetSortedActivities();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0]->key.id, "conv_floaty");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

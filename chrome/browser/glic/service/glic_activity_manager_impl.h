@@ -48,8 +48,7 @@ class GlicActivityManagerImpl : public GlicActivityManager,
       const override;
   const GlicActivityItem* GetActivityForTask(
       actor::TaskId task_id) const override;
-  std::vector<const GlicActivityItem*> GetSortedActivities(
-      const tabs::TabInterface* active_tab) const override;
+  std::vector<const GlicActivityItem*> GetSortedActivities() const override;
   void RefreshActivities() override;
   GlicActivityNudgeState GetCurrentActivityNudgeState() const override;
   size_t GetNumUnseenActivities() const override;
@@ -133,11 +132,7 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   };
 
   void ResetInstanceActivityToIdle(const GlicInstance& instance);
-  bool OnConversationActivityStateChangedImpl(
-      const std::string& conversation_id,
-      GlicConversationActivityUpdate update);
-  bool MarkActivitySeenImpl(const GlicActivityKey& key);
-  bool UpdateTaskNudge(bool show_bubble, bool force_notify);
+  void UpdateTaskNudge(bool show_bubble, bool force_notify);
   std::optional<std::string> GetTaskConversationId(actor::TaskId task_id) const;
   void CleanupActorTaskTracking(actor::TaskId task_id);
   bool DetachOrEraseActorTask(actor::TaskId task_id);

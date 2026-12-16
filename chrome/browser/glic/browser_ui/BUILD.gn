@@ -70,7 +70,6 @@ source_set("browser_ui") {
     "//chrome/browser/glic",
     "//chrome/browser/glic:mojo_bindings",
     "//chrome/browser/glic/browser_ui/activity_list_bubble:delegate",
-    "//chrome/browser/tab_list",
     "//components/keyed_service/core",
     "//ui/base/unowned_user_data",
   ]

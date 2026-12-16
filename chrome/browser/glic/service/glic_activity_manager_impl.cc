@@ -33,7 +33,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/tabs/public/tab_interface.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -163,27 +162,18 @@ void GlicActivityManagerImpl::OnInstanceVisibilityChanged(
       instance_activity_states_.erase(it);
     }
     if (conv_id) {
-      const GlicActivityKey key{GlicActivityType::kConversationResponse,
-                                *conv_id};
-      if (!MarkActivitySeenImpl(key)) {
-        UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/true);
-      }
+      MarkActivitySeen(
+          GlicActivityKey{GlicActivityType::kConversationResponse, *conv_id});
     }
     return;
   }
 
-  if (conv_id) {
-    bool notified = false;
-    if (it != instance_activity_states_.end() &&
-        it->second.state == GlicActivityState::kInProgress) {
-      notified = OnConversationActivityStateChangedImpl(
-          *conv_id, {.state = it->second.state,
-                     .title = instance.conversation_title(),
-                     .preview_snippet = it->second.preview_snippet});
-    }
-    if (!notified) {
-      UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/true);
-    }
+  if (conv_id && it != instance_activity_states_.end() &&
+      it->second.state == GlicActivityState::kInProgress) {
+    OnConversationActivityStateChanged(
+        *conv_id, {.state = it->second.state,
+                   .title = instance.conversation_title(),
+                   .preview_snippet = it->second.preview_snippet});
   }
 }
 
@@ -370,14 +360,8 @@ void GlicActivityManagerImpl::OnInstanceCreated(GlicInstanceImpl* instance) {
 void GlicActivityManagerImpl::OnConversationActivityStateChanged(
     const std::string& conversation_id,
     GlicConversationActivityUpdate update) {
-  OnConversationActivityStateChangedImpl(conversation_id, std::move(update));
-}
-
-bool GlicActivityManagerImpl::OnConversationActivityStateChangedImpl(
-    const std::string& conversation_id,
-    GlicConversationActivityUpdate update) {
   if (conversation_id.empty()) {
-    return false;
+    return;
   }
   GlicActivityKey key{GlicActivityType::kConversationResponse, conversation_id};
 
@@ -395,7 +379,7 @@ bool GlicActivityManagerImpl::OnConversationActivityStateChangedImpl(
     if (update.title.has_value()) {
       PopulateActivityItemDetails(item);
     }
-    return false;
+    return;
   }
 
   const GlicActivityState prev_state = item.state;
@@ -436,8 +420,8 @@ bool GlicActivityManagerImpl::OnConversationActivityStateChangedImpl(
   const bool visibility_affecting_change =
       inserted || prev_state != item.state ||
       prev_has_been_seen != item.has_been_seen;
-  return UpdateTaskNudge(/*show_bubble=*/false,
-                         /*force_notify=*/visibility_affecting_change);
+  UpdateTaskNudge(/*show_bubble=*/false,
+                  /*force_notify=*/visibility_affecting_change);
 }
 
 void GlicActivityManagerImpl::OnConversationTitleUpdated(
@@ -481,17 +465,10 @@ void GlicActivityManagerImpl::RefreshActivities() {
 }
 
 std::vector<const GlicActivityItem*>
-GlicActivityManagerImpl::GetSortedActivities(
-    const tabs::TabInterface* active_tab) const {
-  const auto* instance_coordinator = GlicInstanceCoordinator::Get(profile_);
+GlicActivityManagerImpl::GetSortedActivities() const {
   std::vector<const GlicActivityItem*> sorted_items;
   sorted_items.reserve(activities_.size());
   for (const auto& [key, item] : activities_) {
-    if (!item.has_actor_task() && instance_coordinator &&
-        instance_coordinator->IsConversationPanelShowingForTab(key.id,
-                                                               active_tab)) {
-      continue;
-    }
     sorted_items.push_back(&item);
   }
 
@@ -586,17 +563,16 @@ GlicActivityManagerImpl::RegisterActivityAlertCallback(
 }
 
 void GlicActivityManagerImpl::MarkActivitySeen(const GlicActivityKey& key) {
-  MarkActivitySeenImpl(key);
-}
-
-bool GlicActivityManagerImpl::MarkActivitySeenImpl(const GlicActivityKey& key) {
   auto it = activities_.find(key);
   if (it == activities_.end()) {
-    return false;
+    return;
   }
   bool was_unseen = !std::exchange(it->second.has_been_seen, true);
   PopulateActivityItemDetails(it->second);
-  return UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/was_unseen);
+  if (was_unseen) {
+    activity_alert_callback_list_.Notify(ActivityInterruptionLevel::kSilent);
+  }
+  UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/was_unseen);
 }
 
 void GlicActivityManagerImpl::MarkActivitySeen(actor::TaskId task_id) {
@@ -610,7 +586,7 @@ void GlicActivityManagerImpl::OnTabAddedToTask(actor::TaskId task_id) {
   OnActorTaskStateUpdate(task_id);
 }
 
-bool GlicActivityManagerImpl::UpdateTaskNudge(bool show_bubble,
+void GlicActivityManagerImpl::UpdateTaskNudge(bool show_bubble,
                                               bool force_notify) {
   GlicActivityNudgeState old_state = current_activity_nudge_state_;
   current_activity_nudge_state_ = GetCurrentActivityNudgeState();
@@ -623,9 +599,7 @@ bool GlicActivityManagerImpl::UpdateTaskNudge(bool show_bubble,
     last_notified_activity_count_ = current_size;
     activity_nudge_state_change_callback_list_.Notify(
         show_bubble, current_activity_nudge_state_);
-    return true;
   }
-  return false;
 }
 
 std::optional<std::string> GlicActivityManagerImpl::GetTaskConversationId(
