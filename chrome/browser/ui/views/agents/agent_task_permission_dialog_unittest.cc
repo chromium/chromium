@@ -7,31 +7,46 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_variant.h"
+#include "ui/compositor/canvas_painter.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/test/test_event.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/accessibility_paint_checks.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/scroll_view.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
@@ -94,6 +109,63 @@ void CollectLabelTexts(const views::View* view,
   for (const views::View* child : view->children()) {
     CollectLabelTexts(child, texts);
   }
+}
+
+// Paints each visible paint root (the widget root and drawable layer-backed
+// views) so paint-time accessibility and subpixel-rendering checks run across
+// the entire dialog, returning the number of non-empty labels painted.
+int PaintViewTree(views::View* view,
+                  bool is_paint_root = true,
+                  bool parent_painted = false) {
+  // Skip hidden subtrees to match real compositor paint walks.
+  if (!view->GetVisible()) {
+    return 0;
+  }
+  // Treat each layer as its own paint root because PaintChildren skips layers.
+  const bool is_layer_root = view->layer() != nullptr;
+  bool painted = parent_painted;
+  if (is_paint_root || is_layer_root) {
+    // Match OnPaintLayer by using the layer's bounds for layer-backed roots.
+    const gfx::Size size = is_layer_root ? view->layer()->size() : view->size();
+    // Skip empty or non-drawn layers (such as LAYER_NOT_DRAWN viewports).
+    painted = !size.IsEmpty() &&
+              (!is_layer_root || view->layer()->ShouldSchedulePaint());
+    if (painted) {
+      // Rasterize into a scratch bitmap so Label::PaintText runs in full.
+      SkBitmap bitmap;
+      ui::CanvasPainter painter(&bitmap, size, /*device_scale_factor=*/1.0f,
+                                SK_ColorTRANSPARENT, /*is_pixel_canvas=*/false);
+      // Use the root PaintInfo entry point to trigger paint-time view DCHECKs.
+      view->Paint(
+          views::PaintInfo::CreateRootPaintInfo(painter.context(), size));
+    }
+  }
+  int painted_labels = 0;
+  // Count painted non-empty labels so the test cannot pass on an empty layout.
+  if (painted) {
+    if (const auto* label = views::AsViewClass<views::Label>(view);
+        label && !label->GetText().empty() &&
+        !label->GetContentsBounds().IsEmpty()) {
+      ++painted_labels;
+    }
+  }
+  // Recurse through all children so nested layers (e.g., scroll viewports) run.
+  for (views::View* child : view->children()) {
+    painted_labels += PaintViewTree(child, /*is_paint_root=*/false, painted);
+  }
+  return painted_labels;
+}
+
+// Finds the innermost enclosing ScrollView so the tab-list card's scroller is
+// distinguished from BubbleDialogModelHost's outer ScrollView.
+views::ScrollView* FindEnclosingScrollView(views::View* view) {
+  for (views::View* current = view->parent(); current;
+       current = current->parent()) {
+    if (auto* scroll_view = views::AsViewClass<views::ScrollView>(current)) {
+      return scroll_view;
+    }
+  }
+  return nullptr;
 }
 
 class AgentTaskPermissionDialogTest : public ChromeViewsTestBase {
@@ -401,6 +473,104 @@ TEST_F(AgentTaskPermissionDialogTest, EmptyTabTitleFallsBackToOriginOrDefault) {
   EXPECT_EQ(1, std::ranges::count(texts, u"airline.example"));
   // Ensure the default title is rendered visibly for the opaque-origin row.
   EXPECT_EQ(1, std::ranges::count(texts, untitled));
+
+  CloseDialogNow();
+}
+
+// A full paint pass must succeed without subpixel-rendering or accessibility
+// DCHECKs, while keeping the tab list opaque and clipped inside the card.
+TEST_F(AgentTaskPermissionDialogTest, PaintsDialogAndClipsOpaqueTabList) {
+  AgentTaskPermissionRequest request = CreateRequest();
+  // Add an untitled tab with a displayable origin to cover fallback labels.
+  AgentTaskPermissionTab untitled_tab;
+  untitled_tab.handle = tabs::TabHandle(3);
+  untitled_tab.origin = url::Origin::Create(GURL("https://loading.example/"));
+  request.read_tabs.push_back(std::move(untitled_tab));
+  // Add an untitled tab with an opaque origin to cover the default title path.
+  AgentTaskPermissionTab opaque_tab;
+  opaque_tab.handle = tabs::TabHandle(4);
+  request.read_tabs.push_back(std::move(opaque_tab));
+  // Add extra tabs so the scroll view overflows and paints its scrollbar.
+  for (int32_t id = 5; id <= 8; ++id) {
+    AgentTaskPermissionTab extra_tab;
+    extra_tab.handle = tabs::TabHandle(id);
+    extra_tab.title = u"Extra tab " + base::NumberToString16(id);
+    extra_tab.origin = url::Origin::Create(
+        GURL("https://tab" + base::NumberToString(id) + ".example/"));
+    request.read_tabs.push_back(std::move(extra_tab));
+  }
+  ShowDialog(std::move(request));
+  // Complete layout so every layer and label has non-empty paint bounds.
+  dialog_widget_->LayoutRootViewIfNecessary();
+
+  // Paint the root view and every descendant layer to hit paint-time checks.
+  EXPECT_GT(PaintViewTree(dialog_widget_->GetRootView()), 0);
+
+  const std::vector<views::Checkbox*> checkboxes = GetTabCheckboxes();
+  ASSERT_FALSE(checkboxes.empty());
+  views::ScrollView* tab_scroll_view = FindEnclosingScrollView(checkboxes[0]);
+  ASSERT_NE(nullptr, tab_scroll_view);
+  // Ensure the overflow setup actually made the vertical scrollbar visible.
+  EXPECT_TRUE(tab_scroll_view->vertical_scroll_bar()->GetVisible());
+  // Confirm the scroll view paints an opaque card surface instead of nullopt.
+  EXPECT_EQ(std::optional<ui::ColorVariant>(ui::kColorSysSurface),
+            tab_scroll_view->GetBackgroundColor());
+  // Confirm the scroll view clips its square background inside the 1 px border
+  // of the 12 px rounded card without turning its own layer transparent.
+  ASSERT_NE(nullptr, tab_scroll_view->layer());
+  EXPECT_TRUE(tab_scroll_view->layer()->fills_bounds_opaquely());
+  EXPECT_EQ(gfx::RoundedCornersF(11),
+            tab_scroll_view->layer()->rounded_corner_radii());
+
+  // Confirm row labels keep subpixel rendering enabled over the opaque surface.
+  std::vector<views::Label*> row_labels;
+  CollectViewsOfType(tab_scroll_view, row_labels);
+  ASSERT_FALSE(row_labels.empty());
+  for (const views::Label* label : row_labels) {
+    EXPECT_TRUE(label->GetSubpixelRenderingEnabled());
+  }
+
+  // Scroll down and repaint so top and bottom overflow indicators are covered.
+  tab_scroll_view->ScrollToOffset(gfx::PointF(0.0f, 20.0f));
+  EXPECT_GT(PaintViewTree(dialog_widget_->GetRootView()), 0);
+
+  CloseDialogNow();
+}
+
+// Covers the layer-scrolling path enabled by default on other platforms.
+class AgentTaskPermissionDialogLayerScrollTest
+    : public AgentTaskPermissionDialogTest {
+ protected:
+  AgentTaskPermissionDialogLayerScrollTest() {
+    // Enable before SetUp() and ShowDialog() create widgets and ScrollViews.
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kUiCompositorScrollWithLayers);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(AgentTaskPermissionDialogLayerScrollTest,
+       PaintsDialogWithOpaqueContentsLayer) {
+  ShowDialog(CreateRequest());
+  // Complete layout so the scroll contents layer gets non-empty paint bounds.
+  dialog_widget_->LayoutRootViewIfNecessary();
+
+  // Paint every drawable layer, including the separate scroll contents layer.
+  EXPECT_GT(PaintViewTree(dialog_widget_->GetRootView()), 0);
+
+  const std::vector<views::Checkbox*> checkboxes = GetTabCheckboxes();
+  ASSERT_FALSE(checkboxes.empty());
+  views::ScrollView* tab_scroll_view = FindEnclosingScrollView(checkboxes[0]);
+  ASSERT_NE(nullptr, tab_scroll_view);
+  // Ensure the scroll view still clips inside the card's rounded border.
+  ASSERT_NE(nullptr, tab_scroll_view->layer());
+  EXPECT_EQ(gfx::RoundedCornersF(11),
+            tab_scroll_view->layer()->rounded_corner_radii());
+  // Ensure the layer-scrolled contents surface is marked opaque for labels.
+  ASSERT_NE(nullptr, tab_scroll_view->contents()->layer());
+  EXPECT_TRUE(tab_scroll_view->contents()->layer()->fills_bounds_opaquely());
 
   CloseDialogNow();
 }

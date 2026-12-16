@@ -33,7 +33,9 @@
 #include "ui/base/models/simple_combobox_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/color/color_id.h"
+#include "ui/compositor/layer.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/gfx/text_elider.h"
@@ -46,8 +48,6 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
-#include "ui/views/controls/scrollbar/scroll_bar.h"
-#include "ui/views/controls/scrollbar/scroll_bar_views.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -192,11 +192,19 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
 
     auto scroll_view = std::make_unique<views::ScrollView>();
     scroll_view->ClipHeightTo(0, kMaxTabListHeight);
-    scroll_view->SetBackgroundColor(std::nullopt);
+    // Paint an opaque card surface so subpixel-rendered row labels never hit a
+    // transparent viewport or contents layer during painting.
+    scroll_view->SetBackgroundColor(ui::kColorSysSurface);
+    // Back the scroll view with a layer so rounded corners clip its opaque
+    // background, scrolled rows, and scrollbar inside the card's border.
+    scroll_view->SetPaintToLayer();
+    // Inset the radius by the border width to follow the card's inner edge.
+    scroll_view->layer()->SetRoundedCornerRadius(
+        gfx::RoundedCornersF(kCardCornerRadius - kCardBorderThickness));
     scroll_view->SetHorizontalScrollBarMode(
         views::ScrollView::ScrollBarMode::kDisabled);
-    scroll_view->SetVerticalScrollBar(std::make_unique<views::ScrollBarViews>(
-        views::ScrollBar::Orientation::kVertical));
+    // Keep ScrollView's default platform vertical scrollbar so overlay and
+    // Cocoa themes receive the scrollbar implementation they expect.
 
     auto rows_container = std::make_unique<views::BoxLayoutView>();
     rows_container->SetOrientation(views::BoxLayout::Orientation::kVertical);
@@ -263,7 +271,6 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
           views::style::STYLE_BODY_3_MEDIUM);
       title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
       title_label->SetElideBehavior(gfx::ELIDE_TAIL);
-      title_label->SetSubpixelRenderingEnabled(false);
       text_column->AddChildView(std::move(title_label));
 
       // Omit the secondary origin line when it already serves as the title.
@@ -274,7 +281,6 @@ class TabPermissionsSectionView final : public views::BoxLayoutView {
         origin_label->SetEnabledColor(ui::kColorLabelForegroundSecondary);
         origin_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
         origin_label->SetElideBehavior(gfx::ELIDE_TAIL);
-        origin_label->SetSubpixelRenderingEnabled(false);
         text_column->AddChildView(std::move(origin_label));
       }
 
