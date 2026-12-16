@@ -798,15 +798,18 @@ void DownloadUIModel::ExecuteCommand(DownloadCommands* download_commands,
 #endif
   }
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 DownloadUIModel::TailoredWarningType DownloadUIModel::GetTailoredWarningType()
     const {
   return TailoredWarningType::kNoTailoredWarning;
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 DownloadUIModel::DangerUiPattern DownloadUIModel::GetDangerUiPattern() const {
   return DangerUiPattern::kNormal;
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool DownloadUIModel::ShouldShowInUi() const {
   return true;
@@ -814,6 +817,7 @@ bool DownloadUIModel::ShouldShowInUi() const {
 
 void DownloadUIModel::SetShouldShowInUi(bool should_show) {}
 
+#if !BUILDFLAG(IS_ANDROID)
 bool DownloadUIModel::ShouldShowInBubble() const {
   return ShouldShowInUi();
 }

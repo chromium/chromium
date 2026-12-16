@@ -53,13 +53,12 @@
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "ui/views/vector_icons.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 using download::DownloadItem;
 using offline_items_collection::FailState;
@@ -72,7 +71,7 @@ using ::testing::ReturnRef;
 using ::testing::ReturnRefOfCopy;
 using ::testing::SetArgPointee;
 
-#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
 #endif
 
@@ -788,6 +787,7 @@ TEST_F(DownloadItemModelTest, GetBubbleStatusMessageWithBytes) {
     compare_results(english, expected_english);
   }
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(DownloadItemModelTest, ShouldShowInUi) {
   SetupDownloadItemDefaults();
@@ -811,7 +811,6 @@ TEST_F(DownloadItemModelTest, ShouldShowInUi) {
   model().SetShouldShowInUi(false);
   EXPECT_FALSE(model().ShouldShowInUi());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(DownloadItemModelTest, DangerLevel) {
   SetupDownloadItemDefaults();
@@ -1022,8 +1021,7 @@ TEST_F(DownloadItemModelTest,
   EXPECT_EQ(u"", DownloadUIModel::GetDownloadDomainForDisplay(&item()));
 }
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && !BUILDFLAG(IS_ANDROID) && \
-    !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && !BUILDFLAG(IS_CHROMEOS)
 class DownloadItemModelTailoredWarningTest : public DownloadItemModelTest {
  public:
   DownloadItemModelTailoredWarningTest() {
@@ -1082,9 +1080,11 @@ TEST_F(DownloadItemModelTailoredWarningTest, GetTailoredWarningType) {
                                 test_case.tailored_verdict_type);
     EXPECT_EQ(model().GetTailoredWarningType(),
               test_case.expected_warning_type);
+#if !BUILDFLAG(IS_ANDROID)
     EXPECT_EQ(model().GetDangerUiPattern(), test_case.expected_danger_pattern);
+#endif  // !BUILDFLAG(IS_ANDROID)
   }
 }
 
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) &&
-        // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+        // !BUILDFLAG(IS_CHROMEOS)

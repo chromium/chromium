@@ -118,8 +118,9 @@ class DownloadItemModelData : public base::SupportsUserData::Data {
   // object if not found. Always returns a non-NULL pointer, unless OOM.
   static DownloadItemModelData* GetOrCreate(DownloadItem* download);
 
-  // Whether the download should be displayed in the download UI on desktop
-  // platforms. True by default.
+  // Whether the download should be displayed in the chrome://downloads WebUI
+  // and desktop download UIs. Android's native Download Home ignores this. True
+  // by default.
   bool should_show_in_ui_ = true;
 
   // Whether the UI has been notified about this download.
@@ -923,6 +924,7 @@ void DownloadItemModel::ExecuteCommand(DownloadCommands* download_commands,
     }
   }
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TailoredWarningType DownloadItemModel::GetTailoredWarningType() const {
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -946,6 +948,7 @@ TailoredWarningType DownloadItemModel::GetTailoredWarningType() const {
   return TailoredWarningType::kNoTailoredWarning;
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 DangerUiPattern DownloadItemModel::GetDangerUiPattern() const {
   // Keep logic here in sync with DownloadBubbleRowViewInfo and
   // IconAndColor code in download_bubble_info_utils.cc, and
@@ -1017,6 +1020,7 @@ DangerUiPattern DownloadItemModel::GetDangerUiPattern() const {
 
   return DangerUiPattern::kNormal;
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool DownloadItemModel::ShouldShowInUi() const {
   const DownloadItemModelData* data = DownloadItemModelData::Get(download_);
@@ -1031,6 +1035,7 @@ void DownloadItemModel::SetShouldShowInUi(bool should_show) {
   data->should_show_in_ui_ = should_show;
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 bool DownloadItemModel::ShouldShowInBubble() const {
   // Downloads blocked by local policies should be notified, otherwise users
   // won't get any feedback that the download has failed.

@@ -466,30 +466,34 @@ class DownloadUIModel {
   // Executes the given download command on this download.
   virtual void ExecuteCommand(DownloadCommands* download_commands,
                               DownloadCommands::Command command);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
-  // Returns true if this download should be displayed in the download UI
-  // on desktop platforms. This includes the chrome://downloads WebUI and the
-  // downloads UI implemented in native toolkit.
+  // Returns true if this download should be displayed in the chrome://downloads
+  // WebUI and desktop download UIs. Android's native Download Home ignores it.
   virtual bool ShouldShowInUi() const;
 
-  // Change whether the download should be displayed in the downloads UI on
-  // desktop platforms. Setting this is only effective if the download hasn't
-  // already been displayed in the UI.
+  // Change whether the download should be displayed in the chrome://downloads
+  // WebUI and desktop download UIs. Setting this is only effective if the
+  // download hasn't already been displayed in the UI. Android's native Download
+  // Home ignores it.
   virtual void SetShouldShowInUi(bool should_show);
 
+#if !BUILDFLAG(IS_ANDROID)
   // Returns true if this download should be displayed in the download bubble
   // on platforms where the download bubble is available.
   // TODO(crbug.com/401528883): This does not need to be compiled on ChromeOS.
   virtual bool ShouldShowInBubble() const;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Returns the type of tailored warning. Returns kNoTailoredWarning if this
   // download shouldn't trigger a tailored warning.
   virtual TailoredWarningType GetTailoredWarningType() const;
 
+#if !BUILDFLAG(IS_ANDROID)
   // Returns the UI pattern to be used for the download, e.g. dangerous or
   // suspicious. Returns kNoWarning if the download has no warning.
   virtual DangerUiPattern GetDangerUiPattern() const;
-#endif
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Ephemeral warnings are ones that are quickly removed from the UI if the
   // user has not acted on them, and later deleted altogether. Is this that kind
