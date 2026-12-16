@@ -154,7 +154,6 @@ android_library("java") {
   deps = [
     ":java_resources",
     "//base:base_java",
-    "//base:base_shared_preferences_java",
     "//base:callback_java",
     "//base:lifetime_java",
     "//base:supplier_java",

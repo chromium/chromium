@@ -21,7 +21,6 @@ if (is_android) {
       "//base:base_java",
       "//chrome/browser/feature_engagement:java",
       "//chrome/browser/profiles/android:java",
-      "//components/browser_ui/util/android:java",
       "//components/browser_ui/widget/android:java",
       "//components/feature_engagement/public:public_java",
       "//components/user_education/common:user_education_common_java",

@@ -19,7 +19,6 @@ android_library("java") {
     "//components/browser_ui/util/android:java",
     "//components/content_settings/android:content_settings_enums_java",
     "//components/content_settings/core/common:content_settings_types_java",
-    "//components/messages/android:java",
     "//components/prefs/android:java",
     "//components/user_prefs/android:java",
     "//content/public/android:content_full_java",

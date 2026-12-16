@@ -23,10 +23,7 @@ source_set("mandatory_reauth") {
 android_library("java") {
   sources = [ "java/src/org/chromium/chrome/browser/mandatory_reauth/MandatoryReauthOptInBottomSheetComponent.java" ]
 
-  deps = [
-    "//components/autofill/android:main_autofill_java",
-    "//components/browser_ui/bottomsheet/android:java",
-  ]
+  deps = [ "//components/autofill/android:main_autofill_java" ]
 }
 
 group("jni_headers") {

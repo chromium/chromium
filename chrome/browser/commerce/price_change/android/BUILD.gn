@@ -17,8 +17,6 @@ android_library("java") {
   deps = [
     ":java_resources",
     "//base:base_java",
-    "//base:base_shared_preferences_java",
-    "//chrome/browser/commerce/android:java",
     "//chrome/browser/commerce/price_tracking/android:java",
     "//chrome/browser/magic_stack/android:java",
     "//chrome/browser/preferences:java",

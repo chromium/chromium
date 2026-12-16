@@ -25,7 +25,6 @@ android_library("java") {
     "//chrome/browser/ui/android/bottombar:config_java",
     "//chrome/browser/ui/android/native_page:java",
     "//components/browser_ui/styles/android:java",
-    "//components/tab_groups:tab_groups_java",
     "//third_party/android_deps:material_design_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_appcompat_appcompat_resources_java",

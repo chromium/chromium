@@ -32,7 +32,6 @@ android_library("java") {
     "..:manager_java",
     "//base:base_java",
     "//build/android:build_java",
-    "//components/browser_ui/styles/android:java",
     "//components/browser_ui/widget/android:java",
     "//components/cached_flags:java",
     "//content/public/android:content_java",

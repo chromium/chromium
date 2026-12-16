@@ -8,8 +8,6 @@ import("//third_party/jni_zero/jni_zero.gni")
 
 android_library_factory("factory_java") {
   deps = [
-    "//base:tasks_java",
-    "//chrome/browser/flags:java",
     "//components/browser_ui/settings/android:java",
     "//ui/android:ui_no_recycler_view_java",
   ]
@@ -117,7 +115,6 @@ android_library("java") {
     "//third_party/androidx:androidx_constraintlayout_constraintlayout_java",
     "//third_party/androidx:androidx_fragment_fragment_java",
     "//third_party/androidx:androidx_preference_preference_java",
-    "//ui/android:ui_no_recycler_view_java",
     "//ui/edge_to_edge:java",
     "//url:gurl_java",
   ]

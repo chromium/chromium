@@ -93,7 +93,6 @@ android_library("content_shell_java") {
     "//content/public/android:content_java",
     "//media/base/android:media_java",
     "//media/capture/video/android:capture_java",
-    "//mojo/public/java:system_java",
     "//net/android:net_java",
     "//third_party/jni_zero:jni_zero_java",
     "//ui/android:ui_java",

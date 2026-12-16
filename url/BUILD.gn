@@ -158,7 +158,6 @@ if (is_android && current_toolchain == default_toolchain) {
       deps += [
         "//base:base_java",
         "//build/android:build_java",
-        "//mojo/public/java:bindings_java",
         "//mojo/public/mojom/base:base_java",
         "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
         "//third_party/androidx:androidx_annotation_annotation_java",

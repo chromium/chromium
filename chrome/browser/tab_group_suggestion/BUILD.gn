@@ -77,7 +77,6 @@ if (is_android) {
       "//chrome/browser/tabwindow:java",
       "//chrome/browser/ui/android/toolbar:adaptive_features_java",
       "//chrome/browser/ui/android/toolbar:optional_button_java",
-      "//chrome/browser/user_education:java",
       "//components/tab_groups:tab_groups_java",
       "//components/visited_url_ranking/public:public_java",
       "//ui/android:ui_java",

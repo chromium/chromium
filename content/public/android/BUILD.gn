@@ -95,7 +95,6 @@ android_library("content_main_dex_java") {
     "//base:base_java",
     "//base:process_launcher_java",
     "//base:tristate_java",
-    "//base/version_info/android:version_constants_java",
     "//build/android:build_java",
     "//components/cached_flags:java",
     "//content/common:common_java",

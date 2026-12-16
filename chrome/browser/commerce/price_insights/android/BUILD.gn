@@ -35,7 +35,6 @@ android_library("java") {
     "//components/browser_ui/strings/android:browser_ui_strings_grd",
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/styles/android:java_resources",
-    "//components/browser_ui/util/android:java",
     "//components/commerce/core/android:core_java",
     "//components/feature_engagement/public:public_java",
     "//content/public/android:content_full_java",

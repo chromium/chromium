@@ -26,7 +26,6 @@ android_library("adaptive_features_java") {
   sources = [ "java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarFeatures.java" ]
   deps = [
     "//base:base_java",
-    "//chrome/browser/actor/android:java",
     "//chrome/browser/contextual_tasks:utils_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/glic:public_java",
@@ -259,12 +258,9 @@ android_library("core_java") {
     "//chrome/browser/feature_engagement:java",
     "//chrome/browser/flags:java",
     "//chrome/browser/fullscreen/android:java",
-    "//chrome/browser/glic:public_java",
-    "//chrome/browser/glic/android:common_java",
     "//chrome/browser/incognito:java",
     "//chrome/browser/keyboard_accessory/android/java",
     "//chrome/browser/language/android:java",
-    "//chrome/browser/magic_stack/android:java",
     "//chrome/browser/ntp_customization:java",
     "//chrome/browser/paint_preview/android:java",
     "//chrome/browser/password_manager/android:utils_java",

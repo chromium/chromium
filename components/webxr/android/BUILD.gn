@@ -253,8 +253,6 @@ android_library("features_java") {
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
-
-  deps += [ "//device/vr/public:java" ]
 }
 
 component("features") {

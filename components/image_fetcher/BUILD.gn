@@ -22,7 +22,6 @@ android_library("java") {
     "//build/android:build_java",
     "//components/browser_ui/util/android:java",
     "//components/embedder_support/android:simple_factory_key_java",
-    "//content/public/android:content_main_dex_java",
     "//net/android:net_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",

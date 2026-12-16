@@ -17,7 +17,6 @@ android_library("java") {
   ]
   deps = [
     "//base:tasks_java",
-    "//chrome/browser/ui/android/night_mode:java",
     "//third_party/jni_zero:jni_zero_java",
   ]
 }
