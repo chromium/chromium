@@ -228,7 +228,6 @@ import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPoli
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpSyncedThemeManager;
 import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxFeatureUtils;
 import org.chromium.chrome.browser.paint_preview.StartupPaintPreviewHelper;
@@ -1746,14 +1745,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             var originalProfile = profileProvider.getOriginalProfile();
             new NavigationPredictorBridge(
                     originalProfile, getLifecycleDispatcher(), this::isWarmOnResume);
-
-            if (NtpCustomizationUtils.isNtpThemeEditableByUser() && !isIncognitoWindow()) {
-                CrossDeviceThemeTracker themeTracker =
-                        CrossDeviceThemeTracker.getForProfile(originalProfile);
-                if (themeTracker != null) {
-                    themeTracker.setActivity(this);
-                }
-            }
 
             super.finishNativeInitialization();
 

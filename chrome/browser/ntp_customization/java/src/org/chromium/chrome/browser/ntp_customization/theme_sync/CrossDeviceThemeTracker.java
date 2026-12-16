@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.ntp_customization.theme_sync;
 
-import android.app.Activity;
-
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
@@ -34,7 +32,6 @@ import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.sync_device_info.OsType;
 import org.chromium.url.GURL;
 
-import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.List;
 
@@ -72,8 +69,6 @@ public class CrossDeviceThemeTracker {
 
     private @Nullable JniRawPtr<NativeCrossDeviceThemeTrackerAndroid> mNativePtr;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
-    private @Nullable WeakReference<Activity> mActivityRef;
-    private boolean mHasPendingSyncData;
 
     /**
      * Returns the {@link CrossDeviceThemeTracker} instance for the given {@link Profile}, or null
@@ -96,35 +91,6 @@ public class CrossDeviceThemeTracker {
 
     private CrossDeviceThemeTracker(JniRawPtr<NativeCrossDeviceThemeTrackerAndroid> nativePtr) {
         mNativePtr = nativePtr;
-        mHasPendingSyncData = true;
-    }
-
-    /**
-     * Sets the active Activity used to gate when pending remote theme sync data is flushed to
-     * SharedPreferences. Uses a WeakReference internally to prevent leaking the Activity.
-     *
-     * @param activity The Activity, or null to clear.
-     */
-    public void setActivity(@Nullable Activity activity) {
-        if (activity == null) {
-            mActivityRef = null;
-            return;
-        }
-        mActivityRef = new WeakReference<>(activity);
-        if (mHasPendingSyncData) {
-            syncRemoteThemesToSharedPreference();
-        }
-    }
-
-    private @Nullable Activity getValidActivity() {
-        if (mActivityRef == null) return null;
-        Activity activity = mActivityRef.get();
-        if (activity == null) return null;
-        if (activity.isFinishing() || activity.isDestroyed()) {
-            mActivityRef = null;
-            return null;
-        }
-        return activity;
     }
 
     /** Called by C++ when it is being destroyed to invalidate the weak native pointer. */
@@ -135,7 +101,6 @@ public class CrossDeviceThemeTracker {
             mNativePtr.release();
             mNativePtr = null;
         }
-        mActivityRef = null;
     }
 
     /** Adds an observer to be notified of cross-device theme changes and status updates. */
@@ -149,24 +114,16 @@ public class CrossDeviceThemeTracker {
     }
 
     @CalledByNative
-    private void notifyThemesChanged() {
-        Activity activity = getValidActivity();
-        if (activity != null) {
-            syncRemoteThemesToSharedPreference();
-        } else {
-            mHasPendingSyncData = true;
-        }
+    @VisibleForTesting
+    void notifyThemesChanged() {
+        syncRemoteThemesToSharedPreference();
         for (Observer observer : mObservers) {
             observer.onThemesChanged();
         }
     }
 
     private void syncRemoteThemesToSharedPreference() {
-        Activity activity = getValidActivity();
-        if (activity == null) {
-            mHasPendingSyncData = true;
-            return;
-        }
+        if (!NtpCustomizationUtils.isNtpThemeEditableByUser()) return;
         List<NtpBackgroundDataBase> remoteThemes = getThemes();
         if (remoteThemes.isEmpty()) return;
         // TODO(crbug.com/595240120): Use the profile of this tracker.
@@ -176,7 +133,6 @@ public class CrossDeviceThemeTracker {
         for (NtpBackgroundDataBase theme : remoteThemes) {
             dataManager.saveRemoteSyncDataToSharedPreference(theme);
         }
-        mHasPendingSyncData = false;
     }
 
     @CalledByNative
@@ -283,10 +239,6 @@ public class CrossDeviceThemeTracker {
         CrossDeviceThemeTrackerJni.setInstanceForTesting(instance); // IN-TEST
         ResettersForTesting.register(
                 () -> CrossDeviceThemeTrackerJni.setInstanceForTesting(null)); // IN-TEST
-    }
-
-    boolean getHasPendingSyncDataForTesting() {
-        return mHasPendingSyncData;
     }
 
     @NativeMethods

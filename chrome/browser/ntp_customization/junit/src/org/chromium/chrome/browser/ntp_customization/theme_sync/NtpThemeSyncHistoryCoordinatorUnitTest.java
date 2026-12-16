@@ -103,7 +103,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
     @Mock private NtpCustomizationConfigManager mNtpCustomizationConfigManager;
     @Mock private NtpThemeCollectionManager mThemeCollectionManager;
     @Mock private Profile mProfile;
-    @Mock private CrossDeviceThemeTracker.Natives mCrossDeviceThemeTrackerJni;
     @Mock private ImageFetcher mMockImageFetcher;
     @Mock private ImageFetcher mMockNetworkImageFetcher;
     @Captor private ArgumentCaptor<Callback<List<BackgroundCollection>>> mCollectionsCallbackCaptor;
@@ -119,7 +118,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
 
     @Before
     public void setUp() {
-        CrossDeviceThemeTracker.setInstanceForTesting(mCrossDeviceThemeTrackerJni);
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),

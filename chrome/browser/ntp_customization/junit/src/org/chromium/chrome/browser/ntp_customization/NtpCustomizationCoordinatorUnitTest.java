@@ -63,7 +63,6 @@ import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.Ntp
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.NtpThemeCollectionBridge.NativeNtpThemeCollectionBridge;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.NtpThemeCollectionBridgeJni;
 import org.chromium.chrome.browser.ntp_customization.theme.tip.NtpThemeTipCoordinator;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.NtpThemeSyncHistoryCoordinator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -83,7 +82,6 @@ import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
 public class NtpCustomizationCoordinatorUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private NtpThemeCollectionBridge.Natives mNtpThemeCollectionBridgeJni;
-    @Mock private CrossDeviceThemeTracker.Natives mCrossDeviceThemeTrackerJni;
     @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
 
     @Mock private BottomSheetController mBottomSheetController;
@@ -135,7 +133,6 @@ public class NtpCustomizationCoordinatorUnitTest {
         mNativeNtpThemeCollectionBridge = JniUniquePtr.createForTesting(1L);
         when(mNtpThemeCollectionBridgeJni.init(any(), any()))
                 .thenReturn(mNativeNtpThemeCollectionBridge);
-        CrossDeviceThemeTracker.setInstanceForTesting(mCrossDeviceThemeTrackerJni);
         mEdgeToEdgeStateProvider = NtpCustomizationTestHelper.setupEdgeToEdge(mWindowAndroid);
 
         mNtpCustomizationCoordinator =

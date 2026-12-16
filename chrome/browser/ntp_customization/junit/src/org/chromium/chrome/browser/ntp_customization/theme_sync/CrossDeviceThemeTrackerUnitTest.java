@@ -16,8 +16,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.app.Activity;
-
 import org.jni_zero.JniRawPtr;
 import org.junit.After;
 import org.junit.Before;
@@ -27,11 +25,12 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.robolectric.Robolectric;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
+import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker.NativeCrossDeviceThemeTrackerAndroid;
@@ -45,7 +44,6 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.sync_device_info.OsType;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
 
 /** Unit tests for {@link CrossDeviceThemeTracker}. */
@@ -59,12 +57,10 @@ public class CrossDeviceThemeTrackerUnitTest {
     @Mock private CrossDeviceThemeTracker.Natives mNatives;
     @Mock private JniRawPtr<NativeCrossDeviceThemeTrackerAndroid> mNativePtr;
     @Mock private Profile mProfile;
-
-    private Activity mActivity;
+    @Mock private NtpCustomizationPolicyManager mPolicyManager;
 
     @Before
     public void setUp() {
-        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         CrossDeviceThemeTracker.setInstanceForTesting(mNatives);
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
     }
@@ -97,21 +93,17 @@ public class CrossDeviceThemeTrackerUnitTest {
     }
 
     @Test
-    public void testSetActivity_FlushesPendingSyncData() throws Exception {
+    public void testNotifyThemesChanged_SyncsImmediately() {
         NtpBackgroundDataColor remoteColor =
                 new NtpBackgroundDataColor(
                         PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
         when(mNatives.getThemes(mNativePtr)).thenReturn(Collections.singletonList(remoteColor));
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
+        tracker.notifyThemesChanged();
 
-        assertTrue(tracker.getHasPendingSyncDataForTesting());
-
-        // Setting Activity flushes pending sync data to SharedPreferences.
-        tracker.setActivity(mActivity);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        assertFalse(tracker.getHasPendingSyncDataForTesting());
         NtpBackgroundDataManager manager =
                 new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataGroup desktopGroup =
@@ -121,61 +113,29 @@ public class CrossDeviceThemeTrackerUnitTest {
     }
 
     @Test
-    public void testNotifyThemesChanged_WithActivity_SyncsImmediately() throws Exception {
-        NtpBackgroundDataColor remoteColor =
-                new NtpBackgroundDataColor(
-                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
-        when(mNatives.getThemes(mNativePtr)).thenReturn(Collections.singletonList(remoteColor));
-
-        CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
-        tracker.setActivity(mActivity);
-        RobolectricUtil.runAllBackgroundAndUi();
-
-        // Simulate notifyThemesChanged() called from native while Activity is set.
-        Method notifyMethod =
-                CrossDeviceThemeTracker.class.getDeclaredMethod("notifyThemesChanged");
-        notifyMethod.setAccessible(true);
-        notifyMethod.invoke(tracker);
-
-        RobolectricUtil.runAllBackgroundAndUi();
-
-        assertFalse(tracker.getHasPendingSyncDataForTesting());
-        NtpBackgroundDataManager manager =
-                new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        NtpBackgroundDataGroup desktopGroup =
-                manager.getBackgroundDataGroupFromSharedPreference(PlatformType.DESKTOP);
-        assertNotNull(desktopGroup);
-        assertTrue(desktopGroup.getList().contains(remoteColor));
-    }
-
-    @Test
-    public void testNotifyThemesChanged_WithoutActivity_SetsPendingFlag() throws Exception {
-        CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
-
-        // Clear activity.
-        tracker.setActivity(null);
-
-        // Simulate notifyThemesChanged() called from native with no Activity set.
-        Method notifyMethod =
-                CrossDeviceThemeTracker.class.getDeclaredMethod("notifyThemesChanged");
-        notifyMethod.setAccessible(true);
-        notifyMethod.invoke(tracker);
-
-        assertTrue(tracker.getHasPendingSyncDataForTesting());
-    }
-
-    @Test
-    public void testNotifyThemesChanged_NotifiesObservers() throws Exception {
+    public void testNotifyThemesChanged_NotifiesObservers() {
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
 
         CrossDeviceThemeTracker.Observer observer = mock(CrossDeviceThemeTracker.Observer.class);
         tracker.addObserver(observer);
 
-        Method notifyMethod =
-                CrossDeviceThemeTracker.class.getDeclaredMethod("notifyThemesChanged");
-        notifyMethod.setAccessible(true);
-        notifyMethod.invoke(tracker);
+        tracker.notifyThemesChanged();
 
+        verify(observer).onThemesChanged();
+    }
+
+    @Test
+    public void testNotifyThemesChanged_NotEditableByUser_DoesNotSyncButNotifiesObservers() {
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
+        NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
+
+        CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
+        CrossDeviceThemeTracker.Observer observer = mock(CrossDeviceThemeTracker.Observer.class);
+        tracker.addObserver(observer);
+
+        tracker.notifyThemesChanged();
+
+        verify(mNatives, never()).getThemes(any());
         verify(observer).onThemesChanged();
     }
 
@@ -290,7 +250,9 @@ public class CrossDeviceThemeTrackerUnitTest {
         assertEquals(attributionLine1, bgInfo.attributionLine1);
         assertEquals(attributionLine2, bgInfo.attributionLine2);
         assertEquals(attributionActionUrl, bgInfo.attributionActionUrl.getSpec());
-        assertEquals(expectedContentDescription, data.getContentDescription(mActivity));
+        assertEquals(
+                expectedContentDescription,
+                data.getContentDescription(ContextUtils.getApplicationContext()));
         assertNull(data.getPrimaryColor());
     }
 }
