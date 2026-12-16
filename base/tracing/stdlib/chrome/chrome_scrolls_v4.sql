@@ -31,7 +31,7 @@ CREATE PERFETTO MACRO _stage_dur_delta_v4(
     stage ColumnName
 )
 RETURNS Expr AS
-$stage - lag($stage) OVER (PARTITION BY info.scroll_id ORDER BY results.ts);
+$stage - lag($stage) OVER (PARTITION BY coalesce(results.upid, -1), info.scroll_id ORDER BY results.ts);
 
 -- A list of all presented Chrome frames which contain scroll updates together
 -- with additional metadata, pipeline stages breakdown and jank classification
@@ -49,6 +49,10 @@ CREATE PERFETTO TABLE chrome_scroll_frame_info_v4 (
   -- Id of the scroll this frame belongs to. Can be joined with
   -- `chrome_event_latency.scroll_id`.
   scroll_id LONG,
+  -- Unique process ID of the renderer process that emitted the 'ScrollJankV4'
+  -- slice. NULL if process track metadata is missing from the trace (e.g.
+  -- due to ring-buffer eviction of the `TrackDescriptor`).
+  upid JOINID(process.id),
   -- The VSync interval that was used to evaluate this frame for scroll jank
   -- (see `chrome_scroll_jank_v4_results.vsync_interval`).
   vsync_interval_dur DURATION,
@@ -327,10 +331,11 @@ SELECT
   results.id,
   results.first_event_latency_id AS scroll_update_latency_id,
   info.scroll_id,
+  results.upid,
   results.vsync_interval AS vsync_interval_dur,
   results.is_janky,
   NOT results.real_max_abs_inertial_raw_delta_pixels IS NULL AS is_inertial,
-  row_number() OVER (PARTITION BY info.scroll_id ORDER BY results.ts) AS frame_index_in_scroll,
+  row_number() OVER (PARTITION BY coalesce(results.upid, -1), info.scroll_id ORDER BY results.ts) AS frame_index_in_scroll,
   -- Columns which are only relevant frames whose first scroll update is REAL.
   _if_real_first_scroll_update!(results.real_abs_total_raw_delta_pixels) AS real_abs_total_raw_delta_pixels,
   _if_real_first_scroll_update!(results.real_total_raw_delta_pixels) AS real_total_raw_delta_pixels,
@@ -338,7 +343,7 @@ SELECT
   _if_real_first_scroll_update!(info.generation_ts) AS first_input_generation_ts,
   _if_real_first_scroll_update!(info.input_reader_dur) AS input_reader_dur,
   _if_real_first_scroll_update!(info.input_dispatcher_dur) AS input_dispatcher_dur,
-  _if_real_first_scroll_update!(info.generation_ts - MAX(results.real_last_input_generation_ts) OVER (PARTITION BY info.scroll_id ORDER BY results.ts ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)) AS previous_last_input_to_first_input_generation_dur,
+  _if_real_first_scroll_update!(info.generation_ts - MAX(results.real_last_input_generation_ts) OVER (PARTITION BY coalesce(results.upid, -1), info.scroll_id ORDER BY results.ts ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)) AS previous_last_input_to_first_input_generation_dur,
   _if_real_first_scroll_update!(info.browser_utid) AS browser_utid,
   _if_real_first_scroll_update!(info.generation_to_browser_main_dur) AS first_input_generation_to_browser_main_dur,
   _if_real_first_scroll_update!(_stage_dur_delta_v4!(info.generation_to_browser_main_dur)) AS first_input_generation_to_browser_main_delta_dur,
@@ -417,5 +422,11 @@ SELECT
 FROM chrome_scroll_jank_v4_results AS results
 LEFT JOIN chrome_scroll_update_info AS info
   ON info.id = results.first_event_latency_id
+  -- Match renderer process (`IS` still matches if process metadata is
+  -- missing on both). `info.renderer_upid` falls back to renderer compositor
+  -- pipeline steps when the matching EventLatency slice is absent from the
+  -- trace (e.g. trace-end cutoff), so `IS` still joins ScrollJankV4 results
+  -- with their pipeline stages in that case.
+  AND info.renderer_upid IS results.upid
 ORDER BY
   results.ts;

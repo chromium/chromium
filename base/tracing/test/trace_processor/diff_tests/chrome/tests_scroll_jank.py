@@ -2125,3 +2125,462 @@ class ChromeScrollJankStdlib(TestSuite):
         202,200,2,2000,2500,0
         """),
     )
+
+  def test_chrome_scroll_jank_v4_parallel_renderers(self):
+    # Parallel ScrollJankV4 tracks across two separate renderer processes
+    # (pid 100 and pid 200) must expose distinct track_id and upid on
+    # chrome_scroll_jank_v4_results and stay cleanly partitioned by upid in
+    # chrome_scroll_frame_info_v4 (frame_index_in_scroll and stage deltas).
+    return DiffTestBlueprint(
+      trace=TextProto(r"""
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          incremental_state_cleared: true
+          track_descriptor {
+            uuid: 100
+            process {
+              pid: 100
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 200
+            process {
+              pid: 200
+            }
+          }
+        }
+        # Compositor threads for pid 100 and pid 200.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 110
+            parent_uuid: 100
+            thread {
+              pid: 100
+              tid: 110
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 210
+            parent_uuid: 200
+            thread {
+              pid: 200
+              tid: 210
+            }
+          }
+        }
+        # Process-scoped ScrollJankV4 and EventLatency tracks for pid 100.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 120
+            parent_uuid: 100
+            name: "ScrollJankV4"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 131
+            parent_uuid: 100
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 132
+            parent_uuid: 100
+            name: "EventLatency"
+          }
+        }
+        # Process-scoped ScrollJankV4 and EventLatency tracks for pid 200.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 220
+            parent_uuid: 200
+            name: "ScrollJankV4"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 231
+            parent_uuid: 200
+            name: "EventLatency"
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 232
+            parent_uuid: 200
+            name: "EventLatency"
+          }
+        }
+        # Renderer 1 (pid 100), Frame 1 (latency_id 1001, dispatch dur=100).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 131
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: FIRST_GESTURE_SCROLL_UPDATE
+              event_latency_id: 1001
+              is_janky_scrolled_frame: false
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1500
+          track_event {
+            track_uuid: 131
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1100
+          track_event {
+            track_uuid: 110
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "LatencyInfo.Flow"
+            [perfetto.protos.ChromeTrackEvent.chrome_latency_info] {
+              trace_id: 1001
+              step: STEP_HANDLE_INPUT_EVENT_IMPL
+              input_type: GESTURE_SCROLL_UPDATE_EVENT
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1200
+          track_event {
+            track_uuid: 110
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 120
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 11
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 1001
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1500
+          track_event {
+            track_uuid: 120
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # Renderer 2 (pid 200), Frame 1 (latency_id 2001, dispatch dur=200).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2000
+          track_event {
+            track_uuid: 231
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: FIRST_GESTURE_SCROLL_UPDATE
+              event_latency_id: 2001
+              is_janky_scrolled_frame: false
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 231
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2100
+          track_event {
+            track_uuid: 210
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "LatencyInfo.Flow"
+            [perfetto.protos.ChromeTrackEvent.chrome_latency_info] {
+              trace_id: 2001
+              step: STEP_HANDLE_INPUT_EVENT_IMPL
+              input_type: GESTURE_SCROLL_UPDATE_EVENT
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2300
+          track_event {
+            track_uuid: 210
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2000
+          track_event {
+            track_uuid: 220
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 21
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 2001
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 220
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # Renderer 1 (pid 100), Frame 2 (latency_id 1002, dispatch dur=150).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3000
+          track_event {
+            track_uuid: 132
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: GESTURE_SCROLL_UPDATE
+              event_latency_id: 1002
+              is_janky_scrolled_frame: false
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3500
+          track_event {
+            track_uuid: 132
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3100
+          track_event {
+            track_uuid: 110
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "LatencyInfo.Flow"
+            [perfetto.protos.ChromeTrackEvent.chrome_latency_info] {
+              trace_id: 1002
+              step: STEP_HANDLE_INPUT_EVENT_IMPL
+              input_type: GESTURE_SCROLL_UPDATE_EVENT
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3250
+          track_event {
+            track_uuid: 110
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3000
+          track_event {
+            track_uuid: 120
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 12
+              is_janky: false
+              vsyncs_since_previous_frame: 1
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 1002
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3500
+          track_event {
+            track_uuid: 120
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # Renderer 2 (pid 200), Frame 2 (latency_id 2002, dispatch dur=220).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 232
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "EventLatency"
+            [perfetto.protos.ChromeTrackEvent.event_latency] {
+              event_type: GESTURE_SCROLL_UPDATE
+              event_latency_id: 2002
+              is_janky_scrolled_frame: true
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4500
+          track_event {
+            track_uuid: 232
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4100
+          track_event {
+            track_uuid: 210
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "LatencyInfo.Flow"
+            [perfetto.protos.ChromeTrackEvent.chrome_latency_info] {
+              trace_id: 2002
+              step: STEP_HANDLE_INPUT_EVENT_IMPL
+              input_type: GESTURE_SCROLL_UPDATE_EVENT
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4320
+          track_event {
+            track_uuid: 210
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 220
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 22
+              is_janky: true
+              vsyncs_since_previous_frame: 2
+              damage_type: DAMAGING
+              vsync_interval_us: 16667
+              updates {
+                real {
+                  first_event_latency_id: 2002
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4500
+          track_event {
+            track_uuid: 220
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        """),
+      query="""
+        INCLUDE PERFETTO MODULE chrome.chrome_scrolls_v4;
+
+        SELECT
+          r.result_id,
+          p.pid,
+          r.track_id IS NOT NULL AS has_track_id,
+          f.scroll_id,
+          f.frame_index_in_scroll,
+          f.first_input_compositor_dispatch_dur,
+          f.first_input_compositor_dispatch_delta_dur
+        FROM chrome_scroll_jank_v4_results AS r
+        JOIN process AS p
+          ON r.upid = p.upid
+        JOIN chrome_scroll_frame_info_v4 AS f
+          ON r.id = f.id AND r.upid = f.upid
+        ORDER BY r.ts ASC;
+        """,
+      out=Csv("""
+        "result_id","pid","has_track_id","scroll_id","frame_index_in_scroll","first_input_compositor_dispatch_dur","first_input_compositor_dispatch_delta_dur"
+        11,100,1,1,1,100,"[NULL]"
+        21,200,1,2,1,200,"[NULL]"
+        12,100,1,1,2,150,50
+        22,200,1,2,2,220,20
+        """),
+    )
