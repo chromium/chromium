@@ -176,12 +176,14 @@ class TestFontServiceApp : public font_data_service::mojom::FontDataService {
         MakeResult(family_name ? *family_name : "", std::move(style)));
   }
 
+#if BUILDFLAG(IS_WIN)
   void MatchLocalFont(const std::string& font_unique_name,
                       MatchLocalFontCallback callback) override {
     // Required stub: the Mojo interface now includes MatchLocalFont as a pure
     // virtual method. Return null since this mock does not need real matching.
     std::move(callback).Run(nullptr);
   }
+#endif
 
   size_t match_family_call_count() const { return match_family_call_count_; }
   const std::string& last_match_family_name() const {
@@ -280,6 +282,7 @@ class FontDataManagerUnitTestBase : public testing::Test {
         test_font_data_service_app_.CreateRemote());
   }
 
+#if BUILDFLAG(IS_WIN)
   void TearDown() override {
     if (!prewarmer_initialized_) {
       return;
@@ -295,11 +298,14 @@ class FontDataManagerUnitTestBase : public testing::Test {
         test_font_data_service_app_.CreateRemote());
     prewarmer_initialized_ = true;
   }
+#endif
 
   base::test::TaskEnvironment task_environment_;
   TestFontServiceApp test_font_data_service_app_;
   sk_sp<font_data_service::FontDataManager> skia_font_manager_;
+#if BUILDFLAG(IS_WIN)
   bool prewarmer_initialized_ = false;
+#endif
 };
 
 class FontDataManagerUnitTest : public FontDataManagerUnitTestBase,
@@ -314,14 +320,11 @@ class FontDataManagerUnitTest : public FontDataManagerUnitTestBase,
 
 using FontDataManagerDeathTest = FontDataManagerUnitTestBase;
 
+#if BUILDFLAG(IS_WIN)
 TEST_P(FontDataManagerUnitTest, PrewarmFamilyCachesTypeface) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kFontDataManagerPrewarming);
-#if BUILDFLAG(IS_WIN)
   base::cstring_view family_name = "Segoe UI";
-#else
-  base::cstring_view family_name = "Arimo";
-#endif
   InitializePrewarmer();
 
   base::RunLoop run_loop;
@@ -339,11 +342,7 @@ TEST_P(FontDataManagerUnitTest, PrewarmFamilyCachesTypeface) {
 TEST_P(FontDataManagerUnitTest, FailedPrewarmDoesNotCacheFailure) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kFontDataManagerPrewarming);
-#if BUILDFLAG(IS_WIN)
   base::cstring_view family_name = "Segoe UI";
-#else
-  base::cstring_view family_name = "Arimo";
-#endif
   InitializePrewarmer();
   test_font_data_service_app_.set_fail_match_family(true);
 
@@ -369,6 +368,7 @@ TEST_F(FontDataManagerDeathTest, PrewarmingRequiresEnabledFeature) {
           blink::WebString::FromUtf8("Unused Font"), base::OnceClosure()),
       "");
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 TEST_P(FontDataManagerUnitTest, MatchFamilyStyle) {
   SkFontStyle style(400, 5, SkFontStyle::kUpright_Slant);
@@ -562,6 +562,7 @@ TEST_P(FontDataManagerUnitTest, UnmatchedFamilyCacheIgnoresCase) {
   EXPECT_EQ(test_font_data_service_app_.match_family_call_count(), 1u);
 }
 
+#if BUILDFLAG(IS_WIN)
 TEST_P(FontDataManagerUnitTest, PrewarmSkipsUnmatchedFamily) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kFontDataManagerPrewarming);
@@ -582,6 +583,7 @@ TEST_P(FontDataManagerUnitTest, PrewarmSkipsUnmatchedFamily) {
       "Font From Elsewhere", SkFontStyle(700, 5, SkFontStyle::kUpright_Slant)));
   EXPECT_EQ(test_font_data_service_app_.match_family_call_count(), 1u);
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 TEST_P(FontDataManagerUnitTest, LegacyMakeTypefaceNullFamilyName) {
   SkFontStyle style(400, 5, SkFontStyle::kUpright_Slant);
@@ -717,6 +719,7 @@ TEST_P(FontDataManagerUnitTest, GetFamilyName) {
   EXPECT_TRUE(empty_family_name.isEmpty());
 }
 
+#if BUILDFLAG(IS_WIN)
 TEST_F(FontDataManagerUnitTestBase, DisconnectHandler) {
   EXPECT_TRUE(skia_font_manager_->IsFontServiceConnected());
 
@@ -744,6 +747,7 @@ TEST_F(FontDataManagerUnitTestBase, IsFontServiceConnectedSyncFailure) {
       skia_font_manager_->matchFamilyStyle("NonexistentFont", SkFontStyle()));
   EXPECT_FALSE(skia_font_manager_->IsFontServiceConnected());
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 INSTANTIATE_TEST_SUITE_P(All, FontDataManagerUnitTest, testing::Bool());
 

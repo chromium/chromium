@@ -103,8 +103,12 @@ FontDataServiceImpl::MappedAsset::~MappedAsset() = default;
 
 FontDataServiceImpl::FontDataServiceImpl()
     : font_manager_(skia::DefaultFontMgr()),
-      unmatched_families_(kUnmatchedFamilyCacheSize),
-      local_font_matcher_(LocalFontMatcher::Create()) {
+      unmatched_families_(kUnmatchedFamilyCacheSize)
+#if BUILDFLAG(IS_WIN)
+      ,
+      local_font_matcher_(LocalFontMatcher::Create())
+#endif
+{
   CHECK(font_manager_);
 }
 
@@ -555,6 +559,7 @@ FontDataServiceImpl::CreateMatchFamilyNameResult(
   return result;
 }
 
+#if BUILDFLAG(IS_WIN)
 void FontDataServiceImpl::MatchLocalFont(const std::string& font_unique_name,
                                          MatchLocalFontCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -579,12 +584,10 @@ void FontDataServiceImpl::MatchLocalFont(const std::string& font_unique_name,
         match.has_value());
     if (match) {
       base::File font_file = OpenFontFile(match->file_path);
-#if BUILDFLAG(IS_WIN)
       if (!font_file.IsValid()) {
         base::UmaHistogramSparse("Chrome.FontDataService.WinLastError",
                                  ::GetLastError());
       }
-#endif  // BUILDFLAG(IS_WIN)
       if (font_file.IsValid()) {
         auto result = mojom::MatchFamilyNameResult::New();
         result->ttc_index = match->ttc_index;
@@ -598,5 +601,6 @@ void FontDataServiceImpl::MatchLocalFont(const std::string& font_unique_name,
   }
   std::move(callback).Run(nullptr);
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace font_data_service

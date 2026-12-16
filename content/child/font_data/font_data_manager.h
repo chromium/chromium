@@ -5,31 +5,36 @@
 #ifndef CONTENT_CHILD_FONT_DATA_FONT_DATA_MANAGER_H_
 #define CONTENT_CHILD_FONT_DATA_FONT_DATA_MANAGER_H_
 
-#include <atomic>
 #include <cstdint>
 #include <list>
 #include <memory>
 #include <string>
 
 #include "base/containers/hashing_lru_cache.h"
-#include "base/functional/callback_forward.h"
 #include "base/hash/hash.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/synchronization/lock.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/sequence_local_storage_slot.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "components/services/font_data/public/mojom/font_data_service.mojom.h"
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "third_party/blink/public/platform/web_font_prewarmer.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
 #include "third_party/skia/include/core/SkFontStyle.h"
 #include "third_party/skia/include/core/SkStream.h"
 #include "third_party/skia/include/core/SkTypeface.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <atomic>
+
+#include "base/functional/callback_forward.h"
+#include "base/task/sequenced_task_runner.h"
+#include "third_party/blink/public/platform/web_font_prewarmer.h"
+#endif
 
 namespace base {
 class MemoryMappedFile;
@@ -48,8 +53,12 @@ namespace font_data_service {
 //
 // The SkFontMgr methods (as imposed by Blink requirements) may be called on any
 // thread. PrewarmFamily() must be called on the renderer main thread.
-class CONTENT_EXPORT FontDataManager : public SkFontMgr,
-                                       public blink::WebFontPrewarmer {
+class CONTENT_EXPORT FontDataManager : public SkFontMgr
+#if BUILDFLAG(IS_WIN)
+    ,
+                                       public blink::WebFontPrewarmer
+#endif
+{
  public:
   FontDataManager();
   FontDataManager(const FontDataManager&) = delete;
@@ -58,9 +67,11 @@ class CONTENT_EXPORT FontDataManager : public SkFontMgr,
 
   static void CreateAndInitialize();
 
+#if BUILDFLAG(IS_WIN)
   // blink::WebFontPrewarmer:
   void PrewarmFamily(const blink::WebString& family_name) override;
   bool IsFontServiceConnected() const override;
+#endif
 
   // SkFontMgr:
   int onCountFamilies() const override;
@@ -90,21 +101,25 @@ class CONTENT_EXPORT FontDataManager : public SkFontMgr,
       mojo::PendingRemote<font_data_service::mojom::FontDataService>
           font_data_service);
 
+#if BUILDFLAG(IS_WIN)
   void InitializePrewarmerForTesting(
       mojo::PendingRemote<font_data_service::mojom::FontDataService>
           font_data_service);
   void ShutdownPrewarmerForTesting(base::OnceClosure completion_callback);
   void PrewarmFamilyForTesting(const blink::WebString& family_name,
                                base::OnceClosure completion_callback);
+#endif
 
   size_t GetMappedFilesCountForTesting() const;
 
  private:
+#if BUILDFLAG(IS_WIN)
   void InitializePrewarmer();
   void PrewarmFamilyImpl(const blink::WebString& family_name,
                          base::OnceClosure completion_callback);
   void PrewarmFamilyOnWorker(std::string family_name,
                              base::OnceClosure completion_callback);
+#endif
 
   font_data_service::mojom::FontDataService& GetRemoteFontDataService() const;
   void SetFontServiceDisconnected() const;
@@ -228,11 +243,15 @@ class CONTENT_EXPORT FontDataManager : public SkFontMgr,
   mutable std::vector<std::string> family_names_ GUARDED_BY(family_names_lock_);
 
   scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
+#if BUILDFLAG(IS_WIN)
   scoped_refptr<base::SequencedTaskRunner> prewarm_task_runner_;
+#endif
   mutable base::SequenceLocalStorageSlot<
       mojo::Remote<font_data_service::mojom::FontDataService>>
       font_data_service_slot_;
+#if BUILDFLAG(IS_WIN)
   mutable std::atomic<bool> is_font_service_connected_{true};
+#endif
 };
 
 }  // namespace font_data_service

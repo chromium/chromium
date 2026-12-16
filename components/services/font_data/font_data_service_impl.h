@@ -18,12 +18,16 @@
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
-#include "components/services/font_data/local_font_matcher.h"
+#include "build/build_config.h"
 #include "components/services/font_data/public/mojom/font_data_service.mojom.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
 #include "third_party/skia/include/core/SkTypeface.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "components/services/font_data/local_font_matcher.h"
+#endif
 
 namespace font_data_service {
 
@@ -67,6 +71,7 @@ class FontDataServiceImpl : public mojom::FontDataService {
     return unmatched_families_.size();
   }
 
+#if BUILDFLAG(IS_WIN)
   size_t GetMatchLocalFontCacheSizeForTesting() const {
     return local_unique_name_to_match_result_.size();
   }
@@ -75,6 +80,7 @@ class FontDataServiceImpl : public mojom::FontDataService {
       std::unique_ptr<LocalFontMatcher> matcher) {
     local_font_matcher_ = std::move(matcher);
   }
+#endif
 
   // FontDataService:
   // Provides font data from a cache that is populated on-demand. Font data will
@@ -102,9 +108,11 @@ class FontDataServiceImpl : public mojom::FontDataService {
                           mojom::TypefaceStylePtr style,
                           LegacyMakeTypefaceCallback callback) override;
 
+#if BUILDFLAG(IS_WIN)
   // Finds a font by its PostScript name or full font name.
   void MatchLocalFont(const std::string& font_unique_name,
                       MatchLocalFontCallback callback) override;
+#endif
 
  protected:
   // Opens a font file read-only, allowing deletion but denying write sharing
@@ -199,12 +207,14 @@ class FontDataServiceImpl : public mojom::FontDataService {
 
   absl::flat_hash_map<base::FilePath, uint64_t> unique_path_ids_;
 
+#if BUILDFLAG(IS_WIN)
   // A mapping from font unique name to its local font match result.
   absl::flat_hash_map<std::string, std::optional<LocalFontMatchResult>>
       local_unique_name_to_match_result_;
 
   // Handles local font matching by PostScript name or full font name.
   std::unique_ptr<LocalFontMatcher> local_font_matcher_;
+#endif
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

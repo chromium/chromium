@@ -22,12 +22,12 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
-#include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
 #include "content/common/features.h"
 #include "content/public/child/child_thread.h"
 #include "skia/ext/font_utils.h"
 #if BUILDFLAG(IS_WIN)
+#include "base/task/thread_pool.h"
 #include "third_party/blink/public/web/win/web_font_rendering.h"
 #include "third_party/skia/src/ports/SkTypeface_win_dw.h"  // nogncheck
 #endif
@@ -110,12 +110,13 @@ void FontDataManager::CreateAndInitialize() {
   skia::OverrideDefaultSkFontMgr(font_data_manager);
 }
 
-void FontDataManager::PrewarmFamily(const blink::WebString& family_name) {
-  PrewarmFamilyImpl(family_name, base::OnceClosure());
-}
-
+#if BUILDFLAG(IS_WIN)
 bool FontDataManager::IsFontServiceConnected() const {
   return is_font_service_connected_.load(std::memory_order_relaxed);
+}
+
+void FontDataManager::PrewarmFamily(const blink::WebString& family_name) {
+  PrewarmFamilyImpl(family_name, base::OnceClosure());
 }
 
 void FontDataManager::PrewarmFamilyForTesting(  // IN-TEST
@@ -150,6 +151,7 @@ void FontDataManager::PrewarmFamilyImpl(const blink::WebString& family_name,
           },
           sk_ref_sp(this), family_name.Utf8(), std::move(completion_callback)));
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 int FontDataManager::onCountFamilies() const {
   base::AutoLock locked(family_names_lock_);
@@ -351,12 +353,15 @@ void FontDataManager::SetFontServiceForTesting(
   mojo::Remote<font_data_service::mojom::FontDataService>& remote =
       font_data_service_slot_.GetOrCreateValue();
   remote.Bind(std::move(font_data_service));
+#if BUILDFLAG(IS_WIN)
   // Safe because `font_data_service_slot_` is reset in
   // `ShutdownPrewarmerForTesting()` and `~FontDataManager()`.
   remote.set_disconnect_handler(base::BindOnce(
       &FontDataManager::SetFontServiceDisconnected, base::Unretained(this)));
+#endif
 }
 
+#if BUILDFLAG(IS_WIN)
 void FontDataManager::InitializePrewarmerForTesting(  // IN-TEST
     mojo::PendingRemote<font_data_service::mojom::FontDataService>
         font_data_service) {
@@ -395,12 +400,14 @@ void FontDataManager::ShutdownPrewarmerForTesting(  // IN-TEST
           },
           sk_ref_sp(this), std::move(completion_callback)));
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 size_t FontDataManager::GetMappedFilesCountForTesting() const {
   base::AutoLock locked(mapped_files_lock_);
   return mapped_files_.size();
 }
 
+#if BUILDFLAG(IS_WIN)
 void FontDataManager::InitializePrewarmer() {
   CHECK(main_task_runner_->RunsTasksInCurrentSequence());
   CHECK(!prewarm_task_runner_);
@@ -446,6 +453,7 @@ void FontDataManager::PrewarmFamilyOnWorker(
           },
           sk_ref_sp(this), std::move(request), std::move(completion_callback)));
 }
+#endif  // BUILDFLAG(IS_WIN)
 
 font_data_service::mojom::FontDataService&
 FontDataManager::GetRemoteFontDataService() const {
@@ -460,16 +468,19 @@ FontDataManager::GetRemoteFontDataService() const {
           FROM_HERE, base::BindOnce(&BindHostReceiverOnMainThread,
                                     remote.BindNewPipeAndPassReceiver()));
     }
+#if BUILDFLAG(IS_WIN)
     // Safe because `FontDataManager` is leaked for the lifetime of the child
     // process via `skia::OverrideDefaultSkFontMgr()` in production, and
     // `font_data_service_slot_` is reset before destruction in tests.
     remote.set_disconnect_handler(base::BindOnce(
         &FontDataManager::SetFontServiceDisconnected, base::Unretained(this)));
+#endif
   }
   return *remote;
 }
 
 void FontDataManager::SetFontServiceDisconnected() const {
+#if BUILDFLAG(IS_WIN)
   // When a [Sync] Mojo call fails due to peer closure, MultiplexRouter defers
   // InterfaceEndpointClient::NotifyError() (which updates
   // Remote::is_connected() and runs the disconnect handler) to a posted task.
@@ -477,6 +488,7 @@ void FontDataManager::SetFontServiceDisconnected() const {
   // immediately on the same stack frame in
   // FontCache::GetLastResortFallbackFont().
   is_font_service_connected_.store(false, std::memory_order_relaxed);
+#endif
 }
 
 sk_sp<SkTypeface> FontDataManager::CreateTypefaceFromMatchResult(

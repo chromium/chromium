@@ -18,7 +18,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
-#include "components/services/font_data/local_font_matcher.h"
 #include "components/services/font_data/public/mojom/font_data_service.mojom.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -26,8 +25,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "components/services/font_data/local_font_matcher.h"
 #include "ui/gfx/win/direct_write.h"
-#endif
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace font_data_service {
 
@@ -67,6 +67,7 @@ class TestFontDataService : public FontDataServiceImpl {
   bool use_memory_fallback_ = false;
 };
 
+#if BUILDFLAG(IS_WIN)
 class FakeLocalFontMatcher : public LocalFontMatcher {
  public:
   explicit FakeLocalFontMatcher(
@@ -86,6 +87,7 @@ class FakeLocalFontMatcher : public LocalFontMatcher {
   std::optional<LocalFontMatchResult> match_result_;
   int match_calls_ = 0;
 };
+#endif  // BUILDFLAG(IS_WIN)
 
 class FontDataServiceImplUnitTest : public testing::Test {
  protected:

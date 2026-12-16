@@ -352,8 +352,10 @@ BASE_FEATURE(kFocusRenderWidgetHostViewAndroidOnMouseDown,
 BASE_FEATURE(kFontDataManagerCacheResolvedTypefaces,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_WIN)
 // Enables speculative font family prewarming through FontDataManager.
 BASE_FEATURE(kFontDataManagerPrewarming, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
 
 // When enabled, route CSS local() font lookups through FontDataService.
 BASE_FEATURE(kFontDataServiceForCSSLocalFonts,

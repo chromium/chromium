@@ -124,7 +124,9 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(
 #endif
 
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataManagerCacheResolvedTypefaces);
+#if BUILDFLAG(IS_WIN)
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataManagerPrewarming);
+#endif
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataServiceForCSSLocalFonts);
 
 bool IsFontDataServiceEnabled();
