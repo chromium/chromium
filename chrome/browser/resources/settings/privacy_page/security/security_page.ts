@@ -202,6 +202,12 @@ export class SettingsSecurityPageElement extends
     });
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+
+    this.eventTracker_.removeAll();
+  }
+
   override firstUpdated(changedProperties: PropertyValues) {
     super.firstUpdated(changedProperties);
 
@@ -270,6 +276,7 @@ export class SettingsSecurityPageElement extends
       this.$.safeBrowsingStandard.expanded = false;
     }
 
+    this.eventTracker_.removeAll();
     this.eventTracker_.add(window, 'focus', this.onFocus_.bind(this));
     this.eventTracker_.add(window, 'blur', this.onBlur_.bind(this));
     this.eventTracker_.add(
@@ -284,16 +291,16 @@ export class SettingsSecurityPageElement extends
 
   /** Call this function when the user switches to another tab. */
   private onBlur_() {
-    // If the user is not on the security page, we will not calculate the time
-    // values.
-    if (!this.isRouteSecurity_) {
+    // If the user is not on the security page or the page is already blurred,
+    // we will not calculate the time values.
+    if (!this.isRouteSecurity_ || this.lastFocusTime_ === undefined) {
       return;
     }
     // Calculates the amount of time a user spent on a page for the current
     // session, from the point when they opened/returned to the page until
     // they left.
-    const timeSinceLastFocus = HatsBrowserProxyImpl.getInstance().now() -
-        (this.lastFocusTime_ as number);
+    const timeSinceLastFocus =
+        HatsBrowserProxyImpl.getInstance().now() - this.lastFocusTime_;
 
     this.totalTimeInFocus_ += timeSinceLastFocus;
     // Set the lastFocusTime_ variable to undefined. This indicates that the
