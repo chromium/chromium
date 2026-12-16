@@ -15,21 +15,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-TEST(HMACTest, OneShotSha1) {
-  // RFC 2202 test case 3:
-  std::vector<uint8_t> key(20, 0xaa);
-  std::vector<uint8_t> data(50, 0xdd);
-  std::vector<uint8_t> expected;
-  CHECK(base::HexStringToBytes("125d7342b9ac11cd91a39af48aa17b4f63f175d3",
-                               &expected));
-
-  auto result = crypto::hmac::SignSha1(key, data);
-  EXPECT_EQ(base::as_byte_span(result), base::as_byte_span(expected));
-  EXPECT_TRUE(crypto::hmac::VerifySha1(key, data, result));
-  result[0] ^= 0x01;
-  EXPECT_FALSE(crypto::hmac::VerifySha1(key, data, result));
-}
-
 TEST(HMACTest, OneShotSha256) {
   // RFC 4231 test case 3:
   std::vector<uint8_t> key(20, 0xaa);

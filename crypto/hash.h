@@ -23,7 +23,6 @@ class File;
 
 namespace crypto::hash {
 
-inline constexpr size_t kSha1Size = 20;
 inline constexpr size_t kSha256Size = 32;
 inline constexpr size_t kSha384Size = 48;
 inline constexpr size_t kSha512Size = 64;
@@ -42,9 +41,6 @@ CRYPTO_EXPORT std::array<uint8_t, kSha512Size> Sha512(std::string_view data);
 // If you do need to be generic, you can use the Hash() function and pass a
 // HashKind instead.
 enum HashKind {
-  // Deprecated; don't use kSha1. If you need SHA-1 in new code, contact a
-  // CRYPTO_OWNERS member.
-  kSha1,
   kSha256,
   kSha384,
   kSha512,
@@ -59,8 +55,6 @@ CRYPTO_EXPORT std::optional<HashKind> HashKindForEVPMD(const EVP_MD* evp_md);
 
 inline constexpr size_t DigestSizeForHashKind(HashKind k) {
   switch (k) {
-    case kSha1:
-      return kSha1Size;
     case kSha256:
       return kSha256Size;
     case kSha384:

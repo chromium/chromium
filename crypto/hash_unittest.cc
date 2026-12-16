@@ -15,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/digest.h"
 
 namespace crypto::hash {
 namespace {
@@ -31,7 +32,6 @@ void PrepareTestCase(const TestCase& c,
   CHECK(base::HexStringToSpan(c.digest, digest));
 }
 
-static_assert(DigestSizeForHashKind(kSha1) == kSha1Size);
 static_assert(DigestSizeForHashKind(kSha256) == kSha256Size);
 static_assert(DigestSizeForHashKind(kSha384) == kSha384Size);
 static_assert(DigestSizeForHashKind(kSha512) == kSha512Size);
@@ -125,7 +125,6 @@ TEST(HashTest, StringViewHash) {
 
 TEST(HashTest, HashKindEVPMDConversions) {
   constexpr auto kKinds = std::to_array<HashKind>({
-      kSha1,
       kSha256,
       kSha384,
       kSha512,
@@ -137,6 +136,7 @@ TEST(HashTest, HashKindEVPMDConversions) {
     EXPECT_EQ(kind, *result_kind);
   }
   EXPECT_FALSE(HashKindForEVPMD(EVP_md5()).has_value());
+  EXPECT_FALSE(HashKindForEVPMD(EVP_sha1()).has_value());
 }
 
 TEST(HashTest, HashFileSuccess) {

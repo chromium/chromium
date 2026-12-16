@@ -66,8 +66,6 @@ std::array<uint8_t, kSha512Size> Sha512(std::string_view data) {
 
 const EVP_MD* EVPMDForHashKind(HashKind kind) {
   switch (kind) {
-    case HashKind::kSha1:
-      return EVP_sha1();
     case HashKind::kSha256:
       return EVP_sha256();
     case HashKind::kSha384:
@@ -80,8 +78,6 @@ const EVP_MD* EVPMDForHashKind(HashKind kind) {
 
 std::optional<HashKind> HashKindForEVPMD(const EVP_MD* evp_md) {
   switch (EVP_MD_type(evp_md)) {
-    case NID_sha1:
-      return crypto::hash::kSha1;
     case NID_sha256:
       return crypto::hash::kSha256;
     case NID_sha384:

@@ -13,6 +13,7 @@
 #include "base/containers/span.h"
 #include "base/containers/span_rust.h"
 #include "base/containers/to_vector.h"
+#include "base/notreached.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "crypto/ecdsa_utils.h"
@@ -66,11 +67,8 @@ constexpr TpmAlgHash ToTpmAlgHash(hash::HashKind hash_kind) {
       return TPM_ALG_SHA384;
     case hash::kSha512:
       return TPM_ALG_SHA512;
-    default:
-      // TODO(crbug.com/527094641): Remove `default:` once `hash::kSha1` is
-      // gone, so that the compiler checks this switch again.
-      NOTREACHED();
   }
+  NOTREACHED();
 }
 
 SignatureErrorOr<sign::SignatureKind> ToSignatureKind(TpmAlgSigScheme alg,
