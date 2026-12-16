@@ -43,6 +43,7 @@
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/extension.h"
@@ -54,6 +55,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
@@ -2368,6 +2370,160 @@ TEST_F(AgentServiceTest, PauseTabActuationEnforcesWriteRevocationAcrossAgents) {
     EXPECT_TRUE(fb.Take().approved);
   }
 }
+
+TEST_F(AgentServiceTest, RecordAgentCreatedTab) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_a =
+      extensions::ExtensionBuilder("Agent A")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> agent_b =
+      extensions::ExtensionBuilder("Agent B")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_a);
+  LoadExtension(agent_b);
+
+  const tabs::TabHandle kTab1(101);
+  const tabs::TabHandle kTab2(102);
+
+  // Unknown extension and null handle are ignored.
+  service->RecordAgentCreatedTab("unknown-ext", kTab1, "conv-1");
+  EXPECT_FALSE(service->IsTabCreatedByAgent("unknown-ext", kTab1));
+  service->RecordAgentCreatedTab(agent_a->id(), tabs::TabHandle::Null(),
+                                 "conv-1");
+  EXPECT_FALSE(
+      service->IsTabCreatedByAgent(agent_a->id(), tabs::TabHandle::Null()));
+
+  // Set up two conversations with active tasks on `agent_a`.
+  Agent::Conversation conv1;
+  conv1.id = "conv-1";
+  conv1.title = u"Conv 1";
+  Agent::Conversation conv2;
+  conv2.id = "conv-2";
+  conv2.title = u"Conv 2";
+  ASSERT_TRUE(service->SetConversations(agent_a->id(), {conv1, conv2}));
+
+  Agent::Conversation::Task task1;
+  task1.title = u"Task 1";
+  task1.permissions.allowed_read_tabs = {kTab1};
+  ASSERT_TRUE(service->StartTask(agent_a->id(), "conv-1", task1));
+
+  Agent::Conversation::Task task2;
+  task2.title = u"Task 2";
+  ASSERT_TRUE(service->StartTask(agent_a->id(), "conv-2", task2));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // Recording with an active conversation promotes `kTab1` from read to write
+  // on `conv-1` only and notifies observers once.
+  service->RecordAgentCreatedTab(agent_a->id(), kTab1, "conv-1");
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent_a->id(), kTab1));
+  EXPECT_FALSE(service->IsTabCreatedByAgent(agent_b->id(), kTab1));
+  EXPECT_EQ(observer.change_count(), 1);
+
+  const Agent* a = service->GetAgent(agent_a->id());
+  ASSERT_NE(a, nullptr);
+  ASSERT_EQ(a->conversations.size(), 2u);
+  ASSERT_TRUE(a->conversations[0].active_task.has_value());
+  EXPECT_TRUE(
+      a->conversations[0].active_task->permissions.allowed_write_tabs.contains(
+          kTab1));
+  EXPECT_FALSE(
+      a->conversations[0].active_task->permissions.allowed_read_tabs.contains(
+          kTab1));
+  ASSERT_TRUE(a->conversations[1].active_task.has_value());
+  EXPECT_FALSE(
+      a->conversations[1].active_task->permissions.allowed_write_tabs.contains(
+          kTab1));
+
+  // Duplicate call is idempotent and does not re-notify.
+  service->RecordAgentCreatedTab(agent_a->id(), kTab1, "conv-1");
+  EXPECT_EQ(observer.change_count(), 1);
+
+  // Recording without a conversation ID marks the tab as created without
+  // mutating active tasks.
+  service->RecordAgentCreatedTab(agent_a->id(), kTab2);
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent_a->id(), kTab2));
+  EXPECT_FALSE(
+      a->conversations[0].active_task->permissions.allowed_write_tabs.contains(
+          kTab2));
+  EXPECT_EQ(observer.change_count(), 1);
+
+  // Unloading the extension clears its recorded created tabs.
+  UnloadExtension(agent_a);
+  EXPECT_FALSE(service->IsTabCreatedByAgent(agent_a->id(), kTab1));
+  EXPECT_FALSE(service->IsTabCreatedByAgent(agent_a->id(), kTab2));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(AgentServiceTest, RecordAgentCreatedTabClearedOnUserNavigation) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
+
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  TestTabStripModelDelegate delegate;
+  TabStripModel tab_strip(&delegate, &profile_);
+  ON_CALL(browser, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(browser), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(browser, GetType())
+      .WillByDefault(testing::Return(BrowserWindowInterface::TYPE_NORMAL));
+  ON_CALL(browser, GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  ON_CALL(std::as_const(browser), GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  delegate.SetBrowserWindowInterface(&browser);
+
+  auto tab = std::make_unique<tabs::TabModel>(
+      content::WebContents::Create(
+          content::WebContents::CreateParams(&profile_)),
+      &tab_strip);
+  tabs::TabInterface* raw_tab = tab.get();
+  tab_strip.AppendTab(std::move(tab), /*foreground=*/true);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> agent =
+      extensions::ExtensionBuilder("Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent);
+
+  const tabs::TabHandle handle = raw_tab->GetHandle();
+  service->RecordAgentCreatedTab(agent->id(), handle);
+  ASSERT_TRUE(service->IsTabCreatedByAgent(agent->id(), handle));
+
+  // API-initiated browser navigations (e.g. BiDi browsingContext.navigate)
+  // keep the agent-created marker.
+  {
+    auto nav = content::NavigationSimulator::CreateBrowserInitiated(
+        GURL("https://example.com/"), raw_tab->GetContents());
+    nav->SetTransition(ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                                 ui::PAGE_TRANSITION_FROM_API));
+    nav->Commit();
+  }
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent->id(), handle));
+
+  // Renderer-initiated navigations keep the agent-created marker.
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://example.com/next"),
+      raw_tab->GetContents()->GetPrimaryMainFrame());
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent->id(), handle));
+
+  // A user-initiated browser navigation (e.g. omnibox) clears the marker.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      raw_tab->GetContents(), GURL("https://bank.example/"));
+  EXPECT_FALSE(service->IsTabCreatedByAgent(agent->id(), handle));
+
+  tab_strip.CloseAllTabs();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace agents

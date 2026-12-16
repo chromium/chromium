@@ -253,6 +253,21 @@ class AgentService : public KeyedService,
   // Updates the persisted auto-approve permissions preference.
   void SetAutoApprovePermissions(bool auto_approve);
 
+  // Records that `tab` was opened by the agent backed by `extension_id` (e.g.
+  // via WebDriver BiDi or `chrome.tabs`), automatically granting actuate
+  // (`allowed_write_tabs`) access on `tab` for `conversation_id`'s active task
+  // (when `conversation_id` is non-empty and has an active task) and marking
+  // `tab` implicitly authorized for that agent. No-op if `extension_id` is not
+  // an agent or `tab` is null.
+  void RecordAgentCreatedTab(const extensions::ExtensionId& extension_id,
+                             tabs::TabHandle tab,
+                             std::string_view conversation_id = {});
+
+  // Returns whether `tab` was opened by the agent backed by `extension_id`
+  // and has not since been closed or navigated by the user.
+  bool IsTabCreatedByAgent(const extensions::ExtensionId& extension_id,
+                           tabs::TabHandle tab) const;
+
   // Returns whether `tab` is in `allowed_write_tabs` of any active task.
   bool IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const;
 
@@ -324,6 +339,11 @@ class AgentService : public KeyedService,
       const base::flat_set<std::string>& replaced_task_ids);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+  class AgentCreatedTabObserver;
+
+  void ClearAgentCreatedTab(tabs::TabHandle tab);
+  void PruneAgentCreatedTabObservers();
+
   // KeyedService:
   void Shutdown() override;
 
@@ -360,6 +380,13 @@ class AgentService : public KeyedService,
   // TODO(b/590118107): Move the checker and Delegate to a task-scoped class.
   std::unique_ptr<origin_gating::OriginGatingRegistration>
       origin_gating_registration_;
+  // Tabs opened by each agent extension, keyed by extension ID. Cleared when
+  // the tab closes or the user navigates it.
+  base::flat_map<extensions::ExtensionId, base::flat_set<tabs::TabHandle>>
+      agent_created_tabs_;
+  // Observers pruning closed or user-navigated tabs from `agent_created_tabs_`.
+  base::flat_map<tabs::TabHandle, std::unique_ptr<AgentCreatedTabObserver>>
+      agent_created_tab_observers_;
   // Tabs in an active task's `allowed_write_tabs` that the user has
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.

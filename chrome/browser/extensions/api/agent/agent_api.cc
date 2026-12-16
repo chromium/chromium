@@ -505,9 +505,10 @@ std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
 
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// Returns true if `handle` is an active tab in a normal window showing
-// `extension_id`'s tab-scoped side panel on a committed, non-opaque HTTP(S)
-// page.
+// Returns true if `handle` is a live tab in a normal window that is either
+// created by `extension_id` (on `about:blank` or a committed, non-opaque
+// HTTP(S) page) or an active tab showing `extension_id`'s tab-scoped side
+// panel on a committed, non-opaque HTTP(S) page.
 // TODO(crbug.com/593046030): Replace with co-browse tab authorization once and
 // if that API lands.
 // TODO(crbug.com/595634851): Handle the close animation
@@ -515,12 +516,11 @@ std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
 // navigations, restricted HTTP(S) URLs, and agents clearing a user's actuation
 // pause by dropping and re-requesting a write tab.
 bool IsTabImplicitlyAuthorized(const Profile* profile,
+                               const agents::AgentService& service,
                                const ExtensionId& extension_id,
                                tabs::TabHandle handle) {
   tabs::TabInterface* tab = handle.Get();
-  // `IsSidePanelEntryShowing()` does not take a tab, so require `tab` to be
-  // active. This also skips inactive Split View tabs.
-  if (!tab || !tab->IsActivated()) {
+  if (!tab) {
     return false;
   }
   // TODO(crbug.com/597119501): Handle null browser and side panel objects on
@@ -530,6 +530,19 @@ bool IsTabImplicitlyAuthorized(const Profile* profile,
   CHECK_EQ(browser->GetProfile(), profile);
   if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
       browser->IsDeleteScheduled()) {
+    return false;
+  }
+  content::RenderFrameHost* main_frame =
+      tab->GetContents()->GetPrimaryMainFrame();
+  const GURL& url = main_frame->GetLastCommittedURL();
+  const bool is_http_or_https = url.SchemeIsHTTPOrHTTPS() &&
+                                !main_frame->GetLastCommittedOrigin().opaque();
+  if (service.IsTabCreatedByAgent(extension_id, handle)) {
+    return is_http_or_https || url.IsAboutBlank();
+  }
+  // `IsSidePanelEntryShowing()` does not take a tab, so require `tab` to be
+  // active. This also skips inactive Split View tabs.
+  if (!tab->IsActivated()) {
     return false;
   }
   const SidePanelEntryKey entry_key(SidePanelEntryId::kExtension, extension_id);
@@ -546,10 +559,7 @@ bool IsTabImplicitlyAuthorized(const Profile* profile,
   if (!active_entry.has_value() || (*active_entry)->key() != entry_key) {
     return false;
   }
-  content::RenderFrameHost* main_frame =
-      tab->GetContents()->GetPrimaryMainFrame();
-  return main_frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() &&
-         !main_frame->GetLastCommittedOrigin().opaque();
+  return is_http_or_https;
 }
 
 struct SplitPermissions {
@@ -557,14 +567,16 @@ struct SplitPermissions {
   agents::Agent::Conversation::Permissions prompted;
 };
 
-// Splits `requested` into tab permissions to skip (because `extension_id`'s
-// tab-scoped side panel is showing for the tab) and permissions to prompt for.
-// Leaves `prompted` empty when `auto_approve` is true so the caller commits
-// `requested` as is. Does not skip `allowed_origins`: same-origin navigation on
-// an approved write tab is already allowed by `AgentService`, so agents only
-// need to pass additional origins.
+// Splits `requested` into tab permissions to skip (because the tab is
+// implicitly authorized for `extension_id` via tab-scoped side panel or agent
+// creation) and permissions to prompt for. Leaves `prompted` empty when
+// `auto_approve` is true so the caller commits `requested` as is. Does not
+// skip `allowed_origins`: same-origin navigation on an approved write tab is
+// already allowed by `AgentService`, so agents only need to pass additional
+// origins.
 SplitPermissions SplitTaskPermissions(
     const Profile* profile,
+    const agents::AgentService& service,
     const ExtensionId& extension_id,
     bool auto_approve,
     const agents::Agent::Conversation::Permissions& requested) {
@@ -573,18 +585,20 @@ SplitPermissions SplitTaskPermissions(
     return split;
   }
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
-    auto& target = IsTabImplicitlyAuthorized(profile, extension_id, handle)
-                       ? split.implicit.allowed_write_tabs
-                       : split.prompted.allowed_write_tabs;
+    auto& target =
+        IsTabImplicitlyAuthorized(profile, service, extension_id, handle)
+            ? split.implicit.allowed_write_tabs
+            : split.prompted.allowed_write_tabs;
     target.insert(handle);
   }
   for (tabs::TabHandle handle : requested.allowed_read_tabs) {
     if (requested.allowed_write_tabs.contains(handle)) {
       continue;
     }
-    auto& target = IsTabImplicitlyAuthorized(profile, extension_id, handle)
-                       ? split.implicit.allowed_read_tabs
-                       : split.prompted.allowed_read_tabs;
+    auto& target =
+        IsTabImplicitlyAuthorized(profile, service, extension_id, handle)
+            ? split.implicit.allowed_read_tabs
+            : split.prompted.allowed_read_tabs;
     target.insert(handle);
   }
   split.prompted.allowed_origins = requested.allowed_origins;
@@ -596,13 +610,14 @@ SplitPermissions SplitTaskPermissions(
 // untouched. Prompted tabs the user unchecked or downgraded stay that way.
 void ApplyApprovedPermissions(
     const Profile* profile,
+    const agents::AgentService& service,
     const ExtensionId& extension_id,
     const agents::Agent::Conversation::Permissions& implicit_permissions,
     agents::AgentTaskPermissionResult result,
     agents::Agent::Conversation::Permissions& permissions) {
   permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   for (tabs::TabHandle tab : implicit_permissions.allowed_write_tabs) {
-    if (IsTabImplicitlyAuthorized(profile, extension_id, tab)) {
+    if (IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
       permissions.allowed_write_tabs.insert(tab);
     }
   }
@@ -614,7 +629,7 @@ void ApplyApprovedPermissions(
   }
   for (tabs::TabHandle tab : implicit_permissions.allowed_read_tabs) {
     if (!permissions.allowed_write_tabs.contains(tab) &&
-        IsTabImplicitlyAuthorized(profile, extension_id, tab)) {
+        IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
       permissions.allowed_read_tabs.insert(tab);
     }
   }
@@ -939,8 +954,8 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
   SplitPermissions split = SplitTaskPermissions(
-      profile, extension_id(), context->service->GetAutoApprovePermissions(),
-      task->permissions);
+      profile, *context->service, extension_id(),
+      context->service->GetAutoApprovePermissions(), task->permissions);
   if (split.prompted.IsEmpty()) {
     if (!context->service->StartTask(extension_id(), context->conversation_id,
                                      std::move(*task))) {
@@ -975,8 +990,9 @@ void AgentStartTaskFunction::OnPermissionDecision(
     return;
   }
   ApplyApprovedPermissions(Profile::FromBrowserContext(browser_context()),
-                           extension_id(), implicit_permissions,
-                           std::move(result), task.permissions);
+                           *context->service, extension_id(),
+                           implicit_permissions, std::move(result),
+                           task.permissions);
   if (!context->service->StartTask(extension_id(), context->conversation_id,
                                    std::move(task))) {
     Respond(Error(kTaskAlreadyActiveError, context->conversation_id));
@@ -1026,8 +1042,8 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
   SplitPermissions split = SplitTaskPermissions(
-      profile, extension_id(), context->service->GetAutoApprovePermissions(),
-      *permissions);
+      profile, *context->service, extension_id(),
+      context->service->GetAutoApprovePermissions(), *permissions);
   if (split.prompted.IsEmpty()) {
     if (!context->service->UpdateTaskPermissions(extension_id(),
                                                  context->conversation_id,
@@ -1062,9 +1078,9 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     Respond(Error(std::move(context.error())));
     return;
   }
-  ApplyApprovedPermissions(Profile::FromBrowserContext(browser_context()),
-                           extension_id(), implicit_permissions,
-                           std::move(result), permissions);
+  ApplyApprovedPermissions(
+      Profile::FromBrowserContext(browser_context()), *context->service,
+      extension_id(), implicit_permissions, std::move(result), permissions);
   if (!context->service->UpdateTaskPermissions(
           extension_id(), context->conversation_id, std::move(permissions))) {
     Respond(Error(kNoActiveTaskError, context->conversation_id));

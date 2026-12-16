@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
@@ -49,6 +50,9 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -56,6 +60,7 @@
 #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -205,6 +210,66 @@ AgentService::ConversationUpdate::ConversationUpdate(ConversationUpdate&&) =
 AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
     ConversationUpdate&&) = default;
 AgentService::ConversationUpdate::~ConversationUpdate() = default;
+
+class AgentService::AgentCreatedTabObserver
+    : public content::WebContentsObserver {
+ public:
+  AgentCreatedTabObserver(AgentService* service, tabs::TabInterface* tab)
+      : content::WebContentsObserver(tab->GetContents()),
+        service_(service),
+        tab_handle_(tab->GetHandle()),
+        detach_subscription_(tab->RegisterWillDetach(
+            base::BindRepeating(&AgentCreatedTabObserver::OnWillDetach,
+                                base::Unretained(this)))),
+        discard_subscription_(tab->RegisterWillDiscardContents(
+            base::BindRepeating(&AgentCreatedTabObserver::OnWillDiscardContents,
+                                base::Unretained(this)))) {}
+
+  AgentCreatedTabObserver(const AgentCreatedTabObserver&) = delete;
+  AgentCreatedTabObserver& operator=(const AgentCreatedTabObserver&) = delete;
+  ~AgentCreatedTabObserver() override = default;
+
+  // content::WebContentsObserver:
+  void DidStartNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    if (!navigation_handle->IsInPrimaryMainFrame() ||
+        navigation_handle->IsSameDocument()) {
+      return;
+    }
+    // Clear the agent-created marker on user-initiated browser navigations
+    // (e.g. omnibox, bookmarks, history) so the agent cannot silently reclaim
+    // write access in a later task after the user browses in the tab.
+    // API-initiated navigations (such as BiDi browsingContext.navigate) set
+    // PAGE_TRANSITION_FROM_API and keep the marker.
+    if (!navigation_handle->IsRendererInitiated() &&
+        !(navigation_handle->GetPageTransition() &
+          ui::PAGE_TRANSITION_FROM_API)) {
+      // Deletes `this`.
+      service_->ClearAgentCreatedTab(tab_handle_);
+    }
+  }
+
+ private:
+  void OnWillDetach(tabs::TabInterface* tab,
+                    tabs::TabInterface::DetachReason reason) {
+    if (reason != tabs::TabInterface::DetachReason::kDelete) {
+      return;
+    }
+    // Deletes `this`.
+    service_->ClearAgentCreatedTab(tab_handle_);
+  }
+
+  void OnWillDiscardContents(tabs::TabInterface* tab,
+                             content::WebContents* old_contents,
+                             content::WebContents* new_contents) {
+    Observe(new_contents);
+  }
+
+  const raw_ptr<AgentService> service_;
+  const tabs::TabHandle tab_handle_;
+  base::CallbackListSubscription detach_subscription_;
+  base::CallbackListSubscription discard_subscription_;
+};
 
 AgentService::AgentService(content::BrowserContext* context)
     : context_(context) {
@@ -663,6 +728,69 @@ void AgentService::SetAutoApprovePermissions(bool auto_approve) {
   }
 }
 
+void AgentService::RecordAgentCreatedTab(
+    const extensions::ExtensionId& extension_id,
+    tabs::TabHandle tab,
+    std::string_view conversation_id) {
+  if (!GetAgent(extension_id) || tab == tabs::TabHandle::Null()) {
+    return;
+  }
+  agent_created_tabs_[extension_id].insert(tab);
+  if (tabs::TabInterface* tab_interface = tab.Get();
+      tab_interface && !agent_created_tab_observers_.contains(tab)) {
+    agent_created_tab_observers_.emplace(
+        tab, std::make_unique<AgentCreatedTabObserver>(this, tab_interface));
+  }
+  if (conversation_id.empty()) {
+    return;
+  }
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return;
+  }
+  // TODO(crbug.com/593046030): Restricting where an agent-created tab in
+  // `allowed_write_tabs` can navigate (including renderer-initiated
+  // navigations) will be covered by origin gating.
+  auto& permissions = conversation->active_task->permissions;
+  const bool inserted = permissions.allowed_write_tabs.insert(tab).second;
+  const bool erased = permissions.allowed_read_tabs.erase(tab) > 0;
+  if (inserted) {
+#if !BUILDFLAG(IS_ANDROID)
+    SyncConversationTabGroup(extension_id, conversation_id);
+#endif  // !BUILDFLAG(IS_ANDROID)
+  }
+  if (inserted || erased) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+}
+
+bool AgentService::IsTabCreatedByAgent(
+    const extensions::ExtensionId& extension_id,
+    tabs::TabHandle tab) const {
+  if (tab == tabs::TabHandle::Null()) {
+    return false;
+  }
+  const auto* tabs = base::FindOrNull(agent_created_tabs_, extension_id);
+  return tabs && tabs->contains(tab);
+}
+
+void AgentService::ClearAgentCreatedTab(tabs::TabHandle handle) {
+  for (auto& [extension_id, tabs] : agent_created_tabs_) {
+    tabs.erase(handle);
+  }
+  agent_created_tab_observers_.erase(handle);
+}
+
+void AgentService::PruneAgentCreatedTabObservers() {
+  base::EraseIf(agent_created_tab_observers_, [this](const auto& entry) {
+    return std::ranges::none_of(agent_created_tabs_,
+                                [&entry](const auto& ext_entry) {
+                                  return ext_entry.second.contains(entry.first);
+                                });
+  });
+}
+
 bool AgentService::IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const {
   for (const Agent& agent : agents_) {
     for (const Agent::Conversation& conversation : agent.conversations) {
@@ -710,6 +838,9 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   agents_ = std::move(agents);
   base::EraseIf(permissions_managers_,
                 [this](const auto& entry) { return !GetAgent(entry.first); });
+  base::EraseIf(agent_created_tabs_,
+                [this](const auto& entry) { return !GetAgent(entry.first); });
+  PruneAgentCreatedTabObservers();
   for (const Agent& agent : agents_) {
     if (!permissions_managers_.contains(agent.extension_id)) {
       permissions_managers_.emplace(
@@ -932,6 +1063,8 @@ void AgentService::Shutdown() {
   // Destroying the managers drops their pending `RequestAccess()` replies. The
   // managers go first because their conversation lookup reads `agents_`.
   permissions_managers_.clear();
+  agent_created_tab_observers_.clear();
+  agent_created_tabs_.clear();
   paused_actuation_tabs_.clear();
   agents_.clear();
 }
@@ -959,6 +1092,8 @@ void AgentService::OnExtensionUnloaded(
         return agent.extension_id == extension->id();
       }) > 0) {
     permissions_managers_.erase(extension->id());
+    agent_created_tabs_.erase(extension->id());
+    PruneAgentCreatedTabObservers();
     PrunePausedActuationTabs();
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
