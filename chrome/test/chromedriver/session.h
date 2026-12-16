@@ -60,22 +60,6 @@ struct InputCancelListEntry {
   std::unique_ptr<KeyEvent> key_event;
 };
 
-typedef base::RepeatingCallback<void(std::string /*payload*/)> SendTextFunc;
-
-typedef base::RepeatingCallback<void()> CloseFunc;
-
-struct BidiConnection {
-  BidiConnection(int connection_id,
-                 SendTextFunc send_response,
-                 CloseFunc close_connection);
-  BidiConnection(BidiConnection&& other);
-  ~BidiConnection();
-  BidiConnection& operator=(BidiConnection&& other);
-  int connection_id;
-  SendTextFunc send_response;
-  CloseFunc close_connection;
-};
-
 struct Session {
   static const base::TimeDelta kDefaultImplicitWaitTimeout;
   static const base::TimeDelta kDefaultPageLoadTimeout;
@@ -99,12 +83,6 @@ struct Session {
   std::string GetCurrentFrameId() const;
   std::vector<WebDriverLog*> GetAllLogs() const;
 
-  Status OnBidiResponse(base::DictValue payload);
-  void AddBidiConnection(int connection_id,
-                         SendTextFunc send_response,
-                         CloseFunc close_connection);
-  void RemoveBidiConnection(int connection_id);
-  void CloseAllConnections();
   static void Terminate();
   Status SendBidiSessionEnd();
   // Returns a callback that reads the connection state of the browser
@@ -179,8 +157,6 @@ struct Session {
 
  private:
   void SwitchFrameInternal(bool for_top_frame);
-
-  std::vector<BidiConnection> bidi_connections_;
 };
 
 Session* GetThreadLocalSession();

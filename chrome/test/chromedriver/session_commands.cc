@@ -13,7 +13,6 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/json/json_reader.h"
 #include "base/location.h"
 #include "base/logging.h"  // For CHECK macros.
 #include "base/strings/string_number_conversions.h"
@@ -1921,46 +1920,4 @@ Status ExecuteSetProtectedAudienceKAnonymity(
   body.Set("hashes", base::Value(hashes->Clone()));
 
   return web_view->SendCommand("Storage.setProtectedAudienceKAnonymity", body);
-}
-
-// Run a BiDi command
-Status ForwardBidiCommand(Session* session,
-                          const base::DictValue& params,
-                          std::unique_ptr<base::Value>* value) {
-  // session == nullptr is a valid case: ExecuteQuit has already been handled
-  // in the session thread but the following
-  // TerminateSessionThreadOnCommandThread has not yet been executed (the later
-  // destroys the session thread) The connection has already been accepted by
-  // the CMD thread but soon it will be closed. We don't need to do anything.
-  if (session == nullptr) {
-    return Status{kInvalidArgument, "session not found"};
-  }
-  const base::DictValue* data = params.FindDict("bidiCommand");
-  if (!data) {
-    return Status{kUnknownError, "bidiCommand is missing in params"};
-  }
-
-  std::optional<int> connection_id = params.FindInt("connectionId");
-  if (!connection_id) {
-    return Status{kUnknownCommand, "connectionId is missing in params"};
-  }
-
-  WebView* web_view = nullptr;
-  Status status = session->chrome->GetActivePageByWebViewId(
-      session->bidi_mapper_web_view_id, &web_view, /*wait_for_page=*/false);
-  if (status.IsError()) {
-    return status;
-  }
-
-  base::DictValue bidi_cmd = data->Clone();
-
-  std::string* user_channel = bidi_cmd.FindString("goog:channel");
-  std::string channel = (user_channel ? *user_channel : "") + "/" +
-                        base::NumberToString(*connection_id) +
-                        Session::kChannelSuffix;
-
-  bidi_cmd.Set("goog:channel", std::move(channel));
-  status = web_view->PostBidiCommand(std::move(bidi_cmd));
-
-  return status;
 }

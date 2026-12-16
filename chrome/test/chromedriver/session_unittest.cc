@@ -8,19 +8,13 @@
 #include <string>
 #include <utility>
 
-#include "base/functional/bind.h"
-#include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "chrome/test/chromedriver/chrome/status.h"
 #include "chrome/test/chromedriver/chrome/stub_chrome.h"
 #include "chrome/test/chromedriver/chrome/stub_web_view.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
-
-using testing::Eq;
-using testing::Pointee;
 
 testing::AssertionResult StatusOk(const Status& status) {
   if (status.IsOk()) {
@@ -28,10 +22,6 @@ testing::AssertionResult StatusOk(const Status& status) {
   } else {
     return testing::AssertionFailure() << status.message();
   }
-}
-
-void SaveTo(std::string* dest, std::string value) {
-  *dest = std::move(value);
 }
 
 class MockChrome : public StubChrome {
@@ -167,175 +157,4 @@ TEST(Session, SplitChannelEmpty) {
   std::string suffix;
   EXPECT_TRUE(
       internal::SplitChannel(&channel, &connection_id, &suffix).IsError());
-}
-
-TEST(Session, OnBidiResponseChan) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("abc/512") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  std::optional<base::Value> data_parsed =
-      base::JSONReader::Read(received, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  ASSERT_TRUE(data_parsed);
-  ASSERT_TRUE(data_parsed->is_dict());
-  EXPECT_THAT(data_parsed->GetDict().FindString("goog:channel"),
-              Pointee(Eq("abc")));
-  EXPECT_THAT(data_parsed->GetDict().FindString("data"), Pointee(Eq("ok")));
-}
-
-TEST(Session, OnBidiResponseNoChan) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("/512") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  std::optional<base::Value> data_parsed =
-      base::JSONReader::Read(received, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  ASSERT_TRUE(data_parsed);
-  ASSERT_TRUE(data_parsed->is_dict());
-  EXPECT_EQ(nullptr, data_parsed->GetDict().FindString("goog:channel"));
-  EXPECT_THAT(data_parsed->GetDict().FindString("data"), Pointee(Eq("ok")));
-}
-
-TEST(Session, OnBidiResponseNullChan) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("data", "ok");
-  EXPECT_TRUE(session.OnBidiResponse(std::move(payload)).IsError());
-  EXPECT_EQ("", received);
-}
-
-TEST(Session, OnBidiResponseUnexpectedChannel1) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", "x/512/unexpected");
-  payload.Set("data", "ok");
-  EXPECT_TRUE(session.OnBidiResponse(std::move(payload)).IsError());
-  EXPECT_EQ("", received);
-}
-
-TEST(Session, OnBidiResponseUnexpectedChannel2) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", "unexpected");
-  payload.Set("data", "ok");
-  EXPECT_TRUE(session.OnBidiResponse(std::move(payload)).IsError());
-  EXPECT_EQ("", received);
-}
-
-TEST(Session, OnBidiResponseUnknownConnection) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(136, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("/5") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  // Response must be accepted as it is addressed to a closed connection.
-  // However no connection should actually receive it
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  EXPECT_EQ("", received);
-}
-
-TEST(Session, OnBidiResponseRemovedConnection) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received1;
-  std::string received2;
-  session.AddBidiConnection(1, base::BindRepeating(&SaveTo, &received1),
-                            base::BindRepeating([] {}));
-  session.AddBidiConnection(2, base::BindRepeating(&SaveTo, &received2),
-                            base::BindRepeating([] {}));
-  session.RemoveBidiConnection(1);
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("/1") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  // Response must be accepted as it is addressed to a closed connection.
-  // However no connection should actually receive it
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  EXPECT_EQ("", received1);
-  EXPECT_EQ("", received2);
-}
-
-TEST(Session, OnBidiResponseAfterCloseAllConnections) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(5, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  session.CloseAllConnections();
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("/5") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  // Response must be accepted as it is addressed to a closed connection.
-  // However no connection should actually receive it
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  EXPECT_EQ("", received);
-}
-
-TEST(Session, OnBidiResponseCorrectConnection) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received1;
-  std::string received2;
-  std::string received3;
-  session.AddBidiConnection(1, base::BindRepeating(&SaveTo, &received1),
-                            base::BindRepeating([] {}));
-  session.AddBidiConnection(2, base::BindRepeating(&SaveTo, &received2),
-                            base::BindRepeating([] {}));
-  session.AddBidiConnection(3, base::BindRepeating(&SaveTo, &received3),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("abc/2") + Session::kChannelSuffix);
-  payload.Set("data", "ok");
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  EXPECT_EQ("", received1);
-  EXPECT_EQ("", received3);
-  std::optional<base::Value> data_parsed =
-      base::JSONReader::Read(received2, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  ASSERT_TRUE(data_parsed);
-  ASSERT_TRUE(data_parsed->is_dict());
-  EXPECT_THAT(data_parsed->GetDict().FindString("goog:channel"),
-              Pointee(Eq("abc")));
-  EXPECT_THAT(data_parsed->GetDict().FindString("data"), Pointee(Eq("ok")));
-}
-
-TEST(Session, OnBidiResponseFormat) {
-  std::unique_ptr<Chrome> chrome(new MockChrome());
-  Session session("1", std::move(chrome));
-  std::string received;
-  session.AddBidiConnection(512, base::BindRepeating(&SaveTo, &received),
-                            base::BindRepeating([] {}));
-  base::DictValue payload;
-  payload.Set("goog:channel", std::string("abc/512") + Session::kChannelSuffix);
-  payload.Set("string_field", "some_String");
-  payload.Set("integer_field", 1);
-  payload.Set("float_field", 1.234);
-  EXPECT_TRUE(StatusOk(session.OnBidiResponse(std::move(payload))));
-  EXPECT_EQ(
-      "{\"float_field\":1.234,\"goog:channel\":\"abc\",\"integer_field\":1,"
-      "\"string_field\":\"some_String\"}",
-      received);
 }

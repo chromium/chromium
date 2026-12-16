@@ -14,7 +14,6 @@
 #include "chrome/test/chromedriver/command.h"
 #include "chrome/test/chromedriver/net/sync_websocket_factory.h"
 #include "chrome/test/chromedriver/server/bidi_router.h"
-#include "chrome/test/chromedriver/session_connection_map.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 
 struct Capabilities;
@@ -210,11 +209,6 @@ Status ExecuteSetProtectedAudienceKAnonymity(
     Session* session,
     const base::DictValue& params,
     std::unique_ptr<base::Value>* value);
-
-// Forwards a BiDi command to BiDiMapper
-Status ForwardBidiCommand(Session* session,
-                          const base::DictValue& params,
-                          std::unique_ptr<base::Value>* value);
 
 namespace internal {
 base::DictValue CreateCapabilitiesForTesting(

@@ -18,15 +18,12 @@
 #include "base/threading/thread_checker.h"
 #include "chrome/test/chromedriver/command.h"
 #include "chrome/test/chromedriver/commands.h"
-#include "chrome/test/chromedriver/connection_session_map.h"
 #include "chrome/test/chromedriver/element_commands.h"
 #include "chrome/test/chromedriver/net/sync_websocket_factory.h"
 #include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/session_commands.h"
-#include "chrome/test/chromedriver/session_connection_map.h"
 #include "chrome/test/chromedriver/session_thread_map.h"
 #include "chrome/test/chromedriver/window_commands.h"
-#include "net/http/http_status_code.h"
 
 namespace base {
 class SingleThreadTaskRunner;
@@ -45,9 +42,6 @@ class Adb;
 class DeviceManager;
 class URLRequestContextGetter;
 class WrapperURLLoaderFactory;
-
-class HttpServer;
-class HttpServerInterface;
 
 enum HttpMethod {
   kGet,
@@ -111,14 +105,6 @@ class HttpHandler {
   Command CreateBidiSessionNewCommand();
   Command CreateBidiSessionEndCommand();
 
-  void OnWebSocketMessage(HttpServerInterface* http_server,
-                          int connection_id,
-                          const std::string& data);
-
-  void OnWebSocketRequest(HttpServerInterface* http_server,
-                          int connection_id,
-                          const net::HttpServerRequestInfo& info);
-
   base::WeakPtr<HttpHandler> WeakPtr();
 
  private:
@@ -131,10 +117,6 @@ class HttpHandler {
   FRIEND_TEST_ALL_PREFIXES(HttpHandlerTest,
                            OnSessionTerminatedForUnknownSession);
   typedef std::vector<CommandMapping> CommandMap;
-
-  friend class HttpServer;
-  friend class WebSocketMessageTest;
-  friend class WebSocketRequestTest;
 
   Command WrapToCommand(const char* name,
                         const SessionCommand& session_command,
@@ -166,45 +148,6 @@ class HttpHandler {
       std::unique_ptr<base::Value> value,
       const std::string& session_id);
 
-  void OnWebSocketAttachToSessionRequest(
-      HttpServerInterface* http_server,
-      int connection_id,
-      const std::string& session_id,
-      const net::HttpServerRequestInfo& info);
-
-  void OnWebSocketUnboundConnectionRequest(
-      HttpServerInterface* http_server,
-      int connection_id,
-      const net::HttpServerRequestInfo& info);
-
-  void SendResponseOverWebSocket(HttpServerInterface* http_server,
-                                 int connection_id,
-                                 const std::optional<base::Value>& maybe_id,
-                                 const Status& status,
-                                 std::unique_ptr<base::Value> result,
-                                 const std::string& session_id,
-                                 bool w3c);
-
-  void CloseConnectionOnCommandThread(HttpServerInterface* http_server,
-                                      int connection_id);
-
-  void SendForwardedResponseOnCommandThread(HttpServerInterface* http_server,
-                                            int connection_id,
-                                            std::string message);
-
-  void OnWebSocketResponseOnCmdThread(HttpServerInterface* http_server,
-                                      int connection_id,
-                                      const std::string& data);
-
-  void OnWebSocketResponseOnSessionThread(HttpServerInterface* http_server,
-                                          int connection_id,
-                                          const std::string& data);
-  Command WrapCreateNewSessionCommand(Command command);
-  void OnNewSessionCreated(const CommandCallback& next_callback,
-                           const Status& status,
-                           std::unique_ptr<base::Value> result,
-                           const std::string& session_id,
-                           bool w3c);
   // Handles DELETE /session/{id}.
   void ExecuteQuitSession(const base::DictValue& params,
                           const std::string& session_id,
@@ -213,24 +156,6 @@ class HttpHandler {
   // any, so that the session thread can run the Quit command.
   void AbortRunningCommand(const std::string& session_id);
   void OnSessionTerminated(std::string session_id);
-  void OnNewBidiSessionOnCmdThread(HttpServerInterface* http_server,
-                                   int connection_id,
-                                   const std::optional<base::Value>& maybe_id,
-                                   const Status& status,
-                                   std::unique_ptr<base::Value> result,
-                                   const std::string& session_id,
-                                   bool w3c);
-
-  void OnClose(HttpServerInterface* http_server, int connection_id);
-
-  void SendWebSocketRejectResponse(
-      base::RepeatingCallback<void(int,
-                                   const net::HttpServerResponseInfo&,
-                                   const net::NetworkTrafficAnnotationTag&)>
-          send_http_response,
-      int connection_id,
-      net::HttpStatusCode code,
-      const std::string& msg);
 
   base::ThreadChecker thread_checker_;
   base::RepeatingClosure quit_func_;
@@ -244,8 +169,6 @@ class HttpHandler {
   std::unique_ptr<WrapperURLLoaderFactory> wrapper_url_loader_factory_;
   SyncWebSocketFactory socket_factory_;
   SessionThreadMap session_thread_map_;
-  SessionConnectionMap session_connection_map_;
-  ConnectionSessionMap connection_session_map_;
   std::unique_ptr<CommandMap> command_map_;
   std::unique_ptr<Adb> adb_;
   std::unique_ptr<DeviceManager> device_manager_;
@@ -254,9 +177,6 @@ class HttpHandler {
   Command quit_session_command_;
   Command bidi_session_new_command_;
   Command bidi_session_end_command_;
-  std::map<std::string, Command> static_bidi_command_map_;
-  std::map<std::string, Command> session_bidi_command_map_;
-  Command forward_session_command_;
 
   base::WeakPtrFactory<HttpHandler> weak_ptr_factory_{this};
 };

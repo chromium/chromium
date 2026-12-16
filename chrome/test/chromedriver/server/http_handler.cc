@@ -6,14 +6,12 @@
 
 #include <stddef.h>
 
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
-#include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
@@ -27,7 +25,6 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/system/sys_info.h"
-#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
@@ -38,11 +35,9 @@
 #include "chrome/test/chromedriver/chrome/status.h"
 #include "chrome/test/chromedriver/command.h"
 #include "chrome/test/chromedriver/commands.h"
-#include "chrome/test/chromedriver/connection_session_map.h"
 #include "chrome/test/chromedriver/constants/version.h"
 #include "chrome/test/chromedriver/fedcm_commands.h"
 #include "chrome/test/chromedriver/net/url_request_context_getter.h"
-#include "chrome/test/chromedriver/server/http_server.h"
 #include "chrome/test/chromedriver/session.h"
 #include "chrome/test/chromedriver/session_thread_map.h"
 #include "chrome/test/chromedriver/util.h"
@@ -50,6 +45,7 @@
 #include "chrome/test/chromedriver/window_commands.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/http/http_status_code.h"
 #include "net/server/http_server_request_info.h"
 #include "net/server/http_server_response_info.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -72,52 +68,6 @@ namespace {
 const char kLocalStorage[] = "localStorage";
 const char kSessionStorage[] = "sessionStorage";
 const char kShutdownPath[] = "shutdown";
-
-// The commands are in the order as they ordered in the WebDriver BiDi
-// specification.
-constexpr auto kKnownBidiSessionCommands =
-    base::MakeFixedFlatSet<std::string_view>({
-        // session
-        "session.end",
-        "session.subscribe",
-        "session.unsubscribe",
-        // browsingContext
-        "browsingContext.activate",
-        "browsingContext.captureScreenshot",
-        "browsingContext.close",
-        "browsingContext.create",
-        "browsingContext.getTree",
-        "browsingContext.handleUserPropmpt",
-        "browsingContext.navigate",
-        "browsingContext.print",
-        "browsingContext.reload",
-        "browsingContext.setViewport",
-        // network
-        "network.addIntercept",
-        "network.continueRequest",
-        "network.continueResponse",
-        "network.continueWithAuth",
-        "network.failRequest",
-        "network.provideResponse",
-        "network.removeIntercept",
-        // script
-        "script.addPreloadScript",
-        "script.disown",
-        "script.callFunction",
-        "script.evaluate",
-        "script.getRealms",
-        "script.removePreloadScript",
-        // input
-        "input.performActions",
-        "input.releaseActions",
-    });
-
-std::optional<base::Value> Clone(const std::optional<base::Value>& original) {
-  if (!original.has_value()) {
-    return std::nullopt;
-  }
-  return std::make_optional(original->Clone());
-}
 
 bool w3cMode(const std::string& session_id,
              const SessionThreadMap& session_thread_map) {
@@ -145,40 +95,6 @@ void PostBidiSessionCommandToCmdThread(
   cmd_task_runner->PostTask(
       FROM_HERE,
       base::BindOnce(method, handler, params.Clone(), session_id, callback));
-}
-
-net::HttpServerResponseInfo CreateWebSocketRejectResponse(
-    net::HttpStatusCode code,
-    const std::string& msg) {
-  net::HttpServerResponseInfo response(code);
-  response.AddHeader("X-WebSocket-Reject-Reason", msg);
-  return response;
-}
-
-void AddBidiConnectionOnSessionThread(int connection_id,
-                                      SendTextFunc send_response,
-                                      CloseFunc close_connection) {
-  Session* session = GetThreadLocalSession();
-  // session == nullptr is a valid case: ExecuteQuit has already been handled
-  // in the session thread but the following
-  // TerminateSessionThreadOnCommandThread has not yet been executed (the latter
-  // destroys the session thread) The connection has already been accepted by
-  // the CMD thread but soon it will be closed. We don't need to do anything.
-  if (session != nullptr) {
-    session->AddBidiConnection(connection_id, std::move(send_response),
-                               std::move(close_connection));
-  }
-}
-
-void RemoveBidiConnectionOnSessionThread(int connection_id) {
-  Session* session = GetThreadLocalSession();
-  // session == nullptr is a valid case: ExecuteQuit has already been handled
-  // in the session thread but the following
-  // TerminateSessionThreadOnCommandThread has not yet been executed (the latter
-  // destroys the session thread)
-  if (session != nullptr) {
-    session->RemoveBidiConnection(connection_id);
-  }
 }
 
 bool MatchesMethod(HttpMethod command_method, const std::string& method) {
@@ -265,9 +181,7 @@ CommandMapping VendorPrefixedSessionCommandMapping(HttpMethod method,
 HttpHandler::HttpHandler(const std::string& url_base)
     : url_base_(url_base),
       received_shutdown_(false),
-      command_map_(new CommandMap()) {
-  session_connection_map_.emplace("", std::vector<int>());
-}
+      command_map_(new CommandMap()) {}
 
 HttpHandler::HttpHandler(
     const base::RepeatingClosure& quit_func,
@@ -295,7 +209,6 @@ HttpHandler::HttpHandler(
 
   wrapper_url_loader_factory_ = std::make_unique<WrapperURLLoaderFactory>(
       url_loader_factory_owner_->GetURLLoaderFactory());
-  session_connection_map_.emplace("", std::vector<int>());
 
   auto terminate_on_cmd = base::BindRepeating(&HttpHandler::OnSessionTerminated,
                                               weak_ptr_factory_.GetWeakPtr());
@@ -324,7 +237,7 @@ HttpHandler::HttpHandler(
       // W3C standard endpoints
       //
       CommandMapping(kPost, internal::kNewSessionPathPattern,
-                     WrapCreateNewSessionCommand(create_and_init_session)),
+                     create_and_init_session),
       CommandMapping(kDelete, "session/:sessionId",
                      base::BindRepeating(&HttpHandler::ExecuteQuitSession,
                                          weak_ptr_factory_.GetWeakPtr())),
@@ -1273,22 +1186,6 @@ HttpHandler::HttpHandler(
   };
   command_map_ =
       std::make_unique<CommandMap>(std::begin(commands), std::end(commands));
-
-  static_bidi_command_map_.emplace(
-      "session.status", base::BindRepeating(&ExecuteBidiSessionStatus));
-  static_bidi_command_map_.emplace(
-      "session.new",
-      base::BindRepeating(&ExecuteBidiSessionNew, &session_thread_map_,
-                          init_session_cmd));
-
-  session_bidi_command_map_.emplace(
-      "session.end",
-      base::BindRepeating(&ExecuteSessionCommand, &session_thread_map_, "Quit",
-                          base::BindRepeating(&ExecuteBidiSessionEnd), true,
-                          true));
-
-  forward_session_command_ = WrapToCommand(
-      "ForwardBidiCommand", base::BindRepeating(&ForwardBidiCommand));
 }
 
 HttpHandler::~HttpHandler() = default;
@@ -1720,415 +1617,12 @@ void HttpHandler::AbortRunningCommand(const std::string& session_id) {
   }
 }
 
-void HttpHandler::OnWebSocketRequest(HttpServerInterface* http_server,
-                                     int connection_id,
-                                     const net::HttpServerRequestInfo& info) {
-  std::string path = info.path;
-
-  std::vector<std::string> path_parts = base::SplitString(
-      path, "/", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-
-  if (path_parts.size() == 1 && path_parts[0] == "session") {
-    OnWebSocketUnboundConnectionRequest(http_server, connection_id, info);
-    return;
-  }
-
-  if (path_parts.size() == 2 && path_parts[0] == "session") {
-    std::string session_id = path_parts[1];
-    OnWebSocketAttachToSessionRequest(http_server, connection_id, session_id,
-                                      info);
-    return;
-  }
-
-  std::string err_msg = "bad request received path " + path;
-  VLOG(0) << "HttpHandler WebSocketRequest error " << err_msg;
-  SendWebSocketRejectResponse(
-      base::BindRepeating(&HttpServerInterface::SendResponse,
-                          base::Unretained(http_server)),
-      connection_id, net::HTTP_BAD_REQUEST, err_msg);
-}
-
-void HttpHandler::CloseConnectionOnCommandThread(
-    HttpServerInterface* http_server,
-    int connection_id) {
-  auto close_connection_on_io_func = base::BindRepeating(
-      &HttpServerInterface::Close, base::Unretained(http_server));
-  io_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(close_connection_on_io_func, connection_id));
-}
-
-void HttpHandler::SendForwardedResponseOnCommandThread(
-    HttpServerInterface* http_server,
-    int connection_id,
-    std::string message) {
-  auto send_response_on_io_func = base::BindRepeating(
-      [](HttpServerInterface* http_server, int connection_id,
-         std::string data) {
-        http_server->SendOverWebSocket(connection_id, data);
-      },
-      base::Unretained(http_server));
-  io_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(send_response_on_io_func, connection_id,
-                                std::move(message)));
-}
-
-void HttpHandler::OnWebSocketAttachToSessionRequest(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const std::string& session_id,
-    const net::HttpServerRequestInfo& info) {
-  auto it = session_connection_map_.find(session_id);
-  if (it == session_connection_map_.end()) {
-    std::string err_msg = "bad request invalid session id " + session_id;
-    VLOG(0) << "HttpHandler WebSocketRequest error " << err_msg;
-    SendWebSocketRejectResponse(
-        base::BindRepeating(&HttpServerInterface::SendResponse,
-                            base::Unretained(http_server)),
-        connection_id, net::HTTP_BAD_REQUEST, err_msg);
-    return;
-  }
-
-  session_connection_map_[session_id].push_back(connection_id);
-  connection_session_map_[connection_id] = session_id;
-
-  auto thread_it = session_thread_map_.find(session_id);
-  // check first that the session thread is still alive
-  if (thread_it != session_thread_map_.end()) {
-    auto reply_on_command_thread = base::BindRepeating(
-        &HttpHandler::SendForwardedResponseOnCommandThread,
-        weak_ptr_factory_.GetWeakPtr(), http_server, connection_id);
-    auto close_on_command_thread = base::BindRepeating(
-        &HttpHandler::CloseConnectionOnCommandThread,
-        weak_ptr_factory_.GetWeakPtr(), http_server, connection_id);
-    thread_it->second->thread()->task_runner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&AddBidiConnectionOnSessionThread, connection_id,
-                       base::BindPostTask(
-                           base::SingleThreadTaskRunner::GetCurrentDefault(),
-                           std::move(reply_on_command_thread)),
-                       base::BindPostTask(
-                           base::SingleThreadTaskRunner::GetCurrentDefault(),
-                           std::move(close_on_command_thread))));
-
-    io_task_runner_->PostTask(
-        FROM_HERE,
-        base::BindOnce(&HttpServerInterface::AcceptWebSocket,
-                       base::Unretained(http_server), connection_id, info));
-  } else {
-    std::string err_msg = "session not found session_id=" + session_id;
-    VLOG(0) << "HttpHandler WebSocketRequest error " << err_msg;
-    SendWebSocketRejectResponse(
-        base::BindRepeating(&HttpServerInterface::SendResponse,
-                            base::Unretained(http_server)),
-        connection_id, net::HTTP_BAD_REQUEST, err_msg);
-  }
-}
-
-void HttpHandler::OnWebSocketUnboundConnectionRequest(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const net::HttpServerRequestInfo& info) {
-  auto it = connection_session_map_.find(connection_id);
-  if (it != connection_session_map_.end()) {
-    // This should never happen. The block exists just for diagnostics purposes.
-    std::string err_msg =
-        "connection is already bound to session_id=" + it->second;
-    VLOG(0) << "HttpHandler WebSocketRequest error " << err_msg;
-    SendWebSocketRejectResponse(
-        base::BindRepeating(&HttpServerInterface::SendResponse,
-                            base::Unretained(http_server)),
-        connection_id, net::HTTP_BAD_REQUEST, err_msg);
-    return;
-  }
-  session_connection_map_[""].push_back(connection_id);
-  connection_session_map_[connection_id] = "";
-
-  io_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&HttpServerInterface::AcceptWebSocket,
-                     base::Unretained(http_server), connection_id, info));
-}
-
-void HttpHandler::SendResponseOverWebSocket(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const std::optional<base::Value>& maybe_id,
-    const Status& status,
-    std::unique_ptr<base::Value> result,
-    const std::string& session_id,
-    bool w3c) {
-  base::DictValue response;
-  if (status.IsOk()) {
-    if (!result) {
-      return;
-    }
-    response.Set("type", "success");
-    if (maybe_id.has_value()) {
-      response.Set("id", maybe_id->Clone());
-    }
-    response.Set("result", std::move(*result));
-  } else {
-    response = internal::CreateBidiErrorResponse(status, Clone(maybe_id));
-  }
-  std::string message;
-  if (base::JSONWriter::Write(response, &message)) {
-    io_task_runner_->PostTask(
-        FROM_HERE,
-        base::BindOnce(&HttpServerInterface::SendOverWebSocket,
-                       base::Unretained(http_server), connection_id, message));
-  } else {
-    LOG(WARNING) << "unable to serialize BiDi response";
-  }
-}
-
-Command HttpHandler::WrapCreateNewSessionCommand(Command command) {
-  using CommandCallbackWrapper = base::RepeatingCallback<void(
-      const CommandCallback&, const Status&, std::unique_ptr<base::Value>,
-      const std::string&, bool)>;
-  return base::BindRepeating(
-      [](Command create_and_init, CommandCallbackWrapper callback_to_prepend,
-         const base::DictValue& params, const std::string& session_id,
-         const CommandCallback& callback) {
-        create_and_init.Run(params, session_id,
-                            base::BindRepeating(callback_to_prepend, callback));
-      },
-      command,
-      base::BindRepeating(&HttpHandler::OnNewSessionCreated,
-                          weak_ptr_factory_.GetWeakPtr()));
-}
-
-void HttpHandler::OnNewSessionCreated(const CommandCallback& next_callback,
-                                      const Status& status,
-                                      std::unique_ptr<base::Value> result,
-                                      const std::string& session_id,
-                                      bool w3c) {
-  base::DictValue* dict = result ? result->GetIfDict() : nullptr;
-  if (status.IsOk() && dict &&
-      dict->FindByDottedPath("capabilities.webSocketUrl")) {
-    session_connection_map_.emplace(session_id, std::vector<int>{});
-  }
-  next_callback.Run(status, std::move(result), session_id, w3c);
-}
-
 void HttpHandler::OnSessionTerminated(std::string session_id) {
   // The session is gone. Close its client WebSockets.
   // Do this first: the removal of the session thread info below joins the
   // session thread, which can still delete the session.
   bidi_router_.UnregisterSession(session_id);
   session_thread_map_.erase(session_id);
-  session_connection_map_.erase(session_id);
-}
-
-void HttpHandler::OnNewBidiSessionOnCmdThread(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const std::optional<base::Value>& maybe_id,
-    const Status& status,
-    std::unique_ptr<base::Value> result,
-    const std::string& session_id,
-    bool w3c) {
-  std::vector<int>& unbound_connections = session_connection_map_[""];
-  auto conn_it = std::find(unbound_connections.begin(),
-                           unbound_connections.end(), connection_id);
-  if (conn_it != unbound_connections.end()) {
-    unbound_connections.erase(conn_it);
-  }
-  session_connection_map_.emplace(session_id, std::vector<int>{connection_id});
-  connection_session_map_.insert_or_assign(connection_id, session_id);
-  auto reply_on_command_thread = base::BindRepeating(
-      &HttpHandler::SendForwardedResponseOnCommandThread,
-      weak_ptr_factory_.GetWeakPtr(), http_server, connection_id);
-  auto close_on_command_thread = base::BindRepeating(
-      &HttpHandler::CloseConnectionOnCommandThread,
-      weak_ptr_factory_.GetWeakPtr(), http_server, connection_id);
-
-  auto thread_it = session_thread_map_.find(session_id);
-  if (thread_it != session_thread_map_.end()) {
-    thread_it->second->thread()->task_runner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&AddBidiConnectionOnSessionThread, connection_id,
-                       base::BindPostTask(
-                           base::SingleThreadTaskRunner::GetCurrentDefault(),
-                           std::move(reply_on_command_thread)),
-                       base::BindPostTask(
-                           base::SingleThreadTaskRunner::GetCurrentDefault(),
-                           std::move(close_on_command_thread))));
-  } else {
-    VLOG(0) << "session thread is not found";
-  }
-
-  SendResponseOverWebSocket(http_server, connection_id, Clone(maybe_id), status,
-                            std::move(result), session_id, w3c);
-}
-
-void HttpHandler::OnWebSocketMessage(HttpServerInterface* http_server,
-                                     int connection_id,
-                                     const std::string& data) {
-  base::DictValue parsed;
-  Status status = internal::ParseBidiCommand(data, parsed);
-
-  auto it = connection_session_map_.find(connection_id);
-  base::Value* maybe_id_as_value = parsed.Find("id");
-  std::optional<base::Value> maybe_id =
-      maybe_id_as_value ? std::make_optional(maybe_id_as_value->Clone())
-                        : std::nullopt;
-  if (it == connection_session_map_.end()) {
-    // Session was terminated but the connection is not yet closed
-    Status invalid_session_error{kInvalidSessionId, "session not found"};
-    SendResponseOverWebSocket(http_server, connection_id, std::move(maybe_id),
-                              invalid_session_error, nullptr, "", true);
-    return;
-  }
-  std::string* method = parsed.FindString("method");
-
-  // Invalid session id must be handled first and it has been.
-  // Now we can handle other errors.
-  if (status.IsError()) {
-    SendResponseOverWebSocket(http_server, connection_id, std::move(maybe_id),
-                              status, nullptr, it->second, true);
-    return;
-  }
-
-  std::string session_id = it->second;
-
-  // Static command is handled first.
-  auto cmd_it = static_bidi_command_map_.find(*method);
-  if (cmd_it != static_bidi_command_map_.end()) {
-    CommandCallback callback = base::BindRepeating(
-        &HttpHandler::SendResponseOverWebSocket, weak_ptr_factory_.GetWeakPtr(),
-        http_server, connection_id, Clone(maybe_id));
-
-    if (*method == "session.new") {
-      callback = base::BindRepeating(&HttpHandler::OnNewBidiSessionOnCmdThread,
-                                     weak_ptr_factory_.GetWeakPtr(),
-                                     base::Unretained(http_server),
-                                     connection_id, std::move(maybe_id));
-    }
-
-    cmd_it->second.Run(parsed, session_id, std::move(callback));
-
-    return;
-  }
-
-  // The case #6 "Match parsed against the remote end definition" of
-  // https://w3c.github.io/webdriver-bidi/#handle-an-incoming-message is
-  // conducted in ChromeDriver only if there is no active session.
-  // Otherwise it is delegated to BiDiMapper.
-  if (session_id.empty()) {
-    if (kKnownBidiSessionCommands.contains(*method)) {
-      Status invalid_session_error{kInvalidSessionId, "session not found"};
-      SendResponseOverWebSocket(http_server, connection_id, std::move(maybe_id),
-                                invalid_session_error, nullptr, "", true);
-    } else {
-      Status unknown_static_command = {kUnknownCommand, *method};
-      SendResponseOverWebSocket(http_server, connection_id, std::move(maybe_id),
-                                unknown_static_command, nullptr, session_id,
-                                true);
-    }
-    return;
-  }
-
-  cmd_it = session_bidi_command_map_.find(*method);
-  if (cmd_it != session_bidi_command_map_.end()) {
-    CommandCallback callback = base::BindRepeating(
-        &HttpHandler::SendResponseOverWebSocket, weak_ptr_factory_.GetWeakPtr(),
-        http_server, connection_id, std::move(maybe_id));
-    cmd_it->second.Run(parsed, session_id, std::move(callback));
-    return;
-  }
-
-  // Session command handling is delegated to BiDiMapper.
-  base::DictValue params;
-  params.Set("bidiCommand", std::move(parsed));
-  params.Set("connectionId", connection_id);
-
-  forward_session_command_.Run(
-      params, session_id,
-      base::BindRepeating(&HttpHandler::SendResponseOverWebSocket,
-                          weak_ptr_factory_.GetWeakPtr(), http_server,
-                          connection_id, std::move(maybe_id)));
-}
-
-void HttpHandler::OnWebSocketResponseOnCmdThread(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const std::string& data) {
-  io_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&HttpServerInterface::SendOverWebSocket,
-                     base::Unretained(http_server), connection_id, data));
-}
-
-void HttpHandler::OnWebSocketResponseOnSessionThread(
-    HttpServerInterface* http_server,
-    int connection_id,
-    const std::string& data) {
-  cmd_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&HttpHandler::OnWebSocketResponseOnCmdThread, WeakPtr(),
-                     base::Unretained(http_server), connection_id, data));
-}
-
-void HttpHandler::OnClose(HttpServerInterface* http_server, int connection_id) {
-  auto it = connection_session_map_.find(connection_id);
-  if (it == connection_session_map_.end()) {
-    return;
-  }
-  std::string session_id = it->second;
-  auto ses_it = session_connection_map_.find(session_id);
-  // This situation can never happen: the session related entry is removed from
-  // the session_connection_map_ only after all connections have been closed
-  // either by the client or by the session thread.
-  // Therefore if the session related entry is missing in the
-  // session_connection_map_ the corresponding connection entry must miss in the
-  // connection_session_map_. This situation is handled above.
-  // We leave this check just to be on the safe side.
-  if (ses_it == session_connection_map_.end()) {
-    VLOG(logging::LOGGING_WARNING)
-        << "Session related entry is missing in session_connection_map_.";
-    return;
-  }
-  std::vector<int>& bucket = ses_it->second;
-  auto bucket_it = std::ranges::find(bucket, connection_id);
-  // The case when it can happen:
-  // The session thread has sent a response (e.g. Quit command) to the client.
-  // After that the session thread preempted before closing all connections.
-  // The client has handled the response and closed all connections.
-  // The command thread has handled the connection close requests initiated by
-  // the client. Therefore the connection is no longer in the bucket.
-  // The session thread wakes up and posts a request to close all connections.
-  // The request arrives to the CMD thread but some or all connections don't
-  // exist any longer.
-  // TODO (crbug.com/chromedriver/4597): Fix this by callback chaining.
-  // The reproducer is testConnectionIsClosedIfSessionIsDestroyed that flakes
-  // from time to time.
-  if (bucket_it == bucket.end()) {
-    return;
-  }
-  bucket.erase(bucket_it);
-  connection_session_map_.erase(it);
-
-  auto thread_it = session_thread_map_.find(session_id);
-  // check first that the session thread is still alive
-  if (thread_it != session_thread_map_.end()) {
-    thread_it->second->thread()->task_runner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&RemoveBidiConnectionOnSessionThread, connection_id));
-  }
-}
-
-void HttpHandler::SendWebSocketRejectResponse(
-    base::RepeatingCallback<void(int,
-                                 const net::HttpServerResponseInfo&,
-                                 const net::NetworkTrafficAnnotationTag&)>
-        send_http_response,
-    int connection_id,
-    net::HttpStatusCode code,
-    const std::string& msg) {
-  io_task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(std::move(send_http_response), connection_id,
-                                CreateWebSocketRejectResponse(code, msg),
-                                TRAFFIC_ANNOTATION_FOR_TESTS));
 }
 
 const char internal::kNewSessionPathPattern[] = "session";
