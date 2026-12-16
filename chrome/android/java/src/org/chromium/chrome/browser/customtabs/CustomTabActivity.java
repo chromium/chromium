@@ -492,8 +492,9 @@ public class CustomTabActivity extends BaseCustomTabActivity {
             @Nullable Bundle menuItemData,
             @Nullable MotionEventInfo triggeringMotion) {
         if (id == R.id.bookmark_this_page_id) {
+            var tab = getActivityTab();
+            if (tab == null) return false;
             var bookmarker = assumeNonNull(mTabBookmarkerSupplier.get());
-            var tab = assertNonNull(getActivityTab());
             bookmarker.addOrEditBookmark(tab, /* anchorView= */ null);
             RecordUserAction.record("MobileMenuAddToBookmarks");
             return true;

@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.price_tracking;
 
 import static org.chromium.build.NullUtil.assertNonNull;
-import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.view.View;
@@ -162,15 +161,16 @@ public class PriceTrackingButtonController extends BaseButtonDataProvider {
 
     @Override
     public void onClick(View view) {
+        Tab activeTab = mActiveTabSupplier.get();
+        BookmarkModel bookmarkModel = mBookmarkModelSupplier.get();
+        if (activeTab == null || bookmarkModel == null) return;
+
         if (mFilledButtonOpensPopup) {
-            mTabBookmarkerSupplier
-                    .get()
-                    .showPriceTrackingManagePopup(mActiveTabSupplier.get(), view);
+            mTabBookmarkerSupplier.get().showPriceTrackingManagePopup(activeTab, view);
         } else if (mIsCurrentTabPriceTracked) {
             Profile profile = assertNonNull(mProfileSupplier.get());
             PowerBookmarkUtils.setPriceTrackingEnabledWithSnackbars(
-                    assumeNonNull(mBookmarkModelSupplier.get())
-                            .getUserBookmarkIdForTab(assertNonNull(mActiveTabSupplier.get())),
+                    bookmarkModel.getUserBookmarkIdForTab(activeTab),
                     /* enabled= */ false,
                     mSnackbarManager,
                     view.getResources(),
@@ -178,7 +178,7 @@ public class PriceTrackingButtonController extends BaseButtonDataProvider {
                     CallbackUtils.emptyCallback(),
                     PriceDropNotificationManagerFactory.create(profile));
         } else {
-            mTabBookmarkerSupplier.get().startOrModifyPriceTracking(mActiveTabSupplier.get(), view);
+            mTabBookmarkerSupplier.get().startOrModifyPriceTracking(activeTab, view);
             TrackerFactory.getTrackerForProfile(assertNonNull(mProfileSupplier.get()))
                     .notifyEvent(EventConstants.SHOPPING_LIST_PRICE_TRACK_FROM_TOOLBAR);
         }

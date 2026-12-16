@@ -4,9 +4,6 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
-import static org.chromium.build.NullUtil.assertNonNull;
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.app.Activity;
 import android.view.View;
 
@@ -100,6 +97,8 @@ public class TabBookmarker {
      * @param anchorView The view that triggered the flow, or null to use the default anchor.
      */
     public void addOrEditBookmark(final Tab tabToBookmark, @Nullable View anchorView) {
+        // Defense in depth against stripped assertNonNull or unannotated callers.
+        if (tabToBookmark == null) return;
         addOrEditBookmark(
                 Collections.singletonList(tabToBookmark),
                 BookmarkType.NORMAL,
@@ -122,6 +121,7 @@ public class TabBookmarker {
     }
 
     public void addToReadingList(final Tab tabToAdd) {
+        if (tabToAdd == null) return;
         addToReadingList(Collections.singletonList(tabToAdd));
     }
 
@@ -133,18 +133,21 @@ public class TabBookmarker {
      * @param anchorView The view that triggered the flow, or null to use the default anchor.
      */
     public void startOrModifyPriceTracking(@Nullable Tab currentTab, @Nullable View anchorView) {
-        BookmarkId bookmarkId =
-                assumeNonNull(mBookmarkModelSupplier.get()).getUserBookmarkIdForTab(currentTab);
+        if (currentTab == null) return;
+
+        BookmarkModel bookmarkModel = mBookmarkModelSupplier.get();
+        if (bookmarkModel == null) return;
+
+        BookmarkId bookmarkId = bookmarkModel.getUserBookmarkIdForTab(currentTab);
         if (bookmarkId == null) {
             addOrEditBookmark(
-                    Collections.singletonList(assertNonNull(currentTab)),
+                    Collections.singletonList(currentTab),
                     BookmarkType.NORMAL,
                     /* fromExplicitTrackUi= */ true,
                     anchorView);
         } else {
             // In the case where the bookmark exists, re-show the save flow with price-tracking
             // enabled.
-            assert currentTab != null : "currentTab cannot be null";
             BookmarkUtils.showSaveFlow(
                     mActivity,
                     mBottomSheetControllerSupplier.get(),
@@ -175,8 +178,10 @@ public class TabBookmarker {
     public void showPriceTrackingManagePopup(@Nullable Tab currentTab, View anchorView) {
         if (currentTab == null) return;
 
-        BookmarkId bookmarkId =
-                assumeNonNull(mBookmarkModelSupplier.get()).getUserBookmarkIdForTab(currentTab);
+        BookmarkModel bookmarkModel = mBookmarkModelSupplier.get();
+        if (bookmarkModel == null) return;
+
+        BookmarkId bookmarkId = bookmarkModel.getUserBookmarkIdForTab(currentTab);
         if (bookmarkId == null) {
             addOrEditBookmark(
                     Collections.singletonList(currentTab),
@@ -202,7 +207,7 @@ public class TabBookmarker {
             @BookmarkType int bookmarkType,
             boolean fromExplicitTrackUi,
             @Nullable View anchorView) {
-        if (tabsToBookmark == null) {
+        if (tabsToBookmark == null || tabsToBookmark.isEmpty()) {
             return;
         }
 
@@ -215,15 +220,16 @@ public class TabBookmarker {
 
         bookmarkModel.finishLoadingBookmarkModel(
                 () -> {
-                    if (mBottomSheetControllerSupplier.get() == null
+                    if (tabsToBookmark.isEmpty()
+                            || mBottomSheetControllerSupplier.get() == null
                             || mSnackbarManagerSupplier.get() == null) {
                         return;
                     }
                     List<@Nullable BookmarkItem> currentBookmarkItems =
                             new ArrayList<>(tabsToBookmark.size());
                     for (Tab tab : tabsToBookmark) {
-                        // Gives up the bookmarking if any tab is being destroyed.
-                        if (tab.isClosing() || !tab.isInitialized()) {
+                        // Gives up the bookmarking if any tab is null or being destroyed.
+                        if (tab == null || tab.isClosing() || !tab.isInitialized()) {
                             return;
                         }
                         BookmarkId bookmarkId = bookmarkModel.getUserBookmarkIdForTab(tab);

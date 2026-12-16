@@ -71,7 +71,7 @@ public class PriceTrackingButtonControllerUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     private Activity mActivity;
     private NonNullObservableSupplier<Profile> mProfileSupplier;
-    private NonNullObservableSupplier<BookmarkModel> mBookmarkModelSupplier;
+    private SettableNullableObservableSupplier<BookmarkModel> mBookmarkModelSupplier;
     private SettableNullableObservableSupplier<Tab> mTabSupplier;
     private SettableNonNullObservableSupplier<Boolean> mPriceTrackingStateSupplier;
     @Mock private Tab mMockTab;
@@ -95,7 +95,7 @@ public class PriceTrackingButtonControllerUnitTest {
         TrackerFactory.setTrackerForTests(mMockTracker);
         mPriceTrackingStateSupplier = ObservableSuppliers.createNonNull(false);
         mProfileSupplier = ObservableSuppliers.createNonNull(mMockProfile);
-        mBookmarkModelSupplier = ObservableSuppliers.createNonNull(mMockBookmarkModel);
+        mBookmarkModelSupplier = ObservableSuppliers.createNullable(mMockBookmarkModel);
         mTabSupplier = ObservableSuppliers.createNullable(mMockTab);
         when(mMockTab.getContext()).thenReturn(mActivity);
         when(mMockTabBookmarkerSupplier.get()).thenReturn(mMockTabBookmarker);
@@ -145,6 +145,23 @@ public class PriceTrackingButtonControllerUnitTest {
 
         verify(mMockTabBookmarker).startOrModifyPriceTracking(mMockTab, view);
         verify(mMockTracker).notifyEvent(EventConstants.SHOPPING_LIST_PRICE_TRACK_FROM_TOOLBAR);
+    }
+
+    @Test
+    public void testPriceTrackingButtonClick_nullActiveTabOrBookmarkModel_noOp() {
+        View view = new View(mActivity);
+        PriceTrackingButtonController priceTrackingButtonController = createButtonController();
+        ButtonData buttonData = priceTrackingButtonController.get(mMockTab);
+
+        mTabSupplier.set(null);
+        buttonData.getButtonSpec().getOnClickListener().onClick(view);
+
+        mTabSupplier.set(mMockTab);
+        mBookmarkModelSupplier.set(null);
+        buttonData.getButtonSpec().getOnClickListener().onClick(view);
+
+        verify(mMockTabBookmarker, never()).startOrModifyPriceTracking(any(), any());
+        verify(mMockTracker, never()).notifyEvent(any());
     }
 
     @Test

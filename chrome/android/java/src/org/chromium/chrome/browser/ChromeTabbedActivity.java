@@ -1580,8 +1580,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             OnClickListener bookmarkClickHandler =
                     v -> {
-                        var bookmarker = assumeNonNull(mTabBookmarkerSupplier.get());
-                        var tab = assertNonNull(getActivityTab());
+                        var bookmarker = mTabBookmarkerSupplier.get();
+                        var tab = getActivityTab();
+                        if (bookmarker == null || tab == null) return;
                         bookmarker.addOrEditBookmark(tab, v);
                     };
 

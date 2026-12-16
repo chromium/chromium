@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.customtabs;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
@@ -32,7 +34,9 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -112,6 +116,33 @@ public class CustomTabActivityUnitTest {
             assertArrayEquals(plaintext, restored.decrypt(ciphertext));
             assertArrayEquals(tabStateKey, restored.getKeyForTabStateStorage());
         } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    @CommandLineFlags.Add({
+        ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE,
+        BaseSwitches.DISABLE_NATIVE_INITIALIZATION
+    })
+    public void testOnMenuOrKeyboardAction_bookmarkThisPage_nullTab_returnsFalse() {
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.setData(Uri.parse("https://example.com"));
+
+        ActivityController<CustomTabActivity> controller =
+                Robolectric.buildActivity(CustomTabActivity.class, intent);
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            CustomTabActivity activity = controller.create().get();
+            assertFalse(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.bookmark_this_page_id,
+                            /* fromMenu= */ false,
+                            /* menuItemData= */ null,
+                            /* triggeringMotion= */ null));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuAddToBookmarks"));
+        } finally {
+            userActionTester.tearDown();
             controller.destroy();
         }
     }
