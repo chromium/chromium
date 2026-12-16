@@ -7,6 +7,7 @@ package org.chromium.ui.base;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -15,19 +16,24 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ContentProvider;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
@@ -48,7 +54,9 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.shadows.ShadowPackageManager;
+import org.robolectric.shadows.ShadowProcess;
 import org.robolectric.util.ReflectionHelpers;
 
 import org.chromium.base.ContextUtils;
@@ -56,6 +64,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.FileProviderUtils;
 import org.chromium.base.FileUtils;
 import org.chromium.base.FileUtilsJni;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -67,6 +76,7 @@ import org.chromium.ui.base.SelectFileDialog.NativeSelectFileDialogImpl;
 import org.chromium.ui.permissions.PermissionCallback;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,7 +84,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Tests logic in the SelectFileDialog class. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -113,6 +129,33 @@ public class SelectFileDialogTest {
         RobolectricUtil.runAllBackgroundAndUi();
     }
 
+    private static <T> T runOffUiThread(Callable<T> callable) {
+        FutureTask<T> future = new FutureTask<>(callable);
+        Thread thread = new Thread(future, "SelectFileDialogTest-bg");
+        thread.start();
+        try {
+            T result = future.get(10, TimeUnit.SECONDS);
+            thread.join(TimeUnit.SECONDS.toMillis(10));
+            return result;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            if (cause instanceof Error) {
+                throw (Error) cause;
+            }
+            throw new RuntimeException(cause);
+        } catch (InterruptedException e) {
+            thread.interrupt();
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        } catch (Exception e) {
+            thread.interrupt();
+            throw new RuntimeException(e);
+        }
+    }
+
     /** Argument matcher that matches Intents with the same action. */
     private static class IntentArgumentMatcher implements ArgumentMatcher<Intent> {
         private final String mAction;
@@ -138,6 +181,8 @@ public class SelectFileDialogTest {
 
         // Counts how often the upload results in some files being uploaded.
         private int mFileSelectionSuccess;
+        private String mLastSelectedFilePath;
+        private String mLastSelectedDisplayName;
 
         TestSelectFileDialog(JniRawPtr<NativeSelectFileDialogImpl> nativeDialog) {
             super(nativeDialog);
@@ -150,6 +195,8 @@ public class SelectFileDialogTest {
                 String filePath,
                 String displayName) {
             mFileSelectionSuccess++;
+            mLastSelectedFilePath = filePath;
+            mLastSelectedDisplayName = displayName;
             mOnActionCallback.notifyCalled();
         }
 
@@ -1023,7 +1070,7 @@ public class SelectFileDialogTest {
         SelectFileDialog.GetDisplayNameTask task =
                 selectFileDialog
                 .new GetDisplayNameTask(ContextUtils.getApplicationContext(), true, filePathArray);
-        task.doInBackground();
+        runOffUiThread(task::doInBackground);
         assertEquals(file0.getCanonicalPath(), task.mFilePaths[0]);
         assertEquals(file1.getCanonicalPath(), task.mFilePaths[1]);
     }
@@ -1041,7 +1088,7 @@ public class SelectFileDialogTest {
         SelectFileDialog.GetDisplayNameTask task =
                 selectFileDialog
                 .new GetDisplayNameTask(ContextUtils.getApplicationContext(), true, filePathArray);
-        task.doInBackground();
+        runOffUiThread(task::doInBackground);
         assertEquals(file0.getCanonicalPath(), task.mFilePaths[0]);
         assertEquals(file1.getCanonicalPath(), task.mFilePaths[1]);
     }
@@ -1057,7 +1104,7 @@ public class SelectFileDialogTest {
         SelectFileDialog.GetDisplayNameTask task =
                 selectFileDialog
                 .new GetDisplayNameTask(ContextUtils.getApplicationContext(), true, filePathArray);
-        assertEquals(null, task.doInBackground());
+        assertEquals(null, runOffUiThread(task::doInBackground));
     }
 
     @Test
@@ -1122,8 +1169,8 @@ public class SelectFileDialogTest {
                 selectFileDialog
                 .new GetDisplayNameTask(
                         ContextUtils.getApplicationContext(), /* isMultiple= */ false, uris);
-        assertEquals(expectedPass, task.doInBackground());
-        assertEquals(expectedPass, null != task2.doInBackground());
+        assertEquals(expectedPass, runOffUiThread(task::doInBackground));
+        assertEquals(expectedPass, null != runOffUiThread(task2::doInBackground));
     }
 
     @Test
@@ -1200,8 +1247,511 @@ public class SelectFileDialogTest {
                         ContextUtils.getApplicationContext(),
                         /* isMultiple= */ false,
                         new Uri[] {Uri.fromFile(link)});
-        task.doInBackground();
+        runOffUiThread(task::doInBackground);
         assertEquals(target.getCanonicalPath(), task.mFilePaths[0]);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testExternalAndDeAppDirPathsAreRejected() throws IOException {
+        Context context = ContextUtils.getApplicationContext();
+        SelectFileDialog selectFileDialog = new SelectFileDialog(null);
+
+        File externalFilesDir = context.getExternalFilesDir(null);
+        assertNotNull(externalFilesDir);
+        File netExportDir = new File(externalFilesDir, "Download/net-export");
+        assertTrue(netExportDir.mkdirs() || netExportDir.isDirectory());
+        File netLogFile = new File(netExportDir, "chrome-net-export-log.json");
+        assertTrue(netLogFile.createNewFile());
+        testFilePath(netLogFile.getPath(), selectFileDialog, /* expectedPass= */ false);
+
+        TestSelectFileDialog testDialog = new TestSelectFileDialog(null);
+        Uri netLogUri = Uri.fromFile(netLogFile);
+        testDialog.onIntentCompleted(Activity.RESULT_OK, new Intent(Intent.ACTION_VIEW, netLogUri));
+        runAllAsyncTasks();
+        assertEquals(0, testDialog.mFileSelectionSuccess);
+        assertEquals(1, testDialog.mFileSelectionAborted);
+        testDialog.resetFileSelectionAttempts();
+
+        Intent clipIntent = new Intent(Intent.ACTION_VIEW);
+        clipIntent.setClipData(ClipData.newUri(context.getContentResolver(), "label", netLogUri));
+        testDialog.onIntentCompleted(Activity.RESULT_OK, clipIntent);
+        runAllAsyncTasks();
+        assertEquals(0, testDialog.mFileSelectionSuccess);
+        assertEquals(1, testDialog.mFileSelectionAborted);
+        testDialog.resetFileSelectionAttempts();
+
+        File externalCacheDir = context.getExternalCacheDir();
+        assertNotNull(externalCacheDir);
+        assertTrue(externalCacheDir.mkdirs() || externalCacheDir.isDirectory());
+        File cacheFile = new File(externalCacheDir, "cache_entry.tmp");
+        assertTrue(cacheFile.createNewFile());
+        testFilePath(cacheFile.getPath(), selectFileDialog, /* expectedPass= */ false);
+
+        // Verify Android external app data layout (/storage/.../Android/data/<pkg>/...),
+        // device-protected storage, and exact path-component boundary matching against sibling
+        // package directories.
+        String packageName = context.getPackageName();
+        File pkgExternalRoot = mTempFolder.newFolder("Android", "data", packageName);
+        File pkgExternalFilesDir = new File(pkgExternalRoot, "files");
+        File pkgNetExportDir = new File(pkgExternalFilesDir, "Download/net-export");
+        assertTrue(pkgNetExportDir.mkdirs());
+        File pkgNetLogFile = new File(pkgNetExportDir, "chrome-net-export-log.json");
+        assertTrue(pkgNetLogFile.createNewFile());
+        File pkgExternalCacheDir = new File(pkgExternalRoot, "cache");
+        assertTrue(pkgExternalCacheDir.mkdirs());
+        File pkgExternalCacheFile = new File(pkgExternalCacheDir, "cached.bin");
+        assertTrue(pkgExternalCacheFile.createNewFile());
+        File pkgSiblingDirFile = new File(pkgExternalRoot, "other/state.json");
+        assertTrue(pkgSiblingDirFile.getParentFile().mkdirs());
+        assertTrue(pkgSiblingDirFile.createNewFile());
+
+        File otherPkgRoot = mTempFolder.newFolder("Android", "data", packageName + "_other");
+        File otherPkgFile = new File(otherPkgRoot, "sample.txt");
+        assertTrue(otherPkgFile.createNewFile());
+
+        File pkgObbDir = mTempFolder.newFolder("Android", "obb", packageName);
+        File obbFile = new File(pkgObbDir, "main.obb");
+        assertTrue(obbFile.createNewFile());
+
+        File pkgMediaDir = mTempFolder.newFolder("Android", "media", packageName);
+        File mediaFile = new File(pkgMediaDir, "clip.mp4");
+        assertTrue(mediaFile.createNewFile());
+
+        File deDataDir = mTempFolder.newFolder("user_de", "0", packageName);
+        File deSecretFile = new File(deDataDir, "prefs.xml");
+        assertTrue(deSecretFile.createNewFile());
+
+        Context spyDeContext = Mockito.spy(context);
+        doReturn(deDataDir).when(spyDeContext).getDataDir();
+        Context spyContext = Mockito.spy(context);
+        doReturn(spyDeContext).when(spyContext).createDeviceProtectedStorageContext();
+        doReturn(new File[] {pkgExternalFilesDir}).when(spyContext).getExternalFilesDirs(null);
+        doReturn(new File[] {pkgExternalCacheDir}).when(spyContext).getExternalCacheDirs();
+        doReturn(new File[] {pkgObbDir}).when(spyContext).getObbDirs();
+        doReturn(new File[] {pkgMediaDir}).when(spyContext).getExternalMediaDirs();
+
+        for (File blockedFile :
+                new File[] {
+                    pkgNetLogFile,
+                    pkgExternalCacheFile,
+                    pkgSiblingDirFile,
+                    obbFile,
+                    mediaFile,
+                    deSecretFile
+                }) {
+            SelectFileDialog.FilePathSelectedTask fileTask =
+                    selectFileDialog
+                    .new FilePathSelectedTask(spyContext, blockedFile.getPath(), null);
+            assertFalse(
+                    "Expected false for " + blockedFile, runOffUiThread(fileTask::doInBackground));
+
+            SelectFileDialog.GetDisplayNameTask uriTask =
+                    selectFileDialog
+                    .new GetDisplayNameTask(
+                            spyContext,
+                            /* isMultiple= */ false,
+                            new Uri[] {Uri.fromFile(blockedFile)});
+            assertNull("Expected null for " + blockedFile, runOffUiThread(uriTask::doInBackground));
+        }
+
+        // Case-insensitive match must hold even under Turkish locale (I/i folding), without
+        // blocking sibling package paths.
+        Locale originalLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            String upperPath = pkgNetLogFile.getCanonicalPath().toUpperCase(Locale.ROOT);
+            String upperOtherPath = otherPkgFile.getCanonicalPath().toUpperCase(Locale.ROOT);
+            assertTrue(
+                    runOffUiThread(
+                            () -> SelectFileDialog.isPathUnderAppDir(upperPath, spyContext)));
+            assertFalse(
+                    runOffUiThread(
+                            () -> SelectFileDialog.isPathUnderAppDir(upperOtherPath, spyContext)));
+        } finally {
+            Locale.setDefault(originalLocale);
+        }
+
+        SelectFileDialog.FilePathSelectedTask otherPkgTask =
+                selectFileDialog.new FilePathSelectedTask(spyContext, otherPkgFile.getPath(), null);
+        assertTrue(runOffUiThread(otherPkgTask::doInBackground));
+
+        SelectFileDialog.GetDisplayNameTask otherPkgUriTask =
+                selectFileDialog
+                .new GetDisplayNameTask(
+                        spyContext,
+                        /* isMultiple= */ false,
+                        new Uri[] {Uri.fromFile(otherPkgFile)});
+        assertNotNull(runOffUiThread(otherPkgUriTask::doInBackground));
+        assertEquals(otherPkgFile.getCanonicalPath(), otherPkgUriTask.mFilePaths[0]);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testAppDirValidationResilienceOnGetterFailures() throws IOException {
+        Context context = ContextUtils.getApplicationContext();
+        File dataDir = ContextCompat.getDataDir(context);
+        assertNotNull(dataDir);
+        File internalFile = new File(dataDir, "internal_secret.db");
+        assertTrue(dataDir.mkdirs() || dataDir.isDirectory());
+        assertTrue(internalFile.createNewFile());
+        File publicFile = mTempFolder.newFile("public_doc.txt");
+
+        // Throwing or null optional storage getters must neither bypass internal dataDir checks
+        // nor break valid public file uploads.
+        Context faultyContext = Mockito.spy(context);
+        doReturn(null).when(faultyContext).createDeviceProtectedStorageContext();
+        doThrow(new RuntimeException("volume unmounted"))
+                .when(faultyContext)
+                .getExternalFilesDirs(null);
+        doThrow(new RuntimeException("volume unmounted"))
+                .when(faultyContext)
+                .getExternalCacheDirs();
+        doThrow(new RuntimeException("volume unmounted")).when(faultyContext).getObbDirs();
+        doThrow(new RuntimeException("volume unmounted"))
+                .when(faultyContext)
+                .getExternalMediaDirs();
+
+        assertTrue(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        internalFile.getPath(), faultyContext)));
+        assertFalse(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        publicFile.getPath(), faultyContext)));
+
+        // Canonicalization failures on the target path must fail closed.
+        assertTrue(
+                runOffUiThread(
+                        () -> SelectFileDialog.isPathUnderAppDir("/tmp/\0invalid", context)));
+
+        // If all app dirs fail to resolve, fail closed rather than skipping validation.
+        doReturn(null).when(faultyContext).getDataDir();
+        assertTrue(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        publicFile.getPath(), faultyContext)));
+
+        // If mandatory internal dataDir fails while optional external getters still succeed,
+        // fail closed rather than leaving internal CE storage unprotected.
+        Context missingDataDirContext = Mockito.spy(context);
+        doReturn(null).when(missingDataDirContext).getDataDir();
+        doReturn(new File[] {mTempFolder.newFolder("ext_files_null_datadir")})
+                .when(missingDataDirContext)
+                .getExternalFilesDirs(null);
+        assertTrue(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        internalFile.getPath(), missingDataDirContext)));
+        assertTrue(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        publicFile.getPath(), missingDataDirContext)));
+
+        Context throwingDataDirContext = Mockito.spy(context);
+        doThrow(new RuntimeException("dataDir unavailable"))
+                .when(throwingDataDirContext)
+                .getDataDir();
+        doReturn(new File[] {mTempFolder.newFolder("ext_files_throwing_datadir")})
+                .when(throwingDataDirContext)
+                .getExternalFilesDirs(null);
+        assertTrue(
+                runOffUiThread(
+                        () ->
+                                SelectFileDialog.isPathUnderAppDir(
+                                        publicFile.getPath(), throwingDataDirContext)));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testAppDirMountAliasesAreRejected() {
+        Context context = ContextUtils.getApplicationContext();
+        String pkg = context.getPackageName();
+        String userId = String.valueOf(Process.myUid() / 100000);
+        Context storageContext = Mockito.spy(context);
+        doReturn(new File[] {new File("/storage/emulated/0/Android/data/" + pkg + "/files")})
+                .when(storageContext)
+                .getExternalFilesDirs(null);
+        doReturn(new File[] {new File("/storage/self/primary/Android/data/" + pkg + "/cache")})
+                .when(storageContext)
+                .getExternalCacheDirs();
+        doReturn(new File[] {new File("/storage/emulated/0/Android/media/" + pkg)})
+                .when(storageContext)
+                .getExternalMediaDirs();
+        doReturn(new File[] {new File("/storage/1234-5678/Android/obb/" + pkg)})
+                .when(storageContext)
+                .getObbDirs();
+        for (String alias :
+                new String[] {
+                    "/data/media/0/Android/data/" + pkg + "/files/Download/net-export/log.json",
+                    "/data/media/0/Android/media/" + pkg + "/clip.mp4",
+                    "/mnt/pass_through/0/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/user/0/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/androidwritable/0/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/installer/0/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/runtime/default/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/runtime/read/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/runtime/write/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/runtime/full/emulated/0/Android/data/" + pkg + "/files/log.json",
+                    "/mnt/media_rw/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/pass_through/" + userId + "/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/user/" + userId + "/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/androidwritable/"
+                            + userId
+                            + "/1234-5678/Android/obb/"
+                            + pkg
+                            + "/main.obb",
+                    "/mnt/installer/" + userId + "/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/runtime/default/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/runtime/read/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/runtime/write/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/mnt/runtime/full/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    "/storage/self/primary/Android/data/" + pkg + "/cache/cached.bin",
+                }) {
+            assertTrue(
+                    "Expected mount alias to be rejected: " + alias,
+                    runOffUiThread(
+                            () -> SelectFileDialog.isPathUnderAppDir(alias, storageContext)));
+        }
+        for (String allowed :
+                new String[] {
+                    "/data/media/0/DCIM/photo.jpg",
+                    "/data/media/0/Android/data/" + pkg + "_other/sample.txt",
+                    "/mnt/media_rw/1234-5678/Download/Android/data/" + pkg + "/readme.txt",
+                    "/mnt/media_rw/self/primary/Android/data/" + pkg + "/cache/cached.bin",
+                    "/mnt/installer/"
+                            + userId
+                            + "/1234-5678/Android/obb/"
+                            + pkg
+                            + "_other/main.obb",
+                    "/mnt/runtime/full/1234-5678/Android/obb/" + pkg + "_other/main.obb",
+                }) {
+            assertFalse(
+                    "Expected path to be allowed: " + allowed,
+                    runOffUiThread(
+                            () -> SelectFileDialog.isPathUnderAppDir(allowed, storageContext)));
+        }
+
+        // HSUM / secondary-user bind mounts: non-zero userId derived from Process.myUid() and
+        // /data/user/<userId> <-> /data/data bind-mount aliases.
+        int originalUid = Process.myUid();
+        ShadowProcess.setUid(10 * 100000 + 12345);
+        try {
+            Context hsumContext = Mockito.spy(context);
+            doReturn(new File("/data/user/10/" + pkg)).when(hsumContext).getDataDir();
+            doReturn(new File[] {new File("/storage/emulated/10/Android/data/" + pkg + "/files")})
+                    .when(hsumContext)
+                    .getExternalFilesDirs(null);
+            doReturn(new File[] {new File("/storage/1234-5678/Android/obb/" + pkg)})
+                    .when(hsumContext)
+                    .getObbDirs();
+            for (String hsumAlias :
+                    new String[] {
+                        "/data/data/" + pkg + "/app_chrome/Default/Cookies",
+                        "/mnt/pass_through/10/emulated/10/Android/data/" + pkg + "/files/log.json",
+                        "/mnt/user/10/1234-5678/Android/obb/" + pkg + "/main.obb",
+                        "/mnt/installer/10/1234-5678/Android/obb/" + pkg + "/main.obb",
+                    }) {
+                assertTrue(
+                        "Expected HSUM mount alias to be rejected: " + hsumAlias,
+                        runOffUiThread(
+                                () -> SelectFileDialog.isPathUnderAppDir(hsumAlias, hsumContext)));
+            }
+            assertFalse(
+                    runOffUiThread(
+                            () ->
+                                    SelectFileDialog.isPathUnderAppDir(
+                                            "/data/data/"
+                                                    + pkg
+                                                    + "_other/app_chrome/Default/Cookies",
+                                            hsumContext)));
+
+            Context legacyDataDirContext = Mockito.spy(context);
+            doReturn(new File("/data/data/" + pkg)).when(legacyDataDirContext).getDataDir();
+            assertTrue(
+                    runOffUiThread(
+                            () ->
+                                    SelectFileDialog.isPathUnderAppDir(
+                                            "/data/user/10/" + pkg + "/app_chrome/Default/Cookies",
+                                            legacyDataDirContext)));
+        } finally {
+            ShadowProcess.setUid(originalUid);
+        }
+    }
+
+    @Test
+    public void testEmptyResultWithNullCameraOutputUriAbortsWithoutNpe() {
+        TestSelectFileDialog testDialog = new TestSelectFileDialog(null);
+        testDialog.onIntentCompleted(Activity.RESULT_OK, null);
+        assertEquals(0, testDialog.mFileSelectionSuccess);
+        assertEquals(1, testDialog.mFileSelectionAborted);
+    }
+
+    @Test
+    public void testEmptyResultWithCameraOutputUriSelectsPhotoAndScansMedia() {
+        Uri expectedCameraUri = Uri.parse("content://org.chromium.test/images/photo.jpg");
+        FileProviderUtils.setFileProviderUtil(file -> expectedCameraUri);
+        try {
+            TestSelectFileDialog testDialog = new TestSelectFileDialog(null);
+            WindowAndroid windowAndroid = Mockito.mock(WindowAndroid.class);
+            IntentArgumentMatcher imageCaptureMatcher =
+                    new IntentArgumentMatcher(MediaStore.ACTION_IMAGE_CAPTURE);
+            when(windowAndroid.canResolveActivity(ArgumentMatchers.argThat(imageCaptureMatcher)))
+                    .thenReturn(true);
+            when(windowAndroid.hasPermission(Manifest.permission.CAMERA)).thenReturn(true);
+            when(windowAndroid.showIntent(
+                            ArgumentMatchers.argThat(imageCaptureMatcher),
+                            (WindowAndroid.IntentCallback) any(),
+                            anyInt()))
+                    .thenReturn(true);
+
+            testDialog.selectFile(
+                    Intent.ACTION_GET_CONTENT,
+                    new String[] {"image/*"},
+                    /* capture= */ true,
+                    /* multiple= */ false,
+                    /* defaultDirectory= */ null,
+                    /* suggestedName= */ null,
+                    windowAndroid);
+            runAllAsyncTasks();
+
+            assertTrue(ThreadUtils.runningOnUiThread());
+            testDialog.onIntentCompleted(Activity.RESULT_OK, null);
+
+            assertEquals(1, testDialog.mFileSelectionSuccess);
+            assertEquals(0, testDialog.mFileSelectionAborted);
+            assertEquals(expectedCameraUri.toString(), testDialog.mLastSelectedFilePath);
+            assertEquals("photo.jpg", testDialog.mLastSelectedDisplayName);
+            Mockito.verify(windowAndroid)
+                    .sendBroadcast(
+                            ArgumentMatchers.argThat(
+                                    intent ->
+                                            Intent.ACTION_MEDIA_SCANNER_SCAN_FILE.equals(
+                                                            intent.getAction())
+                                                    && expectedCameraUri.equals(intent.getData())));
+        } finally {
+            FileProviderUtils.setFileProviderUtil(null);
+        }
+    }
+
+    @Test
+    public void testIsContentUriUnderAppDirCrossUidProvider() throws IOException {
+        Context context = ContextUtils.getApplicationContext();
+        File externalFilesDir = context.getExternalFilesDir(null);
+        assertNotNull(externalFilesDir);
+        File netExportDir = new File(externalFilesDir, "Download/net-export");
+        assertTrue(netExportDir.mkdirs() || netExportDir.isDirectory());
+        File netLogFile = new File(netExportDir, "cross_uid_netlog.json");
+        assertTrue(netLogFile.createNewFile());
+        File publicFile = mTempFolder.newFile("cross_uid_public.txt");
+
+        String authority = "com.example.crossuid.provider";
+        ProviderInfo providerInfo = new ProviderInfo();
+        providerInfo.authority = authority;
+        providerInfo.packageName = "com.example.crossuid";
+        providerInfo.name = "CrossUidProvider";
+        providerInfo.exported = true;
+        providerInfo.applicationInfo = new ApplicationInfo();
+        providerInfo.applicationInfo.packageName = providerInfo.packageName;
+        providerInfo.applicationInfo.uid = Process.myUid() + 1;
+        Shadows.shadowOf(context.getPackageManager()).addOrUpdateProvider(providerInfo);
+
+        AtomicInteger openFileCallCount = new AtomicInteger();
+        ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+        try (ParcelFileDescriptor readEnd = pipe[0];
+                ParcelFileDescriptor writeEnd = pipe[1]) {
+            ContentProvider crossUidProvider =
+                    new ContentProvider() {
+                        @Override
+                        public boolean onCreate() {
+                            return true;
+                        }
+
+                        @Override
+                        public ParcelFileDescriptor openFile(Uri uri, String mode)
+                                throws FileNotFoundException {
+                            openFileCallCount.incrementAndGet();
+                            String segment = uri.getLastPathSegment();
+                            if ("netlog".equals(segment)) {
+                                return ParcelFileDescriptor.open(
+                                        netLogFile, ParcelFileDescriptor.MODE_READ_ONLY);
+                            }
+                            if ("public".equals(segment)) {
+                                return ParcelFileDescriptor.open(
+                                        publicFile, ParcelFileDescriptor.MODE_READ_ONLY);
+                            }
+                            if ("pipe".equals(segment)) {
+                                try {
+                                    return readEnd.dup();
+                                } catch (IOException e) {
+                                    throw new FileNotFoundException(e.getMessage());
+                                }
+                            }
+                            throw new FileNotFoundException(uri.toString());
+                        }
+
+                        @Override
+                        public Cursor query(
+                                Uri uri,
+                                String[] projection,
+                                String selection,
+                                String[] selectionArgs,
+                                String sortOrder) {
+                            return null;
+                        }
+
+                        @Override
+                        public String getType(Uri uri) {
+                            return "application/octet-stream";
+                        }
+
+                        @Override
+                        public Uri insert(Uri uri, ContentValues values) {
+                            return null;
+                        }
+
+                        @Override
+                        public int delete(Uri uri, String selection, String[] selectionArgs) {
+                            return 0;
+                        }
+
+                        @Override
+                        public int update(
+                                Uri uri,
+                                ContentValues values,
+                                String selection,
+                                String[] selectionArgs) {
+                            return 0;
+                        }
+                    };
+            crossUidProvider.attachInfo(context, providerInfo);
+            ShadowContentResolver.registerProviderInternal(authority, crossUidProvider);
+
+            Uri netLogUri = Uri.parse("content://" + authority + "/netlog");
+            Uri publicUri = Uri.parse("content://" + authority + "/public");
+            Uri pipeUri = Uri.parse("content://" + authority + "/pipe");
+
+            assertTrue(
+                    runOffUiThread(
+                            () -> SelectFileDialog.isContentUriUnderAppDir(netLogUri, context)));
+            assertEquals(1, openFileCallCount.get());
+
+            assertFalse(
+                    runOffUiThread(
+                            () -> SelectFileDialog.isContentUriUnderAppDir(publicUri, context)));
+            assertEquals(2, openFileCallCount.get());
+
+            assertFalse(
+                    runOffUiThread(
+                            () -> SelectFileDialog.isContentUriUnderAppDir(pipeUri, context)));
+            assertEquals(3, openFileCallCount.get());
+        }
     }
 
     @Test
@@ -1268,7 +1818,7 @@ public class SelectFileDialogTest {
                         ContextUtils.getApplicationContext(),
                         /* isMultiple= */ false,
                         new Uri[] {Uri.fromFile(validFile)});
-        assertTrue(validTask.doInBackground() != null);
+        assertNotNull(runOffUiThread(validTask::doInBackground));
         Mockito.verify(mFileUtilsMocks).getAbsoluteFilePath(validFile.getPath());
         assertEquals(validFile.getCanonicalPath(), validTask.mFilePaths[0]);
     }
@@ -1342,7 +1892,7 @@ public class SelectFileDialogTest {
                         ContextUtils.getApplicationContext(),
                         /* isMultiple= */ true,
                         new Uri[] {Uri.fromFile(validFile), virtualPathUris[0]});
-        assertNull(mixedMultiTask.doInBackground());
+        assertNull(runOffUiThread(mixedMultiTask::doInBackground));
 
         doReturn(validFile.getCanonicalPath())
                 .when(mFileUtilsMocks)
@@ -1351,7 +1901,7 @@ public class SelectFileDialogTest {
                 selectFileDialog
                 .new FilePathSelectedTask(
                         ContextUtils.getApplicationContext(), "/SAFE/doc.pdf", null);
-        assertTrue(safePrefixTask.doInBackground());
+        assertTrue(runOffUiThread(safePrefixTask::doInBackground));
         Mockito.verify(mFileUtilsMocks).getAbsoluteFilePath("/SAFE/doc.pdf");
 
         doReturn("/SAF/authority/tree/123/doc.pdf")
@@ -1885,50 +2435,56 @@ public class SelectFileDialogTest {
                         return builder.build();
                     }
                 });
+        try {
+            TestSelectFileDialog selectFileDialog = new TestSelectFileDialog(null);
+            WindowAndroid windowAndroid = Mockito.mock(WindowAndroid.class);
 
-        TestSelectFileDialog selectFileDialog = new TestSelectFileDialog(null);
-        WindowAndroid windowAndroid = Mockito.mock(WindowAndroid.class);
+            // Mock camera intent resolution.
+            IntentArgumentMatcher imageCaptureIntentArgumentMatcher =
+                    new IntentArgumentMatcher(MediaStore.ACTION_IMAGE_CAPTURE);
+            when(windowAndroid.canResolveActivity(
+                            ArgumentMatchers.argThat(imageCaptureIntentArgumentMatcher)))
+                    .thenReturn(true);
+            when(windowAndroid.hasPermission(Manifest.permission.CAMERA)).thenReturn(true);
 
-        // Mock camera intent resolution.
-        IntentArgumentMatcher imageCaptureIntentArgumentMatcher =
-                new IntentArgumentMatcher(MediaStore.ACTION_IMAGE_CAPTURE);
-        when(windowAndroid.canResolveActivity(
-                        ArgumentMatchers.argThat(imageCaptureIntentArgumentMatcher)))
-                .thenReturn(true);
-        when(windowAndroid.hasPermission(Manifest.permission.CAMERA)).thenReturn(true);
+            // Setup WindowAndroid#showIntent to succeed (and validate the call).
+            IntentArgumentMatcher chooserIntentArgumentMatcher =
+                    new IntentArgumentMatcher(Intent.ACTION_CHOOSER);
+            Mockito.doAnswer(
+                            (invocation) -> {
+                                Intent chooserIntent = (Intent) invocation.getArguments()[0];
+                                // On non-desktop, EXTRA_INITIAL_INTENTS should be present
+                                // because camera is supported and permitted.
+                                assertTrue(chooserIntent.hasExtra(Intent.EXTRA_INITIAL_INTENTS));
+                                Intent[] extraIntents =
+                                        (Intent[])
+                                                chooserIntent.getExtra(
+                                                        Intent.EXTRA_INITIAL_INTENTS);
+                                assertEquals(1, extraIntents.length);
+                                assertEquals(
+                                        MediaStore.ACTION_IMAGE_CAPTURE,
+                                        extraIntents[0].getAction());
+                                return true;
+                            })
+                    .when(windowAndroid)
+                    .showIntent(
+                            ArgumentMatchers.argThat(chooserIntentArgumentMatcher),
+                            (WindowAndroid.IntentCallback) any(),
+                            anyInt());
 
-        // Setup WindowAndroid#showIntent to succeed (and validate the call).
-        IntentArgumentMatcher chooserIntentArgumentMatcher =
-                new IntentArgumentMatcher(Intent.ACTION_CHOOSER);
-        Mockito.doAnswer(
-                        (invocation) -> {
-                            Intent chooserIntent = (Intent) invocation.getArguments()[0];
-                            // On non-desktop, EXTRA_INITIAL_INTENTS should be present
-                            // because camera is supported and permitted.
-                            assertTrue(chooserIntent.hasExtra(Intent.EXTRA_INITIAL_INTENTS));
-                            Intent[] extraIntents =
-                                    (Intent[]) chooserIntent.getExtra(Intent.EXTRA_INITIAL_INTENTS);
-                            assertEquals(1, extraIntents.length);
-                            assertEquals(
-                                    MediaStore.ACTION_IMAGE_CAPTURE, extraIntents[0].getAction());
-                            return true;
-                        })
-                .when(windowAndroid)
-                .showIntent(
-                        ArgumentMatchers.argThat(chooserIntentArgumentMatcher),
-                        (WindowAndroid.IntentCallback) any(),
-                        anyInt());
+            selectFileDialog.selectFile(
+                    Intent.ACTION_GET_CONTENT,
+                    new String[] {"*/*"},
+                    /* capture= */ false,
+                    /* multiple= */ false,
+                    /* defaultDirectory= */ null,
+                    /* suggestedName= */ null,
+                    windowAndroid);
 
-        selectFileDialog.selectFile(
-                Intent.ACTION_GET_CONTENT,
-                new String[] {"*/*"},
-                /* capture= */ false,
-                /* multiple= */ false,
-                /* defaultDirectory= */ null,
-                /* suggestedName= */ null,
-                windowAndroid);
-
-        runAllAsyncTasks();
+            runAllAsyncTasks();
+        } finally {
+            FileProviderUtils.setFileProviderUtil(null);
+        }
     }
 
     @Test

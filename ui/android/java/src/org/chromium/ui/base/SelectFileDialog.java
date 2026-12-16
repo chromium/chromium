@@ -19,6 +19,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.Process;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.text.TextUtils;
@@ -65,10 +66,13 @@ import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * A dialog that is triggered from a file input field that allows a user to select a file based on a
@@ -944,18 +948,174 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
         return photoFile;
     }
 
-    // TODO(crbug.com/41484704): Merge the Chrome and WebView implementations
-    // of isPathUnderAppDir into one.
-    private static boolean isPathUnderAppDir(String path, Context context) {
-        File file = new File(path);
-        File dataDir = ContextCompat.getDataDir(context);
-        assumeNonNull(dataDir);
+    @VisibleForTesting
+    static boolean isPathUnderAppDir(String path, Context context) {
+        return isPathUnderAppDir(path, getAppDirPrefixes(context));
+    }
+
+    private static boolean isPathUnderAppDir(String path, Set<Path> appDirPrefixes) {
+        assert !ThreadUtils.runningOnUiThread();
+        if (appDirPrefixes.isEmpty()) return true;
+        Path pathCanonical;
         try {
-            String pathCanonical = file.getCanonicalPath();
-            String dataDirCanonical = dataDir.getCanonicalPath();
-            return pathCanonical.startsWith(dataDirCanonical);
+            pathCanonical = new File(path).getCanonicalFile().toPath();
         } catch (Exception e) {
-            return false;
+            return true;
+        }
+        for (Path appDirPrefix : appDirPrefixes) {
+            if (startsWithIgnoreCase(pathCanonical, appDirPrefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean startsWithIgnoreCase(Path path, Path prefix) {
+        int prefixCount = prefix.getNameCount();
+        if (prefixCount == 0 || path.getNameCount() < prefixCount) return false;
+        if (!Objects.equals(path.getRoot(), prefix.getRoot())) return false;
+        for (int i = 0; i < prefixCount; i++) {
+            if (!path.getName(i).toString().equalsIgnoreCase(prefix.getName(i).toString())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Android UserHandle.PER_USER_RANGE (uid = userId * PER_USER_RANGE + appId).
+    private static final int PER_USER_RANGE = 100000;
+    // Android 11+ per-user FUSE/bind-mount storage views under /mnt/<view>/<userId>/...
+    private static final String[] MNT_PER_USER_VIEWS = {
+        "pass_through", "user", "androidwritable", "installer"
+    };
+    // Android 10 (API 29) sdcardfs storage views under /mnt/runtime/<view>/...
+    private static final String[] MNT_RUNTIME_VIEWS = {"default", "read", "write", "full"};
+
+    @SuppressWarnings("deprecation")
+    private static Set<Path> getAppDirPrefixes(Context context) {
+        assert !ThreadUtils.runningOnUiThread();
+        File dataDir;
+        try {
+            dataDir = ContextCompat.getDataDir(context);
+        } catch (RuntimeException e) {
+            return Collections.emptySet();
+        }
+        if (dataDir == null) return Collections.emptySet();
+
+        Set<Path> prefixes = new HashSet<>();
+        String userId = String.valueOf(Process.myUid() / PER_USER_RANGE);
+        try {
+            addPathAndAliases(prefixes, dataDir, userId);
+        } catch (RuntimeException e) {
+            return Collections.emptySet();
+        }
+        String packageName = context.getPackageName();
+        addAppDirPrefixes(
+                prefixes,
+                () -> {
+                    Context deContext = context.createDeviceProtectedStorageContext();
+                    return new @Nullable File[] {
+                        deContext != null ? ContextCompat.getDataDir(deContext) : null
+                    };
+                },
+                null,
+                userId);
+        addAppDirPrefixes(
+                prefixes,
+                () -> ContextCompat.getExternalFilesDirs(context, null),
+                packageName,
+                userId);
+        addAppDirPrefixes(
+                prefixes, () -> ContextCompat.getExternalCacheDirs(context), packageName, userId);
+        addAppDirPrefixes(prefixes, context::getObbDirs, null, userId);
+        addAppDirPrefixes(prefixes, context::getExternalMediaDirs, null, userId);
+        return prefixes;
+    }
+
+    /**
+     * Collects app-private directory prefixes from {@code dirsSupplier}. When {@code
+     * parentPackageDirName} is non-empty (for {@code files/} and {@code cache/} subdirectories
+     * under {@code Android/data/<pkg>}), also adds the matching {@code <pkg>} parent directory;
+     * {@code obb/} and {@code media/} getters already return the package root and pass null.
+     */
+    private static void addAppDirPrefixes(
+            Set<Path> prefixes,
+            Supplier<@Nullable File @Nullable []> dirsSupplier,
+            @Nullable String parentPackageDirName,
+            String userId) {
+        @Nullable File @Nullable [] dirs;
+        try {
+            dirs = dirsSupplier.get();
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (dirs == null) return;
+        for (File dir : dirs) {
+            if (dir == null) continue;
+            try {
+                addPathAndAliases(prefixes, dir, userId);
+                if (!TextUtils.isEmpty(parentPackageDirName)) {
+                    File parent = dir.getParentFile();
+                    if (parent != null && parentPackageDirName.equalsIgnoreCase(parent.getName())) {
+                        addPathAndAliases(prefixes, parent, userId);
+                    }
+                }
+            } catch (RuntimeException e) {
+                // Ignore malformed optional storage entries.
+            }
+        }
+    }
+
+    private static void addPathAndAliases(Set<Path> prefixes, File dir, String userId) {
+        Path normalized = dir.toPath().toAbsolutePath().normalize();
+        prefixes.add(normalized);
+        addMountAliasPrefixes(prefixes, normalized, userId);
+        try {
+            Path canonical = dir.getCanonicalFile().toPath();
+            if (prefixes.add(canonical)) {
+                addMountAliasPrefixes(prefixes, canonical, userId);
+            }
+        } catch (Exception e) {
+            // Normalized path above was already added; ignore uncanonicalizable volumes.
+        }
+    }
+
+    private static void addMountAliasPrefixes(Set<Path> prefixes, Path dirPath, String userId) {
+        int count = dirPath.getNameCount();
+        if (count < 3) return;
+        String rootDir = dirPath.getName(0).toString();
+        if (rootDir.equalsIgnoreCase("data")) {
+            String second = dirPath.getName(1).toString();
+            if (second.equalsIgnoreCase("user") && count >= 4) {
+                // Zygote bind-mounts /data/user/<userId> onto /data/data (HSUM / Android 11+).
+                prefixes.add(Paths.get("/data/data").resolve(dirPath.subpath(3, count)));
+            } else if (second.equalsIgnoreCase("data")) {
+                prefixes.add(Paths.get("/data/user", userId).resolve(dirPath.subpath(2, count)));
+            }
+            return;
+        }
+        if (!rootDir.equalsIgnoreCase("storage")) return;
+        String vol = dirPath.getName(1).toString();
+        if (vol.equalsIgnoreCase("emulated") && count >= 4) {
+            String pathUserId = dirPath.getName(2).toString();
+            Path rel = dirPath.subpath(3, count);
+            prefixes.add(Paths.get("/data/media", pathUserId).resolve(rel));
+            for (String view : MNT_PER_USER_VIEWS) {
+                prefixes.add(
+                        Paths.get("/mnt", view, pathUserId, "emulated", pathUserId).resolve(rel));
+            }
+            for (String view : MNT_RUNTIME_VIEWS) {
+                prefixes.add(Paths.get("/mnt/runtime", view, "emulated", pathUserId).resolve(rel));
+            }
+        } else if (!vol.equalsIgnoreCase("emulated") && !vol.equalsIgnoreCase("self")) {
+            Path rel = dirPath.subpath(2, count);
+            prefixes.add(Paths.get("/mnt/media_rw", vol).resolve(rel));
+            for (String view : MNT_PER_USER_VIEWS) {
+                prefixes.add(Paths.get("/mnt", view, userId, vol).resolve(rel));
+            }
+            for (String view : MNT_RUNTIME_VIEWS) {
+                prefixes.add(Paths.get("/mnt/runtime", view, vol).resolve(rel));
+            }
         }
     }
 
@@ -984,6 +1144,11 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
     }
 
     public static boolean isContentUriUnderAppDir(Uri uri, Context context) {
+        return isContentUriUnderAppDir(uri, context, /* appDirPrefixes= */ null);
+    }
+
+    private static boolean isContentUriUnderAppDir(
+            Uri uri, Context context, @Nullable Set<Path> appDirPrefixes) {
         assert !ThreadUtils.runningOnUiThread();
         // Re-parse the URI string since native opens the string form via Uri.parse().
         Uri normalized = uri.normalizeScheme();
@@ -999,6 +1164,7 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
                 || owner == ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP) {
             return true;
         }
+        String filePathStr;
         try (ParcelFileDescriptor pfd =
                 context.getContentResolver().openFileDescriptor(parsed, "r")) {
             if (pfd == null) return false;
@@ -1006,10 +1172,13 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
             // Use the file descriptor to find out the read file path thru symbolic link.
             Path fdPath = Paths.get("/proc/self/fd/" + fd);
             Path filePath = Files.readSymbolicLink(fdPath);
-            return isPathUnderAppDir(filePath.toString(), context);
+            filePathStr = filePath.toString();
         } catch (Exception e) {
             return false;
         }
+        if (!filePathStr.startsWith("/")) return false;
+        Set<Path> prefixes = appDirPrefixes != null ? appDirPrefixes : getAppDirPrefixes(context);
+        return isPathUnderAppDir(filePathStr, prefixes);
     }
 
     // WindowAndroid.IntentCallback:
@@ -1035,7 +1204,10 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
         if (results == null || (results.getData() == null && (results.getClipData() == null))) {
             // If we have a successful return but no data, then assume this is the camera returning
             // the photo that we requested.
-            assumeNonNull(mCameraOutputUri);
+            if (mCameraOutputUri == null) {
+                onFileNotSelected();
+                return;
+            }
             // If the uri is a file, we need to convert it to the absolute path or otherwise
             // android cannot handle it correctly on some earlier versions.
             // http://crbug.com/423338.
@@ -1044,19 +1216,12 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
                             ? mCameraOutputUri.getPath()
                             : mCameraOutputUri.toString();
 
-            if (!isPathUnderAppDir(
-                    mCameraOutputUri.getSchemeSpecificPart(),
-                    mWindowAndroid.getApplicationContext())) {
-                onFileSelected(
-                        mNativeSelectFileDialog, path, mCameraOutputUri.getLastPathSegment());
-                // Broadcast to the media scanner that there's a new photo on the device so it will
-                // show up right away in the gallery (rather than waiting until the next time the
-                // media scanner runs).
-                mWindowAndroid.sendBroadcast(
-                        new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mCameraOutputUri));
-            } else {
-                onFileNotSelected();
-            }
+            onFileSelected(mNativeSelectFileDialog, path, mCameraOutputUri.getLastPathSegment());
+            // Broadcast to the media scanner that there's a new photo on the device so it will
+            // show up right away in the gallery (rather than waiting until the next time the
+            // media scanner runs).
+            mWindowAndroid.sendBroadcast(
+                    new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mCameraOutputUri));
             return;
         }
 
@@ -1317,6 +1482,7 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
         @SuppressLint("NewApi")
         public String @Nullable [] doInBackground() {
             String[] displayNames = new String[mUris.length];
+            @Nullable Set<Path> appDirPrefixes = null;
             try {
                 for (int i = 0; i < mUris.length; i++) {
                     // The selected files must be returned as a list of absolute paths. A MIUI 8.5
@@ -1334,12 +1500,21 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
                         // redirected to a different file. Reject anything that does not
                         // resolve to an existing regular file outside the app data dir.
                         String resolved = resolveRegularFilePath(mUris[i].getPath());
-                        if (resolved == null || isPathUnderAppDir(resolved, mContext)) {
+                        if (resolved == null) {
+                            return null;
+                        }
+                        if (appDirPrefixes == null) {
+                            appDirPrefixes = getAppDirPrefixes(mContext);
+                        }
+                        if (isPathUnderAppDir(resolved, appDirPrefixes)) {
                             return null;
                         }
                         mFilePaths[i] = resolved;
                     } else if (ContentResolver.SCHEME_CONTENT.equals(mUris[i].getScheme())) {
-                        if (isContentUriUnderAppDir(mUris[i], mContext)) {
+                        if (appDirPrefixes == null) {
+                            appDirPrefixes = getAppDirPrefixes(mContext);
+                        }
+                        if (isContentUriUnderAppDir(mUris[i], mContext, appDirPrefixes)) {
                             return null;
                         }
                         mFilePaths[i] = mUris[i].toString();
