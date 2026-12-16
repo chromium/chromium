@@ -28,6 +28,13 @@ promise_test(async (t) => {
   let colorSib1DuringNested = null;
   let colorSib2DuringNested = null;
   let colorSib1DuringNoSourceNested = null;
+  const pendingResolvers = [];
+
+  t.add_cleanup(() => {
+    for (const resolve of pendingResolvers) {
+      resolve();
+    }
+  });
 
   const blurPromise = new Promise((resolve) => {
     focusable.addEventListener("blur", () => {
@@ -56,7 +63,9 @@ promise_test(async (t) => {
     } else {
       e.intercept({
         handler() {
-          return new Promise(() => {});
+          return new Promise((resolve) => {
+            pendingResolvers.push(resolve);
+          });
         }
       });
     }
@@ -64,6 +73,12 @@ promise_test(async (t) => {
 
   a1.click();
   await blurPromise;
+
+  const transitionFinished = navigation.transition?.finished;
+  for (const resolve of pendingResolvers) {
+    resolve();
+  }
+  await transitionFinished;
 
   assert_equals(colorSib1DuringNested, "rgb(0, 0, 0)",
                 "previous :navigation-source sibling should update immediately");
