@@ -247,6 +247,10 @@ class WPTAdapter:
                     )
                 )
             ]
+        if self.options.log_raw:
+            runner_options.log_raw = [
+                mozlog.commandline.log_file(self.options.log_raw)
+            ]
 
         # Dump `*-{actual,expected}.png` screenshots for all failures like
         # `run_web_tests.py` does. See crbug.com/40947531.

@@ -591,6 +591,16 @@ class WPTAdapterTest(unittest.TestCase):
             run_info = self._read_run_info(options)
             self.assertTrue(run_info['sanitizer_enabled'])
 
+    def test_log_raw(self):
+        adapter = WPTAdapter.from_args(
+            self.host,
+            ['--no-manifest-update', '--log-raw=/tmp/raw.log'],
+            'test-linux-trusty',
+        )
+        with adapter.test_env() as options:
+            self.assertEqual(len(options.log_raw), 1)
+            self.assertEqual(options.log_raw[0].name, '/tmp/raw.log')
+
     def test_retry_unexpected(self):
         self.fs.write_text_file(
             self.finder.path_from_web_tests('TestLists', 'Default.txt'),

@@ -370,6 +370,11 @@ def add_results_options_group(
                 'reported as expected.'
             ),
         )
+        results_group.add_argument(
+            '--log-raw',
+            metavar='PATH',
+            help='Path to write the mozlog raw log, like `wpt run --log-raw`.',
+        )
 
 
 def add_testing_options_group(
