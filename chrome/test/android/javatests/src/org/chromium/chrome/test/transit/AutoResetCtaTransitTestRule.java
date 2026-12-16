@@ -49,6 +49,7 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
 
     private final boolean mClearAllTabState;
     private final ChromeNightModeState mNightMode = new ChromeNightModeState();
+    private final ChromeRtlState mRtl = new ChromeRtlState();
 
     /** Create with {@link ChromeTransitTestRules#autoResetCtaActivityRule()}. */
     AutoResetCtaTransitTestRule(boolean clearAllTabState) {
@@ -84,6 +85,28 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
         mNightMode.setRequested(nightModeEnabled);
     }
 
+    /**
+     * Requests a ChromeTabbedActivity launched with {@link
+     * org.chromium.ui.base.LocalizationUtils#isLayoutRtl()} set to {@code rtlEnabled} for this
+     * test.
+     *
+     * <p>Unlike {@link #setNightModeEnabled(boolean)}, this only overrides {@link
+     * org.chromium.ui.base.LocalizationUtils#isLayoutRtl()} (and its native {@code
+     * l10n_util::IsLayoutRtl()} cache). Android {@code Configuration}/{@code View} layout
+     * direction, {@code layout-ldrtl} resources, and native {@code base::i18n::IsRTL()} remain
+     * unchanged.
+     *
+     * <p>Call before startOn*(), e.g. from the test constructor (for {@code @ClassParameter}) or
+     * from a {@code @UseMethodParameterBefore} method. The Activity is reused while the layout
+     * direction stays the same and relaunched fresh only when it changes (at most once per class
+     * from the default LTR Activity when grouped with {@link LayoutDirectionParams}).
+     *
+     * <p>Tests that do not call this get the system default layout direction.
+     */
+    public void setRtlEnabled(boolean rtlEnabled) {
+        mRtl.setRequested(rtlEnabled);
+    }
+
     private void evaluateWithResetAndCleanup(Statement batchedStatement) throws Throwable {
         ensureActivityInInitialState();
         Throwable failure = null;
@@ -112,8 +135,8 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
     @VisibleForTesting
     void ensureActivityInInitialState() {
         ChromeTabbedActivity cta = getReusableActivity();
-        if (mNightMode.needsLaunchBeforeTest(cta)) {
-            relaunchForNightMode();
+        if (mNightMode.needsLaunchBeforeTest(cta) || mRtl.needsLaunchBeforeTest(cta)) {
+            relaunchForConfiguration();
         } else if (cta == null) {
             launchFreshActivity();
         } else {
@@ -174,10 +197,16 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
                         : new WeakReference<>(activity);
     }
 
-    private void relaunchForNightMode() {
+    private void relaunchForConfiguration() {
         finishAllActivities();
         mActivityTestRule.setActivity(null);
-        mNightMode.launchWithAppliedPreference(this::launchFreshActivity);
+        boolean applyNightMode = mNightMode.needsRelaunch(/* activity= */ null);
+        boolean applyRtl = mRtl.needsRelaunch(/* activity= */ null);
+        if (applyNightMode) mNightMode.applyPreference();
+        if (applyRtl) mRtl.applyPreference();
+        ChromeTabbedActivity cta = launchFreshActivity();
+        if (applyNightMode) mNightMode.verifyLaunched(cta);
+        if (applyRtl) mRtl.verifyLaunched(cta);
     }
 
     /** Finishes all Activities (including already-finishing ones) so the next launch is fresh. */
@@ -202,9 +231,10 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
     public WebPageStation startOnBlankPage() {
         // TODO(crbug.com/543896771): Delete once AutoResetCtaTransitTestRule launches lazily.
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        if (mNightMode.needsRelaunch(
-                cta != null && !cta.isActivityFinishingOrDestroyed() ? cta : null)) {
-            relaunchForNightMode();
+        ChromeTabbedActivity liveCta =
+                cta != null && !cta.isActivityFinishingOrDestroyed() ? cta : null;
+        if (mNightMode.needsRelaunch(liveCta) || mRtl.needsRelaunch(liveCta)) {
+            relaunchForConfiguration();
         }
 
         // Empty in the first test, should be size 1+ from the second test onwards.
@@ -256,9 +286,10 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
     public static class CleanupHook implements ClassCleanupHook {
         @Override
         public void onAfterTestClass(Class<?> testClass) {
-            // Don't let the next class in the batch reuse an Activity themed by this one.
+            // Don't let the next class in the batch reuse an Activity configured by this one.
             ChromeNightModeState.resetAfterTestClass(
                     AutoResetCtaTransitTestRule::finishAllActivities);
+            ChromeRtlState.resetAfterTestClass(AutoResetCtaTransitTestRule::finishAllActivities);
         }
     }
 }

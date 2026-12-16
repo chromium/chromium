@@ -15,8 +15,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 
-import java.util.function.Supplier;
-
 /**
  * Tracks desired (per-test) and applied (process-wide) night mode state for batched Chrome Activity
  * test rules.
@@ -52,11 +50,11 @@ final class ChromeNightModeState {
     }
 
     /**
-     * Applies the requested theme setting (or clears it to follow the system default), invokes
-     * launch, and verifies the new Activity came up in the expected mode. Call while no Chrome
-     * Activity is alive so the new one is created with the mode instead of being recreated.
+     * Applies the requested theme setting (or clears it to follow the system default). Call while
+     * no Chrome Activity is alive so the new one is created with the mode instead of being
+     * recreated.
      */
-    void launchWithAppliedPreference(Supplier<? extends @Nullable Activity> launch) {
+    void applyPreference() {
         Log.i(TAG, "Launching Activity with night mode %s", mRequested);
         Boolean requested = mRequested;
         ThreadUtils.runOnUiThreadBlocking(
@@ -67,8 +65,10 @@ final class ChromeNightModeState {
                     }
                 });
         sApplied = requested;
+    }
 
-        Activity activity = launch.get();
+    /** Verifies the new Activity came up in the expected night mode. */
+    void verifyLaunched(@Nullable Activity activity) {
         boolean wantsNightMode = wantsNightMode();
         if (activity == null || isInNightMode(activity) != wantsNightMode) {
             throw new IllegalStateException(

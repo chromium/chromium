@@ -31,6 +31,7 @@ public class LocalizationUtils {
     public static final int LEFT_TO_RIGHT = 2;
 
     private static @Nullable Boolean sIsLayoutRtlForTesting;
+    private static @Nullable Boolean sPersistentIsLayoutRtlForTesting;
     private static volatile boolean sHasNativeLayoutRtlCache;
 
     private LocalizationUtils() {
@@ -62,6 +63,7 @@ public class LocalizationUtils {
      */
     public static boolean isLayoutRtl() {
         if (sIsLayoutRtlForTesting != null) return sIsLayoutRtlForTesting;
+        if (sPersistentIsLayoutRtlForTesting != null) return sPersistentIsLayoutRtlForTesting;
 
         return ContextUtils.getApplicationContext()
                         .getResources()
@@ -85,6 +87,18 @@ public class LocalizationUtils {
                     sIsLayoutRtlForTesting = null;
                     invalidateNativeLayoutRtlCache();
                 });
+    }
+
+    /**
+     * Sets (or clears, when {@code null}) a persistent layout RTL override without registering a
+     * per-method {@link ResettersForTesting} callback. Intended for batched Activity test rules
+     * that preserve the override across consecutive tests sharing an Activity and clear it in class
+     * teardown. Per-test overrides via {@link #setRtlForTesting(boolean)} take precedence and fall
+     * back to this value when reset at method teardown.
+     */
+    public static void setPersistentRtlForTesting(@Nullable Boolean shouldBeRtl) {
+        sPersistentIsLayoutRtlForTesting = shouldBeRtl;
+        invalidateNativeLayoutRtlCache();
     }
 
     private static void invalidateNativeLayoutRtlCache() {
