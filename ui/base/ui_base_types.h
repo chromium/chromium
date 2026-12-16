@@ -58,10 +58,12 @@ enum class ButtonStyle {
   kProminent,
 };
 
-// The class of window and its overall z-order. Only the Mac provides this
-// level of z-order granularity. For other platforms, which only provide a
-// distinction between "normal" and "always on top" windows, any of the values
-// here that aren't `kNormal` are treated equally as "always on top".
+// The class of window and its overall z-order. Only the Mac provides full
+// z-order granularity. On Windows, desktop widgets map all non-`kNormal` values
+// to always-on-top while keeping `kSecuritySurface` above other topmost
+// Chromium windows. For other platforms, which only provide a distinction
+// between "normal" and "always on top" windows, any of the values here that
+// aren't `kNormal` are treated equally as "always on top".
 // TODO(crbug.com/40237029): For non-desktop widgets on Linux and Windows,
 // this z-order currently does not have any effect.
 enum class ZOrderLevel {

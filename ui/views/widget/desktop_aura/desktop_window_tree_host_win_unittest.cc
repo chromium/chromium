@@ -53,6 +53,7 @@
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/compositor/compositor.h"
 #include "ui/display/display.h"
 #include "ui/display/display_switches.h"
@@ -2567,6 +2568,413 @@ TEST_F(DesktopWindowTreeHostWinFractionalScaleTest,
 
   EXPECT_EQ(gfx::Size(302, 152),
             widget->GetNativeWindow()->GetHost()->GetBoundsInPixels().size());
+}
+
+TEST_F(DesktopWindowTreeHostWinTest, SecuritySurfaceStaysAboveOtherTopmost) {
+  Widget owner_widget;
+  Widget::InitParams owner_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  owner_params.bounds = gfx::Rect(100, 100, 400, 400);
+  owner_widget.Init(std::move(owner_params));
+  owner_widget.Show();
+  HWND owner_hwnd =
+      owner_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+
+  Widget security_widget;
+  Widget::InitParams security_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  security_params.native_widget = new DesktopNativeWidgetAura(&security_widget);
+  security_params.parent = owner_widget.GetNativeView();
+  security_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  security_params.accept_events = false;
+  security_params.activatable = Widget::InitParams::Activatable::kNo;
+  security_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_widget.Init(std::move(security_params));
+  security_widget.Show();
+  HWND security_hwnd =
+      security_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(security_hwnd, owner_hwnd);
+
+  // Context-only topmost UI element (e.g. a tooltip) created and shown after
+  // the security surface must stack below it.
+  Widget tooltip_widget;
+  Widget::InitParams tooltip_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  tooltip_params.native_widget = new DesktopNativeWidgetAura(&tooltip_widget);
+  tooltip_params.context = owner_widget.GetNativeView();
+  tooltip_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  tooltip_params.accept_events = false;
+  tooltip_params.activatable = Widget::InitParams::Activatable::kNo;
+  tooltip_params.bounds = gfx::Rect(150, 150, 200, 100);
+  tooltip_widget.Init(std::move(tooltip_params));
+  tooltip_widget.Show();
+  HWND tooltip_hwnd =
+      tooltip_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(tooltip_hwnd, owner_hwnd);
+  ASSERT_NE(tooltip_hwnd, security_hwnd);
+
+  EXPECT_TRUE(security_widget.IsStackedAbove(tooltip_widget.GetNativeView()));
+  EXPECT_FALSE(tooltip_widget.IsStackedAbove(security_widget.GetNativeView()));
+
+  // A floating window must stay below the security surface on show,
+  // StackAtTop(), and Activate().
+  Widget floating_widget;
+  Widget::InitParams floating_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  floating_params.z_order = ui::ZOrderLevel::kFloatingWindow;
+  floating_params.bounds = gfx::Rect(150, 150, 200, 200);
+  floating_widget.Init(std::move(floating_params));
+  floating_widget.Show();
+  EXPECT_TRUE(security_widget.IsStackedAbove(floating_widget.GetNativeView()));
+
+  floating_widget.StackAtTop();
+  EXPECT_TRUE(security_widget.IsStackedAbove(floating_widget.GetNativeView()));
+
+  floating_widget.Activate();
+  EXPECT_TRUE(security_widget.IsStackedAbove(floating_widget.GetNativeView()));
+
+  // Promoting a normal window to kFloatingWindow must keep it topmost while
+  // still below the security surface, and demoting back to kNormal must clear
+  // WS_EX_TOPMOST.
+  Widget promoted_widget;
+  Widget::InitParams promoted_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  promoted_params.bounds = gfx::Rect(160, 160, 200, 200);
+  promoted_widget.Init(std::move(promoted_params));
+  promoted_widget.Show();
+
+  promoted_widget.SetZOrderLevel(ui::ZOrderLevel::kFloatingWindow);
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow, promoted_widget.GetZOrderLevel());
+  EXPECT_TRUE(security_widget.IsStackedAbove(promoted_widget.GetNativeView()));
+  EXPECT_TRUE(promoted_widget.IsStackedAbove(owner_widget.GetNativeView()));
+
+  promoted_widget.SetZOrderLevel(ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(ui::ZOrderLevel::kNormal, promoted_widget.GetZOrderLevel());
+  HWND promoted_hwnd =
+      promoted_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  EXPECT_EQ(0, ::GetWindowLong(promoted_hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST);
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       SecuritySurfaceReShownStaysAboveTopmostWidget) {
+  Widget owner_widget;
+  Widget::InitParams owner_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  owner_params.bounds = gfx::Rect(100, 100, 400, 400);
+  owner_widget.Init(std::move(owner_params));
+  owner_widget.Show();
+  HWND owner_hwnd =
+      owner_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+
+  Widget security_widget;
+  Widget::InitParams security_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  security_params.native_widget = new DesktopNativeWidgetAura(&security_widget);
+  security_params.context = owner_widget.GetNativeView();
+  security_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  security_params.accept_events = false;
+  security_params.activatable = Widget::InitParams::Activatable::kNo;
+  security_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_widget.Init(std::move(security_params));
+  security_widget.Show();
+  HWND security_hwnd =
+      security_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(security_hwnd, owner_hwnd);
+  security_widget.Hide();
+
+  Widget floating_widget;
+  Widget::InitParams floating_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  floating_params.native_widget = new DesktopNativeWidgetAura(&floating_widget);
+  floating_params.context = owner_widget.GetNativeView();
+  floating_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  floating_params.accept_events = false;
+  floating_params.activatable = Widget::InitParams::Activatable::kNo;
+  floating_params.bounds = gfx::Rect(150, 150, 200, 100);
+  floating_widget.Init(std::move(floating_params));
+  floating_widget.Show();
+  ASSERT_TRUE(floating_widget.IsStackedAbove(security_widget.GetNativeView()));
+
+  // Re-showing the hidden non-activatable security surface via ShowInactive()
+  // (SW_SHOWNOACTIVATE) must raise it above topmost windows shown while it was
+  // hidden.
+  security_widget.ShowInactive();
+  EXPECT_TRUE(security_widget.IsStackedAbove(floating_widget.GetNativeView()));
+
+  // Re-showing a topmost non-security widget via ShowInactive() must also keep
+  // it below the security surface.
+  floating_widget.Hide();
+  floating_widget.ShowInactive();
+  EXPECT_TRUE(security_widget.IsStackedAbove(floating_widget.GetNativeView()));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       PromoteToFloatingWhenSecuritySurfaceIsOnlyTopmost) {
+  Widget owner_widget;
+  Widget::InitParams owner_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  owner_params.bounds = gfx::Rect(100, 100, 400, 400);
+  owner_widget.Init(std::move(owner_params));
+  owner_widget.Show();
+
+  Widget security_widget;
+  Widget::InitParams security_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  security_params.native_widget = new DesktopNativeWidgetAura(&security_widget);
+  security_params.parent = owner_widget.GetNativeView();
+  security_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  security_params.activatable = Widget::InitParams::Activatable::kNo;
+  security_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_widget.Init(std::move(security_params));
+  security_widget.Show();
+
+  Widget promoted_widget;
+  Widget::InitParams promoted_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  promoted_params.bounds = gfx::Rect(160, 160, 200, 200);
+  promoted_widget.Init(std::move(promoted_params));
+  promoted_widget.Show();
+
+  promoted_widget.SetZOrderLevel(ui::ZOrderLevel::kFloatingWindow);
+  HWND promoted_hwnd =
+      promoted_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  EXPECT_NE(0, ::GetWindowLong(promoted_hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST);
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow, promoted_widget.GetZOrderLevel());
+  EXPECT_TRUE(security_widget.IsStackedAbove(promoted_widget.GetNativeView()));
+  EXPECT_TRUE(promoted_widget.IsStackedAbove(owner_widget.GetNativeView()));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       MultipleSecuritySurfacesPreserveRelativeOrder) {
+  Widget owner_widget;
+  Widget::InitParams owner_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  owner_params.bounds = gfx::Rect(100, 100, 400, 400);
+  owner_widget.Init(std::move(owner_params));
+  owner_widget.Show();
+  HWND owner_hwnd =
+      owner_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+
+  Widget security_parent;
+  Widget::InitParams parent_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  parent_params.native_widget = new DesktopNativeWidgetAura(&security_parent);
+  parent_params.parent = owner_widget.GetNativeView();
+  parent_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  parent_params.activatable = Widget::InitParams::Activatable::kNo;
+  parent_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_parent.Init(std::move(parent_params));
+  security_parent.Show();
+  HWND parent_hwnd =
+      security_parent.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(parent_hwnd, owner_hwnd);
+
+  Widget security_child;
+  Widget::InitParams child_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  child_params.native_widget = new DesktopNativeWidgetAura(&security_child);
+  child_params.parent = security_parent.GetNativeView();
+  child_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  child_params.activatable = Widget::InitParams::Activatable::kNo;
+  child_params.bounds = gfx::Rect(170, 170, 150, 80);
+  security_child.Init(std::move(child_params));
+  security_child.Show();
+  HWND child_hwnd =
+      security_child.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(child_hwnd, parent_hwnd);
+
+  ASSERT_TRUE(security_child.IsStackedAbove(security_parent.GetNativeView()));
+
+  Widget tooltip_widget;
+  Widget::InitParams tooltip_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  tooltip_params.native_widget = new DesktopNativeWidgetAura(&tooltip_widget);
+  tooltip_params.context = owner_widget.GetNativeView();
+  tooltip_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  tooltip_params.accept_events = false;
+  tooltip_params.activatable = Widget::InitParams::Activatable::kNo;
+  tooltip_params.bounds = gfx::Rect(150, 150, 200, 100);
+  tooltip_widget.Init(std::move(tooltip_params));
+  tooltip_widget.Show();
+
+  EXPECT_TRUE(security_child.IsStackedAbove(security_parent.GetNativeView()));
+  EXPECT_TRUE(security_parent.IsStackedAbove(tooltip_widget.GetNativeView()));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       TooltipOwnedBySecuritySurfaceStaysAboveOwner) {
+  Widget owner_widget;
+  Widget::InitParams owner_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  owner_params.bounds = gfx::Rect(100, 100, 400, 400);
+  owner_widget.Init(std::move(owner_params));
+  owner_widget.Show();
+  HWND owner_hwnd =
+      owner_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+
+  Widget security_widget;
+  Widget::InitParams security_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  security_params.native_widget = new DesktopNativeWidgetAura(&security_widget);
+  security_params.parent = owner_widget.GetNativeView();
+  security_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  security_params.activatable = Widget::InitParams::Activatable::kNo;
+  security_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_widget.Init(std::move(security_params));
+  security_widget.Show();
+  HWND security_hwnd =
+      security_widget.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_NE(security_hwnd, owner_hwnd);
+
+  Widget owned_tooltip;
+  Widget::InitParams tooltip_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  tooltip_params.native_widget = new DesktopNativeWidgetAura(&owned_tooltip);
+  tooltip_params.context = security_widget.GetNativeView();
+  tooltip_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  tooltip_params.accept_events = false;
+  tooltip_params.activatable = Widget::InitParams::Activatable::kNo;
+  tooltip_params.bounds = gfx::Rect(160, 160, 100, 50);
+  owned_tooltip.Init(std::move(tooltip_params));
+  owned_tooltip.Show();
+  HWND tooltip_hwnd =
+      owned_tooltip.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_EQ(security_hwnd, ::GetWindow(tooltip_hwnd, GW_OWNER));
+
+  EXPECT_TRUE(owned_tooltip.IsStackedAbove(security_widget.GetNativeView()));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       TooltipOwnedBySecuritySurfaceWithMultipleSurfaces) {
+  Widget lower_security;
+  Widget::InitParams lower_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  lower_params.native_widget = new DesktopNativeWidgetAura(&lower_security);
+  lower_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  lower_params.activatable = Widget::InitParams::Activatable::kNo;
+  lower_params.bounds = gfx::Rect(150, 150, 200, 100);
+  lower_security.Init(std::move(lower_params));
+  lower_security.Show();
+  HWND lower_hwnd =
+      lower_security.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+
+  Widget upper_security;
+  Widget::InitParams upper_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  upper_params.native_widget = new DesktopNativeWidgetAura(&upper_security);
+  upper_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  upper_params.activatable = Widget::InitParams::Activatable::kNo;
+  upper_params.bounds = gfx::Rect(160, 160, 200, 100);
+  upper_security.Init(std::move(upper_params));
+  upper_security.Show();
+  HWND upper_hwnd =
+      upper_security.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_TRUE(upper_security.IsStackedAbove(lower_security.GetNativeView()));
+
+  // A tooltip owned by the upper security surface must stay above its owner
+  // without pulling the upper surface behind the lower one.
+  Widget upper_tooltip;
+  Widget::InitParams upper_tooltip_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  upper_tooltip_params.native_widget =
+      new DesktopNativeWidgetAura(&upper_tooltip);
+  upper_tooltip_params.context = upper_security.GetNativeView();
+  upper_tooltip_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  upper_tooltip_params.accept_events = false;
+  upper_tooltip_params.activatable = Widget::InitParams::Activatable::kNo;
+  upper_tooltip_params.bounds = gfx::Rect(170, 170, 100, 50);
+  upper_tooltip.Init(std::move(upper_tooltip_params));
+  upper_tooltip.Show();
+  ASSERT_EQ(
+      upper_hwnd,
+      ::GetWindow(
+          upper_tooltip.GetNativeWindow()->GetHost()->GetAcceleratedWidget(),
+          GW_OWNER));
+  EXPECT_TRUE(upper_tooltip.IsStackedAbove(upper_security.GetNativeView()));
+  EXPECT_TRUE(upper_security.IsStackedAbove(lower_security.GetNativeView()));
+
+  upper_tooltip.StackAtTop();
+  EXPECT_TRUE(upper_tooltip.IsStackedAbove(upper_security.GetNativeView()));
+  EXPECT_TRUE(upper_security.IsStackedAbove(lower_security.GetNativeView()));
+
+  // A tooltip owned by the lower security surface must stay above its owner
+  // while remaining below the unrelated upper security surface.
+  Widget lower_tooltip;
+  Widget::InitParams lower_tooltip_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_TOOLTIP);
+  lower_tooltip_params.native_widget =
+      new DesktopNativeWidgetAura(&lower_tooltip);
+  lower_tooltip_params.context = lower_security.GetNativeView();
+  lower_tooltip_params.z_order = ui::ZOrderLevel::kFloatingUIElement;
+  lower_tooltip_params.accept_events = false;
+  lower_tooltip_params.activatable = Widget::InitParams::Activatable::kNo;
+  lower_tooltip_params.bounds = gfx::Rect(170, 170, 100, 50);
+  lower_tooltip.Init(std::move(lower_tooltip_params));
+  lower_tooltip.Show();
+  HWND lower_tooltip_hwnd =
+      lower_tooltip.GetNativeWindow()->GetHost()->GetAcceleratedWidget();
+  ASSERT_EQ(lower_hwnd, ::GetWindow(lower_tooltip_hwnd, GW_OWNER));
+  EXPECT_TRUE(upper_security.IsStackedAbove(lower_tooltip.GetNativeView()));
+  EXPECT_TRUE(lower_tooltip.IsStackedAbove(lower_security.GetNativeView()));
+
+  // Raising `lower_tooltip` without raising its `kSecuritySurface` owner must
+  // keep it below `upper_security` and above `lower_security`. (`StackAtTop()`
+  // omits SWP_NOOWNERZORDER and raises `lower_security` itself above
+  // `upper_security`.)
+  ::SetWindowPos(lower_tooltip_hwnd, HWND_TOP, 0, 0, 0, 0,
+                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  EXPECT_TRUE(upper_security.IsStackedAbove(lower_tooltip.GetNativeView()));
+  EXPECT_TRUE(lower_tooltip.IsStackedAbove(lower_security.GetNativeView()));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       DemotedSecuritySurfaceDoesNotConstrainTopmost) {
+  Widget security_widget;
+  Widget::InitParams security_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  security_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  security_params.bounds = gfx::Rect(150, 150, 200, 100);
+  security_widget.Init(std::move(security_params));
+  security_widget.Show();
+
+  security_widget.SetZOrderLevel(ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(ui::ZOrderLevel::kNormal, security_widget.GetZOrderLevel());
+
+  Widget floating_widget;
+  Widget::InitParams floating_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  floating_params.z_order = ui::ZOrderLevel::kFloatingWindow;
+  floating_params.bounds = gfx::Rect(150, 150, 200, 100);
+  floating_widget.Init(std::move(floating_params));
+  floating_widget.Show();
+
+  EXPECT_TRUE(floating_widget.IsStackedAbove(security_widget.GetNativeView()));
+
+  // Demoting a security surface to kFloatingWindow while another security
+  // surface is active must stack it below the remaining security surface.
+  Widget remaining_security;
+  Widget::InitParams remaining_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  remaining_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  remaining_params.bounds = gfx::Rect(150, 150, 200, 100);
+  remaining_security.Init(std::move(remaining_params));
+  remaining_security.Show();
+
+  Widget demoted_security;
+  Widget::InitParams demoted_params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  demoted_params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  demoted_params.bounds = gfx::Rect(160, 160, 200, 100);
+  demoted_security.Init(std::move(demoted_params));
+  demoted_security.Show();
+  ASSERT_TRUE(
+      demoted_security.IsStackedAbove(remaining_security.GetNativeView()));
+
+  demoted_security.SetZOrderLevel(ui::ZOrderLevel::kFloatingWindow);
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow,
+            demoted_security.GetZOrderLevel());
+  EXPECT_TRUE(
+      remaining_security.IsStackedAbove(demoted_security.GetNativeView()));
 }
 
 }  // namespace test

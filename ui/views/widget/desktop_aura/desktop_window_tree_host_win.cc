@@ -21,9 +21,11 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/no_destructor.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "base/win/win_util.h"
@@ -47,6 +49,7 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/base/win/event_creation_utils.h"
 #include "ui/base/win/hwnd_metrics.h"
 #include "ui/base/win/win_cursor.h"
@@ -162,6 +165,21 @@ DWORD GetExclusionAffinity() {
              : WDA_MONITOR;
 }
 
+// Returns true if `window` is owned, directly or transitively, by `owner`.
+bool IsOwnedBy(HWND window, HWND owner) {
+  // Guard against infinite loops if an external process or cyclic ownership
+  // breaks the assumption that the owner chain ends with null.
+  constexpr int kMaxOwnerDepth = 32;
+  HWND current = ::GetWindow(window, GW_OWNER);
+  for (int depth = 0; current && depth < kMaxOwnerDepth; ++depth) {
+    if (current == owner) {
+      return true;
+    }
+    current = ::GetWindow(current, GW_OWNER);
+  }
+  return false;
+}
+
 // Enumerates all visible top-level windows owned by the given hwnd on the
 // current thread and applies the given display affinity to them.
 void ApplyAffinityToOwnedWindows(HWND owner_hwnd, DWORD affinity) {
@@ -182,20 +200,160 @@ void ApplyAffinityToOwnedWindows(HWND owner_hwnd, DWORD affinity) {
           return TRUE;
         }
         EnumData* enum_data = reinterpret_cast<EnumData*>(lParam);
-        HWND current_owner = ::GetWindow(hwnd, GW_OWNER);
-        // Guard against infinite loops if an external process or cyclic
-        // ownership breaks the assumption that the owner chain ends with null.
-        constexpr int kMaxOwnerDepth = 32;
-        for (int depth = 0; current_owner && depth < kMaxOwnerDepth; ++depth) {
-          if (current_owner == enum_data->owner) {
-            SetDisplayAffinityIfChanged(hwnd, enum_data->affinity);
-            break;
-          }
-          current_owner = ::GetWindow(current_owner, GW_OWNER);
+        if (IsOwnedBy(hwnd, enum_data->owner)) {
+          SetDisplayAffinityIfChanged(hwnd, enum_data->affinity);
         }
         return TRUE;
       },
       reinterpret_cast<LPARAM>(&data));
+}
+
+struct SecuritySurfaceEntry {
+  raw_ref<DesktopWindowTreeHostWin> host;
+  HWND hwnd;
+};
+
+// Tracks live DesktopWindowTreeHostWin instances at
+// `ui::ZOrderLevel::kSecuritySurface` on the UI thread.
+std::vector<SecuritySurfaceEntry>& GetSecuritySurfaceEntries() {
+  static base::NoDestructor<std::vector<SecuritySurfaceEntry>> entries;
+  return *entries;
+}
+
+bool IsTopmost(HWND hwnd) {
+  return (::GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+}
+
+struct SecuritySurfaceZOrderInfo {
+  HWND lowest_security_hwnd = nullptr;
+  int lowest_security_rank = -1;
+  int self_rank = -1;
+  int insert_after_rank = -1;
+};
+
+struct SecuritySurfaceHWNDs {
+  // Visible, topmost `kSecuritySurface` HWNDs that do not own `self_hwnd`.
+  std::vector<HWND> constraining;
+  // Visible, topmost `kSecuritySurface` HWNDs that own `self_hwnd`, directly or
+  // transitively.
+  std::vector<HWND> owning;
+};
+
+// Collects visible, topmost `kSecuritySurface` HWNDs (excluding `self_host` and
+// `self_hwnd`), split into those that own `self_hwnd` and those that can
+// constrain it.
+SecuritySurfaceHWNDs CollectSecuritySurfaceHWNDs(
+    const DesktopWindowTreeHostWin& self_host,
+    HWND self_hwnd) {
+  const std::vector<SecuritySurfaceEntry>& entries =
+      GetSecuritySurfaceEntries();
+  SecuritySurfaceHWNDs result;
+  result.constraining.reserve(entries.size());
+  for (const SecuritySurfaceEntry& entry : entries) {
+    if (entry.host == self_host || !entry.hwnd || entry.hwnd == self_hwnd) {
+      continue;
+    }
+    if (!::IsWindow(entry.hwnd) || !::IsWindowVisible(entry.hwnd) ||
+        !IsTopmost(entry.hwnd)) {
+      continue;
+    }
+    if (IsOwnedBy(self_hwnd, entry.hwnd)) {
+      result.owning.push_back(entry.hwnd);
+    } else {
+      result.constraining.push_back(entry.hwnd);
+    }
+  }
+  return result;
+}
+
+// Walks the Win32 topmost z-order band from top to bottom until either all
+// constraining visible `kSecuritySurface` HWNDs have been visited or a visible
+// `kSecuritySurface` owning `self_hwnd` is reached. Stopping at an owning
+// security surface avoids trying to stack `self_hwnd` below security surfaces
+// behind its own owner (Win32 always keeps owned windows above their owner),
+// while still constraining `self_hwnd` below unrelated security surfaces above
+// its owner. Returns the lowest constraining surface visited along with the
+// z-order ranks of `self_hwnd` and `insert_after_hwnd` if they appear above the
+// stopping point.
+SecuritySurfaceZOrderInfo GetSecuritySurfaceZOrderInfo(
+    const DesktopWindowTreeHostWin& self_host,
+    HWND self_hwnd,
+    HWND insert_after_hwnd) {
+  SecuritySurfaceZOrderInfo info;
+  SecuritySurfaceHWNDs surfaces =
+      CollectSecuritySurfaceHWNDs(self_host, self_hwnd);
+  if (surfaces.constraining.empty()) {
+    return info;
+  }
+
+  const bool check_insert_after =
+      insert_after_hwnd && insert_after_hwnd != HWND_TOP &&
+      insert_after_hwnd != HWND_TOPMOST && insert_after_hwnd != HWND_BOTTOM &&
+      insert_after_hwnd != HWND_NOTOPMOST;
+
+  // Bound the walk because GetWindow(..., GW_HWNDNEXT) can loop if another
+  // thread concurrently reorders windows. Erase each matched entry so
+  // revisiting an HWND in a loop cannot double-count it and stop early.
+  constexpr int kMaxZOrderWalk = 256;
+  int rank = 0;
+  for (HWND cur = ::GetTopWindow(nullptr);
+       cur && rank < kMaxZOrderWalk && IsTopmost(cur);
+       cur = ::GetWindow(cur, GW_HWNDNEXT), ++rank) {
+    if (std::ranges::contains(surfaces.owning, cur)) {
+      break;
+    }
+    if (info.self_rank == -1 && cur == self_hwnd) {
+      info.self_rank = rank;
+    }
+    if (check_insert_after && info.insert_after_rank == -1 &&
+        cur == insert_after_hwnd) {
+      info.insert_after_rank = rank;
+    }
+    if (std::erase(surfaces.constraining, cur) > 0) {
+      info.lowest_security_hwnd = cur;
+      info.lowest_security_rank = rank;
+      if (surfaces.constraining.empty()) {
+        break;
+      }
+    }
+  }
+
+  return info;
+}
+
+// Adjusts `window_pos` so that `hwnd` stays below the lowest eligible visible
+// `kSecuritySurface` window in the topmost z-order band.
+void ConstrainWindowPosBelowSecuritySurfaces(
+    const DesktopWindowTreeHostWin& self_host,
+    HWND hwnd,
+    bool is_changing_z_order,
+    WINDOWPOS& window_pos) {
+  if (is_changing_z_order && (window_pos.hwndInsertAfter == HWND_BOTTOM ||
+                              window_pos.hwndInsertAfter == HWND_NOTOPMOST)) {
+    return;
+  }
+
+  const SecuritySurfaceZOrderInfo info = GetSecuritySurfaceZOrderInfo(
+      self_host, hwnd,
+      is_changing_z_order ? window_pos.hwndInsertAfter : nullptr);
+  if (!info.lowest_security_hwnd) {
+    return;
+  }
+
+  if (!is_changing_z_order) {
+    if (info.self_rank != -1 && info.self_rank < info.lowest_security_rank) {
+      window_pos.flags &= ~static_cast<UINT>(SWP_NOZORDER);
+      window_pos.hwndInsertAfter = info.lowest_security_hwnd;
+    }
+    return;
+  }
+
+  if (window_pos.hwndInsertAfter == HWND_TOP ||
+      window_pos.hwndInsertAfter == HWND_TOPMOST ||
+      (info.insert_after_rank != -1 &&
+       info.insert_after_rank < info.lowest_security_rank)) {
+    window_pos.hwndInsertAfter = info.lowest_security_hwnd;
+  }
 }
 
 }  // namespace
@@ -226,6 +384,10 @@ DesktopWindowTreeHostWin::DesktopWindowTreeHostWin(
       is_modal_(native_widget_delegate_->IsModal()) {}
 
 DesktopWindowTreeHostWin::~DesktopWindowTreeHostWin() {
+  std::erase_if(GetSecuritySurfaceEntries(),
+                [this](const SecuritySurfaceEntry& entry) {
+                  return entry.host == *this;
+                });
   ClearBackgroundPaintBrush();
   desktop_native_widget_aura_->OnDesktopWindowTreeHostDestroyed(this);
   // Normally HandleDestroying() destroys the compositor (which is called
@@ -314,6 +476,7 @@ void DesktopWindowTreeHostWin::Init(const Widget::InitParams& params) {
   gfx::Rect pixel_bounds =
       display::win::GetScreenWin()->DIPToScreenRect(nullptr, params.bounds);
   message_handler_->Init(parent_hwnd, pixel_bounds);
+  UpdateSecuritySurfaceRegistration();
 
   if (ShouldAddDWMBackdrop()) {
     DWM_SYSTEMBACKDROP_TYPE backdrop = DWMSBT_MAINWINDOW;
@@ -343,6 +506,10 @@ void DesktopWindowTreeHostWin::Init(const Widget::InitParams& params) {
   if (params.parent && params.type != views::Widget::InitParams::TYPE_MENU &&
       z_order_ != ui::ZOrderLevel::kSecuritySurface) {
     StackAbove(params.parent);
+  }
+  if (z_order_ != ui::ZOrderLevel::kNormal &&
+      z_order_ != ui::ZOrderLevel::kSecuritySurface) {
+    StackBelowSecuritySurfaces();
   }
 }
 
@@ -617,10 +784,15 @@ bool DesktopWindowTreeHostWin::HasCapture() const {
 
 void DesktopWindowTreeHostWin::SetZOrderLevel(ui::ZOrderLevel order) {
   z_order_ = order;
+  UpdateSecuritySurfaceRegistration();
   // Emulate the multiple window levels provided by other platforms by
-  // collapsing the z-order enum into kNormal = normal, everything else = always
-  // on top.
+  // collapsing non-normal levels into always-on-top while keeping
+  // kSecuritySurface above other topmost Chromium windows.
   message_handler_->SetAlwaysOnTop(order != ui::ZOrderLevel::kNormal);
+  if (order != ui::ZOrderLevel::kNormal &&
+      order != ui::ZOrderLevel::kSecuritySurface) {
+    StackBelowSecuritySurfaces();
+  }
 }
 
 ui::ZOrderLevel DesktopWindowTreeHostWin::GetZOrderLevel() const {
@@ -1298,6 +1470,7 @@ void DesktopWindowTreeHostWin::HandleDestroying() {
     return;
   }
   called_handle_destroying_ = true;
+  UpdateSecuritySurfaceRegistration();
   // Cancel any touch drag now, while the widget is intact. No further touch
   // events will arrive, and the drag client is destroyed before it can finish
   // the drag.
@@ -1660,7 +1833,9 @@ bool DesktopWindowTreeHostWin::PreHandleMSG(UINT message,
                                             WPARAM w_param,
                                             LPARAM l_param,
                                             LRESULT* result) {
-  if (message == WM_INITMENUPOPUP) {
+  if (message == WM_WINDOWPOSCHANGING) {
+    AdjustZOrderForSecuritySurfaces(l_param);
+  } else if (message == WM_INITMENUPOPUP) {
     // Intercept native popup menu initialization to propagate our capture
     // exclusion state to the native menu window. Since sub-menu windows are
     // created by Win32 after WM_INITMENUPOPUP returns, post a task to apply
@@ -1981,6 +2156,92 @@ void DesktopWindowTreeHostWin::SendTouchDragMouseEvent(
     return;
   }
   ui::SendMouseEvent(screen_point, flags);
+}
+
+void DesktopWindowTreeHostWin::UpdateSecuritySurfaceRegistration() {
+  std::vector<SecuritySurfaceEntry>& entries = GetSecuritySurfaceEntries();
+  HWND hwnd = (message_handler_ && !message_handler_->IsHeadless()) ? GetHWND()
+                                                                    : nullptr;
+  const bool should_register = z_order_ == ui::ZOrderLevel::kSecuritySurface &&
+                               !called_handle_destroying_ && hwnd != nullptr;
+  auto it =
+      std::ranges::find_if(entries, [this](const SecuritySurfaceEntry& entry) {
+        return entry.host == *this;
+      });
+  if (should_register) {
+    if (it == entries.end()) {
+      entries.push_back({raw_ref(*this), hwnd});
+    } else {
+      it->hwnd = hwnd;
+    }
+  } else if (it != entries.end()) {
+    entries.erase(it);
+  }
+}
+
+void DesktopWindowTreeHostWin::AdjustZOrderForSecuritySurfaces(LPARAM l_param) {
+  if (!message_handler_ || message_handler_->IsHeadless()) {
+    return;
+  }
+  HWND hwnd = GetHWND();
+  auto* window_pos = reinterpret_cast<WINDOWPOS*>(l_param);
+  if (!hwnd || !window_pos || (window_pos->flags & SWP_HIDEWINDOW)) {
+    return;
+  }
+
+  if (z_order_ == ui::ZOrderLevel::kSecuritySurface) {
+    // When a hidden security surface becomes visible via SW_SHOWNOACTIVATE,
+    // Win32 sets SWP_NOZORDER, leaving it behind any topmost windows shown
+    // while it was hidden. Raise it to the top of the topmost band on show.
+    if ((window_pos->flags & SWP_SHOWWINDOW) &&
+        (window_pos->flags & SWP_NOZORDER) && !IsVisible()) {
+      window_pos->flags &= ~static_cast<UINT>(SWP_NOZORDER);
+      window_pos->hwndInsertAfter = HWND_TOPMOST;
+    }
+    return;
+  }
+
+  const bool is_changing_z_order = !(window_pos->flags & SWP_NOZORDER);
+  const bool is_showing = (window_pos->flags & SWP_SHOWWINDOW) != 0;
+  if (GetSecuritySurfaceEntries().empty() ||
+      (!is_changing_z_order && !is_showing)) {
+    return;
+  }
+
+  // When promoting a non-topmost window via SetWindowPos(HWND_TOPMOST), Win32
+  // has not yet applied WS_EX_TOPMOST during WM_WINDOWPOSCHANGING and resolves
+  // HWND_TOPMOST to HWND_TOP (nullptr). Rewriting hwndInsertAfter here places
+  // the window below kSecuritySurface in a single z-order transition while
+  // still applying WS_EX_TOPMOST.
+  const bool is_promoting_to_topmost =
+      is_changing_z_order && z_order_ != ui::ZOrderLevel::kNormal &&
+      (window_pos->hwndInsertAfter == HWND_TOP ||
+       window_pos->hwndInsertAfter == HWND_TOPMOST);
+  if (!IsTopmost(hwnd) && !is_promoting_to_topmost) {
+    return;
+  }
+
+  ConstrainWindowPosBelowSecuritySurfaces(*this, hwnd, is_changing_z_order,
+                                          *window_pos);
+}
+
+void DesktopWindowTreeHostWin::StackBelowSecuritySurfaces() {
+  if (!message_handler_ || message_handler_->IsHeadless() ||
+      z_order_ == ui::ZOrderLevel::kSecuritySurface ||
+      GetSecuritySurfaceEntries().empty()) {
+    return;
+  }
+  HWND hwnd = GetHWND();
+  if (!hwnd || !IsTopmost(hwnd)) {
+    return;
+  }
+  const SecuritySurfaceZOrderInfo info =
+      GetSecuritySurfaceZOrderInfo(*this, hwnd, nullptr);
+  if (info.lowest_security_hwnd && info.self_rank != -1 &&
+      info.self_rank < info.lowest_security_rank) {
+    ::SetWindowPos(hwnd, info.lowest_security_hwnd, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

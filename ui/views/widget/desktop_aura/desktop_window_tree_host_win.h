@@ -332,6 +332,19 @@ class VIEWS_EXPORT DesktopWindowTreeHostWin
   // `send_mouse_event_callback_for_testing_` if set.
   void SendTouchDragMouseEvent(const gfx::Point& screen_point, int flags);
 
+  // Registers or unregisters this host in the UI-thread registry of active
+  // `ui::ZOrderLevel::kSecuritySurface` hosts.
+  void UpdateSecuritySurfaceRegistration();
+
+  // Adjusts an incoming WM_WINDOWPOSCHANGING request so visible
+  // `ui::ZOrderLevel::kSecuritySurface` windows remain above other topmost
+  // Chromium windows.
+  void AdjustZOrderForSecuritySurfaces(LPARAM l_param);
+
+  // Restacks this topmost window below any visible
+  // `ui::ZOrderLevel::kSecuritySurface` windows that do not own it.
+  void StackBelowSecuritySurfaces();
+
   std::unique_ptr<HWNDMessageHandler> message_handler_;
   std::unique_ptr<aura::client::FocusClient> focus_client_;
 
