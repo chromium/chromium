@@ -56,6 +56,7 @@ source_set("ui") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/autofill/ios/browser",
     "//components/google/core/common",
     "//components/password_manager/core/browser",
