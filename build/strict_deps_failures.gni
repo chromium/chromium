@@ -302,9 +302,6 @@ check_includes_strict_exceptions = [
     includer = "//third_party/openxr/*"
   },
   {
-    includer = "//third_party/pdfium/*"
-  },
-  {
     includer = "//third_party/perfetto/*"
   },
   {
