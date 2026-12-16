@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "base/functional/bind.h"
-#include "chrome/browser/extensions/api/bookmark_manager_private/bookmark_manager_private_api.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -43,8 +42,6 @@ ReadLaterSidePanelWebView::ReadLaterSidePanelWebView(
               /*esc_closes_ui=*/false)) {
   SetProperty(views::kElementIdentifierKey,
               kReadLaterSidePanelWebViewElementId);
-  extensions::BookmarkManagerPrivateDragEventRouter::CreateForWebContents(
-      contents_wrapper()->web_contents());
   BrowserWindowInterface& browser = scope.GetBrowserWindowInterface();
   active_tab_subscription_ = browser.RegisterActiveTabDidChange(
       base::BindRepeating(&ReadLaterSidePanelWebView::OnActiveTabChanged,
