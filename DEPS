@@ -1931,7 +1931,7 @@ deps = {
     'packages': [
       {
           'package': 'chromium/third_party/androidx',
-          'version': 'Brpsg2uddniFU1q_--O7gc7wJVsHCvk_6MCzkVngKgsC',
+          'version': '7eNUc3sevMvzAXrb6okf66amnvGtzMxMp3fTmAsTSzAC',
       },
     ],
     'condition': 'checkout_android and non_git_source',
