@@ -374,6 +374,42 @@ td button {
   padding: 0 8px;
 }
 
+.transcript {
+  max-height: 280px;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+
+/* One line per utterance, reply or tool call: time, speaker, text. */
+.transcript .line {
+  align-items: baseline;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 52px 72px minmax(0, 1fr);
+  line-height: 1.45;
+  padding: 4px 0;
+}
+
+.transcript .line + .line {
+  border-top: 1px solid #f1f3f4;
+}
+
+.transcript .time {
+  color: var(--idle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.transcript .who {
+  color: var(--idle);
+  font-weight: 500;
+}
+
+.transcript .line.model .who {
+  color: #1967d2;
+}
+
 .events {
   font-size: 12px;
   max-height: 220px;

@@ -5,8 +5,8 @@
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
  * TTC session. Shows pipeline health, turns with the exact audio sent and
- * received, tool calls traced to their effect, problems detected in real time
- * and the session's events.
+ * received, the transcript, tool calls traced to their effect, problems
+ * detected in real time and the session's events.
  */
 
 import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -59,6 +59,13 @@ const ERROR_KINDS = new Set([
 ]);
 // Shown in place of text that the record left out.
 const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
+// Events that end a run of transcript text, so that separate utterances
+// and replies get their own lines.
+const TRANSCRIPT_BREAKS =
+    new Set(['speech_start', 'turn_complete', 'interrupted']);
+// Events that change the transcript.
+const TRANSCRIPT_KINDS =
+    new Set(['transcript_in', 'transcript_out', ...TRANSCRIPT_BREAKS]);
 // How much input audio before and after the speech a turn's "Said" button
 // plays, and how much it plays when the start of the speech is unknown.
 const TURN_AUDIO_PADDING_MS = 300;
@@ -133,6 +140,9 @@ function onUpdate(
   const added = newEvents.slice(state.events.length - first);
   for (const event of added) {
     state.events.push(event);
+    if (TRANSCRIPT_KINDS.has(event.kind)) {
+      dirty.transcript = true;
+    }
     if (isListedEvent(event, showFrames)) {
       dirty.events = true;
     }
@@ -618,7 +628,7 @@ function renderToolCalls() {
 }
 
 // ---------------------------------------------------------------------------
-// Turns, events
+// Turns, transcript, events
 
 function countText(count: number|undefined): string {
   return count ? String(count) : '—';
@@ -710,11 +720,50 @@ function renderTurns() {
   }));
 }
 
+function transcriptLine(
+    tMs: number, who: string, text: HTMLElement,
+    className = ''): HTMLDivElement {
+  return el(
+      'div', {className: `line ${className}`.trim()},
+      el('span', {className: 'time'}, formatClock(tMs)),
+      el('span', {className: 'who'}, who), text);
+}
+
 // Whether `container` is scrolled to the end, so that it should stay there
 // when content is added.
 function isAtBottom(container: HTMLElement): boolean {
   return container.scrollTop + container.clientHeight >=
       container.scrollHeight - AT_BOTTOM_SLACK_PX;
+}
+
+function renderTranscript() {
+  const container = $('transcript');
+  const atBottom = isAtBottom(container);
+  const lines: HTMLDivElement[] = [];
+  let last: {who: string, text: HTMLElement}|null = null;
+  for (const event of state.events) {
+    if (TRANSCRIPT_BREAKS.has(event.kind)) {
+      last = null;
+    }
+    if (event.kind !== 'transcript_in' && event.kind !== 'transcript_out') {
+      continue;
+    }
+    const who = event.kind === 'transcript_in' ? 'You' : 'TTC';
+    if (last && last.who === who) {
+      last.text.textContent += event.label;
+      continue;
+    }
+    const text = el('span', {className: 'text'}, event.label);
+    lines.push(
+        transcriptLine(event.tMs, who, text, who === 'You' ? 'user' : 'model'));
+    last = {who, text};
+  }
+  container.replaceChildren(...lines);
+  $('transcript-empty').hidden = lines.length > 0;
+  container.hidden = lines.length === 0;
+  if (atBottom) {
+    container.scrollTop = container.scrollHeight;
+  }
 }
 
 function eventClass(event: TimelineEvent): string {
@@ -758,6 +807,10 @@ function renderDirtyLists() {
   if (dirty.turns) {
     dirty.turns = false;
     renderTurns();
+  }
+  if (dirty.transcript) {
+    dirty.transcript = false;
+    renderTranscript();
   }
   if (dirty.events) {
     dirty.events = false;

@@ -11,6 +11,7 @@ interface DirtyLists {
   problems: boolean;
   toolCalls: boolean;
   turns: boolean;
+  transcript: boolean;
   events: boolean;
 }
 
@@ -46,6 +47,7 @@ export const state: PageState = {
     problems: true,
     toolCalls: true,
     turns: true,
+    transcript: true,
     events: true,
   },
 };
@@ -55,6 +57,7 @@ export function markAllDirty() {
     problems: true,
     toolCalls: true,
     turns: true,
+    transcript: true,
     events: true,
   };
 }
