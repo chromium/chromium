@@ -7,8 +7,6 @@ package org.chromium.chrome.browser.hub;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import static org.chromium.base.GarbageCollectionTestUtils.canBeGarbageCollected;
-
 import android.view.View;
 
 import androidx.test.filters.MediumTest;
@@ -21,6 +19,7 @@ import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.memory.JavaHeapDumpGenerator;
 import org.chromium.base.test.transit.TrafficControl;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -94,10 +93,24 @@ public class HubGarbageCollectionTest {
         page = null;
 
         // 4. Assert GC.
-        boolean coordinatorGCed = canBeGarbageCollected(coordinatorRef);
-        boolean toolbarGCed = canBeGarbageCollected(toolbarRef);
-        boolean paneHostGCed = canBeGarbageCollected(paneHostRef);
-        boolean actionButtonGCed = canBeGarbageCollected(actionButtonRef);
+        try {
+            CriteriaHelper.pollInstrumentationThread(
+                    () -> {
+                        Runtime.getRuntime().gc();
+                        System.runFinalization();
+                        return coordinatorRef.get() == null
+                                && toolbarRef.get() == null
+                                && paneHostRef.get() == null
+                                && actionButtonRef.get() == null;
+                    });
+        } catch (CriteriaHelper.TimeoutException ignored) {
+            // Fall through to generate a heap dump and fail with the specific assertion below.
+        }
+
+        boolean coordinatorGCed = coordinatorRef.get() == null;
+        boolean toolbarGCed = toolbarRef.get() == null;
+        boolean paneHostGCed = paneHostRef.get() == null;
+        boolean actionButtonGCed = actionButtonRef.get() == null;
 
         if (!coordinatorGCed || !toolbarGCed || !paneHostGCed || !actionButtonGCed) {
             String filePath = activity.getCacheDir().getPath() + "/hub_leak.hprof";
