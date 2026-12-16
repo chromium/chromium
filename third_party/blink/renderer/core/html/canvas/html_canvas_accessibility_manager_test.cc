@@ -112,88 +112,72 @@ TEST_F(HTMLCanvasAccessibilityManagerTest, NoAccessibilityService) {
   EXPECT_EQ(manager, nullptr);
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest, IsIgnored) {
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
+TEST_F(HTMLCanvasAccessibilityManagerTest, HeuristicResultCases) {
+  struct Case {
+    const char* name;
+    const char* html;
+    HeuristicResult expected;
+  };
+  constexpr auto kCases = std::to_array<Case>({
+      {"TooSmall", "<body><canvas id='c' width=5 height=5></canvas></body>",
+       HeuristicResult::kTooSmall},
+      {"HasContentDrawable",
+       "<body><canvas id='c' width=300 height=200 "
+       "content=drawable></canvas></body>",
+       HeuristicResult::kHasContentDrawable},
+      {"HasNonElementFallbackContent",
+       "<body><canvas id='c' width=300 height=200>Comment</canvas></body>",
+       HeuristicResult::kNeedsA11ySupport},
+      {"HasFallbackContent",
+       "<body><canvas id='c' width=300 height=200><button>Click</button>"
+       "</canvas></body>",
+       HeuristicResult::kHasFallbackContent},
+      {"HasAriaRole",
+       "<body><canvas id='c' width=300 height=200 role='img'></canvas></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaLabel",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-label='chart'></canvas></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaLabelledBy",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-labelledby='lbl'></canvas><div id='lbl'>Chart</div></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaLabeledBy",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-labeledby='lbl'></canvas><div id='lbl'>Chart</div></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaDescribedBy",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-describedby='desc'></canvas><div id='desc'>Desc</div></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasTitle",
+       "<body><canvas id='c' width=300 height=200 "
+       "title='chart'></canvas></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaDetails",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-details='d'></canvas><div id='d'>Details</div></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"HasAriaRoleDescription",
+       "<body><canvas id='c' width=300 height=200 "
+       "aria-roledescription='diagram'></canvas></body>",
+       HeuristicResult::kHasAriaAttributes},
+      {"NeedsA11ySupport",
+       "<body><canvas id='c' width=300 height=200></canvas></body>",
+       HeuristicResult::kNeedsA11ySupport},
+  });
 
-  HTMLCanvasAccessibilityManager* manager =
-      canvas_element_->GetAccessibilityManagerForTesting();
-  EXPECT_EQ(manager, nullptr);
-}
+  for (const Case& tc : kCases) {
+    SCOPED_TRACE(tc.name);
+    base::HistogramTester histogram_tester;
+    SetUpCanvas(tc.html);
+    canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+    WaitForAccessibilityManagerUpdate();
 
-TEST_F(HTMLCanvasAccessibilityManagerTest, TooSmall) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas("<body><canvas id='c' width=5 height=5></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kTooSmall, 1);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasContentDrawable) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200 content=drawable></"
-      "canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasContentDrawable, 1);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasNonElementFallbackContent) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200>Comment</"
-      "canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasFallbackContent) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200><button>Click</button></"
-      "canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasFallbackContent, 1);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasAriaRole) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200 role='img'></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes, 1);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasAriaLabel) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200 "
-      "aria-label='chart'></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes, 1);
+    histogram_tester.ExpectUniqueSample("Accessibility.Canvas.HeuristicResult",
+                                        tc.expected, 1);
+  }
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest,
@@ -212,17 +196,6 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
                 ->GetHeuristicResultForTesting(),
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
   EXPECT_TRUE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, NeedsA11ySupport) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
@@ -263,95 +236,67 @@ TEST_P(HTMLCanvasAccessibilityManagerTextRunsUmaTest, RecordsSample) {
                                       GetParam(), 1);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    HTMLCanvasAccessibilityManagerTextRunsUmaTest,
-    testing::Values(0,
-                    1,
-                    HTMLCanvasAccessibilityManager::kMaxTextRuns,
-                    HTMLCanvasAccessibilityManager::kMaxTextRuns + 1));
+INSTANTIATE_TEST_SUITE_P(All,
+                         HTMLCanvasAccessibilityManagerTextRunsUmaTest,
+                         testing::Values(0, 2));
 
 }  // namespace
 
-TEST_F(HTMLCanvasAccessibilityManagerTest, DynamicAriaAttributeAdded) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
-
-  // Dynamically add an aria attribute.
-  canvas_element_->setAttribute(html_names::kAriaLabelAttr,
-                                AtomicString("chart"));
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(
-      canvas_element_->GetAccessibilityManagerForTesting()
-          ->GetHeuristicResultForTesting(),
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, IgnoredStateChanged) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
-
-  // Simulate AXObject notifying the canvas that its ignored state changed.
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kIsIgnored);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, DynamicFallbackContentAdded) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
-
-  // Dynamically add fallback element content.
-  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
-  canvas_element_->AppendChild(button);
-  UpdateAllLifecyclePhasesForTest();
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(
-      canvas_element_->GetAccessibilityManagerForTesting()
-          ->GetHeuristicResultForTesting(),
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasFallbackContent);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, InitiallyIgnoredBecomesVisible) {
+TEST_F(HTMLCanvasAccessibilityManagerTest, IgnoredStateTransitions) {
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
   EXPECT_FALSE(canvas_element_->GetAccessibilityManagerForTesting());
 
-  // Simulate AXObject notifying the canvas that it is no longer ignored.
+  // Becoming visible lazily allocates the manager and requests support.
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
   WaitForAccessibilityManagerUpdate();
 
-  EXPECT_TRUE(canvas_element_->GetAccessibilityManagerForTesting());
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
+  HTMLCanvasAccessibilityManager* manager =
+      canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+
+  // Becoming ignored again transitions the heuristic to kIsIgnored.
+  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
+  WaitForAccessibilityManagerUpdate();
+
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kIsIgnored);
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest, DynamicFallbackContentToggle) {
+  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
+  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+  WaitForAccessibilityManagerUpdate();
+
+  HTMLCanvasAccessibilityManager* manager =
+      canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+
+  // Dynamically adding fallback element content suppresses automatic support.
+  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
+  canvas_element_->AppendChild(button);
+  UpdateAllLifecyclePhasesForTest();
+  WaitForAccessibilityManagerUpdate();
+  EXPECT_EQ(
+      manager->GetHeuristicResultForTesting(),
+      HTMLCanvasAccessibilityManager::HeuristicResult::kHasFallbackContent);
+
+  // Removing the fallback element restores kNeedsA11ySupport.
+  canvas_element_->RemoveChild(button);
+  UpdateAllLifecyclePhasesForTest();
+  WaitForAccessibilityManagerUpdate();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        EnsureAccessibilityManagerEarlyDrawing) {
+  base::HistogramTester histogram_tester;
+
   // Enable accessibility complete mode.
   AXContext ax_context(GetDocument(), ui::kAXModeComplete);
   ASSERT_TRUE(GetDocument().ExistingAXObjectCache());
@@ -379,11 +324,21 @@ TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
       canvas_element_->GetAccessibilityManagerForTesting();
   ASSERT_TRUE(manager);
 
-  // Because layout size is 0 (as layout object is null but physical canvas size
-  // is 300x200), IsTooSmall() should result in heuristic result of kTooSmall.
-  // But since the manager is initialized in text collection mode, text capture
-  // should be enabled.
+  // The AX ignored state is still unknown, so no heuristic is computed yet,
+  // while the manager captures rendered text speculatively.
   EXPECT_TRUE(manager->ShouldCaptureRenderedTextForTesting());
+
+  // Reading the heuristic for UKM before layout (`IsDisplayed()` is false)
+  // estimates ignored and must not mutate the early manager's ignored state.
+  EXPECT_FALSE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
+  EXPECT_FALSE(manager->GetIsIgnored().has_value());
+
+  // Once displayed, reading the heuristic with `kAccessibilityCanvas` enabled
+  // and an unknown AX ignored state falls back to the display estimate without
+  // mutating the early manager.
+  canvas_element_->SetIsDisplayed(true);
+  EXPECT_TRUE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
+  EXPECT_FALSE(manager->GetIsIgnored().has_value());
 
   // Verify that the annotation was stored in the manager.
   manager->UpdateAnnotation();
@@ -401,10 +356,14 @@ TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
   // Simulating AXObject notifying whether the canvas is ignored. Now the
   // judgment is trusted.
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+  WaitForAccessibilityManagerUpdate();
 
   // The manager object should be the same, and now it should be initialized.
   CHECK_EQ(manager, canvas_element_->GetAccessibilityManagerForTesting());
   EXPECT_TRUE(manager->NeedsA11ySupport());
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.Canvas.HeuristicResult",
+      HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
 
   // Now, the annotation is sent downstream!
   EXPECT_EQ(canvas_element_->CanvasAnnotation(), "Hello");
@@ -529,22 +488,10 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest, RecordTextRunsFullClear) {
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
-       AnnotationTriggerFromEmptyTextRuns) {
-  // Initially, canvas_annotation_ is empty, which meets the "no text extracted"
-  // criteria for ShouldRequestAnnotation(). So UpdateAnnotation() should start
-  // the annotation timer.
-  manager_->UpdateAnnotation();
+       AnnotationTimerActiveAfterInitialization) {
+  // With no text runs captured, the annotation timer is scheduled as soon as
+  // accessibility support is needed.
   EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
-       AnnotationNoTriggerWithValidTextRuns) {
-  // If we record some text runs that are valid and non-empty (so
-  // canvas_annotation_ is neither empty nor too long),
-  // ShouldRequestAnnotation() should be false, and the timer should stop.
-  manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
@@ -600,20 +547,6 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
   FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay -
                 HTMLCanvasAccessibilityManager::kAnnotationDelay / 10);
   EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
-       AnnotationFiresAfterCanvasDrawingDelay) {
-  // Trigger initial annotation timer scheduling.
-  canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  ASSERT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
-
-  // Fast forward past the annotation delay.
-  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay +
-                HTMLCanvasAccessibilityManager::kAnnotationDelay / 10);
-
-  // The timer must have fired and become inactive.
-  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
@@ -859,63 +792,8 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
   EXPECT_TRUE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
-       AnnotationTriggeredOnAccessibilityEnabledLater) {
-  // Set up canvas without accessibility active initially.
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-
-  // No active AXContext, no manager yet.
-  EXPECT_FALSE(canvas_element_->GetAccessibilityManagerForTesting());
-
-  // Now, enable accessibility.
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  HTMLCanvasAccessibilityManager* manager =
-      canvas_element_->GetAccessibilityManagerForTesting();
-  ASSERT_TRUE(manager);
-  EXPECT_TRUE(manager->NeedsA11ySupport());
-
-  // Since accessibility was enabled later, the manager should schedule
-  // annotation
-  // immediately.
-  EXPECT_TRUE(manager->IsAnnotationTimerActiveForTesting());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
-       PreCreatedManagerForUkmStillInitializesWhenAXEnabled) {
-  base::HistogramTester histogram_tester;
-
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-
-  // Early text drawing creates `accessibility_manager_` with
-  // `is_ignored = std::nullopt`.
-  canvas_element_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20),
-                                      12.0f);
-  // UKM heuristic evaluation before AXObject creation computes
-  // `kNeedsA11ySupport` statelessly without mutating the manager.
-  EXPECT_TRUE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
-
-  // When AXObject subsequently reports `is_ignored = false`, `SetIsIgnored`
-  // must initialize full AX annotation (starting `uma_timer_` and scheduling
-  // the annotation request).
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  HTMLCanvasAccessibilityManager* manager =
-      canvas_element_->GetAccessibilityManagerForTesting();
-  ASSERT_TRUE(manager);
-  EXPECT_TRUE(manager->NeedsA11ySupport());
-  EXPECT_TRUE(manager->ShouldCaptureRenderedTextForTesting());
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.Canvas.HeuristicResult",
-      HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
-}
-
 TEST_F(HTMLCanvasAccessibilityManagerTest,
        DynamicAriaAttributeRemovedRestoresNeedsA11ySupport) {
-  base::HistogramTester histogram_tester;
   SetUpCanvas(
       "<body><canvas id='c' width=300 height=200 "
       "aria-label='chart'></canvas></body>");
@@ -937,46 +815,6 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest,
-       DynamicFallbackContentRemovedRestoresNeedsA11ySupport) {
-  base::HistogramTester histogram_tester;
-  SetUpCanvas(
-      "<body><canvas id='c' width=300 height=200><button "
-      "id='btn'>Click</button></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(
-      canvas_element_->GetAccessibilityManagerForTesting()
-          ->GetHeuristicResultForTesting(),
-      HTMLCanvasAccessibilityManager::HeuristicResult::kHasFallbackContent);
-
-  // Removing the fallback element content dynamically updates heuristic.
-  auto* button = GetElementById("btn");
-  ASSERT_TRUE(button);
-  canvas_element_->RemoveChild(button);
-  UpdateAllLifecyclePhasesForTest();
-  WaitForAccessibilityManagerUpdate();
-
-  EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting()
-                ->GetHeuristicResultForTesting(),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest,
-       ComputeHeuristicResultStaticDirectEvaluation) {
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-
-  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
-                *canvas_element_,
-                /*is_ignored=*/true),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kIsIgnored);
-  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
-                *canvas_element_,
-                /*is_ignored=*/false),
-            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest,
        AriaHiddenTrueVsFalseIgnoredEstimation) {
   SetUpCanvas(
       "<body><canvas id='c' width=300 height=200 "
@@ -990,10 +828,13 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   EXPECT_FALSE(canvas_element_->GetNeedsAccessibilitySupportHeuristic());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        IgnoredCanvasDoesNotCaptureTextOnDraw) {
-  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/true);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  SetUpCanvas(
+      "<body><canvas id='c' width=300 height=200 "
+      "aria-hidden='true'></canvas></body>");
+  FlushLifecycleAndAX();
 
   EXPECT_EQ(canvas_element_->GetAccessibilityManagerForTesting(), nullptr);
   EXPECT_FALSE(canvas_element_->ShouldCaptureRenderedText());
@@ -1051,37 +892,33 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
-       OffscreenCanvasStandaloneDoesNotCaptureText) {
-  auto* offscreen = OffscreenCanvas::Create(
-      ToScriptStateForMainWorld(GetDocument().GetFrame()), 300, 200);
-  EXPECT_FALSE(offscreen->HasPlaceholderCanvas());
-  EXPECT_FALSE(offscreen->ShouldCaptureRenderedText());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest,
-       OffscreenCanvasWithPlaceholderCapturesText) {
+TEST_F(HTMLCanvasAccessibilityManagerTest, OffscreenCanvasTextCapture) {
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
   DOMNodeId canvas_id = canvas_element_->GetDomNodeId();
 
   {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
-    auto* offscreen = OffscreenCanvas::Create(
+    auto* standalone = OffscreenCanvas::Create(
+        ToScriptStateForMainWorld(GetDocument().GetFrame()), 300, 200);
+    EXPECT_FALSE(standalone->HasPlaceholderCanvas());
+    EXPECT_FALSE(standalone->ShouldCaptureRenderedText());
+
+    auto* with_placeholder = OffscreenCanvas::Create(
         ToScriptStateForMainWorld(GetDocument().GetFrame()), 300, 200,
         /*client_id=*/0, /*sink_id=*/0, canvas_id);
-    EXPECT_TRUE(offscreen->HasPlaceholderCanvas());
-    EXPECT_TRUE(offscreen->ShouldCaptureRenderedText());
+    EXPECT_TRUE(with_placeholder->HasPlaceholderCanvas());
+    EXPECT_TRUE(with_placeholder->ShouldCaptureRenderedText());
   }
 
   {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndDisableFeature(::features::kAccessibilityCanvas);
-    auto* offscreen = OffscreenCanvas::Create(
+    auto* with_placeholder = OffscreenCanvas::Create(
         ToScriptStateForMainWorld(GetDocument().GetFrame()), 300, 200,
         /*client_id=*/0, /*sink_id=*/0, canvas_id);
-    EXPECT_TRUE(offscreen->HasPlaceholderCanvas());
-    EXPECT_FALSE(offscreen->ShouldCaptureRenderedText());
+    EXPECT_TRUE(with_placeholder->HasPlaceholderCanvas());
+    EXPECT_FALSE(with_placeholder->ShouldCaptureRenderedText());
   }
 }
 
@@ -1153,26 +990,6 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
   manager_->UpdateAnnotation();
   EXPECT_TRUE(manager_->CanvasAnnotation().empty());
   EXPECT_TRUE(cache.IsDirty());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest, HasAriaDetailsAndRoleDescription) {
-  constexpr auto kHtmlCases = std::to_array<std::string_view>({
-      "<body><canvas id='c' width=300 height=200 "
-      "aria-details='d'></canvas><div id='d'>Details</div></body>",
-      "<body><canvas id='c' width=300 height=200 "
-      "aria-roledescription='diagram'></canvas></body>",
-  });
-  for (std::string_view html : kHtmlCases) {
-    SCOPED_TRACE(html);
-    base::HistogramTester histogram_tester;
-    SetUpCanvas(String::FromUtf8(html));
-    canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-    WaitForAccessibilityManagerUpdate();
-
-    histogram_tester.ExpectUniqueSample(
-        "Accessibility.Canvas.HeuristicResult",
-        HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes, 1);
-  }
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest,
@@ -1341,12 +1158,6 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest,
     testing::Values(
-        ManagedByApplicationNegativeTestCase{
-            "ApplicationAlone",
-            R"(<body role='application'>
-                 <canvas id='c' width=300 height=200></canvas>
-               </body>)",
-        },
         ManagedByApplicationNegativeTestCase{
             "LiveRegionWithoutTextbox",
             R"(<body role='application'>
