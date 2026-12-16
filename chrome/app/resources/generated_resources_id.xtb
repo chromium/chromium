@@ -1664,7 +1664,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2807517655263062534">File yang Anda download muncul di sini</translation>
 <translation id="2814489978934728345">Berhenti membuka halaman ini</translation>
 <translation id="281678554528702272">Catatan: Setelan akses situs ini dapat diganti oleh kebijakan perusahaan atau API yang canggih.</translation>
-<translation id="2817861546829549432">Mengaktifkan "Jangan Lacak" berarti sebuah permintaan akan disertakan dengan traffic penjelajahan Anda. Pengaruh apa pun tergantung pada apakah situs web menanggapi permintaan atau tidak, dan cara permintaan diinterpretasikan. Misalnya, beberapa situs web mungkin menanggapi permintaan ini dengan menayangkan iklan kepada Anda yang bukan berdasarkan situs web yang telah Anda kunjungi. Banyak situs web akan tetap mengumpulkan dan menggunakan data penjelajahan Anda - misalnya untuk meningkatkan keamanan, menyediakan konten, layanan, iklan, dan saran di situs web mereka, serta untuk membuat statistik pelaporan.</translation>
+<translation id="2817861546829549432">Mengaktifkan "Do Not Track" berarti sebuah permintaan akan disertakan dengan traffic penjelajahan Anda. Pengaruh apa pun tergantung pada apakah situs web menanggapi permintaan atau tidak, dan cara permintaan diinterpretasikan. Misalnya, beberapa situs web mungkin menanggapi permintaan ini dengan menayangkan iklan kepada Anda yang bukan berdasarkan situs web yang telah Anda kunjungi. Banyak situs web akan tetap mengumpulkan dan menggunakan data penjelajahan Anda - misalnya untuk meningkatkan keamanan, menyediakan konten, layanan, iklan, dan saran di situs web mereka, serta untuk membuat statistik pelaporan.</translation>
 <translation id="2820957248982571256">Memindai...</translation>
 <translation id="282230978681804245">Profil Anda dikelola oleh organisasi Anda, yang dapat melihat beberapa informasi, termasuk</translation>
 <translation id="2822551631199737692">Kamera sedang digunakan</translation>
@@ -2202,7 +2202,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3378517653648586174">Sertifikat lokal</translation>
 <translation id="3378572629723696641">Ekstensi ini mungkin sudah rusak.</translation>
 <translation id="337920581046691015"><ph name="PRODUCT_NAME" /> akan dipasang.</translation>
-<translation id="3379268272734690">Gurun</translation>
+<translation id="3379268272734690">Desert</translation>
 <translation id="3382737653173267704">Lihat keluarga</translation>
 <translation id="3384827779079384219">{NUM_TABS,plural, =1{Fokuskan ke tab}other{Fokuskan ke tab}}</translation>
 <translation id="3385053436247851142">Login dengan Microsoft</translation>
