@@ -7,6 +7,8 @@
 #include <array>
 
 #include "base/bit_cast.h"
+#include "base/containers/fixed_flat_set.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/rand_util.h"
@@ -115,6 +117,15 @@ constexpr auto kSegmentationUkmOutputMethods = std::to_array<UkmMemberFn>({
     &Segmentation_ModelExecution::SetActualResult10,
 });
 
+// TODO(crbug.com/40887237): Migrate models for these segments to use
+// `upload_tensors`.
+constexpr auto kDefaultAllowedSegmentIds = base::MakeFixedFlatSet<SegmentId>({
+    SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_NEW_TAB,
+    SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_SHARE,
+    SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_VOICE,
+    SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_DUMMY,
+});
+
 // 1 out of 100 model execution will be reported.
 const int kDefaultModelExecutionSamplingRate = 100;
 
@@ -168,17 +179,6 @@ SegmentationUkmHelper* SegmentationUkmHelper::GetInstance() {
 }
 
 void SegmentationUkmHelper::Initialize() {
-  // TODO(crbug.com/40887237): Migrate models for these segments to use
-  // `upload_tensors`.
-  allowed_segment_ids_.clear();
-  if (base::FeatureList::IsEnabled(segmentation_platform::features::
-                                       kSegmentationDefaultReportingSegments)) {
-    allowed_segment_ids_ = base::flat_set<SegmentId>{
-        SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_NEW_TAB,
-        SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_SHARE,
-        SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_VOICE,
-        SegmentId::OPTIMIZATION_TARGET_SEGMENTATION_DUMMY};
-  }
   sampling_rate_ = GetModelExecutionSamplingRate();
   DCHECK_GE(sampling_rate_, 0);
 }
@@ -300,7 +300,9 @@ bool SegmentationUkmHelper::AddOutputsToUkm(
 bool SegmentationUkmHelper::IsUploadRequested(
     const proto::SegmentInfo& segment_info) const {
   return segment_info.model_metadata().upload_tensors() ||
-         allowed_segment_ids_.contains(segment_info.segment_id());
+         (base::FeatureList::IsEnabled(
+              features::kSegmentationDefaultReportingSegments) &&
+          kDefaultAllowedSegmentIds.contains(segment_info.segment_id()));
 }
 
 // static

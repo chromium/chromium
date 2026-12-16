@@ -8,7 +8,6 @@
 #include <optional>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
 #include "components/segmentation_platform/internal/proto/model_prediction.pb.h"
@@ -99,7 +98,6 @@ class SegmentationUkmHelper {
   ~SegmentationUkmHelper();
 
   int sampling_rate_;
-  base::flat_set<SegmentId> allowed_segment_ids_;
 };
 
 }  // namespace segmentation_platform

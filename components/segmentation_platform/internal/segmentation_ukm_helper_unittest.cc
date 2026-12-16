@@ -222,7 +222,6 @@ TEST_F(SegmentationUkmHelperTest, TestDefaultAllowedList) {
 TEST_F(SegmentationUkmHelperTest, TestDisallowDefaultAllowedList) {
   feature_list_.InitAndDisableFeature(
       features::kSegmentationDefaultReportingSegments);
-  InitializeUkmHelper();
   proto::SegmentInfo segment_info = CreateTestSegmentInfo(
       proto::OPTIMIZATION_TARGET_SEGMENTATION_NEW_TAB, false);
   EXPECT_FALSE(
