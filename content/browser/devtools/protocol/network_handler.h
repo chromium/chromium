@@ -20,6 +20,7 @@
 #include "content/browser/devtools/protocol/network.h"
 #include "content/browser/devtools/protocol/protocol.h"
 #include "content/common/content_export.h"
+#include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/net_errors.h"
@@ -62,6 +63,7 @@ class BrowserContext;
 class DevToolsAgentHostClient;
 class DevToolsAgentHostImpl;
 class DevToolsIOContext;
+class DevToolsResponseStore;
 class RenderFrameHostImpl;
 class NavigationRequest;
 class SignedExchangeEnvelope;
@@ -275,16 +277,33 @@ class NetworkHandler : public DevToolsDomainHandler,
 
   // Handles a Network lifecycle event that the renderer reported. The
   // function builds the CDP event and sends it to the client. The renderer is
-  // not trusted, and the report has no connection or security data.
+  // not trusted, and the report has no connection or security data. The
+  // function takes that data from the record that the network service sent
+  // for the response. The function does not wait for a record. When the
+  // record is not here, the event goes out without that data.
   // `event` must not be null.
   CONTENT_EXPORT void RendererReportedNetworkEvent(
       blink::mojom::DevToolsNetworkEventPtr event);
 
-  // Builds the CDP event for `event` and sends it to `frontend`. A session
-  // without a NetworkHandler (a worklet target) calls this function directly.
+  // Builds the CDP event for `event` and sends it to `frontend`. It takes the
+  // connection and security data of a response from `response_records`, which
+  // can be null. A session without a NetworkHandler (a worklet target) calls
+  // this function directly.
   CONTENT_EXPORT static void EmitRendererReportedNetworkEvent(
       const blink::mojom::DevToolsNetworkEvent& event,
-      Network::Frontend& frontend);
+      Network::Frontend& frontend,
+      DevToolsResponseStore* response_records);
+
+  // Handles `record` as a record that the network service sent for the
+  // response of `request_id` from `url` to the renderer process `process_id`.
+  CONTENT_EXPORT static void OnResponseRecordForTesting(
+      ChildProcessId process_id,
+      const std::string& request_id,
+      const GURL& url,
+      network::mojom::DevToolsResponseRecordPtr record);
+
+  // Simulates a network service crash/restart notification for tests.
+  CONTENT_EXPORT static void OnNetworkServiceProcessGoneForTesting();
 
   void FetchKeepAliveRequestWillBeSent(
       const std::string& request_id,
@@ -470,6 +489,9 @@ class NetworkHandler : public DevToolsDomainHandler,
   void GotAllCookies(std::unique_ptr<GetAllCookiesCallback> callback,
                      const std::vector<net::CanonicalCookie>& cookies);
   void MaybeEnableDurableMessages(base::OnceClosure callback);
+  // Tells the network service to send DevTools response records for the
+  // renderer process of this handler while the handler is enabled.
+  void UpdateResponseRecordGate();
   void DisableDurableMessages(base::OnceClosure callback = base::DoNothing());
 
   // TODO(dgozman): Remove this.
@@ -486,6 +508,12 @@ class NetworkHandler : public DevToolsDomainHandler,
   // host, and so this handler.
   base::WeakPtr<StoragePartitionImpl> storage_partition_;
   raw_ptr<RenderFrameHostImpl> host_;
+  // The renderer process of the target. It is null when the target has no
+  // renderer process.
+  ChildProcessId renderer_process_id_;
+  // The process for which this handler holds the response record gate. It is
+  // null when the handler does not hold the gate.
+  ChildProcessId response_record_gate_process_id_;
   bool enabled_ = false;
   bool enable_third_party_cookie_restriction_ = false;
   bool enable_durable_messages_ = false;
@@ -524,6 +552,8 @@ class NetworkHandler : public DevToolsDomainHandler,
   // context.
   base::WeakPtr<StoragePartitionImpl> socket_layer_storage_partition_;
   base::UnguessableToken socket_layer_throttling_token_;
+  // The value of network::features::kDevToolsNetworkEventsInBrowser.
+  const bool events_in_browser_;
   base::WeakPtrFactory<NetworkHandler> weak_factory_{this};
 };
 

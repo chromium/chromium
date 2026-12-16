@@ -22,13 +22,16 @@
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
+#include "content/browser/devtools/devtools_response_store.h"
 #include "content/browser/devtools/protocol/network.h"
 #include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/protocol/protocol.h"
 #include "content/browser/devtools/protocol/runtime.h"
 #include "content/browser/devtools/protocol/security.h"
 #include "mojo/public/cpp/base/big_buffer.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
@@ -994,8 +997,22 @@ std::unique_ptr<Network::Request> BuildRequestFromRenderer(
   return result;
 }
 
-std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+const DevToolsResponseStore::Record* FindResponseRecord(
+    DevToolsResponseStore* response_records,
+    const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response) {
+  if (!response_records) {
+    return nullptr;
+  }
+  // When the memory cache served the response, use the record of the request
+  // that loaded it.
+  return response_records->Find(
+      response.original_request_id.value_or(request_id), response.url);
+}
+
+std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+    const blink::mojom::DevToolsRendererResponse& response,
+    const DevToolsResponseStore::Record* record) {
   String security_state = Security::SecurityStateEnum::Unknown;
   if (!response.url.SchemeIsCryptographic()) {
     // The state comes from the URL only. The renderer can only replace it
@@ -1003,6 +1020,8 @@ std::unique_ptr<Network::Response> BuildResponseFromRenderer(
     if (!response.security_state_unknown) {
       security_state = securityState(response.url, /*cert_status=*/0);
     }
+  } else if (record && record->ssl_info) {
+    security_state = securityState(response.url, record->cert_status);
   }
 
   std::string url_fragment;
@@ -1014,8 +1033,8 @@ std::unique_ptr<Network::Response> BuildResponseFromRenderer(
           .SetHeaders(BuildHeadersFromRenderer(response.headers))
           .SetMimeType(SanitizeRendererString(response.mime_type))
           .SetCharset(SanitizeRendererString(response.charset))
-          .SetConnectionReused(false)
-          .SetConnectionId(0)
+          .SetConnectionReused(record && record->connection_reused)
+          .SetConnectionId(record ? record->connection_id : 0)
           .SetSecurityState(security_state)
           .SetEncodedDataLength(response.encoded_data_length)
           .Build();
@@ -1045,7 +1064,24 @@ std::unique_ptr<Network::Response> BuildResponseFromRenderer(
   if (response.from_early_hints) {
     result->SetFromEarlyHints(true);
   }
-  if (!response.url.SchemeIsHTTPOrHTTPS()) {
+  if (record) {
+    if (record->remote_endpoint.address().IsValid()) {
+      result->SetRemoteIPAddress(
+          net::HostPortPair::FromIPEndPoint(record->remote_endpoint)
+              .HostForURL());
+      result->SetRemotePort(record->remote_endpoint.port());
+    }
+    result->SetProtocol(record->protocol);
+    if (record->alternate_protocol_usage !=
+        net::AlternateProtocolUsage::
+            ALTERNATE_PROTOCOL_USAGE_UNSPECIFIED_REASON) {
+      result->SetAlternateProtocolUsage(
+          AlternateProtocolUsageToString(record->alternate_protocol_usage));
+    }
+    if (record->ssl_info) {
+      result->SetSecurityDetails(BuildSecurityDetails(*record->ssl_info));
+    }
+  } else if (!response.url.SchemeIsHTTPOrHTTPS()) {
     // No connection made this response (for example a data: or blob: URL).
     // Its protocol is the scheme of the URL, as in Blink.
     result->SetProtocol(response.url.GetScheme());

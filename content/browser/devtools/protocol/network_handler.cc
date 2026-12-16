@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include "base/barrier_closure.h"
 #include "base/base64.h"
 #include "base/byte_size.h"
+#include "base/callback_list.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/queue.h"
@@ -29,6 +31,7 @@
 #include "base/i18n/i18n_constants.h"
 #include "base/i18n/icu_string_conversions.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process_handle.h"
 #include "base/strings/strcat.h"
@@ -43,6 +46,7 @@
 #include "content/browser/background_sync/background_sync_manager.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/browser/devtools/devtools_io_context.h"
+#include "content/browser/devtools/devtools_response_store.h"
 #include "content/browser/devtools/devtools_stream_file.h"
 #include "content/browser/devtools/devtools_stream_pipe.h"
 #include "content/browser/devtools/protocol/debugger.h"
@@ -57,6 +61,7 @@
 #include "content/browser/devtools/service_worker_devtools_agent_host.h"
 #include "content/browser/devtools/service_worker_devtools_manager.h"
 #include "content/browser/loader/url_loader_factory_utils.h"
+#include "content/browser/network_service_instance_impl.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_csp_context.h"
@@ -80,6 +85,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id_util.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "ipc/constants.mojom.h"
@@ -101,6 +107,7 @@
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
+#include "net/http/http_version.h"
 #include "net/url_request/referrer_policy.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
@@ -773,28 +780,37 @@ std::unique_ptr<base::DictValue> GetRawHeaders(
   return headers_dict;
 }
 
+// `http_version` is the HTTP version of the response headers. It is 0.0 when
+// the response has no headers.
 String GetProtocol(const GURL& url,
-                   const network::mojom::URLResponseHeadDevToolsInfo& info) {
-  std::string protocol = info.alpn_negotiated_protocol;
+                   const std::string& alpn_negotiated_protocol,
+                   bool was_fetched_via_spdy,
+                   net::HttpVersion http_version) {
+  std::string protocol = alpn_negotiated_protocol;
   if (protocol.empty() || protocol == "unknown") {
-    if (info.was_fetched_via_spdy) {
+    if (was_fetched_via_spdy) {
       protocol = "h2";
     } else if (url.SchemeIsHTTPOrHTTPS()) {
       protocol = "http";
-      if (info.headers) {
-        if (info.headers->GetHttpVersion() == net::HttpVersion(0, 9)) {
-          protocol = "http/0.9";
-        } else if (info.headers->GetHttpVersion() == net::HttpVersion(1, 0)) {
-          protocol = "http/1.0";
-        } else if (info.headers->GetHttpVersion() == net::HttpVersion(1, 1)) {
-          protocol = "http/1.1";
-        }
+      if (http_version == net::HttpVersion(0, 9)) {
+        protocol = "http/0.9";
+      } else if (http_version == net::HttpVersion(1, 0)) {
+        protocol = "http/1.0";
+      } else if (http_version == net::HttpVersion(1, 1)) {
+        protocol = "http/1.1";
       }
     } else {
       protocol = url.GetScheme();
     }
   }
   return protocol;
+}
+
+String GetProtocol(const GURL& url,
+                   const network::mojom::URLResponseHeadDevToolsInfo& info) {
+  return GetProtocol(
+      url, info.alpn_negotiated_protocol, info.was_fetched_via_spdy,
+      info.headers ? info.headers->GetHttpVersion() : net::HttpVersion());
 }
 
 bool GetPostData(
@@ -1248,6 +1264,161 @@ class BackgroundSyncRestorer {
       blink::mojom::kInvalidServiceWorkerRegistrationId;
 };
 
+namespace {
+
+// Owns the single DevToolsResponseRecordSink pipe from the network service
+// into the browser process. Keeps one DevToolsResponseStore for each
+// renderer process that has an enabled NetworkHandler, and counts these
+// handlers for each process.
+class DevToolsResponseRecordRegistry
+    : public network::mojom::DevToolsResponseRecordSink {
+ public:
+  static DevToolsResponseRecordRegistry& GetInstance() {
+    static base::NoDestructor<DevToolsResponseRecordRegistry> instance;
+    return *instance;
+  }
+
+  DevToolsResponseRecordRegistry(const DevToolsResponseRecordRegistry&) =
+      delete;
+  DevToolsResponseRecordRegistry& operator=(
+      const DevToolsResponseRecordRegistry&) = delete;
+
+  // Starts the records of `process_id` when this is the first enabled handler
+  // of the process.
+  void Acquire(ChildProcessId process_id) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    DCHECK(process_id);
+    EnsureConnected();
+    if (++enabled_handler_counts_[process_id] == 1) {
+      stores_.try_emplace(process_id);
+      SendEnabled(process_id, true);
+    }
+  }
+
+  // Stops the records of `process_id` and drops its store when this was the
+  // last enabled handler of the process.
+  void Release(ChildProcessId process_id) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    auto it = enabled_handler_counts_.find(process_id);
+    CHECK(it != enabled_handler_counts_.end());
+    if (--it->second == 0) {
+      enabled_handler_counts_.erase(it);
+      stores_.erase(process_id);
+      if (sink_receiver_.is_bound()) {
+        SendEnabled(process_id, false);
+      }
+      if (enabled_handler_counts_.empty()) {
+        sink_receiver_.reset();
+        network_service_gone_subscription_ = {};
+      }
+    }
+  }
+
+  DevToolsResponseStore* GetStore(ChildProcessId process_id) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (!process_id) {
+      return nullptr;
+    }
+    auto it = stores_.find(process_id);
+    return it == stores_.end() ? nullptr : &it->second;
+  }
+
+  // network::mojom::DevToolsResponseRecordSink:
+  void OnResponseRecord(
+      network::RendererProcessId process_id,
+      const std::string& devtools_request_id,
+      const GURL& url,
+      network::mojom::DevToolsResponseRecordPtr record) override {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    const ChildProcessId child_pid = ToChildProcessId(process_id);
+    auto store_it = stores_.find(child_pid);
+    if (store_it == stores_.end()) {
+      return;
+    }
+    DevToolsResponseStore::Record trusted_record;
+    trusted_record.cert_status =
+        record->ssl_info ? record->ssl_info->cert_status : 0;
+    trusted_record.ssl_info = record->ssl_info;
+    trusted_record.remote_endpoint = record->remote_endpoint;
+    trusted_record.protocol =
+        GetProtocol(url, record->alpn_negotiated_protocol,
+                    record->was_fetched_via_spdy, record->http_version);
+    trusted_record.connection_reused = record->connection_reused;
+    trusted_record.connection_id = record->connection_id;
+    trusted_record.alternate_protocol_usage = record->alternate_protocol_usage;
+    store_it->second.Add(devtools_request_id, url, std::move(trusted_record));
+  }
+
+  void OnNetworkServiceProcessGoneForTesting() {
+    OnNetworkServiceProcessGone(/*crashed=*/true);
+  }
+
+ private:
+  friend class base::NoDestructor<DevToolsResponseRecordRegistry>;
+
+  DevToolsResponseRecordRegistry() = default;
+  ~DevToolsResponseRecordRegistry() override = default;
+
+  void EnsureConnected() {
+    if (!network_service_gone_subscription_) {
+      network_service_gone_subscription_ =
+          RegisterNetworkServiceProcessGoneHandler(base::BindRepeating(
+              &DevToolsResponseRecordRegistry::OnNetworkServiceProcessGone,
+              base::Unretained(this)));
+    }
+    if (!sink_receiver_.is_bound()) {
+      GetNetworkService()->SetDevToolsResponseRecordSink(
+          sink_receiver_.BindNewPipeAndPassRemote());
+      sink_receiver_.set_disconnect_handler(
+          base::BindOnce(&DevToolsResponseRecordRegistry::OnSinkDisconnected,
+                         base::Unretained(this)));
+    }
+  }
+
+  void SendEnabled(ChildProcessId process_id, bool enabled) {
+    GetNetworkService()->SetDevToolsResponseRecordsEnabled(
+        ToRendererProcessId(process_id), enabled);
+  }
+
+  void OnSinkDisconnected() {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    sink_receiver_.reset();
+  }
+
+  void OnNetworkServiceProcessGone(bool crashed) {
+    sink_receiver_.reset();
+    if (enabled_handler_counts_.empty()) {
+      return;
+    }
+    // A new network service does not have the sink or the enabled processes.
+    // Re-bind and re-send them in a new task, because the handlers of this
+    // event have no order.
+    GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE,
+        base::BindOnce(&DevToolsResponseRecordRegistry::ReconnectAndSendAll,
+                       base::Unretained(this)));
+  }
+
+  void ReconnectAndSendAll() {
+    if (enabled_handler_counts_.empty()) {
+      return;
+    }
+    EnsureConnected();
+    for (const auto& [process_id, count] : enabled_handler_counts_) {
+      SendEnabled(process_id, true);
+    }
+  }
+
+  // The number of enabled handlers for each renderer process.
+  std::map<ChildProcessId, int> enabled_handler_counts_;
+  std::map<ChildProcessId, DevToolsResponseStore> stores_;
+  mojo::Receiver<network::mojom::DevToolsResponseRecordSink> sink_receiver_{
+      this};
+  base::CallbackListSubscription network_service_gone_subscription_;
+};
+
+}  // namespace
+
 NetworkHandler::NetworkHandler(
     const std::string& host_id,
     const base::UnguessableToken& devtools_token,
@@ -1275,7 +1446,9 @@ NetworkHandler::NetworkHandler(
       cleanup_after_modifications_callback_(
           std::move(cleanup_after_modifications_callback)),
       root_session_(*session->GetRootSession()),
-      throttling_client_id_(base::UnguessableToken::Create()) {
+      throttling_client_id_(base::UnguessableToken::Create()),
+      events_in_browser_(base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser)) {
   DCHECK(io_context_);
   static bool have_configured_service_worker_context = false;
   if (have_configured_service_worker_context) {
@@ -1285,6 +1458,10 @@ NetworkHandler::NetworkHandler(
 }
 
 NetworkHandler::~NetworkHandler() {
+  if (response_record_gate_process_id_) {
+    DevToolsResponseRecordRegistry::GetInstance().Release(
+        response_record_gate_process_id_);
+  }
   if (did_modifications_ && cleanup_after_modifications_callback_) {
     std::move(cleanup_after_modifications_callback_).Run();
   }
@@ -1404,12 +1581,55 @@ void NetworkHandler::SetRenderer(int render_process_host_id,
     storage_partition_ = nullptr;
     browser_context_ = nullptr;
   }
+  renderer_process_id_ =
+      process_host ? process_host->GetID() : ChildProcessId();
+  UpdateResponseRecordGate();
   MaybeEnableDurableMessages(base::DoNothing());
   host_ = frame_host;
   if (background_sync_restorer_) {
     background_sync_restorer_->SetStoragePartition(storage_partition_);
   }
   UpdateSocketLayerNetworkConditions(/*conditions_changed=*/false);
+}
+
+void NetworkHandler::UpdateResponseRecordGate() {
+  ChildProcessId wanted_process_id;
+  if (enabled_ && events_in_browser_) {
+    wanted_process_id = renderer_process_id_;
+  }
+  if (wanted_process_id == response_record_gate_process_id_) {
+    return;
+  }
+  // Acquire the new process before the release of the old process. The IPCs
+  // to the network service (SetDevToolsResponseRecordSink and
+  // SetDevToolsResponseRecordsEnabled) are sent asynchronously without
+  // blocking Enable(). A fetch that starts immediately after Network.enable
+  // can race ahead of them and emit without network-service metadata, the
+  // same accepted degradation as the response-vs-record race.
+  if (wanted_process_id) {
+    DevToolsResponseRecordRegistry::GetInstance().Acquire(wanted_process_id);
+  }
+  if (response_record_gate_process_id_) {
+    DevToolsResponseRecordRegistry::GetInstance().Release(
+        response_record_gate_process_id_);
+  }
+  response_record_gate_process_id_ = wanted_process_id;
+}
+
+// static
+void NetworkHandler::OnResponseRecordForTesting(
+    ChildProcessId process_id,
+    const std::string& request_id,
+    const GURL& url,
+    network::mojom::DevToolsResponseRecordPtr record) {
+  DevToolsResponseRecordRegistry::GetInstance().OnResponseRecord(
+      ToRendererProcessId(process_id), request_id, url, std::move(record));
+}
+
+// static
+void NetworkHandler::OnNetworkServiceProcessGoneForTesting() {
+  DevToolsResponseRecordRegistry::GetInstance()
+      .OnNetworkServiceProcessGoneForTesting();
 }
 
 void NetworkHandler::SetStoragePartition(StoragePartition* storage_partition) {
@@ -1433,6 +1653,7 @@ Response NetworkHandler::Enable(
   }
   enable_durable_messages_ = enable_durable_messages.value_or(false);
   enabled_ = true;
+  UpdateResponseRecordGate();
   if (enable_durable_messages_) {
     // MaybeEnableDurableMessages will asynchronously enable durable messages
     // collection if possible, if used with enable(). This will be deprecated,
@@ -1450,6 +1671,7 @@ Response NetworkHandler::Enable(
 
 DispatchResponse NetworkHandler::Disable() {
   enabled_ = false;
+  UpdateResponseRecordGate();
   if (network_conditions_configured_) {
     SetNetworkConditions({}, /*offline=*/false, /*block_p2p=*/false);
   }
@@ -3251,10 +3473,14 @@ namespace {
 // Sends Network.requestWillBeSent for `report` to `frontend`.
 void EmitRequestWillBeSent(
     const blink::mojom::DevToolsRendererRequestWillBeSent& report,
-    Network::Frontend& frontend) {
+    Network::Frontend& frontend,
+    DevToolsResponseStore* response_records) {
   std::unique_ptr<Network::Response> redirect_response;
   if (report.redirect_response) {
-    redirect_response = BuildResponseFromRenderer(*report.redirect_response);
+    redirect_response = BuildResponseFromRenderer(
+        *report.redirect_response,
+        FindResponseRecord(response_records, report.request_id,
+                           *report.redirect_response));
   }
   frontend.RequestWillBeSent(
       SanitizeRendererString(report.request_id),
@@ -3311,19 +3537,26 @@ void NetworkHandler::RendererReportedNetworkEvent(
   if (!enabled_) {
     return;
   }
-  EmitRendererReportedNetworkEvent(*event, *frontend_);
+  // The handler does not wait for the record of a response. A record that
+  // arrives after this call is not used.
+  EmitRendererReportedNetworkEvent(
+      *event, *frontend_,
+      DevToolsResponseRecordRegistry::GetInstance().GetStore(
+          response_record_gate_process_id_));
 }
 
 // static
 void NetworkHandler::EmitRendererReportedNetworkEvent(
     const blink::mojom::DevToolsNetworkEvent& event,
-    Network::Frontend& frontend) {
+    Network::Frontend& frontend,
+    DevToolsResponseStore* response_records) {
   // Each case sends one event. The client can destroy the session when it
   // receives an event.
   using Tag = blink::mojom::DevToolsNetworkEvent::Tag;
   switch (event.which()) {
     case Tag::kRequestWillBeSent:
-      EmitRequestWillBeSent(*event.get_request_will_be_sent(), frontend);
+      EmitRequestWillBeSent(*event.get_request_will_be_sent(), frontend,
+                            response_records);
       return;
     case Tag::kResponseReceived: {
       const auto& report = *event.get_response_received();
@@ -3332,8 +3565,11 @@ void NetworkHandler::EmitRendererReportedNetworkEvent(
           BuildIdFromRenderer(report.loader_id).value_or(std::string()),
           report.timestamp.since_origin().InSecondsF(),
           BuildResourceTypeFromRenderer(report.resource_type),
-          BuildResponseFromRenderer(*report.response), report.has_extra_info,
-          BuildIdFromRenderer(report.frame_id));
+          BuildResponseFromRenderer(
+              *report.response,
+              FindResponseRecord(response_records, report.request_id,
+                                 *report.response)),
+          report.has_extra_info, BuildIdFromRenderer(report.frame_id));
       return;
     }
     case Tag::kDataReceived: {

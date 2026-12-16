@@ -14,6 +14,7 @@
 #include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,16 +26,34 @@
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client.h"
+#include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/common/child_process_id_util.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
+#include "content/test/test_render_frame_host.h"
 #include "content/test/test_render_view_host.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
+#include "net/cert/cert_status_flags.h"
+#include "net/cert/x509_certificate.h"
+#include "net/http/alternate_protocol_usage.h"
+#include "net/http/http_version.h"
+#include "net/ssl/ssl_connection_status_flags.h"
+#include "net/ssl/ssl_info.h"
+#include "net/test/cert_test_util.h"
+#include "net/test/test_data_directory.h"
+#include "services/network/network_service.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/originating_process_id.h"
 #include "services/network/public/mojom/blocked_by_response_reason.mojom.h"
 #include "services/network/public/mojom/cors.mojom.h"
+#include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/http_raw_headers.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -173,6 +192,7 @@ class NetworkHandlerStoragePartitionTest
   }
 
   NetworkHandler& handler() { return *handler_; }
+  DevToolsAgentHost& agent_host() { return *agent_host_; }
 
   // Sends a command, and returns whether it succeeded.
   bool SendCommand(std::string_view method, std::string_view params = "{}") {
@@ -406,13 +426,38 @@ blink::mojom::DevToolsRendererLoadingFailedPtr MakeLoadingFailedReport(
   return report;
 }
 
+// The data of a record that the network service sends.
+network::mojom::DevToolsResponseRecordPtr MakeRecord() {
+  auto record = network::mojom::DevToolsResponseRecord::New();
+  record->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 443);
+  record->alpn_negotiated_protocol = "h2";
+  record->connection_reused = true;
+  record->connection_id = 42;
+  record->alternate_protocol_usage =
+      net::AlternateProtocolUsage::ALTERNATE_PROTOCOL_USAGE_WON_RACE;
+  net::SSLInfo ssl_info;
+  ssl_info.cert =
+      net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
+  net::SSLConnectionStatusSetVersion(net::SSL_CONNECTION_VERSION_TLS1_3,
+                                     &ssl_info.connection_status);
+  // TLS_AES_128_GCM_SHA256.
+  net::SSLConnectionStatusSetCipherSuite(0x1301, &ssl_info.connection_status);
+  record->ssl_info = std::move(ssl_info);
+  return record;
+}
+
 // A harness with an enabled NetworkHandler of a frame target.
-// kDevToolsNetworkEventsInBrowser is enabled.
+// kDevToolsNetworkEventsInBrowser is enabled by default.
 class NetworkHandlerRendererReportTest : public RenderViewHostImplTestHarness {
  protected:
-  NetworkHandlerRendererReportTest() {
-    feature_list_.InitAndEnableFeature(
-        network::features::kDevToolsNetworkEventsInBrowser);
+  explicit NetworkHandlerRendererReportTest(bool enable_feature = true) {
+    if (enable_feature) {
+      feature_list_.InitAndEnableFeature(
+          network::features::kDevToolsNetworkEventsInBrowser);
+    } else {
+      feature_list_.InitAndDisableFeature(
+          network::features::kDevToolsNetworkEventsInBrowser);
+    }
   }
 
   void SetUp() override {
@@ -434,6 +479,9 @@ class NetworkHandlerRendererReportTest : public RenderViewHostImplTestHarness {
     RenderViewHostImplTestHarness::TearDown();
   }
 
+  NetworkHandler& handler() { return *handler_; }
+  DevToolsAgentHost& agent_host() { return *agent_host_; }
+
   void Enable() {
     handler_->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
                      std::nullopt);
@@ -450,6 +498,16 @@ class NetworkHandlerRendererReportTest : public RenderViewHostImplTestHarness {
 
   void Report(blink::mojom::DevToolsNetworkEventPtr event) {
     handler_->RendererReportedNetworkEvent(std::move(event));
+  }
+
+  // Handles `record` as a record that the network service sent for a
+  // response to the renderer process of the target.
+  void AddRecord(const std::string& request_id,
+                 const std::string& url,
+                 const network::mojom::DevToolsResponseRecord& record) {
+    NetworkHandler::OnResponseRecordForTesting(
+        main_test_rfh()->GetProcess()->GetID(), request_id, GURL(url),
+        record.Clone());
   }
 
   // Returns the events that the client received after the last call.
@@ -483,6 +541,53 @@ class NetworkHandlerRendererReportTest : public RenderViewHostImplTestHarness {
   raw_ptr<NetworkHandler> handler_ = nullptr;
   size_t next_message_ = 0;
 };
+
+// The response of a report that has a record gets all connection and security
+// fields from the record.
+TEST_F(NetworkHandlerRendererReportTest, ResponseWithRecord) {
+  auto record = MakeRecord();
+  const std::string subject_name =
+      record->ssl_info->cert->subject().common_name;
+  AddRecord("1", "https://a.test/page", *record);
+
+  auto response = MakeRendererResponse("https://a.test/page#fragment");
+  Report(MakeResponseReceived("1", std::move(response)));
+
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("Network.responseReceived", *event.FindString("method"));
+  const base::DictValue* params = event.FindDict("params");
+  ASSERT_TRUE(params);
+  EXPECT_EQ("1", *params->FindString("requestId"));
+  EXPECT_EQ(LoaderToken().ToString(), *params->FindString("loaderId"));
+  EXPECT_EQ(FrameToken().ToString(), *params->FindString("frameId"));
+  EXPECT_EQ("Fetch", *params->FindString("type"));
+  EXPECT_EQ(3.0, params->FindDouble("timestamp"));
+  EXPECT_EQ(true, params->FindBool("hasExtraInfo"));
+
+  const base::DictValue* result = params->FindDict("response");
+  ASSERT_TRUE(result);
+  // The fields from the report.
+  EXPECT_EQ("https://a.test/page", *result->FindString("url"));
+  EXPECT_EQ(200, result->FindInt("status"));
+  EXPECT_EQ("OK", *result->FindString("statusText"));
+  EXPECT_EQ("text/html", *result->FindString("mimeType"));
+  EXPECT_EQ("utf-8", *result->FindString("charset"));
+  EXPECT_EQ(123.0, result->FindDouble("encodedDataLength"));
+  // The fields from the record.
+  EXPECT_EQ("secure", *result->FindString("securityState"));
+  EXPECT_EQ("1.2.3.4", *result->FindString("remoteIPAddress"));
+  EXPECT_EQ(443, result->FindInt("remotePort"));
+  EXPECT_EQ("h2", *result->FindString("protocol"));
+  EXPECT_EQ(true, result->FindBool("connectionReused"));
+  EXPECT_EQ(42.0, result->FindDouble("connectionId"));
+  EXPECT_EQ("alternativeJobWonRace",
+            *result->FindString("alternateProtocolUsage"));
+  const base::DictValue* security_details = result->FindDict("securityDetails");
+  ASSERT_TRUE(security_details);
+  EXPECT_EQ("TLS 1.3", *security_details->FindString("protocol"));
+  EXPECT_EQ("AES_128_GCM", *security_details->FindString("cipher"));
+  EXPECT_EQ(subject_name, *security_details->FindString("subjectName"));
+}
 
 // The response of a report without a record has no connection and no
 // security field. The top-level fields match the report, and the response URL
@@ -546,6 +651,18 @@ TEST_F(NetworkHandlerRendererReportTest,
   EXPECT_FALSE(result->contains("securityDetails"));
 }
 
+// A record of a different request or of a different URL is not used.
+TEST_F(NetworkHandlerRendererReportTest, RecordOfOtherResponseIsNotUsed) {
+  auto record = MakeRecord();
+  AddRecord("1", "https://a.test/other", *record);
+  AddRecord("2", "https://a.test/", *record);
+
+  Report(MakeResponseReceived("1", MakeRendererResponse("https://a.test/")));
+  base::DictValue event = TakeOneEvent();
+  EXPECT_FALSE(event.FindByDottedPath("params.response.securityDetails"));
+  EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+}
+
 // The security state of a URL that is not cryptographic does not depend on a
 // record.
 TEST_F(NetworkHandlerRendererReportTest, SecurityStateOfNonCryptographicUrl) {
@@ -576,6 +693,18 @@ TEST_F(NetworkHandlerRendererReportTest, SecurityStateUnknown) {
                            "params.response.securityState"));
 }
 
+// The renderer cannot change the security state of a cryptographic URL that
+// has a record.
+TEST_F(NetworkHandlerRendererReportTest,
+       SecurityStateUnknownDoesNotApplyToCryptographicUrl) {
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  auto response = MakeRendererResponse("https://a.test/");
+  response->security_state_unknown = true;
+  Report(MakeResponseReceived("1", std::move(response)));
+  EXPECT_EQ("secure", *TakeOneEvent().FindStringByDottedPath(
+                          "params.response.securityState"));
+}
+
 // A response without a record from a URL that is not HTTP or HTTPS has the
 // scheme of the URL as its protocol.
 TEST_F(NetworkHandlerRendererReportTest, ProtocolOfNonHttpUrl) {
@@ -588,6 +717,69 @@ TEST_F(NetworkHandlerRendererReportTest, ProtocolOfNonHttpUrl) {
             *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
   Report(MakeResponseReceived("3", MakeRendererResponse("http://a.test/")));
   EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+}
+
+TEST_F(NetworkHandlerRendererReportTest, SecurityStateWithCertificateError) {
+  auto record = MakeRecord();
+  record->ssl_info->cert_status = net::CERT_STATUS_DATE_INVALID;
+  AddRecord("1", "https://a.test/", *record);
+  auto response = MakeRendererResponse("https://a.test/");
+  Report(MakeResponseReceived("1", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("insecure",
+            *event.FindStringByDottedPath("params.response.securityState"));
+  EXPECT_TRUE(event.FindDictByDottedPath("params.response.securityDetails"));
+}
+
+// A record without SSL info (a plain HTTP response, or a response from the
+// HTTP cache without a certificate) gives the connection fields only.
+TEST_F(NetworkHandlerRendererReportTest, RecordWithoutSslInfo) {
+  auto record = network::mojom::DevToolsResponseRecord::New();
+  record->remote_endpoint =
+      net::IPEndPoint(net::IPAddress::IPv6Localhost(), 80);
+  record->http_version = net::HttpVersion(1, 1);
+  record->alternate_protocol_usage =
+      net::AlternateProtocolUsage::ALTERNATE_PROTOCOL_USAGE_UNSPECIFIED_REASON;
+  AddRecord("1", "https://a.test/", *record);
+  AddRecord("2", "http://a.test/", *record);
+
+  auto response = MakeRendererResponse("https://a.test/");
+  Report(MakeResponseReceived("1", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("unknown", *result->FindString("securityState"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+  EXPECT_EQ("[::1]", *result->FindString("remoteIPAddress"));
+  EXPECT_EQ(80, result->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", *result->FindString("protocol"));
+  EXPECT_EQ(false, result->FindBool("connectionReused"));
+  EXPECT_EQ(0.0, result->FindDouble("connectionId"));
+  // The usage is not in the event when the reason is not specified.
+  EXPECT_FALSE(result->contains("alternateProtocolUsage"));
+
+  response = MakeRendererResponse("http://a.test/");
+  Report(MakeResponseReceived("2", std::move(response)));
+  event = TakeOneEvent();
+  EXPECT_EQ("insecure",
+            *event.FindStringByDottedPath("params.response.securityState"));
+  EXPECT_EQ("http/1.1",
+            *event.FindStringByDottedPath("params.response.protocol"));
+}
+
+// A record without a remote endpoint (a response from the HTTP cache) gives no
+// remoteIPAddress and no remotePort.
+TEST_F(NetworkHandlerRendererReportTest, RecordWithoutRemoteEndpoint) {
+  auto record = network::mojom::DevToolsResponseRecord::New();
+  AddRecord("1", "http://a.test/", *record);
+  auto response = MakeRendererResponse("http://a.test/");
+  Report(MakeResponseReceived("1", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("remotePort"));
+  EXPECT_EQ("http", *result->FindString("protocol"));
 }
 
 // The fields of a response that come from the report only.
@@ -779,6 +971,100 @@ TEST_F(NetworkHandlerRendererReportTest, RequestWithoutOptionalFields) {
   EXPECT_FALSE(request->contains("trustTokenParams"));
 }
 
+// The redirect response of requestWillBeSent uses the record of its own URL.
+// The final response uses a different record of the same request.
+TEST_F(NetworkHandlerRendererReportTest, RedirectChainHasOneRecordForEachHop) {
+  auto hop_record = MakeRecord();
+  hop_record->alpn_negotiated_protocol = "h3";
+  hop_record->remote_endpoint =
+      net::IPEndPoint(net::IPAddress(5, 6, 7, 8), 8443);
+  AddRecord("1", "https://a.test/hop", *hop_record);
+  AddRecord("1", "https://b.test/final", *MakeRecord());
+
+  Report(MakeRequestWillBeSent("1", "https://a.test/hop"));
+  TakeEvents();
+
+  auto redirect = MakeRendererResponse("https://a.test/hop");
+  redirect->status_code = 302;
+  auto event =
+      MakeRequestWillBeSent("1", "https://b.test/final", std::move(redirect));
+  event->get_request_will_be_sent()->redirect_has_extra_info = true;
+  Report(std::move(event));
+  base::DictValue result = TakeOneEvent();
+  EXPECT_EQ(true, result.FindBoolByDottedPath("params.redirectHasExtraInfo"));
+  const base::DictValue* redirect_response =
+      result.FindDictByDottedPath("params.redirectResponse");
+  ASSERT_TRUE(redirect_response);
+  EXPECT_EQ(302, redirect_response->FindInt("status"));
+  EXPECT_EQ("h3", *redirect_response->FindString("protocol"));
+  EXPECT_EQ("5.6.7.8", *redirect_response->FindString("remoteIPAddress"));
+  EXPECT_EQ(8443, redirect_response->FindInt("remotePort"));
+  EXPECT_EQ("secure", *redirect_response->FindString("securityState"));
+  EXPECT_TRUE(redirect_response->FindDict("securityDetails"));
+
+  auto response = MakeRendererResponse("https://b.test/final");
+  Report(MakeResponseReceived("1", std::move(response)));
+  result = TakeOneEvent();
+  EXPECT_EQ("h2", *result.FindStringByDottedPath("params.response.protocol"));
+  EXPECT_EQ("1.2.3.4",
+            *result.FindStringByDottedPath("params.response.remoteIPAddress"));
+}
+
+// requestWillBeSent does not wait for the record of its redirect response.
+TEST_F(NetworkHandlerRendererReportTest, RedirectResponseDoesNotWaitForRecord) {
+  Report(MakeRequestWillBeSent("1", "https://a.test/hop"));
+  auto redirect = MakeRendererResponse("https://a.test/hop");
+  Report(
+      MakeRequestWillBeSent("1", "https://b.test/final", std::move(redirect)));
+  std::vector<base::DictValue> events = TakeEvents();
+  ASSERT_EQ(2u, events.size());
+  const base::DictValue* redirect_response =
+      events[1].FindDictByDottedPath("params.redirectResponse");
+  ASSERT_TRUE(redirect_response);
+  EXPECT_EQ("unknown", *redirect_response->FindString("securityState"));
+  EXPECT_FALSE(redirect_response->contains("protocol"));
+  EXPECT_FALSE(redirect_response->contains("securityDetails"));
+
+  // A record that arrives after the report makes no event.
+  AddRecord("1", "https://a.test/hop", *MakeRecord());
+  EXPECT_TRUE(TakeEvents().empty());
+}
+
+// A memory cache hit uses the record of the request that loaded the resource.
+TEST_F(NetworkHandlerRendererReportTest, MemoryCacheHitUsesRecordOfOriginal) {
+  AddRecord("1", "https://a.test/image", *MakeRecord());
+
+  auto response = MakeRendererResponse("https://a.test/image");
+  response->original_request_id = "1";
+  // The request id of the hit has no record.
+  Report(MakeResponseReceived("2", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("secure", *result->FindString("securityState"));
+  EXPECT_EQ("h2", *result->FindString("protocol"));
+  EXPECT_EQ("1.2.3.4", *result->FindString("remoteIPAddress"));
+  EXPECT_EQ(true, result->FindBool("connectionReused"));
+  EXPECT_EQ(42.0, result->FindDouble("connectionId"));
+  EXPECT_TRUE(result->FindDict("securityDetails"));
+}
+
+// A renderer cannot get the record of one URL for a different URL.
+TEST_F(NetworkHandlerRendererReportTest, MemoryCacheHitNeedsEqualUrl) {
+  AddRecord("1", "https://a.test/image", *MakeRecord());
+
+  auto response = MakeRendererResponse("https://b.test/image");
+  response->original_request_id = "1";
+  Report(MakeResponseReceived("2", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("unknown", *result->FindString("securityState"));
+  EXPECT_FALSE(result->contains("protocol"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+}
+
 // A memory cache hit gets no connection and no security field when the
 // request that loaded the resource has no record.
 TEST_F(NetworkHandlerRendererReportTest,
@@ -790,6 +1076,234 @@ TEST_F(NetworkHandlerRendererReportTest,
   EXPECT_EQ("unknown",
             *event.FindStringByDottedPath("params.response.securityState"));
   EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+}
+
+// ---- No wait for a record ----
+
+// The handler sends each event when its report arrives, in the order of the
+// reports. A response whose record is not here has no connection and no
+// security field. A record that arrives after the report makes no event.
+TEST_F(NetworkHandlerRendererReportTest, RecordAfterReportIsNotUsed) {
+  Report(MakeRequestWillBeSent("1", "https://a.test/"));
+  auto response = MakeRendererResponse("https://a.test/");
+  Report(MakeResponseReceived("1", std::move(response)));
+  Report(MakeDataReceived("1"));
+  Report(MakeRequestWillBeSent("2", "https://a.test/2"));
+  Report(MakeLoadingFinished("1"));
+
+  std::vector<base::DictValue> events = TakeEvents();
+  ASSERT_EQ(5u, events.size());
+  EXPECT_EQ("Network.requestWillBeSent", *events[0].FindString("method"));
+  EXPECT_EQ("1", *events[0].FindStringByDottedPath("params.requestId"));
+  EXPECT_EQ("Network.responseReceived", *events[1].FindString("method"));
+  EXPECT_EQ("unknown",
+            *events[1].FindStringByDottedPath("params.response.securityState"));
+  EXPECT_FALSE(events[1].FindByDottedPath("params.response.protocol"));
+  EXPECT_FALSE(events[1].FindByDottedPath("params.response.remoteIPAddress"));
+  EXPECT_FALSE(events[1].FindByDottedPath("params.response.securityDetails"));
+  EXPECT_EQ("Network.dataReceived", *events[2].FindString("method"));
+  EXPECT_EQ("Network.requestWillBeSent", *events[3].FindString("method"));
+  EXPECT_EQ("2", *events[3].FindStringByDottedPath("params.requestId"));
+  EXPECT_EQ("Network.loadingFinished", *events[4].FindString("method"));
+
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  EXPECT_TRUE(TakeEvents().empty());
+}
+
+// Network.disable drops the records. A disabled handler ignores reports and
+// records.
+TEST_F(NetworkHandlerRendererReportTest, DisableDropsRecords) {
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  handler().Disable();
+
+  AddRecord("2", "https://a.test/2", *MakeRecord());
+  Report(MakeRequestWillBeSent("3", "https://a.test/3"));
+  EXPECT_TRUE(TakeEvents().empty());
+
+  // The records from before do not exist after the handler is enabled again.
+  Enable();
+  auto response = MakeRendererResponse("https://a.test/");
+  Report(MakeResponseReceived("1", std::move(response)));
+  EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+
+  response = MakeRendererResponse("https://a.test/2");
+  Report(MakeResponseReceived("2", std::move(response)));
+  EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+}
+
+// Two handlers on the same renderer process share its store. Disabling one
+// keeps the store; disabling both drops it.
+TEST_F(NetworkHandlerRendererReportTest, TwoHandlersOnSameProcessShareStore) {
+  TestDevToolsClient client2;
+  ASSERT_TRUE(agent_host().AttachClient(&client2));
+  std::vector<NetworkHandler*> handlers = NetworkHandler::ForAgentHost(
+      static_cast<DevToolsAgentHostImpl*>(&agent_host()));
+  ASSERT_EQ(handlers.size(), 2u);
+  NetworkHandler* handler2 =
+      handlers[0] == &handler() ? handlers[1] : handlers[0];
+  handler2->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                   std::nullopt);
+
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  Disable();
+
+  // The second handler is still enabled, so the store keeps the record.
+  handler2->RendererReportedNetworkEvent(
+      MakeResponseReceived("1", MakeRendererResponse("https://a.test/")));
+  bool found_protocol = false;
+  for (const std::string& raw : client2.messages()) {
+    std::optional<base::DictValue> message =
+        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+    if (message && message->FindString("method") &&
+        *message->FindString("method") == "Network.responseReceived") {
+      EXPECT_EQ("h2",
+                *message->FindStringByDottedPath("params.response.protocol"));
+      found_protocol = true;
+    }
+  }
+  EXPECT_TRUE(found_protocol);
+
+  // Disabling the second handler drops the store.
+  handler2->Disable();
+  EXPECT_TRUE(agent_host().DetachClient(&client2));
+
+  Enable();
+  Report(MakeResponseReceived("1", MakeRendererResponse("https://a.test/")));
+  EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+}
+
+// Moving a handler to another renderer process acquires the new process and
+// releases the old process.
+TEST_F(NetworkHandlerRendererReportTest, CrossProcessSetRendererMovesGate) {
+  const ChildProcessId old_pid = main_test_rfh()->GetProcess()->GetID();
+  AddRecord("old", "https://a.test/old", *MakeRecord());
+
+  MockRenderProcessHost new_process(browser_context());
+  const ChildProcessId new_pid = new_process.GetID();
+  ASSERT_NE(old_pid, new_pid);
+
+  handler().SetRenderer(new_pid.GetUnsafeValue(), nullptr);
+  NetworkHandler::OnResponseRecordForTesting(
+      new_pid, "new", GURL("https://a.test/new"), MakeRecord());
+  Report(
+      MakeResponseReceived("new", MakeRendererResponse("https://a.test/new")));
+  EXPECT_EQ("h2",
+            *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
+
+  // Returning to the old process shows that its previous store was dropped.
+  handler().SetRenderer(old_pid.GetUnsafeValue(), main_test_rfh());
+  Report(
+      MakeResponseReceived("old", MakeRendererResponse("https://a.test/old")));
+  EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+}
+
+// Destroying an enabled handler without calling Disable() releases its gate
+// and drops the store.
+TEST_F(NetworkHandlerRendererReportTest, DestroyEnabledHandlerReleasesGate) {
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  Detach();
+
+  TestDevToolsClient client2;
+  ASSERT_TRUE(agent_host().AttachClient(&client2));
+  std::vector<NetworkHandler*> handlers = NetworkHandler::ForAgentHost(
+      static_cast<DevToolsAgentHostImpl*>(&agent_host()));
+  ASSERT_EQ(handlers.size(), 1u);
+  NetworkHandler* handler2 = handlers.front();
+  handler2->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                   std::nullopt);
+  handler2->RendererReportedNetworkEvent(
+      MakeResponseReceived("1", MakeRendererResponse("https://a.test/")));
+
+  bool found_response = false;
+  for (const std::string& raw : client2.messages()) {
+    std::optional<base::DictValue> message =
+        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+    if (message && message->FindString("method") &&
+        *message->FindString("method") == "Network.responseReceived") {
+      EXPECT_FALSE(message->FindByDottedPath("params.response.protocol"));
+      found_response = true;
+    }
+  }
+  EXPECT_TRUE(found_response);
+  EXPECT_TRUE(agent_host().DetachClient(&client2));
+}
+
+class NetworkHandlerRendererReportFeatureDisabledTest
+    : public NetworkHandlerRendererReportTest {
+ protected:
+  NetworkHandlerRendererReportFeatureDisabledTest()
+      : NetworkHandlerRendererReportTest(/*enable_feature=*/false) {}
+};
+
+// When kDevToolsNetworkEventsInBrowser is disabled, enabling NetworkHandler
+// does not acquire a response record store.
+TEST_F(NetworkHandlerRendererReportFeatureDisabledTest,
+       FeatureDisabledDoesNotAcquireStore) {
+  AddRecord("1", "https://a.test/", *MakeRecord());
+  Report(MakeResponseReceived("1", MakeRendererResponse("https://a.test/")));
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("unknown",
+            *event.FindStringByDottedPath("params.response.securityState"));
+  EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+}
+
+// Exercises the real DevToolsResponseRecordSink pipe against the in-process
+// NetworkService, including sink disconnect, OnNetworkServiceProcessGone(),
+// ReconnectAndSendAll(), and Disable() cleanup.
+TEST_F(NetworkHandlerRendererReportTest, NetworkServiceSinkAndReconnect) {
+  const network::OriginatingProcessId pid =
+      network::OriginatingProcessId::renderer(
+          ToRendererProcessId(main_test_rfh()->GetProcess()->GetID()));
+
+  auto send_record_from_network_service = [&](const std::string& request_id,
+                                              const GURL& url) {
+    auto* service = network::NetworkService::GetNetworkServiceForTesting();
+    EXPECT_TRUE(service);
+    return service && service->SendDevToolsResponseRecord(pid, request_id, url,
+                                                          MakeRecord());
+  };
+
+  // Flush the initial SetDevToolsResponseRecordSink and
+  // SetDevToolsResponseRecordsEnabled(true) calls to the NetworkService.
+  FlushNetworkServiceInstanceForTesting();
+  ASSERT_TRUE(send_record_from_network_service("1", GURL("https://a.test/1")));
+  base::RunLoop().RunUntilIdle();
+
+  Report(MakeResponseReceived("1", MakeRendererResponse("https://a.test/1")));
+  EXPECT_EQ("h2",
+            *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
+
+  // Replace the sink on the NetworkService with an immediately-closed pipe to
+  // trigger OnSinkDisconnected() and clear the enabled state in NetworkService.
+  {
+    mojo::PendingRemote<network::mojom::DevToolsResponseRecordSink> dummy_sink;
+    std::ignore = dummy_sink.InitWithNewPipeAndPassReceiver();
+    auto* service = network::NetworkService::GetNetworkServiceForTesting();
+    ASSERT_TRUE(service);
+    service->SetDevToolsResponseRecordSink(std::move(dummy_sink));
+    service->SetDevToolsResponseRecordsEnabled(pid.renderer_process_id(),
+                                               false);
+  }
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(send_record_from_network_service("2", GURL("https://a.test/2")));
+
+  // Simulate a network service crash: OnNetworkServiceProcessGone() posts
+  // ReconnectAndSendAll(), which re-binds the sink and re-enables `pid`.
+  NetworkHandler::OnNetworkServiceProcessGoneForTesting();
+  base::RunLoop().RunUntilIdle();
+  FlushNetworkServiceInstanceForTesting();
+
+  ASSERT_TRUE(send_record_from_network_service("2", GURL("https://a.test/2")));
+  base::RunLoop().RunUntilIdle();
+
+  Report(MakeResponseReceived("2", MakeRendererResponse("https://a.test/2")));
+  EXPECT_EQ("h2",
+            *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
+
+  // Disabling the last handler disables `pid` in the NetworkService.
+  Disable();
+  FlushNetworkServiceInstanceForTesting();
+  EXPECT_FALSE(send_record_from_network_service("3", GURL("https://a.test/3")));
 }
 
 // ---- Other lifecycle events ----

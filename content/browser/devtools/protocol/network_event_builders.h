@@ -11,6 +11,7 @@
 
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "content/browser/devtools/devtools_response_store.h"
 #include "content/browser/devtools/protocol/network.h"
 #include "content/browser/devtools/protocol/protocol.h"
 #include "net/base/request_priority.h"
@@ -125,14 +126,24 @@ std::unique_ptr<Network::Initiator> BuildInitiatorFromRenderer(
 std::unique_ptr<Network::Request> BuildRequestFromRenderer(
     const blink::mojom::DevToolsRendererRequest& request);
 
-// Builds a CDP response from a renderer report. The report has no connection
-// and no security data, so the response has none: securityDetails,
-// remoteIPAddress, remotePort and alternateProtocolUsage are absent,
-// connectionReused is false, connectionId is 0, and the securityState of a
-// cryptographic URL is `unknown`. The other fields are the same as the
-// result of BuildObjectForResourceResponse() in inspector_network_agent.cc.
-std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+// Returns the record of the response of a renderer report, or null.
+// `request_id` is the id of the report. The store returns a record only when
+// its URL is equal to the URL of the response.
+const DevToolsResponseStore::Record* FindResponseRecord(
+    DevToolsResponseStore* response_records,
+    const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response);
+
+// Builds a CDP response from a renderer report. `record` is the record that
+// the network service sent for the response, or null. It is the only source
+// of securityDetails, securityState of a cryptographic URL, remoteIPAddress,
+// remotePort, protocol of an HTTP or HTTPS URL, alternateProtocolUsage,
+// connectionReused and connectionId. With a record, the result is the same as
+// the result of BuildObjectForResourceResponse() in
+// inspector_network_agent.cc.
+std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+    const blink::mojom::DevToolsRendererResponse& response,
+    const DevToolsResponseStore::Record* record);
 
 }  // namespace content::protocol
 

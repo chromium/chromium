@@ -11,3 +11,9 @@ include_rules = [
   # For FuzzTest fuzzers.
   "+third_party/fuzztest",
 ]
+
+specific_include_rules = {
+  "network_handler_unittest\\.cc": [
+    "+services/network/network_service.h",
+  ],
+}
