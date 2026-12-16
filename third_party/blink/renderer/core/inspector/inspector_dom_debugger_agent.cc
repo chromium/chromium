@@ -49,6 +49,7 @@
 #include "third_party/blink/renderer/core/inspector/resolve_node.h"
 #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
 using crdtp::SpanFrom;
@@ -554,8 +555,12 @@ void InspectorDOMDebuggerAgent::BreakProgramOnDOMEvent(Node* target,
   // removal of pseudo-elements during style recalc) are not caused by script,
   // and the lifecycle code is not prepared for script to run in the middle of
   // it. Pausing here would let the debugger client run arbitrary script (e.g.
-  // via Runtime.evaluate) while style/layout state is inconsistent.
-  if (!target->GetDocument().Lifecycle().StateAllowsTreeMutations()) {
+  // via Runtime.evaluate) while style/layout state is inconsistent. Likewise,
+  // do not pause for mutations made while script is forbidden, e.g. during an
+  // atomic move (Node::moveBefore()).
+  if (!target->GetDocument().Lifecycle().StateAllowsTreeMutations() ||
+      ScriptForbiddenScope::IsScriptForbidden() ||
+      target->GetDocument().StatePreservingAtomicMoveInProgress()) {
     return;
   }
   std::unique_ptr<protocol::DictionaryValue> description =
@@ -590,10 +595,21 @@ void InspectorDOMDebuggerAgent::BreakProgramOnDOMEvent(Node* target,
   description->setString("type", DomTypeName(breakpoint_type));
   std::vector<uint8_t> json;
   ConvertCBORToJSON(SpanFrom(description->Serialize()), &json);
-  V8Session()->breakProgram(
+  BreakProgram(
       ToV8InspectorStringView(
           v8_inspector::protocol::Debugger::API::Paused::ReasonEnum::DOM),
       v8_inspector::StringView(json.data(), json.size()));
+}
+
+void InspectorDOMDebuggerAgent::BreakProgram(
+    const v8_inspector::StringView& reason,
+    const v8_inspector::StringView& details) {
+  // A synchronous pause can run script (e.g. while building Debugger.paused
+  // or via Runtime.evaluate from the client), which is not allowed here.
+  if (ScriptForbiddenScope::IsScriptForbidden()) {
+    return;
+  }
+  V8Session()->breakProgram(reason, details);
 }
 
 bool InspectorDOMDebuggerAgent::HasBreakpoint(Node* node, int type) const {
@@ -643,10 +659,11 @@ void InspectorDOMDebuggerAgent::PauseOnNativeEventIfNeeded(
   v8_inspector::StringView json_view(json.data(), json.size());
   auto listener = ToV8InspectorStringView(
       v8_inspector::protocol::Debugger::API::Paused::ReasonEnum::EventListener);
-  if (synchronous)
-    V8Session()->breakProgram(listener, json_view);
-  else
+  if (synchronous) {
+    BreakProgram(listener, json_view);
+  } else {
     V8Session()->schedulePauseOnNextStatement(listener, json_view);
+  }
 }
 
 std::unique_ptr<protocol::DictionaryValue>
@@ -733,7 +750,7 @@ void InspectorDOMDebuggerAgent::WillSendXMLHttpOrFetchNetworkRequest(
   event_data->setString("url", url);
   std::vector<uint8_t> json;
   ConvertCBORToJSON(SpanFrom(event_data->Serialize()), &json);
-  V8Session()->breakProgram(
+  BreakProgram(
       ToV8InspectorStringView(
           v8_inspector::protocol::Debugger::API::Paused::ReasonEnum::XHR),
       v8_inspector::StringView(json.data(), json.size()));
@@ -807,7 +824,7 @@ void InspectorDOMDebuggerAgent::OnContentSecurityPolicyViolation(
   auto listener = ToV8InspectorStringView(
       v8_inspector::protocol::Debugger::API::Paused::ReasonEnum::CSPViolation);
 
-  V8Session()->breakProgram(listener, json_view);
+  BreakProgram(listener, json_view);
 }
 
 }  // namespace blink

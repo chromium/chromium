@@ -1,6 +1,8 @@
 Tests attribute-modified DOM breakpoint during cross-quirks-mode adoptNode.
 Testing id="Foo"
+Paused during adoptNode: false
 Result: Foo
 Testing class="Bar"
+Paused during adoptNode: false
 Result: Bar
 
