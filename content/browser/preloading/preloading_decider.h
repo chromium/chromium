@@ -122,7 +122,6 @@ class CONTENT_EXPORT PreloadingDecider
   GetMergedSpeculationTagsFromSuitableCandidates(
       const PreloadingDecider::SpeculationCandidateKey& lookup_key,
       const PreloadingPredictor& enacting_predictor,
-      PreloadingConfidence confidence,
       EagernessSet eagerness_to_exclude);
 
   // Returns true if a prefetch was attempted for the |url| and is not failed or
@@ -143,8 +142,6 @@ class CONTENT_EXPORT PreloadingDecider
   bool IsSuitableCandidate(
       const blink::mojom::SpeculationCandidatePtr& candidate,
       const PreloadingPredictor& predictor,
-      PreloadingConfidence confidence,
-      blink::mojom::SpeculationAction action,
       EagernessSet eagerness_to_exclude) const;
 
   // Helper functions to add/remove a preloading candidate to
@@ -182,7 +179,6 @@ class CONTENT_EXPORT PreloadingDecider
       std::pair<SpeculationCandidateKey, blink::mojom::SpeculationCandidatePtr>>
   FindSuitableCandidates(const SpeculationCandidateKey& lookup_key,
                          const PreloadingPredictor& enacting_predictor,
-                         PreloadingConfidence confidence,
                          EagernessSet eagerness_to_exclude) const;
 
   // Enumerates all candidates that match the given `lookup_key` based on
@@ -193,7 +189,6 @@ class CONTENT_EXPORT PreloadingDecider
   void EnumerateNoVarySearchMatchedCandidates(
       const SpeculationCandidateKey& lookup_key,
       const PreloadingPredictor& enacting_predictor,
-      PreloadingConfidence confidence,
       EagernessSet eagerness_to_exclude,
       Visitor&& visitor) const;
 

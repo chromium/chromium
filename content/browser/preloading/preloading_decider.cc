@@ -133,28 +133,7 @@ class PreloadingDecider::BehaviorConfig {
     }
   }
 
-  PreloadingConfidence GetThreshold(
-      const PreloadingPredictor& predictor,
-      blink::mojom::SpeculationAction action) const {
-    if (predictor == preloading_predictor::kUrlPointerDownOnAnchor) {
-      return kNoThreshold;
-    } else if (predictor == preloading_predictor::kUrlPointerHoverOnAnchor) {
-      return kNoThreshold;
-    } else if (predictor == preloading_predictor::kModerateViewportHeuristic) {
-      return kNoThreshold;
-    } else if (predictor == preloading_predictor::kEagerViewportHeuristic) {
-      return kNoThreshold;
-    } else {
-      NOTREACHED() << "unexpected predictor " << predictor.name() << "/"
-                   << predictor.ukm_value();
-    }
-  }
-
  private:
-  // Any confidence value is >= kNoThreshold, so the associated action will
-  // happen regardless of the confidence value.
-  static constexpr PreloadingConfidence kNoThreshold{0};
-
   EagernessSet pointer_down_eagerness_;
   EagernessSet pointer_hover_eagerness_;
 };
@@ -550,8 +529,8 @@ void PreloadingDecider::EnactRendererSelectedCandidate(
   // enacted preload carries all applicable Sec-Speculation-Tags rather than
   // just this candidate's.
   std::vector<std::optional<std::string>> merged_tags =
-      GetMergedSpeculationTagsFromSuitableCandidates(
-          key, enacting_predictor, confidence, eagerness_to_exclude);
+      GetMergedSpeculationTagsFromSuitableCandidates(key, enacting_predictor,
+                                                     eagerness_to_exclude);
 
   // An empty merge means the browser considered none of the on-standby
   // candidates under `key` suitable, even though the key itself is on standby.
@@ -624,13 +603,12 @@ std::vector<std::optional<std::string>>
 PreloadingDecider::GetMergedSpeculationTagsFromSuitableCandidates(
     const PreloadingDecider::SpeculationCandidateKey& lookup_key,
     const PreloadingPredictor& enacting_predictor,
-    PreloadingConfidence confidence,
     EagernessSet eagerness_to_exclude) {
   std::vector<std::optional<std::string>> merged_tags;
 
   // Find all suitable candidates.
   auto suitable_candidates = FindSuitableCandidates(
-      lookup_key, enacting_predictor, confidence, eagerness_to_exclude);
+      lookup_key, enacting_predictor, eagerness_to_exclude);
 
   // Iterate through all suitable candidates and merge their tags.
   // Note: This loop is O(n^2) in the number of tags.
@@ -651,7 +629,6 @@ template <typename Visitor>
 void PreloadingDecider::EnumerateNoVarySearchMatchedCandidates(
     const SpeculationCandidateKey& lookup_key,
     const PreloadingPredictor& enacting_predictor,
-    PreloadingConfidence confidence,
     EagernessSet eagerness_to_exclude,
     Visitor&& visitor) const {
   // Remove query and ref from the URL for NVS matching.
@@ -678,7 +655,6 @@ void PreloadingDecider::EnumerateNoVarySearchMatchedCandidates(
               on_standby_candidate->no_vary_search_hint)
               .AreEquivalent(lookup_key.first, preload_url) &&
           IsSuitableCandidate(on_standby_candidate, enacting_predictor,
-                              confidence, standby_key.second,
                               eagerness_to_exclude)) {
         // If visitor returns true, stop enumeration early.
         if (visitor(standby_key, on_standby_candidate)) {
@@ -694,7 +670,6 @@ std::vector<std::pair<PreloadingDecider::SpeculationCandidateKey,
 PreloadingDecider::FindSuitableCandidates(
     const PreloadingDecider::SpeculationCandidateKey& lookup_key,
     const PreloadingPredictor& enacting_predictor,
-    PreloadingConfidence confidence,
     EagernessSet eagerness_to_exclude) const {
   std::vector<
       std::pair<SpeculationCandidateKey, blink::mojom::SpeculationCandidatePtr>>
@@ -704,8 +679,8 @@ PreloadingDecider::FindSuitableCandidates(
   auto it = on_standby_candidates_.find(lookup_key);
   if (it != on_standby_candidates_.end()) {
     for (const auto& candidate : it->second) {
-      if (IsSuitableCandidate(candidate, enacting_predictor, confidence,
-                              lookup_key.second, eagerness_to_exclude)) {
+      if (IsSuitableCandidate(candidate, enacting_predictor,
+                              eagerness_to_exclude)) {
         suitable_candidates.emplace_back(lookup_key, candidate.Clone());
       }
     }
@@ -718,7 +693,7 @@ PreloadingDecider::FindSuitableCandidates(
 
   // Use NVS matching to collect all suitable candidates.
   EnumerateNoVarySearchMatchedCandidates(
-      lookup_key, enacting_predictor, confidence, eagerness_to_exclude,
+      lookup_key, enacting_predictor, eagerness_to_exclude,
       [&](const SpeculationCandidateKey& standby_key,
           const blink::mojom::SpeculationCandidatePtr& candidate) {
         suitable_candidates.emplace_back(standby_key, candidate.Clone());
@@ -760,15 +735,12 @@ bool PreloadingDecider::ShouldWaitForPrerenderResult(const GURL& url) {
 bool PreloadingDecider::IsSuitableCandidate(
     const blink::mojom::SpeculationCandidatePtr& candidate,
     const PreloadingPredictor& predictor,
-    PreloadingConfidence confidence,
-    blink::mojom::SpeculationAction action,
     EagernessSet eagerness_to_exclude) const {
   EagernessSet eagerness_set_for_predictor =
       behavior_config_->EagernessSetForPredictor(predictor);
   eagerness_set_for_predictor.RemoveAll(eagerness_to_exclude);
 
-  return eagerness_set_for_predictor.Has(candidate->eagerness) &&
-         confidence >= behavior_config_->GetThreshold(predictor, action);
+  return eagerness_set_for_predictor.Has(candidate->eagerness);
 }
 
 PreloadingDeciderObserverForTesting* PreloadingDecider::SetObserverForTesting(
