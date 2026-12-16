@@ -35,9 +35,11 @@
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/blocked_by_response_reason.mojom.h"
 #include "services/network/public/mojom/cors.mojom.h"
+#include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/http_raw_headers.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/referrer_policy.mojom.h"
+#include "services/network/public/mojom/service_worker_router_info.mojom.h"
 #include "services/network/test/test_network_context.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
@@ -322,6 +324,33 @@ std::vector<uint8_t> MakeStackTraceCbor(const std::string& function_name) {
       ->Serialize();
 }
 
+blink::mojom::DevToolsRendererResponsePtr MakeRendererResponse(
+    const std::string& url) {
+  auto response = blink::mojom::DevToolsRendererResponse::New();
+  response->url = GURL(url);
+  response->status_code = 200;
+  response->status_text = "OK";
+  response->mime_type = "text/html";
+  response->charset = "utf-8";
+  response->encoded_data_length = 123;
+  return response;
+}
+
+blink::mojom::DevToolsNetworkEventPtr MakeResponseReceived(
+    const std::string& request_id,
+    blink::mojom::DevToolsRendererResponsePtr response) {
+  auto report = blink::mojom::DevToolsRendererResponseReceived::New();
+  report->request_id = request_id;
+  report->loader_id = LoaderToken();
+  report->frame_id = FrameToken();
+  report->resource_type = blink::mojom::DevToolsRendererResourceType::kFetch;
+  report->response = std::move(response);
+  report->has_extra_info = true;
+  report->timestamp = base::TimeTicks() + base::Seconds(3);
+  return blink::mojom::DevToolsNetworkEvent::NewResponseReceived(
+      std::move(report));
+}
+
 blink::mojom::DevToolsNetworkEventPtr MakeRequestWillBeSent(
     const std::string& request_id,
     const std::string& url,
@@ -455,6 +484,218 @@ class NetworkHandlerRendererReportTest : public RenderViewHostImplTestHarness {
   size_t next_message_ = 0;
 };
 
+// The response of a report without a record has no connection and no
+// security field. The top-level fields match the report, and the response URL
+// has no fragment.
+TEST_F(NetworkHandlerRendererReportTest, ResponseWithoutRecord) {
+  Report(MakeResponseReceived(
+      "1", MakeRendererResponse("https://a.test/page#frag")));
+
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("Network.responseReceived", *event.FindString("method"));
+  const base::DictValue* params = event.FindDict("params");
+  ASSERT_TRUE(params);
+  EXPECT_EQ("1", *params->FindString("requestId"));
+  EXPECT_EQ(LoaderToken().ToString(), *params->FindString("loaderId"));
+  EXPECT_EQ(3.0, params->FindDouble("timestamp"));
+  EXPECT_EQ("Fetch", *params->FindString("type"));
+  EXPECT_EQ(true, params->FindBool("hasExtraInfo"));
+  EXPECT_EQ(FrameToken().ToString(), *params->FindString("frameId"));
+
+  const base::DictValue* result = params->FindDict("response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("https://a.test/page", *result->FindString("url"));
+  EXPECT_EQ(200, result->FindInt("status"));
+  EXPECT_EQ("OK", *result->FindString("statusText"));
+  EXPECT_EQ("unknown", *result->FindString("securityState"));
+  EXPECT_EQ(false, result->FindBool("connectionReused"));
+  EXPECT_EQ(0.0, result->FindDouble("connectionId"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("remotePort"));
+  EXPECT_FALSE(result->contains("protocol"));
+  EXPECT_FALSE(result->contains("alternateProtocolUsage"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+}
+
+// A requestWillBeSent report with a redirect_response populates
+// redirectResponse in the CDP event and strips the fragment from its URL.
+TEST_F(NetworkHandlerRendererReportTest,
+       RequestWillBeSentWithRedirectResponse) {
+  auto redirect = MakeRendererResponse("https://a.test/start#frag");
+  redirect->status_code = 302;
+  redirect->status_text = "Found";
+  Report(
+      MakeRequestWillBeSent("1", "https://a.test/final", std::move(redirect)));
+
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("Network.requestWillBeSent", *event.FindString("method"));
+  EXPECT_EQ("https://a.test/final",
+            *event.FindStringByDottedPath("params.request.url"));
+  const base::DictValue* result =
+      event.FindDictByDottedPath("params.redirectResponse");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("https://a.test/start", *result->FindString("url"));
+  EXPECT_EQ(302, result->FindInt("status"));
+  EXPECT_EQ("Found", *result->FindString("statusText"));
+  EXPECT_EQ("unknown", *result->FindString("securityState"));
+  EXPECT_EQ(false, result->FindBool("connectionReused"));
+  EXPECT_EQ(0.0, result->FindDouble("connectionId"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("remotePort"));
+  EXPECT_FALSE(result->contains("protocol"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+}
+
+// The security state of a URL that is not cryptographic does not depend on a
+// record.
+TEST_F(NetworkHandlerRendererReportTest, SecurityStateOfNonCryptographicUrl) {
+  Report(MakeResponseReceived("1", MakeRendererResponse("http://a.test/")));
+  EXPECT_EQ("insecure", *TakeOneEvent().FindStringByDottedPath(
+                            "params.response.securityState"));
+  Report(MakeResponseReceived("2", MakeRendererResponse("http://localhost/")));
+  EXPECT_EQ("secure", *TakeOneEvent().FindStringByDottedPath(
+                          "params.response.securityState"));
+  Report(MakeResponseReceived("3", MakeRendererResponse("data:text/plain,a")));
+  EXPECT_EQ("secure", *TakeOneEvent().FindStringByDottedPath(
+                          "params.response.securityState"));
+}
+
+// The renderer can report that it has no security style for a response. The
+// security state of a URL that is not cryptographic is then `unknown`.
+TEST_F(NetworkHandlerRendererReportTest, SecurityStateUnknown) {
+  auto response = MakeRendererResponse("http://localhost/");
+  response->security_state_unknown = true;
+  Report(MakeResponseReceived("1", std::move(response)));
+  EXPECT_EQ("unknown", *TakeOneEvent().FindStringByDottedPath(
+                           "params.response.securityState"));
+
+  response = MakeRendererResponse("data:text/plain,a");
+  response->security_state_unknown = true;
+  Report(MakeResponseReceived("2", std::move(response)));
+  EXPECT_EQ("unknown", *TakeOneEvent().FindStringByDottedPath(
+                           "params.response.securityState"));
+}
+
+// A response without a record from a URL that is not HTTP or HTTPS has the
+// scheme of the URL as its protocol.
+TEST_F(NetworkHandlerRendererReportTest, ProtocolOfNonHttpUrl) {
+  Report(MakeResponseReceived("1", MakeRendererResponse("data:text/plain,a")));
+  EXPECT_EQ("data",
+            *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
+  Report(MakeResponseReceived(
+      "2", MakeRendererResponse("blob:https://a.test/8f3c1f0a")));
+  EXPECT_EQ("blob",
+            *TakeOneEvent().FindStringByDottedPath("params.response.protocol"));
+  Report(MakeResponseReceived("3", MakeRendererResponse("http://a.test/")));
+  EXPECT_FALSE(TakeOneEvent().FindByDottedPath("params.response.protocol"));
+}
+
+// The fields of a response that come from the report only.
+TEST_F(NetworkHandlerRendererReportTest, ResponseFieldsFromReport) {
+  auto response = MakeRendererResponse("http://a.test/");
+  response->headers.push_back(
+      network::mojom::HttpRawHeaderPair::New("Content-Type", "text/html"));
+  response->headers.push_back(
+      network::mojom::HttpRawHeaderPair::New("X-Latin1", "caf\xe9"));
+  response->from_disk_cache = true;
+  response->from_prefetch_cache = true;
+  response->from_early_hints = true;
+  response->service_worker_response_source =
+      network::mojom::FetchResponseSource::kCacheStorage;
+  response->cache_storage_cache_name = "cache";
+  response->service_worker_router_info =
+      network::mojom::ServiceWorkerRouterInfo::New();
+  response->service_worker_router_info->rule_id_matched = 7;
+  response->service_worker_router_info->matched_source_type =
+      network::mojom::ServiceWorkerRouterSourceType::kCache;
+  response->service_worker_router_info->actual_source_type =
+      network::mojom::ServiceWorkerRouterSourceType::kNetwork;
+  response->response_time = base::Time::FromMillisecondsSinceUnixEpoch(5000);
+  net::LoadTimingInfo timing;
+  timing.request_start = base::TimeTicks() + base::Seconds(10);
+  timing.proxy_resolve_start = timing.request_start + base::Milliseconds(1);
+  timing.connect_timing.connect_start =
+      timing.request_start + base::Milliseconds(2);
+  timing.send_start = timing.request_start + base::Milliseconds(3);
+  timing.service_worker_start_time =
+      timing.request_start + base::Milliseconds(4);
+  timing.service_worker_ready_time =
+      timing.request_start + base::Milliseconds(5);
+  timing.service_worker_fetch_start =
+      timing.request_start + base::Milliseconds(6);
+  timing.service_worker_respond_with_settled =
+      timing.request_start + base::Milliseconds(7);
+  timing.service_worker_router_evaluation_start =
+      timing.request_start + base::Milliseconds(8);
+  timing.service_worker_cache_lookup_start =
+      timing.request_start + base::Milliseconds(9);
+  timing.push_start = base::TimeTicks() + base::Seconds(20);
+  // The end of the headers is not set. The event has the timing anyway, as
+  // the event of Blink has.
+  response->timing = timing;
+  Report(MakeResponseReceived("1", std::move(response)));
+
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  const base::DictValue* headers = result->FindDict("headers");
+  ASSERT_TRUE(headers);
+  EXPECT_EQ("text/html", *headers->FindString("Content-Type"));
+  // A header value that is not UTF-8 is read as Latin-1.
+  EXPECT_EQ("caf\xc3\xa9", *headers->FindString("X-Latin1"));
+  EXPECT_EQ(true, result->FindBool("fromDiskCache"));
+  EXPECT_EQ(true, result->FindBool("fromPrefetchCache"));
+  EXPECT_EQ(true, result->FindBool("fromEarlyHints"));
+  EXPECT_EQ(true, result->FindBool("fromServiceWorker"));
+  EXPECT_EQ("cache-storage",
+            *result->FindString("serviceWorkerResponseSource"));
+  EXPECT_EQ("cache", *result->FindString("cacheStorageCacheName"));
+  EXPECT_EQ(5000.0, result->FindDouble("responseTime"));
+  const base::DictValue* router_info =
+      result->FindDict("serviceWorkerRouterInfo");
+  ASSERT_TRUE(router_info);
+  EXPECT_EQ(7, router_info->FindInt("ruleIdMatched"));
+  EXPECT_EQ("cache", *router_info->FindString("matchedSourceType"));
+  EXPECT_EQ("network", *router_info->FindString("actualSourceType"));
+
+  const base::DictValue* timing_result = result->FindDict("timing");
+  ASSERT_TRUE(timing_result);
+  EXPECT_EQ(10.0, timing_result->FindDouble("requestTime"));
+  EXPECT_EQ(1.0, timing_result->FindDouble("proxyStart"));
+  EXPECT_EQ(-1.0, timing_result->FindDouble("proxyEnd"));
+  EXPECT_EQ(-1.0, timing_result->FindDouble("dnsStart"));
+  EXPECT_EQ(2.0, timing_result->FindDouble("connectStart"));
+  EXPECT_EQ(3.0, timing_result->FindDouble("sendStart"));
+  EXPECT_EQ(4.0, timing_result->FindDouble("workerStart"));
+  EXPECT_EQ(5.0, timing_result->FindDouble("workerReady"));
+  EXPECT_EQ(6.0, timing_result->FindDouble("workerFetchStart"));
+  EXPECT_EQ(7.0, timing_result->FindDouble("workerRespondWithSettled"));
+  EXPECT_EQ(8.0, timing_result->FindDouble("workerRouterEvaluationStart"));
+  EXPECT_EQ(9.0, timing_result->FindDouble("workerCacheLookupStart"));
+  // Blink reports the push times in seconds, and not relative to the request.
+  EXPECT_EQ(20.0, timing_result->FindDouble("pushStart"));
+  EXPECT_EQ(0.0, timing_result->FindDouble("pushEnd"));
+  EXPECT_EQ(-1.0, timing_result->FindDouble("receiveHeadersEnd"));
+}
+
+// The optional fields of a response are absent when the report does not have
+// them.
+TEST_F(NetworkHandlerRendererReportTest, ResponseWithoutOptionalFields) {
+  Report(MakeResponseReceived("1", MakeRendererResponse("http://a.test/")));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(false, result->FindBool("fromDiskCache"));
+  EXPECT_EQ(false, result->FindBool("fromPrefetchCache"));
+  EXPECT_EQ(false, result->FindBool("fromServiceWorker"));
+  EXPECT_FALSE(result->contains("fromEarlyHints"));
+  EXPECT_FALSE(result->contains("serviceWorkerResponseSource"));
+  EXPECT_FALSE(result->contains("cacheStorageCacheName"));
+  EXPECT_FALSE(result->contains("serviceWorkerRouterInfo"));
+  EXPECT_FALSE(result->contains("responseTime"));
+  EXPECT_FALSE(result->contains("timing"));
+}
+
 TEST_F(NetworkHandlerRendererReportTest, RequestWillBeSent) {
   auto event = MakeRequestWillBeSent("1", "https://a.test/page#fragment");
   auto& report = *event->get_request_will_be_sent();
@@ -536,6 +777,19 @@ TEST_F(NetworkHandlerRendererReportTest, RequestWithoutOptionalFields) {
   EXPECT_FALSE(request->contains("isLinkPreload"));
   EXPECT_FALSE(request->contains("isSameSite"));
   EXPECT_FALSE(request->contains("trustTokenParams"));
+}
+
+// A memory cache hit gets no connection and no security field when the
+// request that loaded the resource has no record.
+TEST_F(NetworkHandlerRendererReportTest,
+       MemoryCacheHitWithoutRecordOfOriginal) {
+  auto response = MakeRendererResponse("https://a.test/image");
+  response->original_request_id = "1";
+  Report(MakeResponseReceived("2", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("unknown",
+            *event.FindStringByDottedPath("params.response.securityState"));
+  EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
 }
 
 // ---- Other lifecycle events ----
@@ -911,6 +1165,20 @@ TEST_F(NetworkHandlerRendererReportTest, PriorityChangedAndServedFromCache) {
   result = TakeOneEvent();
   EXPECT_EQ("Network.requestServedFromCache", *result.FindString("method"));
   EXPECT_EQ("1", *result.FindStringByDottedPath("params.requestId"));
+}
+
+// A string of a report that is not UTF-8 must not break the CDP message.
+TEST_F(NetworkHandlerRendererReportTest, SanitizesStringsOfReport) {
+  auto response = MakeRendererResponse("http://a.test/");
+  response->status_text = "caf\xe9";
+  response->mime_type = "\xff";
+  Report(MakeResponseReceived("id\xe9", std::move(response)));
+  base::DictValue event = TakeOneEvent();
+  EXPECT_EQ("id\xc3\xa9", *event.FindStringByDottedPath("params.requestId"));
+  EXPECT_EQ("caf\xc3\xa9",
+            *event.FindStringByDottedPath("params.response.statusText"));
+  EXPECT_EQ("\xc3\xbf",
+            *event.FindStringByDottedPath("params.response.mimeType"));
 }
 
 }  // namespace

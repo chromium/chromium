@@ -17,9 +17,9 @@
 #include "net/cert/cert_status_flags.h"
 #include "net/http/alternate_protocol_usage.h"
 #include "net/url_request/referrer_policy.h"
-#include "services/network/public/mojom/devtools_observer.mojom-forward.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
-#include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
+#include "services/network/public/mojom/service_worker_router_info.mojom-forward.h"
 #include "services/network/public/mojom/trust_tokens.mojom-forward.h"
 #include "services/network/public/mojom/trust_tokens.mojom-shared.h"
 #include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom-forward.h"
@@ -58,10 +58,11 @@ std::unique_ptr<protocol::Network::SecurityDetails> BuildSecurityDetails(
     const net::SSLInfo& ssl_info);
 
 String BuildServiceWorkerResponseSource(
-    const network::mojom::URLResponseHeadDevToolsInfo& info);
+    network::mojom::FetchResponseSource source);
 
-String BuildServiceWorkerRouterSourceType(
-    const network::mojom::ServiceWorkerRouterSourceType& type);
+std::unique_ptr<protocol::Network::ServiceWorkerRouterInfo>
+BuildServiceWorkerRouterInfo(
+    const network::mojom::ServiceWorkerRouterInfo& info);
 
 String AlternateProtocolUsageToString(
     net::AlternateProtocolUsage alternate_protocol_usage);
@@ -123,6 +124,15 @@ std::unique_ptr<Network::Initiator> BuildInitiatorFromRenderer(
 // Builds a CDP request from a renderer report.
 std::unique_ptr<Network::Request> BuildRequestFromRenderer(
     const blink::mojom::DevToolsRendererRequest& request);
+
+// Builds a CDP response from a renderer report. The report has no connection
+// and no security data, so the response has none: securityDetails,
+// remoteIPAddress, remotePort and alternateProtocolUsage are absent,
+// connectionReused is false, connectionId is 0, and the securityState of a
+// cryptographic URL is `unknown`. The other fields are the same as the
+// result of BuildObjectForResourceResponse() in inspector_network_agent.cc.
+std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+    const blink::mojom::DevToolsRendererResponse& response);
 
 }  // namespace content::protocol
 

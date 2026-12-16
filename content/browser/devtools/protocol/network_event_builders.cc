@@ -14,6 +14,7 @@
 
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/i18n/icu_string_conversions.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
@@ -28,6 +29,7 @@
 #include "content/browser/devtools/protocol/security.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/ip_address.h"
+#include "net/base/load_timing_info.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
 #include "net/cert/cert_status_flags.h"
@@ -42,12 +44,12 @@
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/blocked_by_response_reason.mojom-shared.h"
-#include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/http_raw_headers.mojom.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom.h"
 #include "services/network/public/mojom/trust_tokens.mojom.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/loader/referrer_utils.h"
 #include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
@@ -80,6 +82,25 @@ Network::CertificateTransparencyCompliance SerializeCTPolicyCompliance(
       NOTREACHED();
   }
   NOTREACHED();
+}
+
+String BuildServiceWorkerRouterSourceType(
+    const network::mojom::ServiceWorkerRouterSourceType& type) {
+  switch (type) {
+    case network::mojom::ServiceWorkerRouterSourceType::kNetwork:
+      return protocol::Network::ServiceWorkerRouterSourceEnum::Network;
+    case network::mojom::ServiceWorkerRouterSourceType::
+        kRaceNetworkAndFetchEvent:
+      return protocol::Network::ServiceWorkerRouterSourceEnum::
+          RaceNetworkAndFetchHandler;
+    case network::mojom::ServiceWorkerRouterSourceType::kFetchEvent:
+      return protocol::Network::ServiceWorkerRouterSourceEnum::FetchEvent;
+    case network::mojom::ServiceWorkerRouterSourceType::kCache:
+      return protocol::Network::ServiceWorkerRouterSourceEnum::Cache;
+    case network::mojom::ServiceWorkerRouterSourceType::kRaceNetworkAndCache:
+      return protocol::Network::ServiceWorkerRouterSourceEnum::
+          RaceNetworkAndCache;
+  }
 }
 
 String blockedReason(blink::ResourceRequestBlockedReason reason) {
@@ -370,6 +391,60 @@ std::unique_ptr<base::DictValue> BuildHeadersFromRenderer(
   return headers_dict;
 }
 
+// Builds the CDP timing from the timing of a renderer report. The result is
+// the same as the result of BuildObjectForTiming() in
+// inspector_network_agent.cc. GetTiming() is different: it does not report
+// the service worker start times, it reports the push times relative to the
+// request, and it needs the end of the headers.
+std::unique_ptr<Network::ResourceTiming> BuildTimingFromRenderer(
+    const net::LoadTimingInfo& load_timing) {
+  const base::TimeTicks start = load_timing.request_start;
+  auto timing =
+      Network::ResourceTiming::Create()
+          .SetRequestTime(start.since_origin().InSecondsF())
+          .SetProxyStart(timeDelta(load_timing.proxy_resolve_start, start))
+          .SetProxyEnd(timeDelta(load_timing.proxy_resolve_end, start))
+          .SetDnsStart(
+              timeDelta(load_timing.connect_timing.domain_lookup_start, start))
+          .SetDnsEnd(
+              timeDelta(load_timing.connect_timing.domain_lookup_end, start))
+          .SetConnectStart(
+              timeDelta(load_timing.connect_timing.connect_start, start))
+          .SetConnectEnd(
+              timeDelta(load_timing.connect_timing.connect_end, start))
+          .SetSslStart(timeDelta(load_timing.connect_timing.ssl_start, start))
+          .SetSslEnd(timeDelta(load_timing.connect_timing.ssl_end, start))
+          .SetWorkerStart(
+              timeDelta(load_timing.service_worker_start_time, start))
+          .SetWorkerReady(
+              timeDelta(load_timing.service_worker_ready_time, start))
+          .SetWorkerFetchStart(
+              timeDelta(load_timing.service_worker_fetch_start, start))
+          .SetWorkerRespondWithSettled(
+              timeDelta(load_timing.service_worker_respond_with_settled, start))
+          .SetSendStart(timeDelta(load_timing.send_start, start))
+          .SetSendEnd(timeDelta(load_timing.send_end, start))
+          .SetPushStart(load_timing.push_start.since_origin().InSecondsF())
+          .SetPushEnd(load_timing.push_end.since_origin().InSecondsF())
+          .SetReceiveHeadersStart(
+              timeDelta(load_timing.receive_headers_start, start))
+          .SetReceiveHeadersEnd(
+              timeDelta(load_timing.receive_headers_end, start))
+          .Build();
+  if (base::FeatureList::IsEnabled(
+          blink::features::kServiceWorkerStaticRouterTimingInfo)) {
+    if (!load_timing.service_worker_router_evaluation_start.is_null()) {
+      timing->SetWorkerRouterEvaluationStart(
+          timeDelta(load_timing.service_worker_router_evaluation_start, start));
+    }
+    if (!load_timing.service_worker_cache_lookup_start.is_null()) {
+      timing->SetWorkerCacheLookupStart(
+          timeDelta(load_timing.service_worker_cache_lookup_start, start));
+    }
+  }
+  return timing;
+}
+
 }  // namespace
 
 String resourcePriority(net::RequestPriority priority) {
@@ -537,8 +612,8 @@ std::unique_ptr<protocol::Network::SecurityDetails> BuildSecurityDetails(
 }
 
 String BuildServiceWorkerResponseSource(
-    const network::mojom::URLResponseHeadDevToolsInfo& info) {
-  switch (info.service_worker_response_source) {
+    network::mojom::FetchResponseSource source) {
+  switch (source) {
     case network::mojom::FetchResponseSource::kCacheStorage:
       return protocol::Network::ServiceWorkerResponseSourceEnum::CacheStorage;
     case network::mojom::FetchResponseSource::kHttpCache:
@@ -550,23 +625,22 @@ String BuildServiceWorkerResponseSource(
   }
 }
 
-String BuildServiceWorkerRouterSourceType(
-    const network::mojom::ServiceWorkerRouterSourceType& type) {
-  switch (type) {
-    case network::mojom::ServiceWorkerRouterSourceType::kNetwork:
-      return protocol::Network::ServiceWorkerRouterSourceEnum::Network;
-    case network::mojom::ServiceWorkerRouterSourceType::
-        kRaceNetworkAndFetchEvent:
-      return protocol::Network::ServiceWorkerRouterSourceEnum::
-          RaceNetworkAndFetchHandler;
-    case network::mojom::ServiceWorkerRouterSourceType::kFetchEvent:
-      return protocol::Network::ServiceWorkerRouterSourceEnum::FetchEvent;
-    case network::mojom::ServiceWorkerRouterSourceType::kCache:
-      return protocol::Network::ServiceWorkerRouterSourceEnum::Cache;
-    case network::mojom::ServiceWorkerRouterSourceType::kRaceNetworkAndCache:
-      return protocol::Network::ServiceWorkerRouterSourceEnum::
-          RaceNetworkAndCache;
+std::unique_ptr<protocol::Network::ServiceWorkerRouterInfo>
+BuildServiceWorkerRouterInfo(
+    const network::mojom::ServiceWorkerRouterInfo& info) {
+  auto result = protocol::Network::ServiceWorkerRouterInfo::Create().Build();
+  if (info.rule_id_matched) {
+    result->SetRuleIdMatched(*info.rule_id_matched);
   }
+  if (info.matched_source_type) {
+    result->SetMatchedSourceType(
+        BuildServiceWorkerRouterSourceType(*info.matched_source_type));
+  }
+  if (info.actual_source_type) {
+    result->SetActualSourceType(
+        BuildServiceWorkerRouterSourceType(*info.actual_source_type));
+  }
+  return result;
 }
 
 String AlternateProtocolUsageToString(
@@ -916,6 +990,65 @@ std::unique_ptr<Network::Request> BuildRequestFromRenderer(
   }
   if (request.is_same_site.has_value()) {
     result->SetIsSameSite(*request.is_same_site);
+  }
+  return result;
+}
+
+std::unique_ptr<Network::Response> BuildResponseFromRenderer(
+    const blink::mojom::DevToolsRendererResponse& response) {
+  String security_state = Security::SecurityStateEnum::Unknown;
+  if (!response.url.SchemeIsCryptographic()) {
+    // The state comes from the URL only. The renderer can only replace it
+    // with `unknown`.
+    if (!response.security_state_unknown) {
+      security_state = securityState(response.url, /*cert_status=*/0);
+    }
+  }
+
+  std::string url_fragment;
+  auto result =
+      Network::Response::Create()
+          .SetUrl(NetworkHandler::ExtractFragment(response.url, &url_fragment))
+          .SetStatus(response.status_code)
+          .SetStatusText(SanitizeRendererString(response.status_text))
+          .SetHeaders(BuildHeadersFromRenderer(response.headers))
+          .SetMimeType(SanitizeRendererString(response.mime_type))
+          .SetCharset(SanitizeRendererString(response.charset))
+          .SetConnectionReused(false)
+          .SetConnectionId(0)
+          .SetSecurityState(security_state)
+          .SetEncodedDataLength(response.encoded_data_length)
+          .Build();
+  result->SetFromDiskCache(response.from_disk_cache);
+  result->SetFromServiceWorker(
+      response.service_worker_response_source.has_value());
+  if (response.service_worker_response_source) {
+    result->SetServiceWorkerResponseSource(BuildServiceWorkerResponseSource(
+        *response.service_worker_response_source));
+  }
+  if (!response.response_time.is_null()) {
+    result->SetResponseTime(
+        response.response_time.InMillisecondsFSinceUnixEpochIgnoringNull());
+  }
+  if (!response.cache_storage_cache_name.empty()) {
+    result->SetCacheStorageCacheName(
+        SanitizeRendererString(response.cache_storage_cache_name));
+  }
+  if (response.service_worker_router_info) {
+    result->SetServiceWorkerRouterInfo(
+        BuildServiceWorkerRouterInfo(*response.service_worker_router_info));
+  }
+  result->SetFromPrefetchCache(response.from_prefetch_cache);
+  if (response.timing) {
+    result->SetTiming(BuildTimingFromRenderer(*response.timing));
+  }
+  if (response.from_early_hints) {
+    result->SetFromEarlyHints(true);
+  }
+  if (!response.url.SchemeIsHTTPOrHTTPS()) {
+    // No connection made this response (for example a data: or blob: URL).
+    // Its protocol is the scheme of the URL, as in Blink.
+    result->SetProtocol(response.url.GetScheme());
   }
   return result;
 }

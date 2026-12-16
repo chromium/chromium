@@ -2853,7 +2853,7 @@ std::unique_ptr<Network::Response> BuildResponse(
   response->SetFromServiceWorker(info.was_fetched_via_service_worker);
   if (info.was_fetched_via_service_worker) {
     response->SetServiceWorkerResponseSource(
-        BuildServiceWorkerResponseSource(info));
+        BuildServiceWorkerResponseSource(info.service_worker_response_source));
   }
   response->SetFromPrefetchCache(info.was_in_prefetch_cache);
   if (!info.response_time.is_null()) {
@@ -2864,26 +2864,8 @@ std::unique_ptr<Network::Response> BuildResponse(
     response->SetCacheStorageCacheName(info.cache_storage_cache_name);
   }
   if (!info.service_worker_router_info.is_null()) {
-    auto service_worker_router_info =
-        protocol::Network::ServiceWorkerRouterInfo::Create().Build();
-    if (info.service_worker_router_info->rule_id_matched) {
-      service_worker_router_info->SetRuleIdMatched(
-          *info.service_worker_router_info->rule_id_matched);
-    }
-
-    if (info.service_worker_router_info->matched_source_type) {
-      service_worker_router_info->SetMatchedSourceType(
-          BuildServiceWorkerRouterSourceType(
-              *info.service_worker_router_info->matched_source_type));
-    }
-
-    if (info.service_worker_router_info->actual_source_type) {
-      service_worker_router_info->SetActualSourceType(
-          BuildServiceWorkerRouterSourceType(
-              *info.service_worker_router_info->actual_source_type));
-    }
-
-    response->SetServiceWorkerRouterInfo(std::move(service_worker_router_info));
+    response->SetServiceWorkerRouterInfo(
+        BuildServiceWorkerRouterInfo(*info.service_worker_router_info));
   }
 
   response->SetProtocol(GetProtocol(url, info));
@@ -3270,6 +3252,10 @@ namespace {
 void EmitRequestWillBeSent(
     const blink::mojom::DevToolsRendererRequestWillBeSent& report,
     Network::Frontend& frontend) {
+  std::unique_ptr<Network::Response> redirect_response;
+  if (report.redirect_response) {
+    redirect_response = BuildResponseFromRenderer(*report.redirect_response);
+  }
   frontend.RequestWillBeSent(
       SanitizeRendererString(report.request_id),
       BuildIdFromRenderer(report.loader_id).value_or(std::string()),
@@ -3278,9 +3264,7 @@ void EmitRequestWillBeSent(
       report.timestamp.since_origin().InSecondsF(),
       report.wall_time.InSecondsFSinceUnixEpoch(),
       BuildInitiatorFromRenderer(*report.initiator),
-      report.redirect_has_extra_info,
-      // TODO(crbug.com/590592171): Build the redirect response.
-      /*redirectResponse=*/nullptr,
+      report.redirect_has_extra_info, std::move(redirect_response),
       BuildResourceTypeFromRenderer(report.resource_type),
       BuildIdFromRenderer(report.frame_id), report.has_user_gesture,
       BuildRenderBlockingBehaviorFromRenderer(report.render_blocking_behavior));
@@ -3341,9 +3325,17 @@ void NetworkHandler::EmitRendererReportedNetworkEvent(
     case Tag::kRequestWillBeSent:
       EmitRequestWillBeSent(*event.get_request_will_be_sent(), frontend);
       return;
-    case Tag::kResponseReceived:
-      // TODO(crbug.com/590592171): Build this event.
+    case Tag::kResponseReceived: {
+      const auto& report = *event.get_response_received();
+      frontend.ResponseReceived(
+          SanitizeRendererString(report.request_id),
+          BuildIdFromRenderer(report.loader_id).value_or(std::string()),
+          report.timestamp.since_origin().InSecondsF(),
+          BuildResourceTypeFromRenderer(report.resource_type),
+          BuildResponseFromRenderer(*report.response), report.has_extra_info,
+          BuildIdFromRenderer(report.frame_id));
       return;
+    }
     case Tag::kDataReceived: {
       const auto& report = *event.get_data_received();
       std::optional<protocol::Binary> data;
