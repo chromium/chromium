@@ -56,6 +56,7 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
@@ -446,13 +447,26 @@ class MockMediaDevicesDispatcherHost final
   void NotifyDeviceChanges() {
     listener()->OnDevicesChanged(MediaDeviceType::kMediaAudioInput,
                                  enumeration_[static_cast<wtf_size_t>(
-                                     MediaDeviceType::kMediaAudioInput)]);
+                                     MediaDeviceType::kMediaAudioInput)],
+                                 has_audio_input_permission_);
     listener()->OnDevicesChanged(MediaDeviceType::kMediaVideoInput,
                                  enumeration_[static_cast<wtf_size_t>(
-                                     MediaDeviceType::kMediaVideoInput)]);
+                                     MediaDeviceType::kMediaVideoInput)],
+                                 has_video_input_permission_);
     listener()->OnDevicesChanged(MediaDeviceType::kMediaAudioOutput,
                                  enumeration_[static_cast<wtf_size_t>(
-                                     MediaDeviceType::kMediaAudioOutput)]);
+                                     MediaDeviceType::kMediaAudioOutput)],
+                                 has_audio_output_permission_);
+  }
+
+  void SetHasAudioInputPermission(bool has_permission) {
+    has_audio_input_permission_ = has_permission;
+  }
+  void SetHasVideoInputPermission(bool has_permission) {
+    has_video_input_permission_ = has_permission;
+  }
+  void SetHasAudioOutputPermission(bool has_permission) {
+    has_audio_output_permission_ = has_permission;
   }
 
   Vector<WebMediaDeviceInfo>& AudioInputDevices() {
@@ -491,6 +505,9 @@ class MockMediaDevicesDispatcherHost final
       video_input_capabilities_;
   Vector<mojom::blink::AudioInputDeviceCapabilitiesPtr>
       audio_input_capabilities_;
+  bool has_audio_input_permission_ = true;
+  bool has_video_input_permission_ = true;
+  bool has_audio_output_permission_ = true;
 };
 
 class MockDeviceChangeEventListener : public NativeEventListener {
@@ -1059,6 +1076,117 @@ TEST_F(MediaDevicesTest, ObserveDeviceChangeEventPermissions) {
       MakeGarbageCollected<StrictMock<MockDeviceChangeEventListener>>();
   AddDeviceChangeListener(event_listener);
 
+  // With kDeviceChangeUseBrowserPermission enabled by default, the browser-side
+  // permission bit controls devicechange even when the renderer-side
+  // MediaPermission disagrees.
+  SetCameraPermission(false);
+  SetMicrophonePermission(false);
+  dispatcher_host().SetHasVideoInputPermission(false);
+  dispatcher_host().SetHasAudioInputPermission(true);
+  dispatcher_host().SetHasAudioOutputPermission(true);
+
+  EXPECT_CALL(*event_listener, Invoke(_, _)).Times(0);
+  dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id";
+  NotifyDeviceChanges();
+
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id";
+  NotifyDeviceChanges();
+
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id";
+  NotifyDeviceChanges();
+
+  dispatcher_host().SetHasVideoInputPermission(true);
+  dispatcher_host().SetHasAudioInputPermission(false);
+  dispatcher_host().SetHasAudioOutputPermission(false);
+
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id_2";
+  NotifyDeviceChanges();
+
+  EXPECT_CALL(*event_listener, Invoke(_, _)).Times(0);
+  dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id_2";
+  NotifyDeviceChanges();
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id_2";
+  NotifyDeviceChanges();
+
+  SetCameraPermission(true);
+  SetMicrophonePermission(true);
+  dispatcher_host().SetHasVideoInputPermission(false);
+  dispatcher_host().SetHasAudioInputPermission(false);
+  dispatcher_host().SetHasAudioOutputPermission(false);
+
+  EXPECT_CALL(*event_listener, Invoke(_, _)).Times(0);
+  dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id_3";
+  NotifyDeviceChanges();
+  dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id_3";
+  NotifyDeviceChanges();
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id_3";
+  NotifyDeviceChanges();
+
+  GetDocument().GetSettings()->SetIgnorePermissionForDeviceChangedEvent(true);
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id_4";
+  NotifyDeviceChanges();
+}
+
+TEST_F(MediaDevicesTest, ObserveDeviceChangeEventUnplugLastDevicePermissions) {
+  StrictMock<MockDeviceChangeEventListener>* event_listener =
+      MakeGarbageCollected<StrictMock<MockDeviceChangeEventListener>>();
+  AddDeviceChangeListener(event_listener);
+
+  // Removing all devices yields an empty device list; browser has_permission
+  // must still control whether devicechange fires.
+  SetCameraPermission(false);
+  dispatcher_host().SetHasVideoInputPermission(true);
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().VideoInputDevices().clear();
+  NotifyDeviceChanges();
+
+  // Re-plug a device with browser permission granted.
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().VideoInputDevices().emplace_back("video_id", "Video",
+                                                     "group_id");
+  NotifyDeviceChanges();
+
+  // Removing all devices without browser permission must not fire even when
+  // renderer MediaPermission disagrees.
+  SetCameraPermission(true);
+  dispatcher_host().SetHasVideoInputPermission(false);
+  EXPECT_CALL(*event_listener, Invoke(_, _)).Times(0);
+  dispatcher_host().VideoInputDevices().clear();
+  NotifyDeviceChanges();
+}
+
+TEST_F(MediaDevicesTest,
+       ObserveDeviceChangeEventPermissionsDisabledRequiresPermission) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDeviceChangeRequiresPermission);
+
+  StrictMock<MockDeviceChangeEventListener>* event_listener =
+      MakeGarbageCollected<StrictMock<MockDeviceChangeEventListener>>();
+  AddDeviceChangeListener(event_listener);
+
+  SetCameraPermission(false);
+  dispatcher_host().SetHasVideoInputPermission(false);
+
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id";
+  NotifyDeviceChanges();
+}
+
+TEST_F(MediaDevicesTest, ObserveDeviceChangeEventPermissionsLegacyFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDeviceChangeUseBrowserPermission);
+
+  StrictMock<MockDeviceChangeEventListener>* event_listener =
+      MakeGarbageCollected<StrictMock<MockDeviceChangeEventListener>>();
+  AddDeviceChangeListener(event_listener);
+
+  dispatcher_host().SetHasVideoInputPermission(true);
+  dispatcher_host().SetHasAudioInputPermission(false);
+  dispatcher_host().SetHasAudioOutputPermission(false);
   SetCameraPermission(false);
   SetMicrophonePermission(true);
 
@@ -1070,6 +1198,13 @@ TEST_F(MediaDevicesTest, ObserveDeviceChangeEventPermissions) {
   dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id";
   NotifyDeviceChanges();
 
+  EXPECT_CALL(*event_listener, Invoke(_, _));
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id";
+  NotifyDeviceChanges();
+
+  dispatcher_host().SetHasVideoInputPermission(false);
+  dispatcher_host().SetHasAudioInputPermission(true);
+  dispatcher_host().SetHasAudioOutputPermission(true);
   SetCameraPermission(true);
   SetMicrophonePermission(false);
 
@@ -1080,7 +1215,12 @@ TEST_F(MediaDevicesTest, ObserveDeviceChangeEventPermissions) {
   EXPECT_CALL(*event_listener, Invoke(_, _)).Times(0);
   dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id_2";
   NotifyDeviceChanges();
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id_2";
+  NotifyDeviceChanges();
 
+  dispatcher_host().SetHasVideoInputPermission(true);
+  dispatcher_host().SetHasAudioInputPermission(true);
+  dispatcher_host().SetHasAudioOutputPermission(true);
   SetCameraPermission(false);
   SetMicrophonePermission(false);
 
@@ -1088,6 +1228,8 @@ TEST_F(MediaDevicesTest, ObserveDeviceChangeEventPermissions) {
   dispatcher_host().VideoInputDevices().begin()->device_id = "new_device_id_3";
   NotifyDeviceChanges();
   dispatcher_host().AudioInputDevices().begin()->device_id = "new_device_id_3";
+  NotifyDeviceChanges();
+  dispatcher_host().AudioOutputDevices().begin()->device_id = "new_device_id_3";
   NotifyDeviceChanges();
 }
 

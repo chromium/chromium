@@ -35,6 +35,8 @@
 namespace blink {
 
 MODULES_EXPORT BASE_DECLARE_FEATURE(kEnumerateDevicesRequestAudioCapabilities);
+MODULES_EXPORT BASE_DECLARE_FEATURE(kDeviceChangeRequiresPermission);
+MODULES_EXPORT BASE_DECLARE_FEATURE(kDeviceChangeUseBrowserPermission);
 
 class AudioOutputOptions;
 class CaptureHandleConfig;
@@ -156,7 +158,8 @@ class MODULES_EXPORT MediaDevices final
 
   // mojom::blink::MediaDevicesListener implementation.
   void OnDevicesChanged(mojom::blink::MediaDeviceType,
-                        const Vector<WebMediaDeviceInfo>&) override;
+                        const Vector<WebMediaDeviceInfo>&,
+                        bool has_permission) override;
 
   void MaybeFireDeviceChangeEvent(bool has_permission);
 

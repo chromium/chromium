@@ -2186,22 +2186,32 @@ void AudioContext::DevicesEnumerated(
                "DeviceEnumeration",
                audio_utilities::GetDeviceEnumerationForTracing(output_devices));
 
-  OnDevicesChanged(mojom::blink::MediaDeviceType::kMediaAudioOutput,
-                   output_devices);
+  UpdateOutputDeviceList(mojom::blink::MediaDeviceType::kMediaAudioOutput,
+                         output_devices);
 
   CHECK_GT(pending_device_list_updates_, 0);
   pending_device_list_updates_--;
 
   // Start the first resolver in the queue once `output_device_ids_` is
-  // initialized from `OnDeviceChanged()` above.
+  // initialized from `UpdateOutputDeviceList()` above.
   if (!set_sink_id_resolvers_.empty() && (pending_device_list_updates_ == 0)) {
     set_sink_id_resolvers_.front()->Start();
   }
 }
 
 void AudioContext::OnDevicesChanged(mojom::blink::MediaDeviceType device_type,
-                                    const Vector<WebMediaDeviceInfo>& devices) {
+                                    const Vector<WebMediaDeviceInfo>& devices,
+                                    bool /*has_permission*/) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
+  // AudioContext does not dispatch devicechange events; it only uses the
+  // browser-redacted `devices` list to track valid output sink IDs and detect
+  // when the active sink disconnects.
+  UpdateOutputDeviceList(device_type, devices);
+}
+
+void AudioContext::UpdateOutputDeviceList(
+    mojom::blink::MediaDeviceType device_type,
+    const Vector<WebMediaDeviceInfo>& devices) {
   SendLogMessage(__func__, "");
 
   if (device_type == mojom::blink::MediaDeviceType::kMediaAudioOutput) {

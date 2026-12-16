@@ -91,8 +91,10 @@ class MockMediaDevicesListener : public blink::mojom::MediaDevicesListener {
  public:
   MockMediaDevicesListener() = default;
 
-  MOCK_METHOD2(OnDevicesChanged,
-               void(MediaDeviceType, const blink::WebMediaDeviceInfoArray&));
+  MOCK_METHOD3(OnDevicesChanged,
+               void(MediaDeviceType,
+                    const blink::WebMediaDeviceInfoArray&,
+                    bool));
 
   mojo::PendingRemote<blink::mojom::MediaDevicesListener>
   CreatePendingRemoteAndBind() {
@@ -584,7 +586,8 @@ class MediaDevicesDispatcherHostTest
           type == MediaDeviceType::kMediaAudioOutput,
           device_change_listener.CreatePendingRemoteAndBind());
       blink::WebMediaDeviceInfoArray changed_devices;
-      EXPECT_CALL(device_change_listener, OnDevicesChanged(type, _))
+      EXPECT_CALL(device_change_listener,
+                  OnDevicesChanged(type, _, has_permission))
           .WillRepeatedly(SaveArg<1>(&changed_devices));
 
       // Simulate device-change notification

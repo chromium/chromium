@@ -84,6 +84,14 @@ BASE_FEATURE(kEnumerateDevicesRequestAudioCapabilities,
 
 BASE_FEATURE(kDeviceChangeRequiresPermission, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch. When enabled, devicechange events are gated on the permission
+// result that the browser sends with OnDevicesChanged(), instead of a separate
+// renderer-side HasPermission() query.
+// TODO(crbug.com/448841320): Remove this feature and the renderer-side
+// HasPermission() path once this has shipped.
+BASE_FEATURE(kDeviceChangeUseBrowserPermission,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
 constexpr base::TimeDelta kEnumerateDevicesTimeout = base::Seconds(4);
@@ -1244,7 +1252,8 @@ void MediaDevices::ContextDestroyed() {
 
 void MediaDevices::OnDevicesChanged(
     mojom::blink::MediaDeviceType type,
-    const Vector<WebMediaDeviceInfo>& device_infos) {
+    const Vector<WebMediaDeviceInfo>& device_infos,
+    bool has_permission) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(GetExecutionContext());
   CHECK(is_execution_context_active_);
@@ -1293,6 +1302,15 @@ void MediaDevices::OnDevicesChanged(
           ->GetSettings()
           ->GetIgnorePermissionForDeviceChangedEvent()) {
     MaybeFireDeviceChangeEvent(/*has_permission=*/true);
+    return;
+  }
+
+  // Use the browser-supplied `has_permission` directly. Embedders like
+  // `<webview>` guests can grant device access in the browser without
+  // recording it in renderer-visible content settings; the `HasPermission()`
+  // check below is kept as a kill-switch fallback.
+  if (base::FeatureList::IsEnabled(kDeviceChangeUseBrowserPermission)) {
+    MaybeFireDeviceChangeEvent(has_permission);
     return;
   }
 

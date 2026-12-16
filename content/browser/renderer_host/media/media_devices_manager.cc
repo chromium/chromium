@@ -2017,7 +2017,8 @@ void MediaDevicesManager::NotifyDeviceChange(
   request.listener_->OnDevicesChanged(
       type,
       TranslateMediaDeviceInfoArray(has_permission, salt_and_origin,
-                                    enumeration[static_cast<size_t>(type)]));
+                                    enumeration[static_cast<size_t>(type)]),
+      has_permission);
 }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

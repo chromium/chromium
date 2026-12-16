@@ -168,7 +168,8 @@ class MODULES_EXPORT AudioContext final
 
   // mojom::blink::MediaDevicesListener
   void OnDevicesChanged(mojom::blink::MediaDeviceType,
-                        const Vector<WebMediaDeviceInfo>&) override;
+                        const Vector<WebMediaDeviceInfo>&,
+                        bool has_permission) override;
 
   // FrameVisibilityObserver
   void OnFrameHidden() override;
@@ -420,6 +421,12 @@ class MODULES_EXPORT AudioContext final
                              video_input_capabilities,
                          Vector<mojom::blink::AudioInputDeviceCapabilitiesPtr>
                              audio_input_capabilities)
+      VALID_CONTEXT_REQUIRED(main_thread_sequence_checker_);
+
+  // Updates `output_device_ids_` for audio output devices and handles active
+  // sink disconnection via render error or fallback to the default sink.
+  void UpdateOutputDeviceList(mojom::blink::MediaDeviceType device_type,
+                              const Vector<WebMediaDeviceInfo>& devices)
       VALID_CONTEXT_REQUIRED(main_thread_sequence_checker_);
 
   // A helper function used to update `v8_sink_id_` whenever `sink_id_` is

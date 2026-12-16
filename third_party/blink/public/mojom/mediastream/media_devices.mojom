@@ -180,7 +180,10 @@ interface MediaDevicesListener {
   // Called to notify a change in the set of devices of type |type|.
   // |device_infos| contains the new list of devices of type |type|, with
   // device and group IDs obfuscated according to the subscription's security
-  // origin.
+  // origin. |has_permission| indicates whether the browser-side permission
+  // check succeeded for |type|.
   OnDevicesChanged(
-      MediaDeviceType type, array<MediaDeviceInfo> device_infos);
+      MediaDeviceType type,
+      array<MediaDeviceInfo> device_infos,
+      bool has_permission);
 };
