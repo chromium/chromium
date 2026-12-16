@@ -6355,7 +6355,7 @@
   {
     "name": "ios-device-trust-connector",
     "owners": [ "vsvirski@google.com", "szymonkurek@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 166
   },
   {
     "name": "ios-expanded-setup-list",
