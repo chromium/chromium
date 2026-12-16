@@ -1326,7 +1326,7 @@ void SyncServiceImpl::OnConfigureDone(
   // Update configured data types and start handling incoming invalidations. The
   // order is important to guarantee that data types are configured to prevent
   // filtering out invalidations.
-  UpdateDataTypesForInvalidations();
+  UpdateInterestedDataTypes();
   engine_->StartHandlingInvalidations();
 
   if (migrator_.get() && migrator_->state() != BackendMigrator::IDLE) {
@@ -1923,7 +1923,7 @@ bool SyncServiceImpl::UseTransportOnlyMode() const {
   return !IsSyncFeatureEnabled() && !IsLocalSyncEnabled();
 }
 
-void SyncServiceImpl::UpdateDataTypesForInvalidations() {
+void SyncServiceImpl::UpdateInterestedDataTypes() {
   // Wait for configuring data types. This is needed to consider proxy types
   // which become known during configuration.
   if (!data_type_manager_ ||
@@ -2279,7 +2279,7 @@ void SyncServiceImpl::SetInvalidationsForSessionsEnabled(bool enabled) {
           kAlwaysRegisterSessionsInvalidationsAndroid)) {
     return;
   }
-  UpdateDataTypesForInvalidations();
+  UpdateInterestedDataTypes();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

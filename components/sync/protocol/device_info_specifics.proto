@@ -230,6 +230,9 @@ message InvalidationSpecificFields {
   // types. The legitimate values of this field correspond to the protobuf field
   // numbers of all EntitySpecifics fields supported by the server (see
   // components/sync/protocol/sync.proto).
+  // `CrossDeviceTabsServiceImpl` also relies on `SESSIONS` being present here
+  // whenever tab sync is enabled on a remote device (M156+ on Android, all
+  // versions elsewhere) to infer remote tab-sync state.
   repeated int32 interested_data_type_ids = 2;
 }
 

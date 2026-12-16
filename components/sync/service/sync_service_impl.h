@@ -377,7 +377,12 @@ class SyncServiceImpl : public SyncService,
 
   bool UseTransportOnlyMode() const;
 
-  void UpdateDataTypesForInvalidations();
+  // Computes the set of interested data types and passes it to
+  // `SyncInvalidationsService`. These data types are published in `DeviceInfo`
+  // and used both for sync invalidations and by some features (such as
+  // `CrossDeviceTabsServiceImpl` checking `SESSIONS`) as a signal for enabled
+  // data types on remote devices.
+  void UpdateInterestedDataTypes();
 
   // Shuts down and destroys the engine. `reset_reason` specifies the reason for
   // the shutdown, and dictates if sync metadata should be kept or not.

@@ -360,6 +360,9 @@ class DeviceInfo {
   const std::string& fcm_registration_token() const;
 
   // Returns the data types for which this device receives invalidations.
+  // `CrossDeviceTabsServiceImpl` also relies on `SESSIONS` being included here
+  // whenever tab sync is enabled on a remote device (M156+ on Android, all
+  // versions elsewhere) to infer remote tab-sync state.
   const DataTypeSet& interested_data_types() const;
 
   // Returns the time at which this device was last signed into the device.
