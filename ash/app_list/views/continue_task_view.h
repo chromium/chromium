@@ -63,7 +63,6 @@ class ASH_EXPORT ContinueTaskView : public views::Button,
       const views::SizeBounds& available_size) const override;
   gfx::Size GetMinimumSize() const override;
   gfx::Size GetMaximumSize() const override;
-  void OnThemeChanged() override;
 
   // SearchResultObserver:
   void OnResultDestroying() override;

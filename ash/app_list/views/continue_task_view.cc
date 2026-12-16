@@ -28,13 +28,13 @@
 #include "extensions/common/constants.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
-#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
@@ -64,12 +64,6 @@ constexpr int kViewCornerRadiusClamshell = 8;
 constexpr int kViewCornerRadiusTablet = 20;
 constexpr int kTaskMinWidth = 204;
 constexpr int kTaskMaxWidth = 264;
-
-gfx::ImageSkia CreateIconWithCircleBackground(const gfx::ImageSkia& icon,
-                                              SkColor color) {
-  return gfx::ImageSkiaOperations::CreateImageWithCircleBackground(
-      kCircleRadius, color, icon);
-}
 
 int GetCornerRadius(bool tablet_mode) {
   return tablet_mode ? kViewCornerRadiusTablet : kViewCornerRadiusClamshell;
@@ -141,6 +135,8 @@ ContinueTaskView::ContinueTaskView(AppListViewDelegate* view_delegate,
   GetViewAccessibility().SetRole(ax::mojom::Role::kListItem);
 
   icon_ = AddChildView(std::make_unique<views::ImageView>());
+  icon_->SetPreferredSize(gfx::Size(2 * kCircleRadius, 2 * kCircleRadius));
+  icon_->SetImageSize(GetIconSize());
   icon_->SetVerticalAlignment(views::ImageView::Alignment::kCenter);
   icon_->SetHorizontalAlignment(views::ImageView::Alignment::kCenter);
 
@@ -170,11 +166,6 @@ ContinueTaskView::ContinueTaskView(AppListViewDelegate* view_delegate,
 }
 ContinueTaskView::~ContinueTaskView() {}
 
-void ContinueTaskView::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  UpdateIcon();
-}
-
 gfx::Size ContinueTaskView::GetMaximumSize() const {
   return gfx::Size(kTaskMaxWidth,
                    GetLayoutManager()->GetPreferredSize(this).height());
@@ -199,27 +190,15 @@ void ContinueTaskView::OnButtonPressed(const ui::Event& event) {
 void ContinueTaskView::UpdateIcon() {
   if (!result()) {
     icon_->SetImage(ui::ImageModel());
+    icon_->SetBackground(nullptr);
     return;
   }
 
-  if (!GetWidget()) {
-    return;
-  }
-
-  gfx::ImageSkia icon;
-
-  if (!result()->icon().icon.IsEmpty()) {
-    icon = result()->icon().icon.Rasterize(GetColorProvider());
-  } else {
-    icon = result()->chip_icon();
-  }
-
-  icon_->SetImage(ui::ImageModel::FromImageSkia(CreateIconWithCircleBackground(
-      icon.size() == GetIconSize()
-          ? icon
-          : gfx::ImageSkiaOperations::CreateResizedImage(
-                icon, skia::ImageOperations::RESIZE_BEST, GetIconSize()),
-      GetColorProvider()->GetColor(GetIconBackgroundColorId()))));
+  icon_->SetBackground(views::CreateRoundedRectBackground(
+      GetIconBackgroundColorId(), kCircleRadius));
+  icon_->SetImage(!result_->icon().icon.IsEmpty()
+                      ? result_->icon().icon
+                      : ui::ImageModel::FromImageSkia(result_->chip_icon()));
 }
 
 ui::ColorId ContinueTaskView::GetIconBackgroundColorId() const {
