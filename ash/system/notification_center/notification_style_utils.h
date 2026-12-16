@@ -55,11 +55,8 @@ void ConfigureLabelStyle(
 // Returns the default color provider.
 ui::ColorProvider* GetColorProviderForNativeTheme();
 
-// Creates a themed background with the provided corner radii for the provided
-// notification specs.
+// Creates a themed background for the provided notification specs.
 std::unique_ptr<views::Background> CreateNotificationBackground(
-    int top_radius,
-    int bottom_radius,
     bool is_popup_notification,
     bool is_grouped_child_notification);
 

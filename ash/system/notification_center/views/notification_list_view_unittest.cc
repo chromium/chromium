@@ -19,6 +19,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/notification_list.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
@@ -300,6 +301,20 @@ TEST_F(NotificationListViewTest, Open) {
 
   EXPECT_EQ(top_bottom_corner_radius, GetMessageViewAt(2)->bottom_radius());
 
+  EXPECT_EQ(
+      gfx::RoundedCornersF(top_bottom_corner_radius, top_bottom_corner_radius,
+                           inner_corner_radius, inner_corner_radius),
+      GetMessageViewAt(0)->layer()->rounded_corner_radii());
+  EXPECT_EQ(gfx::RoundedCornersF(inner_corner_radius),
+            GetMessageViewAt(1)->layer()->rounded_corner_radii());
+  EXPECT_EQ(
+      gfx::RoundedCornersF(inner_corner_radius, inner_corner_radius,
+                           top_bottom_corner_radius, top_bottom_corner_radius),
+      GetMessageViewAt(2)->layer()->rounded_corner_radii());
+  EXPECT_TRUE(GetMessageViewAt(0)->layer()->is_fast_rounded_corner());
+  EXPECT_TRUE(GetMessageViewAt(1)->layer()->is_fast_rounded_corner());
+  EXPECT_TRUE(GetMessageViewAt(2)->layer()->is_fast_rounded_corner());
+
   EXPECT_LT(0, message_list_view()->GetPreferredSize().height());
 }
 
@@ -316,6 +331,9 @@ TEST_F(NotificationListViewTest, AddNotifications) {
   const int inner_corner_radius = kMessageCenterNotificationInnerCornerRadius;
   EXPECT_EQ(top_bottom_corner_radius, GetMessageViewAt(0)->top_radius());
   EXPECT_EQ(top_bottom_corner_radius, GetMessageViewAt(0)->bottom_radius());
+  EXPECT_EQ(gfx::RoundedCornersF(top_bottom_corner_radius),
+            GetMessageViewAt(0)->layer()->rounded_corner_radii());
+  EXPECT_TRUE(GetMessageViewAt(0)->layer()->is_fast_rounded_corner());
 
   int previous_notification_list_view_height =
       message_list_view()->GetPreferredSize().height();
@@ -366,6 +384,9 @@ TEST_F(NotificationListViewTest, RemoveNotification) {
 
   EXPECT_EQ(top_bottom_corner_radius, GetMessageViewAt(0)->top_radius());
   EXPECT_EQ(top_bottom_corner_radius, GetMessageViewAt(0)->bottom_radius());
+  EXPECT_EQ(gfx::RoundedCornersF(top_bottom_corner_radius),
+            GetMessageViewAt(0)->layer()->rounded_corner_radii());
+  EXPECT_TRUE(GetMessageViewAt(0)->layer()->is_fast_rounded_corner());
 
   RemoveNotification(id1);
   WaitForNotificationViewRemoved(id1);

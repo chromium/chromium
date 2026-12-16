@@ -142,8 +142,6 @@ ui::ColorProvider* GetColorProviderForNativeTheme() {
 }
 
 std::unique_ptr<views::Background> CreateNotificationBackground(
-    int top_radius,
-    int bottom_radius,
     bool is_popup_notification,
     bool is_grouped_child_notification) {
   ui::ColorId background_color_id =
@@ -156,16 +154,12 @@ std::unique_ptr<views::Background> CreateNotificationBackground(
             : cros_tokens::kCrosSysSystemOnBase;
   }
 
-  const gfx::RoundedCornersF background_radii(top_radius, top_radius,
-                                              bottom_radius, bottom_radius);
   if (is_grouped_child_notification) {
     // Grouped children are always transparent. Handle them separately.
-    return views::CreateRoundedRectBackground(SK_ColorTRANSPARENT,
-                                              background_radii);
+    return views::CreateSolidBackground(SK_ColorTRANSPARENT);
   }
 
-  return views::CreateRoundedRectBackground(background_color_id,
-                                            background_radii);
+  return views::CreateSolidBackground(background_color_id);
 }
 
 void StyleNotificationPopup(message_center::MessageView* notification_view) {
@@ -182,7 +176,6 @@ void StyleNotificationPopup(message_center::MessageView* notification_view) {
   layer->SetIsFastRoundedCorner(true);
 
   notification_view->SetBackground(CreateNotificationBackground(
-      kMessagePopupCornerRadius, kMessagePopupCornerRadius,
       /*is_popup_notification=*/true, /*is_grouped_child_notification=*/false));
   notification_view->SetBorder(std::make_unique<views::HighlightBorder>(
       kMessagePopupCornerRadius,

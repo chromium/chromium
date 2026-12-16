@@ -12,6 +12,8 @@
 #include "ash/system/notification_center/views/notification_swipe_control_view.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/views/message_view.h"
@@ -80,8 +82,11 @@ void MessageViewContainer::UpdateBorder(const bool is_top,
 
   message_view_->SetBackground(
       notification_style_utils::CreateNotificationBackground(
-          top_radius, bottom_radius, /*is_popup_notification=*/false,
+          /*is_popup_notification=*/false,
           /*is_grouped_child_notification=*/false));
+  message_view_->layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(
+      top_radius, top_radius, bottom_radius, bottom_radius));
+  message_view_->layer()->SetIsFastRoundedCorner(true);
 }
 
 const std::string MessageViewContainer::GetNotificationId() const {

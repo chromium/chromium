@@ -131,7 +131,7 @@ TEST_P(OngoingProcessViewPixelTest, MultilineLabels) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("OngoingProcessView"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 5,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 6,
       test_api()->GetNotificationCenterView()));
 }
 
