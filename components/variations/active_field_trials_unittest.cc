@@ -87,7 +87,8 @@ TEST(ActiveFieldTrialsTest,
   base::FieldTrial::ActiveGroup active_group;
   active_group.trial_name = trial_one;
   active_group.group_name = group_one;
-  active_group.is_overridden = true;
+  active_group.override_type =
+      base::FieldTrial::OverrideType::kMetricsInternals;
 
   std::vector<ActiveGroupId> active_group_ids;
   test::TestGetFieldTrialActiveGroupIds(std::string_view(), {active_group},
@@ -103,6 +104,24 @@ TEST(ActiveFieldTrialsTest,
   EXPECT_EQ(active_group_ids[0].name, HashName("trial one_suffix"));
   EXPECT_EQ(active_group_ids[0].group,
             HashName("group one_suffix_MANUALLY_FORCED"));
+
+  // Command-line overrides do not get the suffix yet (crbug.com/438734773).
+  active_group.override_type = base::FieldTrial::OverrideType::kCommandLine;
+  active_group_ids.clear();
+  test::TestGetFieldTrialActiveGroupIds(std::string_view(), {active_group},
+                                        &active_group_ids);
+  ASSERT_EQ(1U, active_group_ids.size());
+  EXPECT_EQ(active_group_ids[0].name, HashName(trial_one));
+  EXPECT_EQ(active_group_ids[0].group, HashName(group_one));
+
+  // about://flags overrides do not get the suffix.
+  active_group.override_type = base::FieldTrial::OverrideType::kAboutFlags;
+  active_group_ids.clear();
+  test::TestGetFieldTrialActiveGroupIds(std::string_view(), {active_group},
+                                        &active_group_ids);
+  ASSERT_EQ(1U, active_group_ids.size());
+  EXPECT_EQ(active_group_ids[0].name, HashName(trial_one));
+  EXPECT_EQ(active_group_ids[0].group, HashName(group_one));
 }
 
 TEST(ActiveFieldTrialsTest, HasSyntheticTrial) {

@@ -24,17 +24,17 @@ FieldTrialEntry::GetAllFieldTrialsFromPersistentAllocator(
 
 bool FieldTrialEntry::GetState(std::string_view& trial_name,
                                std::string_view& group_name,
-                               bool& overridden) const {
+                               FieldTrial::OverrideType& override_type) const {
   PickleIterator iter = GetPickleIterator();
-  return ReadHeader(iter, trial_name, group_name, overridden);
+  return ReadHeader(iter, trial_name, group_name, override_type);
 }
 
 bool FieldTrialEntry::GetParams(FieldTrialParams* params) const {
   PickleIterator iter = GetPickleIterator();
   std::string_view tmp_string;
-  bool tmp_bool;
-  // Skip reading trial and group name, and overridden bit.
-  if (!ReadHeader(iter, tmp_string, tmp_string, tmp_bool)) {
+  FieldTrial::OverrideType tmp_override_type;
+  // Skip reading trial and group name, and override_type.
+  if (!ReadHeader(iter, tmp_string, tmp_string, tmp_override_type)) {
     return false;
   }
 
@@ -56,12 +56,20 @@ PickleIterator FieldTrialEntry::GetPickleIterator() const {
           span(GetPickledDataPtr(), checked_cast<size_t>(pickle_size))));
 }
 
-bool FieldTrialEntry::ReadHeader(PickleIterator& iter,
-                                 std::string_view& trial_name,
-                                 std::string_view& group_name,
-                                 bool& overridden) const {
-  return ReadStringPair(&iter, &trial_name, &group_name) &&
-         iter.ReadBool(&overridden);
+bool FieldTrialEntry::ReadHeader(
+    PickleIterator& iter,
+    std::string_view& trial_name,
+    std::string_view& group_name,
+    FieldTrial::OverrideType& override_type) const {
+  int raw_override_type;
+  if (!ReadStringPair(&iter, &trial_name, &group_name) ||
+      !iter.ReadInt(&raw_override_type) || raw_override_type < 0 ||
+      raw_override_type >
+          static_cast<int>(FieldTrial::OverrideType::kMaxValue)) {
+    return false;
+  }
+  override_type = static_cast<FieldTrial::OverrideType>(raw_override_type);
+  return true;
 }
 
 bool FieldTrialEntry::ReadStringPair(PickleIterator* iter,

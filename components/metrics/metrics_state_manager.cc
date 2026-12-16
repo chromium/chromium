@@ -355,7 +355,8 @@ void MetricsStateManager::InstantiateFieldTrialList() {
     // Create field trials without activating them, so that this behaves in a
     // consistent manner with field trials created from the server.
     bool result = base::FieldTrialList::CreateTrialsFromString(
-        command_line->GetSwitchValueASCII(::switches::kForceFieldTrials));
+        command_line->GetSwitchValueASCII(::switches::kForceFieldTrials),
+        base::FieldTrial::OverrideType::kCommandLine);
     if (!result) {
       ExitWithMessage(base::StringPrintf("Invalid --%s list specified.",
                                          ::switches::kForceFieldTrials));

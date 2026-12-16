@@ -47,7 +47,7 @@ StickyActivationManager::TrialNameToGroupNameMap ParsePref(
   // features than we need, by using it we benefit from the validation it does.
   std::vector<base::FieldTrial::State> entries;
   if (!base::FieldTrial::ParseFieldTrialsString(
-          pref_value, /*override_trials=*/false, entries)) {
+          pref_value, base::FieldTrial::OverrideType::kNone, entries)) {
     // This is not a CHECK() since the pref value is external, but we still want
     // to monitor the occurrence of invalid prefs in case there is a a code
     // issue, so dump without crashing to signal the issue.

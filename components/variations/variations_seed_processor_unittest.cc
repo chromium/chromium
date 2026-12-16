@@ -387,7 +387,8 @@ TYPED_TEST(VariationsSeedProcessorTest, FieldTrialOverride) {
     std::string name;
     std::optional<int> experiment_id;
     std::optional<int> triggering_experiment_id;
-    bool overridden = false;
+    base::FieldTrial::OverrideType override_type =
+        base::FieldTrial::OverrideType::kNone;
 
     int expected_experiment_id = 0;
     int expected_triggering_id = 0;
@@ -395,30 +396,44 @@ TYPED_TEST(VariationsSeedProcessorTest, FieldTrialOverride) {
 
   std::vector<Case> cases = {
       {
-          .name = "Override Enabled with experiment id",
+          .name = "Metrics internals override Enabled with experiment id",
           .experiment_id = kExperimentId,
-          .overridden = true,
+          .override_type = base::FieldTrial::OverrideType::kMetricsInternals,
           .expected_experiment_id = 0,
+          .expected_triggering_id = 0,
+      },
+      {
+          .name = "Command line override Enabled with experiment id",
+          .experiment_id = kExperimentId,
+          .override_type = base::FieldTrial::OverrideType::kCommandLine,
+          .expected_experiment_id = kExperimentId,
+          .expected_triggering_id = 0,
+      },
+      {
+          .name = "About flags override Enabled with experiment id",
+          .experiment_id = kExperimentId,
+          .override_type = base::FieldTrial::OverrideType::kAboutFlags,
+          .expected_experiment_id = kExperimentId,
           .expected_triggering_id = 0,
       },
       {
           .name = "Enabled with experiment id",
           .experiment_id = kExperimentId,
-          .overridden = false,
+          .override_type = base::FieldTrial::OverrideType::kNone,
           .expected_experiment_id = kExperimentId,
           .expected_triggering_id = 0,
       },
       {
-          .name = "Override Enabled with triggering id",
+          .name = "Metrics internals override Enabled with triggering id",
           .triggering_experiment_id = kExperimentId,
-          .overridden = true,
+          .override_type = base::FieldTrial::OverrideType::kMetricsInternals,
           .expected_experiment_id = 0,
           .expected_triggering_id = kExperimentId,
       },
       {
           .name = "Enabled with triggering id",
           .triggering_experiment_id = kExperimentId,
-          .overridden = false,
+          .override_type = base::FieldTrial::OverrideType::kNone,
           .expected_experiment_id = 0,
           .expected_triggering_id = kExperimentId,
       },
@@ -445,7 +460,7 @@ TYPED_TEST(VariationsSeedProcessorTest, FieldTrialOverride) {
     }
 
     base::FieldTrialList::CreateFieldTrial(
-        "Repeated", "Enabled", /*is_low_anonymity=*/false, c.overridden);
+        "Repeated", "Enabled", /*is_low_anonymity=*/false, c.override_type);
 
     auto feature_list = std::make_unique<base::FeatureList>();
     this->CreateTrialsFromSeed(seed, feature_list.get());

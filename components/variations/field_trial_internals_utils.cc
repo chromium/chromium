@@ -156,7 +156,7 @@ void ForceTrialsAtStartup(PrefService& local_state) {
   std::string forced_field_trials =
       local_state.GetString(variations::prefs::kVariationsForcedFieldTrials);
   bool result = base::FieldTrialList::CreateTrialsFromString(
-      forced_field_trials, /*override_trials=*/true);
+      forced_field_trials, base::FieldTrial::OverrideType::kMetricsInternals);
   if (!result) {
     DLOG(WARNING) << "Failed to create field trials from "
                      "MetricsInternalsForcedFieldTrials: "
@@ -222,7 +222,7 @@ base::flat_map<std::string, std::string> RefreshAndGetFieldTrialOverrides(
   std::vector<base::FieldTrial::State> entries;
   base::FieldTrial::ParseFieldTrialsString(
       local_state.GetString(variations::prefs::kVariationsForcedFieldTrials),
-      /*override_trials=*/true, entries);
+      base::FieldTrial::OverrideType::kMetricsInternals, entries);
 
   std::vector<std::pair<std::string, std::string>> active_groups;
   for (const base::FieldTrial::State& state : entries) {

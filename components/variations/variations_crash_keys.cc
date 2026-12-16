@@ -257,6 +257,8 @@ void VariationsCrashKeys::OnFieldTrialGroupFinalized(
   // Note: This is safe to do because in production, this object is never
   // deleted and if this is called, it means the constructor has already run,
   // which is the only place that |ui_thread_task_runner_| is set.
+  const bool is_overridden =
+      ShouldReportTrialAsOverridden(trial.override_type());
   if (!ui_thread_task_runner_->RunsTasksInCurrentSequence()) {
     ui_thread_task_runner_->PostTask(
         FROM_HERE,
@@ -264,14 +266,14 @@ void VariationsCrashKeys::OnFieldTrialGroupFinalized(
                  // base::Unretained() is safe here because this object is
                  // never deleted in production.
                  base::Unretained(this), trial.trial_name(), group_name,
-                 trial.IsOverridden()));
+                 is_overridden));
     return;
   }
 
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   AppendFieldTrialAndUpdateCrashKeys(trial.trial_name(), group_name,
-                                     trial.IsOverridden());
+                                     is_overridden);
 }
 
 void VariationsCrashKeys::OnRuntimeFieldTrialOverride(
@@ -327,7 +329,8 @@ void VariationsCrashKeys::InitializeWithActiveTrials() {
   base::FieldTrialListIncludingLowAnonymity::GetActiveFieldTrialGroups(
       &active_groups, /*include_runtime_overrides=*/true);
   for (const auto& entry : active_groups) {
-    AppendFieldTrial(entry.trial_name, entry.group_name, entry.is_overridden);
+    AppendFieldTrial(entry.trial_name, entry.group_name,
+                     ShouldReportTrialAsOverridden(entry.override_type));
   }
 }
 

@@ -138,32 +138,46 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
     uint32_t GetPseudorandomValue(uint32_t salt, uint32_t output_range) const;
   };
 
+  // Describes whether and how a field trial was manually overridden rather than
+  // randomized from a variations seed.
+  enum class OverrideType : uint8_t {
+    // Not manually overridden.
+    kNone = 0,
+    // Overridden via chrome://metrics-internals/#field-trials.
+    kMetricsInternals = 1,
+    // Overridden via command-line flags (e.g., --force-fieldtrials).
+    kCommandLine = 2,
+    // Overridden via about://flags (chrome://flags).
+    kAboutFlags = 3,
+    kMaxValue = kAboutFlags,
+  };
+
   // Separate type from FieldTrial::PickleState so that it can use StringPieces.
   struct State {
     std::string_view trial_name;
     std::string_view group_name;
     bool activated = false;
-    // Whether the trial was overridden, see `FieldTrial::SetOverridden()`.
-    bool is_overridden = false;
+    // Whether and how the trial was manually overridden.
+    OverrideType override_type = OverrideType::kNone;
   };
 
   // Represents a Field Trial, its selected group, and override state.
   struct ActiveGroup {
     std::string trial_name;
     std::string group_name;
-    // Whether the trial was overridden, see `FieldTrial::SetOverridden()`.
-    bool is_overridden = false;
+    // Whether and how the trial was manually overridden.
+    OverrideType override_type = OverrideType::kNone;
   };
 
   // Represents a FieldTrial, its selected group, whether it's active, and
-  // whether it's overridden. String members are pointers to the underlying
+  // whether/how it's overridden. String members are pointers to the underlying
   // strings owned by the FieldTrial object. Does not use std::string_view to
   // avoid conversions back to std::string.
   struct BASE_EXPORT PickleState {
     raw_ptr<const std::string> trial_name = nullptr;
     raw_ptr<const std::string> group_name = nullptr;
     bool activated = false;
-    bool is_overridden = false;
+    OverrideType override_type = OverrideType::kNone;
 
     PickleState();
     PickleState(const PickleState& other);
@@ -215,7 +229,10 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
   // be done from the UI thread.
   void SetForced();
 
-  // Returns whether the trial was overridden.
+  // Returns whether and how the trial was manually overridden.
+  OverrideType override_type() const;
+
+  // Returns whether the trial was manually overridden (by any source).
   bool IsOverridden() const;
 
   // Supports benchmarking by causing field trials' default groups to be chosen.
@@ -239,13 +256,10 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
 
   // Parses a '--force-fieldtrials' formatted string into entries.
   // Returns true if the string was parsed correctly. On failure, the |entries|
-  // array may end up being partially filled.
-  //
-  // Note that currently, States returned here have is_overridden=false, but we
-  // are in the process of migrating to marking field trials set manually by
-  // command line as overridden. See crbug.com/438734773.
+  // array may end up being partially filled. Each parsed entry has its
+  // `override_type` set to `override_type`.
   static bool ParseFieldTrialsString(std::string_view field_trials_string,
-                                     bool override_trials,
+                                     OverrideType override_type,
                                      std::vector<State>& entries);
 
   // Returns a '--force-fieldtrials' formatted string representing the list of
@@ -311,7 +325,7 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
              std::string_view default_group_name,
              double entropy_value,
              bool is_low_anonymity,
-             bool is_overridden);
+             OverrideType override_type);
 
   virtual ~FieldTrial();
 
@@ -377,9 +391,9 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
   // appropriate.
   bool forced_;
 
-  // Whether the field trial was manually overridden using a command-line flag
-  // or internals page.
-  const bool is_overridden_;
+  // Whether and how the field trial was manually overridden (e.g., via a
+  // command-line flag, about://flags, or the metrics-internals page).
+  const OverrideType override_type_;
 
   // Specifies whether the group choice has been reported to observers.
   bool group_reported_;
@@ -466,8 +480,7 @@ class BASE_EXPORT FieldTrialList {
       std::string_view default_group_name,
       const FieldTrial::EntropyProvider& entropy_provider,
       uint32_t randomization_seed = 0,
-      bool is_low_anonymity = false,
-      bool is_overridden = false);
+      bool is_low_anonymity = false);
 
   // The Find() method can be used to test to see if a named trial was already
   // registered, or to retrieve a pointer to it from the global map.
@@ -537,10 +550,10 @@ class BASE_EXPORT FieldTrialList {
   // through a command line argument to the browser process. Created field
   // trials will be marked "used" for the purposes of active trial reporting
   // if they are prefixed with |kActivationMarker|.
-  // If `override_trials` is true, `FieldTrial::SetOverridden()` is called for
-  // created trials.
-  static bool CreateTrialsFromString(const std::string& trials_string,
-                                     bool override_trials = false);
+  // Created trials have their `override_type` set to `override_type`.
+  static bool CreateTrialsFromString(
+      const std::string& trials_string,
+      FieldTrial::OverrideType override_type = FieldTrial::OverrideType::kNone);
 
   // Creates trials in a child process from a command line that was produced
   // via PopulateLaunchOptionsWithFieldTrialState() in the parent process.
@@ -618,10 +631,11 @@ class BASE_EXPORT FieldTrialList {
   // Visibility of field trials with |is_low_anonymity| set to true is
   // restricted to specific callers only, see
   // |FieldTrialListIncludingLowAnonymity|.
-  static FieldTrial* CreateFieldTrial(std::string_view name,
-                                      std::string_view group_name,
-                                      bool is_low_anonymity = false,
-                                      bool is_overridden = false);
+  static FieldTrial* CreateFieldTrial(
+      std::string_view name,
+      std::string_view group_name,
+      bool is_low_anonymity = false,
+      FieldTrial::OverrideType override_type = FieldTrial::OverrideType::kNone);
 
   // Add an observer to be notified when a field trial is irrevocably committed
   // to being part of some specific field_group (and hence the group_name is

@@ -159,8 +159,9 @@ base::FieldTrial* RegisterFeatureVariationParameters(
   // for the trial, yet. Thus, create the trial to select the group. This way,
   // the parameters cannot get overwritten in later phases (such as from the
   // server).
-  base::FieldTrial* trial =
-      base::FieldTrialList::CreateFieldTrial(feature_trial_name, trial_group);
+  base::FieldTrial* trial = base::FieldTrialList::CreateFieldTrial(
+      feature_trial_name, trial_group, /*is_low_anonymity=*/false,
+      base::FieldTrial::OverrideType::kAboutFlags);
   if (!trial) {
     DLOG(WARNING) << "Could not create the trial " << feature_trial_name
                   << " with group " << trial_group;

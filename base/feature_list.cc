@@ -512,8 +512,12 @@ void FeatureList::InitFromCommandLine(const std::string& enable_features,
         "you %%-encode the following characters in param values: %%:/.,",
         ::switches::kEnableFeatures);
 
-    bool create_trials_result =
-        FieldTrialList::CreateTrialsFromString(force_fieldtrials);
+    // Note: `ScopedFeatureList::InitWithFeaturesAndParameters()` and
+    // `about://flags` entries that emit `:params` into `--enable-features` also
+    // pass through here and get tagged `kCommandLine` (see crbug.com/438734773
+    // before changing reporting behavior for `kCommandLine`).
+    bool create_trials_result = FieldTrialList::CreateTrialsFromString(
+        force_fieldtrials, FieldTrial::OverrideType::kCommandLine);
     DCHECK(create_trials_result)
         << StringPrintf("Invalid field trials are specified in --%s.",
                         ::switches::kEnableFeatures);

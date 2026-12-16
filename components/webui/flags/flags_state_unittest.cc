@@ -457,6 +457,9 @@ TEST_F(FlagsStateTest, RegisterAllFeatureVariationParameters) {
   EXPECT_NE(nullptr, trial);
   // The about:flags group should be selected for the trial.
   EXPECT_EQ(internal::kTrialGroupAboutFlags, trial->group_name());
+  EXPECT_EQ(base::FieldTrial::OverrideType::kAboutFlags,
+            trial->override_type());
+  EXPECT_TRUE(trial->IsOverridden());
 
   // Select the only one variation.
   flags_state_->SetFeatureEntryEnabled(&flags_storage_, entry.NameForOption(2),

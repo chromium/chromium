@@ -23,6 +23,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/optional_ref.h"
+#include "components/variations/active_field_trials.h"
 #include "components/variations/client_filterable_state.h"
 #include "components/variations/entropy_provider.h"
 #include "components/variations/experiment_group_ids.h"
@@ -210,7 +211,8 @@ void ForceExperimentState(
     StickyActivationManager& sticky_activation_manager,
     base::FieldTrial& trial) {
   RegisterExperimentParams(study, experiment);
-  RegisterVariationIds(pass_key, experiment, study, trial.IsOverridden());
+  RegisterVariationIds(pass_key, experiment, study,
+                       ShouldReportTrialAsOverridden(trial.override_type()));
 }
 
 // Associates features for groups that do not specify them manually.
@@ -561,7 +563,8 @@ VariationsSeedProcessor::CreateTrialFromStudyImpl(
     // Register the variation IDs if this is not a simulation.
     if (!simulated) {
       bool is_trial_overridden =
-          existing_trial && existing_trial->IsOverridden();
+          existing_trial &&
+          ShouldReportTrialAsOverridden(existing_trial->override_type());
       RegisterVariationIds(base::PassKey<VariationsSeedProcessor>(), experiment,
                            study, is_trial_overridden);
     }

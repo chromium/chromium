@@ -10,6 +10,7 @@
 #include "base/metrics/field_trial.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
@@ -158,17 +159,25 @@ TEST_F(VariationsCrashKeysTest, SeedVersionFromCommandLineSwitch) {
 }
 
 TEST_F(VariationsCrashKeysTest, OverriddenFieldTrial) {
-  base::FieldTrialList::CreateFieldTrial("Trial1", "Group1",
-                                         /*is_low_anonymity=*/false,
-                                         /*is_overridden=*/true)
+  base::FieldTrialList::CreateFieldTrial(
+      "Trial1", "Group1",
+      /*is_low_anonymity=*/false,
+      base::FieldTrial::OverrideType::kMetricsInternals)
+      ->Activate();
+  base::FieldTrialList::CreateFieldTrial(
+      "Trial2", "Group2",
+      /*is_low_anonymity=*/false, base::FieldTrial::OverrideType::kCommandLine)
       ->Activate();
 
   InitCrashKeys();
 
-  // Because the trial is overridden, it has a different group variation ID.
-  EXPECT_EQ("1", GetNumExperimentsCrashKey());
+  // Metrics-internals overrides get a different group variation ID, while
+  // command-line overrides keep the unsuffixed group ID (crbug.com/438734773).
+  EXPECT_EQ("2", GetNumExperimentsCrashKey());
   EXPECT_EQ("2a140065", HashNameAsHexString("Group1_MANUALLY_FORCED"));
-  EXPECT_EQ("8e7abfb0-2a140065,", GetVariationsCrashKey());
+  EXPECT_EQ(base::StrCat({"8e7abfb0-2a140065,", HashNameAsHexString("Trial2"),
+                          "-", HashNameAsHexString("Group2"), ","}),
+            GetVariationsCrashKey());
 }
 
 TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride) {

@@ -25,6 +25,7 @@
 #include "base/metrics/field_trial_list_including_low_anonymity.h"
 #include "base/metrics/field_trial_param_associator.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
+#include "base/pickle.h"
 #include "base/rand_util.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -811,7 +812,8 @@ TEST_F(FieldTrialTest, FloatBoundariesGiveEqualGroupSizes) {
 
     scoped_refptr<FieldTrial> trial(
         new FieldTrial("test", kBucketCount, "default", entropy,
-                       /*is_low_anonymity=*/false, /*is_overridden=*/false));
+                       /*is_low_anonymity=*/false,
+                       FieldTrial::OverrideType::kNone));
     for (int j = 0; j < kBucketCount; ++j) {
       trial->AppendGroup(NumberToString(j), 1);
     }
@@ -826,7 +828,8 @@ TEST_F(FieldTrialTest, DoesNotSurpassTotalProbability) {
 
   scoped_refptr<FieldTrial> trial(
       new FieldTrial("test", 2, "default", kEntropyValue,
-                     /*is_low_anonymity=*/false, /*is_overridden=*/false));
+                     /*is_low_anonymity=*/false,
+                     FieldTrial::OverrideType::kNone));
   trial->AppendGroup("1", 1);
   trial->AppendGroup("2", 1);
 
@@ -1275,7 +1278,11 @@ TEST_F(FieldTrialListTest, DumpAndFetchFromSharedMemory) {
 
   FieldTrialList::CreateFieldTrial(trial_name, group_name);
   FieldTrialList::CreateFieldTrial("Trial2", "Group2", false,
-                                   /*is_overridden=*/true);
+                                   FieldTrial::OverrideType::kMetricsInternals);
+  FieldTrialList::CreateFieldTrial("Trial3", "Group3", false,
+                                   FieldTrial::OverrideType::kCommandLine);
+  FieldTrialList::CreateFieldTrial("Trial4", "Group4", false,
+                                   FieldTrial::OverrideType::kAboutFlags);
   FieldTrialParams params;
   params["key1"] = "value1";
   params["key2"] = "value2";
@@ -1297,18 +1304,20 @@ TEST_F(FieldTrialListTest, DumpAndFetchFromSharedMemory) {
           allocator);
 
   // Check that we have the entry we put in.
-  EXPECT_EQ(2u, entries.size());
+  EXPECT_EQ(4u, entries.size());
   const internal::FieldTrialEntry* entry1 = entries[0];
   const internal::FieldTrialEntry* entry2 = entries[1];
+  const internal::FieldTrialEntry* entry3 = entries[2];
+  const internal::FieldTrialEntry* entry4 = entries[3];
 
   // Check that the trial information matches.
   std::string_view shm_trial_name;
   std::string_view shm_group_name;
-  bool overridden;
-  ASSERT_TRUE(entry1->GetState(shm_trial_name, shm_group_name, overridden));
+  FieldTrial::OverrideType override_type;
+  ASSERT_TRUE(entry1->GetState(shm_trial_name, shm_group_name, override_type));
   EXPECT_EQ(trial_name, shm_trial_name);
   EXPECT_EQ(group_name, shm_group_name);
-  EXPECT_FALSE(overridden);
+  EXPECT_EQ(FieldTrial::OverrideType::kNone, override_type);
 
   // Check that the params match.
   FieldTrialParams shm_params;
@@ -1317,10 +1326,54 @@ TEST_F(FieldTrialListTest, DumpAndFetchFromSharedMemory) {
   EXPECT_EQ("value1", shm_params["key1"]);
   EXPECT_EQ("value2", shm_params["key2"]);
 
-  ASSERT_TRUE(entry2->GetState(shm_trial_name, shm_group_name, overridden));
+  ASSERT_TRUE(entry2->GetState(shm_trial_name, shm_group_name, override_type));
   EXPECT_EQ("Trial2", shm_trial_name);
   EXPECT_EQ("Group2", shm_group_name);
-  EXPECT_TRUE(overridden);
+  EXPECT_EQ(FieldTrial::OverrideType::kMetricsInternals, override_type);
+
+  ASSERT_TRUE(entry3->GetState(shm_trial_name, shm_group_name, override_type));
+  EXPECT_EQ("Trial3", shm_trial_name);
+  EXPECT_EQ("Group3", shm_group_name);
+  EXPECT_EQ(FieldTrial::OverrideType::kCommandLine, override_type);
+
+  ASSERT_TRUE(entry4->GetState(shm_trial_name, shm_group_name, override_type));
+  EXPECT_EQ("Trial4", shm_trial_name);
+  EXPECT_EQ("Group4", shm_group_name);
+  EXPECT_EQ(FieldTrial::OverrideType::kAboutFlags, override_type);
+}
+
+TEST_F(FieldTrialListTest, FieldTrialEntryRejectsOutOfRangeOverrideType) {
+  for (int invalid_override_type :
+       {-1, static_cast<int>(FieldTrial::OverrideType::kMaxValue) + 1}) {
+    SCOPED_TRACE(invalid_override_type);
+
+    Pickle pickle;
+    pickle.WriteString("Trial");
+    pickle.WriteString("Group");
+    pickle.WriteInt(invalid_override_type);
+
+    base::MappedReadOnlyRegion shm =
+        base::ReadOnlySharedMemoryRegion::Create(4 << 10);
+    ASSERT_TRUE(shm.IsValid());
+    WritableSharedPersistentMemoryAllocator allocator(std::move(shm.mapping), 1,
+                                                      "");
+
+    size_t total_size = sizeof(internal::FieldTrialEntry) + pickle.size();
+    internal::FieldTrialEntry* entry =
+        allocator.New<internal::FieldTrialEntry>(total_size);
+    ASSERT_TRUE(entry);
+    entry->activated.store(true, std::memory_order_relaxed);
+    entry->pickle_size = pickle.size();
+    entry->GetPickledDataAsSpan().copy_from(base::span(pickle));
+
+    std::string_view trial_name;
+    std::string_view group_name;
+    FieldTrial::OverrideType override_type = FieldTrial::OverrideType::kNone;
+    EXPECT_FALSE(entry->GetState(trial_name, group_name, override_type));
+
+    FieldTrialParams params;
+    EXPECT_FALSE(entry->GetParams(&params));
+  }
 }
 
 #if BUILDFLAG(USE_BLINK)
@@ -1712,39 +1765,40 @@ TEST_F(FieldTrialTest, ObserveIncludingLowAnonymity) {
 TEST_F(FieldTrialTest, ParseFieldTrialsString) {
   std::vector<FieldTrial::State> entries;
   ASSERT_TRUE(FieldTrial::ParseFieldTrialsString(
-      "Trial1/Group1", /*override_trials=*/false, entries));
+      "Trial1/Group1", FieldTrial::OverrideType::kNone, entries));
 
   ASSERT_EQ(entries.size(), 1ul);
   const FieldTrial::State& entry = entries[0];
   EXPECT_EQ("Trial1", entry.trial_name);
   EXPECT_EQ("Group1", entry.group_name);
   EXPECT_EQ(false, entry.activated);
-  EXPECT_EQ(false, entry.is_overridden);
+  EXPECT_EQ(FieldTrial::OverrideType::kNone, entry.override_type);
 }
 
 TEST_F(FieldTrialTest, ParseFieldTrialsStringTwoStudies) {
   std::vector<FieldTrial::State> entries;
   ASSERT_TRUE(FieldTrial::ParseFieldTrialsString(
-      "Trial1/Group1/*Trial2/Group2/", /*override_trials=*/false, entries));
+      "Trial1/Group1/*Trial2/Group2/", FieldTrial::OverrideType::kCommandLine,
+      entries));
 
   ASSERT_EQ(entries.size(), 2ul);
   const FieldTrial::State& entry1 = entries[0];
   EXPECT_EQ("Trial1", entry1.trial_name);
   EXPECT_EQ("Group1", entry1.group_name);
   EXPECT_EQ(false, entry1.activated);
-  EXPECT_EQ(false, entry1.is_overridden);
+  EXPECT_EQ(FieldTrial::OverrideType::kCommandLine, entry1.override_type);
 
   const FieldTrial::State& entry2 = entries[1];
   EXPECT_EQ("Trial2", entry2.trial_name);
   EXPECT_EQ("Group2", entry2.group_name);
   EXPECT_EQ(true, entry2.activated);
-  EXPECT_EQ(false, entry2.is_overridden);
+  EXPECT_EQ(FieldTrial::OverrideType::kCommandLine, entry2.override_type);
 }
 
 TEST_F(FieldTrialTest, ParseFieldTrialsStringEmpty) {
   std::vector<FieldTrial::State> entries;
-  ASSERT_TRUE(FieldTrial::ParseFieldTrialsString("", /*override_trials=*/false,
-                                                 entries));
+  ASSERT_TRUE(FieldTrial::ParseFieldTrialsString(
+      "", FieldTrial::OverrideType::kNone, entries));
 
   ASSERT_EQ(entries.size(), 0ul);
 }
@@ -1752,13 +1806,13 @@ TEST_F(FieldTrialTest, ParseFieldTrialsStringEmpty) {
 TEST_F(FieldTrialTest, ParseFieldTrialsStringInvalid) {
   std::vector<FieldTrial::State> entries;
   EXPECT_FALSE(FieldTrial::ParseFieldTrialsString(
-      "A/", /*override_trials=*/false, entries));
+      "A/", FieldTrial::OverrideType::kNone, entries));
   EXPECT_FALSE(FieldTrial::ParseFieldTrialsString(
-      "/A", /*override_trials=*/false, entries));
+      "/A", FieldTrial::OverrideType::kNone, entries));
   EXPECT_FALSE(FieldTrial::ParseFieldTrialsString(
-      "//", /*override_trials=*/false, entries));
+      "//", FieldTrial::OverrideType::kNone, entries));
   EXPECT_FALSE(FieldTrial::ParseFieldTrialsString(
-      "///", /*override_trials=*/false, entries));
+      "///", FieldTrial::OverrideType::kNone, entries));
 }
 
 TEST_F(FieldTrialTest, BuildFieldTrialStateString) {
@@ -1777,13 +1831,21 @@ TEST_F(FieldTrialTest, BuildFieldTrialStateString) {
             FieldTrial::BuildFieldTrialStateString({state1, state2}));
 }
 
-TEST_F(FieldTrialTest, GetAllFieldTrialStatesPreservesIsOverridden) {
+TEST_F(FieldTrialTest, GetAllFieldTrialStatesPreservesOverrideType) {
   FieldTrialList::CreateFieldTrial("NormalTrial", "Group1",
                                    /*is_low_anonymity=*/false,
-                                   /*is_overridden=*/false);
-  FieldTrialList::CreateFieldTrial("OverriddenTrial", "Group2",
+                                   FieldTrial::OverrideType::kNone);
+  FieldTrialList::CreateFieldTrial("InternalsOverriddenTrial", "Group2",
                                    /*is_low_anonymity=*/false,
-                                   /*is_overridden=*/true)
+                                   FieldTrial::OverrideType::kMetricsInternals)
+      ->Activate();
+  FieldTrialList::CreateFieldTrial("CommandLineOverriddenTrial", "Group3",
+                                   /*is_low_anonymity=*/false,
+                                   FieldTrial::OverrideType::kCommandLine)
+      ->Activate();
+  FieldTrialList::CreateFieldTrial("AboutFlagsOverriddenTrial", "Group4",
+                                   /*is_low_anonymity=*/false,
+                                   FieldTrial::OverrideType::kAboutFlags)
       ->Activate();
 
   {
@@ -1794,12 +1856,32 @@ TEST_F(FieldTrialTest, GetAllFieldTrialStatesPreservesIsOverridden) {
   FieldTrial* normal_trial = FieldTrialList::Find("NormalTrial");
   ASSERT_TRUE(normal_trial);
   EXPECT_EQ("Group1", normal_trial->GetGroupNameWithoutActivation());
+  EXPECT_EQ(FieldTrial::OverrideType::kNone, normal_trial->override_type());
   EXPECT_FALSE(normal_trial->IsOverridden());
 
-  FieldTrial* overridden_trial = FieldTrialList::Find("OverriddenTrial");
-  ASSERT_TRUE(overridden_trial);
-  EXPECT_EQ("Group2", overridden_trial->group_name());
-  EXPECT_TRUE(overridden_trial->IsOverridden());
+  FieldTrial* internals_trial =
+      FieldTrialList::Find("InternalsOverriddenTrial");
+  ASSERT_TRUE(internals_trial);
+  EXPECT_EQ("Group2", internals_trial->group_name());
+  EXPECT_EQ(FieldTrial::OverrideType::kMetricsInternals,
+            internals_trial->override_type());
+  EXPECT_TRUE(internals_trial->IsOverridden());
+
+  FieldTrial* cmdline_trial =
+      FieldTrialList::Find("CommandLineOverriddenTrial");
+  ASSERT_TRUE(cmdline_trial);
+  EXPECT_EQ("Group3", cmdline_trial->group_name());
+  EXPECT_EQ(FieldTrial::OverrideType::kCommandLine,
+            cmdline_trial->override_type());
+  EXPECT_TRUE(cmdline_trial->IsOverridden());
+
+  FieldTrial* about_flags_trial =
+      FieldTrialList::Find("AboutFlagsOverriddenTrial");
+  ASSERT_TRUE(about_flags_trial);
+  EXPECT_EQ("Group4", about_flags_trial->group_name());
+  EXPECT_EQ(FieldTrial::OverrideType::kAboutFlags,
+            about_flags_trial->override_type());
+  EXPECT_TRUE(about_flags_trial->IsOverridden());
 }
 
 }  // namespace base

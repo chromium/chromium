@@ -94,7 +94,7 @@ void GetFieldTrialActiveGroupIdsForActiveGroups(
   for (const auto& active_group : active_groups) {
     ActiveGroupId group_id = MakeActiveGroupIdWithSuffix(
         active_group.trial_name, active_group.group_name, suffix,
-        active_group.is_overridden);
+        ShouldReportTrialAsOverridden(active_group.override_type));
     name_group_ids->push_back(std::move(group_id));
   }
 }

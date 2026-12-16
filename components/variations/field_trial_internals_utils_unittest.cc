@@ -74,6 +74,8 @@ TEST_F(FieldTrialInternalsUtilsTest, ForceTrialsAtStartupHasTrialOverride) {
   EXPECT_EQ(TrialState(), "Blue/On");
   base::FieldTrial* trial = base::FieldTrialList::Find("Blue");
   ASSERT_TRUE(trial);
+  EXPECT_EQ(trial->override_type(),
+            base::FieldTrial::OverrideType::kMetricsInternals);
   EXPECT_TRUE(trial->IsOverridden());
 }
 

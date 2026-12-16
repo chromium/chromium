@@ -581,6 +581,10 @@ TEST_F(FeatureListTest, InitFromCommandLineWithFeatureParams) {
     EXPECT_TRUE(FeatureList::IsEnabled(kFeature));
     EXPECT_TRUE(
         FieldTrialList::IsTrialActive(test_case.expected_field_trial_created));
+    FieldTrial* trial =
+        FieldTrialList::Find(test_case.expected_field_trial_created);
+    ASSERT_TRUE(trial);
+    EXPECT_EQ(FieldTrial::OverrideType::kCommandLine, trial->override_type());
     std::map<std::string, std::string> actual_params;
     EXPECT_TRUE(GetFieldTrialParamsByFeature(kFeature, &actual_params));
     EXPECT_EQ(test_case.expected_feature_params, actual_params);

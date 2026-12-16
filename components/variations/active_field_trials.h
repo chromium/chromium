@@ -28,6 +28,24 @@ namespace variations {
 // from non-forced groups.
 inline constexpr std::string_view kOverrideSuffix = "_MANUALLY_FORCED";
 
+// Returns whether a field trial with `override_type` should be treated as
+// overridden for reporting and variation ID purposes (e.g., appending
+// `kOverrideSuffix` to UMA/crash keys and stripping Google web experiment
+// IDs).
+// TODO(crbug.com/438734773): Also return true for `kCommandLine` once
+// command-line field trial overrides are migrated.
+inline constexpr bool ShouldReportTrialAsOverridden(
+    base::FieldTrial::OverrideType override_type) {
+  switch (override_type) {
+    case base::FieldTrial::OverrideType::kMetricsInternals:
+      return true;
+    case base::FieldTrial::OverrideType::kNone:
+    case base::FieldTrial::OverrideType::kCommandLine:
+    case base::FieldTrial::OverrideType::kAboutFlags:
+      return false;
+  }
+}
+
 // The Unique ID of a trial and its active group, where the name and group
 // identifiers are hashes of the trial and group name strings.
 struct COMPONENT_EXPORT(VARIATIONS) ActiveGroupId {

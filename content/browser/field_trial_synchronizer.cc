@@ -111,18 +111,18 @@ FieldTrialSynchronizer::FieldTrialSynchronizer() {
 void FieldTrialSynchronizer::OnFieldTrialGroupFinalized(
     const base::FieldTrial& trial,
     const std::string& group_name) {
+  const bool is_overridden =
+      variations::ShouldReportTrialAsOverridden(trial.override_type());
   if (BrowserThread::CurrentlyOn(BrowserThread::UI)) {
     NotifyAllRenderersOfFieldTrial(trial.trial_name(), group_name,
-                                   trial.is_low_anonymity(),
-                                   trial.IsOverridden());
+                                   trial.is_low_anonymity(), is_overridden);
   } else {
     // Note that in some tests, `trial` may not be alive when the posted task is
     // called.
     GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE,
         base::BindOnce(&NotifyAllRenderersOfFieldTrial, trial.trial_name(),
-                       group_name, trial.is_low_anonymity(),
-                       trial.IsOverridden()));
+                       group_name, trial.is_low_anonymity(), is_overridden));
   }
 }
 
