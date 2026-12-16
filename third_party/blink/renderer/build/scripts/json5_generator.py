@@ -348,12 +348,19 @@ class Writer(object):
             os.makedirs(directory)
 
         # Only write the file if the contents have changed. This allows ninja to
-        # skip rebuilding targets which depend on the output.
-        with open(path, "a+", newline='') as output_file:
-            output_file.seek(0)
-            if output_file.read() != contents:
-                output_file.truncate(0)
-                output_file.write(contents)
+        # skip rebuilding targets which depend on the output. Encode as UTF-8
+        # and compare raw bytes so output is encoding-independent and existing
+        # files written in another encoding (e.g. cp1252) can be overwritten
+        # without raising UnicodeDecodeError.
+        encoded_contents = contents.encode('utf-8')
+        try:
+            with open(path, 'rb') as output_file:
+                if output_file.read() == encoded_contents:
+                    return
+        except FileNotFoundError:
+            pass
+        with open(path, 'wb') as output_file:
+            output_file.write(encoded_contents)
 
     def write_files(self, output_dir):
         for file_name, generator in self._outputs.items():

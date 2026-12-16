@@ -26,6 +26,12 @@ class CleanupWriter(Writer):
         self._cleanup = cleanup
 
 
+class DummyWriter(Writer):
+    def __init__(self, output_dir, outputs):
+        super(DummyWriter, self).__init__([], output_dir)
+        self._outputs = outputs
+
+
 class Json5FileTest(unittest.TestCase):
     def path_of_test_file(self, file_name):
         return os.path.join(
@@ -136,6 +142,52 @@ class Json5FileTest(unittest.TestCase):
             # Don't throw when trying to clean up something that doesn't exist.
             CleanupWriter(tmp, set(['file1.h', 'file2.h'])).cleanup_files(tmp)
             self.assertFalse(os.path.exists(path1))
+
+
+class WriterWriteFilesTest(unittest.TestCase):
+    def test_write_utf8_and_skip_if_unchanged(self):
+        # Includes curly quotes whose UTF-8 encoding contains 0x9d, which is
+        # undefined in cp1252 on Windows.
+        contents = '// \u201ctransition: all\u201d\n'
+        with tmp_dir() as tmp:
+            path = os.path.join(tmp, 'out.h')
+            writer = DummyWriter(tmp, {'out.h': lambda: contents})
+            writer.write_files(tmp)
+
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), contents.encode('utf-8'))
+
+            # Set an older mtime and verify an unchanged write leaves it alone.
+            old_mtime = os.path.getmtime(path) - 10
+            os.utime(path, (old_mtime, old_mtime))
+            writer.write_files(tmp)
+            self.assertEqual(os.path.getmtime(path), old_mtime)
+
+    def test_overwrite_existing_non_utf8_file(self):
+        contents = '// \u201ctransition: all\u201d\n'
+        with tmp_dir() as tmp:
+            path = os.path.join(tmp, 'out.h')
+            writer = DummyWriter(tmp, {'out.h': lambda: contents})
+
+            # Existing file containing legacy cp1252 bytes (invalid UTF-8).
+            with open(path, 'wb') as f:
+                f.write(b'// \x93transition: all\x94\n')
+            writer.write_files(tmp)
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), contents.encode('utf-8'))
+
+    def test_overwrite_existing_utf8_file(self):
+        contents = '// \u201ctransition: all\u201d\n'
+        with tmp_dir() as tmp:
+            path = os.path.join(tmp, 'out.h')
+            writer = DummyWriter(tmp, {'out.h': lambda: contents})
+
+            # Existing file containing different UTF-8 bytes with 0x9d.
+            with open(path, 'wb') as f:
+                f.write('// \u201call\u201d\n'.encode('utf-8'))
+            writer.write_files(tmp)
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), contents.encode('utf-8'))
 
 
 if __name__ == "__main__":
