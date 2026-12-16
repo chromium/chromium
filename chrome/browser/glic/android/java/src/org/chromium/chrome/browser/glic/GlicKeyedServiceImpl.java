@@ -194,7 +194,7 @@ public class GlicKeyedServiceImpl implements GlicKeyedService {
         if (BottomBarConfigUtils.isBottomBarEnabled(ContextUtils.getApplicationContext())) {
             return false;
         }
-        int setting = AdaptiveToolbarPrefs.getCustomizationSetting();
+        int setting = AdaptiveToolbarPrefs.getCustomizationSetting(profile);
         if (setting == AdaptiveToolbarButtonVariant.GLIC) {
             return true;
         }

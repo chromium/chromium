@@ -45,8 +45,6 @@ import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
 import org.chromium.chrome.browser.glic.ui.GlicPromoCoordinator;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tips.TipsOptInCoordinator;
@@ -103,7 +101,7 @@ public class ForegroundPromoControllerUnitTest {
     @Captor private ArgumentCaptor<Callback<Boolean>> mTrackerInitializedCallback;
     @Captor private ArgumentCaptor<InactivityObserver> mInactivityObserver;
 
-    private final PrefService mPrefService = PrefService.createForTesting();
+    private final PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
     private Activity mActivity;
     private Supplier<Profile> mProfileSupplier;
     private Supplier<BottomSheetController> mBottomSheetControllerSupplier;
@@ -142,8 +140,6 @@ public class ForegroundPromoControllerUnitTest {
         TrackerFactory.setTrackerForTests(null);
         GlicEnabling.setEnabledForTesting(false);
         GlicNavigationUtils.setLauncher(null);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
     }
 
     private void createController() {
@@ -195,7 +191,8 @@ public class ForegroundPromoControllerUnitTest {
                 .when(mTracker)
                 .wouldTriggerHelpUi(
                         FeatureConstants.ADAPTIVE_BUTTON_PIN_GLIC_TOOLBAR_BUTTON_FEATURE);
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.AUTO);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.AUTO);
     }
 
     @Test
@@ -507,14 +504,16 @@ public class ForegroundPromoControllerUnitTest {
                         FeatureConstants.ADAPTIVE_BUTTON_PIN_GLIC_TOOLBAR_BUTTON_FEATURE);
 
         // Ensure toolbar is not pinned.
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.AUTO);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.AUTO);
 
         mController.maybeShowGlicPromo();
 
         assertTrue(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should be manually overridden to GLIC.
         assertEquals(
-                AdaptiveToolbarButtonVariant.GLIC, AdaptiveToolbarPrefs.getCustomizationSetting());
+                AdaptiveToolbarButtonVariant.GLIC,
+                AdaptiveToolbarPrefs.getCustomizationSetting(mProfile));
         // Promo coordinator should be null (not shown).
         assertNull(mController.getGlicPromoCoordinatorForTesting());
 
@@ -536,7 +535,8 @@ public class ForegroundPromoControllerUnitTest {
                         FeatureConstants.ADAPTIVE_BUTTON_PIN_GLIC_TOOLBAR_BUTTON_FEATURE);
 
         // Ensure toolbar is pinned.
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.NEW_TAB);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.NEW_TAB);
 
         mController.maybeShowGlicPromo();
 
@@ -544,7 +544,7 @@ public class ForegroundPromoControllerUnitTest {
         // Toolbar should still be NEW_TAB.
         assertEquals(
                 AdaptiveToolbarButtonVariant.NEW_TAB,
-                AdaptiveToolbarPrefs.getCustomizationSetting());
+                AdaptiveToolbarPrefs.getCustomizationSetting(mProfile));
         // Promo coordinator should be non-null (shown).
         assertNotNull(mController.getGlicPromoCoordinatorForTesting());
 
@@ -566,14 +566,16 @@ public class ForegroundPromoControllerUnitTest {
                         FeatureConstants.ADAPTIVE_BUTTON_PIN_GLIC_TOOLBAR_BUTTON_FEATURE);
 
         // Toolbar is AUTO (not pinned).
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.AUTO);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.AUTO);
 
         mController.maybeShowGlicPromo();
 
         assertFalse(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should still be AUTO.
         assertEquals(
-                AdaptiveToolbarButtonVariant.AUTO, AdaptiveToolbarPrefs.getCustomizationSetting());
+                AdaptiveToolbarButtonVariant.AUTO,
+                AdaptiveToolbarPrefs.getCustomizationSetting(mProfile));
         // Promo coordinator should be non-null (shown).
         assertNotNull(mController.getGlicPromoCoordinatorForTesting());
 
@@ -596,14 +598,16 @@ public class ForegroundPromoControllerUnitTest {
                         FeatureConstants.ADAPTIVE_BUTTON_PIN_GLIC_TOOLBAR_BUTTON_FEATURE);
 
         // Toolbar is AUTO (not pinned).
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.AUTO);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.AUTO);
 
         mController.maybeShowGlicPromo();
 
         assertFalse(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should still be AUTO.
         assertEquals(
-                AdaptiveToolbarButtonVariant.AUTO, AdaptiveToolbarPrefs.getCustomizationSetting());
+                AdaptiveToolbarButtonVariant.AUTO,
+                AdaptiveToolbarPrefs.getCustomizationSetting(mProfile));
         // Promo coordinator should be null (not shown due to param).
         assertNull(mController.getGlicPromoCoordinatorForTesting());
 

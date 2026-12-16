@@ -240,7 +240,7 @@ public class TtcSettings extends ChromeBaseSettingsFragment {
     private void updatePinToToolbarSummary() {
         ChromeBasePreference pinToToolbar = assertNonNull(findPreference(PREF_PIN_TO_TOOLBAR));
         pinToToolbar.setSummary(
-                TtcToolbarUtils.isPinnedToToolbar()
+                TtcToolbarUtils.isPinnedToToolbar(getProfile())
                         ? R.string.ttc_settings_pin_to_toolbar_pinned_summary
                         : R.string.ttc_settings_pin_to_toolbar_summary);
     }

@@ -38,6 +38,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -88,6 +89,7 @@ import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -136,6 +138,8 @@ public class TopToolbarCoordinatorUnitTest {
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private Runnable mOnSigninTapped;
+    @Mock private Profile mProfile;
+    @Mock private Profile mOtrProfile;
     @Mock private Callback<Boolean> mOnDownloadButtonClicked;
     @Mock private View.OnLongClickListener mGlicLongClickListener;
 
@@ -160,7 +164,7 @@ public class TopToolbarCoordinatorUnitTest {
             ObservableSuppliers.createNullable();
     private final NonNullObservableSupplier<Boolean> mToolbarNavControlsEnabledSupplier =
             ObservableSuppliers.alwaysTrue();
-    private final MonotonicObservableSupplier<Profile> mProfileSupplier =
+    private final SettableMonotonicObservableSupplier<Profile> mProfileSupplier =
             ObservableSuppliers.createMonotonic();
     private final SettableNonNullObservableSupplier<@ControlsPosition Integer>
             mToolbarPositionSupplier = ObservableSuppliers.createNonNull(ControlsPosition.TOP);
@@ -613,6 +617,17 @@ public class TopToolbarCoordinatorUnitTest {
         verify(mTopControlsStacker, never()).isLayerAtBottom(anyInt());
     }
 
+    private void setProfileForTtc() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(
+                mProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
+        // Supply an off-the-record profile so that the sign-in button, which needs native identity
+        // services, isn't initialized. The TTC pinned state is read from the original profile.
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
+        mProfileSupplier.set(mOtrProfile);
+    }
+
     @Test
     public void testTtcButtonNotConnectedWhenTtcDisabled() {
         View ttcButton = mToolbarLayout.findViewById(R.id.ttc_toolbar_button);
@@ -629,29 +644,34 @@ public class TopToolbarCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.TTC)
     public void testTtcButtonShownOnlyWhenPinned() {
+        setProfileForTtc();
         TtcEntryPoint entryPoint = TtcEntryPoint.from(mWindowAndroid);
         entryPoint.setStateForTesting(/* shouldShow= */ true, /* active= */ false, () -> {});
         // TTC isn't the toolbar shortcut by default.
         assertFalse(mToolbarLayout.isTtcButtonWantedForTesting());
 
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.TTC);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.TTC);
         assertTrue(mToolbarLayout.isTtcButtonWantedForTesting());
 
         // Turning toolbar shortcuts off unpins it, and turning them back on pins it again.
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(false);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, false);
         assertFalse(mToolbarLayout.isTtcButtonWantedForTesting());
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
         assertTrue(mToolbarLayout.isTtcButtonWantedForTesting());
 
         // Choosing another toolbar shortcut unpins it.
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.SHARE);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.SHARE);
         assertFalse(mToolbarLayout.isTtcButtonWantedForTesting());
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.TTC)
     public void testTtcButtonHiddenWhenTtcCannotRun() {
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.TTC);
+        setProfileForTtc();
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.TTC);
         TtcEntryPoint entryPoint = TtcEntryPoint.from(mWindowAndroid);
         entryPoint.setStateForTesting(/* shouldShow= */ true, /* active= */ false, () -> {});
         assertTrue(mToolbarLayout.isTtcButtonWantedForTesting());

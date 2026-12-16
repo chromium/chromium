@@ -471,8 +471,8 @@ public class GlicHelper {
                     ? AndroidEntryPoint.TABSTRIP
                     : AndroidEntryPoint.THREE_DOT_ONLY;
         }
-        if (AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
-                && AdaptiveToolbarPrefs.getCustomizationSetting()
+        if (AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(profile)
+                && AdaptiveToolbarPrefs.getCustomizationSetting(profile)
                         == AdaptiveToolbarButtonVariant.GLIC
                 && AdaptiveToolbarFeatures.isGlicEnabledForAdaptiveToolbar(context, profile)) {
             return AndroidEntryPoint.ADAPTIVE_TOOLBAR;

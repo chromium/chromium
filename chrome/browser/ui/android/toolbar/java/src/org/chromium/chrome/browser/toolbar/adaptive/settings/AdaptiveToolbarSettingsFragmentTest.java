@@ -7,16 +7,12 @@ package org.chromium.chrome.browser.toolbar.adaptive.settings;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS;
 
 import android.os.Bundle;
 import android.util.Pair;
@@ -32,6 +28,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
@@ -43,7 +40,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionUtil;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -58,7 +54,7 @@ import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
-import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.List;
 
@@ -68,25 +64,22 @@ public class AdaptiveToolbarSettingsFragmentTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock Profile mProfile;
-    @Mock private UserPrefsJni mUserPrefsNatives;
-    @Mock private PrefService mPrefService;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private GlicEnabling.Natives mGlicEnablingNatives;
     @Mock private SettingsIndexData mIndexData;
 
+    @Spy private PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
     private ChromeSwitchPreference mSwitchPreference;
     private RadioButtonGroupAdaptiveToolbarPreference mRadioPreference;
 
     @Before
     public void setUpTest() throws Exception {
-        UserPrefsJni.setInstanceForTesting(mUserPrefsNatives);
-        doReturn(mPrefService).when(mUserPrefsNatives).get(any());
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingNatives);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mGlicEnablingNatives.isEnabledForProfile(mProfile)).thenReturn(true);
 
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED);
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(
                         false,
@@ -103,8 +96,6 @@ public class AdaptiveToolbarSettingsFragmentTest {
     @After
     public void tearDownTest() throws Exception {
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(null);
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED);
-        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
     }
 
     @Test
@@ -123,31 +114,23 @@ public class AdaptiveToolbarSettingsFragmentTest {
                                             AdaptiveToolbarSettingsFragment
                                                     .PREF_ADAPTIVE_RADIO_GROUP);
 
-                    assertFalse(
-                            ChromeSharedPreferences.getInstance()
-                                    .contains(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED));
-                    assertTrue(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
+                    assertTrue(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(mProfile));
 
                     mSwitchPreference.performClick();
-                    assertFalse(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
-                    assertTrue(
-                            ChromeSharedPreferences.getInstance()
-                                    .contains(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED));
+                    assertFalse(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(mProfile));
                     assertFalse(
-                            ChromeSharedPreferences.getInstance()
-                                    .readBoolean(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED, false));
+                            mPrefService.getBoolean(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED));
 
                     mSwitchPreference.performClick();
-                    assertTrue(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
+                    assertTrue(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(mProfile));
                     assertTrue(
-                            ChromeSharedPreferences.getInstance()
-                                    .readBoolean(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED, false));
+                            mPrefService.getBoolean(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED));
 
                     int expectedDefaultShortcut = AdaptiveToolbarButtonVariant.AUTO;
                     assertEquals(
                             "Incorrect default setting.",
                             expectedDefaultShortcut,
-                            AdaptiveToolbarPrefs.getCustomizationSetting());
+                            AdaptiveToolbarPrefs.getCustomizationSetting(mProfile));
                     assertButtonCheckedCorrectly(
                             R.string.adaptive_toolbar_button_preference_based_on_your_usage,
                             expectedDefaultShortcut);
@@ -164,8 +147,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             AdaptiveToolbarButtonVariant.AUTO, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.AUTO,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
 
                     // Select New tab
                     assertEquals(
@@ -179,8 +161,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             AdaptiveToolbarButtonVariant.NEW_TAB, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.NEW_TAB,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
 
                     // Select Share
                     assertEquals(
@@ -194,8 +175,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             AdaptiveToolbarButtonVariant.SHARE, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.SHARE,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
 
                     // Select Voice search
                     assertEquals(
@@ -209,8 +189,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             AdaptiveToolbarButtonVariant.VOICE, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.VOICE,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
                 });
     }
 
@@ -238,8 +217,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.READ_ALOUD,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
                 });
     }
 
@@ -267,8 +245,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                             AdaptiveToolbarButtonVariant.GLIC, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.GLIC,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
                 });
     }
 
@@ -297,8 +274,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
                     assertEquals(AdaptiveToolbarButtonVariant.TTC, mRadioPreference.getSelection());
                     assertEquals(
                             AdaptiveToolbarButtonVariant.TTC,
-                            ChromeSharedPreferences.getInstance()
-                                    .readInt(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS));
+                            mPrefService.getInteger(Pref.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTING));
                 });
     }
 
