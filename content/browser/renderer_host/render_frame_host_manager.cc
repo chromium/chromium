@@ -1590,6 +1590,40 @@ void RenderFrameHostManager::RestorePage(
   stored_page_to_restore_ = std::move(stored_page);
 }
 
+void RenderFrameHostManager::DiscardRejectedPageActivation(
+    GlobalRenderFrameHostId rfh_id) {
+  // The page may have been discarded or replaced already.
+  if (!speculative_render_frame_host_ ||
+      speculative_render_frame_host_->GetGlobalId() != rfh_id) {
+    return;
+  }
+  CHECK(stored_page_to_restore_, base::NotFatalUntil::M164);
+  CHECK(speculative_render_frame_host_->lifecycle_state() ==
+                RenderFrameHostLifecycleStateImpl::kInBackForwardCache ||
+            speculative_render_frame_host_->lifecycle_state() ==
+                RenderFrameHostLifecycleStateImpl::kPrerendering,
+        base::NotFatalUntil::M164);
+  bool was_loading = speculative_render_frame_host_->is_loading();
+  // Matches AddPendingView() in RestorePage().
+  speculative_render_frame_host_->GetProcess()->RemovePendingView();
+  // A navigation started from DidFinishNavigation() may have picked the
+  // rejected page as its speculative RenderFrameHost.
+  if (NavigationRequest* request = frame_tree_node_->navigation_request();
+      request &&
+      request->GetAssociatedRFHType() ==
+          NavigationRequest::AssociatedRenderFrameHostType::SPECULATIVE) {
+    request->SetAssociatedRFHType(
+        NavigationRequest::AssociatedRenderFrameHostType::NONE);
+  }
+  // Destroy the proxies before the RenderFrameHost, like ~StoredPage() does.
+  stored_page_to_restore_.reset();
+  speculative_render_frame_host_.reset();
+  // Like DiscardSpeculativeRFH(), so observers see the load stop.
+  if (was_loading) {
+    frame_tree_node_->DidStopLoading();
+  }
+}
+
 void RenderFrameHostManager::ClearRFHsPendingShutdown() {
   // Move the pending-delete RenderFrameHosts to a local set before destroying
   // them so that `pending_delete_hosts_` is already empty while their

@@ -29,6 +29,7 @@
 #include "content/common/content_export.h"
 #include "content/common/frame.mojom-forward.h"
 #include "content/public/browser/global_request_id.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_discard_reason.h"
 #include "content/public/browser/process_allocation_context.h"
 #include "content/public/browser/render_frame_host.h"
@@ -498,6 +499,17 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // not create the speculative RFH in the first place for Prerender
   // activations.
   void ActivatePrerender(std::unique_ptr<StoredPage>);
+
+  // Discards the page that RestorePage() moved into
+  // `speculative_render_frame_host_` after its activation commit was rejected.
+  // Does nothing if the speculative RenderFrameHost is no longer `rfh_id`.
+  // Unlike DiscardSpeculativeRFH(), this handles a page that already hosted a
+  // document (still in kInBackForwardCache or kPrerendering) and also destroys
+  // its stored page.
+  // TODO(crbug.com/591015477): Once page activations no longer move the page
+  // into `speculative_render_frame_host_`, this only needs to destroy the
+  // stored page.
+  void DiscardRejectedPageActivation(GlobalRenderFrameHostId rfh_id);
 
   void ClearRFHsPendingShutdown();
   void ClearWebUIInstances();
