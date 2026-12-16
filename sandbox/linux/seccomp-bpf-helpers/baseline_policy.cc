@@ -242,11 +242,14 @@ ResultExpr EvaluateSyscallImpl(int fs_denied_errno,
 
   if (sysno == __NR_madvise) {
     // Only allow MADV_DONTNEED, MADV_WILLNEED, MADV_RANDOM, MADV_REMOVE,
-    // MADV_NORMAL, and MADV_FREE.
+    // MADV_NORMAL, MADV_DONTDUMP, MADV_DODUMP and MADV_FREE. MADV_DONTDUMP is
+    // used by V8 to exclude its multi-TB sandbox reservation from core dumps,
+    // which otherwise can take minutes to write.
     const Arg<int> advice(2);
     return If(AnyOf(advice == MADV_DONTNEED, advice == MADV_WILLNEED,
                     advice == MADV_RANDOM, advice == MADV_REMOVE,
-                    advice == MADV_NORMAL
+                    advice == MADV_NORMAL, advice == MADV_DONTDUMP,
+                    advice == MADV_DODUMP
 #if defined(MADV_FREE)
                     // MADV_FREE was introduced in Linux 4.5 and started being
                     // defined in glibc 2.24.

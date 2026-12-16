@@ -419,6 +419,16 @@ BPF_TEST_C(BaselinePolicy, PrctlDumpable, BaselinePolicy) {
   BPF_ASSERT_EQ(0, prctl_ret);
 }
 
+BPF_TEST_C(BaselinePolicy, MadviseDontDump, BaselinePolicy) {
+  const size_t page_size = getpagesize();
+  void* addr =
+      mmap(nullptr, page_size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  BPF_ASSERT_NE(MAP_FAILED, addr);
+  BPF_ASSERT_EQ(0, madvise(addr, page_size, MADV_DONTDUMP));
+  BPF_ASSERT_EQ(0, madvise(addr, page_size, MADV_DODUMP));
+  BPF_ASSERT_EQ(0, munmap(addr, page_size));
+}
+
 // Workaround incomplete Android headers.
 #if !defined(PR_CAPBSET_READ)
 #define PR_CAPBSET_READ 23
