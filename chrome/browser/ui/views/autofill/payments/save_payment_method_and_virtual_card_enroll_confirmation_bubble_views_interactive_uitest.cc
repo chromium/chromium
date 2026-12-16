@@ -294,7 +294,7 @@ IN_PROC_BROWSER_TEST_P(
           IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_TITLE_TEXT),
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_DESCRIPTION_TEXT));
-  EXPECT_EQ(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
+  EXPECT_NE(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
                 DialogViewId::BUBBLE_TITLE_ICON),
             nullptr);
   EXPECT_TRUE(GetIconAccessor().GetVisible());

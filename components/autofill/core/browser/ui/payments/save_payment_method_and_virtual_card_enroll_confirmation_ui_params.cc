@@ -93,9 +93,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForSaveCardholderNameFailure() {
+  // There is no local fallback for a failed cardholder name update, so the
+  // Google Wallet logo is still shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/false,
+      /*should_display_wallet_logo=*/true,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_TITLE_TEXT),

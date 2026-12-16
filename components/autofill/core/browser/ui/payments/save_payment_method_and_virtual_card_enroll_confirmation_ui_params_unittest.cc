@@ -140,7 +140,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForSaveCardholderNameFailure();
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_FALSE(ui_params.should_display_wallet_logo);
+  EXPECT_TRUE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(
       ui_params.title_text,
       l10n_util::GetStringUTF16(
