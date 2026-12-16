@@ -1002,6 +1002,45 @@ TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
   EXPECT_TRUE(active_actor_task()->conversation_id.empty());
 }
 
+TEST_F(
+    ChromeAutofillClientActorCriticalActionLoggingTest,
+    OnActorTaskStateChange_BrowserActuatorTaskWithConversationLogsCriticalActions) {
+  StartTaskOnTab(actor::TaskSourceInfo(
+      actor::TaskSourceInfo::Client::kBrowserActuator,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conversation-123"}));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_TRUE(active_actor_task()->should_log_critical_actions);
+}
+
+TEST_F(
+    ChromeAutofillClientActorCriticalActionLoggingTest,
+    OnActorTaskStateChange_BrowserActuatorTaskWithoutConversationDisablesCriticalActionLogging) {
+  StartTaskOnTab(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kBrowserActuator));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
+}
+
+TEST_F(
+    ChromeAutofillClientActorCriticalActionLoggingTest,
+    OnActorTaskStateChange_BrowserActuatorSkipHistoryRecordingDisablesCriticalActionLogging) {
+  actor::ActorTaskOptions options;
+  options.skip_history_recording = true;
+  StartTaskOnTab(actor::TaskSourceInfo(
+                     actor::TaskSourceInfo::Client::kBrowserActuator,
+                     actor::TaskSourceInfo::Conversation{
+                         actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                         "conversation-123"}),
+                 std::move(options));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
+}
+
 // Tests that `OnActorTaskStateChange()` on a page without a tab (a headless
 // actor page) only picks up tasks that act on that page.
 TEST_F(ChromeAutofillClientTestWithMockWindow,

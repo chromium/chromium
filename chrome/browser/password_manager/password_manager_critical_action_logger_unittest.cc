@@ -292,6 +292,39 @@ TEST_F(PasswordManagerCriticalActionLoggerTest,
 }
 
 TEST_F(PasswordManagerCriticalActionLoggerTest,
+       LogsCriticalActionForBrowserActuatorTaskWithConversation) {
+  StartActorTask(actor::TaskSourceInfo(
+      actor::TaskSourceInfo::Client::kBrowserActuator,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conversation-123"}));
+
+  critical_actions::CriticalActionEntry recorded_entry;
+  EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId)
+      .WillOnce(SaveArg<0>(&recorded_entry));
+
+  logger()->MaybeLogCriticalAction(
+      critical_actions::ActionType::kGooglePasswordManager,
+      password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
+          web_contents()->GetPrimaryMainFrame()));
+
+  EXPECT_EQ(recorded_entry.conversation_id, "conversation-123");
+}
+
+TEST_F(PasswordManagerCriticalActionLoggerTest,
+       DoesNotLogCriticalActionForBrowserActuatorTaskWithoutConversation) {
+  StartActorTask(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kBrowserActuator));
+
+  EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId).Times(0);
+
+  logger()->MaybeLogCriticalAction(
+      critical_actions::ActionType::kGooglePasswordManager,
+      password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
+          web_contents()->GetPrimaryMainFrame()));
+}
+
+TEST_F(PasswordManagerCriticalActionLoggerTest,
        DoesNotLogCriticalActionWhenSkipHistoryRecordingIsTrue) {
   actor::ActorTaskOptions options;
   options.skip_history_recording = true;

@@ -205,17 +205,21 @@ void NotifyActionLogged(Profile& profile) {
   }
 }
 
-bool IsTaskSourceSupported(TaskSourceInfo::Client source) {
-  switch (source) {
-    // Only Glic critical action logging is supported for now.
+bool IsTaskSourceSupported(const TaskSourceInfo& source_info) {
+  switch (source_info.type) {
     case TaskSourceInfo::Client::kGlic:
       return true;
+    case TaskSourceInfo::Client::kBrowserActuator:
+      // TODO(crbug.com/596928738): Fail closed for non-Gemini transport tasks
+      // until skip_history_recording is wired through StartTaskRequest.
+      return source_info.conversation.has_value() &&
+             source_info.conversation->provider ==
+                 TaskSourceInfo::Conversation::Provider::kGemini;
     case TaskSourceInfo::Client::kUnknown:
     case TaskSourceInfo::Client::kTest:
     case TaskSourceInfo::Client::kExperimentalActor:
     case TaskSourceInfo::Client::kContextualTasks:
     case TaskSourceInfo::Client::kTtc:
-    case TaskSourceInfo::Client::kBrowserActuator:
       return false;
   }
   NOTREACHED();
@@ -225,7 +229,7 @@ bool IsTaskSourceSupported(TaskSourceInfo::Client source) {
 
 // static
 bool ActorCriticalActionLogger::ShouldLogForTask(const ActorTask& task) {
-  return IsTaskSourceSupported(task.source_info().type) &&
+  return IsTaskSourceSupported(task.source_info()) &&
          !task.skip_history_recording();
 }
 

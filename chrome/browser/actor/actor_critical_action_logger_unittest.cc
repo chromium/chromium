@@ -85,8 +85,7 @@ class ActorCriticalActionLoggerTest : public ChromeRenderViewHostTestHarness {
 
   ActorKeyedServiceFake& actor_service() { return *service_; }
 
-  // Creates a task created by Glic, the only source whose critical actions are
-  // logged.
+  // Creates a Glic task with a Gemini conversation.
   TaskId CreateGlicTask(ActorTaskOptions options = {}) {
     return actor_service().CreateTaskForTesting(
         TaskSourceInfo(TaskSourceInfo::Client::kGlic,
@@ -732,9 +731,9 @@ class ActorCriticalActionLoggerSourceTest
     : public ActorCriticalActionLoggerTest,
       public testing::WithParamInterface<TaskSourceInfo::Client> {};
 
-// Critical actions of tasks not created by Glic must not be logged, neither
-// from tool execution nor from self-reported actions (e.g. downloads).
-TEST_P(ActorCriticalActionLoggerSourceTest, SkipsNonGlicTasks) {
+// Critical actions of tasks from unsupported sources must not be logged,
+// neither from tool execution nor from self-reported actions (e.g. downloads).
+TEST_P(ActorCriticalActionLoggerSourceTest, SkipsUnsupportedTaskSources) {
   // Arbitrary navigation id; pending entries are flushed when a visit with this
   // id is recorded.
   constexpr int64_t kNavigationId = 2001;
@@ -766,8 +765,7 @@ INSTANTIATE_TEST_SUITE_P(
                     TaskSourceInfo::Client::kTest,
                     TaskSourceInfo::Client::kExperimentalActor,
                     TaskSourceInfo::Client::kContextualTasks,
-                    TaskSourceInfo::Client::kTtc,
-                    TaskSourceInfo::Client::kBrowserActuator));
+                    TaskSourceInfo::Client::kTtc));
 
 TEST_F(ActorCriticalActionLoggerTest,
        SkipsMaybeLogActionWhenSkipHistoryRecordingIsTrue) {
@@ -961,6 +959,169 @@ TEST_F(ActorCriticalActionLoggerTest,
   auto logged_actions = GetLoggedActions();
   ASSERT_EQ(logged_actions.size(), 1u);
   EXPECT_TRUE(logged_actions[0].conversation_id.empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsSelfReportedActionForBrowserActuatorWithConversation) {
+  constexpr int64_t kNavigationId = 2002;
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload, kNavigationId);
+  FlushPendingActions(kNavigationId);
+
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       SkipsSelfReportedActionForBrowserActuatorWithoutConversation) {
+  constexpr int64_t kNavigationId = 2003;
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload, kNavigationId);
+  FlushPendingActions(kNavigationId);
+
+  EXPECT_TRUE(GetLoggedActions().empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsFormFillActionsForBrowserActuatorWithConversation) {
+  constexpr int64_t kNavigationId = 2004;
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  AttemptFormFillingToolRequest::FormFillingRequest sub_req;
+  sub_req.requested_data = autofill::ActorFormFillingRequestedData::kAddress;
+  AttemptFormFillingToolRequest request(CreateActorSurfaceHandle(), {sub_req},
+                                        /*credit_card_opaque_token=*/"",
+                                        /*enqueued_click=*/true);
+
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request,
+                                            *MakeOkResult(), kNavigationId);
+  FlushPendingActions(kNavigationId);
+
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       SkipsBrowserActuatorWhenSkipHistoryRecordingIsTrue) {
+  constexpr int64_t kNavigationId = 2005;
+  ActorTaskOptions options;
+  options.skip_history_recording = true;
+  TaskId task_id = actor_service().CreateTaskForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}),
+      std::move(options));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload, kNavigationId);
+  FlushPendingActions(kNavigationId);
+
+  EXPECT_TRUE(GetLoggedActions().empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       SkipsUnsupportedClientWithGeminiConversation) {
+  constexpr int64_t kNavigationId = 2006;
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kContextualTasks,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload, kNavigationId);
+  FlushPendingActions(kNavigationId);
+
+  EXPECT_TRUE(GetLoggedActions().empty());
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       ShouldLogForTaskReturnsTrueForBrowserActuatorWithGeminiConversation) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_TRUE(ActorCriticalActionLogger::ShouldLogForTask(*task));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       ShouldLogForTaskReturnsFalseForBrowserActuatorWithoutConversation) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_FALSE(ActorCriticalActionLogger::ShouldLogForTask(*task));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       ShouldLogForTaskReturnsFalseForBrowserActuatorWhenSkippingHistory) {
+  ActorTaskOptions options;
+  options.skip_history_recording = true;
+  TaskId task_id = actor_service().CreateTaskForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}),
+      std::move(options));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_FALSE(ActorCriticalActionLogger::ShouldLogForTask(*task));
 
   actor_service().StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);
