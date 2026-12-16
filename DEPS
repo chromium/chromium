@@ -3053,7 +3053,7 @@ deps = {
       'packages': [
           {
               'package': 'chromium/third_party/r8',
-              'version': 'Swe83nTzIfLiWToZuaqeXYkGMJ9SjXxkl8bKt869kAgC',
+              'version': 'LwjJGiq7y8TDOzYB5W77-4iaGYxuk0VKhRcVGjZZBZUC',
           },
       ],
       'condition': 'checkout_android and non_git_source',
