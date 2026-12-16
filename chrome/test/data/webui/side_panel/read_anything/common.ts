@@ -55,8 +55,11 @@ export interface AppTestFlags {
   useRealReadAloudModel?: boolean;
 }
 
-// Saved so stubAnimationFrame() doesn't leak into later tests.
+// Saved so stubAnimationFrame() and stubIdleCallback() don't leak into later
+// tests.
 const originalRequestAnimationFrame = window.requestAnimationFrame;
+const originalRequestIdleCallback = window.requestIdleCallback;
+const originalCancelIdleCallback = window.cancelIdleCallback;
 
 // Clearing the DOM doesn't remove listeners on document, so
 // setupTestEnvironment() aborts this to remove ones from earlier tests.
@@ -74,6 +77,8 @@ export function setupTestEnvironment(flags?: AppTestFlags): TestSetupResult {
   document.body.innerHTML = window.trustedTypes!.emptyHTML;
   window.scrollTo(0, 0);
   window.requestAnimationFrame = originalRequestAnimationFrame;
+  window.requestIdleCallback = originalRequestIdleCallback;
+  window.cancelIdleCallback = originalCancelIdleCallback;
 
   // Browser Proxies: no dependencies.
   const browserProxy = new TestColorUpdaterBrowserProxy();
@@ -209,6 +214,13 @@ export function stubAnimationFrame() {
     callback(0);
     return 0;
   };
+}
+
+// Runs idle callbacks on the next task, since test pages don't get idle time.
+export function stubIdleCallback() {
+  window.requestIdleCallback = callback =>
+      setTimeout(() => callback({didTimeout: false, timeRemaining: () => 0}));
+  window.cancelIdleCallback = handle => clearTimeout(handle);
 }
 
 // Runs `play` and skips the delay before playing from a selection or line

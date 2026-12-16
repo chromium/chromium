@@ -26,6 +26,10 @@ export enum UmaName {
   SPEECH_SETTINGS_CHANGE =
       'Accessibility.ReadAnything.ReadAloud.SettingsChange',
   SETTINGS_ACTION = 'Accessibility.ReadAnything.SettingsAction',
+  SMART_SPACING_LONG_NON_PARAGRAPH_BLOCK_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.LongNonParagraphBlockCount',
+  SMART_SPACING_LONG_PARAGRAPH_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.LongParagraphCount',
   TEXT_SETTINGS_CHANGE = 'Accessibility.ReadAnything.SettingsChange',
   TOTAL_HEADER_COUNT =
       'Accessibility.ReadAnything.DistilledPageStructure.TotalHeaderCount',

@@ -35,6 +35,8 @@ export {ContentPositionSource, EventForwarder, LineFocusMovement, LineFocusStyle
 export {removeExtraneousElementsFrom} from './content/readability_content_processing.js';
 export {ReadabilityImageClassifier} from './content/readability_image_classifier.js';
 export {SelectionController} from './content/selection_controller.js';
+export type {SmartSpacingStats} from './content/smart_spacing.js';
+export {getSmartSpacingStats, MAX_CHUNK_WORDS} from './content/smart_spacing.js';
 export {TranslatedSelectionMapper} from './content/translated_selection_mapper.js';
 export type {AppearanceMenuElement} from './menus/appearance_menu.js';
 export type {AudioMenuElement} from './menus/audio_menu.js';

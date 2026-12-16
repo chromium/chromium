@@ -393,6 +393,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, ChunkSelector) {
                    "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, SmartSpacing) {
+  RunSidePanelTest("side_panel/read_anything/smart_spacing_test.js",
+                   "mocha.run()");
+}
+
 class ReadAnythingWithReadabilityMochaTest
     : public ReadAnythingMochaBrowserTest {
  protected:

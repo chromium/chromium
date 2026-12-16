@@ -58,6 +58,7 @@ build_webui_tests("build") {
     "selection_controller_test.ts",
     "settings_menu_test.ts",
     "simple_action_menu_test.ts",
+    "smart_spacing_test.ts",
     "test_audio_browser_proxy.ts",
     "test_content_browser_proxy.ts",
     "test_visual_browser_proxy.ts",

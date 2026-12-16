@@ -4111,6 +4111,27 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<histogram name="Accessibility.ReadAnything.SmartSpacing.{CountMetric}"
+    units="count" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records {CountMetric} on a page in the Reading Mode panel. Smart spacing
+    splits long paragraphs into smaller chunks. A long block has more than 60
+    words. Recorded when the browser is idle after content is distilled and
+    updated in the panel, if the panel is shown.
+  </summary>
+  <token key="CountMetric">
+    <variant name="LongNonParagraphBlockCount"
+        summary="the number of long li and blockquote elements, which smart
+                 spacing doesn't split. Only text that isn't inside a nested
+                 block, such as a p element, is counted. Text in div elements
+                 isn't counted"/>
+    <variant name="LongParagraphCount"
+        summary="the number of long p elements, which smart spacing splits"/>
+  </token>
+</histogram>
+
 <histogram name="Accessibility.ReadAnything.SpeechError"
     enum="ReadAnythingSpeechError" expires_after="2027-05-02">
   <owner>lwinston@google.com</owner>

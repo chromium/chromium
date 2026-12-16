@@ -4,11 +4,12 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
+import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {ReadAnythingLogger} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {HighlightGranularity, LinkStatus, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertGT, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {HighlightGranularity, LinkStatus, MAX_CHUNK_WORDS, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {assertDeepEquals, assertEquals, assertGT, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
-import {createSpeechSynthesisVoice, setupTestEnvironment} from './common.js';
+import {createSpeechSynthesisVoice, setupTestEnvironment, stubIdleCallback} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
 import type {TestContentBrowserProxy} from './test_content_browser_proxy.js';
 import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
@@ -420,6 +421,99 @@ suite('Logger', () => {
       logger.logDistilledPageStructure(container);
       assertEquals(0, metrics.getCallCount('recordCount'));
       assertEquals(0, metrics.getCallCount('recordBoolean'));
+    });
+
+    suite('smart spacing', () => {
+      const LONG_PARAGRAPH_COUNT =
+          'Accessibility.ReadAnything.SmartSpacing.LongParagraphCount';
+      const LONG_NON_PARAGRAPH_BLOCK_COUNT =
+          'Accessibility.ReadAnything.SmartSpacing.LongNonParagraphBlockCount';
+      const longText = Array(MAX_CHUNK_WORDS + 1).fill('word').join(' ');
+
+      // Returns the counts logged for `umaName`.
+      function getCounts(umaName: string): number[] {
+        return metrics.getArgs('recordCount')
+            .filter(([name]) => name === umaName)
+            .map(([, count]) => count);
+      }
+
+      // Waits for idle callbacks requested before this one to run.
+      function waitForIdle(): Promise<void> {
+        return new Promise(resolve => requestIdleCallback(() => resolve()));
+      }
+
+      setup(() => {
+        loadTimeData.overrideValues({smartSpacingMetricsEnabled: true});
+        stubIdleCallback();
+        container.setHTML(
+            `<p>${longText}</p><p>${longText}</p>` +
+            `<blockquote>${longText}</blockquote><p>Short.</p>`);
+        // Hidden text isn't counted, so add the content to the page.
+        document.body.appendChild(container);
+      });
+
+      test('logs long block counts when idle', async () => {
+        logger.logDistilledPageStructure(container);
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+
+        await waitForIdle();
+
+        assertDeepEquals([2], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([1], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('logs once shown', async () => {
+        visualBrowserProxy.setIsShown.callListeners(false);
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+
+        visualBrowserProxy.setIsShown.callListeners(true);
+        await waitForIdle();
+
+        assertDeepEquals([2], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([1], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('logs only the latest content', async () => {
+        const newContainer = document.createElement('div');
+        newContainer.setHTML(`<p>${longText}</p>`);
+        document.body.appendChild(newContainer);
+
+        logger.logDistilledPageStructure(container);
+        logger.logDistilledPageStructure(newContainer);
+        await waitForIdle();
+
+        assertDeepEquals([1], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([0], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('does not log when the kill switch is off', async () => {
+        loadTimeData.overrideValues({smartSpacingMetricsEnabled: false});
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('does not log content that was redrawn', async () => {
+        logger.logDistilledPageStructure(container);
+        container.remove();
+        await waitForIdle();
+
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('drops pending metrics when new content is hidden', async () => {
+        logger.logDistilledPageStructure(container);
+        visualBrowserProxy.setIsShown.callListeners(false);
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+      });
     });
 
     test('single h1 excluded from top two calculation', () => {
