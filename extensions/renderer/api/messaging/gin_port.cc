@@ -20,6 +20,7 @@
 #include "gin/arguments.h"
 #include "gin/converter.h"
 #include "gin/object_template_builder.h"
+#include "gin/persistent.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-cppgc.h"
 #include "v8/include/v8-object.h"
@@ -49,8 +50,8 @@ GinPort::GinPort(v8::Local<v8::Context> context,
       delegate_(delegate),
       accessed_sender_(false) {
   context_invalidation_listener_.emplace(
-      context,
-      base::BindOnce(&GinPort::OnContextInvalidated, base::Unretained(this)));
+      context, base::BindOnce(&GinPort::OnContextInvalidated,
+                              gin::WrapWeakPersistent(this)));
 }
 
 GinPort::~GinPort() = default;

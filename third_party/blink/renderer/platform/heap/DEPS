@@ -11,6 +11,8 @@ include_rules = [
     "+base/sampling_heap_profiler/poisson_allocation_sampler.h",
     "+base/task/task_runner.h",
     "+base/task/post_job.h",
+    "+gin/buildflags.h",
+    "+gin/persistent.h",
     "+gin/public/cppgc.h",
     "+gin/public/v8_platform.h",
     "+gin/weak_cell.h",

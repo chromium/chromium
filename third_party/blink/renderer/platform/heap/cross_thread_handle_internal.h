@@ -7,7 +7,7 @@
 
 #include "base/functional/bind.h"
 #include "base/threading/platform_thread.h"
-#include "third_party/blink/public/public_buildflags.h"
+#include "gin/buildflags.h"
 #include "v8/include/cppgc/cross-thread-persistent.h"
 #include "v8/include/cppgc/source-location.h"
 

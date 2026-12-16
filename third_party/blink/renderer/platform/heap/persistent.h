@@ -5,7 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_HEAP_PERSISTENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_HEAP_PERSISTENT_H_
 
-#include "third_party/blink/public/public_buildflags.h"
+#include "gin/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
 #include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/type_traits.h"
@@ -14,13 +14,7 @@
 #include "v8/include/cppgc/persistent.h"  // IWYU pragma: export
 #include "v8/include/cppgc/source-location.h"
 
-// Required to optimize away locations for builds that do not need them to avoid
-// binary size blowup.
-#if BUILDFLAG(VERBOSE_PERSISTENT)
-#define PERSISTENT_LOCATION_FROM_HERE blink::PersistentLocation::Current()
-#else  // !BUILDFLAG(VERBOSE_PERSISTENT)
-#define PERSISTENT_LOCATION_FROM_HERE blink::PersistentLocation()
-#endif  // !BUILDFLAG(VERBOSE_PERSISTENT)
+#define PERSISTENT_LOCATION_FROM_HERE GIN_CPPGC_LOCATION_FROM_HERE
 
 namespace blink {
 
@@ -32,19 +26,8 @@ using WeakPersistent = cppgc::WeakPersistent<T>;
 
 using PersistentLocation = cppgc::SourceLocation;
 
-template <typename T>
-Persistent<T> WrapPersistent(
-    T* value,
-    const PersistentLocation& loc = PERSISTENT_LOCATION_FROM_HERE) {
-  return Persistent<T>(value, loc);
-}
-
-template <typename T>
-WeakPersistent<T> WrapWeakPersistent(
-    T* value,
-    const PersistentLocation& loc = PERSISTENT_LOCATION_FROM_HERE) {
-  return WeakPersistent<T>(value, loc);
-}
+using gin::WrapPersistent;
+using gin::WrapWeakPersistent;
 
 template <typename U, typename T, typename weakness>
 cppgc::internal::BasicPersistent<U, weakness> DownCast(
@@ -130,25 +113,5 @@ struct HashTraits<blink::WeakPersistent<T>>
     : BasePersistentHashTraits<T, blink::WeakPersistent<T>> {};
 
 }  // namespace blink
-
-namespace base {
-
-template <typename T>
-struct IsWeakReceiver;
-
-template <typename T>
-struct IsWeakReceiver<blink::WeakPersistent<T>> : std::true_type {};
-
-template <typename>
-struct MaybeValidTraits;
-
-// TODO(https://crbug.com/653394): Consider returning a thread-safe best
-// guess of validity. MaybeValid() can be invoked from an arbitrary thread.
-template <typename T>
-struct MaybeValidTraits<blink::WeakPersistent<T>> {
-  static bool MaybeValid(const blink::WeakPersistent<T>& p) { return true; }
-};
-
-}  // namespace base
 
 #endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_HEAP_PERSISTENT_H_

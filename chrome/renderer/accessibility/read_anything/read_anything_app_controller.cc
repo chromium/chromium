@@ -51,6 +51,7 @@
 #include "gin/converter.h"
 #include "gin/dictionary.h"
 #include "gin/object_template_builder.h"
+#include "gin/persistent.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
@@ -713,7 +714,7 @@ void ReadAnythingAppController::MaybeStartDistillationStatusTimer() {
       FROM_HERE, base::Milliseconds(kDistillationLoggingDelayMs),
       base::BindOnce(
           &ReadAnythingAppController::RecordScreen2xDistillationStatus,
-          base::Unretained(this)));
+          gin::WrapWeakPersistent(this)));
 }
 
 void ReadAnythingAppController::RecordScreen2xDistillationStatus() {

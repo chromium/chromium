@@ -6,9 +6,15 @@ if (is_android) {
   import("//build/config/android/rules.gni")
 }
 import("//base/allocator/partition_allocator/partition_alloc.gni")
+import("//build/buildflag_header.gni")
 import("//testing/test.gni")
 import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 import("//v8/gni/v8.gni")
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [ "VERBOSE_PERSISTENT=$cppgc_enable_object_names" ]
+}
 
 component("gin") {
   sources = [
@@ -101,6 +107,7 @@ component("gin") {
   defines = [ "GIN_IMPLEMENTATION" ]
 
   public_deps = [
+    ":buildflags",
     "//base",
     "//base/allocator:buildflags",
     "//v8",
