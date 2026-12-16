@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/adapters.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
@@ -243,6 +244,14 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
     fake_annotator_.RunCallback(request_index, {ocr_text});
     SendPendingAccessibilityEvents();
     return GetLatestCanvasAnnotation();
+  }
+
+  bool HasCanvasRequestedAnnotation() {
+    blink::WebElement element =
+        GetMainFrame()->GetDocument().GetElementById("c");
+    blink::WebAXObject ax_canvas = blink::WebAXObject::FromWebNode(element);
+    CHECK(!ax_canvas.IsDetached());
+    return ax_canvas.HasRequestedAnnotation();
   }
 
   std::string GetLatestCanvasAnnotation() {
@@ -625,6 +634,36 @@ TEST_F(AXCanvasAnnotatorOcrDisabledTest,
   DrawSolidBitmap(SK_ColorRED);
   AdvancePastAnnotationDelayAndSerialize();
 
+  // Blink still marks the canvas for annotation, confirming the renderer
+  // skipped binding OCR because `kScreenAIOCREnabled` is disabled.
+  EXPECT_TRUE(HasCanvasRequestedAnnotation());
+  EXPECT_EQ(fake_annotator_.bind_count(), 0u);
+  EXPECT_EQ(fake_annotator_.call_count(), 0u);
+  EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
+}
+
+class AXCanvasAnnotatorFeatureDisabledTest : public AXCanvasAnnotatorTest {
+ public:
+  AXCanvasAnnotatorFeatureDisabledTest() {
+    override_feature_list_.InitAndDisableFeature(
+        features::kAccessibilityCanvas);
+  }
+
+ private:
+  base::test::ScopedFeatureList override_feature_list_;
+};
+
+TEST_F(AXCanvasAnnotatorFeatureDisabledTest,
+       SkipsOcrWhenAccessibilityCanvasFeatureIsDisabled) {
+  LoadCanvasPage();
+  DrawSolidBitmap(SK_ColorRED);
+  AdvancePastAnnotationDelayAndSerialize();
+  ReserializeCanvas();
+
+  // Verifies the Blink-side guard rather than isolating `AXAnnotatorsManager`
+  // alone: with `kAccessibilityCanvas` disabled, Blink does not request
+  // annotation and no OCR pipe is bound.
+  EXPECT_FALSE(HasCanvasRequestedAnnotation());
   EXPECT_EQ(fake_annotator_.bind_count(), 0u);
   EXPECT_EQ(fake_annotator_.call_count(), 0u);
   EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
