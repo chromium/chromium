@@ -1621,4 +1621,87 @@ TEST_F(
   EXPECT_NSEQ(body[kIsConditionalKey], @YES);
 }
 
+// Tests that `resolveAttestationRequest` UTF-8 encodes `clientDataJSON` rather
+// than truncating UTF-16 code units.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalCreateUtf8EncodesClientDataJson) {
+  GURL create_url = server().GetURL(kNavigatorCredentialsCreateWithResultUrl);
+  ASSERT_TRUE(LoadUrl(create_url));
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  ASSERT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  NSString* request_id = body[kRequestIdKey];
+  ASSERT_TRUE(request_id != nil);
+
+  // `{"v":"\u20ac"}` encodes to 11 UTF-8 bytes (`\u20ac` -> 0xe2 0x82 0xac).
+  NSString* resolve_js = [NSString
+      stringWithFormat:@"__gCrWeb.getRegisteredApi('passkey').getFunction('"
+                       @"resolveAttestationRequest')('%@', 'AQ', 'AQ==', "
+                       @"'AQ==', 'AQ==', '{\"v\":\"\\u20ac\"}', {})",
+                       request_id];
+  web::test::ExecuteJavaScriptInWebView(web_view(), resolve_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        NSNumber* result = web::test::ExecuteJavaScript(
+            web_view(), kCheckCredentialResultDefinedJs);
+        return [result boolValue];
+      }));
+
+  NSNumber* byte_length = web::test::ExecuteJavaScript(
+      web_view(),
+      @"window.credentialResult.response.clientDataJSON.byteLength");
+  EXPECT_NSEQ(byte_length, @11);
+
+  NSString* decoded = web::test::ExecuteJavaScript(
+      web_view(), @"new TextDecoder('utf-8', {fatal: true}).decode("
+                  @"window.credentialResult.response.clientDataJSON)");
+  EXPECT_NSEQ(decoded, @"{\"v\":\"\u20ac\"}");
+}
+
+// Tests that `resolveAssertionRequest` UTF-8 encodes `clientDataJSON` rather
+// than truncating UTF-16 code units.
+TEST_F(PasskeyControllerJavaScriptTest,
+       NavigatorCredentialsModalGetUtf8EncodesClientDataJson) {
+  GURL get_url = server().GetURL(kNavigatorCredentialsGetWithResultUrl);
+  ASSERT_TRUE(LoadUrl(get_url));
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return message_handler().lastReceivedMessage != nil;
+      }));
+  NSDictionary* body = message_handler().lastReceivedMessage.body;
+  ASSERT_NSEQ(body[kEventKey], kHandleGetRequestEvent);
+  NSString* request_id = body[kRequestIdKey];
+  ASSERT_TRUE(request_id != nil);
+
+  NSString* resolve_js = [NSString
+      stringWithFormat:@"__gCrWeb.getRegisteredApi('passkey').getFunction('"
+                       @"resolveAssertionRequest')('%@', 'AQ', 'AQ==', 'AQ==', "
+                       @"'AQ==', '{\"v\":\"\\u20ac\"}', {})",
+                       request_id];
+  web::test::ExecuteJavaScriptInWebView(web_view(), resolve_js);
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        NSNumber* result = web::test::ExecuteJavaScript(
+            web_view(), kCheckCredentialResultDefinedJs);
+        return [result boolValue];
+      }));
+
+  NSNumber* byte_length = web::test::ExecuteJavaScript(
+      web_view(),
+      @"window.credentialResult.response.clientDataJSON.byteLength");
+  EXPECT_NSEQ(byte_length, @11);
+
+  NSString* decoded = web::test::ExecuteJavaScript(
+      web_view(), @"new TextDecoder('utf-8', {fatal: true}).decode("
+                  @"window.credentialResult.response.clientDataJSON)");
+  EXPECT_NSEQ(decoded, @"{\"v\":\"\u20ac\"}");
+}
+
 }  // namespace webauthn

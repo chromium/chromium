@@ -466,8 +466,8 @@ function arrayBufferToBase64URL(buffer: ArrayBufferLike): string {
   return urlSafeBase64;
 }
 
-// Converts a string to array buffer.
-function stringToArrayBuffer(str: string): ArrayBuffer {
+// Converts a binary string (each code unit in 0..255) to an ArrayBuffer.
+function binaryStringToArrayBuffer(str: string): ArrayBuffer {
   const len = str.length;
   const bytes = new Uint8Array(len);
 
@@ -476,6 +476,11 @@ function stringToArrayBuffer(str: string): ArrayBuffer {
   }
 
   return bytes.buffer;
+}
+
+// Encodes a string as UTF-8 into an ArrayBuffer.
+function utf8StringToArrayBuffer(str: string): ArrayBuffer {
+  return new TextEncoder().encode(str).buffer;
 }
 
 // Converts a base 64 encoded string (strict policy) to an array buffer.
@@ -490,7 +495,7 @@ function decodeBase64URLToArrayBuffer(base64: string): ArrayBuffer {
   const paddingLength = (4 - standardBase64.length % 4) % 4;
   standardBase64 += '==='.substring(0, paddingLength);
 
-  return stringToArrayBuffer(atob(standardBase64));
+  return binaryStringToArrayBuffer(atob(standardBase64));
 }
 
 // Converts a buffer source to a base 64 URL encoded string.
@@ -851,7 +856,7 @@ function createAuthenticatorAttestationResponse(
     clientDataJson: string): AuthenticatorAttestationResponse {
   const response = {
     attestationObject: attestationObj,
-    clientDataJSON: stringToArrayBuffer(clientDataJson),
+    clientDataJSON: utf8StringToArrayBuffer(clientDataJson),
     getAuthenticatorData(): ArrayBuffer {
       return authenticatorData;
     },
@@ -1409,7 +1414,7 @@ function resolveAssertionRequest(
     extensions: AuthenticationExtensionsClientOutputsJSON): void {
   const response: AuthenticatorAssertionResponse = {
     authenticatorData: decodeBase64URLToArrayBuffer(authenticatorData64),
-    clientDataJSON: stringToArrayBuffer(clientDataJson),
+    clientDataJSON: utf8StringToArrayBuffer(clientDataJson),
     signature: decodeBase64URLToArrayBuffer(signature64),
     userHandle: userHandle64 ? decodeBase64URLToArrayBuffer(userHandle64) :
                                null,
