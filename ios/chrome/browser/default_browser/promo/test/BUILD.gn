@@ -27,7 +27,6 @@ source_set("unit_tests") {
     "//ios/chrome/app/profile",
     "//ios/chrome/app/profile:test_utils",
     "//ios/chrome/app/strings",
-    "//ios/chrome/browser/default_browser/model:features",
     "//ios/chrome/browser/default_browser/model:test_support",
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/default_browser/promo/model:promo_handler",

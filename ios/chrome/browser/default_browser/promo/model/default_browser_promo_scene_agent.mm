@@ -19,7 +19,6 @@
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_observer.h"
-#import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/promo/post_default_abandonment/public/features.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -381,10 +380,6 @@
 // Shares the status of whether Chrome is likely the default browser
 // with 1P apps.
 - (void)shareLikelyDefaultBrowserStatus {
-  if (!IsShareDefaultBrowserStatusEnabled()) {
-    return;
-  }
-
   if (self.sceneState.activationLevel != SceneActivationLevelBackground) {
     return;
   }

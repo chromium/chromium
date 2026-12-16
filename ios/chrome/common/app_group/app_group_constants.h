@@ -76,9 +76,6 @@ extern NSString* const
 extern NSString* const
     kChromeSupportsRemoteActorCredentialSharingAlreadyConsentedCapability;
 
-// Share default browser promo status capability.
-extern NSString* const kChromeSupportShareDefaultBrowserStatusCapability;
-
 // The x-callback-url indicating that an application in the group requires a
 // command.
 extern const char kChromeAppGroupXCallbackCommand[];

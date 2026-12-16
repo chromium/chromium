@@ -697,7 +697,6 @@ source_set("app_internal") {
     "//ios/chrome/browser/credential_provider/model:buildflags",
     "//ios/chrome/browser/cross_platform_promos/model",
     "//ios/chrome/browser/default_browser/install_attribution/model",
-    "//ios/chrome/browser/default_browser/model:features",
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/device_orientation/ui_bundled",
     "//ios/chrome/browser/discover_feed/model:discover_feed_app_agent",

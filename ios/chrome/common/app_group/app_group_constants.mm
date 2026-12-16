@@ -34,8 +34,6 @@ extern NSString* const
 extern NSString* const
     kChromeSupportsRemoteActorCredentialSharingAlreadyConsentedCapability =
         @"SupportsRemoteActorCredentialSharingAlreadyConsented";
-extern NSString* const kChromeSupportShareDefaultBrowserStatusCapability =
-    @"SupportShareDefaultBrowserStatus";
 
 const char kChromeAppGroupXCallbackCommand[] = "app-group-command";
 

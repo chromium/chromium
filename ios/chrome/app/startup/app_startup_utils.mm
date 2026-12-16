@@ -6,7 +6,6 @@
 
 #import "base/apple/bundle_locations.h"
 #import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
-#import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
@@ -206,10 +205,6 @@ void SaveFieldTrialValuesForGroupApp() {
 
   [capabilities setObject:supports_show_default_browser_promo
                    forKey:app_group::kChromeShowDefaultBrowserPromoCapability];
-
-  [capabilities
-      setObject:@(IsShareDefaultBrowserStatusEnabled())
-         forKey:app_group::kChromeSupportShareDefaultBrowserStatusCapability];
 
   [capabilities
       setObject:@[ app_group::kYoutubeBundleID ]

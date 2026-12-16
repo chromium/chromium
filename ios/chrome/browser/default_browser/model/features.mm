@@ -6,12 +6,6 @@
 
 #import "base/metrics/field_trial_params.h"
 
-BASE_FEATURE(kShareDefaultBrowserStatus, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsShareDefaultBrowserStatusEnabled() {
-  return base::FeatureList::IsEnabled(kShareDefaultBrowserStatus);
-}
-
 BASE_FEATURE(kIOSSettingsDefaultBrowserPromoV2,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

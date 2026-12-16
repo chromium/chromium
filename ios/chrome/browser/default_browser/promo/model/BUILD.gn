@@ -31,7 +31,6 @@ source_set("scene_agent") {
     "//components/segmentation_platform/embedder/default_model",
     "//components/segmentation_platform/public",
     "//ios/chrome/app/profile",
-    "//ios/chrome/browser/default_browser/model:features",
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/default_browser/promo/post_default_abandonment/public:features",
     "//ios/chrome/browser/feature_engagement/model",

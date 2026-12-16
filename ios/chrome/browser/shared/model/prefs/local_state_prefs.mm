@@ -386,4 +386,14 @@ void MigrateObsoleteUserDefault() {
 
   // Added 12/2026.
   [defaults removeObjectForKey:@"FullscreenSigninPromoManagerMigrationDone"];
+  NSUserDefaults* common_defaults = app_group::GetCommonGroupUserDefaults();
+  NSMutableDictionary* capabilities = [[common_defaults
+      dictionaryForKey:app_group::kChromeCapabilitiesPreference] mutableCopy];
+  NSString* const kObsoleteShareDefaultBrowserStatusKey =
+      @"SupportShareDefaultBrowserStatus";
+  if (capabilities[kObsoleteShareDefaultBrowserStatusKey]) {
+    [capabilities removeObjectForKey:kObsoleteShareDefaultBrowserStatusKey];
+    [common_defaults setObject:capabilities
+                        forKey:app_group::kChromeCapabilitiesPreference];
+  }
 }

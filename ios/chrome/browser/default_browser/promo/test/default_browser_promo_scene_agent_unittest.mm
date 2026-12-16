@@ -35,7 +35,6 @@
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
-#import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/default_browser/promo/post_default_abandonment/public/features.h"
@@ -693,7 +692,6 @@ TEST_F(DefaultBrowserPromoSceneAgentTest,
 // Test that the default status is correctly set to true with the right
 // timestamp.
 TEST_F(DefaultBrowserPromoSceneAgentTest, ShareDefaultStatusIsDefault) {
-  scoped_feature_list_.InitAndEnableFeature(kShareDefaultBrowserStatus);
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserPromoSceneAgentTest::NowOverride, nullptr, nullptr);
   base::Time now_override = base::Time::FromNSDate([NSDate date]);
@@ -715,7 +713,6 @@ TEST_F(DefaultBrowserPromoSceneAgentTest, ShareDefaultStatusIsDefault) {
 // Test that the default status is correctly set to false with the right
 // timestamp.
 TEST_F(DefaultBrowserPromoSceneAgentTest, ShareDefaultStatusIsNotDefault) {
-  scoped_feature_list_.InitAndEnableFeature(kShareDefaultBrowserStatus);
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserPromoSceneAgentTest::NowOverride, nullptr, nullptr);
   base::Time now_override = base::Time::FromNSDate([NSDate date]);

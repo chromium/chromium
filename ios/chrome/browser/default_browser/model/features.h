@@ -8,12 +8,6 @@
 #import "base/feature_list.h"
 #import "base/metrics/field_trial_params.h"
 
-// Feature to enable sharing default browser status with 1P apps.
-BASE_DECLARE_FEATURE(kShareDefaultBrowserStatus);
-
-// Returns whether `kShareDefaultBrowserStatus` is enabled.
-bool IsShareDefaultBrowserStatusEnabled();
-
 // Feature to enable the Settings Default Browser Promo V2.
 BASE_DECLARE_FEATURE(kIOSSettingsDefaultBrowserPromoV2);
 
