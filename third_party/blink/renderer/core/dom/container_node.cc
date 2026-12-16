@@ -23,8 +23,6 @@
 
 #include "third_party/blink/renderer/core/dom/container_node.h"
 
-#include <algorithm>
-
 #include "third_party/blink/renderer/bindings/core/v8/v8_get_html_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_sethtmlunsafeoptions_trustedhtmlparseroptions.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
@@ -100,48 +98,23 @@ namespace blink {
 
 namespace {
 
-// This class is helpful to detect necessity of
-// RecheckNodeInsertionStructuralPrereq() after removeChild*() inside
-// InsertBefore(), AppendChild(), and ReplaceChild().
-//
-// After removeChild*(), we can detect necessity of
-// RecheckNodeInsertionStructuralPrereq() by
-//  - DOM tree version of |node_document_| was increased by at most one.
-//  - If |node| and |parent| are in different documents, Document for
-//    |parent| must not be changed.
+// Detects whether synchronous events (e.g. `blur`, `unload`) dispatched during
+// child removal inside InsertBefore(), AppendChild(), AppendChildren(), or
+// ReplaceChild() mutated any DOM tree, requiring
+// RecheckNodeInsertionStructuralPrereq().
 class DOMTreeMutationDetector {
   STACK_ALLOCATED();
 
  public:
-  DOMTreeMutationDetector(const Node& node, const Node& parent)
-      : node_(&node),
-        node_document_(&node.GetDocument()),
-        parent_document_(&parent.GetDocument()),
-        parent_(&parent),
-        original_node_document_version_(node_document_->DomTreeVersion()),
-        original_parent_document_version_(parent_document_->DomTreeVersion()) {}
+  DOMTreeMutationDetector()
+      : original_global_tree_version_(Document::GlobalTreeVersion()) {}
 
-  bool NeedsRecheck() {
-    if (node_document_ != node_->GetDocument()) {
-      return false;
-    }
-    if (node_document_->DomTreeVersion() > original_node_document_version_ + 1)
-      return false;
-    if (parent_document_ != parent_->GetDocument())
-      return false;
-    if (node_document_ == parent_document_)
-      return true;
-    return parent_document_->DomTreeVersion() ==
-           original_parent_document_version_;
+  bool NeedsRecheck() const {
+    return Document::GlobalTreeVersion() > original_global_tree_version_ + 1;
   }
 
  private:
-  const Node* const node_;
-  Document* const node_document_;
-  Document* const parent_document_;
-  const Node* const parent_;
-  const uint64_t original_node_document_version_;
-  const uint64_t original_parent_document_version_;
+  const uint64_t original_global_tree_version_;
 };
 
 inline bool CheckReferenceChildParent(const Node& parent,
@@ -504,12 +477,12 @@ void ContainerNode::InsertBefore(const VectorOf<Node>& new_children,
       ref_child = new_child->nextSibling();
     }
 
-    DOMTreeMutationDetector detector(*new_child, *this);
+    DOMTreeMutationDetector detector;
     new_child->remove(exception_state);
     if (exception_state.HadException()) {
       return;
     }
-    if (!detector.NeedsRecheck() &&
+    if (detector.NeedsRecheck() &&
         !RecheckNodeInsertionStructuralPrereq(new_children, ref_child,
                                               exception_state)) {
       return;
@@ -557,11 +530,11 @@ Node* ContainerNode::InsertBefore(Node* new_child,
 
   // 4. Adopt node into parent’s node document.
   NodeVector targets;
-  DOMTreeMutationDetector detector(*new_child, *this);
+  DOMTreeMutationDetector detector;
   if (!CollectChildrenAndRemoveFromOldParent(*new_child, targets,
                                              exception_state))
     return new_child;
-  if (!detector.NeedsRecheck()) {
+  if (detector.NeedsRecheck()) {
     if (!RecheckNodeInsertionStructuralPrereq(targets, ref_child,
                                               exception_state))
       return new_child;
@@ -589,7 +562,7 @@ void ContainerNode::InsertBeforeCommon(Node& next_child, Node& new_child) {
 #endif
   DCHECK(ScriptForbiddenScope::IsScriptForbidden());
   // Use insertBefore if you need to handle reparenting.
-  DCHECK(!new_child.parentNode());
+  CHECK(!new_child.parentNode());
   DCHECK(!new_child.HasNextSibling());
   DCHECK(!new_child.HasPreviousSibling());
   DCHECK(!new_child.IsShadowRoot());
@@ -622,6 +595,7 @@ void ContainerNode::AppendChildCommon(Node& child) {
   DCHECK(EventDispatchForbiddenScope::IsEventDispatchForbidden());
 #endif
   DCHECK(ScriptForbiddenScope::IsScriptForbidden());
+  CHECK(!child.parentNode());
 
   child.SetParentNode(this);
   if (lastChild()) {
@@ -723,12 +697,12 @@ void ContainerNode::ReplaceChild(const VectorOf<Node>& new_children,
     // Though the following CollectChildrenAndRemoveFromOldParent() also calls
     // RemoveChild(), we'd like to call RemoveChild() here to make a separated
     // MutationRecord.
-    DOMTreeMutationDetector detector(*new_child, *this);
+    DOMTreeMutationDetector detector;
     new_child->remove(exception_state);
     if (exception_state.HadException()) {
       return;
     }
-    if (!detector.NeedsRecheck()) {
+    if (detector.NeedsRecheck()) {
       needs_recheck = true;
     }
   }
@@ -746,22 +720,12 @@ void ContainerNode::ReplaceChild(const VectorOf<Node>& new_children,
     //    1. Set removedNodes to a list solely containing child.
     //    2. Remove child from its parent with the suppress observers flag set.
     if (ContainerNode* old_child_parent = old_child->parentNode()) {
-      DOMTreeMutationDetector detector(*old_child, *this);
+      DOMTreeMutationDetector detector;
       old_child_parent->RemoveChild(old_child, exception_state);
       if (exception_state.HadException()) {
         return;
       }
-      if (!detector.NeedsRecheck()) {
-        needs_recheck = true;
-      }
-      // The detector above only watches this node's document. Synchronous
-      // event handlers run during the removal (e.g. `blur`) could have
-      // inserted one of `new_children` into a different document, so a
-      // recheck is needed if any of them is not in this document.
-      if (!needs_recheck &&
-          std::ranges::any_of(new_children, [this](const Node* child) {
-            return child->GetDocument() != GetDocument();
-          })) {
+      if (detector.NeedsRecheck()) {
         needs_recheck = true;
       }
     }
@@ -821,12 +785,13 @@ Node* ContainerNode::ReplaceChild(Node* new_child,
   // RemoveChild(), we'd like to call RemoveChild() here to make a separated
   // MutationRecord.
   if (ContainerNode* new_child_parent = new_child->parentNode()) {
-    DOMTreeMutationDetector detector(*new_child, *this);
+    DOMTreeMutationDetector detector;
     new_child_parent->RemoveChild(new_child, exception_state);
     if (exception_state.HadException())
       return nullptr;
-    if (!detector.NeedsRecheck())
+    if (detector.NeedsRecheck()) {
       needs_recheck = true;
+    }
   }
 
   NodeVector targets;
@@ -843,23 +808,24 @@ Node* ContainerNode::ReplaceChild(Node* new_child,
     //    1. Set removedNodes to a list solely containing child.
     //    2. Remove child from its parent with the suppress observers flag set.
     if (ContainerNode* old_child_parent = old_child->parentNode()) {
-      DOMTreeMutationDetector detector(*old_child, *this);
+      DOMTreeMutationDetector detector;
       old_child_parent->RemoveChild(old_child, exception_state);
       if (exception_state.HadException())
         return nullptr;
-      if (!detector.NeedsRecheck())
+      if (detector.NeedsRecheck()) {
         needs_recheck = true;
+      }
     }
 
     SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
 
     // 13. Let nodes be node’s children if node is a DocumentFragment node, and
     // a list containing solely node otherwise.
-    DOMTreeMutationDetector detector(*new_child, *this);
+    DOMTreeMutationDetector detector;
     if (!CollectChildrenAndRemoveFromOldParent(*new_child, targets,
                                                exception_state))
       return old_child;
-    if (!detector.NeedsRecheck() || needs_recheck) {
+    if (detector.NeedsRecheck() || needs_recheck) {
       if (!RecheckNodeInsertionStructuralPrereq(targets, next, exception_state))
         return old_child;
     }
@@ -1182,12 +1148,12 @@ void ContainerNode::AppendChildren(const VectorOf<Node>& new_children,
     // If there's exactly one child then Node::ConvertNodeUnionsIntoNodes
     // didn't remove it from the old parent.
     Node* new_child = new_children[0];
-    DOMTreeMutationDetector detector(*new_child, *this);
+    DOMTreeMutationDetector detector;
     new_child->remove(exception_state);
     if (exception_state.HadException()) {
       return;
     }
-    if (!detector.NeedsRecheck() &&
+    if (detector.NeedsRecheck() &&
         !RecheckNodeInsertionStructuralPrereq(new_children, nullptr,
                                               exception_state)) {
       return;
@@ -1216,11 +1182,11 @@ Node* ContainerNode::AppendChild(Node* new_child,
   }
 
   NodeVector targets;
-  DOMTreeMutationDetector detector(*new_child, *this);
+  DOMTreeMutationDetector detector;
   if (!CollectChildrenAndRemoveFromOldParent(*new_child, targets,
                                              exception_state))
     return new_child;
-  if (!detector.NeedsRecheck()) {
+  if (detector.NeedsRecheck()) {
     if (!RecheckNodeInsertionStructuralPrereq(targets, nullptr,
                                               exception_state))
       return new_child;
