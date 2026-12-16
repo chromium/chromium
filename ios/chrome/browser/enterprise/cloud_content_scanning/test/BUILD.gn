@@ -5,6 +5,8 @@
 source_set("test_support") {
   testonly = true
   sources = [
+    "cloud_content_scanning_test_utils.h",
+    "cloud_content_scanning_test_utils.mm",
     "test_clipboard_request_handler_ios.h",
     "test_clipboard_request_handler_ios.mm",
   ]
@@ -12,7 +14,10 @@ source_set("test_support") {
   deps = [
     "//base",
     "//base/test:test_support",
+    "//components/enterprise/connectors/core",
     "//components/enterprise/connectors/core:cloud_content_scanning",
+    "//components/policy/core/common:common_constants",
+    "//components/prefs",
     "//url",
   ]
 }

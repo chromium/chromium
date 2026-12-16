@@ -7,8 +7,6 @@
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-#import "base/functional/callback_helpers.h"
-#import "base/json/json_reader.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/utf_string_conversions.h"
@@ -21,39 +19,26 @@
 #import "components/enterprise/common/proto/connectors.pb.h"
 #import "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #import "components/enterprise/connectors/core/cloud_content_scanning/clipboard_request_handler.h"
-#import "components/enterprise/connectors/core/cloud_content_scanning/common.h"
 #import "components/enterprise/connectors/core/common.h"
-#import "components/enterprise/connectors/core/connectors_prefs.h"
-#import "components/enterprise/connectors/core/reporting_event_router.h"
 #import "components/enterprise/data_controls/core/browser/features.h"
 #import "components/enterprise/data_controls/core/browser/prefs.h"
 #import "components/enterprise/data_controls/core/browser/test_utils.h"
-#import "components/keyed_service/core/keyed_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/strings/grit/components_strings.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/model/paste_content_analysis_controller.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/model/paste_protection_metrics.h"
+#import "ios/chrome/browser/enterprise/cloud_content_scanning/test/cloud_content_scanning_test_utils.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/test/test_clipboard_request_handler_ios.h"
 #import "ios/chrome/browser/enterprise/common/test/mock_reporting_event_router.h"
-#import "ios/chrome/browser/enterprise/connectors/reporting/ios_realtime_reporting_client.h"
-#import "ios/chrome/browser/enterprise/connectors/reporting/ios_realtime_reporting_client_factory.h"
 #import "ios/chrome/browser/enterprise/connectors/reporting/ios_reporting_event_router_factory.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_metrics.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_pasteboard_manager.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_test_utils.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
-#import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
-#import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
-#import "ios/chrome/browser/overlays/model/public/web_content_area/java_script_alert_dialog_overlay.h"
-#import "ios/chrome/browser/overlays/model/public/web_content_area/spinning_overlay_request_config.h"
-#import "ios/chrome/browser/overlays/model/test/fake_overlay_presentation_context.h"
-#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
-#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/enterprise_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
@@ -74,7 +59,6 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
-#import "url/origin.h"
 
 using enterprise::DialogType;
 using enterprise::GetWarningDialog;
@@ -90,16 +74,11 @@ const char kAllowedUrl[] = "https://allow.com";
 const char kWarnUrl[] = "https://warn.com";
 const char kReportUrl[] = "https://report.com";
 const char kOtherUrl[] = "https://other.com";
-const char kFakeDmToken[] = "fake-dm-token";
-const char kFakeClientId[] = "fake-client-id";
 inline constexpr std::u16string_view kOrganizationDomain = u"google.com";
 
 }  // namespace
 
 // Unit tests for DataControlsTabHelper.
-//
-// TODO(crbug.com/594803648): Refactor and move the Paste Protection tests since
-// this test file is getting too large
 class DataControlsTabHelperTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -397,45 +376,9 @@ class DataControlsTabHelperTest : public PlatformTest {
                         })"});
   }
 
-  void SetBulkDataEntryRule(PrefService* prefs = nullptr) {
-    PrefService* pref_service = prefs ? prefs : profile_->GetPrefs();
-    pref_service->Set(
-        enterprise_connectors::AnalysisConnectorPref(
-            enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY),
-        *base::JSONReader::Read(R"([
-            {
-              "service_provider": "google",
-              "enable": [
-                {"url_list": ["*"], "tags": ["dlp"]}
-              ]
-            }
-          ])",
-                                base::JSON_PARSE_CHROMIUM_EXTENSIONS));
-    pref_service->SetInteger(
-        enterprise_connectors::AnalysisConnectorScopePref(
-            enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY),
-        policy::POLICY_SCOPE_MACHINE);
-  }
-
-  void SetAuditOnlyBulkDataEntryRule(PrefService* prefs = nullptr) {
-    PrefService* pref_service = prefs ? prefs : profile_->GetPrefs();
-    pref_service->Set(
-        enterprise_connectors::AnalysisConnectorPref(
-            enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY),
-        *base::JSONReader::Read(R"([
-            {
-              "service_provider": "google",
-              "enable": [
-                {"url_list": ["*"], "tags": ["dlp"]}
-              ],
-              "block_until_verdict": 0
-            }
-          ])",
-                                base::JSON_PARSE_CHROMIUM_EXTENSIONS));
-    pref_service->SetInteger(
-        enterprise_connectors::AnalysisConnectorScopePref(
-            enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY),
-        policy::POLICY_SCOPE_MACHINE);
+  void SetBulkDataEntryRule(bool block_until_verdict = true) {
+    enterprise_connectors::SetBulkDataEntryRuleForTesting(profile_->GetPrefs(),
+                                                          block_until_verdict);
   }
 
   void SetUpMockClipboardRequestHandlerWithDelay(
@@ -1434,87 +1377,6 @@ TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_Warn_BlockConsecutivePaste) {
       Rule::Level::kWarn, 1);
 }
 
-// Tests that paste is allowed when Bulk Data Entry connector is enabled, and
-// the verdict is not set.
-TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_BulkDataEntry_Success) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-  EXPECT_TRUE(future.Get());
-}
-
-// Tests that paste is blocked when Bulk Data Entry connector is enabled, but
-// the ProfileIOS is destroyed before Pasted Content Analysis runs.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_ProfileDestroyed) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-
-  // Need to set up a different Test ProfileIOS because profile in
-  // TestProfileManager cannot be destroyed.
-  TestProfileIOS::Builder builder;
-  builder.AddTestingFactory(
-      IdentityManagerFactory::GetInstance(),
-      base::BindOnce(&IdentityTestEnvironmentBrowserStateAdaptor::
-                         BuildIdentityManagerForTests));
-  std::unique_ptr<TestProfileIOS> custom_profile = std::move(builder).Build();
-  SetBulkDataEntryRule(custom_profile->GetPrefs());
-
-  auto custom_web_state = std::make_unique<web::FakeWebState>();
-  custom_web_state->SetBrowserState(custom_profile.get());
-  custom_web_state->WasShown();
-  OverlayRequestQueue::CreateForWebState(custom_web_state.get());
-  DataControlsTabHelper::CreateForWebState(custom_web_state.get());
-  DataControlsTabHelper* custom_tab_helper =
-      DataControlsTabHelper::FromWebState(custom_web_state.get());
-
-  id<SnackbarCommands> snackbar_handler =
-      OCMStrictProtocolMock(@protocol(SnackbarCommands));
-  custom_tab_helper->SetSnackbarHandler(snackbar_handler);
-
-  base::test::TestFuture<bool> future;
-  custom_tab_helper->ShouldAllowPaste(future.GetCallback());
-
-  // Destroy the profile before the analysis callback runs.
-  custom_profile.reset();
-
-  EXPECT_FALSE(future.Get());
-
-  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
-}
-
-// Tests that paste is blocked in RunPastedContentAnalysis when Bulk Data Entry
-// connector is enabled and the page URL changes (user navigates away) while
-// getting pasteboard content.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_NavigatedAway) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  web_state_->SetCurrentURL(GURL(kAllowedUrl));
-
-  id<SnackbarCommands> snackbar_handler =
-      OCMStrictProtocolMock(@protocol(SnackbarCommands));
-  tab_helper()->SetSnackbarHandler(snackbar_handler);
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Change the URL while getting pasteboard content (after
-  // `PasteIfAllowedByDataControls` has passed, but before
-  // `RunPastedContentAnalysis` runs). This ensures the rejection is triggered
-  // by `RunPastedContentAnalysis`.
-  web_state_->SetCurrentURL(GURL(kOtherUrl));
-
-  EXPECT_FALSE(future.Get());
-
-  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
-}
-
 // Tests that consecutive paste is blocked while waiting for scan result.
 TEST_F(DataControlsTabHelperTest,
        ShouldAllowPaste_BulkDataEntry_BlockConsecutivePaste) {
@@ -1609,208 +1471,6 @@ TEST_F(
   // The original paste must not have been dropped by the consecutive paste.
   ASSERT_TRUE(original_paste.IsReady());
   EXPECT_TRUE(original_paste.Get());
-}
-
-// Tests that no scan request is sent when the paste becomes stale while the
-// pasteboard content is being read, and that the paste is blocked.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_NoScanIfStaleWhileReadingPasteboard) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  // Record whether a scan request is sent. The mock never returns a result, so
-  // with a regression the paste stays unresolved and only `scan_requested`
-  // flips.
-  bool scan_requested = false;
-  enterprise_connectors::
-      SetMockClipboardRequestHandlerWithClosureAndNoResultForTesting(
-          enterprise_connectors::TriggeredRule::BLOCK,
-          base::BindLambdaForTesting([&] { scan_requested = true; }));
-
-  // Ensure pasteboard has some content to trigger analysis.
-  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Invalidate the paste while `GetGeneralPasteboard()` is still pending on the
-  // thread pool.
-  tab_helper()->OnPasteboardContentChanged();
-
-  // Wait for the pasteboard read to finish, which either resolves the paste or
-  // sends a scan request.
-  ASSERT_TRUE(
-      base::test::RunUntil([&] { return future.IsReady() || scan_requested; }));
-
-  ASSERT_TRUE(future.IsReady());
-  EXPECT_FALSE(future.Get());
-  EXPECT_FALSE(scan_requested);
-  histogram_tester_.ExpectUniqueSample(
-      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
-}
-
-// Tests that paste is blocked when a content analysis bulk data entry rule
-// blocks it.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_BlockFromContentAnalysis) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  web_state_->SetCurrentURL(GURL(kAllowedUrl));
-
-  id<SnackbarCommands> snackbar_handler =
-      OCMStrictProtocolMock(@protocol(SnackbarCommands));
-  OCMExpect([snackbar_handler
-      showSnackbarMessageAfterDismissingKeyboard:[OCMArg checkWithBlock:^BOOL(
-                                                             SnackbarMessage*
-                                                                 obj) {
-        return [obj.title
-            isEqualToString:
-                l10n_util::GetNSString(
-                    IDS_ENTERPRISE_CONTENT_ANALYSIS_PASTE_BLOCKED_MESSAGE)];
-      }]]);
-  tab_helper()->SetSnackbarHandler(snackbar_handler);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // Set up the mock clipboard request handler factory.
-  enterprise_connectors::ClipboardRequestHandler::SetFactoryForTesting(
-      base::BindRepeating(
-          &enterprise_connectors::CreateTestClipboardRequestHandlerIOS,
-          enterprise_connectors::TriggeredRule::BLOCK));
-
-  EXPECT_CALL(*reporting_router_, OnSensitiveDataEvent(_)).Times(1);
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  EXPECT_FALSE(future.Get());
-
-  EXPECT_OCMOCK_VERIFY(static_cast<id>(snackbar_handler));
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that paste is blocked and warns when a content analysis bulk data entry
-// rule warns, and user does not bypass.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_WarnFromContentAnalysis) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  web_state_->SetCurrentURL(GURL(kAllowedUrl));
-
-  FakeEnterpriseCommandsHandler* handler =
-      [[FakeEnterpriseCommandsHandler alloc] init];
-  tab_helper()->SetEnterpriseCommandsHandler(handler);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // Set up the mock clipboard request handler factory.
-  enterprise_connectors::ClipboardRequestHandler::SetFactoryForTesting(
-      base::BindRepeating(
-          &enterprise_connectors::CreateTestClipboardRequestHandlerIOS,
-          enterprise_connectors::TriggeredRule::WARN));
-
-  // 1 time for the initial warning from Content Analysis.
-  EXPECT_CALL(*reporting_router_, OnSensitiveDataEvent(_)).Times(1);
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  EXPECT_TRUE(
-      base::test::RunUntil([&] { return !handler->_callback.is_null(); }));
-  EXPECT_EQ(handler.dialogType, enterprise::DialogType::kPastedContentWarn);
-
-  // Simulate user dismissing the warning without bypassing.
-  std::move(handler->_callback).Run(false);
-
-  EXPECT_FALSE(future.Get());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that paste is allowed when a content analysis bulk data entry rule
-// warns, and user bypasses the warning.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_WarnFromContentAnalysis_Bypassed) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  web_state_->SetCurrentURL(GURL(kAllowedUrl));
-
-  FakeEnterpriseCommandsHandler* handler =
-      [[FakeEnterpriseCommandsHandler alloc] init];
-  tab_helper()->SetEnterpriseCommandsHandler(handler);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // Set up the mock clipboard request handler factory.
-  enterprise_connectors::ClipboardRequestHandler::SetFactoryForTesting(
-      base::BindRepeating(
-          &enterprise_connectors::CreateTestClipboardRequestHandlerIOS,
-          enterprise_connectors::TriggeredRule::WARN));
-
-  EXPECT_CALL(*reporting_router_, OnSensitiveDataEvent(_)).Times(2);
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  EXPECT_TRUE(
-      base::test::RunUntil([&] { return !handler->_callback.is_null(); }));
-  EXPECT_EQ(handler.dialogType, enterprise::DialogType::kPastedContentWarn);
-
-  // Simulate user bypassing the warning.
-  std::move(handler->_callback).Run(true);
-
-  EXPECT_TRUE(future.Get());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that paste is allowed when a content analysis bulk data entry rule
-// doesn't trigger any blocking action.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_AllowFromContentAnalysis) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  web_state_->SetCurrentURL(GURL(kAllowedUrl));
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // Set up the mock clipboard request handler factory.
-  enterprise_connectors::ClipboardRequestHandler::SetFactoryForTesting(
-      base::BindRepeating(
-          &enterprise_connectors::CreateTestClipboardRequestHandlerIOS,
-          enterprise_connectors::TriggeredRule::ACTION_UNSPECIFIED));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  EXPECT_TRUE(future.Get());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
 
 // Test that pasting an image larger than `kMaxUploadSizeBytes` is allowed
@@ -2093,455 +1753,6 @@ TEST_F(DataControlsTabHelperTest,
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
 
-// Tests that paste is allowed immediately when Bulk Data Entry connector is
-// enabled, and the verdict is set to not block.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_AuditOnly_Success) {
-  auto fake_dm_token_storage =
-      std::make_unique<policy::FakeBrowserDMTokenStorage>();
-  fake_dm_token_storage->SetClientId(kFakeClientId);
-  fake_dm_token_storage->SetDMToken(kFakeDmToken);
-  policy::BrowserDMTokenStorage::SetForTesting(fake_dm_token_storage.get());
-
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetAuditOnlyBulkDataEntryRule();
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // This callback will only be run after we get the `RequestHandlerResult`.
-  base::test::TestFuture<bool> content_analysis_task;
-
-  // Set up the mock clipboard request handler factory to return BLOCK. Since it
-  // is audit-only, the paste should be allowed immediately regardless of the
-  // scan result.
-  enterprise_connectors::SetMockClipboardRequestHandlerWithClosureForTesting(
-      enterprise_connectors::TriggeredRule::BLOCK,
-      base::BindRepeating(content_analysis_task.GetRepeatingCallback(), true));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // The paste should be allowed.
-  EXPECT_TRUE(future.Get());
-
-  // Verify that the background content analysis runs.
-  EXPECT_TRUE(content_analysis_task.Get());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-  policy::BrowserDMTokenStorage::SetForTesting(nullptr);
-}
-
-// Tests that paste is allowed immediately when Bulk Data Entry connector is
-// enabled, but the scan is cancelled if the content is too large.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_AuditOnly_ScanCancelIfContentTooLarge) {
-  auto fake_dm_token_storage =
-      std::make_unique<policy::FakeBrowserDMTokenStorage>();
-  fake_dm_token_storage->SetClientId(kFakeClientId);
-  fake_dm_token_storage->SetDMToken(kFakeDmToken);
-  policy::BrowserDMTokenStorage::SetForTesting(fake_dm_token_storage.get());
-
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetAuditOnlyBulkDataEntryRule();
-
-  // Set pasteboard content size exceeding 100 MB limit.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.items = @[ @{
-      UTTypeUTF8PlainText.identifier : [NSMutableData
-          dataWithLength:data_controls::kMaxPasteboardContentSizeToProcess + 1]
-    } ];
-  })));
-
-  // This callback will only be run after we get the `RequestHandlerResult`.
-  base::test::TestFuture<bool> content_analysis_task;
-
-  // Set up the mock clipboard request handler factory to return BLOCK. Since it
-  // is audit-only, the paste should be allowed immediately regardless of the
-  // scan result.
-  enterprise_connectors::SetMockClipboardRequestHandlerWithClosureForTesting(
-      enterprise_connectors::TriggeredRule::BLOCK,
-      base::BindRepeating(content_analysis_task.GetRepeatingCallback(), true));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // The paste should be allowed.
-  EXPECT_TRUE(future.Get());
-
-  // Verify that the callback was not run, indicating no analysis is run.
-  EXPECT_FALSE(content_analysis_task.IsReady());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-  policy::BrowserDMTokenStorage::SetForTesting(nullptr);
-}
-
-// Tests that exceeding the limit amount of non-blocking scan requests will
-// block the next paste.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_BulkDataEntry_AuditOnly_BlockFromExceedingLimit) {
-  auto fake_dm_token_storage =
-      std::make_unique<policy::FakeBrowserDMTokenStorage>();
-  fake_dm_token_storage->SetClientId(kFakeClientId);
-  fake_dm_token_storage->SetDMToken(kFakeDmToken);
-  policy::BrowserDMTokenStorage::SetForTesting(fake_dm_token_storage.get());
-
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetAuditOnlyBulkDataEntryRule();
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  // Perform 100 pastes without providing the tab helper with scan results,
-  // making the handler stay alive and not destroyed to exceed limit.
-  for (size_t i = 0; i < enterprise_connectors::PasteContentAnalysisController::
-                             kMaxAuditPasteEvents;
-       ++i) {
-    // Use `TestFuture` to ensure the creation for the request handler is run.
-    // Because getting the pasteboard content and the creation of the handler is
-    // asynchronous, adding the `future.Wait()` ensures the main thread wait for
-    // them before exiting.
-    base::test::TestFuture<void> future;
-    enterprise_connectors::
-        SetMockClipboardRequestHandlerWithClosureAndNoResultForTesting(
-            enterprise_connectors::TriggeredRule::BLOCK,
-            future.GetRepeatingCallback());
-    tab_helper()->ShouldAllowPaste(base::DoNothing());
-    EXPECT_TRUE(future.Wait());
-  }
-
-  // The next paste should be blocked because the limit is reached.
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-  EXPECT_FALSE(future.Get());
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-  policy::BrowserDMTokenStorage::SetForTesting(nullptr);
-}
-
-// Tests that the paste spinner overlay is shown if the scan takes longer than
-// the delay, and is correctly dismissed once the scan completes.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerShownAndDismissed) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler to delay the callback by 2 times
-  // the `kSpinnerOverlayDelay` so the overlay should show.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
-  // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  EXPECT_EQ(queue->size(), 1UL);
-  SpinningOverlayRequestConfig* config =
-      queue->front_request()->GetConfig<SpinningOverlayRequestConfig>();
-  ASSERT_TRUE(config);
-  EXPECT_EQ(config->label_text(), nil);
-  EXPECT_FALSE(config->is_cancellable());
-
-  // Fast forward by another `kSpinnerOverlayDelay` (Total fastforward of 2.5
-  // times) to let the 2 times scan delay finish.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-
-  // The scan has finished and the overlay should be dismissed.
-  EXPECT_TRUE(future.Get());
-  EXPECT_EQ(queue->size(), 0UL);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that the paste spinner overlay is not shown if the scan takes less than
-// the delay.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerNotShownIfLessThanDelay) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler factory with a delay less than
-  // `kSpinnerOverlayDelay`.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      0.5);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Fast forward by an amount smaller than the scan delay. The overlay should
-  // not be shown while the scan is ongoing.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      0.2);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Fast forward by an amount that will finish the scan but is still less than
-  // `kSpinnerOverlayDelay` in total.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      0.4);
-
-  // The scan has finished and the paste should be allowed.
-  EXPECT_TRUE(future.Get());
-
-  // The overlay timer should have been canceled when the scan finished, so it
-  // is never shown.
-  EXPECT_EQ(queue->size(), 0UL);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that the paste spinner overlay is not shown and paste is blocked if
-// the tab is hidden before the delay expires.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerNotShownIfTabHiddenBeforeDelay) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler to delay the callback by 2 times
-  // the `kSpinnerOverlayDelay` so the overlay should show if the tab remains
-  // visible.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Simulate navigating away by hiding the current tab before delay expires.
-  web_state_->WasHidden();
-
-  // Fast forward by 1.5 * `kSpinnerOverlayDelay`. The timer fires, but because
-  // the tab is not visible, the overlay should not be queued.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Fast forward to let the scan delay finish.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-
-  // The scan has finished and the paste should be blocked because the tab was
-  // hidden when the timer fired.
-  EXPECT_FALSE(future.Get());
-  EXPECT_EQ(queue->size(), 0UL);
-
-  histogram_tester_.ExpectUniqueSample(
-      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-      EnterprisePasteProtectionInvalidatedType::kInvalidTabState, 1);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that the paste spinner overlay is shown and dismissed if the scan
-// takes longer than the delay and returns a block verdict.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerDismissedOnBlock) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler to delay the callback by 2 times
-  // the `kSpinnerOverlayDelay` and return BLOCK.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-              kSpinnerOverlayDelay *
-          2,
-      enterprise_connectors::TriggeredRule::BLOCK);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
-  // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  EXPECT_EQ(queue->size(), 1UL);
-
-  // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-
-  // The scan has finished, paste is blocked, and the overlay is dismissed.
-  EXPECT_FALSE(future.Get());
-  EXPECT_EQ(queue->size(), 0UL);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that if the paste spinner overlay is dismissed externally while being
-// displayed, the paste event is invalidated and blocked.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerDismissedExternallyInvalidatesPaste) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler to delay the callback by 2 times
-  // the `kSpinnerOverlayDelay` so the overlay should show.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  // Ensure pasteboard has some content to trigger analysis.
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
-  // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  EXPECT_EQ(queue->size(), 1UL);
-
-  // Simulate an external dismissal of the spinner overlay by canceling all
-  // requests in the queue while the spinner is displayed. This triggers
-  // `OnPasteSpinnerRemoved()` and invalidates the paste event.
-  queue->CancelAllRequests();
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-
-  // The paste should be blocked because dismissing the spinner invalidated the
-  // ongoing paste.
-  EXPECT_FALSE(future.Get());
-
-  histogram_tester_.ExpectUniqueSample(
-      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-      EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted, 1);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that dismissing the paste spinner when the scan completes only cancels
-// the spinner and preserves unrelated overlays queued behind it.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_DismissingSpinnerPreservesOtherQueuedOverlays) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  tab_helper()->ShouldAllowPaste(future.GetCallback());
-
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  ASSERT_EQ(queue->size(), 1UL);
-
-  // Queue an unrelated overlay behind the spinner while the scan is running.
-  GURL url("https://example.com");
-  std::unique_ptr<OverlayRequest> alert_request =
-      OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
-          web_state_.get(), url, url::Origin::Create(url), @"alert");
-  OverlayRequest* alert_request_ptr = alert_request.get();
-  queue->AddRequest(std::move(alert_request));
-  ASSERT_EQ(queue->size(), 2UL);
-
-  // Finish the scan and verify only the spinner was canceled.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-  EXPECT_TRUE(future.Get());
-  EXPECT_EQ(queue->size(), 1UL);
-  EXPECT_EQ(queue->front_request(), alert_request_ptr);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
 // Tests that a committed cross-document navigation that started before the
 // paste still cancels the paste spinner and invalidates the paste in
 // `DidFinishNavigation()`.
@@ -2564,7 +1775,7 @@ TEST_F(DataControlsTabHelperTest,
     UIPasteboard.generalPasteboard.string = @"test string";
   })));
 
-  // A navigation starts while `paste_event_state_` is `kIdle`.
+  // A navigation starts while no paste is active.
   web::FakeNavigationContext navigation_context;
   navigation_context.SetHasCommitted(true);
   navigation_context.SetIsSameDocument(false);
@@ -2593,100 +1804,6 @@ TEST_F(DataControlsTabHelperTest,
   histogram_tester_.ExpectUniqueSample(
       kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
       EnterprisePasteProtectionInvalidatedType::kNavigatedAway, 1);
-
-  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
-}
-
-// Tests that when another overlay cancels the paste spinner overlay and queues
-// itself while the spinner is dismissing, `OnPasteSpinnerRemoved()` invalidates
-// the paste without canceling the interrupting overlay.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_InterruptingOverlayNotCanceledBySpinnerDismissal) {
-  feature_list_.InitAndEnableFeature(
-      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
-
-  // Attach an `OverlayPresenter` with a `FakeOverlayPresentationContext` so the
-  // spinner request stays alive until its dismissal completes, matching real
-  // overlay interruption timing.
-  TestBrowser browser(profile_.get());
-  web::WebState* raw_web_state = web_state_.get();
-  browser.GetWebStateList()->InsertWebState(
-      std::move(web_state_),
-      WebStateList::InsertionParams::Automatic().Activate());
-  FakeOverlayPresentationContext presentation_context;
-  OverlayPresenter* presenter =
-      OverlayPresenter::FromBrowser(&browser, OverlayModality::kWebContentArea);
-  presenter->SetPresentationContext(&presentation_context);
-
-  // Reset the presentation context before `presenter` is destroyed (even on
-  // early assertion failure) to satisfy `~OverlayPresenterImpl()`'s DCHECK.
-  base::ScopedClosureRunner reset_presentation_context(
-      base::BindOnce(&OverlayPresenter::SetPresentationContext,
-                     base::Unretained(presenter), nullptr));
-
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      raw_web_state, OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
-    UIPasteboard.generalPasteboard.string = @"test string";
-  })));
-
-  base::test::TestFuture<bool> future;
-  DataControlsTabHelper::FromWebState(raw_web_state)
-      ->ShouldAllowPaste(future.GetCallback());
-
-  // Fast forward past `kSpinnerOverlayDelay` so the spinner is queued and
-  // presented.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  ASSERT_EQ(queue->size(), 1UL);
-  OverlayRequest* spinner_request = queue->front_request();
-  EXPECT_EQ(presentation_context.GetPresentationState(spinner_request),
-            FakeOverlayPresentationContext::PresentationState::kPresented);
-
-  // Hold dismissal callbacks so the interrupting overlay is queued before the
-  // spinner's UI finishes dismissing.
-  presentation_context.SetDismissalCallbacksEnabled(false);
-  queue->CancelAllRequests();
-  GURL url("https://example.com");
-  std::unique_ptr<OverlayRequest> interrupting_request =
-      OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
-          raw_web_state, url, url::Origin::Create(url), @"alert");
-  OverlayRequest* interrupting_request_ptr = interrupting_request.get();
-  queue->AddRequest(std::move(interrupting_request));
-
-  // Complete spinner dismissal and verify the interrupting overlay remains in
-  // the queue and is presented.
-  presentation_context.SetDismissalCallbacksEnabled(true);
-
-  // The interrupting overlay must remain in the queue and be presented, rather
-  // than being canceled by the spinner's dismissal handler.
-  EXPECT_EQ(queue->size(), 1UL);
-  EXPECT_EQ(queue->front_request(), interrupting_request_ptr);
-  EXPECT_EQ(presentation_context.GetPresentationState(interrupting_request_ptr),
-            FakeOverlayPresentationContext::PresentationState::kPresented);
-
-  // Let the scan finish and verify the paste is blocked without canceling the
-  // interrupting overlay.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-  EXPECT_FALSE(future.Get());
-  EXPECT_EQ(queue->size(), 1UL);
-  EXPECT_EQ(queue->front_request(), interrupting_request_ptr);
-
-  histogram_tester_.ExpectUniqueSample(
-      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-      EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted, 1);
 
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
@@ -2747,58 +1864,31 @@ TEST_F(DataControlsTabHelperTest,
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
 
-// Tests that the paste spinner overlay is shown and dismissed if the pasteboard
-// content changed while the overlay is displayed.
-TEST_F(DataControlsTabHelperTest,
-       ShouldAllowPaste_PasteSpinnerDismissedOnPasteboardContentChanged) {
+// Tests that an audit-only Bulk Data Entry rule allows the paste through
+// `DataControlsTabHelper` immediately and runs the background content scan.
+TEST_F(DataControlsTabHelperTest, ShouldAllowPaste_BulkDataEntry_AuditOnly) {
+  policy::FakeBrowserDMTokenStorage fake_dm_token_storage;
+  fake_dm_token_storage.SetClientId("fake-client-id");
+  fake_dm_token_storage.SetDMToken("fake-dm-token");
+
   feature_list_.InitAndEnableFeature(
       enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
-  SetBulkDataEntryRule();
+  SetBulkDataEntryRule(/*block_until_verdict=*/false);
 
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state_.get(), OverlayModality::kWebContentArea);
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Set up the mock clipboard request handler to delay the callback by 2 times
-  // the `kSpinnerOverlayDelay` so the overlay should show.
-  SetUpMockClipboardRequestHandlerWithDelay(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      2);
-
-  // Ensure pasteboard has some content to trigger analysis.
   EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
     UIPasteboard.generalPasteboard.string = @"test string";
   })));
 
+  base::test::TestFuture<bool> content_analysis_task;
+  enterprise_connectors::SetMockClipboardRequestHandlerWithClosureForTesting(
+      enterprise_connectors::TriggeredRule::BLOCK,
+      base::BindRepeating(content_analysis_task.GetRepeatingCallback(), true));
+
   base::test::TestFuture<bool> future;
   tab_helper()->ShouldAllowPaste(future.GetCallback());
 
-  // Fast forward by 1.5 * `kSpinnerOverlayDelay`, so that the
-  // `kSpinnerOverlayDelay` timer should have fired, showing the overlay.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay *
-      1.5);
-  EXPECT_EQ(queue->size(), 1UL);
-
-  // Simulate pasteboard content change while the spinner is displayed.
-  // This should dismiss the spinner immediately.
-  tab_helper()->OnPasteboardContentChanged();
-  EXPECT_EQ(queue->size(), 0UL);
-
-  // Fast forward by another `kSpinnerOverlayDelay` to let the scan finish.
-  task_environment_.FastForwardBy(
-      enterprise_connectors::PasteContentAnalysisController::
-          kSpinnerOverlayDelay);
-
-  // The paste should be blocked because the paste event became stale.
-  EXPECT_FALSE(future.Get());
-  EXPECT_EQ(queue->size(), 0UL);
-
-  histogram_tester_.ExpectUniqueSample(
-      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
-      EnterprisePasteProtectionInvalidatedType::kPasteboardChanged, 1);
+  EXPECT_TRUE(future.Get());
+  EXPECT_TRUE(content_analysis_task.Get());
 
   enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
 }
