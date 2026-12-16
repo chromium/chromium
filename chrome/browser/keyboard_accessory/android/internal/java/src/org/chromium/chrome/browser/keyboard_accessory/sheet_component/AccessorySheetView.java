@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.keyboard_accessory.sheet_component;
 
 import static org.chromium.ui.base.LocalizationUtils.isLayoutRtl;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
@@ -49,17 +50,28 @@ class AccessorySheetView extends LinearLayout {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent event) {
-        if (!ChromeFeatureList.isEnabled(
-                ChromeFeatureList.AUTOFILL_ENABLE_SECURITY_TOUCH_EVENT_FILTERING_ANDROID)) {
-            return super.onInterceptTouchEvent(event);
-        }
-        final boolean isObscured =
-                (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
-                        || (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0;
-        if (isObscured) {
+        if (shouldFilterTouchEvent(event)) {
             return true;
         }
         return super.onInterceptTouchEvent(event);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (shouldFilterTouchEvent(event)) {
+            return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
+    private boolean shouldFilterTouchEvent(MotionEvent event) {
+        if (!ChromeFeatureList.isEnabled(
+                ChromeFeatureList.AUTOFILL_ENABLE_SECURITY_TOUCH_EVENT_FILTERING_ANDROID)) {
+            return false;
+        }
+        return (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
+                || (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0;
     }
 
     @Override
