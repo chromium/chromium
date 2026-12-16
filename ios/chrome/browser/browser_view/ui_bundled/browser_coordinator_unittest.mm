@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_coordinator.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/callback_helpers.h"
 #import "base/logging.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -593,6 +594,7 @@ TEST_F(BrowserCoordinatorTest, TestComposeboxVisibilityTransitions) {
   __block ProceduralBlock stop_completion = nil;
   OCMExpect([composebox_mock
       stopAnimatedWithCompletion:AssignValueToVariable(stop_completion)]);
+  OCMExpect([composebox_mock stop]);
 
   __block bool hide_completion_called = false;
   [handler hideComposeboxWithCompletion:^{
@@ -643,4 +645,93 @@ TEST_F(BrowserCoordinatorTest,
   [browser_coordinator stop];
   EXPECT_OCMOCK_VERIFY((id)composebox_mock);
   [(id)composebox_mock stopMocking];
+}
+
+// Tests that a stale animated dismissal completion from a previously stopped
+// `ComposeboxCoordinator` does not stop or clear a newly created replacement
+// `ComposeboxCoordinator`.
+TEST_F(BrowserCoordinatorTest,
+       StaleComposeboxDismissalCompletionDoesNotStopReplacementComposebox) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+  base::ScopedClosureRunner stop_browser_coordinator(base::BindOnce(^{
+    [browser_coordinator stop];
+  }));
+
+  OmniboxFocusBrowserAgent* omnibox_focus_agent =
+      OmniboxFocusBrowserAgent::FromBrowser(browser_.get());
+  id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), BrowserCoordinatorCommands);
+
+  __block ProceduralBlock first_stop_completion = nil;
+  __block ProceduralBlock second_stop_completion = nil;
+  id first_composebox_class_mock =
+      OCMStrictClassMock([ComposeboxCoordinator class]);
+  base::ScopedClosureRunner stop_first_mock(base::BindOnce(^{
+    [first_composebox_class_mock stopMocking];
+  }));
+  ComposeboxCoordinator* first_composebox_mock = first_composebox_class_mock;
+  OCMExpect([first_composebox_class_mock alloc])
+      .andReturn(first_composebox_mock);
+  OCMExpect([first_composebox_mock
+                initWithBaseViewController:browser_coordinator.viewController
+                                   browser:browser_.get()
+                               focusParams:[OCMArg any]
+                   composeboxAnimationBase:[OCMArg any]])
+      .andReturn(first_composebox_mock);
+  OCMExpect([first_composebox_mock start]);
+  OCMStub([first_composebox_mock isOmniboxFocused]).andReturn(YES);
+
+  [handler showComposebox];
+  ASSERT_TRUE(omnibox_focus_agent->IsOmniboxFocused());
+
+  OCMExpect([first_composebox_mock
+      stopAnimatedWithCompletion:AssignValueToVariable(first_stop_completion)]);
+  OCMExpect([first_composebox_mock
+      stopAnimatedWithCompletion:AssignValueToVariable(
+                                     second_stop_completion)]);
+  OCMExpect([first_composebox_mock stop]);
+
+  [handler hideComposebox];
+  [handler hideComposebox];
+  ASSERT_TRUE(base::test::RunUntil(^{
+    return first_stop_completion != nil && second_stop_completion != nil;
+  }));
+
+  // Complete the second dismissal early so `first_composebox_mock` is stopped
+  // while `first_stop_completion` is still pending.
+  second_stop_completion();
+  ASSERT_FALSE(omnibox_focus_agent->IsOmniboxFocused());
+  stop_first_mock.RunAndReset();
+
+  id second_composebox_class_mock =
+      OCMStrictClassMock([ComposeboxCoordinator class]);
+  base::ScopedClosureRunner stop_second_mock(base::BindOnce(^{
+    [second_composebox_class_mock stopMocking];
+  }));
+  ComposeboxCoordinator* second_composebox_mock = second_composebox_class_mock;
+  OCMExpect([second_composebox_class_mock alloc])
+      .andReturn(second_composebox_mock);
+  OCMExpect([second_composebox_mock
+                initWithBaseViewController:browser_coordinator.viewController
+                                   browser:browser_.get()
+                               focusParams:[OCMArg any]
+                   composeboxAnimationBase:[OCMArg any]])
+      .andReturn(second_composebox_mock);
+  OCMExpect([second_composebox_mock start]);
+  OCMStub([second_composebox_mock isOmniboxFocused]).andReturn(YES);
+
+  [handler showComposebox];
+  ASSERT_TRUE(omnibox_focus_agent->IsOmniboxFocused());
+
+  // Invoking the stale completion from the first coordinator must not reset or
+  // stop `second_composebox_mock`.
+  first_stop_completion();
+
+  EXPECT_TRUE(omnibox_focus_agent->IsOmniboxFocused());
+
+  OCMExpect([second_composebox_mock stop]);
+  stop_browser_coordinator.RunAndReset();
+  EXPECT_OCMOCK_VERIFY(first_composebox_class_mock);
+  EXPECT_OCMOCK_VERIFY(second_composebox_class_mock);
 }

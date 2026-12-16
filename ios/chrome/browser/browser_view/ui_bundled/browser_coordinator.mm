@@ -408,9 +408,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 // The webState of the active tab.
 @property(nonatomic, readonly) web::WebState* activeWebState;
 
-// Coordinator for the composebox.
-@property(nonatomic, strong) ComposeboxCoordinator* composeboxCoordinator;
-
 @end
 
 @implementation BrowserCoordinator {
@@ -466,6 +463,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   // The coordinator for the Search What You See promo.
   SearchWhatYouSeePromoCoordinator* _searchWhatYouSeePromoCoordinator;
+
+  // Coordinator for the composebox.
+  ComposeboxCoordinator* _composeboxCoordinator;
 }
 
 #pragma mark - SnackbarCoordinatorDelegate
@@ -1380,14 +1380,63 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   }
 }
 
-// Resets the composebox state provider and coordinator. The
-// composeboxCoordinator should have been stopped before calling this method.
+// Stops and resets the composebox state provider and coordinator.
 - (void)resetComposebox {
-  BOOL hadComposebox = _composeboxCoordinator != nil;
+  if (!_composeboxCoordinator) {
+    return;
+  }
+  ComposeboxCoordinator* composeboxCoordinator = _composeboxCoordinator;
   _browserOmniboxStateProvider.composeboxStateProvider = nil;
   _composeboxCoordinator = nil;
-  if (hadComposebox) {
+  [composeboxCoordinator stop];
+  // Re-check `_composeboxCoordinator` in case stopping the previous coordinator
+  // synchronously presented a replacement composebox.
+  if (!_composeboxCoordinator) {
     self.viewController.visibilityState = BrowserViewVisibilityState::kVisible;
+  }
+}
+
+// Stops and resets `_composeboxCoordinator` only if it still matches
+// `coordinator`.
+- (void)resetComposeboxIfMatching:(ComposeboxCoordinator*)coordinator {
+  if (!coordinator || _composeboxCoordinator != coordinator) {
+    return;
+  }
+  [self resetComposebox];
+}
+
+// Stops `coordinator` with animation if it is still the active
+// `_composeboxCoordinator`, or invokes `completion` directly if it was already
+// stopped.
+- (void)stopComposeboxCoordinator:(ComposeboxCoordinator*)coordinator
+                       completion:(ProceduralBlock)completion {
+  if (!self.started) {
+    return;
+  }
+  if (!coordinator || _composeboxCoordinator != coordinator) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
+
+  __weak __typeof(self) weakSelf = self;
+  __weak ComposeboxCoordinator* weakCoordinator = coordinator;
+  [coordinator stopAnimatedWithCompletion:^{
+    [weakSelf didStopComposeboxCoordinator:weakCoordinator
+                                completion:completion];
+  }];
+}
+
+// Handles completion of an animated composebox dismissal for `coordinator`.
+- (void)didStopComposeboxCoordinator:(ComposeboxCoordinator*)coordinator
+                          completion:(ProceduralBlock)completion {
+  if (!self.started) {
+    return;
+  }
+  [self resetComposeboxIfMatching:coordinator];
+  if (completion) {
+    completion();
   }
 }
 
@@ -1396,7 +1445,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 - (void)hideComposeboxImmediately:(BOOL)immediately
                        completion:(ProceduralBlock)completion {
   if (!_composeboxCoordinator || immediately) {
-    [_composeboxCoordinator stop];
     [self resetComposebox];
     if (completion) {
       completion();
@@ -1405,13 +1453,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   }
 
   __weak __typeof(self) weakSelf = self;
+  __weak ComposeboxCoordinator* weakCoordinator = _composeboxCoordinator;
   base::OnceClosure animationCompletion = base::BindOnce(^{
-    [weakSelf.composeboxCoordinator stopAnimatedWithCompletion:^{
-      [weakSelf resetComposebox];
-      if (completion) {
-        completion();
-      }
-    }];
+    [weakSelf stopComposeboxCoordinator:weakCoordinator completion:completion];
   });
   // Stop the prototoype on the next run loop as this might be called while
   // the prototype's omnibox is loading a query. TODO(crbug.com/454302076):

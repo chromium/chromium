@@ -63,6 +63,13 @@
   ComposeboxDebuggerCoordinator* _debuggerCoordinator;
   // Parameters used to focus and initialize the composebox.
   ComposeboxFocusParams* _focusParams;
+  // Completion blocks waiting for `-stopAnimatedWithCompletion:` to finish.
+  NSMutableArray<ProceduralBlock>* _stopCompletions;
+  // YES while an animated stop dismissal is in progress or deferred until
+  // presentation finishes.
+  BOOL _stopping;
+  // YES after `-start` until `-cleanup` runs.
+  BOOL _started;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -75,11 +82,15 @@
     _entrypoint = focusParams.entrypoint;
     _animationBase = animationBase;
     _focusParams = focusParams;
+    _stopCompletions = [[NSMutableArray alloc] init];
   }
   return self;
 }
 
+#pragma mark - Lifecycle
+
 - (void)start {
+  _started = YES;
   ComposeboxTheme* theme = [self createTheme];
   _viewController = [[ComposeboxViewController alloc] initWithTheme:theme];
   _viewController.modalPresentationStyle =
@@ -135,46 +146,99 @@
       logEvent:[ComposeboxDebuggerEvent
                    composeboxGeneralEvent:composebox_debugger::event::
                                               Composebox::kOpened]];
+  __weak __typeof(self) weakSelf = self;
   [self.baseViewController presentViewController:_viewController
                                         animated:YES
-                                      completion:nil];
+                                      completion:^{
+                                        [weakSelf presentationDidFinish];
+                                      }];
 }
 
 - (void)stopAnimatedWithCompletion:(ProceduralBlock)completion {
-  __weak __typeof(self) weakSelf = self;
-  auto dismissComplete = ^{
-    [weakSelf cleanup];
-    if (completion) {
-      completion();
-    }
-  };
-
-  if (!_viewController.presentingViewController) {
-    dismissComplete();
+  if (completion) {
+    [_stopCompletions addObject:completion];
+  }
+  if (_stopping) {
     return;
   }
 
-  [_viewController.view endEditing:YES];
-  [_viewController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:dismissComplete];
-}
+  UIViewController* presentingViewController =
+      _viewController.presentingViewController;
+  if (!presentingViewController) {
+    [self completeStop];
+    return;
+  }
 
-- (void)hideComposeboxMenu {
-  [_aimComposeboxCoordinator hideComposeboxMenu];
+  if (_viewController.isBeingPresented) {
+    _stopping = YES;
+    return;
+  }
+
+  __weak __typeof(self) weakSelf = self;
+  if (_viewController.isBeingDismissed) {
+    id<UIViewControllerTransitionCoordinator> transitionCoordinator =
+        _viewController.transitionCoordinator;
+    if (!transitionCoordinator) {
+      [self completeStop];
+      return;
+    }
+    _stopping = YES;
+    [transitionCoordinator
+        animateAlongsideTransition:nil
+                        completion:^(
+                            id<UIViewControllerTransitionCoordinatorContext>
+                                context) {
+                          [weakSelf completeStop];
+                        }];
+    return;
+  }
+
+  _stopping = YES;
+  [_viewController.view endEditing:YES];
+  [presentingViewController dismissViewControllerAnimated:YES
+                                               completion:^{
+                                                 [weakSelf completeStop];
+                                               }];
 }
 
 - (void)stop {
-  if (!_viewController.isBeingDismissed) {
+  UIViewController* presentingViewController =
+      _viewController.presentingViewController;
+  if (presentingViewController && !_viewController.isBeingDismissed) {
     [_viewController.view endEditing:YES];
-    [_viewController.presentingViewController
-        dismissViewControllerAnimated:NO
-                           completion:nil];
+    [presentingViewController dismissViewControllerAnimated:NO completion:nil];
   }
+  [self completeStop];
+}
+
+// Starts a deferred animated dismissal if `-stopAnimatedWithCompletion:` was
+// called while `_viewController` was still presenting.
+- (void)presentationDidFinish {
+  if (!_stopping || !_started) {
+    return;
+  }
+  _stopping = NO;
+  [self stopAnimatedWithCompletion:nil];
+}
+
+// Drains queued stop completions and cleans up coordinator state before
+// invoking the completion blocks so re-entrant stop calls do not double-run
+// completions.
+- (void)completeStop {
+  NSArray<ProceduralBlock>* completions = [_stopCompletions copy];
+  [_stopCompletions removeAllObjects];
   [self cleanup];
+  for (ProceduralBlock completion in completions) {
+    completion();
+  }
 }
 
 - (void)cleanup {
+  _stopping = NO;
+  if (!_started) {
+    return;
+  }
+  _started = NO;
   _viewController = nil;
 
   [_debuggerCoordinator
@@ -193,6 +257,12 @@
 
   [_navigationMediator disconnect];
   _navigationMediator = nil;
+}
+
+#pragma mark - Public
+
+- (void)hideComposeboxMenu {
+  [_aimComposeboxCoordinator hideComposeboxMenu];
 }
 
 - (BOOL)isPresented {
@@ -270,6 +340,9 @@
 }
 
 - (void)composeboxHorizontalSizeClassDidChange {
+  if (_stopping || !_started) {
+    return;
+  }
   _viewController.view.hidden = YES;
   __weak __typeof(self) weakSelf = self;
   [self.baseViewController
@@ -328,6 +401,9 @@
 
 // Represents the coordinator's view controller with no animation.
 - (void)representViewController {
+  if (_stopping || !_started) {
+    return;
+  }
   ComposeboxTheme* theme = [self createTheme];
   _viewController.view.hidden = NO;
   _viewController.modalPresentationStyle =
@@ -336,9 +412,12 @@
           : UIModalPresentationOverFullScreen;
   [_viewController updateTheme:theme];
   [_aimComposeboxCoordinator updateTheme:theme];
+  __weak __typeof(self) weakSelf = self;
   [self.baseViewController presentViewController:_viewController
                                         animated:NO
-                                      completion:nil];
+                                      completion:^{
+                                        [weakSelf presentationDidFinish];
+                                      }];
 }
 
 #pragma mark - Clipboard checks
