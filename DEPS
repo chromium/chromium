@@ -343,7 +343,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling SwiftShader
   # and whatever else without interference from each other.
-  'swiftshader_revision': '74f2a2da494d5b051970c493715143d5baeab07b',
+  'swiftshader_revision': 'f004bd69ef474cdfebe9a61ebffab4d1d906de93',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling PDFium
   # and whatever else without interference from each other.
