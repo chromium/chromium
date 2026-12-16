@@ -30,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -92,7 +93,8 @@ import java.util.Collections;
     ChromeFeatureList.ANDROID_VERTICAL_TABS
 })
 public class TabStripContextMenuCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModel mTabModel;
     @Mock private MultiInstanceManager mMultiInstanceManager;
@@ -123,16 +125,12 @@ public class TabStripContextMenuCoordinatorUnitTest {
 
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(mTabModel.getMostRecentlyClosedEntryType()).thenReturn(RecentlyClosedEntryType.TAB);
-        when(mTabModel.getCount()).thenReturn(2);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-
-        doAnswer(invocation -> Collections.emptyIterator()).when((TabList) mTabModel).iterator();
 
         initializeCoordinatorForTesting(TabStripLayoutType.HORIZONTAL);
 
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
         TaskManagerFactory.setInstanceForTesting(mTaskManager);
 
         when(mRectProvider.getRect())
@@ -569,6 +567,8 @@ public class TabStripContextMenuCoordinatorUnitTest {
     public void showMenu_verifyBookmarkAllTabs() {
         // Arrange.
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        when(mTabModel.getCount()).thenReturn(2);
+        doAnswer(invocation -> Collections.emptyIterator()).when((TabList) mTabModel).iterator();
         mCoordinator.showMenu(mRectProvider, false, mActivity);
         verifyMenuState(/* expectedNumItems= */ 4);
         assertEquals(
@@ -628,6 +628,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
         // Arrange.
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         GlicUtils.setIsSidePanelFormFactorForTesting(true);
+        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
         when(mPrefService.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(false);
         mCoordinator.showMenu(mRectProvider, false, mActivity);
         verifyMenuState(/* expectedNumItems= */ 6);
@@ -650,6 +651,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
         // Arrange.
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         GlicUtils.setIsSidePanelFormFactorForTesting(true);
+        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
         when(mPrefService.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(true);
         mCoordinator.showMenu(mRectProvider, false, mActivity);
         verifyMenuState(/* expectedNumItems= */ 6);
