@@ -18,7 +18,7 @@ option features.utf8_validation = NONE;
 
 // Stores information about a printer that a user is setting up/has attempted to
 // set up.
-// Next tag: 21
+// Next tag: 22
 message PrinterEventProto {
   // The detected printer manufacuter name.
   string usb_printer_manufacturer = 1;
@@ -171,4 +171,21 @@ message PrinterEventProto {
 
   // IEEE 1284 Device ID string.
   string device_id = 20;
+
+  // Parsed subset of fields from a printer's IEEE 1284 Device ID.
+  // Next tag: 4
+  message ParsedDeviceId {
+    // Manufacturer parsed from the MFG (or MANUFACTURER) field.
+    string manufacturer = 1;
+
+    // Model parsed from the MDL (or MODEL) field.
+    string model = 2;
+
+    // Command set entries parsed from the CMD (or COMMAND SET) field.
+    repeated string command_set = 3;
+  }
+
+  // Parsed subset of the printer's IEEE 1284 Device ID (MFG, MDL, and CMD
+  // only).
+  ParsedDeviceId parsed_device_id = 21;
 }

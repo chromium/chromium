@@ -2,8 +2,8 @@ Name: Metrics Protos
 Short Name: metrics_proto
 URL: This is the canonical public repository
 Update Mechanism: Manual
-Version: 1030804942
-Date: 2026-11-26
+Version: 1046185288
+Date: 2026-12-16
 License: BSD-3-Clause
 License File: LICENSE
 Shipped: yes
@@ -21,5 +21,4 @@ blaze run //analysis/uma/proto_export:proto_export -- \
 
 
 Local Modifications:
-Added FORMS_AND_LABELS_ONLY and ON_SCREEN_ONLY to AXMode in system_profile.proto locally (pending upstream export in cl/996757158).
-Added FEATURED_AGENT_EXTENSION_SEARCH to OmniboxEventProto.Suggestion.ResultType in omnibox_event.proto locally (pending upstream export).
+Unchanged from the output of the export script.

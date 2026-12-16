@@ -63,6 +63,10 @@ message SampledProfile {
 
     // The heap churn profile was triggered by periodic sampling of alloc-frees.
     PERIODIC_HEAP_CHURN_COLLECTION = 8;
+
+    // The reference set profile was triggered by periodic ETW refset sampling
+    // on Windows.
+    PERIODIC_REFSET_COLLECTION = 9;
   }
 
   TriggerEvent trigger_event = 1;
