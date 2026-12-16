@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -99,7 +100,7 @@ class FakeSecurityDomainsServerMemberStatusChecker
       public trusted_vault::FakeSecurityDomainsServer::Observer {
  public:
   FakeSecurityDomainsServerMemberStatusChecker(
-      int expected_member_count,
+      size_t expected_member_count,
       const std::vector<uint8_t>& expected_trusted_vault_key,
       trusted_vault::FakeSecurityDomainsServer* server)
       : expected_member_count_(expected_member_count),
@@ -120,12 +121,16 @@ class FakeSecurityDomainsServerMemberStatusChecker
   bool IsExitConditionSatisfied(std::ostream* os) override {
     *os << "Waiting for security domains server to have members with expected "
            "key.";
-    if (server_->GetMemberCount() != expected_member_count_) {
-      *os << " Member count (" << server_->GetMemberCount()
-          << ") does not match expected (" << expected_member_count_ << ").";
+    if (const size_t member_count = server_->GetMemberCount(
+            trusted_vault::SecurityDomainId::kChromeSync);
+        member_count != expected_member_count_) {
+      *os << " Member count (" << member_count << ") does not match expected ("
+          << expected_member_count_ << ").";
       return false;
     }
-    if (!server_->AllMembersHaveKey(expected_trusted_vault_key_)) {
+    if (!server_->AllMembersHaveKey(
+            trusted_vault::SecurityDomainId::kChromeSync,
+            expected_trusted_vault_key_)) {
       *os << " Some members don't have expected key.";
       return false;
     }
@@ -136,7 +141,7 @@ class FakeSecurityDomainsServerMemberStatusChecker
   // FakeSecurityDomainsServer::Observer implementation.
   void OnRequestHandled() override { CheckExitCondition(); }
 
-  const int expected_member_count_;
+  const size_t expected_member_count_;
   const std::vector<uint8_t> expected_trusted_vault_key_;
   const raw_ref<trusted_vault::FakeSecurityDomainsServer> server_;
   base::ScopedObservation<trusted_vault::FakeSecurityDomainsServer,
@@ -389,10 +394,12 @@ IN_PROC_BROWSER_TEST_P(
           .Wait());
 
   const std::vector<std::vector<uint8_t>> all_trusted_vault_keys =
-      security_domains_server()->GetAllTrustedVaultKeys();
+      security_domains_server()->GetAllTrustedVaultKeys(
+          trusted_vault::SecurityDomainId::kChromeSync);
   ASSERT_THAT(all_trusted_vault_keys, SizeIs(2));
   const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys.back();
-  const int last_key_version = security_domains_server()->GetCurrentEpoch();
+  const int last_key_version = security_domains_server()->GetCurrentEpoch(
+      trusted_vault::SecurityDomainId::kChromeSync);
   const KeyParamsForTesting rotated_key_params =
       TrustedVaultKeyParamsForTesting(rotated_key);
   ASSERT_TRUE(
