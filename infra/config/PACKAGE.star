@@ -33,7 +33,7 @@ pkg.depend(
         # The @chromium-luci revision in targets/PACKAGE.star should also be
         # kept in sync with the revision here.
         # LINT.IfChange(chromium_luci_revision)
-        revision = "0c94eca41017b13a587598dcf9db7d378477304d",
+        revision = "7b4a1e8816d39dbca760bb0a5abafd82575a2945",
         # LINT.ThenChange(//infra/config/targets/PACKAGE.star:chromium_luci_revision)
     ),
 )

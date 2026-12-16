@@ -1,5 +1,5 @@
 {
-	"lucicfg": "1.46.8",
+	"lucicfg": "1.47.0",
 	"packages": [
 		{
 			"name": "@chromium-project",
@@ -33,7 +33,7 @@
 			"name": "@chromium-luci",
 			"source": {
 				"repo": "https://chromium.googlesource.com/infra/chromium/+/refs/heads/main",
-				"revision": "0c94eca41017b13a587598dcf9db7d378477304d",
+				"revision": "7b4a1e8816d39dbca760bb0a5abafd82575a2945",
 				"path": "starlark-libs/chromium-luci"
 			},
 			"lucicfg": "1.46.1"
