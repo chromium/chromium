@@ -91,8 +91,12 @@ bool IsAllowedMatchUrl(const GURL& url,
 bool AreUrlsEquivalentForDeduplication(const GURL& a, const GURL& b);
 
 // Searches open tabs in `browser` whose committed URL passes
-// `IsAllowedMatchUrl` and whose title or URL contains `query` (case- and
-// accent-insensitive substring match):
+// `IsAllowedMatchUrl` and whose title and URL together contain every
+// whitespace-separated token in `query` (tokens may appear in any order and
+// across title and URL). Matching is case-insensitive: plain (unaccented)
+// letters in `query` match accented text (e.g., "cafe" matches "café"), while
+// accented letters in `query` require the same accent (e.g., "café" does not
+// match "cafe").
 // - Ignores the currently active tab (`tab->IsActivated()`) whenever at least
 //   one background tab also matches, returning `kMatchedBackgroundTab` with the
 //   most recently active matching background tab.

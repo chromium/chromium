@@ -10,6 +10,8 @@
 #include <string_view>
 #include <utility>
 
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
@@ -71,14 +73,17 @@ std::optional<ToolDefinition> SwitchTabToolRequest::GetToolDefinition() {
 ToolRequest::CreateToolResult SwitchTabToolRequest::CreateTool(
     TaskId task_id,
     ToolDelegate& tool_delegate) const {
-  if (query_.empty()) {
+  std::string trimmed_query = base::UTF16ToUTF8(
+      base::TrimWhitespace(base::UTF8ToUTF16(query_), base::TRIM_ALL));
+  if (trimmed_query.empty()) {
     return {/*tool=*/nullptr,
             MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
                        /*requires_page_stabilization=*/false,
                        "Query cannot be empty.")};
   }
-  return {std::make_unique<SwitchTabTool>(
-              task_id, tool_delegate, GetActiveWindowId(tool_delegate), query_),
+  return {std::make_unique<SwitchTabTool>(task_id, tool_delegate,
+                                          GetActiveWindowId(tool_delegate),
+                                          std::move(trimmed_query)),
           MakeOkResult()};
 }
 

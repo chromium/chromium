@@ -526,6 +526,194 @@ TEST_F(PageSearchUtilsTest, FindMatchingTab_MatchesNonAsciiTitles) {
             TabSearchResult::Status::kNoMatch);
 }
 
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_MultiTokenQueryMatchesNonAsciiTitles) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* accent_tab =
+      browser_instance.AddTab(GURL("https://example.com/fr"), u"Café Crème");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(
+      FindMatchingTab(browser_instance.browser(), "cafe creme"), accent_tab);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_MultiTokenQueryIgnoresTitlePunctuation) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://www.amazon.com/s?k=bedframe"),
+                          u"Amazon.com : bedframe");
+  tabs::TabInterface* headphones_tab = browser_instance.AddTab(
+      GURL("https://www.amazon.com/s?k=sony+headphones"),
+      u"Amazon.com : sony headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(
+      FindMatchingTab(browser_instance.browser(), "Amazon sony headphones"),
+      headphones_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_MultiTokenQueryMatchesAnyOrder) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* headphones_tab = browser_instance.AddTab(
+      GURL("https://www.amazon.com/s?k=sony+headphones"),
+      u"Amazon.com : sony headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(
+      FindMatchingTab(browser_instance.browser(), "Sony headphones Amazon"),
+      headphones_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_MultiTokenQuerySpansTitleAndUrl) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* product_tab =
+      browser_instance.AddTab(GURL("https://www.amazon.com/dp/B09XS7JWHH"),
+                              u"Sony WH-1000XM5 Wireless Headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // "amazon" appears only in the URL; "headphones" appears only in the title.
+  ExpectBackgroundTabMatch(
+      FindMatchingTab(browser_instance.browser(), "amazon headphones"),
+      product_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_RequiresAllQueryTokensToMatch) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://www.amazon.com/s?k=sony+headphones"),
+                          u"Amazon.com : sony headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Partial overlap ("Amazon" matches, "bedframe" does not) must not match.
+  EXPECT_EQ(
+      FindMatchingTab(browser_instance.browser(), "Amazon bedframe").status,
+      TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_ParaphrasedQueryWithUnmatchedTokensReturnsNoMatch) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(
+      GURL("https://en.wikipedia.org/wiki/Quantum_mechanics"),
+      u"Quantum mechanics - Wikipedia");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Paraphrased query with unmatched tokens ("physics", "notes") must not
+  // falsely match a tab sharing only "quantum".
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "quantum physics notes")
+                .status,
+            TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_WhitespaceOnlyQueryReturnsNoMatch) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://example.com/"), u"Example Page");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "   \t\n  ").status,
+            TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_PunctuationOnlyQueryFallsBackToLiteralMatch) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* punctuation_tab =
+      browser_instance.AddTab(GURL("https://example.com/"), u"Title --- End");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "---"),
+                           punctuation_tab);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_TrailingSymbolsDoNotFalseMatchUnrelatedTabs) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://www.google.com/"), u"Google");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Trailing "++" must not be stripped into "C" matching ".com".
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "C++").status,
+            TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_InteriorSymbolsDoNotFalseMatchUnrelatedTabs) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://www.google.com/"), u"Google");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Interior "&" must not split into "H" + "M" matching "https://" + ".com".
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "H&M").status,
+            TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_HyphenatedTokenDoesNotFalseMatchUnrelatedTabs) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://example.com/item/500"),
+                          u"Mobile Games 500");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Interior "-" must not split into "T" + "Mobile" matching "https://" +
+  // "Mobile".
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "T-Mobile").status,
+            TabSearchResult::Status::kNoMatch);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_MatchesTokenWithTrailingSymbols) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* cpp_tab = browser_instance.AddTab(
+      GURL("https://cppreference.com/"), u"C++ Reference");
+  browser_instance.AddTab(GURL("https://active.test/"), u"Active");
+
+  ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "C++"),
+                           cpp_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_MatchesTokenWithInteriorSymbols) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* hm_tab = browser_instance.AddTab(
+      GURL("https://www2.hm.com/"), u"H&M Online Fashion");
+  browser_instance.AddTab(GURL("https://active.test/"), u"Active");
+
+  ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "H&M"),
+                           hm_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_TrimsOuterDelimiterPunctuation) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* headphones_tab = browser_instance.AddTab(
+      GURL("https://www.amazon.com/s?k=sony+headphones"),
+      u"Amazon.com : sony headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(),
+                                           "Amazon.com: (sony), headphones!"),
+                           headphones_tab);
+}
+
+TEST_F(PageSearchUtilsTest, FindMatchingTab_SkipsStandaloneSeparatorTokens) {
+  TestBrowserInstance browser_instance(profile());
+  tabs::TabInterface* headphones_tab = browser_instance.AddTab(
+      GURL("https://www.amazon.com/s?k=sony+headphones"),
+      u"Amazon.com : sony headphones");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  ExpectBackgroundTabMatch(
+      FindMatchingTab(browser_instance.browser(), "Amazon - sony headphones"),
+      headphones_tab);
+}
+
+TEST_F(PageSearchUtilsTest,
+       FindMatchingTab_UnicodeWhitespaceOnlyQueryReturnsNoMatch) {
+  TestBrowserInstance browser_instance(profile());
+  browser_instance.AddTab(GURL("https://example.com/"), u"Example Page");
+  browser_instance.AddTab(GURL("https://unrelated.test/"), u"Unrelated");
+
+  // Non-breaking space (U+00A0) and ideographic space (U+3000).
+  EXPECT_EQ(FindMatchingTab(browser_instance.browser(), "\u00A0\u3000").status,
+            TabSearchResult::Status::kNoMatch);
+}
+
 // Tab search must never cross window boundaries, even when another window
 // holds a better match. Regression guard for the single-window guarantee.
 TEST_F(PageSearchUtilsTest, FindMatchingTab_NeverReturnsTabsFromOtherWindows) {

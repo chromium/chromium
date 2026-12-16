@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/actor/tools/open_known_page_tool.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
@@ -71,8 +72,8 @@ OpenKnownPageToolRequest& OpenKnownPageToolRequest::operator=(
 
 ToolRequest::CreateToolResult OpenKnownPageToolRequest::CreateTool(
     TaskId task_id, ToolDelegate& tool_delegate) const {
-  std::string trimmed_query =
-      std::string(base::TrimWhitespaceASCII(query_, base::TRIM_ALL));
+  std::string trimmed_query = base::UTF16ToUTF8(
+      base::TrimWhitespace(base::UTF8ToUTF16(query_), base::TRIM_ALL));
   if (trimmed_query.empty()) {
     return {/*tool=*/nullptr,
             MakeResult(mojom::ActionResultCode::kArgumentsInvalid,

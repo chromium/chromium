@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/page_search_utils.h"
 
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +15,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/string_search.h"
+#include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "base/time/time.h"
@@ -40,16 +43,70 @@ namespace {
 // URLs and still find valid matches without scanning everything.
 constexpr size_t kMaxSearchMatches = 10;
 
-// Case-insensitive, asymmetrically accent-sensitive substring test. Page
-// titles are routinely non-ASCII, so ASCII-only lowercasing would fail to match
-// them (e.g. a tab titled "ÄPFEL" would not match the query "äpfel"), while
-// accented queries should not match unaccented words (e.g. "café" != "cafe").
-bool ContainsCaseInsensitive(std::u16string_view haystack,
-                             const std::u16string& needle) {
-  return base::i18n::StringSearch(needle, haystack,
-                                  base::i18n::StringSearchSensitivity::
-                                      kCaseInsensitiveAsymmetricAccents)
-      .has_value();
+using TokenMatcher = base::i18n::FixedPatternStringSearch;
+
+// Leading/trailing delimiter punctuation trimmed from whitespace-separated
+// tokens so queries like "Amazon.com: (sony), headphones!" or
+// "Amazon - sony headphones" match titles with different punctuation, while
+// preserving interior and significant symbols such as "C++", "C#", "H&M",
+// "S&P", "T-Mobile", and ".NET".
+constexpr std::u16string_view kLeadingDelimiterChars = u",:;()[]{}\"'?!-|";
+constexpr std::u16string_view kTrailingDelimiterChars = u".,:;()[]{}\"'?!-|";
+
+// Splits `query` into whitespace-separated tokens so queries like "Amazon sony
+// headphones" match titles containing punctuation or different word order (e.g.
+// "Amazon.com : sony headphones") and can span both title and URL.
+// Uses a deque because `TokenMatcher` is non-movable.
+std::deque<TokenMatcher> BuildQueryMatchers(std::u16string_view query) {
+  std::u16string_view trimmed = base::TrimWhitespace(query, base::TRIM_ALL);
+  if (trimmed.empty()) {
+    return {};
+  }
+
+  std::deque<TokenMatcher> matchers;
+  for (std::u16string_view raw_token : base::SplitStringPiece(
+           trimmed, base::kWhitespaceUTF16, base::TRIM_WHITESPACE,
+           base::SPLIT_WANT_NONEMPTY)) {
+    std::u16string_view token =
+        base::TrimString(raw_token, kLeadingDelimiterChars, base::TRIM_LEADING);
+    token =
+        base::TrimString(token, kTrailingDelimiterChars, base::TRIM_TRAILING);
+    if (!token.empty()) {
+      matchers.emplace_back(std::u16string(token),
+                            base::i18n::StringSearchSensitivity::
+                                kCaseInsensitiveAsymmetricAccents);
+    }
+  }
+
+  // If the query contains only delimiter punctuation (e.g. "---" or "???"),
+  // fall back to matching the trimmed query verbatim.
+  if (matchers.empty()) {
+    matchers.emplace_back(
+        std::u16string(trimmed),
+        base::i18n::StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+  }
+  return matchers;
+}
+
+// Returns true if every token in `matchers` appears in either `title` or `url`.
+// Uses ICU-backed matching so non-ASCII titles match reliably (e.g., "ÄPFEL"
+// matches "äpfel").
+bool TabMatchesAllTokens(std::u16string_view title,
+                         const GURL& url,
+                         std::deque<TokenMatcher>& matchers) {
+  std::optional<std::u16string> url16;
+  for (TokenMatcher& matcher : matchers) {
+    if (matcher.Search(title).has_value()) {
+      continue;
+    }
+    if (!url16.has_value()) {
+      url16 = base::UTF8ToUTF16(url.spec());
+    }
+    if (!matcher.Search(*url16).has_value()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void OnHistoryQueryFinished(PageMatchesCallback callback,
@@ -100,7 +157,12 @@ TabSearchResult FindMatchingTab(BrowserWindowInterface* browser,
     return {};
   }
 
-  const std::u16string query16 = base::UTF8ToUTF16(query);
+  std::deque<TokenMatcher> matchers =
+      BuildQueryMatchers(base::UTF8ToUTF16(query));
+  if (matchers.empty()) {
+    return {};
+  }
+
   bool active_tab_matched = false;
   std::optional<TabMatch> best_background_match;
   base::TimeTicks best_background_ticks;
@@ -120,9 +182,7 @@ TabSearchResult FindMatchingTab(BrowserWindowInterface* browser,
     }
 
     const std::u16string title = contents->GetTitle();
-    if (!ContainsCaseInsensitive(title, query16) &&
-        !ContainsCaseInsensitive(base::UTF8ToUTF16(committed_url.spec()),
-                                 query16)) {
+    if (!TabMatchesAllTokens(title, committed_url, matchers)) {
       continue;
     }
 

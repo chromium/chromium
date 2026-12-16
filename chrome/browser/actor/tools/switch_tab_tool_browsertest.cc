@@ -225,6 +225,31 @@ IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest, SwitchTabTool_NoMatch) {
 }
 
 IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
+                       SwitchTabTool_MatchesMultiTokenAcrossTitleAndUrl) {
+  // Tab 0 (background): URL has "example.com" and title is
+  // "Title Of Awesomeness".
+  const GURL target_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), target_url));
+
+  // Tab 1 (foreground/active): has no <title> (defaults to URL
+  // "example.com/title1.html").
+  const GURL active_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(active_url));
+  ASSERT_EQ(active_index(), 1);
+
+  std::unique_ptr<ToolRequest> action =
+      std::make_unique<SwitchTabToolRequest>("example awesomeness");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(active_index(), 0);
+  EXPECT_EQ(tab_list()->GetActiveTab()->GetContents()->GetURL(), target_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
                        SwitchTabTool_EmptyQuery) {
   const GURL start_url =
       embedded_https_test_server().GetURL("example.com", "/title1.html");
@@ -232,6 +257,19 @@ IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
 
   std::unique_ptr<ToolRequest> action =
       std::make_unique<SwitchTabToolRequest>("");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
+                       SwitchTabTool_WhitespaceQuery) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  std::unique_ptr<ToolRequest> action =
+      std::make_unique<SwitchTabToolRequest>("   ");
   ActResultFuture result;
   actor_task().Act(ToRequestList(action), result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
