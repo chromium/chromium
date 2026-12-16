@@ -214,6 +214,7 @@ robolectric_library("junit_tests") {
   assert_no_deps = [ "//chrome/android:chrome_java__header" ]
 
   sources = [
+    "java/src/org/chromium/chrome/browser/download/DangerousDownloadDialogBridgeTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadDialogBridgeUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadDirectoryProviderUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadFeaturesUnitTest.java",

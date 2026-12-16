@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.download;
 
 import android.app.Activity;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniPtr;
 import org.jni_zero.JniRawPtr;
@@ -231,7 +233,8 @@ public class DangerousDownloadDialogBridge {
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
         if (mNativeDangerousDownloadDialogBridge != null) {
             mNativeDangerousDownloadDialogBridge.release();
             mNativeDangerousDownloadDialogBridge = null;
