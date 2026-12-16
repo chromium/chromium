@@ -211,6 +211,10 @@ enum ActionResultCode {
   // The click event has an invalid count.
   kClickInvalidCount = 203,
 
+  // The target DOM node is a frame owner element (such as an `<iframe>`) rather
+  // than a clickable node inside the child frame.
+  kClickTargetIsFrameOwner = 204,
+
   // Please see the comment above about adding new values.
 
   ///////////////////////////////////////////////////////////////////////

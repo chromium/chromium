@@ -29,6 +29,7 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/platform/web_input_event_result.h"
 #include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_node.h"
@@ -39,6 +40,7 @@ namespace actor {
 
 using ::blink::WebCoalescedInputEvent;
 using ::blink::WebElement;
+using ::blink::WebFrame;
 using ::blink::WebFrameWidget;
 using ::blink::WebInputEvent;
 using ::blink::WebInputEventResult;
@@ -181,6 +183,19 @@ void ClickTool::Cancel() {
 
 ToolBase::ResolveResult ClickTool::ResolveValidatedClickTarget(
     TargetOcclusionMode occlusion_mode) const {
+  // Frame owner elements (e.g. `<iframe>`) are containers rather than clickable
+  // controls; callers must target a DOM node inside the child frame instead.
+  if (target_ && target_->is_dom_node_id()) {
+    WebNode node = GetNodeFromId(frame_.get(), target_->get_dom_node_id());
+    if (!node.IsNull() && node.IsConnected() &&
+        WebFrame::FromFrameOwnerElement(node)) {
+      return base::unexpected(
+          MakeResult(mojom::ActionResultCode::kClickTargetIsFrameOwner,
+                     /*requires_page_stabilization=*/false,
+                     "Frame owner elements cannot be clicked directly."));
+    }
+  }
+
   auto resolved_target = ValidateAndResolveTarget(occlusion_mode);
   if (!resolved_target.has_value()) {
     return resolved_target;

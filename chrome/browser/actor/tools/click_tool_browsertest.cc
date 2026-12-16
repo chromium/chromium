@@ -957,6 +957,63 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
   EXPECT_EQ(true, EvalJs(subframe, "button_clicked"));
 }
 
+// Reject DOM node ID clicks targeting a same-origin iframe owner element.
+IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
+                       ClickTool_RejectsSameOriginIframeOwner_DomNodeId) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/positioned_iframe.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  const GURL subframe_url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(NavigateIframeToURL(web_contents(), "iframe", subframe_url));
+
+  RenderFrameHost* subframe =
+      ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(subframe);
+
+  std::optional<int> iframe_id = GetDOMNodeId(*main_frame(), "iframe#iframe");
+  ASSERT_TRUE(iframe_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeClickRequest(*main_frame(), iframe_id.value());
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kClickTargetIsFrameOwner);
+  EXPECT_EQ(false, EvalJs(subframe, "button_clicked"));
+  EXPECT_EQ("", EvalJs(subframe, "mouse_event_log.join(',')"));
+}
+
+// Reject DOM node ID clicks targeting a cross-origin iframe owner element.
+IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
+                       ClickTool_RejectsCrossOriginIframeOwner_DomNodeId) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/positioned_iframe.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  const GURL subframe_url = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(NavigateIframeToURL(web_contents(), "iframe", subframe_url));
+
+  RenderFrameHost* subframe =
+      ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(subframe);
+  if (content::AreAllSitesIsolatedForTesting()) {
+    ASSERT_TRUE(subframe->IsCrossProcessSubframe());
+  }
+
+  std::optional<int> iframe_id = GetDOMNodeId(*main_frame(), "iframe#iframe");
+  ASSERT_TRUE(iframe_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeClickRequest(*main_frame(), iframe_id.value());
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kClickTargetIsFrameOwner);
+  EXPECT_EQ(false, EvalJs(subframe, "button_clicked"));
+  EXPECT_EQ("", EvalJs(subframe, "mouse_event_log.join(',')"));
+}
+
 // Ensure that page tools (click is arbitrary here) correctly add the acted on
 // tab to the task's tab set.
 IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
