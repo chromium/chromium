@@ -277,6 +277,13 @@ button:hover {
   min-height: var(--control-height);
 }
 
+.card-description {
+  color: var(--idle);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: -4px 0 12px;
+}
+
 .empty-message {
   color: var(--idle);
   padding: 8px 0 4px;
@@ -349,6 +356,16 @@ td.status-rejected,
 td.effect-no_effect {
   color: var(--err);
   font-weight: 500;
+}
+
+td.effect-verified {
+  color: var(--ok);
+}
+
+td.status-running,
+td.status-pending,
+td.effect-checking {
+  color: var(--warn);
 }
 
 td button {
@@ -469,6 +486,13 @@ button.chip {
   font-family: 'Roboto Mono', monospace;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* Tool calls */
+
+#tool-calls td.args {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 12px;
 }
 
 @container page (max-width: 720px) {

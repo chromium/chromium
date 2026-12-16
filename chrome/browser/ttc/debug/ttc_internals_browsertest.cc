@@ -130,10 +130,11 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
         ['export-json', 'export-input-wav', 'export-output-wav'].every(
             id => document.getElementById(id).disabled);
     return [document.title, shown('empty-state'), shown('problems-badge'),
-            shown('turns-empty'), shown('turns'), shown('events-empty'),
+            shown('turns-empty'), shown('turns'), shown('tool-calls-empty'),
+            shown('tool-calls'), shown('events-empty'),
             shown('copy-session-id'), exportDisabled].join(',');
   })())"),
-            "TTC internals,true,false,true,false,true,false,true");
+            "TTC internals,true,false,true,false,true,false,true,false,true");
   // Without a session the hidden elements include buttons.
   EXPECT_EQ(RenderedHiddenElements(web_contents()), "");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
@@ -205,6 +206,7 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       document.querySelector(
           '#problems .problem.sev-error[data-key="tool_no_effect:1"]') !==
           null &&
+      document.querySelector('#tool-calls tbody tr') !== null &&
       document.getElementById('problems-badge').textContent.includes(
           '1 error'))"));
 

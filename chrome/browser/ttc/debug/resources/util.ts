@@ -5,8 +5,9 @@
 // Small DOM and formatting helpers for chrome://ttc-internals.
 
 import {getRequiredElement} from '//resources/js/util.js';
+import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
-import {TurnStatus} from './ttc_debug.mojom-webui.js';
+import {ToolEffect, ToolStatus, TurnStatus} from './ttc_debug.mojom-webui.js';
 
 // The record's names for turn states, used as labels and in class names.
 export const TURN_STATUS_NAME: Record<TurnStatus, string> = {
@@ -16,6 +17,26 @@ export const TURN_STATUS_NAME: Record<TurnStatus, string> = {
   [TurnStatus.kInterrupted]: 'interrupted',
   [TurnStatus.kNoResponse]: 'no_response',
 };
+// The same for tool call states and effects.
+export const TOOL_STATUS_NAME: Record<ToolStatus, string> = {
+  [ToolStatus.kPending]: 'pending',
+  [ToolStatus.kRunning]: 'running',
+  [ToolStatus.kOk]: 'ok',
+  [ToolStatus.kError]: 'error',
+  [ToolStatus.kRejected]: 'rejected',
+  [ToolStatus.kInterrupted]: 'interrupted',
+};
+export const TOOL_EFFECT_NAME: Record<ToolEffect, string> = {
+  [ToolEffect.kNotChecked]: 'not_checked',
+  [ToolEffect.kChecking]: 'checking',
+  [ToolEffect.kVerified]: 'verified',
+  [ToolEffect.kNoEffect]: 'no_effect',
+};
+
+// The name of `effect` as words, e.g. "no effect".
+export function toolEffectText(effect: ToolEffect): string {
+  return TOOL_EFFECT_NAME[effect].replaceAll('_', ' ');
+}
 
 type Child = Node|string|null|undefined;
 
@@ -77,6 +98,11 @@ export function formatClock(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = (totalSeconds % 60).toFixed(1).padStart(4, '0');
   return `${minutes}:${seconds}`;
+}
+
+// `time` in milliseconds.
+export function toMs(time: TimeDelta): number {
+  return Number(time.microseconds) / 1000;
 }
 
 // Briefly highlights `node`.

@@ -68,6 +68,28 @@ found in the LICENSE file.
     </section>
   </div>
 
+  <section id="tool-calls-card" class="card">
+    <div class="card-header">
+      <h2>Tool calls</h2>
+    </div>
+    <p class="card-description">Traced from the server's request through the
+      actor to the effect on the tab and the model's follow-up. Click a row for
+      details.</p>
+    <div id="tool-calls-empty" class="empty-message">No tool calls yet.</div>
+    <div class="table-scroll">
+      <table id="tool-calls" hidden>
+        <thead>
+          <tr>
+            <th>#</th><th>Time</th><th>Tool</th><th>Arguments</th>
+            <th>Result</th><th>Effect</th><th>Took</th>
+            <th>Model</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
   <section id="events-card" class="card">
     <div class="card-header">
       <h2>Events</h2>

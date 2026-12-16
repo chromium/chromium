@@ -5,15 +5,16 @@
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
  * TTC session. Shows pipeline health, turns with the exact audio sent and
- * received, problems detected in real time and the session's events.
+ * received, tool calls traced to their effect, problems detected in real time
+ * and the session's events.
  */
 
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {AudioStream, Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
+import {AudioStream, Health, IssueCategory, IssueSeverity, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
-import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, TURN_STATUS_NAME} from './util.js';
+import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -133,6 +134,9 @@ function onUpdate(
   for (const turn of changedTurns) {
     state.turns.set(turn.index, turn);
   }
+  if (changedToolCalls.length) {
+    dirty.toolCalls = true;
+  }
   for (const call of changedToolCalls) {
     // The Turns table counts tool calls per turn.
     if (!state.toolCalls.has(call.id)) {
@@ -150,9 +154,13 @@ function onUpdate(
         (!previous || previous.count !== issue.count)) {
       newError = true;
     }
-    // The Turns table counts problems per turn.
+    // The Turns table counts problems per turn, and the Tool calls table shows
+    // the problems of each call.
     if (!previous && issue.turnIndex !== null) {
       dirty.turns = true;
+    }
+    if (issue.toolCallId !== null) {
+      dirty.toolCalls = true;
     }
     state.issues.set(issue.id, issue);
   }
@@ -356,6 +364,86 @@ function renderProblems() {
 }
 
 // ---------------------------------------------------------------------------
+// Tool calls
+
+function toolIssues(call: ToolCall): Issue[] {
+  return [...state.issues.values()].filter(
+      issue => issue.toolCallId === call.id);
+}
+
+function modelCell(call: ToolCall): HTMLTableCellElement {
+  if (call.responseDropped) {
+    return el('td', {className: 'status-error'}, 'never told');
+  }
+  if (call.modelFollowedUp) {
+    return el('td', {className: 'effect-verified'}, 'replied');
+  }
+  if (call.responseSentTime === null) {
+    return el('td', {}, '—');
+  }
+  const silent = toolIssues(call).some(
+      issue => issue.key.startsWith('model_silent_after_tool') &&
+          issue.resolvedMs === null);
+  return silent ? el('td', {className: 'status-error'}, 'silent') :
+                  el('td', {className: 'status-running'}, 'waiting');
+}
+
+// `text`, or a note that the record left it out because the session's text
+// limit for tool calls was reached.
+function callText(call: ToolCall, text: string): string {
+  return text || (call.textDropped ? TEXT_DROPPED : '');
+}
+
+// What the Result column shows: the status, with the error code of a call
+// that failed or was rejected.
+function resultText(call: ToolCall): string {
+  if (call.status === ToolStatus.kError) {
+    return call.resultCode || TOOL_STATUS_NAME[call.status];
+  }
+  if (call.status === ToolStatus.kRejected && call.resultCode) {
+    return `rejected · ${call.resultCode}`;
+  }
+  return TOOL_STATUS_NAME[call.status];
+}
+
+function renderToolCalls() {
+  const body = $<HTMLTableElement>('tool-calls').tBodies[0]!;
+  const calls = [...state.toolCalls.values()].sort((a, b) => b.id - a.id);
+  $('tool-calls-empty').hidden = calls.length > 0;
+  $('tool-calls').hidden = calls.length === 0;
+  const rows: HTMLTableRowElement[] = [];
+  for (const call of calls) {
+    const start = call.dispatchedTime ?? call.receivedTime;
+    rows.push(el(
+        'tr', {
+          className: 'summary',
+          attributes: {'data-id': String(call.id)},
+        },
+        el('td', {}, String(call.id)),
+        el('td', {}, formatClock(toMs(call.receivedTime))),
+        el('td', {}, el('b', {}, call.name || '?')),
+        el('td', {className: 'args', title: callText(call, call.argumentsJson)},
+           callText(call, call.argumentsJson)),
+        el('td', {
+          className: `status-${TOOL_STATUS_NAME[call.status]}`,
+          title: call.resultMessage,
+        },
+           resultText(call)),
+        el('td', {
+          className: `effect-${TOOL_EFFECT_NAME[call.effect]}`,
+          title: call.effectDetail,
+        },
+           toolEffectText(call.effect)),
+        el('td', {},
+           call.finishedTime !== null ?
+               formatMs(toMs(call.finishedTime) - toMs(start)) :
+               '—'),
+        modelCell(call)));
+  }
+  body.replaceChildren(...rows);
+}
+
+// ---------------------------------------------------------------------------
 // Turns, events
 
 function countText(count: number|undefined): string {
@@ -488,6 +576,10 @@ function renderDirtyLists() {
   if (dirty.problems) {
     dirty.problems = false;
     renderProblems();
+  }
+  if (dirty.toolCalls) {
+    dirty.toolCalls = false;
+    renderToolCalls();
   }
   if (dirty.turns) {
     dirty.turns = false;
