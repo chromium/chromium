@@ -59,6 +59,10 @@ enum ModelStreamingResponseStatus {
   kErrorFailedToRunSafety = 19,
   // Failed to count tokens.
   kErrorFailedToCountTokens = 20,
+  // Generation was requested while tool calls are still awaiting responses.
+  kErrorAwaitingToolResponses = 21,
+  // A tool response did not match a pending tool call.
+  kErrorInvalidToolResponse = 22,
   // Append new items here.
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ai/enums.xml:AIModelStreamingResponseStatus)

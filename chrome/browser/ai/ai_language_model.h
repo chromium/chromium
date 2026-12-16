@@ -73,6 +73,7 @@ class AILanguageModel : public AIContextBoundObject,
 
       on_device_model::mojom::InputPtr input;
       uint32_t tokens = 0;
+      bool is_generated = false;
     };
 
     explicit Context(uint32_t total_model_tokens);
@@ -129,6 +130,9 @@ class AILanguageModel : public AIContextBoundObject,
     uint32_t non_evictable_tokens() const { return non_evictable_tokens_; }
     void set_non_evictable_tokens(uint32_t non_evictable_tokens) {
       non_evictable_tokens_ = non_evictable_tokens;
+    }
+    const std::deque<ContextItem>& context_items() const {
+      return context_items_;
     }
 
    private:

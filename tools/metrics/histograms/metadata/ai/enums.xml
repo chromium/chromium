@@ -112,6 +112,12 @@ chromium-metrics-reviews@google.com.
     Failed to run safety checks.
   </int>
   <int value="20" label="ErrorFailedToCountTokens">Failed to count tokens.</int>
+  <int value="21" label="ErrorAwaitingToolResponses">
+    Generation was requested while tool calls are still awaiting responses.
+  </int>
+  <int value="22" label="ErrorInvalidToolResponse">
+    A tool response did not match a pending tool call.
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/ai/model_streaming_responder.mojom:ModelStreamingResponseStatus) -->

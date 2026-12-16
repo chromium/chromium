@@ -12,6 +12,8 @@
 #include <optional>
 #include <sstream>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -52,6 +54,7 @@
 #include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/tool_validation.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-shared.h"
@@ -334,6 +337,9 @@ ConvertToOnDeviceExecutionResult(
     case blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge:
     case blink::mojom::ModelStreamingResponseStatus::
         kErrorResponseExceedsRemainingContext:
+    case blink::mojom::ModelStreamingResponseStatus::
+        kErrorAwaitingToolResponses:
+    case blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse:
       return optimization_guide::OnDeviceRequestTelemetryLogger::Result::
           kFailedConstructingMessage;
     case blink::mojom::ModelStreamingResponseStatus::kErrorCancelled:
@@ -409,6 +415,83 @@ void LogRepetitionGuardOutcome(
       "AI.Session.LanguageModel.RepetitionGuardOutcome", outcome);
 }
 
+// Reconstructs currently unanswered tool calls (`call_id` -> tool name) from
+// committed history. Returned views borrow from `initial_input` and
+// `context_items`.
+absl::flat_hash_map<std::string_view, std::string_view> CollectPendingToolCalls(
+    const on_device_model::mojom::Input* initial_input,
+    const std::deque<AILanguageModel::Context::ContextItem>& context_items) {
+  absl::flat_hash_map<std::string_view, std::string_view> pending;
+  auto apply_committed = [&](const on_device_model::mojom::Input& input) {
+    for (const auto& piece : input.pieces) {
+      if (piece->is_tool_call()) {
+        const auto& call = piece->get_tool_call();
+        if (!call->call_id.empty() && !call->name.empty()) {
+          pending.insert_or_assign(call->call_id, call->name);
+        }
+      } else if (piece->is_tool_response()) {
+        // Older matching tool calls may have been evicted; ignore misses in
+        // already-committed history.
+        pending.erase(piece->get_tool_response()->call_id);
+      }
+    }
+  };
+
+  // Any committed generation turn required all prior tool calls to be answered,
+  // so only scan from the latest generated turn forward (falling back to
+  // `initial_input` if no generated turn remains in `context_items`).
+  auto start = context_items.end();
+  for (auto it = context_items.end(); it != context_items.begin();) {
+    --it;
+    if (it->is_generated) {
+      start = it;
+      break;
+    }
+  }
+  if (start == context_items.end()) {
+    if (initial_input) {
+      apply_committed(*initial_input);
+    }
+    start = context_items.begin();
+  }
+  for (auto it = start; it != context_items.end(); ++it) {
+    apply_committed(*it->input);
+  }
+  return pending;
+}
+
+// Validates tool-call and tool-response pieces in `input` against `pending`.
+// When `require_all_answered` is true, every pending call (including any tool
+// calls introduced in `input`) must be answered before returning.
+std::optional<blink::mojom::ModelStreamingResponseStatus> ValidateToolResponses(
+    const on_device_model::mojom::Input& input,
+    absl::flat_hash_map<std::string_view, std::string_view> pending,
+    bool require_all_answered) {
+  for (const auto& piece : input.pieces) {
+    if (piece->is_tool_call()) {
+      const auto& call = piece->get_tool_call();
+      if (call->call_id.empty() || call->name.empty() ||
+          !pending.emplace(call->call_id, call->name).second) {
+        return blink::mojom::ModelStreamingResponseStatus::
+            kErrorInvalidToolResponse;
+      }
+    } else if (piece->is_tool_response()) {
+      const auto& resp = piece->get_tool_response();
+      auto it = pending.find(resp->call_id);
+      if (it == pending.end() || it->second != resp->name) {
+        return blink::mojom::ModelStreamingResponseStatus::
+            kErrorInvalidToolResponse;
+      }
+      pending.erase(it);
+    }
+  }
+
+  if (require_all_answered && !pending.empty()) {
+    return blink::mojom::ModelStreamingResponseStatus::
+        kErrorAwaitingToolResponses;
+  }
+  return std::nullopt;
+}
 }  // namespace
 
 // Contains state for a currently active prompt call. Makes sure everything is
@@ -906,6 +989,7 @@ AILanguageModel::Context::ContextItem::ContextItem() = default;
 AILanguageModel::Context::ContextItem::ContextItem(const ContextItem& other) {
   tokens = other.tokens;
   input = other.input.Clone();
+  is_generated = other.is_generated;
 }
 AILanguageModel::Context::ContextItem::ContextItem(ContextItem&&) = default;
 AILanguageModel::Context::ContextItem::~ContextItem() = default;
@@ -1165,7 +1249,9 @@ void AILanguageModel::Initialize(
   } else {
     auto input =
         ConvertToInput(initial_prompts, session_params_->capabilities, tools);
-    if (!input) {
+    if (!input || ValidateToolResponses(*input, /*pending=*/{},
+                                        /*require_all_answered=*/false)
+                      .has_value()) {
       mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
           client_remote(std::move(create_client));
       on_device_ai::SendClientRemoteError(
@@ -1471,6 +1557,18 @@ void AILanguageModel::PromptInternal(
         blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
     return;
   }
+  if (auto error = ValidateToolResponses(
+          *input,
+          CollectPendingToolCalls(initial_input_.get(),
+                                  context_->context_items()),
+          /*require_all_answered=*/true)) {
+    logger->set_result(optimization_guide::OnDeviceRequestTelemetryLogger::
+                           Result::kFailedConstructingMessage);
+    mojo::Remote<blink::mojom::ModelStreamingResponder> responder(
+        std::move(pending_responder));
+    on_device_ai::SendStreamingStatus(responder, *error);
+    return;
+  }
   prompt_state_ = std::make_unique<PromptState>(
       std::move(pending_responder), input.Clone(), std::move(constraint),
       thinking_effort.value_or(thinking_effort_), include_thoughts_,
@@ -1540,8 +1638,10 @@ void AILanguageModel::OnPromptOutputComplete() {
   Context::ContextItem item;
   item.tokens = prompt_state_->token_count();
   item.input = prompt_state_->TakeInput();
+  item.is_generated =
+      prompt_state_->mode() == PromptState::Mode::kAppendAndGenerate;
 
-  if (prompt_state_->mode() == PromptState::Mode::kAppendAndGenerate) {
+  if (item.is_generated) {
     item.input->pieces.push_back(
         InputPiece::NewText(prompt_state_->response()));
     for (auto& tool_call : prompt_state_->TakeToolCalls()) {
@@ -1608,6 +1708,20 @@ void AILanguageModel::AppendInternal(
     on_device_ai::SendStreamingStatus(
         responder,
         blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
+    return;
+  }
+  if (auto error = ValidateToolResponses(
+          *input,
+          CollectPendingToolCalls(initial_input_.get(),
+                                  context_->context_items()),
+          /*require_all_answered=*/false)) {
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.ModelExecution.OnDeviceAddContextResult.PromptApi",
+        optimization_guide::SessionImpl::AddContextResult::
+            kFailedConstructingInput);
+    mojo::Remote<blink::mojom::ModelStreamingResponder> responder(
+        std::move(pending_responder));
+    on_device_ai::SendStreamingStatus(responder, *error);
     return;
   }
   auto logger =

@@ -138,6 +138,32 @@ TEST(ConvertModelStreamingResponseErrorToDOMException,
       exception->message());
 }
 
+TEST(ConvertModelStreamingResponseErrorToDOMException,
+     AwaitingToolResponsesMapsToInvalidStateError) {
+  test::TaskEnvironment task_environment;
+  DOMException* exception = ConvertModelStreamingResponseErrorToDOMException(
+      mojom::blink::ModelStreamingResponseStatus::kErrorAwaitingToolResponses,
+      /*quota_error_info=*/nullptr);
+  ASSERT_TRUE(exception);
+  EXPECT_EQ(DOMException::GetErrorName(DOMExceptionCode::kInvalidStateError),
+            exception->name());
+  EXPECT_EQ("The session is awaiting tool responses for pending tool calls.",
+            exception->message());
+}
+
+TEST(ConvertModelStreamingResponseErrorToDOMException,
+     InvalidToolResponseMapsToInvalidStateError) {
+  test::TaskEnvironment task_environment;
+  DOMException* exception = ConvertModelStreamingResponseErrorToDOMException(
+      mojom::blink::ModelStreamingResponseStatus::kErrorInvalidToolResponse,
+      /*quota_error_info=*/nullptr);
+  ASSERT_TRUE(exception);
+  EXPECT_EQ(DOMException::GetErrorName(DOMExceptionCode::kInvalidStateError),
+            exception->name());
+  EXPECT_EQ("The tool response does not match a pending tool call.",
+            exception->message());
+}
+
 TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;

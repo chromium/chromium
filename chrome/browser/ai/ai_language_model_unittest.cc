@@ -2246,6 +2246,60 @@ class AILanguageModelOpenLoopToolTest : public AILanguageModelTest {
     fake_broker_->settings().simulated_tool_calls = std::move(simulated_calls);
   }
 
+  void SetupSimulatedToolCalls(
+      std::initializer_list<std::pair<std::string, std::string>> calls) {
+    std::vector<on_device_model::mojom::ToolCallPtr> simulated_calls;
+    for (const auto& [call_id, tool_name] : calls) {
+      auto tool_call = on_device_model::mojom::ToolCall::New();
+      tool_call->call_id = call_id;
+      tool_call->name = tool_name;
+      simulated_calls.push_back(std::move(tool_call));
+    }
+    fake_broker_->settings().simulated_tool_calls = std::move(simulated_calls);
+  }
+
+  blink::mojom::AILanguageModelPromptPtr MakeToolResponsePrompt(
+      const std::string& call_id,
+      const std::string& name,
+      std::string_view value = "ok") {
+    base::DictValue tool_response;
+    tool_response.Set("callId", call_id);
+    tool_response.Set("name", name);
+    base::DictValue result;
+    result.Set("value", value);
+    tool_response.Set("result", std::move(result));
+    return blink::mojom::AILanguageModelPrompt::New(
+        Role::kUser,
+        ToVector(blink::mojom::AILanguageModelPromptContent::NewToolResponse(
+            std::move(tool_response))),
+        /*is_prefix=*/false);
+  }
+
+  std::vector<blink::mojom::AILanguageModelPromptPtr> MakeToolResponseInput(
+      const std::string& call_id,
+      const std::string& name,
+      std::string_view value = "ok") {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(MakeToolResponsePrompt(call_id, name, value));
+    return prompts;
+  }
+
+  blink::mojom::AILanguageModelToolDeclarationPtr CreateCalculatorTool() {
+    auto tool = blink::mojom::AILanguageModelToolDeclaration::New();
+    tool->name = "calculate";
+    tool->description = "Perform calculations";
+    auto schema = base::JSONReader::ReadDict(R"({
+      "type": "object",
+      "properties": {
+        "expression": { "type": "string" }
+      }
+    })",
+                                             base::JSON_PARSE_RFC);
+    CHECK(schema);
+    tool->input_schema = std::move(*schema);
+    return tool;
+  }
+
   // Helper to create session with tools and system prompt.
   mojo::Remote<blink::mojom::AILanguageModel>
   CreateSessionWithToolsAndSystemPrompt(
@@ -2347,10 +2401,10 @@ TEST_F(AILanguageModelOpenLoopToolTest, ToolCallInputHandled) {
   arguments.Set("options", std::move(options));
   arguments.Set("days", std::move(days));
 
+  Append(*session,
+         MakeToolCallInput("call_input", "get_weather", std::move(arguments)));
   std::string response = base::JoinString(
-      Prompt(*session, MakeToolCallInput("call_input", "get_weather",
-                                         std::move(arguments))),
-      "");
+      Prompt(*session, MakeToolResponseInput("call_input", "get_weather")), "");
   EXPECT_THAT(response,
               testing::HasSubstr("<tool-call id=call_input name=get_weather"));
   EXPECT_THAT(response, testing::HasSubstr("\"location\":\"Seattle\""));
@@ -2798,6 +2852,12 @@ TEST_F(AILanguageModelOpenLoopToolTest, ClonedSessionPreservesTools) {
   ASSERT_EQ(responder1.tool_calls().size(), 1u);
   EXPECT_EQ(responder1.tool_calls()[0]->call_id, "call_clone_001");
   EXPECT_EQ(responder1.tool_calls()[0]->name, "get_weather");
+  EXPECT_TRUE(responder1.WaitForCompletion());
+
+  // Answer the pending tool call before cloning so the forked session is ready
+  // to accept a new prompt.
+  DisableToolCallSimulation();
+  Append(*session, MakeToolResponseInput("call_clone_001", "get_weather"));
 
   // ========== STEP 3: Clone the session ==========
   mojo::Remote<blink::mojom::AILanguageModel> cloned_session = Fork(*session);
@@ -3837,6 +3897,890 @@ TEST_F(AILanguageModelOpenLoopToolTest,
     ASSERT_EQ(responder.tool_calls().size(), 1u);
     EXPECT_EQ(responder.tool_calls()[0]->call_id, "dup_cb_id");
   }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       PromptRejectedWhileAwaitingToolResponses) {
+  auto session = SetupToolCallTestSession("call_pending_1", "TestCity");
+
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Weather in TestCity?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+
+  DisableToolCallSimulation();
+
+  // Prompting with plain text or empty input while a tool call is pending must
+  // be rejected with kErrorAwaitingToolResponses.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip response"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(/*prompts=*/{}, /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Answering the pending tool call succeeds and unblocks subsequent prompts.
+  EXPECT_THAT(
+      base::JoinString(Prompt(*session, MakeToolResponseInput("call_pending_1",
+                                                              "get_weather")),
+                       ""),
+      testing::HasSubstr("<tool-response id=call_pending_1 name=get_weather"));
+  EXPECT_THAT(base::JoinString(Prompt(*session, MakeInput("Continue")), ""),
+              testing::HasSubstr("Continue"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       ToolResponseValidationRejectsMismatchesAndDuplicates) {
+  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools;
+  tools.push_back(CreateWeatherTool());
+  tools.push_back(CreateCalculatorTool());
+  auto session = CreateSessionWithToolsAndSystemPrompt(std::move(tools));
+
+  SetupSimulatedToolCalls({{"call_a", "get_weather"}, {"call_b", "calculate"}});
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Run both tools"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+
+  auto expect_prompt_error =
+      [&](std::vector<blink::mojom::AILanguageModelPromptPtr> prompts,
+          blink::mojom::ModelStreamingResponseStatus expected_status) {
+        AITestUtils::TestStreamingResponder responder;
+        session->Prompt(std::move(prompts), /*constraint=*/nullptr,
+                        /*thinking_effort=*/std::nullopt,
+                        responder.BindRemote());
+        ASSERT_FALSE(responder.WaitForCompletion());
+        EXPECT_EQ(responder.error_status(), expected_status);
+      };
+  auto expect_append_error =
+      [&](std::vector<blink::mojom::AILanguageModelPromptPtr> prompts,
+          blink::mojom::ModelStreamingResponseStatus expected_status) {
+        AITestUtils::TestStreamingResponder responder;
+        session->Append(std::move(prompts), responder.BindRemote());
+        ASSERT_FALSE(responder.WaitForCompletion());
+        EXPECT_EQ(responder.error_status(), expected_status);
+      };
+
+  // Unknown call_id.
+  expect_prompt_error(
+      MakeToolResponseInput("unknown_id", "get_weather"),
+      blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  expect_append_error(
+      MakeToolResponseInput("unknown_id", "get_weather"),
+      blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+
+  // Mismatched tool name.
+  expect_prompt_error(
+      MakeToolResponseInput("call_a", "calculate"),
+      blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  expect_append_error(
+      MakeToolResponseInput("call_a", "calculate"),
+      blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+
+  // Duplicate call_id in the same request.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> dup;
+    dup.push_back(MakeToolResponsePrompt("call_a", "get_weather"));
+    dup.push_back(MakeToolResponsePrompt("call_a", "get_weather"));
+    expect_prompt_error(
+        std::move(dup),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> dup;
+    dup.push_back(MakeToolResponsePrompt("call_a", "get_weather"));
+    dup.push_back(MakeToolResponsePrompt("call_a", "get_weather"));
+    expect_append_error(
+        std::move(dup),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Mixed valid + invalid batch must fail atomically without clearing call_a.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> mixed;
+    mixed.push_back(MakeToolResponsePrompt("call_a", "get_weather"));
+    mixed.push_back(MakeToolResponsePrompt("wrong_id", "calculate"));
+    expect_append_error(
+        std::move(mixed),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Partial response in Prompt() must fail with kErrorAwaitingToolResponses
+  // without clearing call_a.
+  expect_prompt_error(
+      MakeToolResponseInput("call_a", "get_weather"),
+      blink::mojom::ModelStreamingResponseStatus::kErrorAwaitingToolResponses);
+
+  // Providing both valid pending tool responses together succeeds.
+  std::vector<blink::mojom::AILanguageModelPromptPtr> both;
+  both.push_back(MakeToolResponsePrompt("call_a", "get_weather", "sunny"));
+  both.push_back(MakeToolResponsePrompt("call_b", "calculate", "42"));
+  std::string response =
+      base::JoinString(Prompt(*session, std::move(both)), "");
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-response id=call_a name=get_weather"));
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-response id=call_b name=calculate"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       PartialToolResponsesViaAppendThenPrompt) {
+  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools;
+  tools.push_back(CreateWeatherTool());
+  tools.push_back(CreateCalculatorTool());
+  auto session = CreateSessionWithToolsAndSystemPrompt(std::move(tools));
+
+  SetupSimulatedToolCalls({{"call_1", "get_weather"}, {"call_2", "calculate"}});
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Run both tools"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+
+  // Partial response via Append() commits call_1 while keeping call_2 pending.
+  Append(*session, MakeToolResponseInput("call_1", "get_weather"));
+
+  // Re-sending call_1 is now rejected as invalid.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("call_1", "get_weather"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Prompting without answering call_2 is still rejected.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Still missing call_2"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Answering the remaining pending call via Append() unblocks Prompt().
+  Append(*session, MakeToolResponseInput("call_2", "calculate"));
+  EXPECT_THAT(
+      base::JoinString(Prompt(*session, MakeInput("Summarize")), ""),
+      testing::AllOf(
+          testing::HasSubstr("<tool-response id=call_1 name=get_weather"),
+          testing::HasSubstr("<tool-response id=call_2 name=calculate")));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       FailedAppendDoesNotClearPendingToolCalls) {
+  auto session = SetupToolCallTestSession("call_fail_append", "TestCity");
+
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Weather in TestCity?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+
+  // An Append() containing the matching tool response plus oversized text fails
+  // with kErrorInputTooLarge and must not clear pending_tool_calls_.
+  std::vector<blink::mojom::AILanguageModelPromptPtr> oversized_prompts;
+  oversized_prompts.push_back(
+      MakeToolResponsePrompt("call_fail_append", "get_weather"));
+  oversized_prompts.push_back(MakePrompt(Role::kUser, std::string(4000, 'x')));
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(std::move(oversized_prompts), responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
+  }
+
+  // Prompting without the response must still be rejected.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip after failed append"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Re-sending the matching response in a valid Prompt() succeeds.
+  EXPECT_THAT(
+      base::JoinString(Prompt(*session, MakeToolResponseInput(
+                                            "call_fail_append", "get_weather")),
+                       ""),
+      testing::HasSubstr(
+          "<tool-response id=call_fail_append name=get_weather"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       UnexpectedToolResponseRejectedWhenNoCallsPending) {
+  auto session = CreateWeatherSession();
+
+  // Standalone tool responses without any pending call are rejected on both
+  // Prompt() and Append().
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("unsolicited", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("unsolicited", "get_weather"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // A tool response appearing before its matching caller-supplied tool call is
+  // rejected.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> reversed;
+    reversed.push_back(MakeToolResponsePrompt("h_rev", "get_weather"));
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    auto call_prompts =
+        MakeToolCallInput("h_rev", "get_weather", std::move(args));
+    reversed.push_back(std::move(call_prompts.front()));
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(std::move(reversed), responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Paired caller-supplied [tool-call, tool-response] history in Append() is
+  // accepted when no model tool calls are pending.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> history;
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    auto call_prompts =
+        MakeToolCallInput("h_ok", "get_weather", std::move(args));
+    history.push_back(std::move(call_prompts.front()));
+    history.push_back(MakeToolResponsePrompt("h_ok", "get_weather", "sunny"));
+    Append(*session, std::move(history));
+  }
+  std::string response =
+      base::JoinString(Prompt(*session, MakeInput("Continue")), "");
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-call id=h_ok name=get_weather"));
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-response id=h_ok name=get_weather"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       PendingToolCallsPreservedAcrossForkIndependently) {
+  auto session = SetupToolCallTestSession("call_fork", "TestCity");
+
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Weather in TestCity?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+
+  auto forked = Fork(*session);
+
+  // Both original and forked sessions reject generation while call_fork is
+  // pending.
+  for (auto* target : {session.get(), forked.get()}) {
+    AITestUtils::TestStreamingResponder responder;
+    target->Prompt(MakeInput("Skip"), /*constraint=*/nullptr,
+                   /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Answering on the original session must not unblock the fork.
+  EXPECT_THAT(
+      base::JoinString(
+          Prompt(*session, MakeToolResponseInput("call_fork", "get_weather")),
+          ""),
+      testing::HasSubstr("<tool-response id=call_fork name=get_weather"));
+  {
+    AITestUtils::TestStreamingResponder responder;
+    forked->Prompt(MakeInput("Still blocked on fork"), /*constraint=*/nullptr,
+                   /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Answering on the fork unblocks it independently.
+  EXPECT_THAT(
+      base::JoinString(
+          Prompt(*forked, MakeToolResponseInput("call_fork", "get_weather")),
+          ""),
+      testing::HasSubstr("<tool-response id=call_fork name=get_weather"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       PendingToolCallsPreservedAcrossServiceCrashAndChainedCalls) {
+  auto session = SetupToolCallTestSession("call_crash_1", "TestCity");
+
+  AITestUtils::TestStreamingResponder call_responder1;
+  session->Prompt(MakeInput("Weather in TestCity?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder1.BindRemote());
+  EXPECT_TRUE(call_responder1.WaitForToolCalls());
+  EXPECT_TRUE(call_responder1.WaitForCompletion());
+
+  // Crash the on-device service and wait for EnsureSessionConnected() to
+  // relaunch it and replay the session history.
+  fake_broker_->launcher().CrashService();
+  fake_broker_->launcher().clear_did_launch_service();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    base::test::TestFuture<std::optional<uint32_t>> usage_future;
+    session->MeasureInputUsage(MakeInput("probe"), usage_future.GetCallback());
+    return usage_future.Get().has_value() &&
+           fake_broker_->launcher().did_launch_service();
+  }));
+
+  // Pending tool calls remain enforced after service rebuild.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip after crash"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  // Answering call_crash_1 can trigger a chained tool call (call_crash_2).
+  SetupSimulatedToolCall("call_crash_2", "get_weather", "OtherCity");
+  AITestUtils::TestStreamingResponder call_responder2;
+  session->Prompt(MakeToolResponseInput("call_crash_1", "get_weather"),
+                  /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                  call_responder2.BindRemote());
+  EXPECT_TRUE(call_responder2.WaitForToolCalls());
+  EXPECT_TRUE(call_responder2.WaitForCompletion());
+  ASSERT_EQ(call_responder2.tool_calls().size(), 1u);
+  EXPECT_EQ(call_responder2.tool_calls()[0]->call_id, "call_crash_2");
+
+  DisableToolCallSimulation();
+
+  // The old call_id is no longer pending, and call_crash_2 is now required.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("call_crash_1", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip second call"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  EXPECT_THAT(
+      base::JoinString(Prompt(*session, MakeToolResponseInput("call_crash_2",
+                                                              "get_weather")),
+                       ""),
+      testing::HasSubstr("<tool-response id=call_crash_2 name=get_weather"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       InitializeValidatesToolResponsesAndTracksPendingHistoryCalls) {
+  auto make_options =
+      [&](std::vector<blink::mojom::AILanguageModelPromptPtr> initial_prompts) {
+        auto options = blink::mojom::AILanguageModelCreateOptions::New();
+        options->tools.emplace();
+        options->tools->push_back(CreateWeatherTool());
+        options->tools->push_back(CreateCalculatorTool());
+        options->initial_prompts.push_back(MakePrompt(Role::kSystem, "System"));
+        for (auto& prompt : initial_prompts) {
+          options->initial_prompts.push_back(std::move(prompt));
+        }
+        return options;
+      };
+  auto expect_create_fails =
+      [&](std::vector<blink::mojom::AILanguageModelPromptPtr> initial_prompts) {
+        TestCreateLanguageModelClient client;
+        GetAIManagerRemote()->CreateLanguageModel(
+            client.BindNewPipeAndPassRemote(),
+            make_options(std::move(initial_prompts)),
+            /*monitor=*/mojo::NullRemote());
+        auto result = client.result().Take();
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(
+            result.error().error,
+            blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+      };
+  auto make_tool_call_prompt = [](const std::string& call_id,
+                                  const std::string& name) {
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    auto prompts = MakeToolCallInput(call_id, name, std::move(args));
+    return std::move(prompts.front());
+  };
+
+  // Unsolicited tool response in initial_prompts is rejected.
+  expect_create_fails(MakeToolResponseInput("unsolicited", "get_weather"));
+
+  // Mismatched tool name in initial_prompts is rejected.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(make_tool_call_prompt("init_bad_name", "get_weather"));
+    prompts.push_back(MakeToolResponsePrompt("init_bad_name", "calculate"));
+    expect_create_fails(std::move(prompts));
+  }
+
+  // Tool response before its matching tool call is rejected.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(MakeToolResponsePrompt("init_rev", "get_weather"));
+    prompts.push_back(make_tool_call_prompt("init_rev", "get_weather"));
+    expect_create_fails(std::move(prompts));
+  }
+
+  // Duplicate tool response for the same call_id is rejected.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(make_tool_call_prompt("init_dup", "get_weather"));
+    prompts.push_back(MakeToolResponsePrompt("init_dup", "get_weather"));
+    prompts.push_back(MakeToolResponsePrompt("init_dup", "get_weather"));
+    expect_create_fails(std::move(prompts));
+  }
+
+  // Empty call_id, empty tool name, or duplicate call_id in initial_prompts is
+  // rejected.
+  expect_create_fails(MakeToolCallInput("", "get_weather", base::DictValue()));
+  expect_create_fails(
+      MakeToolCallInput("init_empty_name", "", base::DictValue()));
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(make_tool_call_prompt("init_dup_call", "get_weather"));
+    prompts.push_back(make_tool_call_prompt("init_dup_call", "calculate"));
+    expect_create_fails(std::move(prompts));
+  }
+
+  // An unanswered caller-supplied tool call in initial_prompts is tracked so
+  // Prompt() requires its matching tool response first.
+  std::vector<blink::mojom::AILanguageModelPromptPtr> init_prompts;
+  init_prompts.push_back(make_tool_call_prompt("call_init_1", "get_weather"));
+  auto session = CreateSession(make_options(std::move(init_prompts)));
+
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip initial call"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("call_init_1", "calculate"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  std::string response = base::JoinString(
+      Prompt(*session, MakeToolResponseInput("call_init_1", "get_weather")),
+      "");
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-call id=call_init_1 name=get_weather"));
+  EXPECT_THAT(response, testing::HasSubstr(
+                            "<tool-response id=call_init_1 name=get_weather"));
+
+  // Re-sending the already-matched tool response is rejected.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("call_init_1", "get_weather"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, MultiCallCallerSuppliedHistoryReplay) {
+  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools;
+  tools.push_back(CreateWeatherTool());
+  tools.push_back(CreateCalculatorTool());
+  auto session = CreateSessionWithToolsAndSystemPrompt(std::move(tools));
+
+  auto make_tool_call_prompt = [](const std::string& call_id,
+                                  const std::string& name) {
+    base::DictValue args;
+    args.Set("location", "TestCity");
+    auto prompts = MakeToolCallInput(call_id, name, std::move(args));
+    return std::move(prompts.front());
+  };
+
+  // Multiple caller-supplied tool calls answered out-of-order in a single
+  // Append() call succeed.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> single_call_history;
+    single_call_history.push_back(make_tool_call_prompt("s1", "get_weather"));
+    single_call_history.push_back(make_tool_call_prompt("s2", "calculate"));
+    single_call_history.push_back(MakeToolResponsePrompt("s2", "calculate"));
+    single_call_history.push_back(MakeToolResponsePrompt("s1", "get_weather"));
+    Append(*session, std::move(single_call_history));
+  }
+
+  // Replaying tool calls and responses across separate Append()/Prompt() calls
+  // succeeds and preserves matching checks.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> call1;
+    call1.push_back(make_tool_call_prompt("h1", "get_weather"));
+    Append(*session, std::move(call1));
+  }
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> call2;
+    call2.push_back(make_tool_call_prompt("h2", "calculate"));
+    Append(*session, std::move(call2));
+  }
+
+  // Mismatched name for h1 is rejected without consuming h1.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("h1", "calculate"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Answering h1 succeeds, and re-sending h1 is rejected.
+  Append(*session, MakeToolResponseInput("h1", "get_weather", "sunny"));
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("h1", "get_weather"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // A failed oversized Append() does not consume h2.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> oversized;
+    oversized.push_back(MakeToolResponsePrompt("h2", "calculate"));
+    oversized.push_back(MakePrompt(Role::kUser, std::string(4000, 'x')));
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(std::move(oversized), responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
+  }
+
+  // Fork() preserves unanswered caller-supplied history calls independently.
+  auto forked = Fork(*session);
+  std::string orig_response = base::JoinString(
+      Prompt(*session, MakeToolResponseInput("h2", "calculate", "42")), "");
+  EXPECT_THAT(orig_response,
+              testing::AllOf(
+                  testing::HasSubstr("<tool-call id=h1 name=get_weather"),
+                  testing::HasSubstr("<tool-call id=h2 name=calculate"),
+                  testing::HasSubstr("<tool-response id=h1 name=get_weather"),
+                  testing::HasSubstr("<tool-response id=h2 name=calculate")));
+  EXPECT_THAT(
+      base::JoinString(
+          Prompt(*forked, MakeToolResponseInput("h2", "calculate", "99")), ""),
+      testing::HasSubstr("<tool-response id=h2 name=calculate"));
+
+  // An unanswered caller-supplied tool call blocks Prompt() until answered and
+  // rejects duplicate call_ids.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> pending_call;
+    pending_call.push_back(make_tool_call_prompt("h3", "get_weather"));
+    Append(*session, std::move(pending_call));
+  }
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> dup_call;
+    dup_call.push_back(make_tool_call_prompt("h3", "calculate"));
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(std::move(dup_call), responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip h3"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+  fake_broker_->settings().set_execute_result({"answered"});
+  EXPECT_THAT(Prompt(*session, MakeToolResponseInput("h3", "get_weather")),
+              ElementsAre("answered"));
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Append(MakeToolResponseInput("h3", "get_weather"),
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       FailedPromptDoesNotMutatePendingToolCalls) {
+  fake_broker_->settings().set_execute_result({"h"});
+  auto session = SetupToolCallTestSession("call_fail_prompt", "TestCity");
+
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("w"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+  fake_broker_->settings().set_execute_result({});
+
+  auto expect_still_awaiting = [&]() {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip after failed prompt"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  };
+
+  // Pre-generation failure (kErrorInputTooLarge) must not clear pending calls.
+  {
+    std::vector<blink::mojom::AILanguageModelPromptPtr> oversized_prompts;
+    oversized_prompts.push_back(
+        MakeToolResponsePrompt("call_fail_prompt", "get_weather"));
+    oversized_prompts.push_back(
+        MakePrompt(Role::kUser, std::string(4000, 'x')));
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(std::move(oversized_prompts), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
+  }
+  expect_still_awaiting();
+
+  // Mid-generation failure (kErrorUnknown) must not clear pending calls.
+  {
+    fake_broker_->settings().set_execute_error(
+        on_device_model::mojom::GenerateError::kUnknown);
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("call_fail_prompt", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::kErrorUnknown);
+    fake_broker_->settings().execute_error.reset();
+  }
+  expect_still_awaiting();
+
+  // Commit-time failure (kErrorResponseExceedsRemainingContext) must neither
+  // clear the matched pending call nor commit a newly emitted tool call.
+  // Keep input below capacity minus Turn 1 tokens so ReserveSpace() does not
+  // evict Turn 1 before OnPromptOutputComplete() rejects the oversized total.
+  {
+    fake_broker_->settings().set_execute_result({std::string(80, 'a')});
+    SetupSimulatedToolCall("call_uncommitted", "get_weather", "OtherCity");
+    std::vector<blink::mojom::AILanguageModelPromptPtr> near_limit_prompts;
+    near_limit_prompts.push_back(
+        MakeToolResponsePrompt("call_fail_prompt", "get_weather"));
+    near_limit_prompts.push_back(
+        MakePrompt(Role::kUser, std::string(2820, 'x')));
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(std::move(near_limit_prompts), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorResponseExceedsRemainingContext);
+    fake_broker_->settings().set_execute_result({});
+    DisableToolCallSimulation();
+  }
+  expect_still_awaiting();
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("call_uncommitted", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Re-sending the matching response succeeds and unblocks subsequent prompts.
+  EXPECT_THAT(
+      base::JoinString(Prompt(*session, MakeToolResponseInput(
+                                            "call_fail_prompt", "get_weather")),
+                       ""),
+      testing::HasSubstr(
+          "<tool-response id=call_fail_prompt name=get_weather"));
+  EXPECT_THAT(base::JoinString(Prompt(*session, MakeInput("Continue")), ""),
+              testing::HasSubstr("Continue"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       PendingToolCallsPreservedAcrossContextOverflow) {
+  fake_broker_->settings().set_execute_result({"hi"});
+  auto session = CreateWeatherSession();
+
+  // Fill most of the context with an evictable turn.
+  EXPECT_THAT(Prompt(*session, MakeInput(std::string(2400, 'a'))),
+              ElementsAre("hi"));
+
+  // Emit a pending tool call.
+  SetupSimulatedToolCall("call_overflow_pending", "get_weather", "TestCity");
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput("Weather in TestCity?"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+  fake_broker_->settings().set_execute_result({});
+
+  // Trigger context overflow while the tool call is still pending, causing
+  // HandleOverflow() to rebuild current_session_ from initial_session_.
+  {
+    AITestUtils::TestStreamingResponder overflow_responder;
+    session->Append(MakeInput(std::string(600, 'b')),
+                    overflow_responder.BindRemote());
+    overflow_responder.WaitForContextOverflow();
+    EXPECT_TRUE(overflow_responder.WaitForCompletion());
+  }
+
+  // Pending tool calls remain enforced after context overflow.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeInput("Skip after overflow"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(responder.error_status(),
+              blink::mojom::ModelStreamingResponseStatus::
+                  kErrorAwaitingToolResponses);
+  }
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("wrong_id", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+
+  // Answering the pending tool call after overflow succeeds and unblocks
+  // subsequent prompts.
+  std::string response = base::JoinString(
+      Prompt(*session,
+             MakeToolResponseInput("call_overflow_pending", "get_weather")),
+      "");
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-call id=call_overflow_pending "
+                                 "name=get_weather"));
+  EXPECT_THAT(response,
+              testing::HasSubstr("<tool-response id=call_overflow_pending "
+                                 "name=get_weather"));
+  fake_broker_->settings().set_execute_result({"continued"});
+  EXPECT_THAT(Prompt(*session, MakeInput("Continue")),
+              ElementsAre("continued"));
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest,
+       EvictedPendingToolCallClearsAwaitingState) {
+  fake_broker_->settings().set_execute_result({"hi"});
+  auto session = SetupToolCallTestSession("call_evicted", "TestCity");
+
+  // Emit a pending tool call in an evictable turn.
+  AITestUtils::TestStreamingResponder call_responder;
+  session->Prompt(MakeInput(std::string(200, 'a')), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  call_responder.BindRemote());
+  EXPECT_TRUE(call_responder.WaitForToolCalls());
+  EXPECT_TRUE(call_responder.WaitForCompletion());
+  DisableToolCallSimulation();
+
+  // Append enough context to evict the turn containing the pending tool call.
+  {
+    AITestUtils::TestStreamingResponder overflow_responder;
+    session->Append(MakeInput(std::string(2800, 'b')),
+                    overflow_responder.BindRemote());
+    overflow_responder.WaitForContextOverflow();
+    EXPECT_TRUE(overflow_responder.WaitForCompletion());
+  }
+
+  // The evicted tool call is no longer tracked, so answering it fails and
+  // normal prompting is unblocked.
+  {
+    AITestUtils::TestStreamingResponder responder;
+    session->Prompt(MakeToolResponseInput("call_evicted", "get_weather"),
+                    /*constraint=*/nullptr, /*thinking_effort=*/std::nullopt,
+                    responder.BindRemote());
+    ASSERT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidToolResponse);
+  }
+  fake_broker_->settings().set_execute_result({"unblocked"});
+  EXPECT_THAT(Prompt(*session, MakeInput("Continue")),
+              ElementsAre("unblocked"));
 }
 
 TEST_F(AILanguageModelTest, CanCreatePermissionsPolicyDisabled) {

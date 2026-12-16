@@ -65,6 +65,10 @@ constexpr char kExceptionMessageFailedToRunSafety[] =
     "Failed to run the safety checks.";
 constexpr char kExceptionMessageFailedToCountTokens[] =
     "Failed to count tokens.";
+constexpr char kExceptionMessageAwaitingToolResponses[] =
+    "The session is awaiting tool responses for pending tool calls.";
+constexpr char kExceptionMessageInvalidToolResponse[] =
+    "The tool response does not match a pending tool call.";
 constexpr char kExceptionMessageInvalidRequest[] =
     "The request is invalid - the input or options could not be processed.";
 
@@ -318,6 +322,14 @@ DOMException* ConvertModelStreamingResponseErrorToDOMException(
       return DOMException::Create(
           kExceptionMessageFailedToCountTokens,
           DOMException::GetErrorName(DOMExceptionCode::kUnknownError));
+    case ModelStreamingResponseStatus::kErrorAwaitingToolResponses:
+      return DOMException::Create(
+          kExceptionMessageAwaitingToolResponses,
+          DOMException::GetErrorName(DOMExceptionCode::kInvalidStateError));
+    case ModelStreamingResponseStatus::kErrorInvalidToolResponse:
+      return DOMException::Create(
+          kExceptionMessageInvalidToolResponse,
+          DOMException::GetErrorName(DOMExceptionCode::kInvalidStateError));
     case ModelStreamingResponseStatus::kOngoing:
     case ModelStreamingResponseStatus::kComplete:
       NOTREACHED();
