@@ -114,6 +114,7 @@ source_set("unit_tests") {
     "omnibox_container_view_unittest.mm",
     "omnibox_text_field_ios_unittest.mm",
     "omnibox_text_view_ios_unittest.mm",
+    "omnibox_view_controller_unittest.mm",
   ]
   deps = [
     ":omnibox_internal",

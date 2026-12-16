@@ -302,6 +302,7 @@ using base::UserMetricsAction;
   self.view.thumbnailButton.selected = NO;
 
   self.semanticContentAttribute = [self.textInput bestSemanticContentAttribute];
+  [self.textInput updateTextDirection];
 
   self.omniboxInteractedWhileFocused = NO;
   [self.mutator onDidBeginEditing];
