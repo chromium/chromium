@@ -3370,6 +3370,15 @@ Wenn der Wert auf „<ph name="DEFAULT_ENUM_VALUE" />“ festgelegt ist, wird da
 Ist der Wert auf „<ph name="ENABLED_ENUM_VALUE" />“ gesetzt, werden Entitäten erkannt, unterstrichen und entweder durch einmaliges Tippen oder langes Drücken ausgelöst.
 Wenn der Wert auf „<ph name="DISABLED_ENUM_VALUE" />“ gesetzt ist, werden Entitäten nicht erkannt und es können keine Aktionen dafür ausgeführt werden.
 Ist der Wert auf „<ph name="LONGPRESSONLY_ENUM_VALUE" />“ gesetzt, werden Entitäten erkannt und es können nur durch langes Drücken Aktionen dafür ausgeführt werden.</translation>
+<translation id="3007580483324589978">Diese Richtlinie wurde in M150 eingestellt und hat ab M161 keine Auswirkungen mehr, da die Unterstützung von Roaming-Profilen entfernt wurde.
+
+      Vor M161 wurde mit dieser Richtlinie das Verzeichnis konfiguriert, das <ph name="PRODUCT_NAME" /> zum Speichern der Roaming-Kopie der Profile verwendet hat, wenn die Richtlinie „<ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />“ aktiviert war. Wenn die Richtlinie „<ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />“ deaktiviert oder nicht konfiguriert war, wurde der in dieser Richtlinie gespeicherte Wert nicht verwendet.
+
+      Eine Liste der Variablen, die verwendet werden können, findest du unter https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables.
+
+      Auf Nicht-Windows-Plattformen musste diese Richtlinie festgelegt werden, damit Roaming-Profile funktionieren.
+
+      Wenn diese Richtlinie unter Windows nicht konfiguriert war, wurde der Standardpfad für Roaming-Profile verwendet.</translation>
 <translation id="3010907817113180883">Häufigkeit der Erhebung des Geräteaktivität-Heartbeats in Millisekunden.</translation>
 <translation id="3015732569734756809">Wenn die Mimik-Steuerung aktiv ist, kannst du den Mauszeiger mit Kopfgesten steuern und Systemaktionen mit Gesichtsbewegungen ausführen. So kannst du dein Gerät steuern, ohne die Hände verwenden zu müssen.
 
@@ -8688,6 +8697,11 @@ Hinweis: Diese Richtlinie gilt nur für Plattformen, die Erweiterungen unterstü
 <translation id="6362589180545896213">Videodecodierung durch GPU-Hardware deaktivieren</translation>
 <translation id="6362805033373293870">„Tabs organisieren“ zulassen, ohne KI‑Modelle zu verbessern.</translation>
 <translation id="6363485842496031347">In der Einstellung von „Löschen“ wird die Tastenkombination verwendet, die den Alt-Modifikator enthält</translation>
+<translation id="6364012476388926576">Diese Richtlinie wurde in M150 eingestellt und hat ab M161 keine Auswirkungen mehr, da die Unterstützung von Roaming-Profilen entfernt wurde. Admins sollten von dieser Konfiguration migrieren. <ph name="PRODUCT_NAME" /> liest oder aktualisiert keine Roaming-Profildaten mehr.
+
+      Vor M161 wurden bei Aktivierung dieser Einstellung die in <ph name="PRODUCT_NAME" />-Profilen gespeicherten Einstellungen wie Lesezeichen, Autofill-Daten, Passwörter usw. auch in eine Datei geschrieben, die im Ordner „Roaming-Nutzerprofil“ oder an einem vom Admin über die Richtlinie <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> angegebenen Speicherort gespeichert wurde. Wenn diese Richtlinie aktiviert ist, wird die Cloud-Synchronisierung deaktiviert.
+
+      Wenn diese Richtlinie deaktiviert oder nicht konfiguriert war, wurden nur die regulären lokalen Profile verwendet.</translation>
 <translation id="6364336078281746235">Vordergrundpriorität für bestimmte URLs erzwingen</translation>
 <translation id="6366574325767783825">Wenn die Richtlinie auf "True" gesetzt oder nicht konfiguriert ist, werden von <ph name="PRODUCT_NAME" /> Webinhalte akzeptiert, die als Signed HTTP Exchanges implementiert sind.
 
