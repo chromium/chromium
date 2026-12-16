@@ -395,9 +395,14 @@ H265Parser::Result H265Parser::ParseVPS(int* vps_id) {
   IN_RANGE_OR_RETURN(vps->vps_max_layer_id, 0, 62);
   READ_UE_OR_RETURN(&vps->vps_num_layer_sets_minus1);
   IN_RANGE_OR_RETURN(vps->vps_num_layer_sets_minus1, 0, 1023);
+  uint64_t included_layer_ids_mask = 0;
   for (int i = 1; i <= vps->vps_num_layer_sets_minus1; ++i) {
     for (int j = 0; j <= vps->vps_max_layer_id; ++j) {
-      SKIP_BITS_OR_RETURN(1);  // layer_id_included_flag[i][j]
+      bool layer_id_included_flag;
+      READ_BOOL_OR_RETURN(&layer_id_included_flag);
+      if (layer_id_included_flag) {
+        included_layer_ids_mask |= uint64_t{1} << j;
+      }
     }
   }
 
@@ -564,13 +569,29 @@ H265Parser::Result H265Parser::ParseVPS(int* vps_id) {
 
     bool vps_nuh_layer_id_present_flag;
     READ_BOOL_OR_RETURN(&vps_nuh_layer_id_present_flag);
-    for (int i = 1; i <= std::min(62, vps->vps_max_layers_minus1); ++i) {
+    const int max_layers_minus1 = std::min(62, vps->vps_max_layers_minus1);
+    // F.7.4.3.1.1: layer_id_in_nuh[0] is inferred to be 0.
+    int prev_layer_id = 0;
+    uint64_t declared_layer_ids_mask = uint64_t{1} << 0;
+    std::array<int, 63> view_order_idx = {};
+    int num_views = 1;
+    for (int i = 1; i <= max_layers_minus1; ++i) {
       int layer_id_in_nuh_i = i;
       if (vps_nuh_layer_id_present_flag) {
         READ_BITS_OR_RETURN(6, &layer_id_in_nuh_i);
       }
-      IN_RANGE_IF_OR_RETURN(layer_id_in_nuh_i, 0, 62,
-                            validate_extended_bitstream_);
+      if (validate_extended_bitstream_) {
+        // F.7.4.3.1.1: layer_id_in_nuh[i] shall be strictly greater than
+        // layer_id_in_nuh[i - 1] and in the range 0 to 62, inclusive. Some
+        // existing HEVC-with-alpha streams (e.g.
+        // H265ParserTest.VpsAlphaLayerId) set vps_max_layer_id = 0 with
+        // layer_id_in_nuh[1] = 1, so we bound by 62 here rather than
+        // vps_max_layer_id and separately bound additional layer set sizes
+        // below.
+        IN_RANGE_OR_RETURN(layer_id_in_nuh_i, prev_layer_id + 1, 62);
+        prev_layer_id = layer_id_in_nuh_i;
+        declared_layer_ids_mask |= uint64_t{1} << layer_id_in_nuh_i;
+      }
       std::array<int, 16> dimension_id_i = {};
       if (!splitting_flag) {
         for (int j = 0; j < num_scalability_types; ++j) {
@@ -595,8 +616,96 @@ H265Parser::Result H265Parser::ParseVPS(int* vps_id) {
         }
       }
 
+      if (validate_extended_bitstream_) {
+        // F.7.4.3.1.1: ViewOrderIdx is ScalabilityId[i][1]; track distinct
+        // views to derive NumViews.
+        view_order_idx[i] = scalability_id_i[1];
+        bool is_new_view = true;
+        for (int j = 0; j < i; ++j) {
+          if (view_order_idx[i] == view_order_idx[j]) {
+            is_new_view = false;
+            break;
+          }
+        }
+        if (is_new_view) {
+          ++num_views;
+        }
+      }
+
       if (scalability_id_i[3] == 1) {
         vps->aux_alpha_layer_id = layer_id_in_nuh_i;
+      }
+    }
+
+    if (validate_extended_bitstream_) {
+      // Per-layer tables in vps_extension() (e.g. LayerIdxInVps and
+      // NumDirectRefLayers in F.7.4.3.1.1) are only defined for layers declared
+      // in layer_id_in_nuh[0..MaxLayersMinus1]. Reject base layer sets that
+      // reference undeclared layer IDs to prevent out-of-bounds table indexing.
+      TRUE_OR_RETURN((included_layer_ids_mask & ~declared_layer_ids_mask) == 0);
+
+      int view_id_len;
+      READ_BITS_OR_RETURN(4, &view_id_len);
+      if (view_id_len > 0) {
+        for (int i = 0; i < num_views; ++i) {
+          SKIP_BITS_OR_RETURN(view_id_len);  // view_id_val[i]
+        }
+      }
+
+      // F.7.4.3.1.1: direct_dependency_flag[i][j] and transitive
+      // DependencyFlag.
+      std::array<uint64_t, 63> dependency_mask = {};
+      std::array<int, 63> num_direct_ref_layers = {};
+      for (int i = 1; i <= max_layers_minus1; ++i) {
+        for (int j = 0; j < i; ++j) {
+          bool direct_dependency_flag;
+          READ_BOOL_OR_RETURN(&direct_dependency_flag);
+          if (direct_dependency_flag) {
+            ++num_direct_ref_layers[i];
+            dependency_mask[i] |= (uint64_t{1} << j) | dependency_mask[j];
+          }
+        }
+      }
+
+      // F.7.4.3.1.1: Derive NumIndependentLayers and NumLayersInTreePartition.
+      std::array<int, 63> num_layers_in_tree_partition = {};
+      int num_independent_layers = 0;
+      uint64_t assigned_layers_mask = 0;
+      for (int i = 0; i <= max_layers_minus1; ++i) {
+        if (num_direct_ref_layers[i] == 0) {
+          int tree_size = 1;
+          for (int j = i + 1; j <= max_layers_minus1; ++j) {
+            if ((dependency_mask[j] & (uint64_t{1} << i)) &&
+                !(assigned_layers_mask & (uint64_t{1} << j))) {
+              assigned_layers_mask |= uint64_t{1} << j;
+              ++tree_size;
+            }
+          }
+          num_layers_in_tree_partition[num_independent_layers++] = tree_size;
+        }
+      }
+
+      int num_add_layer_sets = 0;
+      if (num_independent_layers > 1) {
+        READ_UE_OR_RETURN(&num_add_layer_sets);
+        IN_RANGE_OR_RETURN(num_add_layer_sets, 0, 1023);
+      }
+      for (int i = 0; i < num_add_layer_sets; ++i) {
+        int num_layers_in_add_layer_set = 0;
+        for (int j = 1; j < num_independent_layers; ++j) {
+          // F.7.3.2.1.1: u(v) where v = Ceil(Log2(NumLayersInTreePartition[j] +
+          // 1)).
+          const int bits = std::bit_width(
+              static_cast<unsigned>(num_layers_in_tree_partition[j]));
+          int highest_layer_idx_plus1;
+          READ_BITS_OR_RETURN(bits, &highest_layer_idx_plus1);
+          IN_RANGE_OR_RETURN(highest_layer_idx_plus1, 0,
+                             num_layers_in_tree_partition[j]);
+          num_layers_in_add_layer_set += highest_layer_idx_plus1;
+        }
+        // Each layer set row in LayerSetLayerIdList has vps_max_layer_id + 1
+        // entries; reject additional layer sets that exceed that width.
+        LE_OR_RETURN(num_layers_in_add_layer_set, vps->vps_max_layer_id + 1);
       }
     }
   }

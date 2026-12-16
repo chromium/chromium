@@ -4,14 +4,19 @@
 
 #include "media/parsers/h265_parser.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/logging.h"
+#include "base/test/scoped_feature_list.h"
+#include "media/base/media_switches.h"
 #include "media/base/test_data_util.h"
 #include "media/filters/h26x_annex_b_bitstream_builder.h"
 #include "media/gpu/h265_builder.h"
@@ -1144,6 +1149,362 @@ TEST_F(H265CrossSliceTest, RejectsNonFirstSliceSegmentWithoutPriorSliceHeader) {
   H265SliceHeader shdr;
   EXPECT_EQ(parser_.ParseSliceHeader(nalu, &shdr, nullptr),
             H265Parser::kInvalidStream);
+}
+
+namespace {
+
+struct TestVpsExtensionConfig {
+  int max_layers_minus1 = 1;
+  int max_layer_id = 1;
+  std::vector<int> layer_set_1_ids;
+  bool nuh_layer_id_present = true;
+  std::vector<int> layer_id_in_nuh;  // length == max_layers_minus1 (i = 1..N)
+  int alpha_layer_index = 1;         // 1-based layer index with AuxId = 1
+  // Optional ViewOrderIdx (ScalabilityId[i][1]) for i = 1..max_layers_minus1.
+  // When non-empty, enables scalability_mask_flag[1] (2-bit ViewOrderIdx).
+  std::vector<int> view_order_idx;
+  int view_id_len = 0;
+  std::vector<int> view_id_vals;
+  // Pairs of (i, j) with 1 <= i <= max_layers_minus1, 0 <= j < i where
+  // direct_dependency_flag[i][j] = 1.
+  std::vector<std::pair<int, int>> direct_dependencies;
+  int num_add_layer_sets = 0;
+  // Entries of (bit_width, value) for highest_layer_idx_plus1.
+  std::vector<std::pair<int, int>> highest_layer_idx_plus1;
+};
+
+void BuildVpsWithExtension(H26xAnnexBBitstreamBuilder& builder,
+                           const TestVpsExtensionConfig& cfg) {
+  builder.BeginNALU(H265NALU::VPS_NUT);
+  size_t rbsp_bits = 0;
+  auto append_bits = [&](size_t n, uint64_t val) {
+    builder.AppendBits(n, val);
+    rbsp_bits += n;
+  };
+  auto append_bool = [&](bool val) {
+    builder.AppendBool(val);
+    rbsp_bits += 1;
+  };
+  auto append_ue = [&](unsigned int val) {
+    builder.AppendUE(val);
+    size_t num_zeros = 0;
+    for (unsigned int v = val + 1; v > 1; v >>= 1) {
+      ++num_zeros;
+    }
+    rbsp_bits += 2 * num_zeros + 1;
+  };
+
+  append_bits(4, 0);  // vps_video_parameter_set_id
+  append_bool(true);  // vps_base_layer_internal_flag
+  append_bool(true);  // vps_base_layer_available_flag
+  append_bits(6, cfg.max_layers_minus1);
+  append_bits(3, 0);        // vps_max_sub_layers_minus1
+  append_bool(true);        // vps_temporal_id_nesting_flag
+  append_bits(16, 0xffff);  // vps_reserved_0xffff_16bits
+  // profile_tier_level(profilePresentFlag=true, maxNumSubLayersMinus1=0):
+  // 12 bytes (Main profile, level 3.0).
+  constexpr uint8_t kPtl[] = {0x01, 0x60, 0x00, 0x00, 0x00, 0xb0,
+                              0x00, 0x00, 0x00, 0x00, 0x00, 0x5a};
+  for (uint8_t b : kPtl) {
+    append_bits(8, b);
+  }
+  append_bool(false);  // vps_sub_layer_ordering_info_present_flag
+  append_ue(4);        // vps_max_dec_pic_buffering_minus1[0]
+  append_ue(0);        // vps_max_num_reorder_pics[0]
+  append_ue(0);        // vps_max_latency_increase_plus1[0]
+  append_bits(6, cfg.max_layer_id);
+  const bool has_layer_set_1 = !cfg.layer_set_1_ids.empty();
+  append_ue(has_layer_set_1 ? 1 : 0);  // vps_num_layer_sets_minus1
+  if (has_layer_set_1) {
+    for (int j = 0; j <= cfg.max_layer_id; ++j) {
+      bool included = std::ranges::contains(cfg.layer_set_1_ids, j);
+      append_bool(included);
+    }
+  }
+  append_bool(false);  // vps_timing_info_present_flag
+  append_bool(true);   // vps_extension_flag
+  // Byte-align with vps_extension_alignment_bit_equal_to_one.
+  while (rbsp_bits % 8 != 0) {
+    append_bool(true);
+  }
+
+  // vps_extension()
+  if (cfg.max_layers_minus1 > 0) {
+    append_bits(8, 93);  // profile_tier_level(0, 0): general_level_idc
+  }
+  const bool has_views = !cfg.view_order_idx.empty();
+  append_bool(false);  // splitting_flag
+  for (int i = 0; i < 16; ++i) {
+    // scalability_mask_flag: ViewOrderIdx (1, optional) and AuxId (3).
+    append_bool((has_views && i == 1) || i == 3);
+  }
+  if (has_views) {
+    append_bits(3, 1);  // dimension_id_len_minus1[0]: 2 bits for ViewOrderIdx
+  }
+  append_bits(3, 0);  // dimension_id_len_minus1: 1 bit for AuxId
+  append_bool(cfg.nuh_layer_id_present);
+  for (int i = 1; i <= cfg.max_layers_minus1; ++i) {
+    if (cfg.nuh_layer_id_present) {
+      append_bits(6, cfg.layer_id_in_nuh[i - 1]);
+    }
+    if (has_views) {
+      append_bits(2, cfg.view_order_idx[i - 1]);  // ViewOrderIdx
+    }
+    append_bits(1, i == cfg.alpha_layer_index ? 1 : 0);  // AuxId
+  }
+  append_bits(4, cfg.view_id_len);
+  if (cfg.view_id_len > 0) {
+    for (int val : cfg.view_id_vals) {
+      append_bits(cfg.view_id_len, val);
+    }
+  }
+  for (int i = 1; i <= cfg.max_layers_minus1; ++i) {
+    for (int j = 0; j < i; ++j) {
+      bool dep = std::ranges::contains(cfg.direct_dependencies,
+                                       std::pair<int, int>{i, j});
+      append_bool(dep);
+    }
+  }
+  if (cfg.max_layers_minus1 > 0) {
+    int num_independent = 1;
+    for (int i = 1; i <= cfg.max_layers_minus1; ++i) {
+      bool has_dep = false;
+      for (int j = 0; j < i; ++j) {
+        if (std::ranges::contains(cfg.direct_dependencies,
+                                  std::pair<int, int>{i, j})) {
+          has_dep = true;
+          break;
+        }
+      }
+      if (!has_dep) {
+        ++num_independent;
+      }
+    }
+    if (num_independent > 1) {
+      append_ue(cfg.num_add_layer_sets);
+      for (const auto& [bits, val] : cfg.highest_layer_idx_plus1) {
+        append_bits(bits, val);
+      }
+    }
+  }
+  builder.FinishNALU();
+  builder.Flush();
+}
+
+}  // namespace
+
+TEST_F(H265ParserTest, VpsExtensionValidMultilayerWithAddLayerSets) {
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 2;
+  cfg.max_layer_id = 3;
+  cfg.layer_set_1_ids = {0, 1, 3};
+  cfg.layer_id_in_nuh = {1, 3};
+  cfg.alpha_layer_index = 1;
+  // Layer 2 depends on layer 1 -> Tree 0 = {0} (size 1), Tree 1 = {1, 2} (size
+  // 2, so highest_layer_idx_plus1 uses 2 bits with max valid value 2).
+  cfg.direct_dependencies = {{2, 1}};
+  cfg.num_add_layer_sets = 1;
+  cfg.highest_layer_idx_plus1 = {{2, 2}};
+
+  H26xAnnexBBitstreamBuilder builder(
+      /*insert_emulation_prevention_bytes=*/true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  ASSERT_EQ(nalu.nal_unit_type, H265NALU::VPS_NUT);
+  int vps_id = -1;
+  ASSERT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kOk);
+  const H265VPS* vps = parser_.GetVPS(vps_id);
+  ASSERT_TRUE(vps);
+  EXPECT_EQ(vps->aux_alpha_layer_id, 1);
+}
+
+TEST_F(H265ParserTest, VpsExtensionMultiviewWithViewIds) {
+  // 4 layers with ViewOrderIdx = {0 (base), 1, 1 (duplicate), 2} -> NumViews =
+  // 3, exercising view deduplication and skipping view_id_val[0..2].
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 3;
+  cfg.max_layer_id = 3;
+  cfg.layer_id_in_nuh = {1, 2, 3};
+  cfg.alpha_layer_index = 1;
+  cfg.view_order_idx = {1, 1, 2};
+  cfg.view_id_len = 4;
+  cfg.view_id_vals = {0xa, 0xb, 0xc};
+  // Tree 0 = {0} (size 1), Tree 1 = {1, 2} (size 2, 2 bits), Tree 2 = {3}
+  // (size 1, 1 bit).
+  cfg.direct_dependencies = {{2, 1}};
+  cfg.num_add_layer_sets = 1;
+  cfg.highest_layer_idx_plus1 = {{2, 2}, {1, 1}};
+
+  {
+    H26xAnnexBBitstreamBuilder builder(
+        /*insert_emulation_prevention_bytes=*/true);
+    BuildVpsWithExtension(builder, cfg);
+
+    parser_.SetStream(builder.data());
+    H265NALU nalu;
+    ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+    int vps_id = -1;
+    ASSERT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kOk);
+    const H265VPS* vps = parser_.GetVPS(vps_id);
+    ASSERT_TRUE(vps);
+    EXPECT_EQ(vps->aux_alpha_layer_id, 1);
+  }
+
+  // With the same multiview view_id_val prefix, an out-of-range
+  // highest_layer_idx_plus1 (3 > Tree 1 size 2) must still be caught, proving
+  // bit alignment after skipping NumViews * view_id_len bits.
+  cfg.highest_layer_idx_plus1 = {{2, 3}, {1, 1}};
+  {
+    H26xAnnexBBitstreamBuilder builder(
+        /*insert_emulation_prevention_bytes=*/true);
+    BuildVpsWithExtension(builder, cfg);
+
+    parser_.SetStream(builder.data());
+    H265NALU nalu;
+    ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+    int vps_id = -1;
+    EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+  }
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsNonIncreasingLayerIds) {
+  // Duplicate layer_id_in_nuh values.
+  {
+    TestVpsExtensionConfig cfg;
+    cfg.max_layers_minus1 = 2;
+    cfg.max_layer_id = 4;
+    cfg.layer_id_in_nuh = {2, 2};
+    H26xAnnexBBitstreamBuilder builder(true);
+    BuildVpsWithExtension(builder, cfg);
+
+    parser_.SetStream(builder.data());
+    H265NALU nalu;
+    ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+    int vps_id = -1;
+    EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+  }
+
+  // Decreasing layer_id_in_nuh values.
+  {
+    TestVpsExtensionConfig cfg;
+    cfg.max_layers_minus1 = 2;
+    cfg.max_layer_id = 4;
+    cfg.layer_id_in_nuh = {3, 2};
+    H26xAnnexBBitstreamBuilder builder(true);
+    BuildVpsWithExtension(builder, cfg);
+
+    parser_.SetStream(builder.data());
+    H265NALU nalu;
+    ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+    int vps_id = -1;
+    EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+  }
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsReservedLayerId63) {
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 2;
+  cfg.max_layer_id = 62;
+  cfg.layer_id_in_nuh = {1, 63};  // 63 is reserved and out of range [0, 62].
+  H26xAnnexBBitstreamBuilder builder(true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  int vps_id = -1;
+  EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsAddLayerSetExceedingMaxLayerIdWidth) {
+  // Strictly increasing layer_id_in_nuh = {1, 2, 3} with vps_max_layer_id = 0
+  // (row width = 1), but an additional layer set containing 3 layers (> 1).
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 3;
+  cfg.max_layer_id = 0;
+  cfg.layer_id_in_nuh = {1, 2, 3};
+  cfg.num_add_layer_sets = 1;
+  cfg.highest_layer_idx_plus1 = {{1, 1}, {1, 1}, {1, 1}};
+  H26xAnnexBBitstreamBuilder builder(true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  int vps_id = -1;
+  EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsUndeclaredLayerInLayerSet) {
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 1;
+  cfg.max_layer_id = 5;
+  cfg.layer_set_1_ids = {5};  // Layer ID 5 is not in layer_id_in_nuh = {0, 1}.
+  cfg.layer_id_in_nuh = {1};
+
+  H26xAnnexBBitstreamBuilder builder(true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  int vps_id = -1;
+  EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsOutOfRangeHighestLayerIdxPlus1) {
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 2;
+  cfg.max_layer_id = 2;
+  cfg.layer_id_in_nuh = {1, 2};
+  // Tree 0 = {0} (size 1), Tree 1 = {1, 2} (size 2). highest_layer_idx_plus1
+  // uses Ceil(Log2(2 + 1)) = 2 bits, so 3 is encodable but out of range [0, 2].
+  cfg.direct_dependencies = {{2, 1}};
+  cfg.num_add_layer_sets = 1;
+  cfg.highest_layer_idx_plus1 = {{2, 3}};
+
+  H26xAnnexBBitstreamBuilder builder(true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  int vps_id = -1;
+  EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+}
+
+TEST_F(H265ParserTest, VpsExtensionRejectsCoreMediaOobLayerConfig) {
+  // Regression test for crbug.com/597318467: 63 layers with vps_max_layer_id
+  // = 60, layer set 1 = {60}, non-increasing layer_id_in_nuh with max 40, and
+  // an additional layer set containing 62 layers.
+  TestVpsExtensionConfig cfg;
+  cfg.max_layers_minus1 = 62;
+  cfg.max_layer_id = 60;
+  cfg.layer_set_1_ids = {60};
+  cfg.layer_id_in_nuh.assign(62, 1);
+  cfg.layer_id_in_nuh[1] = 40;
+  cfg.num_add_layer_sets = 1;
+  cfg.highest_layer_idx_plus1.assign(62, {1, 1});
+
+  H26xAnnexBBitstreamBuilder builder(true);
+  BuildVpsWithExtension(builder, cfg);
+
+  parser_.SetStream(builder.data());
+  H265NALU nalu;
+  ASSERT_EQ(parser_.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  int vps_id = -1;
+  EXPECT_EQ(parser_.ParseVPS(&vps_id), H265Parser::kInvalidStream);
+
+  // Verify the validation is gated behind kExtendedVideoBitstreamValidation.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kExtendedVideoBitstreamValidation);
+  H265Parser unvalidated_parser;
+  unvalidated_parser.SetStream(builder.data());
+  ASSERT_EQ(unvalidated_parser.AdvanceToNextNALU(&nalu), H265Parser::kOk);
+  EXPECT_EQ(unvalidated_parser.ParseVPS(&vps_id), H265Parser::kOk);
 }
 
 }  // namespace media
