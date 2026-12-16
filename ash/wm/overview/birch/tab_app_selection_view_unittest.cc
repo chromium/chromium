@@ -4,11 +4,13 @@
 
 #include "ash/wm/overview/birch/tab_app_selection_view.h"
 
+#include "ash/ambient/ambient_controller.h"
 #include "ash/birch/birch_item_remover.h"
 #include "ash/birch/birch_model.h"
 #include "ash/birch/test_birch_client.h"
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
+#include "ash/public/cpp/ambient/fake_ambient_backend_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/coral/coral_test_util.h"
@@ -33,6 +35,18 @@ class TabAppSelectionViewTest : public AshTestBase {
     birch_client_ = std::make_unique<TestBirchClient>(birch_model);
     birch_model->SetClientAndInit(birch_client_.get());
 
+    // BirchWeatherProvider fetches weather in the morning if a non-stub user is
+    // signed in. On official/branded builds, AmbientController defaults to
+    // AmbientBackendControllerImpl, whose weather request never completes
+    // against TestURLLoaderFactory in unit tests. Install
+    // FakeAmbientBackendControllerImpl so weather fetches complete immediately.
+    // Reset the existing controller first to satisfy
+    // DCHECK(!g_ambient_backend_controller).
+    Shell::Get()->ambient_controller()->set_backend_controller_for_testing(
+        nullptr);
+    Shell::Get()->ambient_controller()->set_backend_controller_for_testing(
+        std::make_unique<FakeAmbientBackendControllerImpl>());
+
     base::RunLoop run_loop;
     birch_model->GetItemRemoverForTest()->SetProtoInitCallbackForTest(
         run_loop.QuitClosure());
@@ -45,6 +59,8 @@ class TabAppSelectionViewTest : public AshTestBase {
   }
 
   void TearDown() override {
+    Shell::Get()->ambient_controller()->set_backend_controller_for_testing(
+        nullptr);
     Shell::Get()->birch_model()->SetClientAndInit(nullptr);
     birch_client_.reset();
     AshTestBase::TearDown();
