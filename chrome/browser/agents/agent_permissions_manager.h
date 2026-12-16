@@ -68,7 +68,7 @@ class AgentPermissionsManager {
       base::RepeatingCallback<const Agent::Conversation*(std::string_view)>;
   // Resolves the ID of a top-level navigable. Returns `std::nullopt` unless
   // the navigable is the main frame of a tab in the agent's profile. The
-  // manager runs this callback only synchronously inside `RequestAccess()` for
+  // manager runs this callback only synchronously inside its own methods for
   // the session it was registered with.
   using NavigableResolver =
       base::RepeatingCallback<std::optional<NavigableInfo>(
@@ -138,11 +138,18 @@ class AgentPermissionsManager {
   // Sets the listener for access that the manager lowers for `session_id`. A
   // null `listener` removes the current one. Does nothing if `session_id` is
   // not registered.
-  //
-  // TODO(b/592594343): Also run the listener when task permissions shrink or
-  // the task stops.
   void SetOnAccessChanged(std::string_view session_id,
                           AccessChangedCallback listener);
+
+  // Re-evaluates granted access for sessions attached to `conversation_id` (or
+  // all registered sessions when `conversation_id` is `std::nullopt`) against
+  // current task permissions, lowering or clearing any grants that exceed what
+  // is now allowed and posting asynchronous notifications with `reason` on the
+  // current `SequencedTaskRunner` to affected sessions' access-changed
+  // listeners. Pending notifications are dropped on unregister, listener
+  // removal, or manager destruction.
+  void ReconcileSessions(std::optional<std::string_view> conversation_id,
+                         std::optional<std::string> reason);
 
   // Enforces a user-initiated actuation pause on `tab` across all registered
   // sessions: lowers any granted navigable mapped to `tab` to the level allowed

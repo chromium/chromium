@@ -1032,6 +1032,124 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, GatesBidiNavigateByTaskOrigins) {
   EXPECT_EQ(CountReceived(*extension, 0), "0");
 }
 
+// Shrinking task permissions or stopping a task notifies the BiDi mapper via
+// `NotifyAccessChanged()`, emits `goog:session.changed`, and blocks subsequent
+// commands that exceed the remaining level.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
+                       RestrictedSessionRevokesAccessOnShrinkAndStop) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* extension = LoadTestExtension(kAgentDriverManifest);
+  ASSERT_TRUE(extension);
+
+  const GURL url = embedded_test_server()->GetURL("a.com", "/title1.html");
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(), url));
+  content::WebContents* tab = GetActiveWebContents();
+  const std::string top_id =
+      tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+
+  ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
+  base::DictValue session = SendCommand(
+      *extension, 0, "session.new",
+      R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})");
+  ASSERT_TRUE(Succeeded(session)) << session;
+  const std::optional<std::string_view> session_id_view =
+      session.FindStrByDottedPath("result.sessionId");
+  ASSERT_TRUE(session_id_view) << session;
+  const std::string session_id(*session_id_view);
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_TRUE(permissions);
+
+  agents::Agent::Conversation conversation;
+  conversation.id = "conv-1";
+  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
+  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
+
+  const tabs::TabHandle tab_handle =
+      tabs::TabInterface::GetFromContents(tab)->GetHandle();
+  agents::Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {tab_handle};
+  ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+
+  // Request separate read and write grants on the tab so downgrading write to
+  // read removes only the write grant.
+  base::DictValue read_grant;
+  read_grant.Set("context", top_id);
+  read_grant.Set("commands",
+                 base::ListValue().Append("browsingContext.locateNodes"));
+  read_grant.Set("events", base::ListValue());
+  base::DictValue write_grant;
+  write_grant.Set("context", top_id);
+  write_grant.Set("commands",
+                  base::ListValue().Append("browsingContext.reload"));
+  write_grant.Set("events", base::ListValue());
+  base::DictValue access_request;
+  access_request.Set("grants", base::ListValue()
+                                   .Append(std::move(read_grant))
+                                   .Append(std::move(write_grant)));
+  base::DictValue access_response =
+      SendCommand(*extension, 0, "goog:session.requestAccess",
+                  *base::WriteJson(access_request));
+  ASSERT_TRUE(Succeeded(access_response)) << access_response;
+
+  // Downgrade the task to read-only: the write grant is revoked and the
+  // extension receives `goog:session.changed` with only the read grant left.
+  agents::Agent::Conversation::Permissions read_only;
+  read_only.allowed_read_tabs = {tab_handle};
+  ASSERT_TRUE(
+      service->UpdateTaskPermissions(extension->id(), "conv-1", read_only));
+
+  base::DictValue shrink_event =
+      base::test::ParseJsonDict(TakeNext(*extension, 0));
+  EXPECT_EQ(shrink_event.FindStr("method"), "goog:session.changed");
+  EXPECT_EQ(shrink_event.FindStrByDottedPath("params.reason"),
+            "Task permissions changed.");
+  const base::ListValue* shrink_grants =
+      shrink_event.FindListByDottedPath("params.grants");
+  ASSERT_TRUE(shrink_grants) << shrink_event;
+  EXPECT_EQ(shrink_grants->size(), 1u);
+
+  base::DictValue reload_params;
+  reload_params.Set("context", top_id);
+  base::DictValue reload_response = SendCommand(
+      *extension, 0, "browsingContext.reload", *base::WriteJson(reload_params));
+  EXPECT_EQ(reload_response.FindStr("error"), "unsupported operation");
+
+  base::DictValue locate_params;
+  locate_params.Set("context", top_id);
+  locate_params.SetByDottedPath("locator.type", "css");
+  locate_params.SetByDottedPath("locator.value", "body");
+  base::DictValue locate_response =
+      SendCommand(*extension, 0, "browsingContext.locateNodes",
+                  *base::WriteJson(locate_params));
+  EXPECT_TRUE(Succeeded(locate_response)) << locate_response;
+
+  // Stopping the task revokes the remaining read grant too.
+  ASSERT_TRUE(service->StopTask(extension->id(), "conv-1"));
+
+  base::DictValue stop_event =
+      base::test::ParseJsonDict(TakeNext(*extension, 0));
+  EXPECT_EQ(stop_event.FindStr("method"), "goog:session.changed");
+  EXPECT_EQ(stop_event.FindStrByDottedPath("params.reason"),
+            "The task stopped.");
+  const base::ListValue* stop_grants =
+      stop_event.FindListByDottedPath("params.grants");
+  ASSERT_TRUE(stop_grants) << stop_event;
+  EXPECT_TRUE(stop_grants->empty());
+
+  base::DictValue locate_after_stop =
+      SendCommand(*extension, 0, "browsingContext.locateNodes",
+                  *base::WriteJson(locate_params));
+  EXPECT_EQ(locate_after_stop.FindStr("error"), "unsupported operation");
+
+  ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
+  ASSERT_TRUE(WaitForConnectionCount(0));
+}
+
 }  // namespace
 
 }  // namespace extensions

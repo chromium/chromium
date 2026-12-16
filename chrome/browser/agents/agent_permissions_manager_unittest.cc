@@ -522,6 +522,150 @@ TEST_F(AgentPermissionsManagerTest,
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-2"), std::nullopt);
 }
 
+// `ReconcileSessions()` lowers or clears granted access when task permissions
+// shrink or the task stops, notifies only affected sessions, and refuses
+// in-flight requests whose target access was lowered.
+TEST_F(AgentPermissionsManagerTest, ReconcileSessionsRevokesGrants) {
+  AddConversationWithTask("conv-1").permissions.allowed_write_tabs = {
+      tabs::TabHandle(1), tabs::TabHandle(2)};
+  AddConversationWithTask("conv-2").permissions.allowed_write_tabs = {
+      tabs::TabHandle(3)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  navigables_["nav-3"] = {.tab = tabs::TabHandle(3)};
+
+  RegisterAndAttach("session-1", "conv-1");
+  RegisterAndAttach("session-2", "conv-2");
+
+  struct AccessChange {
+    NavigableAccessLevels navigables;
+    std::optional<std::string> reason;
+  };
+  std::vector<AccessChange> changes1;
+  std::vector<AccessChange> changes2;
+  manager_.SetOnAccessChanged(
+      "session-1", base::BindRepeating(
+                       [](std::vector<AccessChange>* out,
+                          const NavigableAccessLevels& navigables,
+                          std::optional<std::string> reason) {
+                         out->push_back({navigables, std::move(reason)});
+                       },
+                       &changes1));
+  manager_.SetOnAccessChanged(
+      "session-2", base::BindRepeating(
+                       [](std::vector<AccessChange>* out,
+                          const NavigableAccessLevels& navigables,
+                          std::optional<std::string> reason) {
+                         out->push_back({navigables, std::move(reason)});
+                       },
+                       &changes2));
+
+  ASSERT_TRUE(RequestAccess("session-1", {{"nav-1", TabAccessLevel::kWrite},
+                                          {"nav-2", TabAccessLevel::kWrite}})
+                  .approved);
+  ASSERT_TRUE(
+      RequestAccess("session-2", {{"nav-3", TabAccessLevel::kWrite}}).approved);
+
+  // Reconciling with unchanged or expanded permissions does not notify.
+  conversations_[0].active_task->permissions.allowed_read_tabs = {
+      tabs::TabHandle(1)};
+  manager_.ReconcileSessions("conv-1", "unchanged");
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(changes1.empty());
+  EXPECT_TRUE(changes2.empty());
+
+  // Downgrade tab 1 to read-only and remove tab 2 completely. Granted access
+  // updates immediately while the listener runs asynchronously.
+  conversations_[0].active_task->permissions.allowed_write_tabs.clear();
+  conversations_[0].active_task->permissions.allowed_read_tabs = {
+      tabs::TabHandle(1)};
+  manager_.ReconcileSessions("conv-1", "Task permissions changed.");
+  EXPECT_TRUE(changes1.empty());
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kRead}}));
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes1.size(), 1u);
+  EXPECT_EQ(changes1[0].navigables,
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kRead},
+                                   {"nav-2", TabAccessLevel::kNone}}));
+  EXPECT_EQ(changes1[0].reason, "Task permissions changed.");
+  EXPECT_TRUE(changes2.empty());
+
+  // Start an in-flight RequestAccess on nav-1, then stop the task before the
+  // posted reply runs: the in-flight request must be refused and the remaining
+  // grant revoked asynchronously.
+  base::test::TestFuture<RequestAccessResult> inflight_future;
+  manager_.RequestAccess("session-1", {{"nav-1", TabAccessLevel::kRead}},
+                         inflight_future.GetCallback());
+  conversations_[0].active_task.reset();
+  manager_.ReconcileSessions("conv-1", "The task stopped.");
+  EXPECT_EQ(changes1.size(), 1u);
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            NavigableAccessLevels());
+  RequestAccessResult inflight_result = inflight_future.Take();
+  EXPECT_FALSE(inflight_result.approved);
+  EXPECT_TRUE(inflight_result.reason.has_value());
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes1.size(), 2u);
+  EXPECT_EQ(changes1[1].navigables,
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kNone}}));
+  EXPECT_EQ(changes1[1].reason, "The task stopped.");
+  EXPECT_TRUE(changes2.empty());
+
+  // Subsequent actuation pause on the revoked tab emits nothing since
+  // `granted_tabs` was cleared along with `granted_access`.
+  paused_tabs_.insert(tabs::TabHandle(1));
+  manager_.OnTabActuationPaused(tabs::TabHandle(1));
+  EXPECT_EQ(changes1.size(), 2u);
+}
+
+// `ReconcileSessions(std::nullopt, ...)` delivers notifications asynchronously
+// and drops pending notifications for sessions that are unregistered or whose
+// listener is cleared before delivery.
+TEST_F(AgentPermissionsManagerTest,
+       ReconcileSessionsDropsPendingNotificationOnUnregister) {
+  AddConversationWithTask("conv-1").permissions.allowed_write_tabs = {
+      tabs::TabHandle(1)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  RegisterAndAttach("session-1", "conv-1");
+  RegisterAndAttach("session-2", "conv-1");
+  RegisterAndAttach("session-3", "conv-1");
+  ASSERT_TRUE(
+      RequestAccess("session-1", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+  ASSERT_TRUE(
+      RequestAccess("session-2", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+  ASSERT_TRUE(
+      RequestAccess("session-3", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+
+  bool session1_notified = false;
+  bool session2_notified = false;
+  bool session3_notified = false;
+  auto record = [](bool* notified, const NavigableAccessLevels&,
+                   std::optional<std::string>) { *notified = true; };
+  manager_.SetOnAccessChanged("session-1",
+                              base::BindRepeating(record, &session1_notified));
+  manager_.SetOnAccessChanged("session-2",
+                              base::BindRepeating(record, &session2_notified));
+  manager_.SetOnAccessChanged("session-3",
+                              base::BindRepeating(record, &session3_notified));
+
+  conversations_[0].active_task.reset();
+  manager_.ReconcileSessions(std::nullopt, "The conversation ended.");
+  // Listeners are not invoked synchronously.
+  EXPECT_FALSE(session1_notified);
+  EXPECT_FALSE(session2_notified);
+  EXPECT_FALSE(session3_notified);
+
+  manager_.UnregisterSession("session-2");
+  manager_.SetOnAccessChanged("session-3", {});
+  task_environment_.RunUntilIdle();
+
+  EXPECT_TRUE(session1_notified);
+  EXPECT_FALSE(session2_notified);
+  EXPECT_FALSE(session3_notified);
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-2"), std::nullopt);
+}
+
 // `RequestAccess()` CHECK-fails for an unregistered session, and
 // `SetOnAccessChanged()` ignores it.
 TEST(AgentPermissionsManagerDeathTest,

@@ -109,6 +109,13 @@ struct AgentPermissionsManager::SessionState {
     std::move(callback).Run({.approved = true});
   }
 
+  void DeliverAccessChanged(NavigableAccessLevels lowered,
+                            std::optional<std::string> reason) {
+    if (access_changed_listener) {
+      access_changed_listener.Run(lowered, std::move(reason));
+    }
+  }
+
   // Safe because `AgentPermissionsManager` owns `SessionState`.
   const raw_ref<const AgentPermissionsManager> manager;
   NavigableResolver navigable_resolver;
@@ -215,6 +222,49 @@ void AgentPermissionsManager::SetOnAccessChanged(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (SessionState* session = base::FindPtrOrNull(sessions_, session_id)) {
     session->access_changed_listener = std::move(listener);
+  }
+}
+
+void AgentPermissionsManager::ReconcileSessions(
+    std::optional<std::string_view> conversation_id,
+    std::optional<std::string> reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (auto& [session_id, session] : sessions_) {
+    if (conversation_id.has_value() &&
+        session->conversation_id != *conversation_id) {
+      continue;
+    }
+    const Agent::Conversation::Task* task =
+        session->conversation_id ? GetActiveTask(*session->conversation_id)
+                                 : nullptr;
+    NavigableAccessLevels lowered;
+    for (auto it = session->granted_access.begin();
+         it != session->granted_access.end();) {
+      TabAccessLevel allowed = TabAccessLevel::kNone;
+      if (task && session->navigable_resolver) {
+        if (std::optional<NavigableInfo> navigable =
+                session->navigable_resolver.Run(it->first)) {
+          allowed = GetAllowedAccessLevel(*task, navigable->tab,
+                                          IsTabActuationPaused(navigable->tab));
+        }
+      }
+      if (allowed < it->second) {
+        lowered.emplace(it->first, allowed);
+        if (allowed == TabAccessLevel::kNone) {
+          session->granted_tabs.erase(it->first);
+          it = session->granted_access.erase(it);
+          continue;
+        }
+        it->second = allowed;
+      }
+      ++it;
+    }
+    if (!lowered.empty() && session->access_changed_listener) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&SessionState::DeliverAccessChanged,
+                                    session->weak_factory.GetWeakPtr(),
+                                    std::move(lowered), reason));
+    }
   }
 }
 

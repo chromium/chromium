@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -94,6 +95,11 @@ namespace {
 
 // Matches the 16 dip size used by extension action icons in the toolbar.
 constexpr int kAgentIconSizeDip = extension_misc::EXTENSION_ICON_BITTY;
+
+constexpr char kTaskStoppedReason[] = "The task stopped.";
+constexpr char kTaskPermissionsChangedReason[] = "Task permissions changed.";
+constexpr char kTaskReplacedReason[] = "The task changed.";
+constexpr char kConversationEndedReason[] = "The conversation ended.";
 
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
@@ -456,6 +462,21 @@ bool AgentService::SetConversations(
     SyncReplacedConversationsTabGroups(extension_id, previous_conversations,
                                        replaced_task_ids);
 #endif  // !BUILDFLAG(IS_ANDROID)
+    if (AgentPermissionsManager* manager =
+            GetPermissionsManager(extension_id)) {
+      base::flat_set<std::string_view> current_ids;
+      current_ids.reserve(agent->conversations.size());
+      for (const Agent::Conversation& conversation : agent->conversations) {
+        current_ids.insert(conversation.id);
+      }
+      for (const Agent::Conversation& existing : previous_conversations) {
+        if (!current_ids.contains(existing.id)) {
+          manager->ReconcileSessions(existing.id, kConversationEndedReason);
+        } else if (replaced_task_ids.contains(existing.id)) {
+          manager->ReconcileSessions(existing.id, kTaskReplacedReason);
+        }
+      }
+    }
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
@@ -562,6 +583,11 @@ bool AgentService::UpdateTaskPermissions(
 #if !BUILDFLAG(IS_ANDROID)
     SyncConversationTabGroup(extension_id, conversation_id);
 #endif  // !BUILDFLAG(IS_ANDROID)
+    if (AgentPermissionsManager* manager =
+            GetPermissionsManager(extension_id)) {
+      manager->ReconcileSessions(conversation_id,
+                                 kTaskPermissionsChangedReason);
+    }
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
@@ -604,6 +630,9 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
                                                    conversation_id);
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
+  if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
+    manager->ReconcileSessions(conversation_id, kTaskStoppedReason);
+  }
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
 }
@@ -953,6 +982,9 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     tab_group_coordinator_->ClearAllState();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
+  for (const auto& [extension_id, manager] : permissions_managers_) {
+    manager->ReconcileSessions(std::nullopt, std::nullopt);
+  }
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 

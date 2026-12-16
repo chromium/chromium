@@ -603,6 +603,121 @@ TEST_F(AgentServiceTest, PermissionsManagerEvaluatesActiveTaskPermissions) {
   EXPECT_FALSE(RequestAccess(manager, "session-1", requested).approved);
 }
 
+TEST_F(AgentServiceTest, PermissionsManagerNotifiedOnTaskShrinkStopAndRemoval) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1", "conv-2"});
+  AgentPermissionsManager* manager =
+      RegisterAndAttachSession(service, id, "session-1", "conv-1");
+  ASSERT_NE(nullptr, manager);
+  ASSERT_EQ(manager,
+            RegisterAndAttachSession(service, id, "session-2", "conv-2"));
+
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+
+  std::vector<std::pair<NavigableAccessLevels, std::optional<std::string>>>
+      changes1;
+  std::vector<std::pair<NavigableAccessLevels, std::optional<std::string>>>
+      changes2;
+  manager->SetOnAccessChanged(
+      "session-1",
+      base::BindRepeating(
+          [](std::vector<std::pair<NavigableAccessLevels,
+                                   std::optional<std::string>>>* out,
+             const NavigableAccessLevels& navigables,
+             std::optional<std::string> reason) {
+            out->emplace_back(navigables, std::move(reason));
+          },
+          &changes1));
+  manager->SetOnAccessChanged(
+      "session-2",
+      base::BindRepeating(
+          [](std::vector<std::pair<NavigableAccessLevels,
+                                   std::optional<std::string>>>* out,
+             const NavigableAccessLevels& navigables,
+             std::optional<std::string> reason) {
+            out->emplace_back(navigables, std::move(reason));
+          },
+          &changes2));
+
+  Agent::Conversation::Task task1;
+  task1.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
+  ASSERT_TRUE(service->StartTask(id, "conv-1", task1));
+  Agent::Conversation::Task task2;
+  task2.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
+  ASSERT_TRUE(service->StartTask(id, "conv-2", task2));
+
+  ASSERT_TRUE(
+      RequestAccess(manager, "session-1", {{"nav-1", TabAccessLevel::kWrite}})
+          .approved);
+  ASSERT_TRUE(
+      RequestAccess(manager, "session-2", {{"nav-2", TabAccessLevel::kWrite}})
+          .approved);
+
+  // Downgrading tab 1 from write to read notifies session-1 asynchronously.
+  Agent::Conversation::Permissions read_only;
+  read_only.allowed_read_tabs = {tabs::TabHandle(1)};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "conv-1", read_only));
+  EXPECT_TRUE(changes1.empty());
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes1.size(), 1u);
+  EXPECT_EQ(changes1[0].first,
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kRead}}));
+  EXPECT_EQ(changes1[0].second, "Task permissions changed.");
+  EXPECT_TRUE(changes2.empty());
+
+  // Stopping conv-1's task revokes remaining read access on session-1.
+  ASSERT_TRUE(service->StopTask(id, "conv-1"));
+  EXPECT_EQ(changes1.size(), 1u);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes1.size(), 2u);
+  EXPECT_EQ(changes1[1].first,
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kNone}}));
+  EXPECT_EQ(changes1[1].second, "The task stopped.");
+  EXPECT_TRUE(changes2.empty());
+
+  // A metadata-only SetConversations() update (e.g. title change) or removing
+  // an unrelated conversation does not reconcile untouched conversations, even
+  // if a previously granted navigable is no longer resolvable (e.g. its tab
+  // closed in the meantime).
+  navigables_.erase("nav-2");
+  Agent::Conversation conv1_kept;
+  conv1_kept.id = "conv-1";
+  Agent::Conversation conv2_renamed;
+  conv2_renamed.id = "conv-2";
+  conv2_renamed.title = u"Updated Title";
+  ASSERT_TRUE(service->SetConversations(id, {conv1_kept, conv2_renamed}));
+  ASSERT_TRUE(service->SetConversations(id, {conv2_renamed}));
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(changes2.empty());
+
+  // Replacing conv-2's active task via SetConversations() reconciles conv-2
+  // with the task-changed reason. Restore nav-2 so we specifically verify a
+  // write->read permission shrink on task replacement.
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  Agent::Conversation conv2_replaced = conv2_renamed;
+  conv2_replaced.active_task = MakeTask({}, {tabs::TabHandle(2)});
+  ASSERT_TRUE(service->SetConversations(id, {conv2_replaced}));
+  EXPECT_TRUE(changes2.empty());
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes2.size(), 1u);
+  EXPECT_EQ(changes2[0].first,
+            NavigableAccessLevels({{"nav-2", TabAccessLevel::kRead}}));
+  EXPECT_EQ(changes2[0].second, "The task changed.");
+
+  // Dropping conv-2 via SetConversations() revokes session-2's remaining access
+  // with the conversation-ended reason.
+  ASSERT_TRUE(service->SetConversations(id, {}));
+  EXPECT_EQ(changes2.size(), 1u);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes2.size(), 2u);
+  EXPECT_EQ(changes2[1].first,
+            NavigableAccessLevels({{"nav-2", TabAccessLevel::kNone}}));
+  EXPECT_EQ(changes2[1].second, "The conversation ended.");
+}
+
 TEST_F(AgentServiceTest, SetAgentsForTesting) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
