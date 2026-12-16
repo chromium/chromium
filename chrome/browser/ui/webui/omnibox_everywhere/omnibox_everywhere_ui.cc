@@ -49,6 +49,7 @@
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_pref_observer.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/plural_string_provider.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
@@ -479,6 +480,12 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
   source->AddBoolean("composeboxEnergyEffectAnimationEnabled", true);
   source->AddBoolean("contextButtonShapeIsOblong",
                      omnibox::kContextButtonShapeIsOblong.Get());
+  // Where the system picker is used, the page shows one window chip that opens
+  // it instead of a chip per window.
+  source->AddBoolean(
+      "windowChipsUseNativePicker",
+      base::FeatureList::IsEnabled(omnibox::kOmniboxEverywhereSmartChips) &&
+          ContextualSearchboxScreenshareController::UsesNativePicker());
 
   ui::TrackedElementHandlerDocumentSingleton::Register(
       this, {kOmniboxEverywhereLensButtonElementId});
