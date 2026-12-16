@@ -8,7 +8,6 @@
 #include <tuple>
 #include <utility>
 
-#include "ash/constants/ash_features.h"
 #include "ash/public/cpp/network_icon_image_source.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/strings/grit/ash_strings.h"
@@ -397,14 +396,12 @@ bool NetworkIconImpl::UpdateWirelessStrengthIndex(
 bool NetworkIconImpl::UpdateCellularState(
     const NetworkStateProperties* network) {
   bool dirty = false;
-  if (!features::IsSeparateNetworkIconsEnabled()) {
-    const Badge technology_badge = BadgeForNetworkTechnology(
-        network, GetDefaultColorForIconType(color_provider_, icon_type_));
-    if (technology_badge != technology_badge_) {
-      VLOG(2) << "New technology badge.";
-      technology_badge_ = technology_badge;
-      dirty = true;
-    }
+  const Badge technology_badge = BadgeForNetworkTechnology(
+      network, GetDefaultColorForIconType(color_provider_, icon_type_));
+  if (technology_badge != technology_badge_) {
+    VLOG(2) << "New technology badge.";
+    technology_badge_ = technology_badge;
+    dirty = true;
   }
 
   bool roaming = network->type_state->get_cellular()->roaming;
@@ -432,7 +429,7 @@ void NetworkIconImpl::GetBadges(const NetworkStateProperties* network,
     // technology_badge_ is set in UpdateCellularState.
     if (is_connected && network->type_state->get_cellular()->roaming) {
       badges->top_left = {&kNetworkBadgeRoamingIcon, icon_color};
-    } else if (is_connected && !features::IsSeparateNetworkIconsEnabled()) {
+    } else if (is_connected) {
       // Only show technology badge when connected and roaming is not active.
       badges->top_left = technology_badge_;
     }
@@ -643,14 +640,6 @@ gfx::ImageSkia GetConnectedNetworkWithConnectingVpnImage(
       SkColorSetA(GetDefaultColorForIconType(color_provider, icon_type),
                   0xFF * animation)};
   return CreateNetworkIconImage(icon, badges);
-}
-
-gfx::ImageSkia GetDisconnectedImageForNetworkType(
-    const ui::ColorProvider* color_provider,
-    NetworkType network_type,
-    IconType icon_type) {
-  return GetBasicImage(color_provider, icon_type, network_type,
-                       false /* connected */);
 }
 
 std::u16string GetLabelForNetworkList(const NetworkStateProperties* network) {

@@ -9,7 +9,7 @@
 
 #include "ash/ash_export.h"
 #include "ash/public/cpp/session/session_observer.h"
-#include "ash/system/network/active_network_icon.h"
+#include "ash/system/network/network_icon.h"
 #include "ash/system/network/network_icon_animation_observer.h"
 #include "ash/system/network/tray_network_state_observer.h"
 #include "ash/system/tray/tray_item_view.h"
@@ -17,8 +17,7 @@
 namespace ash {
 
 // View class containing an ImageView for a network icon in the tray.
-// The ActiveNetworkIcon::Type parameter determines what type of icon is
-// displayed. Generation and update of the icon is handled by ActiveNetworkIcon.
+// Generation and update of the icon is handled by ActiveNetworkIcon.
 class ASH_EXPORT NetworkTrayView : public TrayItemView,
                                    public network_icon::AnimationObserver,
                                    public SessionObserver,
@@ -31,7 +30,7 @@ class ASH_EXPORT NetworkTrayView : public TrayItemView,
 
   ~NetworkTrayView() override;
 
-  NetworkTrayView(Shelf* shelf, ActiveNetworkIcon::Type type);
+  explicit NetworkTrayView(Shelf* shelf);
 
   std::u16string GetAccessibleNameString() const;
 
@@ -65,8 +64,6 @@ class ASH_EXPORT NetworkTrayView : public TrayItemView,
 
   // Gets the icon type to paint different icons for different states.
   network_icon::IconType GetIconType();
-
-  ActiveNetworkIcon::Type type_;
 
   // The description provided by GetAccessibleNodeData. For wifi networks this
   // is the signal strength of the network. Otherwise it is empty.

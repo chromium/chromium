@@ -5,7 +5,6 @@
 #include "ash/system/network/active_network_icon.h"
 
 #include "ash/public/cpp/network_config_service.h"
-#include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/model/system_tray_model.h"
@@ -18,7 +17,6 @@
 #include "chromeos/services/network_config/public/cpp/cros_network_config_util.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/color/color_provider.h"
-#include "ui/gfx/paint_vector_icon.h"
 
 using chromeos::network_config::mojom::ActivationStateType;
 using chromeos::network_config::mojom::ConnectionStateType;
@@ -46,23 +44,10 @@ ActiveNetworkIcon::~ActiveNetworkIcon() {
   model_->RemoveObserver(this);
 }
 
-void ActiveNetworkIcon::GetConnectionStatusStrings(Type type,
-                                                   std::u16string* a11y_name,
+void ActiveNetworkIcon::GetConnectionStatusStrings(std::u16string* a11y_name,
                                                    std::u16string* a11y_desc,
                                                    std::u16string* tooltip) {
-  const NetworkStateProperties* network = nullptr;
-  switch (type) {
-    case Type::kSingle:
-      network = model_->default_network();
-      break;
-    case Type::kPrimary:
-      // TODO(902409): Provide strings for technology or connecting.
-      network = model_->default_network();
-      break;
-    case Type::kCellular:
-      network = model_->active_cellular();
-      break;
-  }
+  const NetworkStateProperties* network = model_->default_network();
 
   std::u16string network_name;
   if (network) {
@@ -153,22 +138,6 @@ void ActiveNetworkIcon::GetConnectionStatusStrings(Type type,
 
 gfx::ImageSkia ActiveNetworkIcon::GetImage(
     const ui::ColorProvider* color_provider,
-    Type type,
-    network_icon::IconType icon_type,
-    bool* animating) {
-  switch (type) {
-    case Type::kSingle:
-      return GetSingleImage(color_provider, icon_type, animating);
-    case Type::kPrimary:
-      return GetDualImagePrimary(color_provider, icon_type, animating);
-    case Type::kCellular:
-      return GetDualImageCellular(color_provider, icon_type, animating);
-  }
-  NOTREACHED();
-}
-
-gfx::ImageSkia ActiveNetworkIcon::GetSingleImage(
-    const ui::ColorProvider* color_provider,
     network_icon::IconType icon_type,
     bool* animating) {
   // If no network, check for cellular initializing.
@@ -181,65 +150,6 @@ gfx::ImageSkia ActiveNetworkIcon::GetSingleImage(
   }
   return GetDefaultImageImpl(color_provider, default_network, icon_type,
                              animating);
-}
-
-gfx::ImageSkia ActiveNetworkIcon::GetDualImagePrimary(
-    const ui::ColorProvider* color_provider,
-    network_icon::IconType icon_type,
-    bool* animating) {
-  const NetworkStateProperties* default_network = model_->default_network();
-  if (default_network && default_network->type == NetworkType::kCellular) {
-    if (chromeos::network_config::StateIsConnected(
-            default_network->connection_state)) {
-      // TODO(902409): Show proper technology badges.
-      if (animating)
-        *animating = false;
-      return gfx::CreateVectorIcon(
-          kNetworkBadgeTechnologyLteIcon,
-          network_icon::GetDefaultColorForIconType(color_provider, icon_type));
-    }
-    // If Cellular is connecting, use the active non cellular network.
-    return GetDefaultImageImpl(color_provider, model_->active_non_cellular(),
-                               icon_type, animating);
-  }
-  return GetDefaultImageImpl(color_provider, default_network, icon_type,
-                             animating);
-}
-
-gfx::ImageSkia ActiveNetworkIcon::GetDualImageCellular(
-    const ui::ColorProvider* color_provider,
-    network_icon::IconType icon_type,
-    bool* animating) {
-  if (model_->GetDeviceState(NetworkType::kCellular) ==
-      DeviceStateType::kUnavailable) {
-    if (animating)
-      *animating = false;
-    return gfx::ImageSkia();
-  }
-
-  if (cellular_uninitialized_msg_ != 0) {
-    if (animating)
-      *animating = true;
-    return network_icon::GetConnectingImageForNetworkType(
-        color_provider, NetworkType::kCellular, icon_type);
-  }
-
-  const NetworkStateProperties* active_cellular = model_->active_cellular();
-  if (!active_cellular) {
-    if (animating)
-      *animating = false;
-    // For the `kCellular` icon in the `UnifiedSystemTray`: if the tray is
-    // active, the icon type should be used to get the correct color.
-    if (icon_type != network_icon::IconType::ICON_TYPE_TRAY_ACTIVE) {
-      icon_type = network_icon::IconType::ICON_TYPE_LIST;
-    }
-    return network_icon::GetDisconnectedImageForNetworkType(
-        color_provider, NetworkType::kCellular, icon_type);
-  }
-
-  return network_icon::GetImageForNonVirtualNetwork(
-      color_provider, active_cellular, icon_type, false /* show_vpn_badge */,
-      animating);
 }
 
 gfx::ImageSkia ActiveNetworkIcon::GetDefaultImageImpl(

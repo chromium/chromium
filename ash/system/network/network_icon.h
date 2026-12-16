@@ -118,12 +118,6 @@ gfx::ImageSkia GetConnectedNetworkWithConnectingVpnImage(
         connected_network,
     IconType icon_type);
 
-// Returns the disconnected image for a shill network type.
-gfx::ImageSkia GetDisconnectedImageForNetworkType(
-    const ui::ColorProvider* color_provider,
-    chromeos::network_config::mojom::NetworkType network_type,
-    IconType icon_type);
-
 // Returns the label for |network| when displayed in a list.
 ASH_EXPORT std::u16string GetLabelForNetworkList(
     const chromeos::network_config::mojom::NetworkStateProperties* network);

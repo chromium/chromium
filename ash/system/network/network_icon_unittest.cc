@@ -118,9 +118,8 @@ class NetworkIconTest : public AshTestBase {
   }
 
   gfx::ImageSkia GetDefaultNetworkImage(IconType icon_type, bool* animating) {
-    return active_network_icon_->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type, animating);
+    return active_network_icon_->GetImage(GetColorProvider(), icon_type,
+                                          animating);
   }
 
   // The icon for a Tether network should be the same as one for a cellular

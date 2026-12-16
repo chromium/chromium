@@ -1302,10 +1302,6 @@ BASE_FEATURE(kSeaPenUseExptTemplate, base::FEATURE_DISABLED_BY_DEFAULT);
 // (SEAMLESS_REFRESH_RATE_SWITCHING in cros_config_proto_converter.py).
 BASE_FEATURE(kSeamlessRefreshRateSwitching, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables displaying separate network icons for different networks types.
-// https://crbug.com/902409
-BASE_FEATURE(kSeparateNetworkIcons, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // With this feature enabled, the shortcut app badge is painted in the UI
 // instead of being part of the shortcut app icon.
 BASE_FEATURE(kSeparateWebAppShortcutBadgeIcon,
@@ -2421,10 +2417,6 @@ bool IsSeaPenTextInputTranslationEnabled() {
 bool IsSeaPenUseExptTemplateEnabled() {
   return IsSeaPenEnabled() &&
          base::FeatureList::IsEnabled(kSeaPenUseExptTemplate);
-}
-
-bool IsSeparateNetworkIconsEnabled() {
-  return base::FeatureList::IsEnabled(kSeparateNetworkIcons);
 }
 
 bool IsSeparateWebAppShortcutBadgeIconEnabled() {

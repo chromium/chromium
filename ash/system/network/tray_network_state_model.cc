@@ -222,29 +222,19 @@ void TrayNetworkStateModel::OnGetDeviceStateList(
 
 void TrayNetworkStateModel::UpdateActiveNetworks(
     std::vector<NetworkStatePropertiesPtr> networks) {
-  active_cellular_.reset();
   active_vpn_.reset();
 
   const NetworkStatePropertiesPtr* connected_network = nullptr;
-  const NetworkStatePropertiesPtr* connected_non_cellular = nullptr;
   const NetworkStatePropertiesPtr* connecting_network = nullptr;
-  const NetworkStatePropertiesPtr* connecting_non_cellular = nullptr;
   for (const NetworkStatePropertiesPtr& network : networks) {
     if (network->type == NetworkType::kVPN) {
       if (!active_vpn_)
         active_vpn_ = network.Clone();
       continue;
     }
-    if (network->type == NetworkType::kCellular) {
-      if (!active_cellular_)
-        active_cellular_ = network.Clone();
-    }
     if (chromeos::network_config::StateIsConnected(network->connection_state)) {
       if (!connected_network)
         connected_network = &network;
-      if (!connected_non_cellular && network->type != NetworkType::kCellular) {
-        connected_non_cellular = &network;
-      }
       continue;
     }
     // Active non connected networks are connecting.
@@ -252,9 +242,6 @@ void TrayNetworkStateModel::UpdateActiveNetworks(
             network.get(), NetworkType::kWireless)) {
       if (!connecting_network)
         connecting_network = &network;
-      if (!connecting_non_cellular && network->type != NetworkType::kCellular) {
-        connecting_non_cellular = &network;
-      }
     }
   }
 
@@ -269,9 +256,6 @@ void TrayNetworkStateModel::UpdateActiveNetworks(
       GetConnectingOrConnected(connecting_network, connected_network);
   VLOG_IF(2, default_network_)
       << __func__ << ": Default network: " << default_network_->name;
-
-  active_non_cellular_ =
-      GetConnectingOrConnected(connecting_non_cellular, connected_non_cellular);
 }
 
 void TrayNetworkStateModel::OnGetVirtualNetworks(

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/webui/ash/internet/internet_detail_dialog.h"
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/url_constants.h"
 #include "ash/public/cpp/connectivity_services.h"
 #include "ash/public/cpp/network_config_service.h"
@@ -173,8 +172,7 @@ InternetDetailDialogUI::InternetDetailDialogUI(content::WebUI* web_ui)
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, ash::kChromeUIInternetDetailDialogHost);
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
-  source->AddBoolean("showTechnologyBadge",
-                     !features::IsSeparateNetworkIconsEnabled());
+  source->AddBoolean("showTechnologyBadge", true);
   cellular_setup::AddNonStringLoadTimeData(source);
   AddInternetStrings(source);
   source->AddLocalizedString("title", IDS_SETTINGS_INTERNET_DETAIL);

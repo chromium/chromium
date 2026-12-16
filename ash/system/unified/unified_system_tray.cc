@@ -114,17 +114,8 @@ UnifiedSystemTray::UnifiedSystemTray(Shelf* shelf)
   hotspot_tray_view_ =
       AddTrayItemToContainer(std::make_unique<HotspotTrayView>(shelf));
 
-  if (features::IsSeparateNetworkIconsEnabled()) {
-    AddTrayItemToContainer(std::make_unique<NetworkTrayView>(
-        shelf, ActiveNetworkIcon::Type::kCellular));
-    network_tray_view_ =
-        AddTrayItemToContainer(std::make_unique<NetworkTrayView>(
-            shelf, ActiveNetworkIcon::Type::kPrimary));
-  } else {
-    network_tray_view_ =
-        AddTrayItemToContainer(std::make_unique<NetworkTrayView>(
-            shelf, ActiveNetworkIcon::Type::kSingle));
-  }
+  network_tray_view_ =
+      AddTrayItemToContainer(std::make_unique<NetworkTrayView>(shelf));
 
   power_tray_view_ =
       AddTrayItemToContainer(std::make_unique<PowerTrayView>(shelf));

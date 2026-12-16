@@ -22,8 +22,7 @@
 
 namespace ash {
 
-NetworkTrayView::NetworkTrayView(Shelf* shelf, ActiveNetworkIcon::Type type)
-    : TrayItemView(shelf), type_(type) {
+NetworkTrayView::NetworkTrayView(Shelf* shelf) : TrayItemView(shelf) {
   Shell::Get()->system_tray_model()->network_state_model()->AddObserver(this);
   Shell::Get()->session_controller()->AddObserver(this);
   CreateImageView();
@@ -94,7 +93,7 @@ void NetworkTrayView::UpdateNetworkStateHandlerIcon() {
   bool animating = false;
   gfx::ImageSkia image =
       Shell::Get()->system_tray_model()->active_network_icon()->GetImage(
-          GetColorProvider(), type_, GetIconType(), &animating);
+          GetColorProvider(), GetIconType(), &animating);
   bool show_in_tray = !image.isNull();
   UpdateIcon(show_in_tray, image);
   if (animating) {
@@ -111,8 +110,8 @@ void NetworkTrayView::UpdateConnectionStatus(bool notify_a11y) {
   Shell::Get()
       ->system_tray_model()
       ->active_network_icon()
-      ->GetConnectionStatusStrings(type_, &accessible_name,
-                                   &accessible_description_, &tooltip);
+      ->GetConnectionStatusStrings(&accessible_name, &accessible_description_,
+                                   &tooltip);
   GetViewAccessibility().SetName(accessible_name);
   if (notify_a11y && !accessible_name.empty() &&
       accessible_name != prev_accessible_name) {

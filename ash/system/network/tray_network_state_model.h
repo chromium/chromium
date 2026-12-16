@@ -65,14 +65,6 @@ class ASH_EXPORT TrayNetworkStateModel {
   default_network() const {
     return default_network_.get();
   }
-  const chromeos::network_config::mojom::NetworkStateProperties*
-  active_non_cellular() const {
-    return active_non_cellular_.get();
-  }
-  const chromeos::network_config::mojom::NetworkStateProperties*
-  active_cellular() const {
-    return active_cellular_.get();
-  }
   const chromeos::network_config::mojom::NetworkStateProperties* active_vpn()
       const {
     return active_vpn_.get();
@@ -125,9 +117,6 @@ class ASH_EXPORT TrayNetworkStateModel {
                  chromeos::network_config::mojom::DeviceStatePropertiesPtr>
       devices_;
   chromeos::network_config::mojom::NetworkStatePropertiesPtr default_network_;
-  chromeos::network_config::mojom::NetworkStatePropertiesPtr
-      active_non_cellular_;
-  chromeos::network_config::mojom::NetworkStatePropertiesPtr active_cellular_;
   chromeos::network_config::mojom::NetworkStatePropertiesPtr active_vpn_;
   chromeos::network_config::mojom::GlobalPolicyPtr global_policy_;
   bool has_vpn_ = false;

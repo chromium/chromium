@@ -1102,8 +1102,7 @@ void InternetSection::AddLoadTimeData(content::WebUIDataSource* html_source) {
       "bypassConnectivityCheck",
       base::FeatureList::IsEnabled(
           features::kCellularBypassESimInstallationConnectivityCheck));
-  html_source->AddBoolean("showTechnologyBadge",
-                          !ash::features::IsSeparateNetworkIconsEnabled());
+  html_source->AddBoolean("showTechnologyBadge", true);
 
   html_source->AddString("networkGoogleNameserversLearnMoreUrl",
                          ash::external_urls::kGoogleNameserversLearnMoreURL);

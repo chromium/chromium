@@ -695,7 +695,6 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectTooltips) {
   SetupEthernet();
 
   active_network_icon->GetConnectionStatusStrings(
-      ActiveNetworkIcon::Type::kSingle,
       /*a11y_name=*/nullptr,
       /*a11y_desc=*/nullptr, &tooltip);
 
@@ -711,7 +710,6 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectTooltips) {
   ClearNetworks();
 
   active_network_icon->GetConnectionStatusStrings(
-      ActiveNetworkIcon::Type::kSingle,
       /*a11y_name=*/nullptr,
       /*a11y_desc=*/nullptr, &tooltip);
 
@@ -737,7 +735,6 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectTooltips) {
   LockScreen();
 
   active_network_icon->GetConnectionStatusStrings(
-      ActiveNetworkIcon::Type::kSingle,
       /*a11y_name=*/nullptr,
       /*a11y_desc=*/nullptr, &tooltip);
 
@@ -759,8 +756,7 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectIcons) {
 
   EXPECT_TRUE(gfx::test::AreImagesEqual(
       gfx::Image(active_network_icon->GetImage(
-          color_provider, ActiveNetworkIcon::Type::kSingle,
-          network_icon::ICON_TYPE_FEATURE_POD_TOGGLED,
+          color_provider, network_icon::ICON_TYPE_FEATURE_POD_TOGGLED,
           /*animating=*/nullptr)),
       image));
 
@@ -771,8 +767,8 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectIcons) {
 
   EXPECT_TRUE(gfx::test::AreImagesEqual(
       gfx::Image(active_network_icon->GetImage(
-          color_provider, ActiveNetworkIcon::Type::kSingle,
-          network_icon::ICON_TYPE_FEATURE_POD_DISABLED, /*animating=*/nullptr)),
+          color_provider, network_icon::ICON_TYPE_FEATURE_POD_DISABLED,
+          /*animating=*/nullptr)),
       image));
 
   // Unlock screen to get the button's normal state again.
@@ -790,8 +786,7 @@ TEST_F(NetworkFeaturePodControllerTest, HasCorrectIcons) {
 
   EXPECT_TRUE(gfx::test::AreImagesEqual(
       gfx::Image(active_network_icon->GetImage(
-          color_provider, ActiveNetworkIcon::Type::kSingle,
-          network_icon::ICON_TYPE_FEATURE_POD,
+          color_provider, network_icon::ICON_TYPE_FEATURE_POD,
           /*animating=*/nullptr)),
       image));
 }

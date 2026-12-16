@@ -265,15 +265,14 @@ void NetworkFeaturePodController::UpdateTileStateIfExists() {
 
   // Modifying network state is not allowed when the screen is locked.
   tile_->SetEnabled(!Shell::Get()->session_controller()->IsScreenLocked());
-  tile_->SetImage(
-      tile_->GetEnabled()
-          ? active_network_icon->GetImage(tile_->GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type, &image_animating)
-          : active_network_icon->GetImage(
-                tile_->GetColorProvider(), ActiveNetworkIcon::Type::kSingle,
-                network_icon::ICON_TYPE_FEATURE_POD_DISABLED,
-                &image_animating));
+  tile_->SetImage(tile_->GetEnabled()
+                      ? active_network_icon->GetImage(tile_->GetColorProvider(),
+                                                      icon_type,
+                                                      &image_animating)
+                      : active_network_icon->GetImage(
+                            tile_->GetColorProvider(),
+                            network_icon::ICON_TYPE_FEATURE_POD_DISABLED,
+                            &image_animating));
 
   if (image_animating) {
     network_icon::NetworkIconAnimation::GetInstance()->AddObserver(this);
@@ -285,8 +284,7 @@ void NetworkFeaturePodController::UpdateTileStateIfExists() {
   Shell::Get()
       ->system_tray_model()
       ->active_network_icon()
-      ->GetConnectionStatusStrings(ActiveNetworkIcon::Type::kSingle,
-                                   /*a11y_name=*/nullptr,
+      ->GetConnectionStatusStrings(/*a11y_name=*/nullptr,
                                    /*a11y_desc=*/nullptr, &tooltip);
 
   tile_->SetLabel(ComputeButtonLabel(default_network));

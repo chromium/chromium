@@ -190,11 +190,9 @@ class ActiveNetworkIconTest : public AshTestBase {
 };
 
 TEST_F(ActiveNetworkIconTest, GetConnectionStatusStrings) {
-  // TODO(902409): Test multi icon and improve coverage.
   SetupCellular(shill::kStateOnline);
   std::u16string name, desc, tooltip;
-  active_network_icon()->GetConnectionStatusStrings(
-      ActiveNetworkIcon::Type::kSingle, &name, &desc, &tooltip);
+  active_network_icon()->GetConnectionStatusStrings(&name, &desc, &tooltip);
   // Note: The guid is used for the name in ConfigureService.
   EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_ASH_STATUS_TRAY_NETWORK_CONNECTED,
                                        kCellularNetworkGuid16),
@@ -213,8 +211,7 @@ TEST_F(ActiveNetworkIconTest, GetSingleImage) {
   SetupCellular(shill::kStateOnline);
   bool animating;
   gfx::ImageSkia image = active_network_icon()->GetImage(
-      GetColorProvider(), ActiveNetworkIcon::Type::kSingle, icon_type(),
-      &animating);
+      GetColorProvider(), icon_type(), &animating);
   EXPECT_TRUE(AreImagesEqual(
       image,
       ImageForNetwork(NetworkType::kCellular, ConnectionStateType::kOnline)));
@@ -222,9 +219,8 @@ TEST_F(ActiveNetworkIconTest, GetSingleImage) {
 
   // Cellular + WiFi connected = WiFi connected icon
   SetupWiFi(shill::kStateOnline);
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(
       image,
       ImageForNetwork(NetworkType::kWiFi, ConnectionStateType::kOnline)));
@@ -236,9 +232,8 @@ TEST_F(ActiveNetworkIconTest, GetSingleImage) {
   SetServiceProperty(wifi_path(), shill::kSignalStrengthProperty,
                      base::Value(50));
   base::RunLoop().RunUntilIdle();
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(
       image, ImageForNetwork(NetworkType::kWiFi,
                              ConnectionStateType::kConnecting, 50)));
@@ -246,9 +241,8 @@ TEST_F(ActiveNetworkIconTest, GetSingleImage) {
 
   // Cellular + WiFi connecting + Ethernet = WiFi connecting icon
   SetupEthernet();
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(
       image, ImageForNetwork(NetworkType::kWiFi,
                              ConnectionStateType::kConnecting, 50)));
@@ -257,9 +251,8 @@ TEST_F(ActiveNetworkIconTest, GetSingleImage) {
   // Cellular + WiFi connected + Ethernet = Ethernet connected icon
   SetupWiFi(shill::kStateOnline);
   network_state_handler()->SetNetworkConnectRequested(wifi_path(), false);
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(
       image,
       ImageForNetwork(NetworkType::kEthernet, ConnectionStateType::kOnline)));
@@ -271,8 +264,7 @@ TEST_F(ActiveNetworkIconTest, CellularUninitialized) {
 
   bool animating;
   gfx::ImageSkia image = active_network_icon()->GetImage(
-      GetColorProvider(), ActiveNetworkIcon::Type::kSingle, icon_type(),
-      &animating);
+      GetColorProvider(), icon_type(), &animating);
   EXPECT_TRUE(
       AreImagesEqual(image, ImageForNetwork(NetworkType::kCellular,
                                             ConnectionStateType::kConnecting)));
@@ -287,8 +279,7 @@ TEST_F(ActiveNetworkIconTest, CellularScanning) {
 
   bool animating;
   gfx::ImageSkia image = active_network_icon()->GetImage(
-      GetColorProvider(), ActiveNetworkIcon::Type::kSingle, icon_type(),
-      &animating);
+      GetColorProvider(), icon_type(), &animating);
   EXPECT_TRUE(
       AreImagesEqual(image, ImageForNetwork(NetworkType::kCellular,
                                             ConnectionStateType::kConnecting)));
@@ -300,9 +291,8 @@ TEST_F(ActiveNetworkIconTest, CellularScanning) {
       base::Value(false), true /* notify_changed */);
   base::RunLoop().RunUntilIdle();
 
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(image, network_icon::GetImageForWiFiNoConnections(
                                         GetColorProvider(), icon_type())));
   EXPECT_FALSE(animating);
@@ -312,8 +302,7 @@ TEST_F(ActiveNetworkIconTest, CellularDisable) {
   SetupCellular(shill::kStateOnline);
   bool animating;
   gfx::ImageSkia image = active_network_icon()->GetImage(
-      GetColorProvider(), ActiveNetworkIcon::Type::kSingle, icon_type(),
-      &animating);
+      GetColorProvider(), icon_type(), &animating);
   EXPECT_TRUE(AreImagesEqual(
       image,
       ImageForNetwork(NetworkType::kCellular, ConnectionStateType::kOnline)));
@@ -333,14 +322,11 @@ TEST_F(ActiveNetworkIconTest, CellularDisable) {
   network_state_helper().ClearServices();
   base::RunLoop().RunUntilIdle();
 
-  image = active_network_icon()->GetImage(GetColorProvider(),
-                                          ActiveNetworkIcon::Type::kSingle,
-                                          icon_type(), &animating);
+  image = active_network_icon()->GetImage(GetColorProvider(), icon_type(),
+                                          &animating);
   EXPECT_TRUE(AreImagesEqual(image, network_icon::GetImageForWiFiNoConnections(
                                         GetColorProvider(), icon_type())));
   EXPECT_FALSE(animating);
 }
-
-// TODO(stevenjb): Test GetDualImagePrimary, GetDualImageCellular.
 
 }  // namespace ash

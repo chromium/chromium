@@ -11,7 +11,6 @@
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/model/system_tray_model.h"
-#include "ash/system/network/active_network_icon.h"
 #include "ash/system/network/network_utils.h"
 #include "ash/system/network/tray_network_state_model.h"
 #include "ash/test/ash_test_base.h"
@@ -67,8 +66,7 @@ class NetworkTrayViewTest : public AshTestBase {
     run_loop.Run();
 
     std::unique_ptr<NetworkTrayView> network_tray_view =
-        std::make_unique<NetworkTrayView>(GetPrimaryShelf(),
-                                          ActiveNetworkIcon::Type::kSingle);
+        std::make_unique<NetworkTrayView>(GetPrimaryShelf());
 
     widget_ = CreateFramelessTestWidget();
     widget_->SetFullscreen(true);
