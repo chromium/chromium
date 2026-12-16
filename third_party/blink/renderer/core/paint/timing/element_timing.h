@@ -36,10 +36,6 @@ class TextRecord;
 class CORE_EXPORT ElementTiming final : public GarbageCollected<ElementTiming>,
                                         public PaintTimingClient {
  public:
-  // The maximum amount of characters included in Element Timing and Largest
-  // Contentful Paint for inline images.
-  static constexpr unsigned kInlineImageMaxChars = 100;
-
   static ElementTiming& From(LocalDOMWindow&);
 
   // Returns true if the element is marked with the 'elementtiming' attribute

@@ -14,12 +14,13 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/loading_attribute.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
-#include "third_party/blink/renderer/core/paint/timing/element_timing.h"
+#include "third_party/blink/renderer/core/paint/timing/element_timing_utils.h"
 #include "third_party/blink/renderer/core/paint/timing/image_paint_timing_detector.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
@@ -317,12 +318,8 @@ LargestContentfulPaintCalculator::CreateLargestContentfulPaintEntry(
   const MediaTiming* media_timing = largest_image.GetMediaTiming();
   Node* image_node = largest_image.GetNode();
 
-  const KURL& url = media_timing->Url();
-  const String& image_string = url.GetString();
-  const String& image_url =
-      url.ProtocolIsData()
-          ? image_string.substr(0, ElementTiming::kInlineImageMaxChars)
-          : image_string;
+  const String image_url =
+      element_timing_utils::ImageURLForReporting(media_timing->Url());
   // Do not expose element attribution from shadow trees.
   Element* image_element =
       image_node->IsInShadowTree() ? nullptr : To<Element>(image_node);

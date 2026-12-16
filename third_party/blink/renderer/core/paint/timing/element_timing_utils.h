@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_TIMING_ELEMENT_TIMING_UTILS_H_
 
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 namespace gfx {
@@ -13,6 +14,7 @@ class Rect;
 }  // namespace gfx
 
 namespace blink {
+class KURL;
 class LocalFrame;
 class PropertyTreeStateOrAlias;
 }  // namespace blink
@@ -28,6 +30,11 @@ namespace blink::element_timing_utils {
 CORE_EXPORT gfx::RectF ComputeIntersectionRect(LocalFrame*,
                                                const gfx::Rect&,
                                                const PropertyTreeStateOrAlias&);
+
+// Returns the URL of an image as exposed by element timing, largest contentful
+// paint and container timing: data URLs are trimmed to 100 characters, other
+// URLs are kept whole, consistent with Resource Timing.
+String ImageURLForReporting(const KURL&);
 
 }  // namespace blink::element_timing_utils
 

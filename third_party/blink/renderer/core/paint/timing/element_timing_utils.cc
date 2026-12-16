@@ -13,6 +13,8 @@
 #include "third_party/blink/renderer/platform/graphics/paint/float_clip_rect.h"
 #include "third_party/blink/renderer/platform/graphics/paint/geometry_mapper.h"
 #include "third_party/blink/renderer/platform/graphics/paint/property_tree_state.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink::element_timing_utils {
 
@@ -35,6 +37,13 @@ gfx::RectF ComputeIntersectionRect(
       WebLocalFrameImpl::FromFrame(frame)->LocalRootFrameWidget();
   CHECK(widget);
   return widget->BlinkSpaceToDIPs(visual_rect.Rect());
+}
+
+String ImageURLForReporting(const KURL& url) {
+  static constexpr unsigned kInlineImageMaxChars = 100;
+  const String& url_string = url.GetString();
+  return url.ProtocolIsData() ? url_string.substr(0, kInlineImageMaxChars)
+                              : url_string;
 }
 
 }  // namespace blink::element_timing_utils

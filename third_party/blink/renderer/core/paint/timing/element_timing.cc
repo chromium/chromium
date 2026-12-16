@@ -221,15 +221,8 @@ void ElementTiming::QueuePerformanceEntriesForReportingIfNeeded(
       image_layout_object.Style().ImageOrientation();
   gfx::Size intrinsic_size = cached_image.IntrinsicSize(respect_orientation);
 
-  // If the image URL is a data URL ("data:image/..."), then the |name| of the
-  // PerformanceElementTiming entry should be the URL trimmed to 100
-  // characters. If it is not, then pass in the full URL regardless of the
-  // length to be consistent with Resource Timing.
-  const KURL& url = cached_image.Url();
-  const String& image_string = url.GetString();
-  const String& image_url = url.ProtocolIsData()
-                                ? image_string.substr(0, kInlineImageMaxChars)
-                                : image_string;
+  const String image_url =
+      element_timing_utils::ImageURLForReporting(cached_image.Url());
   static const base::NoDestructor<AtomicString> kImagePaint(
       AtomicString::FromLiteral<"image-paint">());
   element_timings_.push_back(PerformanceElementTiming::Create(
