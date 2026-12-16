@@ -341,6 +341,31 @@ class SendTabToSelfBubbleControllerBrowserTest : public SigninBrowserTestBase {
         BrowserView::GetBrowserViewForBrowser(browser()));
   }
 
+  // Navigates the active tab to `empty_url()`, then opens a new foreground tab
+  // so that the first tab is hidden, and returns the first tab's contents.
+  content::WebContents* NavigateAndMoveTabToBackground() {
+    content::WebContents* background_contents = GetActiveWebContents();
+    EXPECT_TRUE(content::NavigateToURL(background_contents, empty_url()));
+    chrome::AddTabAt(browser(), title1_url(), /*index=*/-1,
+                     /*foreground=*/true);
+    EXPECT_NE(GetActiveWebContents(), background_contents);
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return background_contents->GetVisibility() ==
+             content::Visibility::HIDDEN;
+    }));
+    return background_contents;
+  }
+
+  // Invokes Send Tab to Self from the tab context menu of the tab at
+  // `tab_index`, mirroring a right-click on a tab that does not select it.
+  void ExecuteSendTabToSelfFromTabContextMenu(int tab_index) {
+    TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+    ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
+        tab_index, TabStripModel::CommandSendTabToSelf));
+    tab_strip_model->ExecuteContextMenuCommand(
+        tab_index, TabStripModel::CommandSendTabToSelf);
+  }
+
   base::CallbackListSubscription create_services_subscription_;
 };
 
@@ -1130,6 +1155,31 @@ IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillPromoBrowserTest,
   EXPECT_FALSE(action_item->GetIsShowingBubble());
 }
 
+// Verifies that invoking Send Tab to Self from the tab context menu of a
+// background tab shows the sign-in, reauth, or no-target-device promo anchored
+// to the avatar pill (or floating in `BrowserView` when no avatar button is
+// shown) instead of silently dropping it.
+IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillPromoBrowserTest,
+                       ShowsPromoBubbleFromBackgroundTabContextMenu) {
+  base::HistogramTester histogram_tester;
+  content::WebContents* background_contents = NavigateAndMoveTabToBackground();
+
+  ASSERT_NO_FATAL_FAILURE(
+      ExecuteSendTabToSelfFromTabContextMenu(/*tab_index=*/0));
+
+  SendTabToSelfBubbleController* controller =
+      SendTabToSelfBubbleController::FromWebContents(background_contents);
+  ASSERT_TRUE(controller);
+  ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_TRUE(bubble_view->IsSameAnchor(ExpectedAvatarPillAnchor()));
+  EXPECT_EQ(controller->entry_point(), ShareEntryPoint::kTabMenu);
+  histogram_tester.ExpectUniqueSample("Sharing.SendTabToSelf.TargetDeviceCount",
+                                      ExpectedPromoDeviceCount(GetParam()), 1);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     ,
     SendTabToSelfAvatarPillPromoBrowserTest,
@@ -1794,6 +1844,48 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillWebUIOverflowBrowserTest,
   EXPECT_FALSE(controller->IsBubbleShown());
   histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.TargetDeviceCount",
                                     0);
+}
+
+// Verifies that a promo requested from the tab context menu of a background tab
+// while async WebUI `RunWhenVisible()` is pending still opens anchored to the
+// avatar pill once the avatar button pops out, because the tab was already
+// hidden when the promo was requested.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillWebUIOverflowBrowserTest,
+                       BackgroundTabPromoOpensAfterAvatarPopOut) {
+  base::HistogramTester histogram_tester;
+  content::WebContents* background_contents = NavigateAndMoveTabToBackground();
+  ASSERT_NO_FATAL_FAILURE(OverflowAvatarButton());
+  // Keep the inner WebUI avatar button hidden so `RunWhenVisible()` stays
+  // pending until the button is explicitly unhidden below.
+  ASSERT_NO_FATAL_FAILURE(SetInnerAvatarButtonHidden(true));
+
+  ASSERT_NO_FATAL_FAILURE(
+      ExecuteSendTabToSelfFromTabContextMenu(/*tab_index=*/0));
+  SendTabToSelfBubbleController* controller =
+      SendTabToSelfBubbleController::FromWebContents(background_contents);
+  ASSERT_TRUE(controller);
+  EXPECT_FALSE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->entry_point(), ShareEntryPoint::kTabMenu);
+
+  ASSERT_NO_FATAL_FAILURE(UnhideAvatarButtonAndWaitForPopOut());
+  ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_TRUE(bubble_view->IsSameAnchor(
+      views::BubbleAnchor(BrowserElements::From(browser())->GetElement(
+          kToolbarAvatarButtonElementId))));
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount",
+      SendTabToSelfDeviceCount::kNoTargetDevicesBecauseSignedOut, 1);
+
+  // Closing the promo releases the avatar pop-out so it overflows again.
+  views::Widget* bubble_widget = bubble_view->GetWidget();
+  ASSERT_TRUE(bubble_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  bubble_widget->CloseNow();
+  destroyed_waiter.Wait();
+  EXPECT_TRUE(WaitForAvatarElementVisibility(false));
 }
 
 // Verifies that if the user signs in while async WebUI `RunWhenVisible()` is

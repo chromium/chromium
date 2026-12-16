@@ -274,11 +274,13 @@ void SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor(
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
   // While `RunWhenVisible()` was pending asynchronously, the browser may have
-  // closed, another bubble may have opened, or the tab may have hidden or moved
-  // to another window. Only clear `entry_point_` when no other bubble is
-  // active.
-  if (!browser || IsBubbleShown() || FindBrowser() != browser.get() ||
-      GetWebContents().GetVisibility() == content::Visibility::HIDDEN) {
+  // closed, another bubble may have opened, or the tab may have moved to
+  // another window. Only clear `entry_point_` when no other bubble is active.
+  // Hiding the tab while the request is pending already cancels it via
+  // `OnVisibilityChanged()`. The current visibility is not checked here since
+  // the promo may be requested for a background tab (e.g. from the tab context
+  // menu).
+  if (!browser || IsBubbleShown() || FindBrowser() != browser.get()) {
     if (!IsBubbleShown()) {
       entry_point_ = std::nullopt;
     }
