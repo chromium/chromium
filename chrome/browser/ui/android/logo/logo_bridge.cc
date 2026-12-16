@@ -232,9 +232,9 @@ void LogoBridge::RecordImpressionInternal(std::string_view log_url,
             }
           }
           user_data {
-            type: NONE
+            type: USAGE_AND_PERFORMANCE_METRICS
           }
-          last_reviewed: "2026-12-09"
+          last_reviewed: "2026-12-15"
         }
         policy {
           cookies_allowed: YES
