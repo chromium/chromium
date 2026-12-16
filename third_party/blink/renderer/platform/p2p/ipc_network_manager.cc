@@ -47,29 +47,30 @@ webrtc::AdapterType ConvertConnectionTypeToAdapterType(
 }  // namespace
 
 IpcNetworkManager::IpcNetworkManager(
-    blink::NetworkListManager* network_list_manager,
+    scoped_refptr<blink::NetworkListManager> network_list_manager,
     std::unique_ptr<webrtc::MdnsResponderInterface> mdns_responder)
-    : network_list_manager_(network_list_manager),
+    : network_list_manager_(std::move(network_list_manager)),
       mdns_responder_(std::move(mdns_responder)) {
   DETACH_FROM_THREAD(thread_checker_);
-  network_list_manager->AddNetworkListObserver(this);
+  network_list_manager_->AddNetworkListObserver(this);
 }
 
 IpcNetworkManager::~IpcNetworkManager() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  // Normally the owner calls ContextDestroyed() first. However, the object may
-  // be created asynchronously and destroyed before its owner ever receives it
-  // (e.g., the frame is detached while creation is in flight), so unregister
-  // here as a safety net to avoid leaving a dangling observer.
+  // Normally the owner calls ContextDestroyed() first. Unregister here as well,
+  // so that an instance that is destroyed without it can never be left behind
+  // as a dangling observer.
   if (network_list_manager_) {
     network_list_manager_->RemoveNetworkListObserver(this);
   }
 }
 
 void IpcNetworkManager::ContextDestroyed() {
-  DCHECK(network_list_manager_);
-  network_list_manager_->RemoveNetworkListObserver(this);
-  network_list_manager_ = nullptr;
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (network_list_manager_) {
+    network_list_manager_->RemoveNetworkListObserver(this);
+    network_list_manager_.reset();
+  }
 }
 
 base::WeakPtr<IpcNetworkManager>

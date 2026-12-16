@@ -7,10 +7,13 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/run_loop.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -40,9 +43,18 @@ class FakeP2PSocketManager : public network::mojom::blink::P2PSocketManager {
     receiver_.Bind(
         mojo::PendingReceiver<network::mojom::blink::P2PSocketManager>(
             std::move(handle)));
+    receiver_.set_disconnect_handler(
+        base::BindOnce(&FakeP2PSocketManager::Reset, base::Unretained(this)));
   }
 
   void Reset() { receiver_.reset(); }
+
+  // False once the other end of the connection is gone, too.
+  bool is_connected() const { return receiver_.is_bound(); }
+
+  // Waits until everything that the other end has sent so far has arrived,
+  // including the notice that it is gone.
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 
   void StartNetworkNotifications(
       mojo::PendingRemote<network::mojom::blink::P2PNetworkNotificationClient>
@@ -76,13 +88,20 @@ class FakeP2PSocketManager : public network::mojom::blink::P2PSocketManager {
 
 }  // namespace
 
-class IpcPacketSocketFactoryTest : public testing::Test {
+// The tests run with the P2PSocketManager bound to a thread pool sequence, and
+// with it bound to the thread that first asks for it (the main thread here).
+class IpcPacketSocketFactoryTest : public testing::TestWithParam<bool> {
  public:
+  IpcPacketSocketFactoryTest() {
+    feature_list_.InitWithFeatureState(kWebRtcP2PSocketManagerOnThreadPool,
+                                       GetParam());
+  }
+
   void SetUp() override {
     mojo_binding_context_ = MakeGarbageCollected<FakeMojoBindingContext>(
         task_environment_.GetMainThreadTaskRunner());
     socket_factory_ = std::make_unique<IpcPacketSocketFactory>(
-        &P2PSocketDispatcher::From(*mojo_binding_context_),
+        P2PSocketDispatcher::From(*mojo_binding_context_),
         TRAFFIC_ANNOTATION_FOR_TESTS, false);
 
     socket_ = socket_factory_->CreateUdpSocket(
@@ -93,19 +112,43 @@ class IpcPacketSocketFactoryTest : public testing::Test {
   void TearDown() override {
     socket_.reset();
     socket_factory_.reset();
-    mojo_binding_context_->Dispose();
-    mojo_binding_context_.Clear();
-    // Collect P2PSocketDispatcher while task_environment_ is still alive so
-    // mojo::SharedRemote frees pending response callbacks via DeleteSoon, then
-    // flush that non-nestable task before ~TaskEnvironment() drops it.
+    if (mojo_binding_context_) {
+      mojo_binding_context_->Dispose();
+      mojo_binding_context_ = nullptr;
+    }
+    // Collect the garbage collected part of P2PSocketDispatcher while
+    // `task_environment_` is still alive. That was the last user of the
+    // dispatcher, which is destroyed with it.
     ThreadState::Current()->CollectAllGarbageForTesting();
-    base::RunLoop run_loop;
-    task_environment_.GetMainThreadTaskRunner()->PostNonNestableTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
+    // The dispatcher has released the P2PSocketManager remote on the sequence
+    // that it is bound to. From there, the reply callbacks of calls that were
+    // never answered are handed back to this thread for deletion.
+    // ~TaskEnvironment() flushes the thread pool, but would drop those
+    // deletion tasks and leak the callbacks. There is nothing to observe that
+    // tells when they have run, so run everything there is.
+    task_environment_.RunUntilIdle();
   }
 
  protected:
+  // Makes `fake_socket_manager` the P2PSocketManager of the context, until the
+  // returned object is destroyed. The interface broker is shared by all tests.
+  [[nodiscard]] base::ScopedClosureRunner UseSocketManager(
+      FakeP2PSocketManager& fake_socket_manager) {
+    CHECK(
+        mojo_binding_context_->GetBrowserInterfaceBroker().SetBinderForTesting(
+            network::mojom::blink::P2PSocketManager::Name_,
+            base::BindRepeating(&FakeP2PSocketManager::Bind,
+                                base::Unretained(&fake_socket_manager))));
+    return base::ScopedClosureRunner(base::BindOnce(
+        [](MojoBindingContext* context) {
+          context->GetBrowserInterfaceBroker().SetBinderForTesting(
+              network::mojom::blink::P2PSocketManager::Name_,
+              base::NullCallback());
+        },
+        WrapPersistent(mojo_binding_context_.Get())));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
   base::test::TaskEnvironment task_environment_;
 
   Persistent<FakeMojoBindingContext> mojo_binding_context_;
@@ -114,7 +157,7 @@ class IpcPacketSocketFactoryTest : public testing::Test {
 };
 
 // Verify that the socket correctly handles the OPT_RECV_ECCN option.
-TEST_F(IpcPacketSocketFactoryTest, SetOptions) {
+TEST_P(IpcPacketSocketFactoryTest, SetOptions) {
   int desired_recv_ecn = 1;
   int recv_ecn_option = 0;
   EXPECT_EQ(0,
@@ -130,20 +173,10 @@ TEST_F(IpcPacketSocketFactoryTest, SetOptions) {
 
 // Verify destroying an active AsyncDnsResolverInterface cancels the underlying
 // P2PAsyncAddressResolver before the pending Mojo callback can be dropped.
-TEST_F(IpcPacketSocketFactoryTest, DestroyPendingAsyncDnsResolver) {
+TEST_P(IpcPacketSocketFactoryTest, DestroyPendingAsyncDnsResolver) {
   FakeP2PSocketManager fake_socket_manager;
-  ASSERT_TRUE(
-      mojo_binding_context_->GetBrowserInterfaceBroker().SetBinderForTesting(
-          network::mojom::blink::P2PSocketManager::Name_,
-          base::BindRepeating(&FakeP2PSocketManager::Bind,
-                              base::Unretained(&fake_socket_manager))));
-  base::ScopedClosureRunner clear_binder(base::BindOnce(
-      [](MojoBindingContext* context) {
-        context->GetBrowserInterfaceBroker().SetBinderForTesting(
-            network::mojom::blink::P2PSocketManager::Name_,
-            base::NullCallback());
-      },
-      WrapPersistent(mojo_binding_context_.Get())));
+  base::ScopedClosureRunner reset_socket_manager =
+      UseSocketManager(fake_socket_manager);
 
   auto resolver = socket_factory_->CreateAsyncDnsResolver();
   ASSERT_NE(resolver, nullptr);
@@ -158,7 +191,80 @@ TEST_F(IpcPacketSocketFactoryTest, DestroyPendingAsyncDnsResolver) {
   callback.Reset();
 }
 
-TEST_F(IpcPacketSocketFactoryTest, CreateClientTcpSocketBlockedAndAllowedPort) {
+// A host resolution that is in flight when the P2PSocketManager is
+// disconnected, e.g. because the network service has crashed, never gets an
+// answer. It must fail rather than stay pending.
+TEST_P(IpcPacketSocketFactoryTest, DisconnectedWithPendingAsyncDnsResolver) {
+  FakeP2PSocketManager fake_socket_manager;
+  base::ScopedClosureRunner reset_socket_manager =
+      UseSocketManager(fake_socket_manager);
+
+  auto resolver = socket_factory_->CreateAsyncDnsResolver();
+  ASSERT_NE(resolver, nullptr);
+  base::RunLoop run_loop;
+  resolver->Start(webrtc::SocketAddress("example.com", 80),
+                  [&] { run_loop.Quit(); });
+  // The request has reached the P2PSocketManager, which does not answer it.
+  auto callback = fake_socket_manager.TakeGetHostAddressCallback();
+  // Disconnect the mock endpoint before dropping the response callback.
+  fake_socket_manager.Reset();
+  callback.Reset();
+
+  run_loop.Run();
+  EXPECT_NE(resolver->result().GetError(), 0);
+}
+
+// The P2PSocketManager destroys the sockets that were created through it when
+// it is disconnected. That must not happen as soon as the context is
+// destroyed: whoever uses the sockets may still send on them while shutting
+// down. The connection is closed once nothing uses the dispatcher anymore.
+TEST_P(IpcPacketSocketFactoryTest, ConnectionOutlivesContext) {
+  FakeP2PSocketManager fake_socket_manager;
+  base::ScopedClosureRunner reset_socket_manager =
+      UseSocketManager(fake_socket_manager);
+  // Creating `socket_` has requested a connection.
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return fake_socket_manager.is_connected(); }));
+
+  mojo_binding_context_->Dispose();
+  mojo_binding_context_ = nullptr;
+  fake_socket_manager.FlushForTesting();
+  EXPECT_TRUE(fake_socket_manager.is_connected());
+
+  socket_.reset();
+  socket_factory_.reset();
+  // Collect the garbage collected part of the dispatcher, its last user.
+  // `reset_socket_manager` keeps the context, and with it that part, alive.
+  reset_socket_manager.RunAndReset();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return !fake_socket_manager.is_connected(); }));
+}
+
+// A dispatcher can be requested for a context that has been destroyed already.
+// It never connects to a P2PSocketManager.
+TEST_P(IpcPacketSocketFactoryTest, CreatedForDestroyedContext) {
+  auto* context = MakeGarbageCollected<FakeMojoBindingContext>(
+      task_environment_.GetMainThreadTaskRunner());
+  context->Dispose();
+
+  // Used through its interface, like `socket_factory_`: only the constructor
+  // of IpcPacketSocketFactory is exported from the platform component.
+  std::unique_ptr<webrtc::PacketSocketFactory> socket_factory =
+      std::make_unique<IpcPacketSocketFactory>(
+          P2PSocketDispatcher::From(*context), TRAFFIC_ANNOTATION_FOR_TESTS,
+          false);
+  EXPECT_EQ(
+      socket_factory->CreateUdpSocket(
+          WebRtcEnvironment(), webrtc::SocketAddress("127.0.0.1", 0), 0, 0),
+      nullptr);
+
+  // `context` and the garbage collected part of its dispatcher are collected
+  // in TearDown(), which checks that no lifecycle observer was left waiting
+  // for a notification that the destroyed context never sends.
+}
+
+TEST_P(IpcPacketSocketFactoryTest, CreateClientTcpSocketBlockedAndAllowedPort) {
   webrtc::PacketSocketTcpOptions opts;
   // Port 25 is restricted by default.
   auto blocked_socket = socket_factory_->CreateClientTcpSocket(
@@ -178,5 +284,44 @@ TEST_F(IpcPacketSocketFactoryTest, CreateClientTcpSocketBlockedAndAllowedPort) {
   // Reset explicitly allowed ports.
   SetExplicitlyAllowedPorts({});
 }
+
+TEST_P(IpcPacketSocketFactoryTest, OperationsAfterContextDestroyedDoNotCrash) {
+  // The dispatcher learns about the destruction of the context synchronously.
+  // Tasks that it has posted to the context's thread by now find the garbage
+  // collected part of the dispatcher gone when they run.
+  mojo_binding_context_->Dispose();
+  mojo_binding_context_ = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  // Creating UDP or TCP sockets after context destruction must fail cleanly
+  // without dereferencing any Oilpan-managed state.
+  auto post_destroy_udp_socket = socket_factory_->CreateUdpSocket(
+      WebRtcEnvironment(), webrtc::SocketAddress("127.0.0.1", 0), 0, 0);
+  EXPECT_EQ(post_destroy_udp_socket, nullptr);
+
+  webrtc::PacketSocketTcpOptions tcp_opts;
+  auto post_destroy_tcp_socket = socket_factory_->CreateClientTcpSocket(
+      WebRtcEnvironment(), webrtc::SocketAddress("127.0.0.1", 0),
+      webrtc::SocketAddress("127.0.0.1", 443), tcp_opts);
+  EXPECT_EQ(post_destroy_tcp_socket, nullptr);
+
+  // Starting an async DNS resolver after context destruction must complete
+  // cleanly with an empty result instead of hanging or crashing.
+  auto resolver = socket_factory_->CreateAsyncDnsResolver();
+  ASSERT_NE(resolver, nullptr);
+  base::RunLoop run_loop;
+  resolver->Start(webrtc::SocketAddress("example.com", 80),
+                  [&] { run_loop.Quit(); });
+  run_loop.Run();
+  EXPECT_NE(resolver->result().GetError(), 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         IpcPacketSocketFactoryTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "SocketManagerOnThreadPool"
+                                             : "SocketManagerOnCallingThread";
+                         });
 
 }  // namespace blink
