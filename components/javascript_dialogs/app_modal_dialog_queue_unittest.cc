@@ -5,10 +5,15 @@
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
+#include "base/test/bind.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
 #include "components/javascript_dialogs/app_modal_dialog_manager.h"
 #include "components/javascript_dialogs/app_modal_dialog_view.h"
@@ -20,33 +25,50 @@ namespace {
 
 // A view, a la what is returned by AppModalDialogManager::AppModalViewFactory,
 // to own an AppModalDialogController.
-class FakeView : public AppModalDialogView {
+class FakeView final : public AppModalDialogView {
  public:
   explicit FakeView(std::unique_ptr<AppModalDialogController> controller)
       : controller_(std::move(controller)) {}
 
-  void ShowAppModalDialog() override {}
-  void ActivateAppModalDialog() override {}
+  void ShowAppModalDialog() final { is_showing_ = true; }
+
+  void ActivateAppModalDialog() final {}
+
   // Real views notify their controller that the dialog was dismissed when they
-  // are closed. Note that, unlike the real views, this one keeps `controller_`
-  // alive so that tests control its lifetime.
-  void CloseAppModalDialog() override {
-    if (controller_) {
-      controller_->OnCancel(/*suppress_js_messages=*/false);
-    }
+  // are closed.
+  void CloseAppModalDialog() final {
+    ASSERT_TRUE(controller_);
+    controller_->OnCancel(/*suppress_js_messages=*/false);
   }
-  void AcceptAppModalDialog() override {}
-  void CancelAppModalDialog() override {}
-  bool IsShowing() const override { return true; }
+
+  void AcceptAppModalDialog() final {
+    ASSERT_TRUE(controller_);
+    controller_->OnAccept(/*prompt_text=*/u"",
+                          /*suppress_js_messages=*/false);
+  }
+
+  void CancelAppModalDialog() final {
+    ASSERT_TRUE(controller_);
+    controller_->OnCancel(/*suppress_js_messages=*/false);
+  }
+
+  // This implementation mimics `JavaScriptAppModalDialogCocoa`, which returns
+  // true iff `ShowAppModalDialog()` was called. This is useful so the test can
+  // verify the method was called.
+  //
+  // In comparison, `AppModalDialogViewAndroid` returns true unconditionally,
+  // and `AppModalDialogViewViews` returns true iff the widget is visible.
+  bool IsShowing() const final { return is_showing_; }
 
  private:
   std::unique_ptr<AppModalDialogController> controller_;
+  bool is_showing_ = false;
 };
 
 class TestDialogControllerBase : public AppModalDialogController {
  public:
   explicit TestDialogControllerBase(
-      bool* was_destroyed,
+      bool* was_destroyed = nullptr,
       content::JavaScriptDialogManager::DialogClosedCallback callback =
           base::DoNothing())
       : AppModalDialogController(nullptr,
@@ -76,10 +98,12 @@ class TestDialogControllerBase : public AppModalDialogController {
 // view, allowing CompleteDialog() to trigger ShowNextDialog() on destruction.
 class TestDialogController : public TestDialogControllerBase {
  public:
-  explicit TestDialogController(bool* was_shown,
-                                bool* was_destroyed,
-                                std::unique_ptr<FakeView>* owning_view)
-      : TestDialogControllerBase(was_destroyed),
+  TestDialogController(bool* was_shown,
+                       bool* was_destroyed,
+                       std::unique_ptr<FakeView>* owning_view,
+                       content::JavaScriptDialogManager::DialogClosedCallback
+                           callback = base::DoNothing())
+      : TestDialogControllerBase(was_destroyed, std::move(callback)),
         was_shown_(was_shown),
         owning_view_(owning_view) {}
 
@@ -90,6 +114,11 @@ class TestDialogController : public TestDialogControllerBase {
     }
     *owning_view_ = std::make_unique<FakeView>(std::move(controller));
     view_ = owning_view_->get();
+
+    // TODO(crbug.com/597339904): This mimics the production code. The test
+    // should actually call the production `ShowModalDialog()`, and only replace
+    // the view factory.
+    view_->ShowAppModalDialog();
   }
 
   void TriggerComplete() { CompleteDialog(); }
@@ -101,12 +130,12 @@ class TestDialogController : public TestDialogControllerBase {
 
 // A dialog controller that fails the test if shown. Used to verify that
 // CancelAllDialogs() prevents queued dialogs from being displayed.
-class FailIfShownDialogController : public TestDialogControllerBase {
+class FailIfShownDialogController final : public TestDialogControllerBase {
  public:
   using TestDialogControllerBase::TestDialogControllerBase;
 
   void ShowModalDialog(
-      std::unique_ptr<AppModalDialogController> controller) override {
+      std::unique_ptr<AppModalDialogController> controller) final {
     ADD_FAILURE() << "Dialog must not be shown after CancelAllDialogs()";
   }
 };
@@ -116,6 +145,19 @@ class AppModalDialogQueueTest : public testing::Test {
   void TearDown() override {
     AppModalDialogQueue::GetInstance()->ResetForTesting();
   }
+};
+
+// A simplified TestDialogController that takes only a close callback instead of
+// boolean flags.
+class CallbackDialogController final : public TestDialogController {
+ public:
+  CallbackDialogController(
+      std::unique_ptr<FakeView>* owning_view,
+      content::JavaScriptDialogManager::DialogClosedCallback callback)
+      : TestDialogController(/*was_shown=*/nullptr,
+                             /*was_destroyed=*/nullptr,
+                             owning_view,
+                             std::move(callback)) {}
 };
 
 // Verifies that CancelAllDialogs() prevents queued dialogs from being shown
@@ -277,6 +319,347 @@ TEST_F(AppModalDialogQueueTest, ReentrantCancelDuringCancelAllDialogs) {
   EXPECT_FALSE(queue->HasActiveDialog());
   // The active dialog is owned by its view, so it outlives the cancellation.
   EXPECT_FALSE(dialog1_destroyed);
+}
+
+// Methods that will close the active dialog.
+enum class CloseMethod {
+  kInvalidate,
+  kOnAccept,
+  kOnCancel,
+  kOnClose,
+};
+
+// A test suite that specifies the exact order that the close callback is
+// invoked and observable state changes when dialogs are closed by various
+// methods. It mainly exists to document the flow of control, since it's hard to
+// tell from the code, and detect changes that may have unexpected side effects.
+//
+// If this fails, a refactor has changed the observable behaviour: check if any
+// production caller has a dependency on that behaviour (many layers have hidden
+// dependencies), and update the test as needed.
+class AppModalDialogQueueCloseMethodTest
+    : public AppModalDialogQueueTest,
+      public ::testing::WithParamInterface<CloseMethod> {
+ protected:
+  void SetUp() override {
+    AppModalDialogQueueTest::SetUp();
+
+    // Queue starts empty, with no active dialog.
+    auto* queue = AppModalDialogQueue::GetInstance();
+    ASSERT_TRUE(queue);
+    ASSERT_FALSE(queue->HasActiveDialog());
+    ASSERT_EQ(queue->active_dialog(), nullptr);
+    ASSERT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
+  }
+
+  // Closes `controller` using `CloseMethod`.
+  void CloseWithMethod(
+      AppModalDialogController* controller,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(location.ToString());
+    // Should only be called while `controller` is active.
+    ASSERT_TRUE(controller);
+    ASSERT_TRUE(controller->view());
+    switch (GetParam()) {
+      case CloseMethod::kInvalidate:
+        // This will call `FakeView::CloseAppModalDialog`, which closes the
+        // dialog.
+        controller->Invalidate();
+        return;
+      case CloseMethod::kOnAccept:
+        controller->view()->AcceptAppModalDialog();
+        return;
+      case CloseMethod::kOnCancel:
+        controller->view()->CancelAppModalDialog();
+        return;
+      case CloseMethod::kOnClose:
+        controller->OnClose();
+        return;
+    }
+    FAIL() << "Unrecognized CloseMethod: " << static_cast<int>(GetParam());
+  }
+
+  // Invalidates the active dialog (if any) and all queued dialogs. This must be
+  // called before dialogs go out of scope to avoid CHECK's in the destructor.
+  void InvalidateAllDialogs() {
+    auto* queue = AppModalDialogQueue::GetInstance();
+    ASSERT_TRUE(queue);
+    queue->CancelAllDialogs();
+    // Invalidate the active dialog last so there are no queued dialogs to show.
+    if (queue->active_dialog()) {
+      queue->active_dialog()->Invalidate();
+    }
+  }
+
+  // Validates the observable state of a dialog that's showing. `expect_valid`
+  // is false if the dialog is expected to be invalidated, but not yet closed.
+  void ExpectDialogIsShowing(
+      base::WeakPtr<AppModalDialogController> dialog,
+      bool expect_valid = true,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(location.ToString());
+    ASSERT_TRUE(dialog);
+
+    EXPECT_EQ(dialog->IsValid(), expect_valid);
+    ASSERT_TRUE(dialog->view());
+    EXPECT_TRUE(dialog->view()->IsShowing());
+
+    auto* queue = AppModalDialogQueue::GetInstance();
+    ASSERT_TRUE(queue);
+    EXPECT_TRUE(queue->HasActiveDialog());
+    EXPECT_EQ(queue->active_dialog(), dialog.get());
+  }
+
+  // Validates the observable state of a dialog that was showing but is now
+  // closed.
+  void ExpectDialogNoLongerShowing(
+      base::WeakPtr<AppModalDialogController> dialog,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(location.ToString());
+    ASSERT_TRUE(dialog);
+
+    // Dialog should always be invalidated before closing.
+    EXPECT_FALSE(dialog->IsValid());
+    EXPECT_EQ(dialog->view(), nullptr);
+
+    // There may be no active dialog, or a different one.
+    EXPECT_NE(AppModalDialogQueue::GetInstance()->active_dialog(),
+              dialog.get());
+  }
+
+  // Validates the observable state of a dialog that has never been shown.
+  // `expect_valid` is false if the dialog is expected to be invalidated.
+  void ExpectDialogNeverShown(
+      base::WeakPtr<AppModalDialogController> dialog,
+      bool expect_valid = true,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(location.ToString());
+    ASSERT_TRUE(dialog);
+
+    EXPECT_EQ(dialog->IsValid(), expect_valid);
+    EXPECT_EQ(dialog->view(), nullptr);
+
+    // There may be no active dialog, or a different one.
+    EXPECT_NE(AppModalDialogQueue::GetInstance()->active_dialog(),
+              dialog.get());
+  }
+
+  // Validates the observable state of a dialog whose close callback is running.
+  // `next_dialog` is the next dialog in the queue or nullptr if the queue is
+  // empty.
+  void ExpectCloseCallbackState(
+      base::WeakPtr<AppModalDialogController> closing_dialog,
+      base::WeakPtr<AppModalDialogController> next_dialog,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(location.ToString());
+    // The closing dialog is owned by the view, so not yet deleted.
+    ASSERT_TRUE(closing_dialog);
+
+    switch (GetParam()) {
+      case CloseMethod::kInvalidate:
+      case CloseMethod::kOnClose:
+        // These methods invoke the close callback before `ShowNextDialog()`,
+        // so `closing_dialog` is still active but not valid.
+        ExpectDialogIsShowing(closing_dialog, /*expect_valid=*/false);
+        if (next_dialog) {
+          // If there's another dialog in the queue, it's valid but not active.
+          ExpectDialogNeverShown(next_dialog, /*expect_valid=*/true);
+        }
+        return;
+      case CloseMethod::kOnAccept:
+      case CloseMethod::kOnCancel:
+        // These methods invoke the close callback after `ShowNextDialog()`, so
+        // `next_dialog` (if any) is now active.
+        ExpectDialogNoLongerShowing(closing_dialog);
+        if (next_dialog) {
+          ExpectDialogIsShowing(next_dialog);
+        } else {
+          auto* queue = AppModalDialogQueue::GetInstance();
+          ASSERT_TRUE(queue);
+          EXPECT_FALSE(queue->HasActiveDialog());
+          EXPECT_EQ(queue->active_dialog(), nullptr);
+        }
+        return;
+    }
+    FAIL() << "Unrecognized CloseMethod: " << static_cast<int>(GetParam());
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         AppModalDialogQueueCloseMethodTest,
+                         ::testing::Values(CloseMethod::kInvalidate,
+                                           CloseMethod::kOnAccept,
+                                           CloseMethod::kOnCancel,
+                                           CloseMethod::kOnClose));
+
+TEST_P(AppModalDialogQueueCloseMethodTest, SingleDialog) {
+  auto* queue = AppModalDialogQueue::GetInstance();
+  ASSERT_TRUE(queue);
+
+  std::unique_ptr<FakeView> view;
+  size_t callback_count = 0;
+  base::WeakPtr<AppModalDialogController> dialog_ptr;
+  auto dialog = std::make_unique<CallbackDialogController>(
+      &view, base::BindLambdaForTesting([&](bool, const std::u16string&) {
+        callback_count++;
+        this->ExpectCloseCallbackState(dialog_ptr, /*next_dialog=*/nullptr);
+      }));
+  dialog_ptr = dialog->GetWeakPtr();
+
+  // View isn't created until the dialog is first shown.
+  EXPECT_FALSE(view);
+
+  // First dialog added is shown immediately.
+  ExpectDialogNeverShown(dialog_ptr);
+  queue->AddDialog(std::move(dialog));
+  ExpectDialogIsShowing(dialog_ptr);
+  EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
+
+  // The view is created when the dialog is shown.
+  EXPECT_TRUE(view);
+
+  EXPECT_EQ(callback_count, 0u);
+  CloseWithMethod(dialog_ptr.get());
+  EXPECT_EQ(callback_count, 1u);
+
+  // The active dialog is owned by its view, so it outlives the cancellation.
+  ASSERT_TRUE(dialog_ptr);
+  if (GetParam() == CloseMethod::kOnClose) {
+    // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it, so
+    // the state is the same as in the close callback.
+    // TODO(crbug.com/597339904): Make `OnClose()` work like `OnAccept()`.
+    ExpectCloseCallbackState(dialog_ptr, /*next_dialog=*/nullptr);
+    view.reset();
+    EXPECT_FALSE(dialog_ptr);
+  } else {
+    ExpectDialogNoLongerShowing(dialog_ptr);
+  }
+
+  // After the close callback runs (or the view is deleted), the dialog is
+  // closed.
+  EXPECT_FALSE(queue->HasActiveDialog());
+  EXPECT_EQ(queue->active_dialog(), nullptr);
+  EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
+
+  // Invalidate dialogs to avoid a crash if the above expectation fail.
+  InvalidateAllDialogs();
+}
+
+TEST_P(AppModalDialogQueueCloseMethodTest, QueuedDialogs) {
+  auto* queue = AppModalDialogQueue::GetInstance();
+  ASSERT_TRUE(queue);
+
+  std::unique_ptr<FakeView> view1;
+  size_t callback_count1 = 0;
+  base::WeakPtr<AppModalDialogController> dialog1_ptr;
+  base::WeakPtr<AppModalDialogController> dialog2_ptr;
+  auto dialog1 = std::make_unique<CallbackDialogController>(
+      &view1, base::BindLambdaForTesting([&](bool, const std::u16string&) {
+        callback_count1++;
+        this->ExpectCloseCallbackState(dialog1_ptr,
+                                       /*next_dialog=*/dialog2_ptr);
+      }));
+  dialog1_ptr = dialog1->GetWeakPtr();
+  EXPECT_FALSE(view1);
+
+  std::unique_ptr<FakeView> view2;
+  auto dialog2 =
+      std::make_unique<CallbackDialogController>(&view2, base::DoNothing());
+  dialog2_ptr = dialog2->GetWeakPtr();
+  EXPECT_FALSE(view2);
+
+  // First dialog added is shown immediately.
+  ExpectDialogNeverShown(dialog1_ptr);
+  queue->AddDialog(std::move(dialog1));
+  ExpectDialogIsShowing(dialog1_ptr);
+  EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
+
+  // The view is created when the dialog is shown.
+  EXPECT_TRUE(view1);
+
+  // Queuing dialog 2 does not close dialog 1.
+  ExpectDialogNeverShown(dialog2_ptr);
+  queue->AddDialog(std::move(dialog2));
+  ExpectDialogNeverShown(dialog2_ptr);
+  ExpectDialogIsShowing(dialog1_ptr);
+  EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 1u);
+  EXPECT_FALSE(view2);
+
+  // Closing dialog 1 shows dialog 2.
+  EXPECT_EQ(callback_count1, 0u);
+  CloseWithMethod(dialog1_ptr.get());
+  EXPECT_EQ(callback_count1, 1u);
+
+  // The active dialog is owned by its view, so it outlives the cancellation.
+  ASSERT_TRUE(dialog1_ptr);
+  if (GetParam() == CloseMethod::kOnClose) {
+    // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it, so
+    // the state is the same as in the close callback.
+    // TODO(crbug.com/597339904): Make `OnClose()` work like `OnAccept()`.
+    ExpectCloseCallbackState(dialog1_ptr, /*next_dialog=*/dialog2_ptr);
+    view1.reset();
+    EXPECT_FALSE(dialog1_ptr);
+  } else {
+    // The active dialog still exists, but should be detached from its view.
+    ExpectDialogNoLongerShowing(dialog1_ptr);
+  }
+
+  // After the close callback runs (or the view is deleted), dialog 1 is closed
+  // and dialog 2 is active.
+  ExpectDialogIsShowing(dialog2_ptr);
+  EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
+  EXPECT_TRUE(view2);
+
+  // Must invalidate `dialog2` before `view2` goes out of scope.
+  InvalidateAllDialogs();
+}
+
+// `AppModalDialogViewViews::WindowClosing()` calls `OnClose()`
+// unconditionally, even if the dialog is already closed. Simulate this by
+// closing a dialog, then sending it `OnClose()` again, making sure the
+// callback isn't invoked a second time.
+TEST_P(AppModalDialogQueueCloseMethodTest, DuplicateOnClose) {
+  auto* queue = AppModalDialogQueue::GetInstance();
+  ASSERT_TRUE(queue);
+
+  std::unique_ptr<FakeView> view1;
+  size_t callback_count1 = 0;
+  auto dialog1 = std::make_unique<CallbackDialogController>(
+      &view1, base::BindLambdaForTesting(
+                  [&](bool, const std::u16string&) { callback_count1++; }));
+  base::WeakPtr<AppModalDialogController> dialog1_ptr = dialog1->GetWeakPtr();
+  queue->AddDialog(std::move(dialog1));
+
+  // Put two more dialogs in the queue: closing `dialog1` should invoke
+  // `ShowNextDialog()` and show `dialog2`, but the second `OnClose()` should
+  // NOT invoke `ShowNextDialog()` again. (Currently `OnClose()` doesn't
+  // directly invoke `ShowNextDialog()` at all. This check is defensive in case
+  // that changes.)
+  std::unique_ptr<FakeView> view2;
+  auto dialog2 =
+      std::make_unique<CallbackDialogController>(&view2, base::DoNothing());
+  base::WeakPtr<AppModalDialogController> dialog2_ptr = dialog2->GetWeakPtr();
+  queue->AddDialog(std::move(dialog2));
+
+  auto dialog3 = std::make_unique<FailIfShownDialogController>();
+  queue->AddDialog(std::move(dialog3));
+
+  EXPECT_EQ(callback_count1, 0u);
+  CloseWithMethod(dialog1_ptr.get());
+  EXPECT_EQ(callback_count1, 1u);
+
+  ASSERT_TRUE(dialog1_ptr);
+  dialog1_ptr->OnClose();
+  EXPECT_EQ(callback_count1, 1u);
+
+  // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it. Do
+  // that now and ensure `ShowNextDialog()` was called only once, leaving
+  // `dialog2` active, not `dialog3`.
+  EXPECT_FALSE(dialog1_ptr->IsValid());
+  view1.reset();
+  ExpectDialogIsShowing(dialog2_ptr);
+
+  InvalidateAllDialogs();
 }
 
 }  // namespace

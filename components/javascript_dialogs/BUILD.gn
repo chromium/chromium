@@ -85,6 +85,7 @@ source_set("unit_tests") {
   deps = [
     ":javascript_dialogs",
     "//base",
+    "//base/test:test_support",
     "//content/public/browser",
     "//testing/gtest",
     "//url",

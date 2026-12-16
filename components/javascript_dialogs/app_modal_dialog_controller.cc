@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "build/build_config.h"
 #include "components/javascript_dialogs/app_modal_dialog_manager.h"
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
@@ -88,16 +89,43 @@ AppModalDialogController::AppModalDialogController(
       callback_(std::move(callback)) {}
 
 AppModalDialogController::~AppModalDialogController() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  // If this is the active dialog (`view_` is non-null), it was owned by the
+  // view, which should have called `NotifyDelegate()` before destroying it
+  // (through `OnAccept()`, `OnCancel()`, or `OnClose()`.) If something outside
+  // the view called `Invalidate()`, the view is notified through
+  // `CloseAppModalDialog()` and should call back through one of those
+  // functions.
+  //
+  // Otherwise, it's owned by `AppModalDialogQueue`, which should have called
+  // `Invalidate()` before destroying. In both cases `valid_` should be false.
+  //
+  // `AppModalDialogQueue` and all production implementations of
+  // `AppModalDialogView` are easy to verify, except `AppModalDialogViewViews`,
+  // whose ownership is complex. So if this CHECK is hit, some path is
+  // destroying the `AppModalDialogViewViews` without explicitly notifying
+  // the controller.
+  CHECK(!valid_, base::NotFatalUntil::M163);
+
   // `CompleteDialog()` below can synchronously run more dialog code (it shows
   // the next dialog in the queue). Invalidate weak pointers first so that any
   // such code, as well as any stack frame holding a weak pointer to `this`,
   // sees this dialog as already gone instead of as a half-destroyed object.
   weak_ptr_factory_.InvalidateWeakPtrs();
+
+  // TODO(crbug.com/597339904): If this wasn't the active dialog,
+  // `CompleteDialog()` is a no-op. If it was owned by `view_`, `OnAccept()` and
+  // `OnCancel()` both call `CompleteDialog()` already. Add a `CompleteDialog()`
+  // call to `OnClose()`, so that the call below becomes purely a fallback for
+  // paths where the above CHECK is hit.
   CompleteDialog();
 }
 
 void AppModalDialogController::ShowModalDialog(
     std::unique_ptr<AppModalDialogController> controller) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   CHECK_EQ(this, controller.get());
   // Showing the dialog can synchronously close it again, which destroys the
   // view and with it `this`.
@@ -112,31 +140,44 @@ void AppModalDialogController::ShowModalDialog(
 }
 
 void AppModalDialogController::ActivateModalDialog() {
-  DCHECK(view_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(view_);
   view_->ActivateAppModalDialog();
 }
 
 void AppModalDialogController::CloseModalDialog() {
-  DCHECK(view_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(view_);
   view_->CloseAppModalDialog();
 }
 
 void AppModalDialogController::CompleteDialog() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // If |view_| is non-null, then |this| is the active dialog and the next one
   // should be shown. Otherwise, |this| was never shown.
   if (view_) {
     view_ = nullptr;
+    // `ShowNextDialog()` makes sure `AppModalDialogQueue::active_dialog()`
+    // returns null. It must be called before WM_DESTROY (`WindowClosing()`), as
+    // any parent frame will receive its activation messages before this dialog
+    // receives WM_DESTROY. The parent frame would then call
+    // `AppModalDialogQueue::ActivateModalDialog()`, which would send activation
+    // back to this one.
     AppModalDialogQueue::GetInstance()->ShowNextDialog();
   } else {
-    DCHECK(!valid_);
+    // See the comment in the destructor explaining the paths that can call
+    // `CompleteDialog()`.
+    CHECK(!valid_, base::NotFatalUntil::M163);
   }
 }
 
 bool AppModalDialogController::IsValid() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return valid_;
 }
 
 void AppModalDialogController::Invalidate() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!valid_) {
     return;
   }
@@ -157,18 +198,16 @@ void AppModalDialogController::Invalidate() {
   }
 
   if (view_) {
+    // `CloseAppModalDialog()` tells the view to close the dialog, which then
+    // calls back into `OnAccept()`, `OnCancel()`, or `OnClose()`. See the
+    // comment in the destructor for more details on this control flow.
     CloseModalDialog();
   }
 }
 
 void AppModalDialogController::OnCancel(bool suppress_js_messages) {
-  // We need to do this before WM_DESTROY (WindowClosing()) as any parent frame
-  // will receive its activation messages before this dialog receives
-  // WM_DESTROY. The parent frame would then try to activate any modal dialogs
-  // that were still open in the ModalDialogQueue, which would send activation
-  // back to this one. The framework should be improved to handle this, so this
-  // is a temporary workaround.
-  //
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   // `CompleteDialog()` shows the next dialog in the queue, which can run
   // arbitrary code that destroys `this`.
   base::WeakPtr<AppModalDialogController> weak_this =
@@ -183,6 +222,8 @@ void AppModalDialogController::OnCancel(bool suppress_js_messages) {
 
 void AppModalDialogController::OnAccept(const std::u16string& prompt_text,
                                         bool suppress_js_messages) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   // See the comment in `OnCancel()`: `CompleteDialog()` can destroy `this`.
   base::WeakPtr<AppModalDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
@@ -196,15 +237,19 @@ void AppModalDialogController::OnAccept(const std::u16string& prompt_text,
 }
 
 void AppModalDialogController::OnClose() {
-  NotifyDelegate(false, std::u16string(), false);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  NotifyDelegate(/*success=*/false, std::u16string(),
+                 /*suppress_js_messages=*/false);
 }
 
 void AppModalDialogController::SetOverridePromptText(
     const std::u16string& override_prompt_text) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   override_prompt_text_ = override_prompt_text;
 }
 
 void AppModalDialogController::WebContentsDestroyed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Invalidate();
 }
 
@@ -233,6 +278,13 @@ void AppModalDialogController::NotifyDelegate(bool success,
   // The close callback above may delete web_contents_, thus removing the extra
   // data from the map owned by ::AppModalDialogManager. Make sure
   // to only use the data if still present. https://crbug.com/41009870
+  //
+  // `contents` can also be null in tests.
+  //
+  // TODO(crbug.com/597339904): The close callback could run code that triggers
+  // a new dialog. Also many paths call `CompleteDialog()` before the close
+  // callback, which can show the next queued dialog. Any dialogs shown in those
+  // cases will ignore `suppress_js_messages`.
   if (auto* contents = web_contents()) {
     auto extra_data = extra_data_map_->find(contents);
     if (extra_data != extra_data_map_->end()) {
@@ -251,12 +303,12 @@ void AppModalDialogController::CallDialogClosedCallback(
 }
 
 AppModalDialogObserver::AppModalDialogObserver() {
-  DCHECK(!app_modal_dialog_observer);
+  CHECK(!app_modal_dialog_observer);
   app_modal_dialog_observer = this;
 }
 
 AppModalDialogObserver::~AppModalDialogObserver() {
-  DCHECK(app_modal_dialog_observer);
+  CHECK(app_modal_dialog_observer);
   app_modal_dialog_observer = nullptr;
 }
 

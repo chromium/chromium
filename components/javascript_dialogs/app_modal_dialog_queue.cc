@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/no_destructor.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
 
@@ -19,14 +20,25 @@ AppModalDialogQueue* AppModalDialogQueue::GetInstance() {
 }
 
 void AppModalDialogQueue::CancelAllDialogs() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   shutting_down_ = true;
   InvalidateAndClearQueuedDialogs();
 }
 
 void AppModalDialogQueue::ResetForTesting() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // `ShowModalDialog()` can trigger arbitrary views code that synchronously
+  // re-enters other methods of `AppModalDialogQueue`. `showing_modal_dialog_`
+  // guards against this. Tests should ensure this isn't happening when they
+  // reset the queue.
+  CHECK(!showing_modal_dialog_);
+
   active_dialog_ = nullptr;
   shutting_down_ = false;
   InvalidateAndClearQueuedDialogs();
+
+  // Other tests may use a different sequence.
+  DETACH_FROM_SEQUENCE(sequence_checker_);
 }
 
 void AppModalDialogQueue::InvalidateAndClearQueuedDialogs() {
@@ -54,6 +66,7 @@ void AppModalDialogQueue::InvalidateAndClearQueuedDialogs() {
 
 void AppModalDialogQueue::AddDialog(
     std::unique_ptr<AppModalDialogController> dialog) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (shutting_down_) {
     dialog->Invalidate();
     return;
@@ -68,6 +81,7 @@ void AppModalDialogQueue::AddDialog(
 }
 
 void AppModalDialogQueue::ShowNextDialog() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (shutting_down_) {
     active_dialog_ = nullptr;
     InvalidateAndClearQueuedDialogs();
@@ -83,6 +97,7 @@ void AppModalDialogQueue::ShowNextDialog() {
 }
 
 void AppModalDialogQueue::ActivateModalDialog() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (showing_modal_dialog_) {
     // As part of showing a modal dialog we may end up back in this method
     // (showing a dialog activates the WebContents, which can trigger a call
@@ -97,7 +112,13 @@ void AppModalDialogQueue::ActivateModalDialog() {
 }
 
 bool AppModalDialogQueue::HasActiveDialog() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return !!active_dialog_;
+}
+
+size_t AppModalDialogQueue::GetNumQueuedDialogsForTesting() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return app_modal_dialog_queue_.size();
 }
 
 AppModalDialogQueue::AppModalDialogQueue() = default;

@@ -10,6 +10,7 @@
 #include "base/containers/circular_deque.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/sequence_checker.h"
 
 namespace javascript_dialogs {
 
@@ -63,12 +64,26 @@ class AppModalDialogQueue {
   // Returns true if there is currently an active app modal dialog box.
   bool HasActiveDialog() const;
 
-  AppModalDialogController* active_dialog() { return active_dialog_.get(); }
+  AppModalDialogController* active_dialog() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return active_dialog_.get();
+  }
+
+  size_t GetNumQueuedDialogsForTesting() const;
 
   // Iterators to walk the queue. The queue does not include the currently
   // active app modal dialog box.
-  iterator begin() { return app_modal_dialog_queue_.begin(); }
-  iterator end() { return app_modal_dialog_queue_.end(); }
+  // TODO(crbug.com/597339904): Remove these. Walking the queue is dangerous
+  // because innocuous-seeming calls like
+  // `AppModalDialogController::Invalidate()` can invalidate the queue.
+  iterator begin() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return app_modal_dialog_queue_.begin();
+  }
+  iterator end() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return app_modal_dialog_queue_.end();
+  }
 
  private:
   friend class base::NoDestructor<AppModalDialogQueue>;
@@ -77,31 +92,37 @@ class AppModalDialogQueue {
   ~AppModalDialogQueue();
 
   // Shows `dialog` and notifies the BrowserList that a modal dialog is showing.
-  void ShowModalDialog(std::unique_ptr<AppModalDialogController> dialog);
+  void ShowModalDialog(std::unique_ptr<AppModalDialogController> dialog)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Returns the next dialog to show. This removes entries from
   // app_modal_dialog_queue_ until one is valid or the queue is empty. This
   // returns nullptr if there are no more dialogs, or all the dialogs in the
   // queue are not valid.
-  std::unique_ptr<AppModalDialogController> GetNextDialog();
+  std::unique_ptr<AppModalDialogController> GetNextDialog()
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Invalidates and clears all queued dialogs.
-  void InvalidateAndClearQueuedDialogs();
+  void InvalidateAndClearQueuedDialogs()
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+
+  SEQUENCE_CHECKER(sequence_checker_);
 
   // Contains all app modal dialogs which are waiting to be shown. The currently
   // active modal dialog is not included.
-  DialogQueue app_modal_dialog_queue_;
+  DialogQueue app_modal_dialog_queue_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // The currently active app-modal dialog box. `nullptr` if there is no active
   // app-modal dialog box.
-  raw_ptr<AppModalDialogController> active_dialog_;
+  raw_ptr<AppModalDialogController> active_dialog_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Stores if `ShowModalDialog()` is currently being called on an app-modal
   // dialog.
-  bool showing_modal_dialog_;
+  bool showing_modal_dialog_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // Set to true when `CancelAllDialogs()` is called during browser shutdown.
-  bool shutting_down_ = false;
+  bool shutting_down_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 };
 
 }  // namespace javascript_dialogs
