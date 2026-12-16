@@ -69,6 +69,7 @@ namespace JNI_JavapClass {
 // Native to Java functions
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor(
     JNIEnv* env) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -88,6 +89,7 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor__boolean(
     JNIEnv* env,
     bool p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -107,6 +109,7 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor__int(
     JNIEnv* env,
     JniIntWrapper p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -127,6 +130,7 @@ namespace JNI_JavapClass {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jstring> p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jint _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -148,6 +152,7 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     ::jni_zero::JavaRef<jstring> p1) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jboolean _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -169,6 +174,7 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0,
     ::jni_zero::JavaRef<jobjectArray> p1) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -187,6 +193,7 @@ namespace JNI_JavapClass {
 }
 
 [[maybe_unused]] static void Java_JavapClass_needsMangling__int(JNIEnv* env, JniIntWrapper p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
@@ -204,6 +211,7 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static void Java_JavapClass_needsMangling__String(
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
@@ -221,6 +229,7 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static void Java_JavapClass_needsMangling__java_util_ArrayList(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
@@ -239,6 +248,7 @@ namespace JNI_JavapClass {
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0,
     ::jni_zero::JavaRef<jobject> p1) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jint _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -258,6 +268,7 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobjectArray> Java_JavapClass_staticIntMethod(
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -291,12 +302,14 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
   static inline constexpr char CONST_STR[] = "\"VaLuE\"";
   static inline constexpr bool sBoolValue = true;
   static bool Get_sMutableInt(JNIEnv* env) {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
     JNI_ZERO_DCHECK(clazz);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_sMutableInt(env);
     return env->GetStaticBooleanField(clazz, field_id);
   }
   static void Set_sMutableInt(JNIEnv* env, bool value) {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
     JNI_ZERO_DCHECK(clazz);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_sMutableInt(env);
@@ -306,6 +319,7 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
     return 3;
   }
   static ::jni_zero::ScopedJavaLocalRef<jstring> Get_CONST_STR(JNIEnv* env) {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     jclass clazz = org_jni_1zero_JavapClass_clazz(env);
     JNI_ZERO_DCHECK(clazz);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_CONST_1STR(env);
@@ -371,12 +385,14 @@ class _CalledByNatives<::org::jni_zero::JJavapClass<T>> {
   public:
   static inline constexpr int32_t mFinalInt = 7;
   ::jni_zero::ScopedJavaLocalRef<jstring> Get_mMutableString(JNIEnv* env) const {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_mMutableString(env);
     return ::jni_zero::ScopedJavaLocalRef<>::Adopt(env, env->GetObjectField(this_obj->obj(), field_id))
         .template As<jstring>();
   }
   void Set_mMutableString(JNIEnv* env, ::jni_zero::JavaRef<jstring> value) const {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_mMutableString(env);
     env->SetObjectField(this_obj->obj(), field_id, value.obj());

@@ -289,6 +289,7 @@ namespace jni_zero::tests {
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_Constructor(
     JNIEnv* env,
     int64_t id) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -306,6 +307,7 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_Constru
 }
 
 static int32_t Java_SampleForKotlinTests_getCount(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jint _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -327,6 +329,7 @@ static bool Java_SampleForKotlinTests_onEvent(
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper code,
     ::jni_zero::JavaRef<jstring> message) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jboolean _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -350,6 +353,7 @@ static bool Java_SampleForKotlinTests_onEvent(
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_create(
     JNIEnv* env,
     int64_t id) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jobject _ret;
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);

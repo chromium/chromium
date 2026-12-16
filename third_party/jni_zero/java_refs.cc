@@ -16,33 +16,40 @@ static_assert(
     std::is_nothrow_move_constructible_v<ScopedJavaGlobalRef<jobject>>);
 
 namespace {
+// LINT.IfChange(kDefaultLocalFrameCapacity)
 const int kDefaultLocalFrameCapacity = 16;
+// LINT.ThenChange(//third_party/jni_zero/codegen/called_by_native_header.py:kDefaultLocalFrameCapacity)
+}  // namespace
 
-void PushLocalFrameOrCrash(JNIEnv* env, int capacity) {
+namespace internal {
+
+void PushLocalFrame(JNIEnv* env) {
+  PushLocalFrame(env, kDefaultLocalFrameCapacity);
+}
+
+void PushLocalFrame(JNIEnv* env, int capacity) {
   int failed = env->PushLocalFrame(capacity);
   if (failed) [[unlikely]] {
-    // Must abort so ~ScopedJavaLocalFrame() does not pop the caller's frame.
+    // Must abort so a subsequent PopLocalFrame() does not pop the caller's
+    // frame.
     JNI_ZERO_IMMEDIATE_CRASH();
   }
 }
-}  // namespace
 
-ScopedJavaLocalFrame::ScopedJavaLocalFrame(JNIEnv* env)
-    : ScopedJavaLocalFrame(env, kDefaultLocalFrameCapacity) {}
-
-ScopedJavaLocalFrame::ScopedJavaLocalFrame(JNIEnv* env, int capacity)
-    : env_(env) {
-  PushLocalFrameOrCrash(env_, capacity);
+void PopLocalFrame(JNIEnv* env) {
+  env->PopLocalFrame(nullptr);
 }
 
-ScopedJavaLocalFrame::~ScopedJavaLocalFrame() {
-  env_->PopLocalFrame(nullptr);
+jobject PopLocalFrame(JNIEnv* env, jobject result) {
+  return env->PopLocalFrame(result);
 }
+
+}  // namespace internal
 
 // static
 void ScopedJavaLocalFrame::ResetChunkImpl(JNIEnv* env) {
   env->PopLocalFrame(nullptr);
-  PushLocalFrameOrCrash(env, kChunkCapacity);
+  internal::PushLocalFrame(env, kChunkCapacity);
 }
 
 #if JNI_ZERO_DCHECK_IS_ON()

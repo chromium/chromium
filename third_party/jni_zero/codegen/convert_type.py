@@ -11,18 +11,25 @@ import java_types
 def to_jni_expression(sb: common.StringBuilder,
                       rvalue: str,
                       java_type: java_types.JavaType,
-                      clazz_snippet=None):
-  """Writes a ToJniType() expression to |sb|.
+                      clazz_snippet=None,
+                      in_local_frame=False):
+  """Writes a ToJniType() (or ToJniInFrame()) expression to |sb|.
 
   Args:
     rvalue: Snippet to use as input to ToJniType().
     java_type: Type containing the @JniType annotation.
     clazz_snippet: Snippet to use as the second parameter for object array
         conversions when the element class must be passed from Java.
+    in_local_frame: When true (for non-primitive types inside an active
+        ScopedJavaLocalFrame), emits internal::ToJniInFrame<JType>(...) so the
+        converted local ref is owned by the enclosing frame.
   """
   assert java_type.converted_type
   jtype = java_type.to_jni_cpp_type()
-  sb(f'jni_zero::ToJniType<{jtype}>')
+  if in_local_frame and not java_type.is_primitive():
+    sb(f'jni_zero::internal::ToJniInFrame<{jtype}>')
+  else:
+    sb(f'jni_zero::ToJniType<{jtype}>')
   with sb.param_list() as plist:
     plist += [rvalue]
     if java_type.is_object_array():
@@ -32,16 +39,22 @@ def to_jni_expression(sb: common.StringBuilder,
         plist += [header_common.class_accessor_expression(java_type.java_class)]
 
 
-def to_jni_assignment(sb: common.StringBuilder, dest_var_name: str,
-                      src_var_name: str, java_type: java_types.JavaType):
+def to_jni_assignment(sb: common.StringBuilder,
+                      dest_var_name: str,
+                      src_var_name: str,
+                      java_type: java_types.JavaType,
+                      in_local_frame=False):
   """Writes a ToJniType() assignment to |sb|."""
   with sb.statement():
     jtype = java_type.to_jni_cpp_type()
-    if java_type.is_primitive():
+    if java_type.is_primitive() or in_local_frame:
       sb(f'{jtype} {dest_var_name} = ')
     else:
       sb(f'::jni_zero::ScopedJavaLocalRef<{jtype}> {dest_var_name} = ')
-    to_jni_expression(sb, src_var_name, java_type)
+    to_jni_expression(sb,
+                      src_var_name,
+                      java_type,
+                      in_local_frame=in_local_frame)
 
 
 def from_jni_expression(sb: common.StringBuilder,

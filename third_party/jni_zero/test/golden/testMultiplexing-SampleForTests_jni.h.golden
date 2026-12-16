@@ -1079,6 +1079,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_Constructor(
     JNIEnv* env,
     JniIntWrapper foo,
     JniIntWrapper bar) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_Constructor__int__int(
       env,
       as_jint(foo),
@@ -1091,6 +1092,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_addStructA(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> a,
     ::jni_zero::JavaRef<jobject> b) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_addStructA__SampleForTests_InnerStructA__ImportsTinySample(
       env,
       obj.obj(),
@@ -1103,6 +1105,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jclass> Java_SampleForTests_getClass(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jclass> arg0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getClass__Class(env, obj.obj(), arg0.obj());
   jclass _ret2 = static_cast<jclass>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jclass>::Adopt(env, _ret2);
@@ -1131,6 +1134,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowab
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jthrowable> arg0) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getThrowable__Throwable(
       env,
       obj.obj(),
@@ -1142,6 +1146,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowab
 inline void Java_SampleForTests_iterateAndDoSomething(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   ::JniWeak_org_jni_1zero_SampleForTests_iterateAndDoSomething(env, obj.obj());
 }
 
@@ -1150,6 +1155,7 @@ inline int32_t Java_SampleForTests_javaMethod(
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper _jcaller,
     JniIntWrapper ret) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_javaMethod__int__int(
       env,
       obj.obj(),
@@ -1184,12 +1190,14 @@ inline std::vector<int32_t> Java_SampleForTests_jniTypesAndAnnotations(
 inline void Java_SampleForTests_methodThatThrowsException(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   ::JniWeak_org_jni_1zero_SampleForTests_methodThatThrowsException(env, obj.obj());
 }
 
 inline bool Java_SampleForTests_methodWithAnnotationParamAssignment(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_methodWithAnnotationParamAssignment(
       env,
       obj.obj());
@@ -1201,6 +1209,7 @@ inline void Java_SampleForTests_methodWithGenericParams(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> _env,
     ::jni_zero::JavaRef<jobject> bar) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   ::JniWeak_org_jni_1zero_SampleForTests_methodWithGenericParams__Map__LinkedList(
       env,
       obj.obj(),
@@ -1211,10 +1220,12 @@ inline void Java_SampleForTests_methodWithGenericParams(
 inline void Java_SampleForTests_packagePrivateJavaMethod(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   ::JniWeak_org_jni_1zero_SampleForTests_packagePrivateJavaMethod(env, obj.obj());
 }
 
 inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerEnum(JNIEnv* env) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getInnerEnum(env);
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
@@ -1222,11 +1233,13 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerEnum(
 inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerEnum(
     JNIEnv* env,
     JniIntWrapper a) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getInnerEnum__int(env, as_jint(a));
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerInterface(JNIEnv* env) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getInnerInterface(env);
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
@@ -1263,34 +1276,30 @@ inline std::vector<bool> Java_SampleForTests_primitiveArrays(
     std::vector<float> const& f,
     std::vector<double> const& d) {
   ::jni_zero::internal::AssumeThreadEnv(env);
-  ::jni_zero::ScopedJavaLocalRef<JArray<int8_t>> converted_b = jni_zero::ToJniType<JArray<int8_t>>(
-      std::move(b));
-  ::jni_zero::ScopedJavaLocalRef<JArray<uint16_t>> converted_c = jni_zero::ToJniType<JArray<uint16_t>>(
-      std::move(c));
-  ::jni_zero::ScopedJavaLocalRef<JArray<int16_t>> converted_s = jni_zero::ToJniType<JArray<int16_t>>(
-      std::move(s));
-  ::jni_zero::ScopedJavaLocalRef<JArray<int32_t>> converted_i = jni_zero::ToJniType<JArray<int32_t>>(
-      std::move(i));
-  ::jni_zero::ScopedJavaLocalRef<JArray<int64_t>> converted_l = jni_zero::ToJniType<JArray<int64_t>>(
-      std::move(l));
-  ::jni_zero::ScopedJavaLocalRef<JArray<float>> converted_f = jni_zero::ToJniType<JArray<float>>(
-      std::move(f));
-  ::jni_zero::ScopedJavaLocalRef<JArray<double>> converted_d = jni_zero::ToJniType<JArray<double>>(
-      std::move(d));
+  ::jni_zero::ScopedJavaLocalFrame _local_frame(env);
+  JArray<int8_t> converted_b = jni_zero::internal::ToJniInFrame<JArray<int8_t>>(std::move(b));
+  JArray<uint16_t> converted_c = jni_zero::internal::ToJniInFrame<JArray<uint16_t>>(std::move(c));
+  JArray<int16_t> converted_s = jni_zero::internal::ToJniInFrame<JArray<int16_t>>(std::move(s));
+  JArray<int32_t> converted_i = jni_zero::internal::ToJniInFrame<JArray<int32_t>>(std::move(i));
+  JArray<int64_t> converted_l = jni_zero::internal::ToJniInFrame<JArray<int64_t>>(std::move(l));
+  JArray<float> converted_f = jni_zero::internal::ToJniInFrame<JArray<float>>(std::move(f));
+  JArray<double> converted_d = jni_zero::internal::ToJniInFrame<JArray<double>>(std::move(d));
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_primitiveArrays__byteArray__charArray__shortArray__intArray__longArray__floatArray__doubleArray(
       env,
-      converted_b.obj(),
-      converted_c.obj(),
-      converted_s.obj(),
-      converted_i.obj(),
-      converted_l.obj(),
-      converted_f.obj(),
-      converted_d.obj());
+      converted_b,
+      converted_c,
+      converted_s,
+      converted_i,
+      converted_l,
+      converted_f,
+      converted_d);
+  _ret = _local_frame.Pop(_ret);
   return jni_zero::FromJniType<std::vector<bool>>(
       jni_zero::AdoptRef(env, static_cast<JArray<bool>>(_ret)));
 }
 
 inline bool Java_SampleForTests_staticJavaMethod(JNIEnv* env) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_staticJavaMethod(env);
   return _ret;
 }
@@ -1300,6 +1309,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_InnerStructA_create(
     int64_t l,
     JniIntWrapper i,
     ::jni_zero::JavaRef<jstring> s) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructA_create__long__int__String(
       env,
       l,
@@ -1309,6 +1319,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_InnerStructA_create(
 }
 
 inline int64_t Java_InnerStructB_getKey(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructB_getKey(env, obj.obj());
   return _ret;
 }
@@ -1316,6 +1327,7 @@ inline int64_t Java_InnerStructB_getKey(JNIEnv* env, ::jni_zero::JavaRef<jobject
 inline ::jni_zero::ScopedJavaLocalRef<jstring> Java_InnerStructB_getValue(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructB_getValue(env, obj.obj());
   jstring _ret2 = static_cast<jstring>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jstring>::Adopt(env, _ret2);
@@ -1334,6 +1346,7 @@ template<>
 class _CalledByNativesStatics<::org::jni_zero::JSampleForTests> {
   public:
   static std::string Get_sJavaStringField(JNIEnv* env) {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
     JNI_ZERO_DCHECK(clazz);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_sJavaStringField(env);
@@ -1341,9 +1354,9 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleForTests> {
         jni_zero::AdoptRef(env, static_cast<jstring>(env->GetStaticObjectField(clazz, field_id))));
   }
   static void Set_sJavaStringField(JNIEnv* env, std::string const& value) {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
     JNI_ZERO_DCHECK(clazz);
-    ::jni_zero::internal::AssumeThreadEnv(env);
     ::jni_zero::ScopedJavaLocalRef<jstring> converted_value = jni_zero::ToJniType<jstring>(
         std::move(value));
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_sJavaStringField(env);
@@ -1418,16 +1431,19 @@ template<>
 class _CalledByNatives<::org::jni_zero::JSampleForTests> {
   public:
   int32_t Get_mJavaField(JNIEnv* env) const {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mJavaField(env);
     return env->GetIntField(this_obj->obj(), field_id);
   }
   void Set_mJavaField(JNIEnv* env, JniIntWrapper value) const {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mJavaField(env);
     env->SetIntField(this_obj->obj(), field_id, as_jint(value));
   }
   bool Get_mFinalField(JNIEnv* env) const {
+    ::jni_zero::internal::AssumeThreadEnv(env);
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mFinalField(env);
     return env->GetBooleanField(this_obj->obj(), field_id);

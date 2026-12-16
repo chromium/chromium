@@ -134,6 +134,7 @@ inline jclass org_jni_1zero_SampleUniqueAnnotations_clazz(JNIEnv* env) {
 
 // Native to Java functions
 static void Java_SampleUniqueAnnotations_useBar1(JNIEnv* env, ::jni_zero::JavaRef<jobject> inner) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   {
     static std::atomic<jmethodID> cached_method_id(nullptr);
     jclass clazz = org_jni_1zero_SampleUniqueAnnotations_clazz(env);

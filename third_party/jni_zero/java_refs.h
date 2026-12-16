@@ -280,18 +280,44 @@ using ::jni_zero::internal::JArray;
 
 namespace jni_zero {
 
+namespace internal {
+// Out-of-line helpers marked NEVER_INLINE so ThinLTO keeps each call site to a
+// single direct branch instead of inlining JNIEnv vtable loads/crash checks.
+JNI_ZERO_NEVER_INLINE void PushLocalFrame(JNIEnv* env);
+JNI_ZERO_NEVER_INLINE void PushLocalFrame(JNIEnv* env, int capacity);
+JNI_ZERO_NEVER_INLINE void PopLocalFrame(JNIEnv* env);
+JNI_ZERO_NEVER_INLINE jobject PopLocalFrame(JNIEnv* env, jobject result);
+}  // namespace internal
+
 // Creates a new local reference frame, in which at least a given number of
 // local references can be created. Note that local references already created
 // in previous local frames are still valid in the current local frame.
 class ScopedJavaLocalFrame {
  public:
-  explicit ScopedJavaLocalFrame(JNIEnv* env);
-  ScopedJavaLocalFrame(JNIEnv* env, int capacity);
+  explicit ScopedJavaLocalFrame(JNIEnv* env) : env_(env) {
+    internal::PushLocalFrame(env_);
+  }
+  ScopedJavaLocalFrame(JNIEnv* env, int capacity) : env_(env) {
+    internal::PushLocalFrame(env_, capacity);
+  }
 
   ScopedJavaLocalFrame(const ScopedJavaLocalFrame&) = delete;
   ScopedJavaLocalFrame& operator=(const ScopedJavaLocalFrame&) = delete;
 
-  ~ScopedJavaLocalFrame();
+  ~ScopedJavaLocalFrame() {
+    if (!popped_) {
+      internal::PopLocalFrame(env_);
+    }
+  }
+
+  // Pops the local frame and promotes |result| into the enclosing frame.
+  // |result| is invalidated and the caller takes ownership of the returned
+  // local ref. Subsequent destruction is a no-op.
+  [[nodiscard]] jobject Pop(jobject result) {
+    JNI_ZERO_DCHECK(!popped_);
+    popped_ = true;
+    return internal::PopLocalFrame(env_, result);
+  }
 
   // Chunk size for container conversion loops: stays well below API 24-25's
   // 512 local-ref limit while amortizing PushLocalFrame/PopLocalFrame overhead.
@@ -306,7 +332,10 @@ class ScopedJavaLocalFrame {
   // `kChunkCapacity`-slot frame every `kChunkCapacity` slots (1-based `count`),
   // bounding peak local reference usage in large container loops. Callers must
   // construct `ScopedJavaLocalFrame` with `kChunkCapacity`.
-  void MaybeResetChunk(size_t count) {
+  // ALWAYS_INLINE so `this` never escapes under -Oz, allowing LLVM to SROA
+  // `ScopedJavaLocalFrame` into registers and constant-fold `if (!popped_)`.
+  JNI_ZERO_ALWAYS_INLINE void MaybeResetChunk(size_t count) {
+    JNI_ZERO_DCHECK(!popped_);
     JNI_ZERO_DCHECK(count > 0);
     if ((count & (kChunkCapacity - 1)) == 0) [[unlikely]] {
       ResetChunkImpl(env_);
@@ -321,6 +350,7 @@ class ScopedJavaLocalFrame {
   // This class is only good for use on the thread it was created on so
   // it's safe to cache the non-threadsafe JNIEnv* inside this object.
   JNIEnv* env_;
+  bool popped_ = false;
 };
 
 namespace internal {

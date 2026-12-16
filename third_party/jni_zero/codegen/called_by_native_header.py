@@ -165,7 +165,7 @@ def _safe_pointer_creation_context(java_class, cbn, param):
           f'parameter {param.name}")')
 
 
-def _prep_param(sb, java_class, cbn, param):
+def _prep_param(sb, java_class, cbn, param, in_local_frame):
   """Returns the snippet to use for the parameter."""
   ret = param.cpp_name()
   java_type = param.java_type
@@ -174,27 +174,34 @@ def _prep_param(sb, java_class, cbn, param):
     converted_name = f'converted_{param.name}'
     context = _safe_pointer_creation_context(java_class, cbn, param)
     if java_type.class_without_prefix == java_types.JNI_PTR_CLASS:
-      sb(f'::jni_zero::ScopedJavaLocalRef<jobject> {converted_name} = '
-         f'::jni_zero::internal::CreateJavaJniPtr(env, '
-         f'reinterpret_cast<jlong>({ret}));\n')
+      expr = (f'::jni_zero::internal::CreateJavaJniPtr(env, '
+              f'reinterpret_cast<jlong>({ret}))')
     elif java_type.class_without_prefix == java_types.JNI_UNIQUE_PTR_CLASS:
       sb(f'jlong {converted_name}_deleter = {ret}.deleter_address();\n')
-      sb(f'::jni_zero::ScopedJavaLocalRef<jobject> {converted_name} = '
-         f'::jni_zero::internal::CreateJavaJniUniquePtr(env, '
-         f'reinterpret_cast<jlong>({ret}.release()), {converted_name}_deleter, '
-         f'{context});\n')
+      expr = (f'::jni_zero::internal::CreateJavaJniUniquePtr(env, '
+              f'reinterpret_cast<jlong>({ret}.release()), '
+              f'{converted_name}_deleter, {context})')
     elif java_type.class_without_prefix == java_types.JNI_RAW_PTR_CLASS:
-      sb(f'::jni_zero::ScopedJavaLocalRef<jobject> {converted_name} = '
-         f'::jni_zero::internal::CreateJavaJniRawPtr(env, '
-         f'reinterpret_cast<jlong>({ret}.get()), {context});\n')
-    return f'{converted_name}.obj()'
+      expr = (f'::jni_zero::internal::CreateJavaJniRawPtr(env, '
+              f'reinterpret_cast<jlong>({ret}.get()), {context})')
+    else:
+      assert False, f'Unexpected safe pointer type: {java_type}'
+    decl_type = ('jobject' if in_local_frame else
+                 '::jni_zero::ScopedJavaLocalRef<jobject>')
+    release_suffix = '.Release()' if in_local_frame else ''
+    sb(f'{decl_type} {converted_name} = {expr}{release_suffix};\n')
+    return converted_name if in_local_frame else f'{converted_name}.obj()'
 
   if java_type.converted_type:
     if not java_type.is_primitive():
       ret = f'std::move({ret})'
     converted_name = f'converted_{param.name}'
-    convert_type.to_jni_assignment(sb, converted_name, ret, java_type)
-    if java_type.is_primitive():
+    convert_type.to_jni_assignment(sb,
+                                   converted_name,
+                                   ret,
+                                   java_type,
+                                   in_local_frame=in_local_frame)
+    if java_type.is_primitive() or in_local_frame:
       return converted_name
     return f'{converted_name}.obj()'
 
@@ -423,10 +430,39 @@ def method_definition(sb,
                  for p in cbn.params)
 
   with sb.block(after='\n'):
-    if any(p.java_type.converted_type and not p.java_type.is_primitive()
-           for p in cbn.params):
-      sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
-    param_args = [_prep_param(sb, java_class, cbn, p) for p in cbn.params]
+    sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
+    converted_obj_count = sum(
+        1 for p in cbn.params
+        if p.java_type.converted_type and not p.java_type.is_primitive()
+        and not p.java_type.is_safe_pointer())
+    # Push a local frame only when there are at least 3 locally-created object
+    # params (converted objects or safe pointers) and none are move-only (&&)
+    # params: below 3, PushLocalFrame + PopLocalFrame costs more binary size
+    # than the per-parameter ScopedJavaLocalRef destructors it replaces.
+    # Skipping && params lets ToJniInFrame take `const&` so types like
+    # `std::optional<ScopedJavaLocalRef<T>>` create a new local ref inside the
+    # active frame instead of moving an outer-frame ref whose `.Release()`
+    # would leak it past PopLocalFrame.
+    local_ref_count = converted_obj_count + sum(
+        1 for p in cbn.params if p.java_type.is_safe_pointer())
+    has_rvalue_converted = any(
+        p.java_type.converted_type and not p.java_type.is_primitive()
+        and not p.java_type.is_safe_pointer()
+        and p.java_type.converted_type.endswith('&&') for p in cbn.params)
+    use_local_frame = local_ref_count >= 3 and not has_rvalue_converted
+    has_obj_return = not is_void and not return_type.is_primitive()
+    if use_local_frame:
+      # Add 2 slots of headroom for transient local refs (e.g. ArrayToList/Map,
+      # CreationContextToJava) under -Xcheck:jni.
+      frame_slots = local_ref_count + (1 if has_obj_return else 0) + 2
+      # LINT.IfChange(kDefaultLocalFrameCapacity)
+      cap_arg = f', {frame_slots}' if frame_slots > 16 else ''
+      # LINT.ThenChange(//third_party/jni_zero/java_refs.cc:kDefaultLocalFrameCapacity)
+      sb(f'::jni_zero::ScopedJavaLocalFrame _local_frame(env{cap_arg});\n')
+    param_args = [
+        _prep_param(sb, java_class, cbn, p, in_local_frame=use_local_frame)
+        for p in cbn.params
+    ]
     return_rvalue = '_ret'
 
     if is_muxing:
@@ -460,8 +496,12 @@ def method_definition(sb,
     for p in cbn.params:
       if (p.java_type.is_safe_pointer()
           and p.java_type.class_without_prefix == java_types.JNI_PTR_CLASS):
-        sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, converted_{p.name});\n'
-           )
+        ptr_arg = (f'::jni_zero::CreateLeaky(env, converted_{p.name})'
+                   if use_local_frame else f'converted_{p.name}')
+        sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, {ptr_arg});\n')
+
+    if use_local_frame and has_obj_return:
+      sb('_ret = _local_frame.Pop(_ret);\n')
 
     if is_void:
       return
@@ -617,6 +657,7 @@ def _mirrored_field_getter(sb, java_type, field):
       sb(f'return {_const_value(field)};\n')
       return
 
+    sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
     if field.static:
       class_accessor = header_common.class_accessor_expression(java_class)
       sb(f'jclass clazz = {class_accessor};\n')
@@ -662,6 +703,7 @@ def _mirrored_field_setter(sb, java_type, field):
     sb(' const')
 
   with sb.block():
+    sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
     if field.static:
       class_accessor = header_common.class_accessor_expression(java_class)
       sb(f'jclass clazz = {class_accessor};\n')
@@ -675,7 +717,6 @@ def _mirrored_field_setter(sb, java_type, field):
     param_rvalue = 'value'
     if field.java_type.converted_type:
       if not field.java_type.is_primitive():
-        sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
         param_rvalue = f'std::move({param_rvalue})'
       convert_type.to_jni_assignment(sb, 'converted_value', param_rvalue,
                                      field.java_type)

@@ -189,6 +189,7 @@ static void Java_SampleSafePointersKotlin_onPtr(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::tests::KotlinNativeObj* ptr,
     ::jni_zero::tests::KotlinNativeObj* nullablePtr) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(ptr));
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_nullablePtr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(nullablePtr));
   {
@@ -215,6 +216,7 @@ static void Java_SampleSafePointersKotlin_onUniquePtr(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JniUniquePtr<::jni_zero::tests::KotlinNativeObj>&& ptr) {
+  ::jni_zero::internal::AssumeThreadEnv(env);
   jlong converted_ptr_deleter = ptr.deleter_address();
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniUniquePtr(env, reinterpret_cast<jlong>(ptr.release()), converted_ptr_deleter, JNI_ZERO_SAFE_PTR_CONTEXT("passed to org.jni_zero.SampleSafePointersKotlin#onUniquePtr parameter ptr"));
   {

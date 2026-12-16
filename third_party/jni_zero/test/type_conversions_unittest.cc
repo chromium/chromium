@@ -1057,5 +1057,66 @@ TEST_F(TypeConversionsTest, JvmLocalFrameChunkingCounts) {
   }
 }
 
+TEST_F(TypeConversionsTest, JvmCalledByNativeLocalFrameHelpers) {
+  if (!IsVMInitialized()) {
+    GTEST_SKIP() << "Requires initialized JVM";
+  }
+  JNIEnv* env = AttachCurrentThread();
+  ScopedLocalFrameCounterHook hook(env);
+
+  // 2-arg ToJniInFrame (object array with explicit jclass) and
+  // ScopedJavaLocalFrame::Pop(result) promoting a non-null result without a
+  // second PopLocalFrame on destruction.
+  jobject promoted = nullptr;
+  hook.Reset();
+  {
+    std::vector<ScopedJavaLocalRef<jstring>> items;
+    items.push_back(NewAsciiString(env, "one"));
+    items.push_back(NewAsciiString(env, "two"));
+    ScopedJavaLocalFrame frame(env);
+    jclass string_clazz = env->FindClass("java/lang/String");
+    JArray<jstring> raw_arr =
+        internal::ToJniInFrame<JArray<jstring>>(items, string_clazz);
+    ASSERT_NE(nullptr, raw_arr);
+    promoted = frame.Pop(raw_arr);
+  }
+  EXPECT_EQ(1, hook.push_calls());
+  EXPECT_EQ(1, hook.pop_calls());
+  ScopedJavaLocalRef<JArray<jstring>> outer_arr =
+      ScopedJavaLocalRef<JArray<jstring>>::Adopt(
+          env, static_cast<JArray<jstring>>(promoted));
+  ASSERT_NE(nullptr, outer_arr.obj());
+  EXPECT_EQ(JNILocalRefType, env->GetObjectRefType(outer_arr.obj()));
+  EXPECT_EQ(2, env->GetArrayLength(outer_arr.obj()));
+
+  // ScopedJavaLocalFrame::Pop(nullptr) returns nullptr cleanly with 1 pop.
+  hook.Reset();
+  {
+    ScopedJavaLocalFrame frame(env);
+    EXPECT_EQ(nullptr, frame.Pop(nullptr));
+  }
+  EXPECT_EQ(1, hook.push_calls());
+  EXPECT_EQ(1, hook.pop_calls());
+
+  // Passing a std::optional<ScopedJavaLocalRef<jstring>> into ToJniInFrame
+  // binds as const& and copies into the active frame rather than releasing the
+  // outer-frame ref (outer ref stays owned and is deleted when the optional is
+  // destroyed).
+  hook.Reset();
+  {
+    std::optional<ScopedJavaLocalRef<jstring>> outer_opt =
+        NewAsciiString(env, "outer");
+    {
+      ScopedJavaLocalFrame frame(env);
+      jstring inner_raw = internal::ToJniInFrame<jstring>(std::move(outer_opt));
+      EXPECT_NE(nullptr, inner_raw);
+      ASSERT_TRUE(outer_opt.has_value());  // NOLINT(bugprone-use-after-move)
+      EXPECT_NE(nullptr, outer_opt->obj());
+    }
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+  }
+  EXPECT_EQ(1, hook.delete_local_ref_calls());
+}
+
 }  // namespace
 }  // namespace jni_zero

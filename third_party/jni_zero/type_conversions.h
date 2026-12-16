@@ -328,18 +328,27 @@ inline ScopedJavaLocalRef<JType> ToJniArg(CppType&& from) {
   return ToJniType<JType>(std::forward<CppType>(from));
 }
 
-// Converts `from` to a raw `jobject` inside an active `ScopedJavaLocalFrame`:
+// Converts `from` to a raw `JType` inside an active `ScopedJavaLocalFrame`:
 // borrows compatible `JavaRef` inputs directly (no extra local ref) and
 // releases newly converted `ScopedJavaLocalRef`s so the enclosing local frame
-// frees them in bulk on pop/reset.
+// frees them in bulk on pop/reset. Takes `const CppType&` so wrapper types
+// holding an outer-frame ref (e.g. `std::optional<ScopedJavaLocalRef<T>>`)
+// copy into a fresh inner-frame ref instead of moving the outer-frame ref,
+// which `.Release()` would otherwise leak past `PopLocalFrame`.
 template <typename JType, typename CppType>
   requires IsJobject<JType>
-inline jobject ToJniInFrame(CppType&& from) {
-  if constexpr (IsJavaRef<std::remove_cvref_t<CppType>>) {
-    return ToJniArg<JType>(from).obj();
+inline JType ToJniInFrame(const CppType& from) {
+  if constexpr (IsJavaRef<CppType>) {
+    return static_cast<JType>(ToJniArg<JType>(from).obj());
   } else {
-    return ToJniType<JType>(std::forward<CppType>(from)).Release();
+    return ToJniType<JType>(from).Release();
   }
+}
+
+template <typename JArrayType, typename CppType>
+  requires IsJObjectArray<JArrayType>
+inline JArrayType ToJniInFrame(const CppType& from, jclass clazz) {
+  return ToJniType<JArrayType>(from, clazz).Release();
 }
 
 }  // namespace internal
