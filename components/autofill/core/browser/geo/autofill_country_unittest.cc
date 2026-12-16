@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -82,6 +83,21 @@ TEST(AutofillCountryTest, CountryCodeForLocale) {
   EXPECT_EQ(AutofillCountry::CountryCodeForLocale(
                 base::i18n::GetKnownLanguageTag("es-419")),
             "US");
+}
+
+// Locales with extension subtags maximize to locale IDs that carry keywords
+// (e.g. "en-US-u-ca-gregory" -> "en_Latn_US@calendar=gregorian"). These used to
+// overflow a fixed-size buffer.
+TEST(AutofillCountryTest, CountryCodeForLocale_LongLocales) {
+  auto country_code_for = [](std::string_view tag) {
+    return AutofillCountry::CountryCodeForLocale(
+        base::i18n::GetLanguageTagFromString(tag).value());
+  };
+  EXPECT_EQ(country_code_for("en-US-u-ca-gregory"), "US");
+  EXPECT_EQ(country_code_for("sr-Latn-RS-u-nu-latn"), "RS");
+  EXPECT_EQ(country_code_for("de-DE-u-co-phonebk-ca-gregory"), "DE");
+  // No region in the input; the likely region must still be derived.
+  EXPECT_EQ(country_code_for("ja-u-ca-japanese-nu-jpanfin"), "JP");
 }
 
 // Test that the correct country code is retrieved from the app locale if no

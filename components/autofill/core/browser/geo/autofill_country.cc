@@ -16,6 +16,7 @@
 #include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/i18n/icu4c_tag_converter.h"
 #include "base/i18n/language_tag.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -29,8 +30,6 @@
 #include "components/autofill/core/common/logging/log_buffer.h"
 #include "components/strings/grit/components_strings.h"
 #include "third_party/icu/source/common/unicode/locid.h"
-#include "third_party/icu/source/common/unicode/uloc.h"
-#include "third_party/icu/source/common/unicode/urename.h"
 #include "third_party/icu/source/common/unicode/utypes.h"
 #include "third_party/libaddressinput/messages.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_field.h"
@@ -39,10 +38,6 @@
 
 namespace autofill {
 namespace {
-
-// The maximum capacity needed to store a locale up to the country code.
-constexpr size_t kLocaleCapacity =
-    ULOC_LANG_CAPACITY + ULOC_SCRIPT_CAPACITY + ULOC_COUNTRY_CAPACITY + 1;
 
 // Mapping of fields needed for identifying libaddressinput fields that
 // considered required in Autofill.
@@ -91,14 +86,17 @@ std::string AutofillCountry::CountryCodeForLocale(
     const base::i18n::LanguageTag& locale) {
   // Add likely subtags to the locale. In particular, add any likely country
   // subtags -- e.g. for locales like "ru" that only include the language.
-  // std::string likely_locale;
-  UErrorCode error_ignored = U_ZERO_ERROR;
-  std::array<char, kLocaleCapacity> likely_locale = {};
-  uloc_addLikelySubtags(std::string(locale.tag_string()).c_str(),
-                        likely_locale.data(), kLocaleCapacity, &error_ignored);
+  // `icu::Locale` owns its storage, so the maximized locale ID, which may
+  // include variants and keywords (e.g. "en_Latn_US@calendar=gregorian"), can
+  // never overflow a fixed-size buffer. On failure, `icu_locale` is left
+  // unchanged and `getCountry()` returns the input's region, if any.
+  icu::Locale icu_locale =
+      base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(locale);
+  UErrorCode status = U_ZERO_ERROR;
+  icu_locale.addLikelySubtags(status);
 
   // Extract the country code.
-  std::string country_code = icu::Locale(likely_locale.data()).getCountry();
+  std::string country_code = icu_locale.getCountry();
 
   // Default to the United States if we have no better guess.
   if (!CountryDataMap::GetInstance()->HasCountryCode(country_code)) {
