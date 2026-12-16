@@ -24,13 +24,24 @@
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/tool_types.h"
+#include "extensions/buildflags/buildflags.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "base/timer/timer.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 class Profile;
 
 namespace actor {
 class ToolRequest;
 }  // namespace actor
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+namespace agent_provider {
+struct TaskRecord;
+}  // namespace agent_provider
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 namespace base {
 class ElapsedTimer;
@@ -97,6 +108,14 @@ class ToolController {
   void CloseVoiceInterface(ToolResponseCallback callback);
   void CreateNewTab(ToolResponseCallback callback);
   void CreateNewWindow(ToolResponseCallback callback);
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  // Unused unless `extensions_features::kApiAgentProvider` is enabled.
+  void DelegateTask(const base::DictValue& arguments,
+                    ToolResponseCallback callback);
+  void OnDelegateTaskSettled(uint64_t seq,
+                             const agent_provider::TaskRecord& record);
+  void OnDelegateTaskTimeout(uint64_t seq);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
   void FindAndHighlight(const base::DictValue& arguments,
                         ToolResponseCallback callback);
   // Only called if the get_pointer tool is enabled.
@@ -192,6 +211,15 @@ class ToolController {
   // Whether any tool call in `current_turn_` has failed. Remaining or
   // subsequent calls from a failed turn are cancelled without running.
   bool current_turn_failed_ = false;
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  // Unused unless `extensions_features::kApiAgentProvider` is enabled.
+  // TODO(b/594010661): Temporarily owns the delegation timeout and sequence
+  // counter until AgentProviderService supports task timeouts and cancellation.
+  uint64_t delegate_task_seq_ = 0;
+  ToolResponseCallback delegate_task_callback_;
+  base::OneShotTimer delegate_task_timeout_;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
   base::WeakPtrFactory<ToolController> weak_factory_{this};
 };
