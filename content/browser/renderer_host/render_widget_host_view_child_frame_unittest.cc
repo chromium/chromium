@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -437,45 +438,74 @@ TEST_F(RenderWidgetHostViewChildFrameTest,
   test_frame_connector_->SetRootRenderWidgetHostView(root.get());
   const ui::StylusHandwritingPropertiesWin properties(
       1, 101, gfx::Vector2dF(192.f, 288.f));
-  EXPECT_CALL(*root, TakeStylusHandwritingProperties(1))
-      .WillOnce(Return(properties));
+
+  testing::MockFunction<void(std::string_view)> checkpoint;
+  {
+    testing::InSequence s;
+
+    EXPECT_CALL(checkpoint, Call("START:take-properties"));
+    EXPECT_CALL(*root, TakeStylusHandwritingProperties(1))
+        .WillOnce(Return(properties));
+    EXPECT_CALL(checkpoint, Call("END:take-properties"));
+
+    EXPECT_CALL(checkpoint, Call("START:writing-with-properties"));
+    EXPECT_CALL(*root, StartStylusWritingFromChildHostView(view_.get(), _, _))
+        .WillOnce([&properties](
+                      RenderWidgetHostViewBase*,
+                      RenderWidgetHostViewBase::OnFocusHandwritingTargetCallback
+                          callback,
+                      const std::optional<input::StylusWritingProperties>&
+                          forwarded) {
+          EXPECT_TRUE(callback);
+          ASSERT_TRUE(forwarded);
+          EXPECT_EQ(properties.handwriting_pointer_id,
+                    forwarded->handwriting_pointer_id);
+          EXPECT_EQ(properties.handwriting_stroke_id,
+                    forwarded->handwriting_stroke_id);
+          EXPECT_EQ(properties.pixels_per_inch, forwarded->pixels_per_inch);
+        });
+    EXPECT_CALL(checkpoint, Call("END:writing-with-properties"));
+
+    EXPECT_CALL(checkpoint, Call("START:writing-without-properties"));
+    EXPECT_CALL(*root, StartStylusWritingFromChildHostView(view_.get(), _, _))
+        .WillOnce(
+            [](RenderWidgetHostViewBase*,
+               RenderWidgetHostViewBase::OnFocusHandwritingTargetCallback
+                   callback,
+               const std::optional<input::StylusWritingProperties>& forwarded) {
+              EXPECT_TRUE(callback);
+              EXPECT_FALSE(forwarded);
+            });
+    EXPECT_CALL(checkpoint, Call("END:writing-without-properties"));
+
+    EXPECT_CALL(checkpoint, Call("START:after-root-removed"));
+    EXPECT_CALL(*root, TakeStylusHandwritingProperties(_)).Times(0);
+    EXPECT_CALL(*root, StartStylusWritingFromChildHostView(_, _, _)).Times(0);
+    EXPECT_CALL(checkpoint, Call("END:after-root-removed"));
+  }
+
+  checkpoint.Call("START:take-properties");
   auto taken = view_->TakeStylusHandwritingProperties(1);
+  checkpoint.Call("END:take-properties");
   ASSERT_TRUE(taken);
   EXPECT_EQ(properties.handwriting_pointer_id, taken->handwriting_pointer_id);
   EXPECT_EQ(properties.handwriting_stroke_id, taken->handwriting_stroke_id);
   EXPECT_EQ(properties.pixels_per_inch, taken->pixels_per_inch);
-  EXPECT_CALL(*root, StartStylusWritingFromChildHostView(view_.get(), _, _))
-      .WillOnce(
-          [&properties](
-              RenderWidgetHostViewBase*,
-              RenderWidgetHostViewBase::OnFocusHandwritingTargetCallback
-                  callback,
-              const std::optional<input::StylusWritingProperties>& forwarded) {
-            EXPECT_TRUE(callback);
-            ASSERT_TRUE(forwarded);
-            EXPECT_EQ(properties.handwriting_pointer_id,
-                      forwarded->handwriting_pointer_id);
-            EXPECT_EQ(properties.handwriting_stroke_id,
-                      forwarded->handwriting_stroke_id);
-            EXPECT_EQ(properties.pixels_per_inch, forwarded->pixels_per_inch);
-          });
 
+  checkpoint.Call("START:writing-with-properties");
   view_->OnStartStylusWriting(*taken);
-  EXPECT_CALL(*root, StartStylusWritingFromChildHostView(view_.get(), _, _))
-      .WillOnce(
-          [](RenderWidgetHostViewBase*,
-             RenderWidgetHostViewBase::OnFocusHandwritingTargetCallback
-                 callback,
-             const std::optional<input::StylusWritingProperties>& forwarded) {
-            EXPECT_TRUE(callback);
-            EXPECT_FALSE(forwarded);
-          });
+  checkpoint.Call("END:writing-with-properties");
+
+  checkpoint.Call("START:writing-without-properties");
   view_->OnStartStylusWriting(std::nullopt);
-  test_frame_connector_->SetRootRenderWidgetHostView(nullptr);
+  checkpoint.Call("END:writing-without-properties");
 
   // Verify properties take and stylus writing fail after root is removed.
+  test_frame_connector_->SetRootRenderWidgetHostView(nullptr);
+  checkpoint.Call("START:after-root-removed");
   EXPECT_FALSE(view_->TakeStylusHandwritingProperties(1));
   view_->OnStartStylusWriting(*taken);
+  checkpoint.Call("END:after-root-removed");
 }
 #endif
 
@@ -1340,19 +1370,34 @@ TEST_F(RenderWidgetHostViewChildFrameTest, ReportScrollJankStats) {
   connector->SetRootRenderWidgetHostView(root_view.get());
   child_view->SetFrameConnector(connector.get());
 
+  testing::MockFunction<void(std::string_view)> checkpoint;
   {
+    testing::InSequence s;
+
+    EXPECT_CALL(checkpoint, Call("START:on-report"));
     EXPECT_CALL(*root_view, ReportScrollJankStats(/*total_frames=*/100,
                                                   /*janky_frames=*/10))
         .Times(1);
-    child_view->OnReportScrollJankStats(/*total_frames=*/100,
-                                        /*janky_frames=*/10);
-  }
+    EXPECT_CALL(checkpoint, Call("END:on-report"));
 
-  {
+    EXPECT_CALL(checkpoint, Call("START:report"));
     EXPECT_CALL(*root_view,
                 ReportScrollJankStats(/*total_frames=*/50, /*janky_frames=*/5))
         .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:report"));
+  }
+
+  {
+    checkpoint.Call("START:on-report");
+    child_view->OnReportScrollJankStats(/*total_frames=*/100,
+                                        /*janky_frames=*/10);
+    checkpoint.Call("END:on-report");
+  }
+
+  {
+    checkpoint.Call("START:report");
     child_view->ReportScrollJankStats(/*total_frames=*/50, /*janky_frames=*/5);
+    checkpoint.Call("END:report");
   }
 
   child_view->DestroyOrDefer();

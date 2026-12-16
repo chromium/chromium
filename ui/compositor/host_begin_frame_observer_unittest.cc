@@ -5,6 +5,7 @@
 #include "ui/compositor/host_begin_frame_observer.h"
 
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/location.h"
@@ -59,7 +60,7 @@ class HostBeginFrameObserverTest : public testing::Test {
   void TearDown() override;
 
  protected:
-  MockSimpleBeginFrameObserver mock_observer_;
+  testing::StrictMock<MockSimpleBeginFrameObserver> mock_observer_;
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   ui::HostBeginFrameObserver::SimpleBeginFrameObserverList observer_list_;
@@ -88,96 +89,150 @@ TEST_F(HostBeginFrameObserverTest, MissedFrame) {
 }
 
 TEST_F(HostBeginFrameObserverTest, FrameYougerThanVsyncInterval) {
-  {
-    base::TimeTicks frame_time1 =
-        base::TimeTicks::Now() - base::Milliseconds(15);
-    viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
+  constexpr base::TimeDelta kFastForwardDuration = base::Milliseconds(100);
+  const base::TimeTicks frame_time1 =
+      base::TimeTicks::Now() - base::Milliseconds(15);
+  const viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
+  const base::TimeTicks frame_time2 = frame_time1 + kFastForwardDuration;
+  const viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
 
+  testing::MockFunction<void(std::string_view)> checkpoint;
+  {
+    testing::InSequence s;
+
+    EXPECT_CALL(checkpoint, Call("START:frame1"));
     EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time1, kVsyncInterval,
                                              std::optional<base::TimeTicks>{}))
         .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:frame1"));
 
-    host_observer_.OnStandaloneBeginFrame(args1);
-  }
-
-  // Check that the behavior repeats.
-  {
-    task_environment_.FastForwardBy(base::Milliseconds(100));
-    base::TimeTicks frame_time2 =
-        base::TimeTicks::Now() - base::Milliseconds(15);
-    viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
+    EXPECT_CALL(checkpoint, Call("START:frame2"));
     EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time2, kVsyncInterval,
                                              std::optional<base::TimeTicks>{}))
         .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:frame2"));
+  }
+
+  {
+    checkpoint.Call("START:frame1");
+    host_observer_.OnStandaloneBeginFrame(args1);
+    checkpoint.Call("END:frame1");
+  }
+
+  // Check that the behavior repeats.
+  task_environment_.FastForwardBy(kFastForwardDuration);
+  {
+    checkpoint.Call("START:frame2");
     host_observer_.OnStandaloneBeginFrame(args2);
+    checkpoint.Call("END:frame2");
   }
 }
 
 TEST_F(HostBeginFrameObserverTest, FrameOlderThanVsyncInterval) {
+  constexpr base::TimeDelta kFastForwardDuration = base::Milliseconds(100);
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  const base::TimeTicks frame_time1 = start_time - base::Milliseconds(17);
+  const viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
+  const base::TimeTicks frame_time2 =
+      start_time + kFastForwardDuration - base::Milliseconds(15);
+  const viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
+
+  testing::MockFunction<void(std::string_view)> checkpoint;
   {
-    base::TimeTicks frame_time1 =
-        base::TimeTicks::Now() - base::Milliseconds(17);
-    viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
+    testing::InSequence s;
 
+    EXPECT_CALL(checkpoint, Call("START:frame1"));
     EXPECT_CALL(mock_observer_, OnBeginFrame(_, _, _)).Times(0);
+    EXPECT_CALL(checkpoint, Call("END:frame1"));
 
-    host_observer_.OnStandaloneBeginFrame(args1);
-
+    EXPECT_CALL(checkpoint, Call("START:flush"));
     EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time1, kVsyncInterval,
                                              std::optional<base::TimeTicks>{}))
         .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:flush"));
 
-    task_environment_.FastForwardBy(base::Milliseconds(100));
+    EXPECT_CALL(checkpoint, Call("START:frame2"));
+    EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time2, kVsyncInterval,
+                                             std::optional<base::TimeTicks>{}))
+        .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:frame2"));
+  }
+
+  {
+    checkpoint.Call("START:frame1");
+    host_observer_.OnStandaloneBeginFrame(args1);
+    checkpoint.Call("END:frame1");
+  }
+
+  {
+    checkpoint.Call("START:flush");
+    task_environment_.FastForwardBy(kFastForwardDuration);
+    checkpoint.Call("END:flush");
   }
 
   // Check that things go back to normal afterwards.
   {
-    base::TimeTicks frame_time2 =
-        base::TimeTicks::Now() - base::Milliseconds(15);
-    viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
-    EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time2, kVsyncInterval,
-                                             std::optional<base::TimeTicks>{}))
-        .Times(1);
+    checkpoint.Call("START:frame2");
     host_observer_.OnStandaloneBeginFrame(args2);
+    checkpoint.Call("END:frame2");
   }
 }
 
 TEST_F(HostBeginFrameObserverTest,
        FrameOlderThanVsyncIntervalFollowedByMoreFrames) {
+  constexpr base::TimeDelta kFastForwardDuration = base::Milliseconds(100);
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  const base::TimeTicks frame_time1 = start_time - base::Milliseconds(17);
+  const base::TimeTicks frame_time2 = start_time - base::Milliseconds(15);
+  const base::TimeTicks frame_time3 = start_time - base::Milliseconds(13);
+  const base::TimeTicks frame_time4 =
+      start_time + kFastForwardDuration - base::Milliseconds(15);
+  const viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
+  const viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
+  const viz::BeginFrameArgs args3 = CreateBeginFrameArgs(frame_time3);
+  const viz::BeginFrameArgs args4 = CreateBeginFrameArgs(frame_time4);
+
+  testing::MockFunction<void(std::string_view)> checkpoint;
   {
-    base::TimeTicks frame_time1 =
-        base::TimeTicks::Now() - base::Milliseconds(17);
-    base::TimeTicks frame_time2 =
-        base::TimeTicks::Now() - base::Milliseconds(15);
-    base::TimeTicks frame_time3 =
-        base::TimeTicks::Now() - base::Milliseconds(13);
-    viz::BeginFrameArgs args1 = CreateBeginFrameArgs(frame_time1);
-    viz::BeginFrameArgs args2 = CreateBeginFrameArgs(frame_time2);
-    viz::BeginFrameArgs args3 = CreateBeginFrameArgs(frame_time3);
+    testing::InSequence s;
 
+    EXPECT_CALL(checkpoint, Call("START:frames1-3"));
     EXPECT_CALL(mock_observer_, OnBeginFrame(_, _, _)).Times(0);
+    EXPECT_CALL(checkpoint, Call("END:frames1-3"));
 
-    host_observer_.OnStandaloneBeginFrame(args1);
-    host_observer_.OnStandaloneBeginFrame(args2);
-    host_observer_.OnStandaloneBeginFrame(args3);
-
+    EXPECT_CALL(checkpoint, Call("START:flush"));
     EXPECT_CALL(mock_observer_,
                 OnBeginFrame(frame_time3, kVsyncInterval,
                              std::optional<base::TimeTicks>{frame_time1}))
         .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:flush"));
 
-    task_environment_.FastForwardBy(base::Milliseconds(100));
+    EXPECT_CALL(checkpoint, Call("START:frame4"));
+    EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time4, kVsyncInterval,
+                                             std::optional<base::TimeTicks>{}))
+        .Times(1);
+    EXPECT_CALL(checkpoint, Call("END:frame4"));
+  }
+
+  {
+    checkpoint.Call("START:frames1-3");
+    host_observer_.OnStandaloneBeginFrame(args1);
+    host_observer_.OnStandaloneBeginFrame(args2);
+    host_observer_.OnStandaloneBeginFrame(args3);
+    checkpoint.Call("END:frames1-3");
+  }
+
+  {
+    checkpoint.Call("START:flush");
+    task_environment_.FastForwardBy(kFastForwardDuration);
+    checkpoint.Call("END:flush");
   }
 
   // Check that things go back to normal afterwards.
   {
-    base::TimeTicks frame_time4 =
-        base::TimeTicks::Now() - base::Milliseconds(15);
-    viz::BeginFrameArgs args4 = CreateBeginFrameArgs(frame_time4);
-    EXPECT_CALL(mock_observer_, OnBeginFrame(frame_time4, kVsyncInterval,
-                                             std::optional<base::TimeTicks>{}))
-        .Times(1);
+    checkpoint.Call("START:frame4");
     host_observer_.OnStandaloneBeginFrame(args4);
+    checkpoint.Call("END:frame4");
   }
 }
 

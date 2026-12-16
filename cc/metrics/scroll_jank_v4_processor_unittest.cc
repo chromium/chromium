@@ -5,6 +5,7 @@
 #include "cc/metrics/scroll_jank_v4_processor.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/numerics/safe_conversions.h"
@@ -29,6 +30,7 @@ namespace {
 using DispatchBeginFrameArgs = ScrollEventMetrics::DispatchBeginFrameArgs;
 using TraceId = EventMetrics::TraceId;
 using QueryResult = base::test::TestTraceProcessor::QueryResult;
+using ::testing::_;
 using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
@@ -1546,11 +1548,25 @@ TEST_F(ScrollJankV4ProcessorTest, ReportsScrollJankStatsToOs) {
   testing::StrictMock<MockScrollJankOsReporter> os_reporter;
   processor_.SetOsReporter(os_reporter.GetWeakPtr());
 
+  testing::MockFunction<void(std::string_view)> checkpoint;
+  {
+    testing::InSequence s;
+
+    EXPECT_CALL(checkpoint, Call("START:present-frame"));
+    EXPECT_CALL(os_reporter, ReportScrollJankStats(_, _)).Times(0);
+    EXPECT_CALL(checkpoint, Call("END:present-frame"));
+
+    EXPECT_CALL(checkpoint, Call("START:end-scroll"));
+    EXPECT_CALL(os_reporter, ReportScrollJankStats(1, 0)).Times(1);
+    EXPECT_CALL(checkpoint, Call("END:end-scroll"));
+  }
+
   const base::TimeTicks scroll_begin_arrival_ts =
       next_input_generation_ts_ + kVsyncInterval / 4;
 
   // Start a scroll and present a frame.
   {
+    checkpoint.Call("START:present-frame");
     viz::BeginFrameArgs args = CreateNextBeginFrameArgs();
     EventMetrics::List first_metrics;
     first_metrics.push_back(
@@ -1570,10 +1586,12 @@ TEST_F(ScrollJankV4ProcessorTest, ReportsScrollJankStatsToOs) {
             .Build());
     processor_.ProcessEventsMetricsForPresentedFrame(
         first_metrics, next_presentation_ts_, args);
+    checkpoint.Call("END:present-frame");
   }
 
   // End the scroll.
   {
+    checkpoint.Call("START:end-scroll");
     AdvanceByVsyncs(1);
     viz::BeginFrameArgs args = CreateNextBeginFrameArgs();
     EventMetrics::List end_metrics;
@@ -1584,10 +1602,9 @@ TEST_F(ScrollJankV4ProcessorTest, ReportsScrollJankStatsToOs) {
             .SetScrollBeginArrivalTimestamp(scroll_begin_arrival_ts)
             .Build());
 
-    EXPECT_CALL(os_reporter, ReportScrollJankStats(1, 0)).Times(1);
-
     processor_.ProcessEventsMetricsForPresentedFrame(
         end_metrics, next_presentation_ts_, args);
+    checkpoint.Call("END:end-scroll");
   }
 }
 

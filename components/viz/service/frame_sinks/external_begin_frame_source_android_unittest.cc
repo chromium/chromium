@@ -395,14 +395,28 @@ TEST(AChoreographerImplSubsamplingTest,
   base::test::TestTraceProcessor trace_processor;
   trace_processor.StartTrace("input.scrolling");
 
+  testing::MockFunction<void(std::string_view)> checkpoint;
   {
+    testing::InSequence s;
+
+    EXPECT_CALL(checkpoint, Call("START:vsync1"));
+    EXPECT_CALL(observer, OnBeginFrame(testing::_)).Times(1);
+    EXPECT_CALL(checkpoint, Call("END:vsync1"));
+
+    EXPECT_CALL(checkpoint, Call("START:vsync2"));
+    EXPECT_CALL(observer, OnBeginFrame(testing::_)).Times(0);
+    EXPECT_CALL(checkpoint, Call("END:vsync2"));
+  }
+
+  {
+    checkpoint.Call("START:vsync1");
     base::MetricsSubSampler::ScopedNeverSampleForTesting never_sample;
-    EXPECT_CALL(observer, OnBeginFrame(testing::_));
     fake_compat.TriggerVsync({
         .frame_time_nanos = 10'000'000,
         .timelines = CreateTimelines({10'000'000, 26'666'666}),
         .preferred_index = 0,
     });
+    checkpoint.Call("END:vsync1");
   }
 
   // Disabling VSync notifications while a callback is already pending must
@@ -410,12 +424,14 @@ TEST(AChoreographerImplSubsamplingTest,
   // fires.
   begin_frame_source.RemoveObserver(&observer);
   {
+    checkpoint.Call("START:vsync2");
     base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
     fake_compat.TriggerVsync({
         .frame_time_nanos = 26'666'666,
         .timelines = CreateTimelines({26'666'666, 43'333'332}),
         .preferred_index = 0,
     });
+    checkpoint.Call("END:vsync2");
   }
 
   histogram_tester.ExpectTotalCount(kHistogramName, 0);
