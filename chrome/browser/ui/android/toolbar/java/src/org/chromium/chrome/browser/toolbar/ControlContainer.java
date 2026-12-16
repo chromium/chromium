@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.toolbar;
 
+import android.graphics.Rect;
 import android.view.View;
 
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
@@ -157,6 +158,20 @@ public interface ControlContainer extends TabStripTransitionDelegate {
 
     /** Returns whether bitmap capturing is disabled for the control container. */
     default boolean isCapturingDisabled() {
+        return false;
+    }
+
+    /**
+     * Computes where the toolbar and its location bar are drawn within the control container,
+     * straight from the Android views and without taking a capture. These are the same rects a
+     * toolbar capture would carry, so they can be used to draw a composited toolbar without one.
+     *
+     * @param toolbarRectOut Populated with the toolbar's rect, in the control container's space.
+     * @param locationBarRectOut Populated with the location bar content's rect, in the control
+     *     container's space.
+     * @return Whether the rects could be computed.
+     */
+    default boolean getToolbarDrawingRects(Rect toolbarRectOut, Rect locationBarRectOut) {
         return false;
     }
 }

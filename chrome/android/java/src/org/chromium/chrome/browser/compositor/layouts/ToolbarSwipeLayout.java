@@ -10,6 +10,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
 import android.view.View;
@@ -93,6 +94,7 @@ public class ToolbarSwipeLayout extends Layout {
 
     private final ViewGroup mContentContainer;
     private final @Nullable View mControlView;
+    private final @Nullable ControlContainer mControlContainer;
 
     // Whether or not to show the toolbar.
     private final boolean mMoveToolbar;
@@ -142,6 +144,7 @@ public class ToolbarSwipeLayout extends Layout {
             Runnable forceLayoutUpdateAndCaptureRunnable) {
         super(context, updateHost, renderHost);
         mControlView = (controlContainer instanceof View view) ? view : null;
+        mControlContainer = controlContainer;
         mBlackHoleEventFilter = new BlackHoleEventFilter(context);
         mBrowserControlsVisibilityManager = browserControlsVisibilityManager;
         Resources res = context.getResources();
@@ -247,6 +250,7 @@ public class ToolbarSwipeLayout extends Layout {
     public void show(long time, boolean animate) {
         super.show(time, animate);
         init();
+        updateNeighborToolbarsDrawWithoutCapture();
         mNextTabId = Tab.INVALID_TAB_ID;
         if (mTabModelSelector == null) return;
         Tab tab = mTabModelSelector.getCurrentTab();
@@ -287,6 +291,27 @@ public class ToolbarSwipeLayout extends Layout {
             mIsSwitchToStaticTab = false;
             mToTabId = TabModel.INVALID_TAB_INDEX;
             mFromTabId = TabModel.INVALID_TAB_INDEX;
+        }
+    }
+
+    /**
+     * When the browser positions the controls (Controls-in-Browser), the current tab's toolbar is
+     * the Android view, so the left/right toolbar overlays only ever draw the neighboring tabs.
+     * Draw those without the toolbar capture: just their background color and location bar
+     * background, laid out with rects taken from the Android views.
+     */
+    private void updateNeighborToolbarsDrawWithoutCapture() {
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) return;
+        if (mControlContainer == null) return;
+
+        Rect toolbarRect = new Rect();
+        Rect locationBarRect = new Rect();
+        boolean hasRects = mControlContainer.getToolbarDrawingRects(toolbarRect, locationBarRect);
+        if (mLeftToolbarOverlay != null) {
+            mLeftToolbarOverlay.setDrawWithoutCapture(hasRects, toolbarRect, locationBarRect);
+        }
+        if (mRightToolbarOverlay != null) {
+            mRightToolbarOverlay.setDrawWithoutCapture(hasRects, toolbarRect, locationBarRect);
         }
     }
 

@@ -18,6 +18,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/nine_patch_resource.h"
 #include "ui/android/resources/resource_manager.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 
 namespace {
@@ -69,6 +70,9 @@ void ToolbarLayer::PushResource(int toolbar_resource_id,
     return;
   }
 
+  // PushWithoutResource() may have hidden the bitmap.
+  bitmap_layer_->SetHideLayerAndSubtree(false);
+
   // This layer effectively draws over the space the resource takes for shadows.
   // Set the bounds to the non-shadow size so that other things can properly
   // line up.
@@ -84,36 +88,9 @@ void ToolbarLayer::PushResource(int toolbar_resource_id,
   toolbar_background_layer_->SetBackgroundColor(
       SkColor4f::FromColor(toolbar_background_color));
 
-  bool url_bar_visible = resource->location_bar_content_rect().width() != 0;
-  url_bar_background_layer_->SetHideLayerAndSubtree(!url_bar_visible);
-  if (url_bar_visible) {
-    // Because the ToolbarLayer is not updated every frame, even if visible,
-    // we need keep the tint in the cache until the layer is destroyed.
-    ui::NinePatchResource* url_bar_background_resource =
-        ui::NinePatchResource::From(
-            resource_manager_->GetAndRetainStaticResourceWithTint(
-                url_bar_background_resource_id,
-                toolbar_textbox_background_color));
-    CHECK(last_url_bar_background_resource_id_ == kInvalidResourceId ||
-              last_url_bar_background_resource_id_ ==
-                  url_bar_background_resource_id,
-          base::NotFatalUntil::M161);
-    last_url_bar_background_resource_id_ = url_bar_background_resource_id;
-
-    gfx::Size draw_size(url_bar_background_resource->DrawSize(
-        resource->location_bar_content_rect().size()));
-    gfx::Rect border(url_bar_background_resource->Border(draw_size));
-    gfx::PointF position(url_bar_background_resource->DrawPosition(
-        resource->location_bar_content_rect().origin()));
-
-    url_bar_background_layer_->SetBounds(draw_size);
-    url_bar_background_layer_->SetPosition(position);
-    url_bar_background_layer_->SetBorder(border);
-    url_bar_background_layer_->SetAperture(
-        url_bar_background_resource->aperture());
-    url_bar_background_layer_->SetUIResourceId(
-        url_bar_background_resource->ui_resource()->id());
-  }
+  UpdateUrlBarBackground(resource->location_bar_content_rect(),
+                         url_bar_background_resource_id,
+                         toolbar_textbox_background_color);
 
   bitmap_layer_->SetUIResourceId(resource->ui_resource()->id());
   bitmap_layer_->SetBounds(resource->size());
@@ -142,6 +119,84 @@ void ToolbarLayer::PushResource(int toolbar_resource_id,
   else if (!show_debug && debug_layer_->parent())
     debug_layer_->RemoveFromParent();
 
+  UpdatePosition(x_offset, y_offset, legacy_content_offset, offset_tag);
+}
+
+void ToolbarLayer::PushWithoutResource(
+    const gfx::Rect& toolbar_rect,
+    const gfx::Rect& location_bar_content_rect,
+    int toolbar_background_color,
+    int toolbar_textbox_background_color,
+    int url_bar_background_resource_id,
+    float x_offset,
+    float y_offset,
+    float legacy_content_offset,
+    const viz::OffsetTag& offset_tag) {
+  layer_->SetHideLayerAndSubtree(false);
+  toolbar_background_layer_->SetHideLayerAndSubtree(false);
+  // No capture: the icons and the captured hairline aren't drawn.
+  bitmap_layer_->SetHideLayerAndSubtree(true);
+
+  // Same bounds a capture would give: the full container width, down to the
+  // bottom of the toolbar (i.e. without the hairline/shadow).
+  layer_->SetBounds(gfx::Size(toolbar_rect.right(), toolbar_rect.bottom()));
+  layer_->SetMasksToBounds(true);
+
+  toolbar_background_layer_->SetBounds(toolbar_rect.size());
+  toolbar_background_layer_->SetPosition(gfx::PointF(toolbar_rect.origin()));
+  // TODO(crbug.com/40219248): Remove FromColor and make all SkColor4f.
+  toolbar_background_layer_->SetBackgroundColor(
+      SkColor4f::FromColor(toolbar_background_color));
+
+  UpdateUrlBarBackground(location_bar_content_rect,
+                         url_bar_background_resource_id,
+                         toolbar_textbox_background_color);
+
+  UpdatePosition(x_offset, y_offset, legacy_content_offset, offset_tag);
+}
+
+void ToolbarLayer::UpdateUrlBarBackground(
+    const gfx::Rect& location_bar_content_rect,
+    int url_bar_background_resource_id,
+    int toolbar_textbox_background_color) {
+  bool url_bar_visible = location_bar_content_rect.width() != 0;
+  url_bar_background_layer_->SetHideLayerAndSubtree(!url_bar_visible);
+  if (!url_bar_visible) {
+    return;
+  }
+
+  // Because the ToolbarLayer is not updated every frame, even if visible,
+  // we need keep the tint in the cache until the layer is destroyed.
+  ui::NinePatchResource* url_bar_background_resource =
+      ui::NinePatchResource::From(
+          resource_manager_->GetAndRetainStaticResourceWithTint(
+              url_bar_background_resource_id,
+              toolbar_textbox_background_color));
+  CHECK(last_url_bar_background_resource_id_ == kInvalidResourceId ||
+            last_url_bar_background_resource_id_ ==
+                url_bar_background_resource_id,
+        base::NotFatalUntil::M161);
+  last_url_bar_background_resource_id_ = url_bar_background_resource_id;
+
+  gfx::Size draw_size(
+      url_bar_background_resource->DrawSize(location_bar_content_rect.size()));
+  gfx::Rect border(url_bar_background_resource->Border(draw_size));
+  gfx::PointF position(url_bar_background_resource->DrawPosition(
+      location_bar_content_rect.origin()));
+
+  url_bar_background_layer_->SetBounds(draw_size);
+  url_bar_background_layer_->SetPosition(position);
+  url_bar_background_layer_->SetBorder(border);
+  url_bar_background_layer_->SetAperture(
+      url_bar_background_resource->aperture());
+  url_bar_background_layer_->SetUIResourceId(
+      url_bar_background_resource->ui_resource()->id());
+}
+
+void ToolbarLayer::UpdatePosition(float x_offset,
+                                  float y_offset,
+                                  float legacy_content_offset,
+                                  const viz::OffsetTag& offset_tag) {
   // |legacy_content_offset| represents the bottom of the toolbar, assuming it's
   // always at the bottom of the browser controls. This is no longer the case
   // as for 2025.

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.toolbar.top;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.graphics.RectF;
 
 import org.chromium.base.Callback;
@@ -157,6 +158,21 @@ public class TopToolbarOverlayCoordinator implements SceneOverlay {
      */
     public void setAnonymize(boolean anonymize) {
         mMediator.setAnonymize(anonymize);
+    }
+
+    /**
+     * Sets whether to draw this toolbar without the toolbar capture, using only its background
+     * color and the location bar background.
+     *
+     * @param drawWithoutCapture Whether to draw without the capture.
+     * @param toolbarRect The toolbar's rect in the control container's space.
+     * @param locationBarRect The location bar content's rect in the control container's space.
+     */
+    public void setDrawWithoutCapture(
+            boolean drawWithoutCapture, Rect toolbarRect, Rect locationBarRect) {
+        mModel.set(TopToolbarOverlayProperties.TOOLBAR_RECT, new Rect(toolbarRect));
+        mModel.set(TopToolbarOverlayProperties.LOCATION_BAR_RECT, new Rect(locationBarRect));
+        mModel.set(TopToolbarOverlayProperties.DRAW_WITHOUT_CAPTURE, drawWithoutCapture);
     }
 
     /**

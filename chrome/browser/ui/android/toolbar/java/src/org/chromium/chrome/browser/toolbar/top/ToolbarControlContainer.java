@@ -223,6 +223,14 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
     }
 
     @Override
+    public boolean getToolbarDrawingRects(Rect toolbarRectOut, Rect locationBarRectOut) {
+        if (mToolbar == null) return false;
+        ((ToolbarViewResourceAdapter) getToolbarResourceAdapter())
+                .computeToolbarDrawingRects(toolbarRectOut, locationBarRectOut);
+        return true;
+    }
+
+    @Override
     public View getView() {
         return this;
     }
@@ -1140,8 +1148,29 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
 
         @Override
         public long createNativeResource() {
+            computeToolbarDrawingRects(mToolbarRect, mLocationBarRect);
+
+            int shadowHeight = mToolbarHairline.getHeight();
+            return ResourceFactory.createToolbarContainerResource(
+                    mToolbarRect, mLocationBarRect, shadowHeight);
+        }
+
+        /**
+         * Computes the toolbar and location bar rects, in the toolbar container's space, from the
+         * current state of the Android views.
+         *
+         * <p>Also updates {@link #mToolbarTopOffsetInCapture} to the current layout, including when
+         * drawing the toolbar without a capture, see {@link
+         * ToolbarControlContainer#getToolbarDrawingRects}. With Controls-in-Browser, the toolbar
+         * captures aren't drawn, and the toolbars drawn without them are positioned with this
+         * offset, so it must match the rects computed here.
+         *
+         * @param toolbarRectOut Populated with the toolbar's rect.
+         * @param locationBarRectOut Populated with the location bar content's rect.
+         */
+        void computeToolbarDrawingRects(Rect toolbarRectOut, Rect locationBarRectOut) {
             mToolbar.getPositionRelativeToContainer(mToolbarContainer, mTempPosition);
-            mToolbarRect.set(
+            toolbarRectOut.set(
                     mTempPosition[0],
                     mTempPosition[1],
                     mToolbarContainer.getWidth(),
@@ -1153,21 +1182,19 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
             // mToolbarRect, which also sizes the compositor's toolbar background layer.
             mToolbarTopOffsetInCapture = mTempPosition[1] + mToolbar.getEdgeToEdgeTopPadding();
 
-            mToolbar.getLocationBarContentRect(mLocationBarRect);
-            mLocationBarRect.offset(mTempPosition[0], mTempPosition[1]);
-
-            int shadowHeight = mToolbarHairline.getHeight();
-            return ResourceFactory.createToolbarContainerResource(
-                    mToolbarRect, mLocationBarRect, shadowHeight);
+            mToolbar.getLocationBarContentRect(locationBarRectOut);
+            locationBarRectOut.offset(mTempPosition[0], mTempPosition[1]);
         }
 
         /**
          * Returns where the toolbar's content starts inside the most recent capture: the toolbar's
-         * top edge, plus any edge-to-edge top padding drawn above its content. It is written only
-         * by {@link #createNativeResource()}, so it keeps describing the bitmap the compositor is
-         * holding even after the view hierarchy has been re-laid out (e.g. the edge-to-edge padding
-         * is removed on navigating away from the NTP before a new capture is taken). 0 until the
-         * first capture, when there is no bitmap to position.
+         * top edge, plus any edge-to-edge top padding drawn above its content. It is written when
+         * capturing, in {@link #createNativeResource()}, so it keeps describing the bitmap the
+         * compositor is holding even after the view hierarchy has been re-laid out (e.g. the
+         * edge-to-edge padding is removed on navigating away from the NTP before a new capture is
+         * taken). 0 until the first capture, when there is no bitmap to position. It is also
+         * written when drawing the toolbar without a capture, see {@link
+         * #computeToolbarDrawingRects}.
          *
          * @see ToolbarControlContainer#getToolbarTopOffsetInCapture()
          */

@@ -255,6 +255,15 @@ public class TopToolbarSceneLayerTest {
                         anyBoolean(),
                         anyBoolean(),
                         anyBoolean(),
+                        anyBoolean(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
                         any());
     }
 

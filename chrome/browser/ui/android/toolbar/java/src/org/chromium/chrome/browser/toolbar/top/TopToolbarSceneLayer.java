@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.toolbar.top;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.graphics.Rect;
+
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniPtr;
 import org.jni_zero.JniRawPtr;
@@ -29,6 +31,8 @@ import java.util.function.Supplier;
 @JNINamespace("android")
 @NullMarked
 public class TopToolbarSceneLayer extends SceneOverlayLayer {
+    private static final Rect EMPTY_RECT = new Rect();
+
     @JniType("::android::TopToolbarSceneLayer")
     interface NativeTopToolbarSceneLayer extends JniTypeToken {}
 
@@ -77,6 +81,10 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
     private void pushProperties(PropertyModel model) {
         ResourceManager resourceManager = mResourceManagerSupplier.get();
         if (resourceManager == null) return;
+        Rect toolbarRect = model.get(TopToolbarOverlayProperties.TOOLBAR_RECT);
+        if (toolbarRect == null) toolbarRect = EMPTY_RECT;
+        Rect locationBarRect = model.get(TopToolbarOverlayProperties.LOCATION_BAR_RECT);
+        if (locationBarRect == null) locationBarRect = EMPTY_RECT;
 
         if (!mSkipUpdateOnProgress || mToolbarLayerDirty) {
             mToolbarLayerDirty = false;
@@ -94,6 +102,15 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
                             model.get(TopToolbarOverlayProperties.SHOW_SHADOW),
                             model.get(TopToolbarOverlayProperties.VISIBLE),
                             model.get(TopToolbarOverlayProperties.ANONYMIZE),
+                            model.get(TopToolbarOverlayProperties.DRAW_WITHOUT_CAPTURE),
+                            toolbarRect.left,
+                            toolbarRect.top,
+                            toolbarRect.right,
+                            toolbarRect.bottom,
+                            locationBarRect.left,
+                            locationBarRect.top,
+                            locationBarRect.right,
+                            locationBarRect.bottom,
                             model.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
         }
 
@@ -167,6 +184,15 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
                 boolean showShadow,
                 boolean visible,
                 boolean anonymize,
+                boolean drawWithoutCapture,
+                int toolbarLeft,
+                int toolbarTop,
+                int toolbarRight,
+                int toolbarBottom,
+                int locationBarLeft,
+                int locationBarTop,
+                int locationBarRight,
+                int locationBarBottom,
                 @Nullable OffsetTag offsetTag);
 
         void updateProgressBar(

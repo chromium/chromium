@@ -11,6 +11,10 @@
 #include "components/viz/common/quads/offset_tag.h"
 #include "ui/android/resources/resource_manager.h"
 
+namespace gfx {
+class Rect;
+}  // namespace gfx
+
 namespace cc::slim {
 class Layer;
 class NinePatchLayer;
@@ -43,6 +47,19 @@ class ToolbarLayer : public Layer {
                     bool clip_shadow,
                     const viz::OffsetTag& offset_tag);
 
+  // Draws the toolbar without the toolbar capture: only the background color
+  // and the location bar background are drawn, laid out with the given rects
+  // (in the control container's space) instead of the capture's metadata.
+  void PushWithoutResource(const gfx::Rect& toolbar_rect,
+                           const gfx::Rect& location_bar_content_rect,
+                           int toolbar_background_color,
+                           int toolbar_textbox_background_color,
+                           int url_bar_background_resource_id,
+                           float x_offset,
+                           float y_offset,
+                           float legacy_content_offset,
+                           const viz::OffsetTag& offset_tag);
+
   void UpdateProgressBar(int progress_bar_x,
                          int progress_bar_y,
                          int progress_bar_width,
@@ -70,6 +87,19 @@ class ToolbarLayer : public Layer {
   static constexpr int kInvalidResourceId = -1;
 
   int GetIndexOfLayer(scoped_refptr<cc::slim::Layer> layer);
+
+  // Shows and lays out the tinted location bar background at
+  // |location_bar_content_rect|, or hides it if the rect is empty.
+  void UpdateUrlBarBackground(const gfx::Rect& location_bar_content_rect,
+                              int url_bar_background_resource_id,
+                              int toolbar_textbox_background_color);
+
+  // Positions |layer_| and applies the OffsetTag. Must be called after
+  // |layer_|'s bounds are set.
+  void UpdatePosition(float x_offset,
+                      float y_offset,
+                      float legacy_content_offset,
+                      const viz::OffsetTag& offset_tag);
 
   base::WeakPtr<ui::ResourceManager> resource_manager_;
 

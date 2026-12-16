@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.toolbar.top;
 
+import android.graphics.Rect;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.cc.input.OffsetTag;
 import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
@@ -71,6 +73,25 @@ public class TopToolbarOverlayProperties {
 
     public static final WritableLongPropertyKey CAPTURE_RESOURCE_ID = new WritableLongPropertyKey();
 
+    /**
+     * Whether to draw the toolbar without the toolbar capture: only the background color and the
+     * location bar background are drawn, positioned with {@link #TOOLBAR_RECT} and {@link
+     * #LOCATION_BAR_RECT} instead of the capture's metadata.
+     */
+    public static final WritableBooleanPropertyKey DRAW_WITHOUT_CAPTURE =
+            new WritableBooleanPropertyKey();
+
+    /** The toolbar's rect in the control container's space. Used with DRAW_WITHOUT_CAPTURE. */
+    public static final WritableObjectPropertyKey<Rect> TOOLBAR_RECT =
+            new WritableObjectPropertyKey<>();
+
+    /**
+     * The location bar content's rect in the control container's space. Used with
+     * DRAW_WITHOUT_CAPTURE.
+     */
+    public static final WritableObjectPropertyKey<Rect> LOCATION_BAR_RECT =
+            new WritableObjectPropertyKey<>();
+
     public static final PropertyKey[] ALL_KEYS =
             new PropertyKey[] {
                 ANONYMIZE,
@@ -85,6 +106,9 @@ public class TopToolbarOverlayProperties {
                 Y_OFFSET,
                 LEGACY_CONTENT_OFFSET,
                 TOOLBAR_OFFSET_TAG,
-                CAPTURE_RESOURCE_ID
+                CAPTURE_RESOURCE_ID,
+                DRAW_WITHOUT_CAPTURE,
+                TOOLBAR_RECT,
+                LOCATION_BAR_RECT
             };
 }

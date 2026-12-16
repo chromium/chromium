@@ -13,6 +13,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/resource_manager.h"
 #include "ui/gfx/android/java_bitmap.h"
+#include "ui/gfx/geometry/rect.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/toolbar/jni_headers/TopToolbarSceneLayer_jni.h"
@@ -46,6 +47,15 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
     bool show_shadow,
     bool visible,
     bool anonymize,
+    bool draw_without_capture,
+    int32_t toolbar_left,
+    int32_t toolbar_top,
+    int32_t toolbar_right,
+    int32_t toolbar_bottom,
+    int32_t location_bar_left,
+    int32_t location_bar_top,
+    int32_t location_bar_right,
+    int32_t location_bar_bottom,
     const JavaRef<jobject>& joffset_tag) {
   // If the toolbar layer has not been created yet, create it.
   if (!toolbar_layer_) {
@@ -62,10 +72,22 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
   }
 
   viz::OffsetTag offset_tag = cc::android::FromJavaOffsetTag(env, joffset_tag);
-  toolbar_layer_->PushResource(toolbar_resource_id, toolbar_background_color,
-                               anonymize, url_bar_color, url_bar_resource_id,
-                               x_offset, y_offset, legacy_content_offset, false,
-                               !show_shadow, offset_tag);
+
+  if (draw_without_capture) {
+    toolbar_layer_->PushWithoutResource(
+        gfx::Rect(toolbar_left, toolbar_top, toolbar_right - toolbar_left,
+                  toolbar_bottom - toolbar_top),
+        gfx::Rect(location_bar_left, location_bar_top,
+                  location_bar_right - location_bar_left,
+                  location_bar_bottom - location_bar_top),
+        toolbar_background_color, url_bar_color, url_bar_resource_id, x_offset,
+        y_offset, legacy_content_offset, offset_tag);
+  } else {
+    toolbar_layer_->PushResource(toolbar_resource_id, toolbar_background_color,
+                                 anonymize, url_bar_color, url_bar_resource_id,
+                                 x_offset, y_offset, legacy_content_offset,
+                                 false, !show_shadow, offset_tag);
+  }
 }
 
 void TopToolbarSceneLayer::UpdateProgressBar(

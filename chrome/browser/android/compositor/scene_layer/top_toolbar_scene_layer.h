@@ -42,6 +42,15 @@ class TopToolbarSceneLayer : public SceneLayer {
       bool show_shadow,
       bool visible,
       bool anonymize,
+      bool draw_without_capture,
+      int32_t toolbar_left,
+      int32_t toolbar_top,
+      int32_t toolbar_right,
+      int32_t toolbar_bottom,
+      int32_t location_bar_left,
+      int32_t location_bar_top,
+      int32_t location_bar_right,
+      int32_t location_bar_bottom,
       const base::android::JavaRef<jobject>& joffset_tag);
 
   // Update the progress bar.
