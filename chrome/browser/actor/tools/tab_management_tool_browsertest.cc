@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/functional/bind.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -35,6 +36,14 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "components/actor/core/aggregated_journal.h"
+#else
+#include "base/functional/callback_helpers.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/actor/core/actor_features.h"
+#include "components/javascript_dialogs/app_modal_dialog_controller.h"
+#include "components/javascript_dialogs/app_modal_dialog_queue.h"
+#include "components/javascript_dialogs/app_modal_dialog_view.h"
 #endif
 
 using base::test::TestFuture;
@@ -575,6 +584,125 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+class ActorTabManagementToolBeforeUnloadBrowserTest
+    : public ActorTabManagementToolBrowserTest {
+ public:
+  ActorTabManagementToolBeforeUnloadBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        kGlicSkipBeforeUnloadDialogAndNavigate);
+  }
+  ~ActorTabManagementToolBeforeUnloadBrowserTest() override = default;
+
+ protected:
+  void OpenBeforeUnloadForegroundTab() {
+    const GURL start_tab_url =
+        embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), start_tab_url));
+
+    const GURL beforeunload_url = embedded_https_test_server().GetURL(
+        "example.com", "/actor/beforeunload.html");
+    ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(beforeunload_url));
+    content::PrepContentsForBeforeUnloadTest(web_contents());
+    ASSERT_TRUE(web_contents()->NeedToFireBeforeUnloadOrUnloadEvents());
+  }
+
+  void HandleBeforeUnloadDialog(bool accept) {
+    auto* dialog_queue = javascript_dialogs::AppModalDialogQueue::GetInstance();
+    ASSERT_TRUE(base::test::RunUntil(
+        [dialog_queue]() { return dialog_queue->HasActiveDialog(); }));
+    javascript_dialogs::AppModalDialogController* dialog =
+        dialog_queue->active_dialog();
+    ASSERT_TRUE(dialog);
+    ASSERT_TRUE(dialog->is_before_unload_dialog());
+    if (accept) {
+      dialog->view()->AcceptAppModalDialog();
+    } else {
+      dialog->view()->CancelAppModalDialog();
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBeforeUnloadBrowserTest,
+                       CloseTabCancelledByBeforeUnloadReturnsInvokeCanceled) {
+  ASSERT_NO_FATAL_FAILURE(OpenBeforeUnloadForegroundTab());
+  const tabs::TabHandle target_tab = active_tab()->GetHandle();
+  base::ScopedClosureRunner clear_beforeunload(base::BindOnce(
+      [](tabs::TabHandle handle) {
+        if (tabs::TabInterface* tab = handle.Get()) {
+          EXPECT_TRUE(content::ExecJs(tab->GetContents(),
+                                      "window.onbeforeunload = null;"));
+        }
+      },
+      target_tab));
+
+  std::unique_ptr<ToolRequest> action = MakeCloseTabRequest(target_tab);
+  ActResultFuture act_result;
+  actor_task().Act(ToRequestList(action), act_result.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(HandleBeforeUnloadDialog(/*accept=*/false));
+
+  ExpectErrorResult(act_result, mojom::ActionResultCode::kInvokeCanceled);
+  // Closing removes the tab from the task before invoking so a successful close
+  // does not stop the task; a cancelled close intentionally leaves it removed.
+  EXPECT_TRUE(actor_task().GetActorSurfaces().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorTabManagementToolBeforeUnloadBrowserTest,
+    SubsequentTabManagementToolSucceedsAfterBeforeUnloadCancel) {
+  ASSERT_NO_FATAL_FAILURE(OpenBeforeUnloadForegroundTab());
+  const tabs::TabHandle target_tab = active_tab()->GetHandle();
+  base::ScopedClosureRunner clear_beforeunload(base::BindOnce(
+      [](tabs::TabHandle handle) {
+        if (tabs::TabInterface* tab = handle.Get()) {
+          EXPECT_TRUE(content::ExecJs(tab->GetContents(),
+                                      "window.onbeforeunload = null;"));
+        }
+      },
+      target_tab));
+
+  std::unique_ptr<ToolRequest> close_action = MakeCloseTabRequest(target_tab);
+  ActResultFuture close_result;
+  actor_task().Act(ToRequestList(close_action), close_result.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(HandleBeforeUnloadDialog(/*accept=*/false));
+  ExpectErrorResult(close_result, mojom::ActionResultCode::kInvokeCanceled);
+
+  std::unique_ptr<ToolRequest> create_action = MakeCreateTabRequest(
+      browser_window()->GetSessionID(), /*foreground=*/true);
+  ActResultFuture create_result;
+  actor_task().Act(ToRequestList(create_action), create_result.GetCallback());
+
+  ExpectOkResult(create_result);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBeforeUnloadBrowserTest,
+                       CloseTabAcceptedByBeforeUnloadReturnsOk) {
+  ASSERT_NO_FATAL_FAILURE(OpenBeforeUnloadForegroundTab());
+  const tabs::TabHandle target_tab = active_tab()->GetHandle();
+  base::ScopedClosureRunner clear_beforeunload(base::BindOnce(
+      [](tabs::TabHandle handle) {
+        if (tabs::TabInterface* tab = handle.Get()) {
+          EXPECT_TRUE(content::ExecJs(tab->GetContents(),
+                                      "window.onbeforeunload = null;"));
+        }
+      },
+      target_tab));
+
+  std::unique_ptr<ToolRequest> action = MakeCloseTabRequest(target_tab);
+  ActResultFuture act_result;
+  actor_task().Act(ToRequestList(action), act_result.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(HandleBeforeUnloadDialog(/*accept=*/true));
+
+  ExpectOkResult(act_result);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace actor

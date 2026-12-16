@@ -401,6 +401,19 @@ void TabManagementTool::OnTabRemoved(TabListInterface& tab_list,
   }
 }
 
+void TabManagementTool::OnTabCloseCancelled(TabListInterface& tab_list,
+                                            tabs::TabInterface* tab) {
+  if (!callback_ || action_ != kClose || !tab || !target_tab_.has_value() ||
+      *target_tab_ != tab->GetHandle()) {
+    return;
+  }
+
+  PostResponseTask(
+      std::move(callback_),
+      ToolResult(ToolError(mojom::ActionResultCode::kInvokeCanceled,
+                           "Tab close was cancelled.")));
+}
+
 void TabManagementTool::OnTabListDestroyed(TabListInterface& tab_list) {
   tab_list_observation_.Reset();
 }

@@ -68,6 +68,8 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
   void OnTabRemoved(TabListInterface& tab_list,
                     tabs::TabInterface* tab,
                     TabRemovedReason removed_reason) final;
+  void OnTabCloseCancelled(TabListInterface& tab_list,
+                           tabs::TabInterface* tab) final;
   void OnTabListDestroyed(TabListInterface& tab_list) final;
 
  private:
