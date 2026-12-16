@@ -194,6 +194,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
     @Override
     public int getMovementFlags(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
         if (!hasTabPropertiesModel(viewHolder)) return 0;
+        if (NestedTabReorderUtils.hasAnySplitTab(mCurrentTabModelSupplier.get())) return 0;
         // Pinned tab hidden placeholders in the main vertical list (LinearLayoutManager) are
         // non-draggable.
         // Pinned tab cards in the top strip (GridLayoutManager) remain draggable in 2D.
@@ -1730,11 +1731,15 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
                             float dy = e.getY() - mStartY;
                             float distanceSquared = dx * dx + dy * dy;
                             if (distanceSquared > mMouseDragThresholdSquared) {
-                                itemTouchHelper.startDrag(mActiveViewHolder);
+                                RecyclerView.ViewHolder draggedHolder = mActiveViewHolder;
                                 mTrackingMouseDrag = false;
                                 mActiveViewHolder = null;
-                                if (mOnDragStartCallback != null) {
-                                    mOnDragStartCallback.run();
+                                if (!NestedTabReorderUtils.hasAnySplitTab(
+                                        mCurrentTabModelSupplier.get())) {
+                                    itemTouchHelper.startDrag(draggedHolder);
+                                    if (mOnDragStartCallback != null) {
+                                        mOnDragStartCallback.run();
+                                    }
                                 }
                             }
                         }

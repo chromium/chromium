@@ -1585,6 +1585,7 @@ if (is_android) {
       "//chrome/test/android:empty_attribute_set_resources",
       "//components/saved_tab_groups/public:java",
       "//components/sensitive_content:sensitive_content_features_java",
+      "//components/split_tabs:split_tabs_java",
       "//components/visited_url_ranking/public:public_java",
     ]
   }

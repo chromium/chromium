@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -648,5 +649,44 @@ public class NestedTabReorderUtilsUnitTest {
                         .with(TabProperties.TAB_ID, TAB_ID_1)
                         .build();
         assertFalse(NestedTabReorderUtils.isSolitaryChild(mTabModel, standaloneModel));
+    }
+
+    @Test
+    public void testSplitView_BlocksReorderWhileSplitViewPresent() {
+        assertFalse(NestedTabReorderUtils.hasAnySplitTab(/* tabModel= */ null));
+        assertFalse(NestedTabReorderUtils.hasAnySplitTab(mTabModel));
+
+        PropertyModel groupHeaderModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_ID, TAB_ID_1)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
+                        .build();
+        PropertyModel standaloneModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_ID, TAB_ID_3)
+                        .build();
+        mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupHeaderModel));
+        mModelList.add(new ListItem(TabProperties.UiType.TAB, standaloneModel));
+
+        when(mTab2.getSplitTabId()).thenReturn(SplitTabId.fromRawToken(new Token(9L, 10L)));
+        assertTrue(NestedTabReorderUtils.hasAnySplitTab(mTabModel));
+        assertFalse(
+                NestedTabReorderUtils.reorderItemInDirection(
+                        mTabModel, mModelList, 0, /* toPrevious= */ false));
+        assertFalse(
+                NestedTabReorderUtils.reorderItemInDirection(
+                        mTabModel, mModelList, 1, /* toPrevious= */ true));
+        assertFalse(
+                NestedTabReorderUtils.reorderTabGroup(
+                        mTabModel, GROUP_ID, /* toPrevious= */ false));
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
+        verify(mTabModel, never()).moveGroupToIndex(any(), anyInt());
+
+        when(mTab2.getSplitTabId()).thenReturn(null);
+        assertFalse(NestedTabReorderUtils.hasAnySplitTab(mTabModel));
+        assertTrue(
+                NestedTabReorderUtils.reorderTabGroup(
+                        mTabModel, GROUP_ID, /* toPrevious= */ false));
+        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(GROUP_ID), 2);
     }
 }

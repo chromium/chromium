@@ -292,6 +292,7 @@ public class NestedTabReorderUtils {
      */
     public static boolean reorderItemInDirection(
             TabModel tabModel, TabListModel modelList, int pos, boolean toPrevious) {
+        if (hasAnySplitTab(tabModel)) return false;
         if (pos < 0 || pos >= modelList.size()) return false;
         if (toPrevious && pos == 0) return false;
 
@@ -350,6 +351,26 @@ public class NestedTabReorderUtils {
         int index = modelList.indexFromTabId(tabId);
         if (index != TabModel.INVALID_TAB_INDEX) {
             return reorderItemInDirection(tabModel, modelList, index, toPrevious);
+        }
+        return false;
+    }
+
+    /** Reorders an entire tab group unless a Split View tab is present in {@code tabModel}. */
+    public static boolean reorderTabGroup(
+            @Nullable TabModel tabModel, Token groupId, boolean toPrevious) {
+        if (hasAnySplitTab(tabModel)) return false;
+        return TabUiUtils.reorderTabGroup(tabModel, groupId, toPrevious);
+    }
+
+    // TODO(crbug.com/590252449): Atomic Split View reorders are not yet supported in the TabModel
+    // (crbug.com/585322223), so reordering is temporarily disabled whenever a Split View is
+    // present to prevent invalid reorders. Remove once atomic Split View reorder lands.
+    /** Returns whether {@code tabModel} currently contains any Split View tab. */
+    public static boolean hasAnySplitTab(@Nullable TabModel tabModel) {
+        if (tabModel == null) return false;
+        for (int i = 0; i < tabModel.getCount(); i++) {
+            Tab tab = tabModel.getTabAt(i);
+            if (tab != null && tab.getSplitTabId() != null) return true;
         }
         return false;
     }

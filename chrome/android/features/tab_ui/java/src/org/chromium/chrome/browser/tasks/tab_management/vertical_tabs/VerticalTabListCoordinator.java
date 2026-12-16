@@ -15,6 +15,7 @@ import android.graphics.Rect;
 import android.view.DragEvent;
 import android.view.GestureDetector;
 import android.view.HapticFeedbackConstants;
+import android.view.InputDevice;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -104,7 +105,6 @@ import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherBackPressHand
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherDragHandler;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherDragHandler.DragHandlerDelegate;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiFeatureUtilities;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiUtils;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.GroupedTabListDataProvider;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.browser.tasks.tab_management.pinned_tabs.PinnedTabGridMediator;
@@ -492,17 +492,10 @@ public class VerticalTabListCoordinator {
                 };
         recyclerView.addOnScrollListener(mOnScrollListener);
 
-        // Create the gesture detector to catch long-presses on VT empty space for the tab list
-        // recycler view.
-        GestureDetector gestureDetector =
-                new GestureDetector(
-                        activity,
-                        createEmptySpaceGestureListener(activity, recyclerView, recyclerView));
-
         // Item Touch Listeners intercept all incoming window events before they are sent down to
         // the child views.
         recyclerView.addOnItemTouchListener(
-                createRecyclerViewItemTouchListener(activity, gestureDetector));
+                createRecyclerViewItemTouchListener(activity, recyclerView));
 
         // Handles right-click for empty space context menu on tab_list_recycler_view.
         recyclerView.setOnContextClickListener(
@@ -728,16 +721,8 @@ public class VerticalTabListCoordinator {
                 };
         pinnedTabsRecyclerView.addOnLayoutChangeListener(mPinnedTabsLayoutChangeListener);
 
-        // Create a gesture detector to catch long-presses on the pinned tabs rv empty background
-        // area.
-        GestureDetector pinnedSpaceGestureDetector =
-                new GestureDetector(
-                        activity,
-                        createEmptySpaceGestureListener(
-                                activity, pinnedTabsRecyclerView, pinnedTabsRecyclerView));
-
         pinnedTabsRecyclerView.addOnItemTouchListener(
-                createRecyclerViewItemTouchListener(activity, pinnedSpaceGestureDetector));
+                createRecyclerViewItemTouchListener(activity, pinnedTabsRecyclerView));
 
         // While it is possible to handle recycler view right-clicks using
         // ItemTouchListener#onInterceptTouch, onContextClickListeners are needed to avoid the
@@ -1599,6 +1584,16 @@ public class VerticalTabListCoordinator {
 
             @Override
             public boolean handleDragStart(float xPx, float yPx) {
+                if (!dragHandler.isDragSourceInstance()
+                        && NestedTabReorderUtils.hasAnySplitTab(
+                                mTabModelSelector.getCurrentModel())) {
+                    // Rejecting the drag here suppresses rail drop indicators while reordering is
+                    // temporarily gated for Split View (crbug.com/590252449). Releasing a dragged
+                    // tab over the rail falls through to ChromeTabbedOnDragListener in browsing
+                    // mode, or triggers an OS new-window drop when unhandled (e.g. Hub or profile
+                    // mismatch).
+                    return false;
+                }
                 mTabItemHoverController.resetHoverState();
                 return true;
             }
@@ -1661,7 +1656,7 @@ public class VerticalTabListCoordinator {
                 }
 
                 TabModel tabModel = mTabModelSelector.getCurrentModel();
-                if (tabModel == null) {
+                if (tabModel == null || NestedTabReorderUtils.hasAnySplitTab(tabModel)) {
                     return false;
                 }
 
@@ -2175,7 +2170,7 @@ public class VerticalTabListCoordinator {
                             mWindowAndroid,
                             mDataSharingTabManager,
                             /* reorderFunction= */ (groupId, toPrevious) ->
-                                    TabUiUtils.reorderTabGroup(
+                                    NestedTabReorderUtils.reorderTabGroup(
                                             mTabModelSelector.getCurrentModel(),
                                             groupId.getToken(),
                                             toPrevious),
@@ -2324,17 +2319,40 @@ public class VerticalTabListCoordinator {
      * touch coordinates, capture tab item right-clicks, and delegate empty space long-presses.
      *
      * @param activity The active context.
-     * @param gestureDetector The companion GestureDetector built for this specific list surface.
+     * @param recyclerView The list surface this listener is attached to.
      */
     private RecyclerView.OnItemTouchListener createRecyclerViewItemTouchListener(
-            Activity activity, GestureDetector gestureDetector) {
+            Activity activity, RecyclerView recyclerView) {
         return new RecyclerView.SimpleOnItemTouchListener() {
+            // TODO(crbug.com/590252449): Only needed for the touch long-press context menu fallback
+            // while reorder is disabled for Split Views. Remove along with the fallback once atomic
+            // Split View reorder is supported in the TabModel (crbug.com/585322223).
+            private boolean mConsumeNextLongPressUp;
+            private final GestureDetector mGestureDetector =
+                    new GestureDetector(
+                            activity,
+                            createEmptySpaceGestureListener(
+                                    activity,
+                                    recyclerView,
+                                    recyclerView,
+                                    () -> mConsumeNextLongPressUp = true));
+
             @Override
             public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
+                int action = e.getActionMasked();
                 // Save the coordinates in mLastTouchPoint the moment a finger or mouse
                 // pointer hits the view surface.
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    mConsumeNextLongPressUp = false;
                     mLastTouchPoint.set((int) e.getX(), (int) e.getY());
+                } else if (mConsumeNextLongPressUp
+                        && (action == MotionEvent.ACTION_UP
+                                || action == MotionEvent.ACTION_POINTER_UP)) {
+                    mConsumeNextLongPressUp = false;
+                    mGestureDetector.onTouchEvent(e);
+                    return true;
+                } else if (action == MotionEvent.ACTION_CANCEL) {
+                    mConsumeNextLongPressUp = false;
                 }
 
                 // Intercept mouse right-clicks directly on child tab items before interactive
@@ -2354,7 +2372,7 @@ public class VerticalTabListCoordinator {
                 // timeout (~500ms). Trailing events (ACTION_MOVE, ACTION_UP) are processed
                 // to either cancel the timeout if the finger drags too far, or reset the
                 // tracking state engine when lifted.
-                gestureDetector.onTouchEvent(e);
+                mGestureDetector.onTouchEvent(e);
 
                 // Return false to keep our tracking passive. If we return true, subsequent
                 // events (ACTION_UP, ACTION_MOVE, etc.) bypass this intercept method.
@@ -2373,6 +2391,15 @@ public class VerticalTabListCoordinator {
      */
     private GestureDetector.SimpleOnGestureListener createEmptySpaceGestureListener(
             Activity activity, View targetView, RecyclerView targetRecyclerView) {
+        return createEmptySpaceGestureListener(
+                activity, targetView, targetRecyclerView, /* onItemLongPressMenuShown= */ null);
+    }
+
+    private GestureDetector.SimpleOnGestureListener createEmptySpaceGestureListener(
+            Activity activity,
+            View targetView,
+            RecyclerView targetRecyclerView,
+            @Nullable Runnable onItemLongPressMenuShown) {
         return new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent e) {
@@ -2396,6 +2423,18 @@ public class VerticalTabListCoordinator {
                 if (targetView instanceof RecyclerView rv) {
                     View childView = rv.findChildViewUnder(e.getX(), e.getY());
                     if (childView != null) {
+                        // TODO(crbug.com/590252449): Remove this fallback once Split View reorder
+                        // is re-enabled and ItemTouchHelper2 drag flags are non-zero again.
+                        if (NestedTabReorderUtils.hasAnySplitTab(
+                                        mTabModelSelector.getCurrentModel())
+                                && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
+                            if (handleContextMenuInteraction(
+                                            activity, targetRecyclerView, e.getX(), e.getY())
+                                    && onItemLongPressMenuShown != null) {
+                                onItemLongPressMenuShown.run();
+                            }
+                            return;
+                        }
                         // Allow ItemTouchHelper2 + Orchestrator to manage it instead.
                         return;
                     }

@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -3135,6 +3136,40 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mCallback.collapseDraggedItem(headerHolder);
 
         verify(itemAnimator).endAnimation(headerHolder);
+    }
+
+    @Test
+    public void testSplitView_BlocksDragWhileSplitViewPresent() {
+        when(mTabModel.getCount()).thenReturn(2);
+        when(mTabModel.getTabAt(0)).thenReturn(mTab1);
+        when(mTabModel.getTabAt(1)).thenReturn(mTab2);
+        when(mTabModel.getTabById(1)).thenReturn(mTab1);
+        when(mTabModel.indexOf(mTab1)).thenReturn(0);
+        when(mTabModel.index()).thenReturn(1);
+        when(mTab2.getSplitTabId()).thenReturn(SplitTabId.fromRawToken(new Token(9L, 10L)));
+
+        assertEquals(0, mCallback.getMovementFlags(mRecyclerView, mViewHolder));
+
+        // Mouse click still selects the tab, but dragging does not start ItemTouchHelper drag.
+        int touchSlop = ViewConfiguration.get(mContext).getScaledTouchSlop();
+        RecyclerView.OnItemTouchListener mouseListener =
+                mCallback.createMouseDragDetector(mItemTouchHelper);
+        Runnable dragStartCallback = mock(Runnable.class);
+        mCallback.setOnDragStartCallback(dragStartCallback);
+
+        MotionEvent downEvent = createMouseEvent(MotionEvent.ACTION_DOWN, 10f, 10f);
+        MotionEvent moveEvent =
+                createMouseEvent(MotionEvent.ACTION_MOVE, 10f, 10f + (touchSlop / 4f) + 5f);
+        mouseListener.onInterceptTouchEvent(mRecyclerView, downEvent);
+        mouseListener.onInterceptTouchEvent(mRecyclerView, moveEvent);
+        verify(mTabModel).setIndex(0, TabSelectionType.FROM_USER);
+        verify(mItemTouchHelper, never()).startDrag(any());
+        verify(dragStartCallback, never()).run();
+        downEvent.recycle();
+        moveEvent.recycle();
+
+        when(mTab2.getSplitTabId()).thenReturn(null);
+        assertTrue(mCallback.getMovementFlags(mRecyclerView, mViewHolder) != 0);
     }
 
     private void setBindingAdapterPosition(RecyclerView.ViewHolder holder, int position) {

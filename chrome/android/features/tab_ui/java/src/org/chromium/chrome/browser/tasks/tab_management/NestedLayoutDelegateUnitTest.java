@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
@@ -930,6 +931,24 @@ public class NestedLayoutDelegateUnitTest {
         addTabToModelList(TAB1_ID, null);
         PropertyModel middleModel = addTabToModelList(TAB2_ID, null);
         addTabToModelList(TAB3_ID, null);
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+
+        mDelegate.populateAccessibilityNodeInfo(view, info, middleModel);
+
+        assertFalse(hasAction(info, R.id.move_tab_up));
+        assertFalse(hasAction(info, R.id.move_tab_down));
+    }
+
+    @Test
+    public void testPopulateAccessibilityNodeInfo_SplitViewPresent_HasNoMoveActions() {
+        setupTabsInModel(mTab1, mTab2, mTab3);
+        when(mTab3.getSplitTabId()).thenReturn(SplitTabId.fromRawToken(new Token(9L, 10L)));
+        addTabToModelList(TAB1_ID, null);
+        PropertyModel middleModel = addTabToModelList(TAB2_ID, null);
+        addTabToModelList(TAB3_ID, null);
+        when(mMediator.getTabModelForCard(middleModel)).thenReturn(mTabModel);
 
         View view = new View(ApplicationProvider.getApplicationContext());
         AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();

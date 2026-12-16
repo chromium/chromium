@@ -428,6 +428,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
 
         int position = mModelList.indexFromModel(model);
         if (!mModelList.isValidIndex(position)) return;
+        if (NestedTabReorderUtils.hasAnySplitTab(mMediator.getTabModelForCard(model))) return;
 
         boolean canMoveUp = canReorderToPosition(position, position - 1);
         boolean canMoveDown = canReorderToPosition(position, position + 1);

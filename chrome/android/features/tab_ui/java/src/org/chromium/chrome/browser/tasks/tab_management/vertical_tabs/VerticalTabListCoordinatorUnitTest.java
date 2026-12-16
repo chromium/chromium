@@ -157,6 +157,7 @@ import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.data_sharing.DataSharingService;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -3731,6 +3732,78 @@ public class VerticalTabListCoordinatorUnitTest {
                         eq(true));
 
         DragDropGlobalState.clear(token);
+    }
+
+    @Test
+    public void testNonOriginatingDrag_BlockedWhileSplitViewPresent() {
+        Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(tab1.getSplitTabId()).thenReturn(SplitTabId.fromRawToken(new Token(9L, 10L)));
+        setupMockTabModelWithTabs(List.of(tab1), 0);
+
+        createCoordinator();
+        TabSwitcherDragHandler.DragHandlerDelegate nonOriginatingDelegate =
+                captureNonOriginatingDelegate();
+        when(mTabSwitcherDragHandler.isDragSourceInstance()).thenReturn(false);
+
+        ChromeDropDataAndroid dropData =
+                new ChromeTabDropDataAndroid.Builder().withTab(mock(Tab.class)).build();
+        Token token = DragDropGlobalState.store(1, dropData, null);
+        TabDragHandlerBase.setDragTokenForTesting(token);
+
+        TabListRecyclerView recyclerView =
+                mCoordinator.getView().findViewById(R.id.tab_list_recycler_view);
+        assertFalse(nonOriginatingDelegate.handleDragStart(/* xPx= */ 50f, /* yPx= */ 50f));
+        assertFalse(
+                nonOriginatingDelegate.handleDrop(recyclerView, /* xPx= */ 50f, /* yPx= */ 50f));
+        verify(mMultiInstanceOrchestrator, never())
+                .moveTabsToWindowByIdChecked(anyInt(), any(), anyInt(), anyInt(), anyBoolean());
+
+        when(tab1.getSplitTabId()).thenReturn(null);
+        assertTrue(nonOriginatingDelegate.handleDragStart(/* xPx= */ 50f, /* yPx= */ 50f));
+
+        DragDropGlobalState.clear(token);
+    }
+
+    @Test
+    public void testLongPressTabItem_WithSplitViewPresent_ShowsContextMenuAndConsumesActionUp() {
+        Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(tab1.getSplitTabId()).thenReturn(SplitTabId.fromRawToken(new Token(9L, 10L)));
+        when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab1));
+        setupMockTabModelWithTabs(List.of(tab1), 0);
+
+        createCoordinator();
+        mCoordinator.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+
+        TabListRecyclerView recyclerView =
+                mCoordinator.getView().findViewById(R.id.tab_list_recycler_view);
+        layOutRecyclerView(recyclerView, /* width= */ 240, /* height= */ 400);
+        View child = recyclerView.getChildAt(0);
+        assertNotNull(child);
+        float x = (child.getLeft() + child.getRight()) / 2f;
+        float y = (child.getTop() + child.getBottom()) / 2f;
+
+        MotionEvent touchDown = obtainMotionEvent(MotionEvent.ACTION_DOWN, x, y);
+        assertFalse(recyclerView.onInterceptTouchEvent(touchDown));
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        verify(mTabContextMenuCoordinator).showMenu(any(), any());
+
+        MotionEvent touchUp = obtainMotionEvent(MotionEvent.ACTION_UP, x, y);
+        assertTrue(recyclerView.onInterceptTouchEvent(touchUp));
+        touchDown.recycle();
+        touchUp.recycle();
+
+        // Mouse primary button hold should not trigger the touch long-press context menu.
+        clearInvocations(mTabContextMenuCoordinator);
+        MotionEvent mouseDown = obtainMotionEvent(MotionEvent.ACTION_DOWN, x, y);
+        mouseDown.setSource(InputDevice.SOURCE_MOUSE);
+        recyclerView.onInterceptTouchEvent(mouseDown);
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        MotionEvent mouseUp = obtainMotionEvent(MotionEvent.ACTION_UP, x, y);
+        mouseUp.setSource(InputDevice.SOURCE_MOUSE);
+        recyclerView.onInterceptTouchEvent(mouseUp);
+        verify(mTabContextMenuCoordinator, never()).showMenu(any(), any());
+        mouseDown.recycle();
+        mouseUp.recycle();
     }
 
     @Test
