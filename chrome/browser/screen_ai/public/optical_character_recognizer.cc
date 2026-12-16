@@ -11,6 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
@@ -113,7 +114,7 @@ void OpticalCharacterRecognizer::OnOCRInitializationCallback(
     ready_ = successful;
   }
 
-  RunCallback(std::move(status_callback), *ready_);
+  RunCallback(std::move(status_callback), is_ready());
 }
 
 void OpticalCharacterRecognizer::OnOcrDisconnected() {
@@ -243,7 +244,7 @@ void OpticalCharacterRecognizer::SetOCRLightMode(bool enabled) {
   if (!::content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
     content::GetUIThreadTaskRunner()->PostTask(
         FROM_HERE, base::BindOnce(&OpticalCharacterRecognizer::SetOCRLightMode,
-                                  weak_ptr_factory_.GetWeakPtr(), enabled));
+                                  base::WrapRefCounted(this), enabled));
     return;
   }
 
@@ -264,7 +265,7 @@ void OpticalCharacterRecognizer::IsOCRBusy(
     content::GetUIThreadTaskRunner()->PostTask(
         FROM_HERE,
         base::BindOnce(&OpticalCharacterRecognizer::IsOCRBusy,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+                       base::WrapRefCounted(this), std::move(callback)));
     return;
   }
 
@@ -279,22 +280,20 @@ void OpticalCharacterRecognizer::IsOCRBusy(
 }
 
 void OpticalCharacterRecognizer::DisconnectAnnotator() {
-  if (!screen_ai_annotator_) {
-    return;
-  }
-
   // This should be executed in UI thread only. Re-post this request to UI
   // thread if it's called from the other threads.
   if (!::content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
     content::GetUIThreadTaskRunner()->PostTask(
         FROM_HERE,
         base::BindOnce(&OpticalCharacterRecognizer::DisconnectAnnotator,
-                       weak_ptr_factory_.GetWeakPtr()));
+                       base::WrapRefCounted(this)));
     return;
   }
 
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  screen_ai_annotator_->reset();
+  if (screen_ai_annotator_) {
+    screen_ai_annotator_->reset();
+  }
 }
 
 void OpticalCharacterRecognizer::SetDisconnectedCallback(

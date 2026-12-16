@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_SCREEN_AI_PUBLIC_OPTICAL_CHARACTER_RECOGNIZER_H_
 #define CHROME_BROWSER_SCREEN_AI_PUBLIC_OPTICAL_CHARACTER_RECOGNIZER_H_
 
+#include <atomic>
 #include <optional>
 
 #include "base/callback_list.h"
@@ -63,15 +64,15 @@ class OpticalCharacterRecognizer
   // Returns true if OCR service is ready. This state will be preserved if the
   // connection to the OCR service is reset due to being idle or if the service
   // is shut down. It is expected that the connection would be revivable when
-  // needed.
-  bool is_ready() { return ready_ && *ready_; }
+  // needed. Can be called on any sequence.
+  bool is_ready() const { return ready_.load().value_or(false); }
 
   bool is_connected() {
     return screen_ai_annotator_ && screen_ai_annotator_->is_bound() &&
            screen_ai_annotator_->is_connected();
   }
 
-  bool StatusAvailableForTesting() { return ready_.has_value(); }
+  bool StatusAvailableForTesting() const { return ready_.load().has_value(); }
 
   // Connects to the OCR service if not already connected. Does nothing if the
   // OCR has no handler, or if its handler has shut down.
@@ -124,8 +125,9 @@ class OpticalCharacterRecognizer
   virtual ~OpticalCharacterRecognizer();
 
   // OCR Service is ready to use. The value is set after initialization has
-  // finished successfully or with failure.
-  std::optional<bool> ready_;
+  // finished successfully or with failure. It is set on the UI thread, and
+  // atomic because clients on other sequences read it.
+  std::atomic<std::optional<bool>> ready_;
 
  private:
   friend class base::RefCountedDeleteOnSequence<OpticalCharacterRecognizer>;

@@ -292,4 +292,33 @@ TEST_F(OpticalCharacterRecognizerTest,
   EXPECT_TRUE(annotation->lines.empty());
 }
 
+// Normally a client keeps its recognizer until it has its answers. Here a
+// client on another sequence asks if OCR is busy, and the last reference to
+// the recognizer goes away before the UI thread gets to the request. The
+// request keeps the recognizer alive until then. The recognizer is not
+// ready, so it answers without the service.
+TEST_F(OpticalCharacterRecognizerTest,
+       RequestFromOtherSequenceKeepsRecognizerAlive) {
+  base::test::TestFuture<bool> status;
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      OpticalCharacterRecognizer::CreateWithStatusCallback(
+          /*handler=*/nullptr, mojom::OcrClientType::kTest,
+          status.GetCallback());
+  ASSERT_FALSE(status.Get());
+
+  base::test::TestFuture<bool> is_busy;
+  // `Unretained`, so that the task of the client holds no reference. The test
+  // keeps the recognizer alive until that task has run.
+  base::ThreadPool::PostTask(
+      FROM_HERE, base::BindOnce(&OpticalCharacterRecognizer::IsOCRBusy,
+                                base::Unretained(ocr.get()),
+                                is_busy.GetSequenceBoundCallback()));
+  // Wait until the client has called. Its request is then in the queue of
+  // the UI thread, which is this thread, so it has not run yet.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  ocr.reset();
+
+  EXPECT_FALSE(is_busy.Get());
+}
+
 }  // namespace screen_ai
