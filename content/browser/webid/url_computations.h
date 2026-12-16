@@ -13,6 +13,7 @@
 #include "content/browser/webid/idp_network_request_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-forward.h"
+#include "url/gurl.h"
 
 namespace content {
 namespace webid {
@@ -30,7 +31,7 @@ std::string ComputeUrlEncodedTokenPostData(
     const std::optional<std::vector<std::string>>& fields,
     const std::vector<std::string>& disclosure_shown_for,
     const std::string& params_json,
-    const std::optional<std::string>& federation);
+    const std::optional<GURL>& federation);
 
 // Resolves an IdP-supplied error URL against `idp_url` and classifies it
 // relative to `idp_url`'s origin. `url` may be null, empty, or relative.

@@ -922,7 +922,7 @@ TypeConverter<IdentityProviderRequestOptionsPtr,
     mojo_options->config->from_idp_registration_api = true;
     // We only set the `federation` if `configURL` is 'any'.
     if (options.hasFederation()) {
-      mojo_options->config->federation = options.federation();
+      mojo_options->config->federation = blink::KURL(options.federation());
     }
   } else {
     mojo_options->config->config_url = blink::KURL(options.configURL());

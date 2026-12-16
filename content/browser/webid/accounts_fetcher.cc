@@ -303,7 +303,7 @@ void AccountsFetcher::OnAllConfigAndWellKnownFetched(
       if (get_info_it->second.provider->config->federation) {
         if (!std::ranges::contains(
                 fetch_result.metadata->federations,
-                get_info_it->second.provider->config->federation)) {
+                *get_info_it->second.provider->config->federation)) {
           result.idp_info = std::move(idp_info);
           result.error = FederatedRequestResult::kTypeNotMatching;
           result.token_status = TokenStatus::kConfigNotMatchingType;

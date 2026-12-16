@@ -114,7 +114,7 @@ struct CONTENT_EXPORT IdentityProviderMetadata {
   std::string requested_label;
   // The URLs of the federations that the IdP's accounts belong to. A registered
   // IdP is only offered to an RP that requests one of them.
-  std::vector<std::string> federations;
+  std::vector<GURL> federations;
   // The token formats that are supported.
   std::vector<std::string> formats;
   // The URL of the configuration endpoint. This is stored in

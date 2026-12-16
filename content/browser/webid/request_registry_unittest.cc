@@ -86,7 +86,7 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
     IdentityProviderMetadata idp_metadata;
     idp_metadata.config_url = provider;
     idp_metadata.idp_login_url = GURL("https://idp.example/login");
-    idp_metadata.federations = {"https://federation.example"};
+    idp_metadata.federations = {GURL("https://federation.example")};
     FetchStatus fetch_status = {ParseStatus::kSuccess, 200};
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), fetch_status, endpoints,
@@ -137,7 +137,7 @@ class NeverCompositedTestNetworkManager
     IdentityProviderMetadata idp_metadata;
     idp_metadata.config_url = provider;
     idp_metadata.idp_login_url = GURL("https://idp.example/login");
-    idp_metadata.federations = {"https://federation.example"};
+    idp_metadata.federations = {GURL("https://federation.example")};
     FetchStatus fetch_status = {ParseStatus::kSuccess, 200};
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), fetch_status, endpoints,

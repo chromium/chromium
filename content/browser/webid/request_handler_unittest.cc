@@ -432,7 +432,9 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
     idp_metadata.brand_icon_url = GURL(kIdpBrandIconUrl);
     idp_metadata.brand_text_color = config.brand_text_color;
     idp_metadata.requested_label = config.requested_label;
-    idp_metadata.federations = config.federations;
+    for (const std::string& federation : config.federations) {
+      idp_metadata.federations.emplace_back(federation);
+    }
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -1532,7 +1534,7 @@ class RequestHandlerTest : public RenderViewHostImplTestHarness {
         options->params_json = identity_provider.params_json;
       }
       if (identity_provider.federation) {
-        options->config->federation = *identity_provider.federation;
+        options->config->federation = GURL(*identity_provider.federation);
       }
       idp_ptrs.push_back(std::move(options));
     }
@@ -4511,7 +4513,7 @@ TEST_F(RequestHandlerTest, RegisteredIdpInIdAssertion) {
       "disclosure_shown_for="
       "name,email,picture"
       "&federation=" +
-      base::EscapeUrlEncodedData(kFederation, /*use_plus=*/true));
+      base::EscapeUrlEncodedData(GURL(kFederation).spec(), /*use_plus=*/true));
   SetNetworkRequestManager(std::move(checker));
 
   MockConfiguration config = kConfigurationValid;

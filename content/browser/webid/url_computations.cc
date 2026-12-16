@@ -71,7 +71,7 @@ std::string ComputeUrlEncodedTokenPostData(
     const std::optional<std::vector<std::string>>& fields,
     const std::vector<std::string>& disclosure_shown_for,
     const std::string& params_json,
-    const std::optional<std::string>& federation) {
+    const std::optional<GURL>& federation) {
   std::string query;
   if (!client_id.empty()) {
     query +=
@@ -150,7 +150,7 @@ std::string ComputeUrlEncodedTokenPostData(
   }
   if (IsIdPRegistrationEnabled() && federation) {
     query += "&federation=" +
-             base::EscapeUrlEncodedData(*federation, /*use_plus=*/true);
+             base::EscapeUrlEncodedData(federation->spec(), /*use_plus=*/true);
   }
   return query;
 }

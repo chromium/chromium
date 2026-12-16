@@ -2539,6 +2539,11 @@ void AuthenticationCredentialsContainer::GetForIdentity(
         blink::RuntimeEnabledFeatures::FedCmMultipleIdentityProvidersEnabled(
             context) &&
         provider->configURL() == "any") {
+      if (provider->hasFederation() &&
+          !KURL(provider->federation()).IsValid()) {
+        resolver->RejectWithTypeError("The federation is not a valid URL.");
+        return;
+      }
       identity_provider_ptrs.push_back(std::move(identity_provider));
       continue;
     }

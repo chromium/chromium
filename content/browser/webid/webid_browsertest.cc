@@ -834,6 +834,34 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest,
   histogram_tester_.ExpectTotalCount("Blink.FedCm.AccountsRequestSent", 0);
 }
 
+// Verify that a federation that isn't a valid URL is rejected.
+IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest,
+                       RegistryWithInvalidFederation) {
+  EXPECT_TRUE(NavigateToURL(
+      shell(), https_server().GetURL(kRpHostName, "/title1.html")));
+
+  std::string get_script = R"(
+        (async () => {
+          var {token} = await navigator.credentials.get({
+            identity: {
+              providers: [{
+                nonce: "1234",
+                configURL: "any",
+                clientId: "https://rp.example",
+                federation: "not a url"
+              }]
+            }
+          });
+          return token;
+        }) ()
+    )";
+
+  EXPECT_THAT(ExtractJsError(EvalJs(shell(), get_script)),
+              testing::StartsWith("TypeError: Failed to execute 'get' on "
+                                  "'CredentialsContainer': The federation is "
+                                  "not a valid URL."));
+}
+
 // Test that multiple IdPs can be registered and that the FedCM flow is
 // successful when the two registered IdPs are shown.
 IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, MultipleRegisteredIdps) {

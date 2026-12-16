@@ -90,7 +90,7 @@ struct IdentityProviderConfig {
 
   // When using registered IDPs, the URL of the federation that the RP
   // requested. Only the registered IDPs that list it are offered.
-  string? federation;
+  url.mojom.Url? federation;
 
   // Can be an empty string to be omitted in the request sent to the provider.
   string client_id;

@@ -1200,6 +1200,25 @@ TEST_F(IdpNetworkRequestManagerTest, FetchWellKnownParsesBranding) {
   EXPECT_EQ(GURL("https://idp.test/logo.png"), well_known.brand_icon_url);
 }
 
+// Tests that the federations of the config are parsed as URLs, and that
+// invalid ones are ignored.
+TEST_F(IdpNetworkRequestManagerTest, ParseConfigFederations) {
+  base::test::ScopedFeatureList list;
+  list.InitAndEnableFeature(features::kFedCmIdPRegistration);
+  const char test_json[] = R"({
+  "federations": ["https://federation.example", "not a url", 1]
+  })";
+
+  FetchStatus fetch_status;
+  IdentityProviderMetadata idp_metadata;
+  std::tie(fetch_status, idp_metadata) =
+      SendConfigRequestAndWaitForResponse(test_json);
+
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_THAT(idp_metadata.federations,
+              ElementsAre(GURL("https://federation.example")));
+}
+
 // Test that the "alpha" value in the "branding" JSON is ignored.
 TEST_F(IdpNetworkRequestManagerTest, ParseConfigBrandingRemoveAlpha) {
   const char test_json[] = R"({

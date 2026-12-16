@@ -371,8 +371,12 @@ void OnConfigParsed(const GURL& provider,
     const base::ListValue* federations = result->FindList(kFederationsKey);
     if (federations) {
       for (const auto& federation : *federations) {
-        if (federation.is_string()) {
-          idp_metadata.federations.push_back(federation.GetString());
+        if (!federation.is_string()) {
+          continue;
+        }
+        GURL federation_url(federation.GetString());
+        if (federation_url.is_valid()) {
+          idp_metadata.federations.push_back(std::move(federation_url));
         }
       }
     }
