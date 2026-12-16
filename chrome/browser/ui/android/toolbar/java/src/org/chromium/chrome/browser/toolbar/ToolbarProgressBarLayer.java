@@ -17,11 +17,15 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.TopControlLayer;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlVisibility;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.layouts.LayoutStateProvider;
+import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
+import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.toolbar.top.ToolbarControlContainer;
 import org.chromium.chrome.browser.toolbar.top.ToolbarLayout;
 import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
@@ -51,6 +55,31 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
     // TopControlsStacker -> onTopControlLayerHeightChanged) to apply the customization-path anchor
     // update; only used when toolbar-position customization is enabled.
     private @Nullable Runnable mCustomizationAnchorUpdater;
+
+    private @Nullable LayoutStateProvider mLayoutStateProvider;
+
+    /**
+     * When the browser positions the controls (Controls-in-Browser), the Android browser controls
+     * aren't hidden during the toolbar swipe (no hiding token is taken), so the progress bar would
+     * stay visible. It lives outside the control container, so it also doesn't slide with the
+     * toolbar. Hide its container while the toolbar swipe layout is active instead.
+     */
+    private final LayoutStateObserver mLayoutStateObserver =
+            new LayoutStateObserver() {
+                @Override
+                public void onStartedShowing(@LayoutType int layoutType) {
+                    if (layoutType == LayoutType.TOOLBAR_SWIPE) {
+                        updateVisibilityForToolbarSwipe(/* isToolbarSwipeActive= */ true);
+                    }
+                }
+
+                @Override
+                public void onFinishedHiding(@LayoutType int layoutType) {
+                    if (layoutType == LayoutType.TOOLBAR_SWIPE) {
+                        updateVisibilityForToolbarSwipe(/* isToolbarSwipeActive= */ false);
+                    }
+                }
+            };
 
     /**
      * Construct the browser control layer that represents the toolbar progress bar.
@@ -95,6 +124,29 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
 
     public void destroy() {
         mTopControlsStacker.removeControl(this);
+        if (mLayoutStateProvider != null) {
+            mLayoutStateProvider.removeObserver(mLayoutStateObserver);
+            mLayoutStateProvider = null;
+        }
+    }
+
+    /**
+     * Sets the {@link LayoutStateProvider} used to hide the progress bar during the toolbar swipe.
+     * Only observed when the browser positions the controls (Controls-in-Browser).
+     *
+     * @param layoutStateProvider The provider for the active layout.
+     */
+    public void setLayoutStateProvider(LayoutStateProvider layoutStateProvider) {
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) return;
+        assert mLayoutStateProvider == null : "The LayoutStateProvider should be set at most once.";
+        mLayoutStateProvider = layoutStateProvider;
+        mLayoutStateProvider.addObserver(mLayoutStateObserver);
+        updateVisibilityForToolbarSwipe(
+                mLayoutStateProvider.isLayoutVisible(LayoutType.TOOLBAR_SWIPE));
+    }
+
+    private void updateVisibilityForToolbarSwipe(boolean isToolbarSwipeActive) {
+        mProgressBarContainer.setVisibility(isToolbarSwipeActive ? View.INVISIBLE : View.VISIBLE);
     }
 
     // TopControlLayer implementation:

@@ -482,11 +482,15 @@ class BottomControlsMediator
         boolean offsetOverridden =
                 browserControls instanceof BrowserControlsVisibilityManager manager
                         && manager.offsetOverridden();
+        // When the browser positions the controls (Controls-in-Browser), there is no composited
+        // view to take over during toolbar swipe, so keep the Android view shown.
+        final boolean hideForSwipeLayout =
+                mIsInSwipeLayout && !BrowserControlsUtils.isBrowserPositioningControls();
         final boolean visible =
                 isBottomControlsShown()
                         && (mOverlayPanelState == PanelState.CLOSED
                                 || mOverlayPanelState == PanelState.PEEKED)
-                        && !mIsInSwipeLayout
+                        && !hideForSwipeLayout
                         && (browserControls.getBottomControlOffset() == 0 || offsetOverridden);
         // Defer showing the Android view until scrolling stops, but only while the browser-level
         // constraints still allow the controls to scroll (BOTH). This mirrors

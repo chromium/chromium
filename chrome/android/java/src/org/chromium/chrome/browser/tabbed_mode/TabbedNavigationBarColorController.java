@@ -31,6 +31,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
@@ -322,7 +323,10 @@ class TabbedNavigationBarColorController
                             updateNavigationBarColor();
                         } else if (layoutType == LayoutType.TOOLBAR_SWIPE
                                 && isBottomChinEnabled()
-                                && !useBottomAttachedUiColor()) {
+                                && !useBottomAttachedUiColor()
+                                // When the browser positions the controls (Controls-in-Browser),
+                                // the bottom chin stays visible during the swipe.
+                                && !BrowserControlsUtils.isBrowserPositioningControls()) {
                             // Hide the nav bar during omnibox swipes when no bottom UI is attached.
                             mNavigationBarColor = Color.TRANSPARENT;
                             mNavigationBarDividerColor = Color.TRANSPARENT;

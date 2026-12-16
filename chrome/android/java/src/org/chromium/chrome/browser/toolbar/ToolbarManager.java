@@ -3882,6 +3882,7 @@ public class ToolbarManager
 
         mLayoutStateProvider = layoutStateProvider;
         mLayoutStateProvider.addObserver(mLayoutStateObserver);
+        mToolbarProgressBarLayer.setLayoutStateProvider(layoutStateProvider);
 
         // TODO(crbug.com/40187309): We shouldn't need to post this. Instead we should wait until
         // the dependencies are ready. This logic was introduced to move asynchronous observer
