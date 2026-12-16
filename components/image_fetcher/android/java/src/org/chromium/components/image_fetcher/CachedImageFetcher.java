@@ -120,7 +120,11 @@ public class CachedImageFetcher extends ImageFetcher {
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
                                 continueFetchGifAfterDisk(
-                                        params, callback, cachedGifData, startTimeMillis);
+                                        params,
+                                        callback,
+                                        cachedGifData,
+                                        startTimeMillis,
+                                        filePath != null);
                             });
                 });
     }
@@ -130,7 +134,8 @@ public class CachedImageFetcher extends ImageFetcher {
             final ImageFetcher.Params params,
             Callback<ImageDataFetchResult> callback,
             byte @Nullable [] cachedGifData,
-            long startTimeMillis) {
+            long startTimeMillis,
+            boolean hasFilePath) {
         if (cachedGifData != null) {
             callback.onResult(
                     new ImageDataFetchResult(
@@ -138,7 +143,11 @@ public class CachedImageFetcher extends ImageFetcher {
                             new RequestMetadata("image/gif", -1, NetError.OK, "from_cache")));
             reportEvent(params.clientName, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
             getImageFetcherBridge().reportCacheHitTime(params.clientName, startTimeMillis);
+            postUpdateImageMetadata(params.url);
         } else {
+            if (hasFilePath) {
+                reportEvent(params.clientName, ImageFetcherEvent.CACHE_MISS);
+            }
             getImageFetcherBridge()
                     .fetchGif(
                             getConfig(),
@@ -179,7 +188,11 @@ public class CachedImageFetcher extends ImageFetcher {
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
                                 continueFetchImageAfterDisk(
-                                        params, callback, bitmap, startTimeMillis);
+                                        params,
+                                        callback,
+                                        bitmap,
+                                        startTimeMillis,
+                                        filePath != null);
                             });
                 });
     }
@@ -202,7 +215,11 @@ public class CachedImageFetcher extends ImageFetcher {
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
                                 continueFetchImageWithRequestMetadataAfterDisk(
-                                        params, callback, bitmap, startTimeMillis);
+                                        params,
+                                        callback,
+                                        bitmap,
+                                        startTimeMillis,
+                                        filePath != null);
                             });
                 });
     }
@@ -212,12 +229,17 @@ public class CachedImageFetcher extends ImageFetcher {
             final ImageFetcher.Params params,
             Callback<@Nullable Bitmap> callback,
             @Nullable Bitmap cachedBitmap,
-            long startTimeMillis) {
+            long startTimeMillis,
+            boolean hasFilePath) {
         if (cachedBitmap != null) {
             callback.onResult(cachedBitmap);
             reportEvent(params.clientName, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
             getImageFetcherBridge().reportCacheHitTime(params.clientName, startTimeMillis);
+            postUpdateImageMetadata(params.url);
         } else {
+            if (hasFilePath) {
+                reportEvent(params.clientName, ImageFetcherEvent.CACHE_MISS);
+            }
             getImageFetcherBridge()
                     .fetchImage(
                             getConfig(),
@@ -236,7 +258,8 @@ public class CachedImageFetcher extends ImageFetcher {
             final ImageFetcher.Params params,
             Callback<ImageFetchResult> callback,
             @Nullable Bitmap cachedBitmap,
-            long startTimeMillis) {
+            long startTimeMillis,
+            boolean hasFilePath) {
         if (cachedBitmap != null) {
             callback.onResult(
                     new ImageFetchResult(
@@ -244,7 +267,11 @@ public class CachedImageFetcher extends ImageFetcher {
                             new RequestMetadata("unknown", -1, NetError.OK, "from_cache")));
             reportEvent(params.clientName, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
             getImageFetcherBridge().reportCacheHitTime(params.clientName, startTimeMillis);
+            postUpdateImageMetadata(params.url);
         } else {
+            if (hasFilePath) {
+                reportEvent(params.clientName, ImageFetcherEvent.CACHE_MISS);
+            }
             getImageFetcherBridge()
                     .fetchImageWithRequestMetadata(
                             getConfig(),
@@ -256,6 +283,11 @@ public class CachedImageFetcher extends ImageFetcher {
                                                 params.clientName, startTimeMillis);
                             });
         }
+    }
+
+    private void postUpdateImageMetadata(String url) {
+        PostTask.postTask(
+                TaskTraits.UI_BEST_EFFORT, () -> getImageFetcherBridge().updateImageMetadata(url));
     }
 
     @Override

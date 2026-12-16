@@ -530,6 +530,13 @@ public class ImageFetcherBridgeTest {
     }
 
     @Test
+    public void testUpdateImageMetadata() {
+        mBridge.updateImageMetadata("https://example.com/thumb.png");
+        verify(mNatives)
+                .updateImageMetadata(mSimpleFactoryKeyHandle, "https://example.com/thumb.png");
+    }
+
+    @Test
     public void testSetupForTesting() {
         // Since ImageFetcherBridge creates different instance on each call of getForProfile
         // function, two instances below should not be equal.

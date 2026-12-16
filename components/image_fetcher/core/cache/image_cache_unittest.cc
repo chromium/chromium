@@ -127,7 +127,7 @@ class CachedImageFetcherImageCacheTest : public testing::Test {
         false, url,
         base::BindOnce(&CachedImageFetcherImageCacheTest::DataCallback,
                        base::Unretained(this)));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 
@@ -250,7 +250,7 @@ TEST_F(CachedImageFetcherImageCacheTest, SanityTest) {
       false, kImageUrl,
       base::BindOnce(&CachedImageFetcherImageCacheTest::DataCallback,
                      base::Unretained(this)));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   RunUntilIdle();
 }
 
@@ -272,7 +272,7 @@ TEST_F(CachedImageFetcherImageCacheTest, RetainsSharedDataWhileInitializing) {
   ASSERT_TRUE(IsCacheInitialized());
   base::test::TestFuture<bool, std::string> loaded;
   image_cache()->LoadImage(/*read_only=*/true, kImageUrl, loaded.GetCallback());
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(loaded.Wait());
   EXPECT_TRUE(loaded.Get<0>());
   EXPECT_EQ(loaded.Get<1>(), bytes);
@@ -500,7 +500,7 @@ TEST_F(CachedImageFetcherImageCacheTest, Load) {
 
   clock()->SetNow(clock()->Now() + base::Hours(1));
   LoadImage(kImageUrl, kImageData);
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   db()->UpdateCallback(true);
   RunUntilIdle();
 
@@ -683,6 +683,65 @@ TEST_F(CachedImageFetcherImageCacheTest,
                           result.GetCallback());
   EXPECT_FALSE(result.Get<0>());
   EXPECT_EQ(kImageData, result.Get<1>());
+}
+
+TEST_F(CachedImageFetcherImageCacheTest,
+       LoadMissingMetadataSkipsDiskReadAndMetadataUpdate) {
+  CreateImageCache();
+  InitializeImageCache();
+
+  base::test::TestFuture<bool, std::string> result;
+  image_cache()->LoadImage(/*read_only=*/false, kImageUrl,
+                           result.GetCallback());
+  db()->GetCallback(true);
+  ASSERT_TRUE(result.Wait());
+  EXPECT_FALSE(result.Get<0>());
+  EXPECT_TRUE(result.Get<1>().empty());
+
+  // Missing metadata must short-circuit in OnImageMetadataLoadedForLoadImage()
+  // before touching the disk store (so no kDataStoreReadNotFound is recorded).
+  histogram_tester().ExpectBucketCount(
+      "ImageFetcher.CacheResult",
+      ImageFetcherCacheResult::kDataStoreReadNotFound, 0);
+  histogram_tester().ExpectBucketCount(
+      "ImageFetcher.CacheResult",
+      ImageFetcherCacheResult::kMetadataStoreReadMiss, 1);
+}
+
+TEST_F(CachedImageFetcherImageCacheTest, UpdateImageMetadataUpdatesLastUsed) {
+  PrepareImageCache(/*needs_transcoding=*/false);
+  const auto metadata_before = GetMetadata(kImageUrlHashed);
+
+  clock()->SetNow(clock()->Now() + base::Hours(2));
+  image_cache()->UpdateImageMetadata(kImageUrl);
+  db()->GetCallback(true);
+  db()->UpdateCallback(true);
+  RunUntilIdle();
+
+  const auto metadata_after = GetMetadata(kImageUrlHashed);
+  EXPECT_EQ(metadata_after.creation_time(), metadata_before.creation_time());
+  EXPECT_GT(metadata_after.last_used_time(), metadata_before.last_used_time());
+}
+
+TEST_F(CachedImageFetcherImageCacheTest,
+       UpdateImageMetadataQueuedBeforeInitialization) {
+  CreateImageCache();
+  image_cache()->SaveImage(
+      kImageUrl, base::MakeRefCounted<base::RefCountedString>(kImageData),
+      /*needs_transcoding=*/false, std::nullopt);
+  clock()->SetNow(clock()->Now() + base::Hours(1));
+  image_cache()->UpdateImageMetadata(kImageUrl);
+
+  db()->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
+  ASSERT_TRUE(WaitForDataStoreTasks());
+  db()->UpdateCallback(true);  // SaveImage's UpdateEntries.
+  clock()->SetNow(clock()->Now() + base::Hours(3));
+  db()->GetCallback(true);     // UpdateImageMetadata's GetEntry.
+  db()->UpdateCallback(true);  // UpdateImageMetadata's UpdateEntries.
+  RunUntilIdle();
+
+  const auto metadata = GetMetadata(kImageUrlHashed);
+  EXPECT_GT(metadata.last_used_time(), metadata.creation_time());
 }
 
 }  // namespace image_fetcher

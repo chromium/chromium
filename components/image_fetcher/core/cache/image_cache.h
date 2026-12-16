@@ -64,6 +64,9 @@ class ImageCache : public base::RefCounted<ImageCache> {
   // Deletes the image data for the `url`.
   void DeleteImage(std::string url);
 
+  // Updates `last_used_time` metadata for `url` if present in the cache.
+  void UpdateImageMetadata(std::string url);
+
  private:
   friend class CachedImageFetcherImageCacheTest;
   friend class base::RefCounted<ImageCache>;
@@ -95,6 +98,8 @@ class ImageCache : public base::RefCounted<ImageCache> {
       std::optional<CachedImageMetadataProto> metadata);
   // Deletes the data for `url`.
   void DeleteImageImpl(const std::string& url);
+  // Updates `last_used_time` metadata for `url`.
+  void UpdateImageMetadataImpl(const std::string& url);
 
   // Runs eviction on the data stores (run on startup).
   void RunEvictionOnStartup();

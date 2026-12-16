@@ -108,6 +108,13 @@ void ImageCache::DeleteImage(std::string url) {
   QueueOrStartRequest(std::move(request));
 }
 
+void ImageCache::UpdateImageMetadata(std::string url) {
+  base::OnceClosure request =
+      base::BindOnce(&ImageCache::UpdateImageMetadataImpl,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(url));
+  QueueOrStartRequest(std::move(request));
+}
+
 void ImageCache::QueueOrStartRequest(base::OnceClosure request) {
   if (!initialization_finished_) {
     queued_requests_.push_back(std::move(request));
@@ -237,6 +244,13 @@ void ImageCache::DeleteImageImpl(const std::string& url) {
 
   data_store_->DeleteImage(key);
   metadata_store_->DeleteImageMetadata(key);
+}
+
+void ImageCache::UpdateImageMetadataImpl(const std::string& url) {
+  if (!cache_available_) {
+    return;
+  }
+  metadata_store_->UpdateImageMetadata(ImageCache::HashUrlToKey(url));
 }
 
 void ImageCache::RunEvictionOnStartup() {

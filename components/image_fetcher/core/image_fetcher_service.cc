@@ -24,6 +24,7 @@ ImageFetcherService::ImageFetcherService(
     scoped_refptr<ImageCache> image_cache,
     bool read_only)
     : image_cache_(image_cache),
+      read_only_(read_only),
       image_fetcher_(
           std::make_unique<ImageFetcherImpl>(std::move(image_decoder),
                                              url_loader_factory)),
@@ -62,6 +63,13 @@ ImageFetcher* ImageFetcherService::GetImageFetcher(ImageFetcherConfig config) {
 
 scoped_refptr<ImageCache> ImageFetcherService::ImageCacheForTesting() const {
   return image_cache_;
+}
+
+void ImageFetcherService::UpdateImageMetadata(const std::string& url) {
+  if (read_only_ || !image_cache_) {
+    return;
+  }
+  image_cache_->UpdateImageMetadata(url);
 }
 
 }  // namespace image_fetcher

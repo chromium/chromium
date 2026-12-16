@@ -78,14 +78,12 @@ class ImageMetadataStoreLevelDB : public ImageMetadataStore {
  private:
   void OnDatabaseInitialized(base::OnceClosure callback,
                              leveldb_proto::Enums::InitStatus status);
-  void LoadImageMetadataImpl(
-      ImageMetadataCallback callback,
-      bool success,
-      std::unique_ptr<std::vector<CachedImageMetadataProto>> entries);
+  void LoadImageMetadataImpl(ImageMetadataCallback callback,
+                             bool success,
+                             std::unique_ptr<CachedImageMetadataProto> entry);
   void OnImageUpdated(bool success);
-  void UpdateImageMetadataImpl(
-      bool success,
-      std::unique_ptr<std::vector<CachedImageMetadataProto>> entries);
+  void UpdateImageMetadataImpl(bool success,
+                               std::unique_ptr<CachedImageMetadataProto> entry);
   void GetAllKeysImpl(StoreKeysCallback callback,
                       bool success,
                       std::unique_ptr<std::vector<std::string>> keys);

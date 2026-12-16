@@ -23,12 +23,6 @@ namespace image_fetcher {
 
 namespace {
 
-leveldb::ReadOptions CreateReadOptions() {
-  leveldb::ReadOptions opts;
-  opts.fill_cache = false;
-  return opts;
-}
-
 int64_t ToDatabaseTime(base::Time time) {
   return time.since_origin().InMicroseconds();
 }
@@ -50,9 +44,10 @@ const char kImageDatabaseFolder[] = "cached_image_fetcher_images";
 // buffered together without causing a significant impact to memory.
 const size_t kDatabaseWriteBufferSizeBytes = 1 * 1024;  // 1KB
 
-bool KeyMatcherFilter(std::string key, const std::string& other_key) {
-  return key.compare(other_key) == 0;
-}
+// Minimum elapsed time since `last_used_time` before persisting another
+// metadata timestamp update. Matches the shortest Clear Browsing Data window
+// (15 minutes) while avoiding redundant LevelDB writes on bursty cache hits.
+constexpr base::TimeDelta kLastUsedTimeUpdateInterval = base::Minutes(15);
 
 bool SortByLastUsedTime(const CachedImageMetadataProto* a,
                         const CachedImageMetadataProto* b) {
@@ -115,11 +110,9 @@ void ImageMetadataStoreLevelDB::LoadImageMetadata(
     ImageMetadataCallback callback) {
   DCHECK(IsInitialized());
 
-  database_->LoadEntriesWithFilter(
-      base::BindRepeating(&KeyMatcherFilter, key), CreateReadOptions(),
-      /* target_prefix */ "",
-      base::BindOnce(&ImageMetadataStoreLevelDB::LoadImageMetadataImpl,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+  database_->GetEntry(
+      key, base::BindOnce(&ImageMetadataStoreLevelDB::LoadImageMetadataImpl,
+                          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void ImageMetadataStoreLevelDB::SaveImageMetadata(
@@ -176,11 +169,9 @@ void ImageMetadataStoreLevelDB::UpdateImageMetadata(const std::string& key) {
     return;
   }
 
-  database_->LoadEntriesWithFilter(
-      base::BindRepeating(&KeyMatcherFilter, key), CreateReadOptions(),
-      /* target_prefix */ "",
-      base::BindOnce(&ImageMetadataStoreLevelDB::UpdateImageMetadataImpl,
-                     weak_ptr_factory_.GetWeakPtr()));
+  database_->GetEntry(
+      key, base::BindOnce(&ImageMetadataStoreLevelDB::UpdateImageMetadataImpl,
+                          weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ImageMetadataStoreLevelDB::GetAllKeys(StoreKeysCallback callback) {
@@ -230,15 +221,14 @@ void ImageMetadataStoreLevelDB::OnDatabaseInitialized(
 void ImageMetadataStoreLevelDB::LoadImageMetadataImpl(
     ImageMetadataCallback callback,
     bool success,
-    std::unique_ptr<std::vector<CachedImageMetadataProto>> entries) {
-  ReportMetadataReadResult(success, success && !entries->empty());
-  if (!success || entries->size() == 0) {
-    std::move(callback).Run(CachedImageMetadataProto());
+    std::unique_ptr<CachedImageMetadataProto> entry) {
+  ReportMetadataReadResult(success, success && entry != nullptr);
+  if (!success || !entry) {
+    std::move(callback).Run(std::nullopt);
     return;
   }
 
-  DCHECK(entries->size() == 1);
-  std::move(callback).Run(std::move(entries->at(0)));
+  std::move(callback).Run(std::move(*entry));
 }
 
 void ImageMetadataStoreLevelDB::OnImageUpdated(bool success) {
@@ -250,19 +240,25 @@ void ImageMetadataStoreLevelDB::OnImageUpdated(bool success) {
 
 void ImageMetadataStoreLevelDB::UpdateImageMetadataImpl(
     bool success,
-    std::unique_ptr<std::vector<CachedImageMetadataProto>> entries) {
-  ReportMetadataReadResult(success, success && !entries->empty());
+    std::unique_ptr<CachedImageMetadataProto> entry) {
+  ReportMetadataReadResult(success, success && entry != nullptr);
   // If there was a failure, or an entry wasn't found then there's nothing left
   // to do.
-  if (!success || entries->size() != 1) {
+  if (!success || !entry) {
     return;
   }
 
-  CachedImageMetadataProto metadata_proto = (*entries)[0];
-  metadata_proto.set_last_used_time(ToDatabaseTime(clock_->Now()));
+  const int64_t now = ToDatabaseTime(clock_->Now());
+  if (now - entry->last_used_time() <
+      kLastUsedTimeUpdateInterval.InMicroseconds()) {
+    return;
+  }
+
+  entry->set_last_used_time(now);
 
   auto entries_to_save = std::make_unique<MetadataKeyEntryVector>();
-  entries_to_save->emplace_back(metadata_proto.key(), metadata_proto);
+  std::string key = entry->key();
+  entries_to_save->emplace_back(std::move(key), std::move(*entry));
   database_->UpdateEntries(
       std::move(entries_to_save), std::make_unique<std::vector<std::string>>(),
       base::BindOnce(&ImageMetadataStoreLevelDB::OnImageUpdated,

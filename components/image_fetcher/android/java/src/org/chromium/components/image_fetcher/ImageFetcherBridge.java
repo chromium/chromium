@@ -196,6 +196,17 @@ public class ImageFetcherBridge {
         ImageFetcherBridgeJni.get().reportTotalFetchTimeFromNative(clientName, startTimeMillis);
     }
 
+    /**
+     * Updates the last-used metadata timestamp for a disk-cached image hit served in Java. Must be
+     * called on the UI thread.
+     *
+     * @param url The URL of the cached image.
+     */
+    public void updateImageMetadata(String url) {
+        ThreadUtils.assertOnUiThread();
+        ImageFetcherBridgeJni.get().updateImageMetadata(mSimpleFactoryKeyHandle, url);
+    }
+
     @CalledByNative
     @VisibleForTesting
     static RequestMetadata createRequestMetadata(
@@ -253,5 +264,7 @@ public class ImageFetcherBridge {
         void reportCacheHitTime(String clientName, long startTimeMillis);
 
         void reportTotalFetchTimeFromNative(String clientName, long startTimeMillis);
+
+        void updateImageMetadata(SimpleFactoryKeyHandle simpleFactoryKeyHandle, String url);
     }
 }

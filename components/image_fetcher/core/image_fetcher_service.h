@@ -6,6 +6,7 @@
 #define COMPONENTS_IMAGE_FETCHER_CORE_IMAGE_FETCHER_SERVICE_H_
 
 #include <memory>
+#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -59,6 +60,10 @@ class ImageFetcherService : public KeyedService {
   // Get an image fetcher according to the given config.
   virtual ImageFetcher* GetImageFetcher(ImageFetcherConfig config);
 
+  // Updates `last_used_time` metadata for a cached image served outside native
+  // (e.g. Java CachedImageFetcher disk hits). No-op for read-only instances.
+  virtual void UpdateImageMetadata(const std::string& url);
+
   scoped_refptr<ImageCache> ImageCacheForTesting() const;
 
  protected:
@@ -68,6 +73,8 @@ class ImageFetcherService : public KeyedService {
  private:
   // TODO(wylieb): Make this a unique_ptr.
   scoped_refptr<ImageCache> image_cache_;
+
+  const bool read_only_ = false;
 
   // This fetcher goes directly to the network.
   std::unique_ptr<ImageFetcher> image_fetcher_;

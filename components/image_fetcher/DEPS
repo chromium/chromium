@@ -1,6 +1,7 @@
 include_rules = [
   "+components/browser_ui/util/android",
   "+components/embedder_support/android",
+  "+components/keyed_service/core",
   "+content/public/android",
   "+net",
   "+services/data_decoder/public/cpp",

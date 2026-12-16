@@ -51,6 +51,7 @@ source_set("android") {
     "//components/embedder_support/android:simple_factory_key",
     "//components/image_fetcher/core",
     "//components/image_fetcher/core:metrics",
+    "//components/keyed_service/core",
     "//services/data_decoder/public/cpp",
     "//services/network/public/cpp",
     "//ui/gfx",

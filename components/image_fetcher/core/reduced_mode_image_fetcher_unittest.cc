@@ -128,7 +128,7 @@ class ReducedModeImageFetcherTest : public testing::Test {
     reduced_mode_image_fetcher()->FetchImageAndData(
         kImageUrl, std::move(callback), ImageFetcherCallback(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 
@@ -141,7 +141,7 @@ class ReducedModeImageFetcherTest : public testing::Test {
     reduced_mode_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), ImageFetcherCallback(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
 
     histogram_tester().ExpectBucketCount(kImageFetcherEventHistogramName,

@@ -276,7 +276,7 @@ TEST_F(CachedImageFetcherTimingTest, FetchImageFromCache) {
       kImageUrl, data_callback.Get(), image_callback.Get(),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
   AdvanceClock(base::Milliseconds(200));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   RunUntilIdle();
 
   histogram_tester().ExpectUniqueTimeSample(kCacheLoadHistogramName,
@@ -313,7 +313,7 @@ TEST_P(CachedImageFetcherSharingTest, ReusesImageCachedByAnotherFetcher) {
     EXPECT_CALL(callback, Run(HasImageData(kImageData), _));
     cached_image_fetcher()->FetchImageAndData(image_url, callback.Get(),
                                               ImageFetcherCallback(), params);
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
   ASSERT_EQ(1u, test_url_loader_factory()->total_requests());
@@ -333,7 +333,7 @@ TEST_P(CachedImageFetcherSharingTest, ReusesImageCachedByAnotherFetcher) {
     second_fetcher.FetchImageAndData(
         image_url, callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
   EXPECT_EQ(1u, test_url_loader_factory()->total_requests());
@@ -368,7 +368,7 @@ TEST_F(CachedImageFetcherTest, FetchImageFromCacheNeedsTranscoding) {
   cached_image_fetcher()->FetchImageAndData(
       kImageUrl, data_callback.Get(), image_callback.Get(),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   RunUntilIdle();
 
   histogram_tester().ExpectBucketCount(
@@ -400,7 +400,7 @@ TEST_F(CachedImageFetcherTest, FetchImageFromCacheReadOnly) {
     cached_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
 
     histogram_tester().ExpectBucketCount(kImageFetcherEventHistogramName,
@@ -420,7 +420,7 @@ TEST_F(CachedImageFetcherTest, FetchImageFromCacheReadOnly) {
     cached_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 }
@@ -441,7 +441,7 @@ TEST_F(CachedImageFetcherTimingTest, FetchImagePopulatesCache) {
         kImageUrl, data_callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
     AdvanceClock(base::Milliseconds(200));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
 
     histogram_tester().ExpectUniqueTimeSample(kNetworkLoadHistogramName,
@@ -458,7 +458,7 @@ TEST_F(CachedImageFetcherTimingTest, FetchImagePopulatesCache) {
         /* read_only */ false, kImageUrl.spec(),
         base::BindOnce(&CachedImageFetcherTest::OnImageLoaded,
                        base::Unretained(this)));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
   // Fetch again. The cache should be populated, no network request is needed.
@@ -474,7 +474,7 @@ TEST_F(CachedImageFetcherTimingTest, FetchImagePopulatesCache) {
     cached_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 }
@@ -496,7 +496,7 @@ TEST_F(CachedImageFetcherTimingTest, NetworkTimingIncludesFailedCacheDecode) {
       image_result.GetCallback<const gfx::Image&, const RequestMetadata&>(),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
   AdvanceClock(base::Milliseconds(200));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   const bool requested = network_requested.Wait();
   test_url_loader_factory()->SetInterceptor({});
   ASSERT_TRUE(requested);
@@ -535,7 +535,7 @@ TEST_F(CachedImageFetcherTest, FetchImagePopulatesCacheReadOnly) {
     cached_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), image_callback.Get(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
 
     histogram_tester().ExpectTotalCount(kNetworkLoadHistogramName, 1);
@@ -551,7 +551,7 @@ TEST_F(CachedImageFetcherTest, FetchImagePopulatesCacheReadOnly) {
         /* read_only */ false, kImageUrl.spec(),
         base::BindOnce(&CachedImageFetcherTest::OnImageLoaded,
                        base::Unretained(this)));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 }
@@ -569,7 +569,7 @@ TEST_F(CachedImageFetcherTest, FetchImageWithoutTranscodingDoesNotDecode) {
     params.set_skip_transcoding_for_testing(true);
     cached_image_fetcher()->FetchImageAndData(kImageUrl, data_callback.Get(),
                                               ImageFetcherCallback(), params);
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
   {
@@ -579,7 +579,7 @@ TEST_F(CachedImageFetcherTest, FetchImageWithoutTranscodingDoesNotDecode) {
     cached_image_fetcher()->FetchImageAndData(
         kImageUrl, data_callback.Get(), ImageFetcherCallback(),
         ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
 }
@@ -611,7 +611,7 @@ TEST_F(CachedImageFetcherTest, SharesDownloadedBufferWithCache) {
   base::test::TestFuture<bool, std::string> loaded;
   image_cache()->LoadImage(/*read_only=*/true, url.spec(),
                            loaded.GetCallback());
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(loaded.Wait());
   EXPECT_FALSE(loaded.Get<0>());
   EXPECT_EQ(loaded.Get<1>(), bytes);
@@ -660,7 +660,7 @@ TEST_F(CachedImageFetcherTest, FetchImagePopulatesCacheAsJpeg) {
     params.set_transcode_format(ImageFetcherParams::TranscodeFormat::kJpeg);
     cached_image_fetcher()->FetchImageAndData(kImageUrl, data_callback.Get(),
                                               image_callback.Get(), params);
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
   }
   // Verify the image data stored in the cache is JPEG-encoded.
@@ -672,7 +672,7 @@ TEST_F(CachedImageFetcherTest, FetchImagePopulatesCacheAsJpeg) {
         /*read_only=*/false, kImageUrl.spec(),
         base::BindOnce(&CachedImageFetcherTest::OnImageLoaded,
                        base::Unretained(this)));
-    db()->LoadCallback(true);
+    db()->GetCallback(true);
     RunUntilIdle();
     EXPECT_TRUE(cached_data.starts_with(kJpegMagicHeader));
   }
@@ -699,7 +699,7 @@ TEST_F(CachedImageFetcherTest, DataCallbackFromCacheCanDestroyFetcher) {
       }),
       image_callback.Get(),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(destroyed.Wait());
 }
 
@@ -721,7 +721,7 @@ TEST_F(CachedImageFetcherTest, ImageCallbackFromCacheCanDestroyFetcher) {
             destroyed.SetValue();
           }),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(destroyed.Wait());
 }
 
@@ -742,7 +742,7 @@ TEST_F(CachedImageFetcherTest,
         destroyed.SetValue();
       }),
       ImageFetcherCallback(), params);
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(destroyed.Wait());
 }
 
@@ -760,7 +760,7 @@ TEST_F(CachedImageFetcherTest, ImageCallbackFromNetworkCanDestroyFetcher) {
             destroyed.SetValue();
           }),
       ImageFetcherParams(TRAFFIC_ANNOTATION_FOR_TESTS, kUmaClientName));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   ASSERT_TRUE(destroyed.Wait());
 }
 

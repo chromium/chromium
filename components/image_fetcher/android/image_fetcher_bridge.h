@@ -8,11 +8,15 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/android/scoped_java_ref.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "components/image_fetcher/core/image_fetcher.h"
+#include "components/image_fetcher/core/image_fetcher_service.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
 #include "components/image_fetcher/core/request_metadata.h"
 #include "ui/gfx/image/image.h"
@@ -22,6 +26,10 @@ using base::android::JavaRef;
 using base::android::ScopedJavaGlobalRef;
 using base::android::ScopedJavaLocalRef;
 namespace image_fetcher {
+
+// Gates updating native ImageCache `last_used_time` metadata after Java disk
+// cache hits in `ImageFetcherBridge::UpdateImageMetadata()`.
+BASE_DECLARE_FEATURE(kUpdateImageMetadataOnJavaDiskHit);
 
 // Native counterpart of ImageFetcherBridge.java.
 class ImageFetcherBridge {
@@ -75,6 +83,15 @@ class ImageFetcherBridge {
       const JavaRef<jstring>& j_client_name,
       const int64_t start_time_millis);
 
+  static void UpdateImageMetadata(JNIEnv* j_env,
+                                  const JavaRef<jobject>& j_simple_factory_key,
+                                  const JavaRef<jstring>& j_url);
+
+  static std::optional<std::string> CanonicalizeUrlForCache(
+      std::string_view url);
+
+  static bool ShouldSkipDiskCacheRead(ImageFetcherConfig config);
+
   static ImageFetcherParams BuildFetchImageDataParams(
       const GURL& url,
       const std::string& client_name,
@@ -82,7 +99,8 @@ class ImageFetcherBridge {
       int32_t expiration_interval_mins,
       bool is_trusted_source,
       bool block_local_requests,
-      bool bound_download_size);
+      bool bound_download_size,
+      bool skip_disk_cache_read = false);
 
   static ImageFetcherParams BuildFetchImageParams(
       const std::string& client_name,
@@ -91,7 +109,8 @@ class ImageFetcherBridge {
       int32_t frame_height,
       int32_t expiration_interval_mins,
       bool block_local_requests,
-      bool bound_download_size);
+      bool bound_download_size,
+      bool skip_disk_cache_read = false);
 
  private:
   ImageFetcherBridge();

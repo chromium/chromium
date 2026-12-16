@@ -198,14 +198,14 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
 TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest, ReportsLoadFailure) {
   CreateDatabase();
   InitializeDatabase();
-  EXPECT_CALL(*this, OnImageMetadataLoaded(_));
+  EXPECT_CALL(*this, OnImageMetadataLoaded(testing::Eq(std::nullopt)));
   metadata_store()->LoadImageMetadata(
       kImageKey,
       base::BindOnce(&CachedImageFetcherImageMetadataStoreLevelDBTest::
                          OnImageMetadataLoaded,
                      base::Unretained(this)));
 
-  db()->LoadCallback(false);
+  db()->GetCallback(false);
 
   histogram_tester().ExpectBucketCount(
       kCacheResultHistogram, ImageFetcherCacheResult::kMetadataStoreReadFailed,
@@ -242,7 +242,7 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
   PrepareDatabase(true);
   metadata_store()->UpdateImageMetadata(kImageKey);
 
-  db()->LoadCallback(false);
+  db()->GetCallback(false);
 
   histogram_tester().ExpectBucketCount(
       kCacheResultHistogram, ImageFetcherCacheResult::kMetadataStoreReadFailed,
@@ -252,8 +252,9 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
 TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
        ReportsLastUsedTimeWriteFailure) {
   PrepareDatabase(true);
+  clock()->SetNow(clock()->Now() + base::Hours(1));
   metadata_store()->UpdateImageMetadata(kImageKey);
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
 
   db()->UpdateCallback(false);
 
@@ -282,15 +283,15 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
        ReportsMissingMetadataAsCacheMiss) {
   CreateDatabase();
   InitializeDatabase();
-  EXPECT_CALL(*this, OnImageMetadataLoaded(_));
+  EXPECT_CALL(*this, OnImageMetadataLoaded(testing::Eq(std::nullopt)));
   metadata_store()->LoadImageMetadata(
       kImageKey,
       base::BindOnce(&CachedImageFetcherImageMetadataStoreLevelDBTest::
                          OnImageMetadataLoaded,
                      base::Unretained(this)));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   metadata_store()->UpdateImageMetadata(kImageKey);
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
 
   histogram_tester().ExpectBucketCount(
       kCacheResultHistogram, ImageFetcherCacheResult::kMetadataStoreReadMiss,
@@ -405,7 +406,7 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest, UpdateImageMetadata) {
 
   clock()->SetNow(base::Time() + base::Hours(1));
   metadata_store()->UpdateImageMetadata(kImageKey);
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   db()->UpdateCallback(true);
   RunUntilIdle();
 
@@ -415,12 +416,44 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest, UpdateImageMetadata) {
 }
 
 TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
+       UpdateImageMetadataSkipsWriteWithinFreshnessWindow) {
+  PrepareDatabase(true);
+  const base::Time initial_time = clock()->Now();
+
+  // Within the 15-minute freshness window, UpdateImageMetadata should skip the
+  // LevelDB write.
+  clock()->SetNow(initial_time + base::Minutes(10));
+  metadata_store()->UpdateImageMetadata(kImageKey);
+  db()->GetCallback(true);
+  RunUntilIdle();
+
+  AssertDataPresent(kImageKey, kImageDataLength, initial_time, initial_time,
+                    /* needs_transcoding */ false);
+  histogram_tester().ExpectBucketCount(
+      kCacheResultHistogram,
+      ImageFetcherCacheResult::kMetadataStoreUpdateSucceeded, 0);
+
+  // Once the freshness window has elapsed, UpdateImageMetadata persists the
+  // updated timestamp.
+  clock()->SetNow(initial_time + base::Minutes(15));
+  metadata_store()->UpdateImageMetadata(kImageKey);
+  db()->GetCallback(true);
+  db()->UpdateCallback(true);
+  RunUntilIdle();
+
+  AssertDataPresent(kImageKey, kImageDataLength, initial_time, clock()->Now(),
+                    /* needs_transcoding */ false);
+  histogram_tester().ExpectBucketCount(
+      kCacheResultHistogram,
+      ImageFetcherCacheResult::kMetadataStoreUpdateSucceeded, 1);
+}
+
+TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
        UpdateImageMetadataNoHits) {
   PrepareDatabase(true);
 
   metadata_store()->UpdateImageMetadata(kOtherImageKey);
-  db()->LoadCallback(true);
-  db()->UpdateCallback(true);
+  db()->GetCallback(true);
   RunUntilIdle();
 
   AssertDataPresent(kImageKey, kImageDataLength, clock()->Now(), clock()->Now(),
@@ -432,7 +465,7 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest,
   PrepareDatabase(true);
 
   metadata_store()->UpdateImageMetadata(kOtherImageKey);
-  db()->LoadCallback(true);
+  db()->GetCallback(false);
   RunUntilIdle();
 
   AssertDataPresent(kImageKey, kImageDataLength, clock()->Now(), clock()->Now(),
@@ -654,13 +687,14 @@ TEST_F(CachedImageFetcherImageMetadataStoreLevelDBTest, LoadImageMetadata) {
                                       /* needs_transcoding */ true,
                                       /* expiration_interval*/ std::nullopt);
 
-  EXPECT_CALL(*this, OnImageMetadataLoaded(_));
+  EXPECT_CALL(*this, OnImageMetadataLoaded(testing::Optional(testing::Property(
+                         &CachedImageMetadataProto::key, kOtherImageKey))));
   metadata_store()->LoadImageMetadata(
       kOtherImageKey,
       base::BindOnce(&CachedImageFetcherImageMetadataStoreLevelDBTest::
                          OnImageMetadataLoaded,
                      base::Unretained(this)));
-  db()->LoadCallback(true);
+  db()->GetCallback(true);
   histogram_tester().ExpectBucketCount(
       kCacheResultHistogram,
       ImageFetcherCacheResult::kMetadataStoreReadSucceeded, 1);

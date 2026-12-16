@@ -91,6 +91,23 @@ public class CachedImageFetcherTest {
                 .when(mBridge)
                 .fetchImage(anyInt(), any(), bitmapCallbackCaptor.capture());
 
+        ArgumentCaptor<Callback<ImageFetchResult>> imageFetchResultCallbackCaptor =
+                MockitoHelper.callbackCaptor();
+        doAnswer(
+                        (InvocationOnMock invocation) -> {
+                            imageFetchResultCallbackCaptor
+                                    .getValue()
+                                    .onResult(
+                                            new ImageFetchResult(
+                                                    mBitmap,
+                                                    new RequestMetadata(
+                                                            "image/png", 200, NetError.OK, "")));
+                            return null;
+                        })
+                .when(mBridge)
+                .fetchImageWithRequestMetadata(
+                        anyInt(), any(), imageFetchResultCallbackCaptor.capture());
+
         ArgumentCaptor<Callback<ImageDataFetchResult>> gifCallbackCaptor =
                 MockitoHelper.callbackCaptor();
         doAnswer(
@@ -117,7 +134,26 @@ public class CachedImageFetcherTest {
         mCachedImageFetcher.fetchImage(params, mBitmapCallback);
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mBitmapCallback).onResult(mBitmap);
+        verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.CACHE_MISS);
         verify(mBridge).fetchImage(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
+        verify(mBridge, never()).updateImageMetadata(any());
+    }
+
+    @Test
+    public void testFetchImage_nullFilePathSkipsCacheMissEvent() {
+        doReturn(null).when(mBridge).getFilePath(URL);
+        doReturn(null).when(mImageLoader).tryToLoadImageFromDisk(null, WIDTH_PX, HEIGHT_PX);
+
+        ImageFetcher.Params params =
+                ImageFetcher.Params.create(
+                        URL, UMA_CLIENT_NAME, TRAFFIC_ANNOTATION_FOR_TESTS, WIDTH_PX, HEIGHT_PX);
+        mCachedImageFetcher.fetchImage(params, mBitmapCallback);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBitmapCallback).onResult(mBitmap);
+        verify(mBridge, never()).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.CACHE_MISS);
+        verify(mBridge).fetchImage(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
+        verify(mBridge, never()).updateImageMetadata(any());
     }
 
     @Test
@@ -144,6 +180,7 @@ public class CachedImageFetcherTest {
                 .fetchImage(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
         verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
         verify(mBridge).reportCacheHitTime(eq(UMA_CLIENT_NAME), anyLong());
+        verify(mBridge).updateImageMetadata(URL);
     }
 
     @Test
@@ -172,6 +209,7 @@ public class CachedImageFetcherTest {
                 .fetchImage(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
         verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
         verify(mBridge).reportCacheHitTime(eq(UMA_CLIENT_NAME), anyLong());
+        verify(mBridge).updateImageMetadata(URL);
     }
 
     @Test
@@ -201,6 +239,28 @@ public class CachedImageFetcherTest {
                         eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
         verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
         verify(mBridge).reportCacheHitTime(eq(UMA_CLIENT_NAME), anyLong());
+        verify(mBridge).updateImageMetadata(URL);
+    }
+
+    @Test
+    public void testFetchImageWithRequestMetadata_fileNotFoundOnDisk() {
+        doReturn(null).when(mImageLoader).tryToLoadImageFromDisk(PATH, WIDTH_PX, HEIGHT_PX);
+
+        ImageFetcher.Params params =
+                ImageFetcher.Params.create(
+                        URL, UMA_CLIENT_NAME, TRAFFIC_ANNOTATION_FOR_TESTS, WIDTH_PX, HEIGHT_PX);
+        mCachedImageFetcher.fetchImageWithRequestMetadata(params, mImageFetchResultCallback);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        ArgumentCaptor<ImageFetchResult> resultCaptor =
+                ArgumentCaptor.forClass(ImageFetchResult.class);
+        verify(mImageFetchResultCallback).onResult(resultCaptor.capture());
+        Assert.assertEquals(mBitmap, resultCaptor.getValue().imageBitmap);
+        verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.CACHE_MISS);
+        verify(mBridge)
+                .fetchImageWithRequestMetadata(
+                        eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
+        verify(mBridge, never()).updateImageMetadata(any());
     }
 
     @Test
@@ -228,6 +288,7 @@ public class CachedImageFetcherTest {
                         eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
         verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
         verify(mBridge).reportCacheHitTime(eq(UMA_CLIENT_NAME), anyLong());
+        verify(mBridge).updateImageMetadata(URL);
     }
 
     @Test
@@ -244,7 +305,9 @@ public class CachedImageFetcherTest {
         verify(mGifCallback).onResult(gifCaptor.capture());
         Assert.assertArrayEquals(mTestGifData, gifCaptor.getValue().imageData);
 
+        verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.CACHE_MISS);
         verify(mBridge).fetchGif(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
+        verify(mBridge, never()).updateImageMetadata(any());
     }
 
     @Test
@@ -265,6 +328,7 @@ public class CachedImageFetcherTest {
                 .fetchGif(eq(ImageFetcherConfig.DISK_CACHE_ONLY), eq(params), any());
         verify(mBridge).reportEvent(UMA_CLIENT_NAME, ImageFetcherEvent.JAVA_DISK_CACHE_HIT);
         verify(mBridge).reportCacheHitTime(eq(UMA_CLIENT_NAME), anyLong());
+        verify(mBridge).updateImageMetadata(URL);
     }
 
     @Test
