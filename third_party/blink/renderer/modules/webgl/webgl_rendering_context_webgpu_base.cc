@@ -5997,6 +5997,40 @@ void WebGLRenderingContextWebGPUBase::Destroy() {
   }
   current_swap_buffer_ = nullptr;
 
+  bound_vertex_array_object_ = nullptr;
+  default_vertex_array_object_ = nullptr;
+  max_vertex_attribs_ = 0;
+
+  unpack_colorspace_conversion_ = GC3D_BROWSER_DEFAULT_WEBGL;
+  unpack_premultiply_alpha_ = false;
+  unpack_flip_y_ = false;
+
+  renderbuffer_binding_ = nullptr;
+  program_binding_ = nullptr;
+
+  uniform_buffer_binding_ = nullptr;
+  transform_feedback_buffer_binding_ = nullptr;
+  pixel_unpack_buffer_binding_ = nullptr;
+  pixel_pack_buffer_binding_ = nullptr;
+  copy_write_buffer_binding_ = nullptr;
+  copy_read_buffer_binding_ = nullptr;
+  array_buffer_binding_ = nullptr;
+
+  for (auto& units : bound_textures_) {
+    units.fill(nullptr);
+  }
+  active_texture_unit_ = 0;
+
+  read_framebuffer_binding_ = nullptr;
+  draw_framebuffer_binding_ = nullptr;
+  supports_separate_framebuffer_targets_ = false;
+
+  default_framebuffer_ = 0;
+  default_framebuffer_size_ = gfx::Size();
+  default_framebuffer_depth_stencil_renderbuffer_ = 0;
+  default_framebuffer_color_texture_ = 0;
+  default_framebuffer_color_image_ = EGL_NO_IMAGE;
+
   if (driver_.context) {
     DCHECK(driver_.display != EGL_NO_DISPLAY);
     EGLFN(driver_, eglMakeCurrent)(driver_.display, EGL_NO_SURFACE,
@@ -6030,6 +6064,8 @@ void WebGLRenderingContextWebGPUBase::Destroy() {
     dawn_control_client_->Destroy();
     dawn_control_client_ = nullptr;
   }
+
+  had_error_callback_ = false;
   errors_.clear();
 }
 
