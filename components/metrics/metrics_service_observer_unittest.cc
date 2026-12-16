@@ -22,6 +22,7 @@
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/metrics/test/test_metrics_service_client.h"
+#include "components/metrics/unsent_log_store.h"
 #include "components/metrics/unsent_log_store_metrics_impl.h"
 #include "components/prefs/testing_pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -666,6 +667,97 @@ TEST_F(MetricsServiceObserverTest, NotifiedCallbacks) {
                            kLogHash2, /*message=*/"");
   logs_observer.OnLogsCleared();
   EXPECT_EQ(num_callback_executed, 0);
+}
+
+// Verifies that OnLogReplaced() tracks the replacement when the original log
+// was observed, and ignores replacements for unknown or cleared logs so
+// pre-existing logs are not newly exposed to late-joining observers.
+TEST_F(MetricsServiceObserverTest, LogReplaced) {
+  MetricsLogsEventManager event_manager;
+
+  // Observer attached before the log is stored.
+  MetricsServiceObserver early_observer(
+      MetricsServiceObserver::MetricsServiceType::UKM);
+  event_manager.AddObserver(&early_observer);
+
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterListPref("test.unsent_logs");
+  UnsentLogStore log_store(std::make_unique<UnsentLogStoreMetricsImpl>(
+                               UnsentLogStoreMetricsImpl::LogQueue::kOngoing),
+                           &prefs, "test.unsent_logs",
+                           /*metadata_pref_name=*/nullptr,
+                           UnsentLogStore::UnsentLogStoreLimits{
+                               .min_log_count = 1,
+                           },
+                           /*signing_key=*/"", &event_manager);
+  log_store.StoreLog("original_log_data", LogMetadata(),
+                     MetricsLogsEventManager::CreateReason::kPeriodic);
+  ASSERT_EQ(early_observer.logs_for_testing()->size(), 1U);
+  const std::string original_timestamp =
+      (*early_observer.logs_for_testing())[0]->timestamp;
+
+  int early_callback_count = 0;
+  base::CallbackListSubscription early_sub = early_observer.AddNotifiedCallback(
+      base::BindLambdaForTesting([&]() { ++early_callback_count; }));
+
+  // Observer attached after the log was already stored (e.g. metrics-internals
+  // opened in a later session or after a user switch).
+  MetricsServiceObserver late_observer(
+      MetricsServiceObserver::MetricsServiceType::UKM);
+  event_manager.AddObserver(&late_observer);
+
+  int late_callback_count = 0;
+  base::CallbackListSubscription late_sub = late_observer.AddNotifiedCallback(
+      base::BindLambdaForTesting([&]() { ++late_callback_count; }));
+
+  // Rewriting the stored log must notify `early_observer` (which saw the
+  // original log) once and must NOT expose the log to `late_observer`.
+  log_store.ReplaceLogAtIndex(0, "rewritten_log_data", LogMetadata());
+
+  EXPECT_EQ(early_callback_count, 1);
+  ASSERT_EQ(early_observer.logs_for_testing()->size(), 2U);
+  const auto& old_events = (*early_observer.logs_for_testing())[0]->events;
+  ASSERT_EQ(old_events.size(), 2U);
+  EXPECT_EQ(old_events[0].event,
+            MetricsLogsEventManager::LogEvent::kLogCreated);
+  EXPECT_EQ(old_events[1].event,
+            MetricsLogsEventManager::LogEvent::kLogDiscarded);
+
+  const MetricsServiceObserver::Log& replaced_log =
+      *(*early_observer.logs_for_testing())[1];
+  EXPECT_EQ(replaced_log.data, log_store.GetLogAtIndex(0));
+  EXPECT_EQ(replaced_log.timestamp, original_timestamp);
+  ASSERT_EQ(replaced_log.events.size(), 1U);
+  EXPECT_EQ(replaced_log.events[0].event,
+            MetricsLogsEventManager::LogEvent::kLogCreated);
+
+  EXPECT_TRUE(late_observer.logs_for_testing()->empty());
+  EXPECT_EQ(late_callback_count, 0);
+
+  // Subsequent events on the replacement log must attach to `early_observer`'s
+  // replacement entry and remain ignored by `late_observer`.
+  log_store.StageNextLog();
+  EXPECT_EQ(early_callback_count, 2);
+  ASSERT_EQ(replaced_log.events.size(), 2U);
+  EXPECT_EQ(replaced_log.events[1].event,
+            MetricsLogsEventManager::LogEvent::kLogStaged);
+  EXPECT_TRUE(late_observer.logs_for_testing()->empty());
+  EXPECT_EQ(late_callback_count, 0);
+
+  // Replacing a tracked log with identical bytes (same hash) must not collide
+  // with the discarded entry in `indexed_logs_`.
+  log_store.ReplaceLogAtIndex(0, "rewritten_log_data", LogMetadata());
+  EXPECT_EQ(early_callback_count, 3);
+  ASSERT_EQ(early_observer.logs_for_testing()->size(), 3U);
+
+  // After OnLogsCleared(), a subsequent replacement must also be ignored.
+  event_manager.NotifyLogsCleared();
+  ASSERT_TRUE(early_observer.logs_for_testing()->empty());
+  log_store.ReplaceLogAtIndex(0, "rewritten_again_data", LogMetadata());
+  EXPECT_TRUE(early_observer.logs_for_testing()->empty());
+
+  event_manager.RemoveObserver(&late_observer);
+  event_manager.RemoveObserver(&early_observer);
 }
 
 }  // namespace metrics

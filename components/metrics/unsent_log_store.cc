@@ -125,8 +125,9 @@ bool GetString(const base::DictValue& dict,
                std::string_view key,
                std::string& out) {
   const std::string* value = dict.FindString(key);
-  if (!value)
+  if (!value) {
     return false;
+  }
   out = *value;
   return true;
 }
@@ -354,8 +355,7 @@ std::string UnsentLogStore::ReplaceLogAtIndex(size_t index,
 
   // TODO(crbug.com/40238818): Pass a message to make it clear that the new log
   // is replacing the old log.
-  NotifyLogEvent(MetricsLogsEventManager::LogEvent::kLogDiscarded, old_hash);
-  NotifyLogCreated(*info, MetricsLogsEventManager::CreateReason::kUnknown);
+  NotifyLogReplaced(old_hash, *info);
   list_[index] = std::move(info);
   return old_log_data;
 }
@@ -374,8 +374,9 @@ void UnsentLogStore::Purge() {
   local_state_->ClearPref(log_data_pref_name_);
   // The |total_samples_sent_| isn't cleared intentionally because it is still
   // meaningful.
-  if (metadata_pref_name_)
+  if (metadata_pref_name_) {
     local_state_->ClearPref(metadata_pref_name_);
+  }
 }
 
 void UnsentLogStore::SetLogsEventManager(
@@ -435,8 +436,9 @@ void UnsentLogStore::ReadLogsFromPrefList(const base::ListValue& list_value) {
       uint64_t user_id;
 
       // Only initialize the metadata if conversion was successful.
-      if (base::StringToUint64(DecodeFromBase64(*user_id_str), &user_id))
+      if (base::StringToUint64(DecodeFromBase64(*user_id_str), &user_id)) {
         info->log_metadata.user_id = user_id;
+      }
     }
 
     list_[i] = std::move(info);
@@ -558,8 +560,9 @@ void UnsentLogStore::RemoveTrimmedLogs(
 void UnsentLogStore::NotifyLogCreated(
     const LogInfo& info,
     MetricsLogsEventManager::CreateReason reason) {
-  if (!logs_event_manager_)
+  if (!logs_event_manager_) {
     return;
+  }
   logs_event_manager_->NotifyLogCreated(info.hash, info.compressed_log_data,
                                         info.timestamp, reason);
 }
@@ -567,27 +570,39 @@ void UnsentLogStore::NotifyLogCreated(
 void UnsentLogStore::NotifyLogsCreated(
     base::span<std::unique_ptr<LogInfo>> logs,
     MetricsLogsEventManager::CreateReason reason) {
-  if (!logs_event_manager_)
+  if (!logs_event_manager_) {
     return;
+  }
   for (const std::unique_ptr<LogInfo>& info : logs) {
     logs_event_manager_->NotifyLogCreated(info->hash, info->compressed_log_data,
                                           info->timestamp, reason);
   }
 }
 
+void UnsentLogStore::NotifyLogReplaced(std::string_view old_log_hash,
+                                       const LogInfo& info) {
+  if (!logs_event_manager_) {
+    return;
+  }
+  logs_event_manager_->NotifyLogReplaced(
+      old_log_hash, info.hash, info.compressed_log_data, info.timestamp);
+}
+
 void UnsentLogStore::NotifyLogEvent(MetricsLogsEventManager::LogEvent event,
                                     std::string_view log_hash,
                                     std::string_view message) {
-  if (!logs_event_manager_)
+  if (!logs_event_manager_) {
     return;
+  }
   logs_event_manager_->NotifyLogEvent(event, log_hash, message);
 }
 
 void UnsentLogStore::NotifyLogsEvent(base::span<std::unique_ptr<LogInfo>> logs,
                                      MetricsLogsEventManager::LogEvent event,
                                      std::string_view message) {
-  if (!logs_event_manager_)
+  if (!logs_event_manager_) {
     return;
+  }
   for (const std::unique_ptr<LogInfo>& info : logs) {
     logs_event_manager_->NotifyLogEvent(event, info->hash, message);
   }

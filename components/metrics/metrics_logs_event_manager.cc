@@ -45,21 +45,35 @@ void MetricsLogsEventManager::NotifyLogCreated(std::string_view log_hash,
                                                std::string_view log_data,
                                                std::string_view log_timestamp,
                                                CreateReason reason) {
-  for (Observer& observer : observers_)
+  for (Observer& observer : observers_) {
     observer.OnLogCreated(log_hash, log_data, log_timestamp, reason);
+  }
+}
+
+void MetricsLogsEventManager::NotifyLogReplaced(
+    std::string_view old_log_hash,
+    std::string_view new_log_hash,
+    std::string_view new_log_data,
+    std::string_view log_timestamp) {
+  for (Observer& observer : observers_) {
+    observer.OnLogReplaced(old_log_hash, new_log_hash, new_log_data,
+                           log_timestamp);
+  }
 }
 
 void MetricsLogsEventManager::NotifyLogEvent(LogEvent event,
                                              std::string_view log_hash,
                                              std::string_view message) {
-  for (Observer& observer : observers_)
+  for (Observer& observer : observers_) {
     observer.OnLogEvent(event, log_hash, message);
+  }
 }
 
 void MetricsLogsEventManager::NotifyLogType(
     std::optional<MetricsLog::LogType> log_type) {
-  for (Observer& observer : observers_)
+  for (Observer& observer : observers_) {
     observer.OnLogType(log_type);
+  }
 }
 
 void MetricsLogsEventManager::NotifyLogsCleared() {

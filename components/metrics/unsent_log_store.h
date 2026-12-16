@@ -246,6 +246,7 @@ class UnsentLogStore : public LogStore {
                         MetricsLogsEventManager::CreateReason reason);
   void NotifyLogsCreated(base::span<std::unique_ptr<LogInfo>> logs,
                          MetricsLogsEventManager::CreateReason reason);
+  void NotifyLogReplaced(std::string_view old_log_hash, const LogInfo& info);
   void NotifyLogEvent(MetricsLogsEventManager::LogEvent event,
                       std::string_view log_hash,
                       std::string_view message = "");

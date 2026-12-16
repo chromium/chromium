@@ -94,6 +94,10 @@ class MetricsServiceObserver : public MetricsLogsEventManager::Observer {
       std::string_view log_data,
       std::string_view log_timestamp,
       metrics::MetricsLogsEventManager::CreateReason reason) override;
+  void OnLogReplaced(std::string_view old_log_hash,
+                     std::string_view new_log_hash,
+                     std::string_view new_log_data,
+                     std::string_view log_timestamp) override;
   void OnLogEvent(MetricsLogsEventManager::LogEvent event,
                   std::string_view log_hash,
                   std::string_view message) override;
@@ -137,9 +141,10 @@ class MetricsServiceObserver : public MetricsLogsEventManager::Observer {
   void ExportLogsToFile(const base::FilePath& path);
 
   // Registers a callback. This callback will be run every time this observer is
-  // notified through OnLogCreated(), OnLogEvent(), or OnLogsCleared(). When the
-  // returned CallbackListSubscription is destroyed, the callback is
-  // automatically de-registered.
+  // notified through OnLogCreated(), OnLogReplaced() (when the replaced log is
+  // tracked), OnLogEvent(), or OnLogsCleared(). When the returned
+  // CallbackListSubscription is destroyed, the callback is automatically
+  // de-registered.
   [[nodiscard]] base::CallbackListSubscription AddNotifiedCallback(
       base::RepeatingClosure callback);
 

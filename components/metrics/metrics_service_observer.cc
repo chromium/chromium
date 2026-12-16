@@ -143,6 +143,28 @@ void MetricsServiceObserver::OnLogCreated(
   notified_callbacks_.Notify();
 }
 
+void MetricsServiceObserver::OnLogReplaced(std::string_view old_log_hash,
+                                           std::string_view new_log_hash,
+                                           std::string_view new_log_data,
+                                           std::string_view log_timestamp) {
+  Log* old_log = GetLogFromHash(old_log_hash);
+
+  // If this observer is not aware of the replaced log, ignore the replacement.
+  // This prevents exposing pre-existing logs (e.g. loaded from a previous
+  // session or another user) that were created before this observer started
+  // observing.
+  if (!old_log) {
+    return;
+  }
+
+  old_log->events.push_back(
+      CreateEventStruct(MetricsLogsEventManager::LogEvent::kLogDiscarded,
+                        /*message=*/""));
+  indexed_logs_.erase(old_log_hash);
+  OnLogCreated(new_log_hash, new_log_data, log_timestamp,
+               MetricsLogsEventManager::CreateReason::kUnknown);
+}
+
 void MetricsServiceObserver::OnLogEvent(MetricsLogsEventManager::LogEvent event,
                                         std::string_view log_hash,
                                         std::string_view message) {

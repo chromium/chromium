@@ -73,6 +73,10 @@ class MetricsLogsEventManager {
                               std::string_view log_data,
                               std::string_view log_timestamp,
                               CreateReason reason) = 0;
+    virtual void OnLogReplaced(std::string_view old_log_hash,
+                               std::string_view new_log_hash,
+                               std::string_view new_log_data,
+                               std::string_view log_timestamp) {}
     virtual void OnLogEvent(MetricsLogsEventManager::LogEvent event,
                             std::string_view log_hash,
                             std::string_view message) = 0;
@@ -126,6 +130,17 @@ class MetricsLogsEventManager {
                         std::string_view log_data,
                         std::string_view log_timestamp,
                         CreateReason reason);
+
+  // Notifies observers that an existing log identified by |old_log_hash| was
+  // replaced in-place by a rewritten version with |new_log_hash|,
+  // |new_log_data|, and |log_timestamp| (e.g., after partial consent purging
+  // strips a subset of data from a persisted log). Observers that were not
+  // already tracking |old_log_hash| should ignore this notification so that
+  // pre-existing logs are not newly exposed.
+  void NotifyLogReplaced(std::string_view old_log_hash,
+                         std::string_view new_log_hash,
+                         std::string_view new_log_data,
+                         std::string_view log_timestamp);
 
   // Notifies observers that an event |event| occurred on the log associated
   // with |log_hash|. Optionally, a |message| can be associated with the event.
