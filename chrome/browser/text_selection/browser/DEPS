@@ -6,14 +6,20 @@ include_rules = [
   "+components/keyed_service",
   "+components/tabs/public",
   "+content/public/browser",
+  "+third_party/blink/public/common/input",
   "+ui/base/clipboard",
   "+ui/base/data_transfer_policy",
   "+ui/base/l10n",
+  "+ui/base/unowned_user_data",
+  "+ui/events/keycodes",
   "+ui/gfx",
   "+ui/strings/grit/ui_strings.h",
 ]
 
 specific_include_rules = {
+  "manual_surrounding_text_local_frame\\.h": [
+    "+content/public/test",
+  ],
   ".*_unittest\\.cc": [
     "+chrome/browser/enterprise/connectors",
     "+chrome/browser/policy/dm_token_utils.h",
@@ -23,6 +29,7 @@ specific_include_rules = {
     "+components/enterprise/data_controls/core/browser",
     "+components/policy/core/common/cloud/dm_token.h",
     "+content/public/test",
+    "+net/base",
     "+ui/views",
   ],
 }
