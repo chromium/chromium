@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/task/single_thread_task_runner.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_web_transport_error.h"
@@ -85,7 +87,10 @@ IncomingStream::IncomingStream(
     : script_state_(script_state),
       on_abort_(std::move(on_abort)),
       data_pipe_(std::move(handle)),
-      read_watcher_(FROM_HERE, mojo::SimpleWatcher::ArmingPolicy::MANUAL) {}
+      read_watcher_(FROM_HERE,
+                    mojo::SimpleWatcher::ArmingPolicy::MANUAL,
+                    ExecutionContext::From(script_state)
+                        ->GetTaskRunner(TaskType::kNetworking)) {}
 
 IncomingStream::~IncomingStream() = default;
 

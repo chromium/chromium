@@ -9,9 +9,11 @@
 
 #include "base/containers/heap_array.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "mojo/public/cpp/system/simple_watcher.h"
 #include "partition_alloc/partition_alloc.h"
 #include "services/network/public/mojom/web_transport.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
@@ -192,8 +194,14 @@ OutgoingStream::OutgoingStream(ScriptState* script_state,
     : script_state_(script_state),
       client_(client),
       data_pipe_(std::move(handle)),
-      write_watcher_(FROM_HERE, mojo::SimpleWatcher::ArmingPolicy::MANUAL),
-      close_watcher_(FROM_HERE, mojo::SimpleWatcher::ArmingPolicy::AUTOMATIC) {}
+      write_watcher_(FROM_HERE,
+                     mojo::SimpleWatcher::ArmingPolicy::MANUAL,
+                     ExecutionContext::From(script_state)
+                         ->GetTaskRunner(TaskType::kNetworking)),
+      close_watcher_(FROM_HERE,
+                     mojo::SimpleWatcher::ArmingPolicy::AUTOMATIC,
+                     ExecutionContext::From(script_state)
+                         ->GetTaskRunner(TaskType::kNetworking)) {}
 
 OutgoingStream::~OutgoingStream() = default;
 
