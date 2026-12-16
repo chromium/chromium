@@ -4034,6 +4034,111 @@ public class BottomSheetCoordinatorUnitTest {
         assertEquals(expected, mBottomSheet.getProjectedContentHeightForIme());
     }
 
+    @Test
+    public void testTopCornersRounded_ShowAtPeekFullWidthAndOptIn() {
+        BottomSheetCoordinator sheet =
+                buildSheetWithRealViews(/* initialWidth= */ 500, /* initialHeight= */ 1000);
+        View background = sheet.getView().findViewById(R.id.background);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        BottomSheetContent optOutContent =
+                buildContent(/* supportsLargeFormFactor= */ false, 0.5f, 1.0f);
+        when(optOutContent.getPeekHeight()).thenReturn(SHEET_PEEK_HEIGHT);
+        when(optOutContent.shouldRoundTopCornersAtPeek()).thenReturn(false);
+        sheet.showContent(optOutContent);
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ true);
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ true);
+        assertEquals(SheetState.SCROLLING, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+        sheet.endAnimations();
+        assertEquals(SheetState.PEEK, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        BottomSheetContent optInContent =
+                buildContent(/* supportsLargeFormFactor= */ false, 0.5f, 1.0f);
+        when(optInContent.getPeekHeight()).thenReturn(SHEET_PEEK_HEIGHT);
+        when(optInContent.shouldRoundTopCornersAtPeek()).thenReturn(true);
+        sheet.showContent(optInContent);
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ false);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        BottomSheetContent disabledPeekContent =
+                buildContent(/* supportsLargeFormFactor= */ false, 0.5f, 1.0f);
+        when(disabledPeekContent.getPeekHeight()).thenReturn(HeightMode.DISABLED);
+        when(disabledPeekContent.shouldRoundTopCornersAtPeek()).thenReturn(false);
+        sheet.showContent(disabledPeekContent);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+    }
+
+    @Test
+    public void testTopCornersRounded_DragAroundPeek_TracksOpenState() {
+        BottomSheetCoordinator sheet =
+                buildSheetWithRealViews(/* initialWidth= */ 500, /* initialHeight= */ 1000);
+        BottomSheetContent content = buildContent(/* supportsLargeFormFactor= */ false, 0.5f, 1.0f);
+        when(content.getPeekHeight()).thenReturn(SHEET_PEEK_HEIGHT);
+        when(content.shouldRoundTopCornersAtPeek()).thenReturn(false);
+        sheet.showContent(content);
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ true);
+
+        View background = sheet.getView().findViewById(R.id.background);
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetOffset(40f, /* shouldAnimate= */ false);
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetOffset(120f, /* shouldAnimate= */ false);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetOffset(100f, /* shouldAnimate= */ true);
+        assertEquals(SheetState.PEEK, sheet.getTargetSheetState());
+        assertEquals(SheetState.SCROLLING, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.endAnimations();
+        assertEquals(SheetState.PEEK, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        sheet.setSheetState(SheetState.HIDDEN, /* animate= */ true);
+        assertEquals(SheetState.SCROLLING, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+        sheet.endAnimations();
+        assertEquals(SheetState.HIDDEN, sheet.getSheetState());
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+    }
+
     private int setUpAttachedContainerHalfSheet(int rootPaddingTop) {
         ((ViewGroup) mSheetContainer.getParent()).removeView(mSheetContainer);
         FrameLayout root = new FrameLayout(mActivity);

@@ -270,6 +270,14 @@ public interface BottomSheetContent {
     }
 
     /**
+     * @return Whether the sheet background should have rounded top corners when in the {@link
+     *     BottomSheetController.SheetState#PEEK} state. Defaults to true.
+     */
+    default boolean shouldRoundTopCornersAtPeek() {
+        return true;
+    }
+
+    /**
      * The height of bottom sheet in PEEK mode. The sheet content that wants to show content as PEEK
      * can override this method and provide a non-negative height. This interface by default
      * supplies {@link HeightMode#DISABLED}.

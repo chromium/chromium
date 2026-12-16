@@ -35,6 +35,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.Shadows;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -178,6 +179,56 @@ public class BottomSheetViewBinderUnitTest {
                 .performAccessibilityAction(
                         mView, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, false);
+        assertEquals(
+                R.drawable.bottom_sheet_desktop_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
         assertEquals(BottomSheetProperties.ALL_KEYS.length, mModel.getAllSetProperties().size());
+    }
+
+    @Test
+    public void testTopCornersRounded_TogglesDrawableAndPreservesTint() {
+        View background = mView.findViewById(R.id.background);
+        ColorStateList expectedTint = ColorStateList.valueOf(Color.GREEN);
+        mModel.set(BottomSheetProperties.BACKGROUND_COLOR, Color.GREEN);
+
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, false);
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+        assertEquals(expectedTint, background.getBackgroundTintList());
+
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, true);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+        assertEquals(expectedTint, background.getBackgroundTintList());
+    }
+
+    @Test
+    public void testTopCornersRounded_DesktopPopupIgnoresAndRestoresOnFallbackAndStandard() {
+        View background = mView.findViewById(R.id.background);
+        mModel.set(BottomSheetProperties.SHEET_LAYOUT_MODE, SheetLayoutMode.DESKTOP_POPUP);
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, false);
+        assertEquals(
+                R.drawable.bottom_sheet_desktop_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        mModel.set(BottomSheetProperties.SHEET_LAYOUT_MODE, SheetLayoutMode.DESKTOP_FALLBACK);
+        assertEquals(
+                R.drawable.bottom_sheet_background_square,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        mModel.set(BottomSheetProperties.SHEET_LAYOUT_MODE, SheetLayoutMode.DESKTOP_POPUP);
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, true);
+        assertEquals(
+                R.drawable.bottom_sheet_desktop_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+
+        mModel.set(BottomSheetProperties.SHEET_LAYOUT_MODE, SheetLayoutMode.STANDARD);
+        assertEquals(
+                R.drawable.bottom_sheet_background,
+                Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
     }
 }

@@ -54,6 +54,7 @@ android_library("java") {
 
 android_resources("java_resources") {
   sources = [
+    "java/res/drawable/bottom_sheet_background_square.xml",
     "java/res/drawable/bottom_sheet_desktop_background.xml",
     "java/res/layout/bottom_sheet.xml",
     "java/res/layout/bottom_sheet_desktop.xml",

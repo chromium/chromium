@@ -75,6 +75,8 @@ public class BottomSheetViewBinder {
         } else if (BottomSheetProperties.CURRENT_SHEET_STATE == propertyKey) {
             view.sendPaneChangeAccessibilityEvent(
                     model.get(BottomSheetProperties.CURRENT_SHEET_STATE) != SheetState.HIDDEN);
+        } else if (BottomSheetProperties.TOP_CORNERS_ROUNDED == propertyKey) {
+            view.setTopCornersRounded(model.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
         } else {
             assert false : "Unhandled property key: " + propertyKey;
         }

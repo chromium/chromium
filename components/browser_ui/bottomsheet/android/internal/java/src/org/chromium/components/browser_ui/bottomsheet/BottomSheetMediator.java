@@ -181,6 +181,7 @@ class BottomSheetMediator implements TouchHandler {
                 resources.getDimensionPixelSize(R.dimen.bottom_sheet_narrow_width_threshold);
         mNarrowWidth = resources.getDimensionPixelSize(R.dimen.bottom_sheet_narrow_width);
         mModel.set(BottomSheetProperties.TOUCH_HANDLER, this);
+        updateTopCornersRounded();
     }
 
     /**
@@ -491,6 +492,7 @@ class BottomSheetMediator implements TouchHandler {
                 BottomSheetProperties.TOOLBAR_VIEW,
                 content != null ? content.getToolbarView() : null);
         mModel.set(BottomSheetProperties.GLOW_SPEC, getGlowSpecOrDefault(content));
+        updateTopCornersRounded();
     }
 
     private GlowSpec getGlowSpecOrDefault(@Nullable BottomSheetContent content) {
@@ -508,6 +510,7 @@ class BottomSheetMediator implements TouchHandler {
     boolean onSheetOpened(@StateChangeReason int reason) {
         if (mIsSheetOpen) return false;
         mIsSheetOpen = true;
+        updateTopCornersRounded();
         for (BottomSheetObserver o : mObservers) {
             o.onSheetOpened(reason);
         }
@@ -523,6 +526,7 @@ class BottomSheetMediator implements TouchHandler {
     boolean onSheetClosed(@StateChangeReason int reason) {
         if (!mIsSheetOpen) return false;
         mIsSheetOpen = false;
+        updateTopCornersRounded();
         for (BottomSheetObserver o : mObservers) {
             o.onSheetClosed(reason);
         }
@@ -1160,6 +1164,7 @@ class BottomSheetMediator implements TouchHandler {
                     mode != SheetLayoutMode.DESKTOP_POPUP);
         }
         updateAncestorsUnclipped();
+        updateTopCornersRounded();
     }
 
     /** Returns whether an IME container translation transition is currently active. */
@@ -1316,6 +1321,22 @@ class BottomSheetMediator implements TouchHandler {
                 (LocalizationUtils.isLayoutRtl() ? -1 : 1)
                         * (mContainerWidth - maxSheetWidth)
                         / 2f);
+        updateTopCornersRounded();
+    }
+
+    private void updateTopCornersRounded() {
+        if (mSheetContent == null) {
+            mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, true);
+            return;
+        }
+        boolean rounded =
+                mSheetContent.shouldRoundTopCornersAtPeek()
+                        || !isFullWidth()
+                        || mModel.get(BottomSheetProperties.SHEET_LAYOUT_MODE)
+                                == SheetLayoutMode.DESKTOP_POPUP
+                        || !isPeekStateEnabled()
+                        || mIsSheetOpen;
+        mModel.set(BottomSheetProperties.TOP_CORNERS_ROUNDED, rounded);
     }
 
     /**
@@ -1604,6 +1625,7 @@ class BottomSheetMediator implements TouchHandler {
 
     void setIsSheetOpenForTesting(boolean isSheetOpen) {
         mIsSheetOpen = isSheetOpen;
+        updateTopCornersRounded();
     }
 
     void maybeCacheStateForImeAnimation(int typeMask, boolean isKeyboardShowing) {

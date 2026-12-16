@@ -1656,6 +1656,61 @@ public class BottomSheetMediatorUnitTest {
         assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
     }
 
+    @Test
+    public void testTopCornersRounded_ContentAndOpenState() {
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        when(mContent.shouldRoundTopCornersAtPeek()).thenReturn(true);
+        when(mContent.getPeekHeight()).thenReturn(100);
+        mMediator.setSheetContent(mContent);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        when(mContent.shouldRoundTopCornersAtPeek()).thenReturn(false);
+        when(mContent.getPeekHeight()).thenReturn(HeightMode.DISABLED);
+        mMediator.setSheetContent(mContent);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        when(mContent.getPeekHeight()).thenReturn(100);
+        mMediator.setSheetContent(mContent);
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.onSheetOpened(StateChangeReason.SWIPE);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.onSheetClosed(StateChangeReason.SWIPE);
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setIsSheetOpenForTesting(true);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+        mMediator.setIsSheetOpenForTesting(false);
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setSheetContent(null);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+    }
+
+    @Test
+    public void testTopCornersRounded_WidthAndLayoutMode() {
+        when(mContent.shouldRoundTopCornersAtPeek()).thenReturn(false);
+        when(mContent.getPeekHeight()).thenReturn(100);
+        mMediator.setSheetContent(mContent);
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setSheetContainerDimensions(1000, 1000);
+        mMediator.sizeAndPositionSheetInParent();
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setAlwaysFullWidth(true);
+        mMediator.sizeAndPositionSheetInParent();
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setSheetLayoutMode(BottomSheetView.SheetLayoutMode.DESKTOP_POPUP);
+        assertTrue(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+
+        mMediator.setSheetLayoutMode(BottomSheetView.SheetLayoutMode.STANDARD);
+        assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
+    }
+
     private WindowInsetsAnimationCompat startImeOpenForTest(
             WindowInsetsAnimationCompat.BoundsCompat bounds, WindowInsetsCompat openTarget) {
         mMediator.setSheetContainerDimensions(500, 2000);

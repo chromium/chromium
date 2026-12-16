@@ -182,6 +182,9 @@ public class BottomSheetView extends FrameLayout {
     /** The active glow specification for the sheet. */
     private @Nullable GlowSpec mGlowSpec;
 
+    /** Whether the top corners of the sheet background are rounded. */
+    private boolean mIsTopCornersRounded = true;
+
     private @Nullable TouchHandler mTouchHandler;
     private @Nullable Runnable mToolbarSizeChangedCallback;
 
@@ -357,7 +360,7 @@ public class BottomSheetView extends FrameLayout {
             case SheetLayoutMode.DESKTOP_FALLBACK -> {
                 setCloseButtonVisible(false);
                 if (mSheetBackground != null) {
-                    mSheetBackground.setBackgroundResource(R.drawable.bottom_sheet_background);
+                    applyTopCornerRounding();
                     mSheetBackground.setClipToOutline(false);
                 }
                 setFallbackShadowVisible(true);
@@ -374,7 +377,7 @@ public class BottomSheetView extends FrameLayout {
             default -> {
                 setCloseButtonVisible(false);
                 if (mSheetBackground != null) {
-                    mSheetBackground.setBackgroundResource(R.drawable.bottom_sheet_background);
+                    applyTopCornerRounding();
                     mSheetBackground.setClipToOutline(false);
                 }
                 setFallbackShadowVisible(false);
@@ -387,6 +390,25 @@ public class BottomSheetView extends FrameLayout {
                 mHandlebar.setPointerIcon(null);
             }
         }
+    }
+
+    /**
+     * Sets whether the top corners of the sheet background should be rounded.
+     *
+     * @param rounded Whether the sheet background top corners should be rounded.
+     */
+    public void setTopCornersRounded(boolean rounded) {
+        if (mIsTopCornersRounded == rounded) return;
+        mIsTopCornersRounded = rounded;
+        applyTopCornerRounding();
+    }
+
+    private void applyTopCornerRounding() {
+        if (mLayoutMode == SheetLayoutMode.DESKTOP_POPUP) return;
+        mSheetBackground.setBackgroundResource(
+                mIsTopCornersRounded
+                        ? R.drawable.bottom_sheet_background
+                        : R.drawable.bottom_sheet_background_square);
     }
 
     /**

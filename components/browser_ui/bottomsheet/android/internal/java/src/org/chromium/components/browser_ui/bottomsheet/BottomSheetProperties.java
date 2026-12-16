@@ -63,6 +63,10 @@ public class BottomSheetProperties {
             TOOLBAR_SIZE_CHANGED_CALLBACK = new WritableObjectPropertyKey<>();
     public static final WritableIntPropertyKey CURRENT_SHEET_STATE = new WritableIntPropertyKey();
 
+    /** Whether the sheet background top corners should be rounded. */
+    public static final WritableBooleanPropertyKey TOP_CORNERS_ROUNDED =
+            new WritableBooleanPropertyKey();
+
     public static final PropertyKey[] ALL_KEYS =
             new PropertyKey[] {
                 SHEET_LAYOUT_MODE,
@@ -88,7 +92,8 @@ public class BottomSheetProperties {
                 TOUCH_HANDLER,
                 HANDLEBAR_CLICK_LISTENER,
                 TOOLBAR_SIZE_CHANGED_CALLBACK,
-                CURRENT_SHEET_STATE
+                CURRENT_SHEET_STATE,
+                TOP_CORNERS_ROUNDED
             };
 
     private BottomSheetProperties() {}
