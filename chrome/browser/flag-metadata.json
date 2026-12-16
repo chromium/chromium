@@ -1840,7 +1840,7 @@
   {
     "name": "campaigns-test-tag",
     "owners": [ "llin@google.com", "cros-growth@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 185
   },
   {
     "name": "canvas-2d-hibernation",
@@ -5996,7 +5996,7 @@
   {
     "name": "growth-campaigns",
     "owners": [ "llin@google.com", "cros-growth@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 185
   },
   {
     "name": "handle-mdm-errors-for-dasher-accounts-on-android",
