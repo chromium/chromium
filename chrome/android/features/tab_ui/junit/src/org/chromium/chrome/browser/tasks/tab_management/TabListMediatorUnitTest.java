@@ -108,7 +108,6 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -139,8 +138,6 @@ import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridge;
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridge.OptimizationGuideCallback;
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFactory;
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFactoryJni;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
@@ -5002,17 +4999,12 @@ public class TabListMediatorUnitTest {
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
         String histogramName = "Commerce.PriceDrop.AnnotationsEnabled";
 
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
         long presetTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
-        preferencesManager.writeLong(
-                ChromePreferenceKeys.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
-                presetTime);
+        mPricePrefs.setLong(Pref.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP, presetTime);
         mMediator.recordPriceAnnotationsEnabledMetrics();
         assertThat(RecordHistogram.getHistogramTotalCountForTesting(histogramName), equalTo(1));
         long updatedTime =
-                preferencesManager.readLong(
-                        ChromePreferenceKeys.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
-                        presetTime);
+                mPricePrefs.getLong(Pref.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP);
         assertNotEquals(presetTime, updatedTime);
 
         // This metrics should only be recorded once within one day.
@@ -5020,9 +5012,7 @@ public class TabListMediatorUnitTest {
         assertThat(RecordHistogram.getHistogramTotalCountForTesting(histogramName), equalTo(1));
         assertEquals(
                 updatedTime,
-                preferencesManager.readLong(
-                        ChromePreferenceKeys.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
-                        -1));
+                mPricePrefs.getLong(Pref.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP));
     }
 
     @Test
@@ -9831,10 +9821,9 @@ public class TabListMediatorUnitTest {
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
         // Last recorded a day ago, so only incognito keeps it from recording now.
-        ChromeSharedPreferences.getInstance()
-                .writeLong(
-                        ChromePreferenceKeys.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
-                        System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1));
+        mPricePrefs.setLong(
+                Pref.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1));
         // Only the provider says incognito.
         when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
         HistogramWatcher watcher =

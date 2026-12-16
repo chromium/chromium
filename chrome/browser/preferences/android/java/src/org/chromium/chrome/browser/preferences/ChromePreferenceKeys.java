@@ -559,13 +559,6 @@ public final class ChromePreferenceKeys {
 
     public static final String POLICY_USER_FEEDBACK_ALLOWED = "Chrome.Policy.UserFeedbackAllowed";
 
-    /**
-     * Save the timestamp of the last time that we record metrics on whether user enables the price
-     * tracking annotations.
-     */
-    public static final String PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP =
-            "Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp";
-
     /** Is this client in a metrics reporting group. */
     public static final String PRIVACY_IN_SAMPLE_FOR_METRICS = "in_metrics_sample";
 
@@ -996,7 +989,9 @@ public final class ChromePreferenceKeys {
                 PASSWORD_PROTECTION_ACCOUNTS,
                 PERSISTENT_OFFLINE_CONTENT_AVAILABILITY_STATUS,
                 POLICY_USER_FEEDBACK_ALLOWED,
-                PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
+                // Migrated 12/2026 to
+                // commerce::kPriceTrackingAnnotationsEnabledMetricsTimestamp.
+                "Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp",
                 // Migrated 12/2026 to prefs::kPriceTrackingChromeManagedNotificationsTimestamps.
                 "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
                 // Migrated 12/2026 to prefs::kPriceTrackingPriceWelcomeMessageCardEnabled.

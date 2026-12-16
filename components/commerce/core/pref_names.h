@@ -47,6 +47,13 @@ inline constexpr char kShoppingListEnabledPrefName[] = "shopping_list_enabled";
 inline constexpr char kCommerceSubscriptionsChromeManagedTimestamp[] =
     "commerce_subscriptions.chrome_managed_timestamp";
 
+// Int64 containing the time (in milliseconds since the Unix epoch) at which
+// the Commerce.PriceDrop.AnnotationsEnabled histogram was last recorded. 0 if
+// never. Migrated from the Android SharedPreferences key
+// "Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp".
+inline constexpr char kPriceTrackingAnnotationsEnabledMetricsTimestamp[] =
+    "price_tracking.annotations_enabled_metrics_timestamp";
+
 // String containing a serialized JSON array of the times (in milliseconds
 // since the Unix epoch) at which recent Chrome-managed price drop notifications
 // were shown. Migrated from the Android SharedPreferences key
