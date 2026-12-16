@@ -629,6 +629,26 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="PDF.TextlessPageFilledPathCount.{ImageStatus}" units="paths"
+    expires_after="2027-06-14">
+  <owner>rhalavati@chromium.org</owner>
+  <owner>andyphan@chromium.org</owner>
+  <summary>
+    Records the number of visible top-level filled vector path objects
+    (including fill-and-stroke paths, excluding fully transparent fills) on a
+    PDF page {ImageStatus} that has no extractable text characters. Recorded
+    once per page on its first load when PDF.PageHasText records false,
+    including 0 when no such top-level path objects are present, and capped at
+    10000. Paths and images inside Form XObjects are not counted, and each path
+    object counts as 1 even if it contains multiple subpaths. Omitted in Print
+    Preview.
+  </summary>
+  <token key="ImageStatus">
+    <variant name="WithImages" summary="with at least one top-level image"/>
+    <variant name="WithoutImages" summary="without top-level images"/>
+  </token>
+</histogram>
+
 <histogram name="PDF.Version" enum="PDFVersion" expires_after="2027-06-13">
   <owner>dhoss@chromium.org</owner>
   <owner>thestig@chromium.org</owner>

@@ -176,6 +176,50 @@ constexpr base::TimeDelta kTouchLongPressTimeout = base::Milliseconds(300);
 
 constexpr size_t kMinCharsForMeaningfulText = 100;
 
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+void RecordTextlessPageFilledPathCount(FPDF_PAGE page, bool has_images) {
+  CHECK(page);
+  // Matches the overflow bucket of `base::UmaHistogramCounts10000()` so pages
+  // with many filled paths stop scanning early.
+  static constexpr int kMaxTextlessPageFilledPathCount = 10000;
+  int filled_path_count = 0;
+  const int object_count = FPDFPage_CountObjects(page);
+  for (int i = 0; i < object_count; ++i) {
+    FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);
+    if (FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_PATH) {
+      continue;
+    }
+    int fill_mode = FPDF_FILLMODE_NONE;
+    FPDF_BOOL stroke = false;
+    if (!FPDFPath_GetDrawMode(object, &fill_mode, &stroke) ||
+        fill_mode == FPDF_FILLMODE_NONE) {
+      continue;
+    }
+    unsigned int r = 0;
+    unsigned int g = 0;
+    unsigned int b = 0;
+    unsigned int a = 0;
+    // Skip fully transparent fills. Keep paths when
+    // `FPDFPageObj_GetFillColor()` returns false, such as when no fill color
+    // state is attached, because they can still be visible.
+    if (FPDFPageObj_GetFillColor(object, &r, &g, &b, &a) && a == 0) {
+      continue;
+    }
+    ++filled_path_count;
+    if (filled_path_count == kMaxTextlessPageFilledPathCount) {
+      break;
+    }
+  }
+
+  // Split by image presence so future OCR trigger heuristics can tune fully
+  // skipped pages and mixed image-plus-path pages separately.
+  const char* histogram_name =
+      has_images ? "PDF.TextlessPageFilledPathCount.WithImages"
+                 : "PDF.TextlessPageFilledPathCount.WithoutImages";
+  base::UmaHistogramCounts10000(histogram_name, filled_path_count);
+}
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
 #if BUILDFLAG(ENABLE_PDF_INK2)
 constexpr int kMinTextboxId = 0;
 constexpr int kMaxTextboxId = std::numeric_limits<int>::max();
@@ -5734,7 +5778,15 @@ void PDFiumEngine::ScheduleSearchifyIfNeeded(PDFiumPage* page) {
   if (not_reported) {
     base::UmaHistogramBoolean("PDF.PageHasText", page_has_text);
   }
-  if (page_has_text || !page->HasImages()) {
+  if (page_has_text) {
+    return;
+  }
+
+  bool page_has_images = page->HasImages();
+  if (not_reported) {
+    RecordTextlessPageFilledPathCount(page->page(), page_has_images);
+  }
+  if (!page_has_images) {
     return;
   }
 

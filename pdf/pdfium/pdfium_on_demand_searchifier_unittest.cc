@@ -34,6 +34,10 @@ namespace {
 constexpr uint32_t kMaxOcrImageDimension = 2048;
 const char kPageHasTextHistogram[] = "PDF.PageHasText";
 const char kSearchifyAddedTextHistogram[] = "PDF.SearchifyAddedText";
+constexpr char kFilledPathCountWithImagesHistogram[] =
+    "PDF.TextlessPageFilledPathCount.WithImages";
+constexpr char kFilledPathCountWithoutImagesHistogram[] =
+    "PDF.TextlessPageFilledPathCount.WithoutImages";
 
 using VisualAnnotationPtr = screen_ai::mojom::VisualAnnotationPtr;
 
@@ -256,6 +260,9 @@ TEST_P(PDFiumOnDemandSearchifierTest, Blank) {
 
   histogram_tester.ExpectUniqueSample(kPageHasTextHistogram, false, 1);
   histogram_tester.ExpectTotalCount(kSearchifyAddedTextHistogram, 0);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithImagesHistogram, 0);
+  histogram_tester.ExpectUniqueSample(kFilledPathCountWithoutImagesHistogram, 0,
+                                      1);
 }
 
 TEST_P(PDFiumOnDemandSearchifierTest, NoImage) {
@@ -275,6 +282,8 @@ TEST_P(PDFiumOnDemandSearchifierTest, NoImage) {
 
   histogram_tester.ExpectUniqueSample(kPageHasTextHistogram, true, 1);
   histogram_tester.ExpectTotalCount(kSearchifyAddedTextHistogram, 0);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithImagesHistogram, 0);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithoutImagesHistogram, 0);
 }
 
 TEST_P(PDFiumOnDemandSearchifierTest, OnePageWithImages) {
@@ -528,6 +537,7 @@ TEST_P(PDFiumOnDemandSearchifierTest, MultiplePagesWithUnload) {
 }
 
 TEST_P(PDFiumOnDemandSearchifierTest, OnePageWithImagesInPrintPreview) {
+  base::HistogramTester histogram_tester;
   PDFiumEngine* engine =
       CreatePreviewEngine(FILE_PATH_LITERAL("image_alt_text.pdf"));
   ASSERT_TRUE(engine);
@@ -539,6 +549,8 @@ TEST_P(PDFiumOnDemandSearchifierTest, OnePageWithImagesInPrintPreview) {
   page.GetPage();
   ASSERT_FALSE(engine->IsPageScheduledForSearchify(0));
   ASSERT_FALSE(engine->GetSearchifierForTesting());
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithImagesHistogram, 0);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithoutImagesHistogram, 0);
 }
 
 TEST_P(PDFiumOnDemandSearchifierTest,
@@ -648,6 +660,9 @@ TEST_P(PDFiumOnDemandSearchifierTest, MetricsProcessedPageWithoutText) {
   histogram_tester.ExpectTotalCount(kPageHasTextHistogram, 1);
   histogram_tester.ExpectBucketCount(kPageHasTextHistogram, false, 1);
   histogram_tester.ExpectTotalCount(kSearchifyAddedTextHistogram, 0);
+  histogram_tester.ExpectUniqueSample(kFilledPathCountWithImagesHistogram, 0,
+                                      1);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithoutImagesHistogram, 0);
 
   StartSearchify(/*empty_results=*/false);
 
@@ -682,6 +697,53 @@ TEST_P(PDFiumOnDemandSearchifierTest, MetricsCanceledPageWithoutText) {
 
   histogram_tester.ExpectTotalCount(kPageHasTextHistogram, 1);
   histogram_tester.ExpectTotalCount(kSearchifyAddedTextHistogram, 0);
+}
+
+TEST_P(PDFiumOnDemandSearchifierTest, MetricsTextlessPageFilledPathCount) {
+  base::HistogramTester histogram_tester;
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("A4_rects.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Filled-and-stroked paths without images; reloading does not double-count.
+  PDFiumPage& page = GetPDFiumPage(*engine, 0);
+  ASSERT_TRUE(page.GetPage());
+  ASSERT_TRUE(page.Unload());
+  ASSERT_TRUE(page.GetPage());
+
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithImagesHistogram, 0);
+  histogram_tester.ExpectUniqueSample(kFilledPathCountWithoutImagesHistogram, 8,
+                                      1);
+}
+
+TEST_P(PDFiumOnDemandSearchifierTest,
+       MetricsTextlessPageFilledPathCountSkipsNonFilledAndTransparent) {
+  base::HistogramTester histogram_tester;
+  PDFiumEngine* engine =
+      CreateEngine(FILE_PATH_LITERAL("thin_filled_rules.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Mix of filled, stroke-only, and transparent-fill paths counts only the 15
+  // visible filled paths.
+  ASSERT_TRUE(GetPDFiumPage(*engine, 0).GetPage());
+
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithImagesHistogram, 0);
+  histogram_tester.ExpectUniqueSample(kFilledPathCountWithoutImagesHistogram,
+                                      15, 1);
+}
+
+TEST_P(PDFiumOnDemandSearchifierTest,
+       MetricsTextlessPageFilledPathCountWithImages) {
+  base::HistogramTester histogram_tester;
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("bug_406530484.pdf"));
+  ASSERT_TRUE(engine);
+
+  // 1 top-level image, 1 top-level filled path, and 1 filled path inside a Form
+  // XObject; only the top-level filled path is counted.
+  ASSERT_TRUE(GetPDFiumPage(*engine, 0).GetPage());
+
+  histogram_tester.ExpectUniqueSample(kFilledPathCountWithImagesHistogram, 1,
+                                      1);
+  histogram_tester.ExpectTotalCount(kFilledPathCountWithoutImagesHistogram, 0);
 }
 
 TEST_P(PDFiumOnDemandSearchifierTest, SelectPageBeforeSearchify) {
