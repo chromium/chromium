@@ -418,6 +418,53 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/search_engines/search_engine_type.h:BuiltinEngineType) -->
 
+<!-- LINT.IfChange(OmniboxCrossProcessUnloadEligibility) -->
+
+<enum name="OmniboxCrossProcessUnloadEligibility">
+  <int value="0" label="Eligible: regular web page">
+    Cross-process unload eligible for delayed frame unload where the outgoing
+    document was a non-error HTTP or HTTPS web page (excluding remote New Tab
+    Pages).
+  </int>
+  <int value="1" label="Eligible: New Tab Page">
+    Cross-process unload eligible for delayed frame unload where the outgoing
+    document was a New Tab Page (excluding Split View NTP, which shares the Top
+    Chrome WebUI process and is recorded under other WebUI, and
+    extension-overridden NTPs, which are recorded under other).
+  </int>
+  <int value="2" label="Eligible: other WebUI">
+    Cross-process unload eligible for delayed frame unload where the outgoing
+    document was a non-NTP WebUI (chrome://, chrome-untrusted://, or
+    devtools://, including Split View NTP) or native browser page
+    (chrome-native://).
+  </int>
+  <int value="3" label="Eligible: other or error page">
+    Cross-process unload eligible for delayed frame unload where the outgoing
+    document was an error page or used another non-HTTP(S), non-WebUI,
+    non-native scheme (for example, chrome-extension://, file://, or data:).
+  </int>
+  <int value="4" label="Ineligible: audio playing">
+    Cross-process unload where the WebContents was currently audible.
+  </int>
+  <int value="5" label="Ineligible: media capture active">
+    Cross-process unload where user/display media capture or WebContents capture
+    was active.
+  </int>
+  <int value="6" label="Ineligible: Picture-in-Picture active">
+    Cross-process unload where video or document Picture-in-Picture was active.
+  </int>
+  <int value="7" label="Ineligible: WebContents not visible">
+    Cross-process unload where the WebContents was hidden or occluded at commit
+    time.
+  </int>
+  <int value="8" label="Ineligible: active hardware capability">
+    Cross-process unload where an active USB, Bluetooth, HID, or Serial
+    capability was held.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/page_load_metrics/observers/omnibox_suggestion_used_page_load_metrics_observer.h:OmniboxCrossProcessUnloadEligibility) -->
+
 <enum name="OmniboxEnteredKeywordMode2">
   <int value="0" label="invalid"/>
   <int value="1" label="via tab"/>

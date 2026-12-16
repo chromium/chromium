@@ -436,6 +436,13 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <variant name="ZeroSuggest"/>
 </variants>
 
+<variants name="OmniboxSuggestionUsedNavigationType">
+  <variant name="Search" summary="an Omnibox search query suggestion"/>
+  <variant name="Search.Google"
+      summary="an Omnibox search query suggestion to a Google Search URL"/>
+  <variant name="URL" summary="an Omnibox URL suggestion"/>
+</variants>
+
 <variants name="OmniboxSummarizedResultType">
   <variant name="OTHER" summary="other result type (neither Search nor URL)"/>
   <variant name="SEARCH" summary="search result type"/>
@@ -5150,6 +5157,31 @@ Keep consistent with active providers. Doesn't need to include every provider in
     in the Back/Forward Cache, was unloaded cross-process, was unloaded
     same-process, or was an initial empty document).
   </summary>
+</histogram>
+
+<histogram
+    name="Omnibox.SuggestionUsed.{NavigationType}.CrossProcessUnloadEligibility"
+    enum="OmniboxCrossProcessUnloadEligibility" expires_after="2027-06-06">
+  <owner>tjaneczko@google.com</owner>
+  <owner>chrome-loading@google.com</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Recorded when {NavigationType} navigation commits and unloads the outgoing
+    primary main-frame document cross-process (alongside
+    OutgoingPageDisposal::kUnloadedCrossProcess whenever a snapshot of the
+    outgoing document is available). Classifies whether the outgoing document is
+    eligible for delayed frame unload (split into regular HTTP/HTTPS web page,
+    New Tab Page, other WebUI, and other or error page) or ineligible due to a
+    blocking condition. Blocking conditions are checked in priority order:
+    audible audio, media capture, Picture-in-Picture, non-visible tab at commit
+    time, and active hardware capability (with non-visibility signals
+    snapshotted on navigation start, or best-effort at commit time if an
+    intervening commit replaced the document in a distinct live frame, in which
+    case signals cleared synchronously on primary-page change such as
+    Picture-in-Picture may be missed). When multiple blocking conditions apply,
+    only the highest-priority condition is recorded.
+  </summary>
+  <token key="NavigationType" variants="OmniboxSuggestionUsedNavigationType"/>
 </histogram>
 
 <histogram name="Omnibox.SuggestRequest.Failure.GoogleResponseTime" units="ms"
