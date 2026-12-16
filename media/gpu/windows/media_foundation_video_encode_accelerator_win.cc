@@ -347,8 +347,11 @@ struct MediaFoundationVideoEncodeAccelerator::PendingInput {
   PendingInput(PendingInput&&) = default;
   PendingInput& operator=(PendingInput&&) = default;
   // If true, output bits should be discarded and the rate control object
-  // shouldn't be let known about the encode.
+  // shouldn't be let known about the encode. No client callback is generated.
   bool discard_output = false;
+  // If true, report a drop to the client instead of encoded output, unless
+  // discard_output is set.
+  bool dropped_frame = false;
   EncodeOptions options;
   base::TimeDelta timestamp;
   gfx::ColorSpace color_space;
@@ -1025,10 +1028,10 @@ void MediaFoundationVideoEncodeAccelerator::QueueInput(
   hr = PopulateInputSampleBuffer(result, std::move(frame));
   if (IsKeyedMutexTimeout(hr)) {
     DVLOG(1) << "Frame dropped because of keyed mutex timeout";
-    DropFrame(result.timestamp);
-    return;
-  }
-  if (FAILED(hr)) {
+    result.dropped_frame = true;
+    result.input_sample.Reset();
+    result.si_lock.Reset();
+  } else if (FAILED(hr)) {
     NotifyErrorStatus({EncoderStatus::Codes::kEncoderFailedEncode,
                        "Failed to populate input sample buffer"});
     return;
@@ -1047,11 +1050,7 @@ void MediaFoundationVideoEncodeAccelerator::EncodeInternal(
   switch (state_) {
     case kEncoding: {
       QueueInput(std::move(frame), options, discard_output);
-      // Check the status of METransformNeedInput counter, only feed input when
-      // MFT is ready.
-      if (encoder_needs_input_counter_ > 0) {
-        FeedInputs();
-      }
+      FeedInputs();
       break;
     }
     case kInitializingWithCommandBuffer:
@@ -2211,16 +2210,25 @@ void MediaFoundationVideoEncodeAccelerator::NotifyErrorStatus(
 }
 
 void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
-  bool is_drop_frame;
-  do {
-    if (pending_input_queue_.empty()) {
+  bool fed_input = false;
+  while (!pending_input_queue_.empty()) {
+    auto& next_input = pending_input_queue_.front();
+    if (next_input.resolving_shared_image) {
       return;
     }
 
+    if (next_input.dropped_frame) {
+      if (!next_input.discard_output) {
+        sample_metadata_queue_.push_back(
+            {.dropped_frame = true, .timestamp = next_input.timestamp});
+      }
+      pending_input_queue_.pop_front();
+      MaybeSendDroppedFrames();
+      continue;
+    }
     // There's no point in trying to feed more than one input here,
     // because MF encoder never accepts more than one input in a row.
-    auto& next_input = pending_input_queue_.front();
-    if (next_input.resolving_shared_image) {
+    if (fed_input || encoder_needs_input_counter_ == 0) {
       return;
     }
 
@@ -2229,7 +2237,6 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
       // Drop stale internal padding frames queued before the MFT restart so
       // they do not consume the post-restart keyframe.
       pending_input_queue_.pop_front();
-      is_drop_frame = true;
       continue;
     }
 
@@ -2255,6 +2262,7 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
       }
     }
 
+    bool is_drop_frame;
     HRESULT hr = ProcessInput(next_input, is_drop_frame);
     if (hr == MF_E_NOTACCEPTING) {
       return;
@@ -2273,9 +2281,20 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
       expect_implicit_keyframe_ = false;
     }
     input_since_keyframe_count_++;
-  } while (is_drop_frame);
+    if (!is_drop_frame) {
+      encoder_needs_input_counter_--;
+      fed_input = true;
+    }
+  }
+}
 
-  encoder_needs_input_counter_--;
+void MediaFoundationVideoEncodeAccelerator::FeedInputsAndMaybeDrain() {
+  FeedInputs();
+  if (state_ == kPreFlushing && pending_input_queue_.empty()) {
+    // All pending inputs are sent to the MF encoder, it's time to tell it
+    // to drain and produce all outputs.
+    DrainEncoder();
+  }
 }
 
 HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
@@ -2348,7 +2367,9 @@ HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
 
     if (is_drop_frame) {
       DVLOG(3) << "Frame dropped by software rate control";
-      DropFrame(input.timestamp);
+      sample_metadata_queue_.push_back(
+          {.dropped_frame = true, .timestamp = input.timestamp});
+      MaybeSendDroppedFrames();
       VideoRateControlWrapper::FrameParams drop_frame_params{};
       drop_frame_params.frame_type =
           input.options.key_frame
@@ -2951,14 +2972,15 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
   if (SUCCEEDED(hr)) {
     timestamp =
         base::Microseconds(sample_time / kOneMicrosecondInMFSampleTimeUnits);
-    if (std::ranges::any_of(sample_metadata_queue_,
-                            [timestamp](const OutOfBandMetadata& md) {
-                              return md.timestamp == timestamp;
-                            })) {
+    if (std::ranges::any_of(
+            sample_metadata_queue_, [timestamp](const OutOfBandMetadata& md) {
+              return !md.dropped_frame && md.timestamp == timestamp;
+            })) {
       // Hardware MFTs may drop frames internally without emitting an
       // METransformHaveOutput event. Pop any skipped metadata entries preceding
       // the output sample's timestamp and notify the client of dropped frames.
-      while (sample_metadata_queue_.front().timestamp != timestamp) {
+      while (sample_metadata_queue_.front().dropped_frame ||
+             sample_metadata_queue_.front().timestamp != timestamp) {
         const auto dropped_metadata = sample_metadata_queue_.front();
         sample_metadata_queue_.pop_front();
         if (!dropped_metadata.discard_output) {
@@ -2967,7 +2989,23 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
       }
     }
   }
+  MaybeSendDroppedFrames();
+  if (state_ == kError) {
+    return;
+  }
+  if (sample_metadata_queue_.empty()) {
+    NotifyErrorStatus({EncoderStatus::Codes::kEncoderHardwareDriverError,
+                       "No input metadata for encoded output"});
+    return;
+  }
   const auto metadata = sample_metadata_queue_.front();
+  DCHECK(!metadata.dropped_frame);
+  DWORD output_buffer_size = 0;
+  if (!metadata.discard_output) {
+    hr = output_buffer->GetCurrentLength(&output_buffer_size);
+    RETURN_ON_HR_FAILURE(hr, "Couldn't get buffer length", );
+    DCHECK_NE(output_buffer_size, 0u);
+  }
   sample_metadata_queue_.pop_front();
 
   const bool keyframe = MFGetAttributeUINT32(
@@ -2981,6 +3019,7 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
   }
 
   if (metadata.discard_output) {
+    MaybeSendDroppedFrames();
     return;
   }
 
@@ -3021,10 +3060,6 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
         GetEncoderKeyFrameFullfilledHistogramName(profile_), keyframe);
   }
 
-  DWORD output_buffer_size = 0;
-  hr = output_buffer->GetCurrentLength(&output_buffer_size);
-  RETURN_ON_HR_FAILURE(hr, "Couldn't get buffer length", );
-  DCHECK_NE(output_buffer_size, 0u);
   MediaBufferScopedPointer scoped_buffer(output_buffer.Get());
   auto output_buffer_span = scoped_buffer.as_span().first(output_buffer_size);
 
@@ -3145,6 +3180,7 @@ void MediaFoundationVideoEncodeAccelerator::ProcessOutput() {
 
   // If no bit stream buffer presents, queue the output first.
   SendOutputBuffer(md, output_buffer_span);
+  MaybeSendDroppedFrames();
 }
 
 void MediaFoundationVideoEncodeAccelerator::MediaEventHandler(
@@ -3168,20 +3204,19 @@ void MediaFoundationVideoEncodeAccelerator::MediaEventHandler(
         // METransformNeedInput event is published.
         client_->RequireBitstreamBuffers(kNumInputBuffers, input_visible_size_,
                                          bitstream_buffer_size_);
+        if (state_ == kError) {
+          return;
+        }
         if (state_ == kInitializing) {
           SetState(kEncoding);
+          FeedInputs();
         } else {
           SetState(kWaitingForCommandBuffer);
         }
       } else if (state_ == kEncoding) {
         FeedInputs();
       } else if (state_ == kPreFlushing) {
-        FeedInputs();
-        if (state_ == kPreFlushing && pending_input_queue_.empty()) {
-          // All pending inputs are sent to the MF encoder, it's time to tell it
-          // to drain and produce all outputs.
-          DrainEncoder();
-        }
+        FeedInputsAndMaybeDrain();
       }
       break;
     }
@@ -3307,6 +3342,19 @@ void MediaFoundationVideoEncodeAccelerator::SendOutputBuffer(
   }
 
   client_->BitstreamBufferReady(buffer_ref->id, metadata);
+}
+
+void MediaFoundationVideoEncodeAccelerator::MaybeSendDroppedFrames() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (state_ == kError) {
+    return;
+  }
+  while (!sample_metadata_queue_.empty() &&
+         sample_metadata_queue_.front().dropped_frame) {
+    const auto metadata = sample_metadata_queue_.front();
+    sample_metadata_queue_.pop_front();
+    DropFrame(metadata.timestamp);
+  }
 }
 
 void MediaFoundationVideoEncodeAccelerator::DropFrame(
@@ -3698,16 +3746,17 @@ void MediaFoundationVideoEncodeAccelerator::OnSharedImageResourceAvailable(
   hr = PopulateInputSampleBuffer(*it, std::move(frame));
   if (IsKeyedMutexTimeout(hr)) {
     DVLOG(1) << "Frame dropped because of keyed mutex timeout";
-    DropFrame(it->timestamp);
-    pending_input_queue_.erase(it);
+    it->dropped_frame = true;
+    it->input_sample.Reset();
+    it->si_lock.Reset();
   } else if (FAILED(hr)) {
     NotifyErrorStatus({EncoderStatus::Codes::kEncoderFailedEncode,
                        "Failed to populate input sample buffer"});
     return;
   }
 
-  if (encoder_needs_input_counter_ > 0 && state_ == kEncoding) {
-    FeedInputs();
+  if (state_ == kEncoding || state_ == kPreFlushing) {
+    FeedInputsAndMaybeDrain();
   }
 }
 

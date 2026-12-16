@@ -167,6 +167,7 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   struct OutOfBandMetadata {
     gfx::ColorSpace color_space;
     bool discard_output = false;
+    bool dropped_frame = false;
     std::optional<int> qp;
     uint32_t frame_id;
     base::TimeDelta timestamp;
@@ -242,6 +243,7 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   void SendOutputBuffer(const BitstreamBufferMetadata& metadata,
                         base::span<uint8_t> output_buffer_span);
 
+  void MaybeSendDroppedFrames();
   void DropFrame(base::TimeDelta timestamp);
 
   // Processes the input video frame for the encoder.
@@ -250,6 +252,10 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   // Feed as many frames from |pending_input_queue_| to ProcessInput()
   // as possible.
   void FeedInputs();
+
+  // Feeds pending inputs and drains the encoder if pre-flushing and none
+  // remain.
+  void FeedInputsAndMaybeDrain();
 
   // Populates input sample buffer with contents of a video frame
   HRESULT PopulateInputSampleBuffer(PendingInput& input,
@@ -462,7 +468,7 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
 
   // Queue of metadata whose meaning should be carried over from input to
   // output. Every input pushes back a new entry, and outputs consumes entries
-  // from the front.
+  // from the front. Dropped frames are also included in the queue.
   base::circular_deque<OutOfBandMetadata> sample_metadata_queue_;
   gpu::GpuPreferences gpu_preferences_;
   gpu::GpuDriverBugWorkarounds workarounds_;

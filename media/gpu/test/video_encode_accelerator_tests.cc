@@ -20,6 +20,7 @@
 #include "media/base/video_decoder_config.h"
 #include "media/gpu/buildflags.h"
 #include "media/gpu/gpu_video_encode_accelerator_helpers.h"
+#include "media/gpu/test/bitstream_helpers.h"
 #include "media/gpu/test/raw_video.h"
 #include "media/gpu/test/video_encoder/bitstream_file_writer.h"
 #include "media/gpu/test/video_encoder/bitstream_validator.h"
@@ -137,6 +138,32 @@ bool g_enable_bitstream_validator = false;
 // is specific in video_encode_accelerator_tests.
 double g_psnr_threshold = PSNRVideoFrameValidator::kDefaultTolerance;
 
+class FrameOrderValidator : public BitstreamProcessor {
+ public:
+  void ProcessBitstream(scoped_refptr<BitstreamRef> bitstream,
+                        size_t frame_index) override {
+    const auto timestamp = bitstream->metadata.timestamp;
+    // Spatial-layer outputs of the same picture share a timestamp.
+    if (last_timestamp_ &&
+        (timestamp < *last_timestamp_ ||
+         (timestamp == *last_timestamp_ && last_end_of_picture_))) {
+      ADD_FAILURE() << "Encoded and dropped frames must be returned in input "
+                       "order: "
+                    << timestamp << " after " << *last_timestamp_;
+      valid_ = false;
+    }
+    last_timestamp_ = timestamp;
+    last_end_of_picture_ = bitstream->metadata.end_of_picture();
+  }
+
+  bool WaitUntilDone() override { return valid_; }
+
+ private:
+  std::optional<base::TimeDelta> last_timestamp_;
+  bool last_end_of_picture_ = true;
+  bool valid_ = true;
+};
+
 // Video encode test class. Performs setup and teardown for each single test.
 class VideoEncoderTest : public ::testing::Test {
  public:
@@ -241,6 +268,9 @@ class VideoEncoderTest : public ::testing::Test {
       const VideoEncoderClientConfig& config,
       double validator_threshold) {
     std::vector<std::unique_ptr<BitstreamProcessor>> bitstream_processors;
+    if (config.drop_frame_thresh > 0) {
+      bitstream_processors.push_back(std::make_unique<FrameOrderValidator>());
+    }
     const gfx::Rect visible_rect(config.output_resolution);
     std::vector<gfx::Size> spatial_layer_resolutions;
     // |config.spatial_layers| is filled only in temporal layer or spatial layer
@@ -663,8 +693,8 @@ TEST_F(VideoEncoderTest, BitrateCheck) {
 }
 
 #if BUILDFLAG(IS_WIN)
-// Test delta frame dropping by the software bitrate controller for H.264
-// camera video encoding.
+// Test delta frame dropping and output ordering by Media Foundation's
+// software bitrate controller for H.264 camera video encoding.
 TEST_F(VideoEncoderTest, CameraDropFrameCheck) {
   if (g_env->SpatialLayers().size() > 1) {
     GTEST_SKIP() << "Skip SHMEM input test cases in spatial SVC encoding";
@@ -680,8 +710,8 @@ TEST_F(VideoEncoderTest, CameraDropFrameCheck) {
   }
 
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      kMediaFoundationUseSWBRCForH264Camera);
+  scoped_feature_list.InitWithFeatures({kMediaFoundationUseSWBRCForH264Camera},
+                                       {kD3D12VideoEncodeAccelerator});
 
   auto config = GetDefaultConfig();
   config.content_type = VideoEncodeAccelerator::Config::ContentType::kCamera;
@@ -704,8 +734,8 @@ TEST_F(VideoEncoderTest, CameraDropFrameCheck) {
   EXPECT_GT(stats.num_dropped_frames, 0u);
 }
 
-// Test delta frame dropping by the software bitrate controller for H.264
-// desktop video encoding.
+// Test delta frame dropping and output ordering by Media Foundation's
+// software bitrate controller for H.264 desktop video encoding.
 TEST_F(VideoEncoderTest, DesktopDropFrameCheck) {
   if (g_env->SpatialLayers().size() > 1) {
     GTEST_SKIP() << "Skip SHMEM input test cases in spatial SVC encoding";
@@ -721,8 +751,8 @@ TEST_F(VideoEncoderTest, DesktopDropFrameCheck) {
   }
 
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      kMediaFoundationUseSWBRCForH264Desktop);
+  scoped_feature_list.InitWithFeatures({kMediaFoundationUseSWBRCForH264Desktop},
+                                       {kD3D12VideoEncodeAccelerator});
 
   auto config = GetDefaultConfig();
   config.content_type = VideoEncodeAccelerator::Config::ContentType::kDisplay;
