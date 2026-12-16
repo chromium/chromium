@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
@@ -251,12 +252,26 @@ TEST_F(ExamplesWindowLazyLoadTest, OnlySelectedExampleExists) {
 
   // Selecting another tab destroys the previous example and creates the new
   // one; selecting the first tab again re-creates its example. A couple of
-  // tabs is enough; creating every example is covered by
-  // ExamplesCanBeCreatedAgain.
+  // tabs is enough; creating every example's views is covered by
+  // EveryExampleCanBeSelected.
   tabbed_pane->SelectTabAt(2, /*animate=*/false);
   expect_only_realized(2);
   tabbed_pane->SelectTabAt(0, /*animate=*/false);
   expect_only_realized(0);
+}
+
+// Every example can create its views, i.e. CreateExampleView() succeeds, and
+// lay them out.
+TEST_F(ExamplesWindowLazyLoadTest, EveryExampleCanBeSelected) {
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(CreateExampleDescriptors()));
+  TabbedPane* tabbed_pane = GetTabbedPane();
+  ASSERT_TRUE(tabbed_pane);
+  for (size_t i = 0; i < tabbed_pane->GetTabCount(); ++i) {
+    SCOPED_TRACE(base::UTF16ToUTF8(tabbed_pane->GetTabAt(i)->GetTitleText()));
+    tabbed_pane->SelectTabAt(i, /*animate=*/false);
+    EXPECT_TRUE(IsRealized(i));
+    GetExamplesWidget()->LayoutRootViewIfNecessary();
+  }
 }
 
 TEST_F(ExamplesWindowLazyLoadTest, EmptyExampleList) {
