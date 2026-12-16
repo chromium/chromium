@@ -2578,11 +2578,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "controls-in-browser-toolbar-swipe-mock",
-    "owners": [ "peilinwang@google.com" ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "core-animation-backdrop-filter",
     "owners": [ "dfried@chromium.org", "lizeb@chromium.org", "ccameron@chromium.org" ],
     "expiry_milestone": 165

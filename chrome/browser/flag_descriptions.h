@@ -6037,12 +6037,6 @@ inline constexpr char kControlsInBrowserDescription[] =
     "animations, and the renderer follows. The Android views for the browser "
     "controls are kept visible and moved instead of a composited capture.";
 
-inline constexpr char kControlsInBrowserToolbarSwipeMockName[] =
-    "Controls in Browser Toolbar Swipe Mock";
-inline constexpr char kControlsInBrowserToolbarSwipeMockDescription[] =
-    "Mock implementation of moving the android toolbar along with the page "
-    " for the toolbar swipe feature.";
-
 inline constexpr char
     kCredentialManagementThirdPartyWebApiRequestForwardingName[] =
         "Credential Management Third Party Web API Request Forwarding";

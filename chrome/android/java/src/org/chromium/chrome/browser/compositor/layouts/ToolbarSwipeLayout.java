@@ -27,6 +27,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.compositor.layouts.eventfilter.BlackHoleEventFilter;
@@ -215,7 +216,7 @@ public class ToolbarSwipeLayout extends Layout {
 
     @Override
     public boolean forceHideBrowserControlsAndroidView() {
-        if (ChromeFeatureList.sControlsInBrowserToolbarSwipeMock.isEnabled()) {
+        if (BrowserControlsUtils.isBrowserPositioningControls()) {
             return false;
         }
         return super.forceHideBrowserControlsAndroidView() || mMoveToolbar;
@@ -223,8 +224,7 @@ public class ToolbarSwipeLayout extends Layout {
 
     @Override
     public void doneHiding() {
-        if (ChromeFeatureList.sControlsInBrowserToolbarSwipeMock.isEnabled()
-                && mControlView != null) {
+        if (BrowserControlsUtils.isBrowserPositioningControls() && mControlView != null) {
             mControlView.setTranslationX(0f);
         }
         // Native pages already had thumbnails captured in `show()` so repeat work can be bypassed
@@ -528,7 +528,7 @@ public class ToolbarSwipeLayout extends Layout {
         //                that's what all layouts expect as input.
         final float dpToPx = getContext().getResources().getDisplayMetrics().density;
 
-        if (ChromeFeatureList.sControlsInBrowserToolbarSwipeMock.isEnabled()
+        if (BrowserControlsUtils.isBrowserPositioningControls()
                 && mControlView != null
                 && mFromTab != null) {
             float fromX = (mFromTab == mLeftTab) ? leftX : rightX;
@@ -582,8 +582,7 @@ public class ToolbarSwipeLayout extends Layout {
     }
 
     private void init() {
-        if (ChromeFeatureList.sControlsInBrowserToolbarSwipeMock.isEnabled()
-                && mControlView != null) {
+        if (BrowserControlsUtils.isBrowserPositioningControls() && mControlView != null) {
             mControlView.setTranslationX(0f);
         }
         mLayoutTabs = null;
@@ -598,8 +597,7 @@ public class ToolbarSwipeLayout extends Layout {
 
     @Override
     public void destroy() {
-        if (ChromeFeatureList.sControlsInBrowserToolbarSwipeMock.isEnabled()
-                && mControlView != null) {
+        if (BrowserControlsUtils.isBrowserPositioningControls() && mControlView != null) {
             mControlView.setTranslationX(0f);
         }
         if (mLeftToolbarOverlay != null) {
