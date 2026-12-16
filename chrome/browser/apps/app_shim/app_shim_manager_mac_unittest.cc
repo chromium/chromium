@@ -951,94 +951,6 @@ TEST_F(AppShimManagerTest, AppLaunchCancelled) {
 }
 
 TEST_F(AppShimManagerTest, AppLifetime) {
-  scoped_feature_list_.InitWithFeatures({features::kAppShimNewCloseBehavior},
-                                        {});
-
-  // This app is installed for profile A throughout this test.
-  AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
-                                                   profile_path_a_);
-
-  // When the app activates, a host is created. If there is no shim, one is
-  // launched.
-  manager_->SetHostForCreate(std::move(host_aa_unique_));
-  EXPECT_CALL(*delegate_,
-              DoLaunchShim(&profile_a_, kTestAppIdA,
-                           web_app::LaunchShimUpdateBehavior::kDoNotRecreate,
-                           web_app::ShimLaunchMode::kNormal));
-  manager_->OnAppActivated(&profile_a_, kTestAppIdA);
-  EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
-
-  // Normal shim launch adds an entry in the map.
-  // App should not be launched here, but return success to the shim.
-  EXPECT_CALL(*delegate_, LaunchApp(&profile_a_, kTestAppIdA, _, _, _, _, _))
-      .Times(0);
-  RegisterOnlyLaunch(bootstrap_aa_, nullptr);
-  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
-            *bootstrap_aa_result_);
-  EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
-
-  // Return no app windows for OnShimFocus. This will do nothing.
-  EXPECT_CALL(*delegate_, ShowAppWindows(&profile_a_, kTestAppIdA))
-      .WillRepeatedly(Return(false));
-  EXPECT_CALL(*delegate_, LaunchApp(&profile_a_, kTestAppIdA, _, _, _, _, _))
-      .Times(0);
-  ShimNormalFocus(host_aa_.get());
-
-  // Return no app windows for OnShimReopen. This will result in a launch call.
-  EXPECT_CALL(*delegate_, ShowAppWindows(&profile_a_, kTestAppIdA))
-      .WillRepeatedly(Return(false));
-  EXPECT_CALL(*delegate_, LaunchApp(&profile_a_, kTestAppIdA, _, _, _, _, _))
-      .Times(1);
-  host_aa_->ReopenApp();
-
-  // Return one window. This should do nothing.
-  EXPECT_CALL(*delegate_, ShowAppWindows(&profile_a_, kTestAppIdA))
-      .WillRepeatedly(Return(true));
-  EXPECT_CALL(*delegate_,
-              LaunchApp(&profile_a_, kTestAppIdA, _, _, _,
-                        chrome::mojom::AppShimLoginItemRestoreState::kNone, _))
-      .Times(0);
-  host_aa_->ReopenApp();
-
-  // Open files should trigger a launch with those files.
-  std::vector<base::FilePath> some_file(1, base::FilePath("some_file"));
-  EXPECT_CALL(
-      *delegate_,
-      LaunchApp(&profile_a_, kTestAppIdA, some_file, std::vector<GURL>(),
-                GURL(), chrome::mojom::AppShimLoginItemRestoreState::kNone, _));
-  host_aa_->FilesAndUrlsOpened(some_file, {});
-
-  // Open urls should trigger a launch with those urls
-  std::vector<GURL> some_url(1, GURL("web+test://foo"));
-  EXPECT_CALL(*delegate_,
-              LaunchApp(&profile_a_, kTestAppIdA, std::vector<base::FilePath>(),
-                        some_url, GURL(),
-                        chrome::mojom::AppShimLoginItemRestoreState::kNone, _));
-  host_aa_->FilesAndUrlsOpened({}, some_url);
-
-  // Open app with override url should trigger a launch with that url
-  GURL some_override_url("https://some-override-url.com");
-  EXPECT_CALL(*delegate_,
-              LaunchApp(&profile_a_, kTestAppIdA, std::vector<base::FilePath>(),
-                        std::vector<GURL>(), some_override_url,
-                        chrome::mojom::AppShimLoginItemRestoreState::kNone, _));
-  host_aa_->OpenAppWithOverrideUrl(some_override_url);
-
-  // OnAppDeactivated should not close the shim.
-  EXPECT_CALL(*manager_, MaybeTerminate()).Times(0);
-  manager_->OnAppDeactivated(&profile_a_, kTestAppIdA);
-  EXPECT_NE(nullptr, host_aa_.get());
-
-  // Process disconnect will cause the shim to close.
-  EXPECT_CALL(*manager_, MaybeTerminate()).WillOnce(Return());
-  manager_->OnShimProcessDisconnected(host_aa_.get());
-  EXPECT_EQ(nullptr, host_aa_.get());
-}
-
-TEST_F(AppShimManagerTest, AppLifetimeOld) {
-  scoped_feature_list_.InitWithFeatures({},
-                                        {features::kAppShimNewCloseBehavior});
-
   // When the app activates, a host is created. If there is no shim, one is
   // launched.
   manager_->SetHostForCreate(std::move(host_aa_unique_));
@@ -1256,72 +1168,6 @@ TEST_F(AppShimManagerTest, FailCodeSignature) {
 }
 
 TEST_F(AppShimManagerTest, MaybeTerminate) {
-  scoped_feature_list_.InitWithFeatures({features::kAppShimNewCloseBehavior},
-                                        {});
-
-  AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
-                                                   profile_path_a_);
-  AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdB,
-                                                   profile_path_a_);
-
-  // Launch shims, adding entries in the map.
-  RegisterOnlyLaunch(bootstrap_aa_, std::move(host_aa_unique_));
-  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
-            *bootstrap_aa_result_);
-  EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
-
-  RegisterOnlyLaunch(bootstrap_ab_, std::move(host_ab_unique_));
-  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
-            *bootstrap_ab_result_);
-  EXPECT_EQ(host_ab_.get(), manager_->FindHost(&profile_a_, kTestAppIdB));
-
-  // Quitting when there's another shim should not terminate.
-  EXPECT_CALL(*manager_, MaybeTerminate()).Times(0);
-  manager_->OnAppDeactivated(&profile_a_, kTestAppIdA);
-
-  // Quitting when it's the last shim should not terminate in the new behavior.
-  EXPECT_CALL(*manager_, MaybeTerminate()).Times(0);
-  manager_->OnAppDeactivated(&profile_a_, kTestAppIdB);
-}
-
-TEST_F(AppShimManagerTest, MaybeTerminateOnUninstall) {
-  scoped_feature_list_.InitWithFeatures({features::kAppShimNewCloseBehavior},
-                                        {});
-
-  AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
-                                                   profile_path_a_);
-  AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdB,
-                                                   profile_path_a_);
-
-  // Launch shims, adding entries in the map.
-  RegisterOnlyLaunch(bootstrap_aa_, std::move(host_aa_unique_));
-  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
-            *bootstrap_aa_result_);
-  EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
-
-  RegisterOnlyLaunch(bootstrap_ab_, std::move(host_ab_unique_));
-  EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
-            *bootstrap_ab_result_);
-  EXPECT_EQ(host_ab_.get(), manager_->FindHost(&profile_a_, kTestAppIdB));
-
-  // Quitting when there's another shim should not terminate.
-  AppShimRegistry::Get()->OnAppUninstalledForProfile(kTestAppIdA,
-                                                     profile_path_a_);
-  EXPECT_CALL(*manager_, MaybeTerminate()).Times(0);
-  manager_->OnAppDeactivated(&profile_a_, kTestAppIdA);
-
-  // Quitting when it's the last shim and the app is uninstalled should
-  // terminate.
-  AppShimRegistry::Get()->OnAppUninstalledForProfile(kTestAppIdB,
-                                                     profile_path_a_);
-  EXPECT_CALL(*manager_, MaybeTerminate()).Times(1);
-  manager_->OnAppDeactivated(&profile_a_, kTestAppIdB);
-}
-
-TEST_F(AppShimManagerTest, MaybeTerminateOld) {
-  scoped_feature_list_.InitWithFeatures({},
-                                        {features::kAppShimNewCloseBehavior});
-
   // Launch shims, adding entries in the map.
   RegisterOnlyLaunch(bootstrap_aa_, std::move(host_aa_unique_));
   EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
@@ -2382,9 +2228,8 @@ TEST_F(AppShimManagerTest, RequestNotificationPermissionWithoutAppRunning) {
 TEST_F(AppShimManagerTest,
        RequestNotificationPermissionWithoutAppRunningAndBrowserClosing) {
   using Result = mac_notifications::mojom::RequestPermissionResult;
-  scoped_feature_list_.InitWithFeatures(
-      {features::kAppShimNotificationAttribution},
-      {features::kAppShimNewCloseBehavior});
+  scoped_feature_list_.InitAndEnableFeature(
+      features::kAppShimNotificationAttribution);
 
   // This app is installed for profile A throughout this test.
   AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
@@ -2441,9 +2286,8 @@ TEST_F(AppShimManagerTest,
 TEST_F(AppShimManagerTest,
        RequestNotificationPermissionCleanedUpAfterWindowCloses) {
   using Result = mac_notifications::mojom::RequestPermissionResult;
-  scoped_feature_list_.InitWithFeatures(
-      {features::kAppShimNotificationAttribution},
-      {features::kAppShimNewCloseBehavior});
+  scoped_feature_list_.InitAndEnableFeature(
+      features::kAppShimNotificationAttribution);
 
   static int dump_count = 0;
   dump_count = 0;
@@ -2522,9 +2366,8 @@ TEST_F(AppShimManagerTest,
 
 TEST_F(AppShimManagerTest, RequestNotificationPermissionKeepAliveEdgeCases) {
   using Result = mac_notifications::mojom::RequestPermissionResult;
-  scoped_feature_list_.InitWithFeatures(
-      {features::kAppShimNotificationAttribution},
-      {features::kAppShimNewCloseBehavior});
+  scoped_feature_list_.InitAndEnableFeature(
+      features::kAppShimNotificationAttribution);
 
   AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
                                                    profile_path_a_);

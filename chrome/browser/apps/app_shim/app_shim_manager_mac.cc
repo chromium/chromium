@@ -21,7 +21,6 @@
 #include "base/apple/scoped_cftyperef.h"
 #include "base/barrier_closure.h"
 #include "base/debug/dump_without_crashing.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -72,7 +71,6 @@
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/mac/app_mode_common.h"
 #include "chrome/services/mac_notifications/public/mojom/mac_notifications.mojom.h"
@@ -389,27 +387,6 @@ bool AppShimManager::AppState::IsMultiProfile() const {
 }
 
 bool AppShimManager::AppState::ShouldDeleteAppState() const {
-  // The new behavior for multi-profile apps is to not close the app based on
-  // which windows are open. Rather, the app must be explicitly closed via
-  // the Quit menu, which will terminate the app (and the browser will be
-  // notified of the closed mojo pipe). The app is closed automatically when
-  // it has been uninstalled for all profiles.
-  // https://crbug.com/40130206 for new behavior.
-  // https://crbug.com/40725912,1132223 for closing when profiles close.
-  if (IsMultiProfile() &&
-      base::FeatureList::IsEnabled(features::kAppShimNewCloseBehavior)) {
-    // This might get called late enough during shutdown for ProfileManager to
-    // no longer exist. GetInstalledProfilesForApp requires ProfileManager to
-    // still exist, so if we're shutting down, just return true.
-    if (g_browser_process->IsShuttingDown()) {
-      return true;
-    }
-    return profiles.empty() &&
-           AppShimRegistry::Get()->GetInstalledProfilesForApp(app_id).empty();
-  }
-
-  // The old behavior, and the behavior for single-profile apps, is to close
-  // only when all profiles are closed.
   return profiles.empty() && keep_alive_count == 0;
 }
 
