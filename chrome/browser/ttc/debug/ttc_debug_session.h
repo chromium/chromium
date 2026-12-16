@@ -343,7 +343,9 @@ class TtcDebugSession final : public DebugSink {
       static_cast<int>(kMicSilenceIssueDuration.IntDiv(kChunkDuration));
   static constexpr base::TimeDelta kPlaybackStallTimeout = base::Seconds(2);
   static constexpr base::TimeDelta kDetectorInterval = base::Milliseconds(250);
+  // LINT.IfChange(MaxActorSteps)
   static constexpr size_t kMaxActorStepsPerTool = 60;
+  // LINT.ThenChange(//chrome/browser/ttc/debug/resources/ttc_internals.ts:MaxActorSteps)
 
   // `journal` is optional and is detached when the session ends. `clock` must
   // outlive this object.

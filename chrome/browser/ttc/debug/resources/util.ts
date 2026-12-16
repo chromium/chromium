@@ -45,6 +45,7 @@ interface ElementProps {
   title?: string;
   disabled?: boolean;
   open?: boolean;
+  colSpan?: number;
   onclick?: () => void;
   // Set as attributes, e.g. 'data-id'.
   attributes?: Record<string, string>;
@@ -67,6 +68,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   }
   if (props.open !== undefined && node instanceof HTMLDetailsElement) {
     node.open = props.open;
+  }
+  if (props.colSpan !== undefined && node instanceof HTMLTableCellElement) {
+    node.colSpan = props.colSpan;
   }
   if (props.onclick) {
     node.addEventListener('click', props.onclick);
@@ -126,6 +130,17 @@ export function kvTable(
           .map(
               ([key, value]) => el(
                   'tr', {}, el('td', {}, key), el('td', {}, String(value)))));
+}
+
+export function prettyJson(text: string): string {
+  if (!text) {
+    return '';
+  }
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
 }
 
 export function download(blob: Blob, filename: string) {

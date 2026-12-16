@@ -26,6 +26,7 @@ interface PageState {
   turns: Map<number, Turn>;
   toolCalls: Map<number, ToolCall>;
   issues: Map<number, Issue>;
+  expandedToolCalls: Set<number>;
   openEvidence: Set<number>;
   dirty: DirtyLists;
 }
@@ -39,6 +40,7 @@ export const state: PageState = {
   turns: new Map(),
   toolCalls: new Map(),
   issues: new Map(),
+  expandedToolCalls: new Set(),
   openEvidence: new Set(),
   dirty: {
     problems: true,

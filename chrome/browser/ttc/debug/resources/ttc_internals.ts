@@ -9,12 +9,14 @@
  * and the session's events.
  */
 
+import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
+
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
-import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
+import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -61,6 +63,10 @@ const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
 // plays, and how much it plays when the start of the speech is unknown.
 const TURN_AUDIO_PADDING_MS = 300;
 const FALLBACK_SPEECH_MS = 4000;
+// The most actor steps the record keeps per tool call.
+// LINT.IfChange(MaxActorSteps)
+const MAX_ACTOR_STEPS = 60;
+// LINT.ThenChange(//chrome/browser/ttc/debug/ttc_debug_session.h:MaxActorSteps)
 // Title of the Target cell of a dispatched call that reported no tab.
 const NO_TARGET_TITLE = 'No target tab reported (browser-level tools, ' +
     'get_screenshot and get_pointer don\'t act on a tab)';
@@ -389,6 +395,15 @@ function describeTab(tab: TabSnapshot|null): HTMLElement|null {
       el('span', {className: 'tab-title'}, name), flag);
 }
 
+function tabText(tab: TabSnapshot|null): string {
+  if (!tab) {
+    return '';
+  }
+  return `${tabName(tab)} "${tab.title}" ${tab.url} (` +
+      `${tab.visible ? 'visible' : 'not visible'}, ` +
+      `${tab.activeInWindow ? 'active' : 'not active'} in its window)`;
+}
+
 function toolIssues(call: ToolCall): Issue[] {
   return [...state.issues.values()].filter(
       issue => issue.toolCallId === call.id);
@@ -411,10 +426,23 @@ function modelCell(call: ToolCall): HTMLTableCellElement {
                   el('td', {className: 'status-running'}, 'waiting');
 }
 
+function since(call: ToolCall, time: TimeDelta|null): string {
+  return time !== null ? `+${formatMs(toMs(time) - toMs(call.receivedTime))}` :
+                         '';
+}
+
 // `text`, or a note that the record left it out because the session's text
 // limit for tool calls was reached.
 function callText(call: ToolCall, text: string): string {
   return text || (call.textDropped ? TEXT_DROPPED : '');
+}
+
+// A successful call has no result message, so only a failed or rejected one
+// can have lost it to the text limit.
+function resultMessage(call: ToolCall): string {
+  const failed =
+      call.status === ToolStatus.kError || call.status === ToolStatus.kRejected;
+  return failed ? callText(call, call.resultMessage) : call.resultMessage;
 }
 
 // What the Result column shows: the status, with the error code of a call
@@ -429,20 +457,110 @@ function resultText(call: ToolCall): string {
   return TOOL_STATUS_NAME[call.status];
 }
 
+function actorSteps(call: ToolCall): HTMLElement {
+  const count = call.actorSteps.length;
+  if (!count) {
+    return el(
+        'div', {className: 'hint'},
+        call.textDropped ?
+            `Actor steps ${TEXT_DROPPED}` :
+            'No actor journal entries were recorded for this call.');
+  }
+  const notes = [];
+  if (count === MAX_ACTOR_STEPS) {
+    notes.push(`first ${MAX_ACTOR_STEPS} shown`);
+  }
+  if (call.textDropped) {
+    notes.push('later ones may be missing: the text limit was reached');
+  }
+  return el(
+      'div', {},
+      el('div', {className: 'hint'},
+         `Actor steps (${count}${notes.map(n => `, ${n}`).join('')})`),
+      el('ol', {className: 'steps'},
+         ...call.actorSteps.map(step => el('li', {}, step))));
+}
+
+function toolCallDetails(call: ToolCall): HTMLTableRowElement {
+  return el(
+      'tr', {className: 'expanded'},
+      el('td', {colSpan: 9}, kvTable([
+           ['call id', call.callId],
+           // Turn 0 means the call belongs to no turn.
+           ['turn', call.turnIndex > 0 ? call.turnIndex : null],
+           ['arguments', callText(call, prettyJson(call.argumentsJson))],
+           ['target at dispatch', tabText(call.targetBefore)],
+           ['target at finish', tabText(call.targetAfter)],
+           ['result code', call.resultCode],
+           ['result message', resultMessage(call)],
+           [
+             'effect',
+             `${toolEffectText(call.effect)} ${call.effectDetail}`.trim(),
+           ],
+           ['dispatched', since(call, call.dispatchedTime)],
+           ['finished', since(call, call.finishedTime)],
+           [
+             'response sent',
+             since(call, call.responseSentTime) +
+                 (call.responseDropped ? ' (dropped: no session)' : ''),
+           ],
+           [
+             'response',
+             call.responseSentTime !== null && !call.responseDropped ?
+                 callText(call, prettyJson(call.responseJson)) :
+                 '',
+           ],
+           [
+             'problems',
+             toolIssues(call)
+                 .map(
+                     issue => issue.title +
+                         (issue.resolvedMs !== null ? ' (resolved)' : ''))
+                 .join('\n'),
+           ],
+         ]),
+         actorSteps(call)));
+}
+
 function renderToolCalls() {
   const body = $<HTMLTableElement>('tool-calls').tBodies[0]!;
+  // Keep keyboard focus on the disclosure button across the rebuild.
+  const focused = document.activeElement;
+  const focusedId = focused instanceof HTMLElement &&
+          focused.classList.contains('disclosure') && body.contains(focused) ?
+      focused.closest('tr')?.getAttribute('data-id') :
+      null;
   const calls = [...state.toolCalls.values()].sort((a, b) => b.id - a.id);
   $('tool-calls-empty').hidden = calls.length > 0;
   $('tool-calls').hidden = calls.length === 0;
   const rows: HTMLTableRowElement[] = [];
   for (const call of calls) {
     const start = call.dispatchedTime ?? call.receivedTime;
+    const expanded = state.expandedToolCalls.has(call.id);
     rows.push(el(
         'tr', {
-          className: 'summary',
+          className: 'summary' + (expanded ? ' selected' : ''),
           attributes: {'data-id': String(call.id)},
+          // Clicks anywhere on the row, including the disclosure button,
+          // toggle the details.
+          onclick: () => {
+            if (state.expandedToolCalls.has(call.id)) {
+              state.expandedToolCalls.delete(call.id);
+            } else {
+              state.expandedToolCalls.add(call.id);
+            }
+            renderToolCalls();
+          },
         },
-        el('td', {}, String(call.id)),
+        el('td', {},
+           el('button', {
+             className: 'disclosure',
+             attributes: {
+               'aria-expanded': String(expanded),
+               'aria-label': `Details of tool call ${call.id}`,
+             },
+           },
+              String(call.id))),
         el('td', {}, formatClock(toMs(call.receivedTime))),
         el('td', {}, el('b', {}, call.name || '?')),
         el('td', {className: 'args', title: callText(call, call.argumentsJson)},
@@ -469,8 +587,15 @@ function renderToolCalls() {
                formatMs(toMs(call.finishedTime) - toMs(start)) :
                '—'),
         modelCell(call)));
+    if (expanded) {
+      rows.push(toolCallDetails(call));
+    }
   }
   body.replaceChildren(...rows);
+  if (focusedId) {
+    body.querySelector<HTMLElement>(`tr[data-id="${focusedId}"] .disclosure`)
+        ?.focus({preventScroll: true});
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -640,6 +765,7 @@ function main() {
   proxy.callbackRouter.onSessionChanged.addListener(() => {
     // Ids restart with the new session. If a request is already pending, its
     // reply comes after this message, so it has the new session.
+    state.expandedToolCalls.clear();
     state.openEvidence.clear();
     requestState();
   });

@@ -490,6 +490,37 @@ button.chip {
 
 /* Tool calls */
 
+#tool-calls tbody tr.summary {
+  cursor: pointer;
+}
+
+#tool-calls tbody tr.summary:hover {
+  background: #f8f9fa;
+}
+
+#tool-calls tbody tr.selected {
+  outline: 2px solid #1a73e8;
+}
+
+/* The row's id, as a button that shows and hides the row's details. */
+#tool-calls .disclosure {
+  background: none;
+  border: none;
+  border-radius: 2px;
+  color: inherit;
+  display: inline;
+  font: inherit;
+  line-height: inherit;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+#tool-calls .disclosure:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
 #tool-calls td.args {
   font-family: 'Roboto Mono', monospace;
   font-size: 12px;
@@ -514,6 +545,10 @@ button.chip {
   white-space: nowrap;
 }
 
+#tool-calls tr.expanded td {
+  background: #f8f9fa;
+}
+
 .tab-flag {
   border-radius: 8px;
   flex: none;
@@ -536,6 +571,16 @@ button.chip {
   background: var(--warn-bg);
   color: var(--warn);
 }
+
+.steps {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 11px;
+  margin: 2px 0 0;
+  max-height: 200px;
+  overflow-y: auto;
+  padding-left: 16px;
+}
+
 
 @container page (max-width: 720px) {
   .arrow {
