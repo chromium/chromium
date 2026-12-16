@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.dragdrop.DragDropGlobalState;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -67,6 +68,8 @@ class VerticalTabRailHoverController
      *   <li>After a HOVER_EXIT inside the rail, for a mouse press. Android sends the same
      *       HOVER_EXIT when the pointer leaves the window straight from the rail and when a mouse
      *       button is pressed, with the touch ACTION_DOWN following a few milliseconds later.
+     *   <li>After a cancelled mouse touch stream (ACTION_CANCEL), for a follow-up hover event or
+     *       drag start confirming the pointer is still over the rail.
      *   <li>Before expanding the collapsed rail, so that moving the pointer quickly across it, e.g.
      *       from outside the window to the web contents, does not expand then collapse it.
      * </ul>
@@ -243,6 +246,21 @@ class VerticalTabRailHoverController
             // A press reaching the rail means the pointer is over it, so the HOVER_EXIT before it
             // did not mean that the pointer left the window.
             cancelConfirmPointerState();
+            return;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            // The mouse touch stream was cancelled (e.g. a touchscreen tap, a system gesture, or a
+            // drag starting), so no ACTION_UP will follow. Unless a context menu or a tab drag
+            // already owns the rail's state, collapse after the debounce if no follow-up event
+            // confirms the pointer is still over the rail. The tab drag state is stored before
+            // startDragAndDrop(), so it is set whether ACTION_CANCEL or ACTION_DRAG_STARTED
+            // arrives first.
+            if (mPointerState != PointerState.OUTSIDE
+                    && !DragDropGlobalState.hasValue()
+                    && !mIsContextMenuShowingSupplier.getAsBoolean()) {
+                recordPointerState(PointerState.INSIDE_UNCONFIRMED);
+                scheduleConfirmPointerState(HOVER_DEBOUNCE_MS);
+            }
             return;
         }
         if (action != MotionEvent.ACTION_UP) return;

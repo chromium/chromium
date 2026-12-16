@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHov
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.dragdrop.DragDropGlobalState;
 
 import java.util.concurrent.TimeUnit;
 
@@ -350,6 +351,91 @@ public class VerticalTabRailHoverControllerUnitTest {
         dispatchMouseTouch(MotionEvent.ACTION_UP, INSIDE_X, Y);
 
         verify(mCollapseController, never()).setHovering(anyBoolean());
+    }
+
+    @Test
+    public void testMouseCancel_NoFollowUp_StopsHoveringAfterDebounce() {
+        hoverInsideRail();
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_EXIT, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_DOWN, INSIDE_X, Y);
+
+        // E.g. a touchscreen tap on web contents cancels the mouse stream; no ACTION_UP follows.
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, INSIDE_X, Y);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS - 1);
+        verify(mCollapseController, never()).setHovering(anyBoolean());
+
+        idleMainLooper(1);
+        verify(mCollapseController).setHovering(false);
+        assertEquals(PointerState.OUTSIDE, mHoverController.getPointerStateForTesting());
+    }
+
+    @Test
+    public void testMouseCancel_HoverBackInTime_KeepsHovering() {
+        hoverInsideRail();
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_EXIT, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_DOWN, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, INSIDE_X, Y);
+
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_ENTER, INSIDE_X, Y);
+        clearInvocations(mCollapseController);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS);
+
+        verify(mCollapseController, never()).setHovering(anyBoolean());
+        assertEquals(PointerState.INSIDE, mHoverController.getPointerStateForTesting());
+    }
+
+    @Test
+    public void testMouseCancel_DragStartedAfterCancel_KeepsHovering() {
+        hoverInsideRail();
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_EXIT, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_DOWN, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, INSIDE_X, Y);
+
+        // Starting a drag cancels the touch stream, then delivers ACTION_DRAG_STARTED.
+        dispatchDrag(DragEvent.ACTION_DRAG_STARTED);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS);
+
+        verify(mCollapseController, never()).setHovering(anyBoolean());
+        assertEquals(PointerState.INSIDE_UNCONFIRMED, mHoverController.getPointerStateForTesting());
+    }
+
+    @Test
+    public void testMouseCancel_TabDragInProgress_KeepsHovering() {
+        hoverInsideRail();
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_EXIT, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_DOWN, INSIDE_X, Y);
+
+        // A tab drag stores its global state before startDragAndDrop(), so the drag owns the
+        // rail's state even if ACTION_CANCEL arrives before ACTION_DRAG_STARTED.
+        DragDropGlobalState.setInstanceForTesting(mock(DragDropGlobalState.class));
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, INSIDE_X, Y);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS);
+
+        verify(mCollapseController, never()).setHovering(anyBoolean());
+        assertEquals(PointerState.INSIDE_UNCONFIRMED, mHoverController.getPointerStateForTesting());
+    }
+
+    @Test
+    public void testMouseCancel_ContextMenuShowing_WaitsForDismissal() {
+        hoverInsideRail();
+        dispatchMouseHover(MotionEvent.ACTION_HOVER_EXIT, INSIDE_X, Y);
+        dispatchMouseTouch(MotionEvent.ACTION_DOWN, INSIDE_X, Y);
+        mIsContextMenuShowing = true;
+
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, INSIDE_X, Y);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS);
+
+        verify(mCollapseController, never()).setHovering(anyBoolean());
+        assertEquals(PointerState.INSIDE_UNCONFIRMED, mHoverController.getPointerStateForTesting());
+    }
+
+    @Test
+    public void testMouseCancel_WhilePointerOutside_Ignored() {
+        dispatchMouseTouch(MotionEvent.ACTION_CANCEL, OUTSIDE_X, Y);
+        idleMainLooper(VerticalTabRailHoverController.HOVER_DEBOUNCE_MS);
+
+        verifyNoInteractions(mCollapseController);
+        assertEquals(PointerState.OUTSIDE, mHoverController.getPointerStateForTesting());
     }
 
     @Test
