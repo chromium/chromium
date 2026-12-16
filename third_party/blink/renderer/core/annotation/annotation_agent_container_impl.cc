@@ -155,22 +155,52 @@ void AnnotationAgentContainerImpl::PerformInitialAttachments() {
     page_has_been_visible_ = true;
   }
 
-  for (Observer* observer : observers_) {
+  // Iterate over a snapshot so observers added or removed while notifying
+  // cannot invalidate the iteration.
+  HeapVector<Member<Observer>> observers(observers_);
+  for (Observer* observer : observers) {
     observer->WillPerformAttach();
   }
 
-  for (auto& agent : agents_) {
-    if (agent->NeedsAttachment()) {
-      // SharedHighlights must wait until the page has been made visible at
-      // least once before searching. See:
-      // https://wicg.github.io/scroll-to-text-fragment/#search-timing:~:text=If%20a%20UA,in%20background%20documents.
-      if (agent->GetType() == mojom::blink::AnnotationType::kSharedHighlight &&
-          !page_has_been_visible_) {
-        continue;
-      }
-
-      agent->Attach(PassKey());
+  // Attach() performs a synchronous search which may update style and layout
+  // and, in turn, run script. Script can add agents to (e.g. via a new text
+  // fragment navigation) or remove agents from `agents_`, so iterate over a
+  // copy rather than `agents_` itself. Agents added during the loop will be
+  // attached in a subsequent frame (CreateUnboundAgent schedules one).
+  HeapVector<Member<AnnotationAgentImpl>> agents(agents_);
+  for (AnnotationAgentImpl* agent : agents) {
+    // Script run from an earlier Attach() may have removed this agent, which
+    // clears its owning container.
+    if (agent->OwningContainer() != this) {
+      continue;
     }
+
+    if (!agent->NeedsAttachment()) {
+      continue;
+    }
+
+    // SharedHighlights must wait until the page has been made visible at
+    // least once before searching.
+    //
+    // See:
+    // https://wicg.github.io/scroll-to-text-fragment/#search-timing:~:text=If%20a%20UA,in%20background%20documents.
+    if (agent->GetType() == mojom::blink::AnnotationType::kSharedHighlight &&
+        !page_has_been_visible_) {
+      continue;
+    }
+
+    // Script run from an earlier Attach() may have detached the document or
+    // dirtied the lifecycle. In the latter case, remaining agents still need
+    // attachment and will be retried in the next frame.
+    if (!GetDocument().IsActive()) {
+      return;
+    }
+    if (!IsLifecycleCleanForAttachment()) {
+      ScheduleBeginMainFrame();
+      return;
+    }
+
+    agent->Attach(PassKey());
   }
 }
 
