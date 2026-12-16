@@ -12,8 +12,9 @@
 #include "base/callback_list.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
-#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/skills/skills_functional_browsertest.h"
 #include "chrome/browser/skills/skills_glic_mojom_util.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
@@ -35,9 +36,11 @@ DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kElementOpen);
 
 void PrintTo(const Skill* skill, std::ostream* os);
 
+using SkillsInteractiveFunctionalTestBase =
+    SkillsFunctionalBrowserTestMixin<glic::GlicBrowserInteractiveTest>;
+
 class SkillsInteractiveUiTestBase
-    : public TabStripInteractiveTestMixin<
-          skills::SkillsFunctionalBrowserTestBase> {
+    : public TabStripInteractiveTestMixin<SkillsInteractiveFunctionalTestBase> {
  public:
   SkillsInteractiveUiTestBase();
   ~SkillsInteractiveUiTestBase() override;

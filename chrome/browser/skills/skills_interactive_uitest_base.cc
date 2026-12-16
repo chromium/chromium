@@ -123,12 +123,12 @@ void SkillsInteractiveUiTestBase::SetUpBrowserContextKeyedServices(
     content::BrowserContext* context) {
   IdentityTestEnvironmentProfileAdaptor::
       SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-  skills::SkillsFunctionalBrowserTestBase::SetUpBrowserContextKeyedServices(
+  SkillsInteractiveFunctionalTestBase::SetUpBrowserContextKeyedServices(
       context);
 }
 
 void SkillsInteractiveUiTestBase::SetUpOnMainThread() {
-  skills::SkillsFunctionalBrowserTestBase::SetUpOnMainThread();
+  SkillsInteractiveFunctionalTestBase::SetUpOnMainThread();
 
   identity_test_env_adaptor_ =
       std::make_unique<IdentityTestEnvironmentProfileAdaptor>(
@@ -159,7 +159,7 @@ void SkillsInteractiveUiTestBase::SetUpOnMainThread() {
 
 void SkillsInteractiveUiTestBase::TearDownOnMainThread() {
   identity_test_env_adaptor_.reset();
-  skills::SkillsFunctionalBrowserTestBase::TearDownOnMainThread();
+  SkillsInteractiveFunctionalTestBase::TearDownOnMainThread();
 }
 
 std::unique_ptr<KeyedService> SkillsInteractiveUiTestBase::CreateSkillsService(
@@ -179,7 +179,7 @@ SkillsInteractiveUiTestBase::UpdateContextualSkillPreviews(
     std::vector<glic::mojom::SkillPreviewPtr> contextual_skill_previews) {
   return Steps(Do([this, contextual_skill_previews =
                              std::move(contextual_skill_previews)]() mutable {
-    GetGlicInstanceImpl()
+    GetInstanceForTab(GetTabListInterface()->GetActiveTab())
         ->host()
         .instance_delegate()
         .skills_manager()
@@ -223,7 +223,7 @@ SkillsInteractiveUiTestBase::CreateSkill(skills::Skill skill) {
         skill.id, skill.name, skill.icon,
         skills::SyncPbToGlicMojomSkillSource(skill.source), skill.prompt,
         skill.description);
-    skills::SkillsFunctionalBrowserTestBase::CreateSkill(std::move(request));
+    SkillsInteractiveFunctionalTestBase::CreateSkill(std::move(request));
   });
 }
 
@@ -231,7 +231,7 @@ ui::test::InteractiveTestApi::StepBuilder
 SkillsInteractiveUiTestBase::UpdateSkill(const std::string* skill_id_ptr) {
   return Do([this, skill_id_ptr]() {
     auto request = glic::mojom::UpdateSkillRequest::New(*skill_id_ptr);
-    skills::SkillsFunctionalBrowserTestBase::UpdateSkill(std::move(request));
+    SkillsInteractiveFunctionalTestBase::UpdateSkill(std::move(request));
   });
 }
 
@@ -398,8 +398,8 @@ SkillsInteractiveUiTestBase::ClickOnGlicClientElement(DeepQuery where) {
 
 ui::test::InteractiveTestApi::MultiStep
 SkillsInteractiveUiTestBase::OpenGlicAndInstrument() {
-  return Steps(ToggleGlicWindow(GlicWindowMode::kAttached),
-               WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents));
+  return OpenGlicSidePanel(/*instrument=*/true,
+                           /*conversation_id=*/std::nullopt);
 }
 
 ui::test::InteractiveTestApi::StepBuilder

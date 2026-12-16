@@ -9,7 +9,6 @@
 #include "chrome/browser/skills/skills_functional_browsertest.h"
 #include "chrome/browser/skills/skills_ui_tab_controller.h"
 #include "chrome/browser/skills/skills_ui_tab_controller_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/skills/features.h"
 #include "components/skills/public/skill.h"
@@ -21,8 +20,6 @@
 namespace skills {
 namespace {
 
-using glic::test::ErrorHasSubstr;
-
 class SkillsApiFunctionalBrowserTest : public SkillsFunctionalBrowserTestBase {
  public:
   SkillsApiFunctionalBrowserTest() = default;
@@ -30,7 +27,8 @@ class SkillsApiFunctionalBrowserTest : public SkillsFunctionalBrowserTestBase {
 
   void SetUpOnMainThread() override {
     SkillsFunctionalBrowserTestBase::SetUpOnMainThread();
-    RunTestSequence(OpenGlic());
+    ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+    ASSERT_OK(WaitForGlicClient(instance));
   }
 };
 
@@ -59,7 +57,8 @@ IN_PROC_BROWSER_TEST_F(SkillsApiFunctionalBrowserTest,
 IN_PROC_BROWSER_TEST_F(SkillsApiFunctionalBrowserTest,
                        GetSkill_InvalidIdThrowsError) {
   auto result = GetSkill("invalid");
-  EXPECT_THAT(result, ErrorHasSubstr("getSkill: failed"));
+  EXPECT_THAT(result,
+              base::test::ErrorIs(testing::HasSubstr("getSkill: failed")));
 }
 
 // Verify that requesting a skill when the service is not ready returns an
@@ -78,7 +77,8 @@ IN_PROC_BROWSER_TEST_F(SkillsApiFunctionalBrowserTest,
   ASSERT_FALSE(added_skill);
 
   auto result = GetSkill("some_id");
-  EXPECT_THAT(result, ErrorHasSubstr("getSkill: failed"));
+  EXPECT_THAT(result,
+              base::test::ErrorIs(testing::HasSubstr("getSkill: failed")));
 }
 
 class SkillsApiFunctionalBrowserTestV2
@@ -91,7 +91,8 @@ class SkillsApiFunctionalBrowserTestV2
 
   void SetUpOnMainThread() override {
     SkillsFunctionalBrowserTestBase::SetUpOnMainThread();
-    RunTestSequence(OpenGlic());
+    ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+    ASSERT_OK(WaitForGlicClient(instance));
   }
 
  private:
@@ -105,7 +106,7 @@ IN_PROC_BROWSER_TEST_F(SkillsApiFunctionalBrowserTestV2,
   auto request = glic::mojom::UpdateSkillRequest::New("v2_skill_id");
   UpdateSkill(std::move(request));
 
-  tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(tab);
   auto* tab_controller = SkillsUiTabControllerInterface::From(tab);
   ASSERT_TRUE(tab_controller);

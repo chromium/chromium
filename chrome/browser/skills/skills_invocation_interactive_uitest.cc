@@ -22,31 +22,18 @@ namespace skills {
 class SkillsInvocationInteractiveUiTest : public SkillsInteractiveUiTestBase {
  public:
   void InvokeWithAutoSubmitHelper(glic::GlicInvokeOptions options) {
-    glic_service()->InvokeWithAutoSubmit(
+    service()->InvokeWithAutoSubmit(
         glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
         std::move(options));
   }
 };
 
-IN_PROC_BROWSER_TEST_F(SkillsInvocationInteractiveUiTest,
-                       Invoke1PSkillFromFloatyGic) {
-  proto::Skill skill_proto = GetFirstPartySkillProto();
-  std::string skill_id = skill_proto.id();
-  RunTestSequence(
-      Seed1PSkills({skill_proto}), ToggleGlicWindow(GlicWindowMode::kDetached),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
-      WaitFor1PSkills(), InvokeSkillDirectly(&skill_id),
-      VerifyInvocationInWebUI(skill_proto.prompt()));
-}
-
 IN_PROC_BROWSER_TEST_F(SkillsInvocationInteractiveUiTest, Invoke1PSkill) {
   proto::Skill skill_proto = GetFirstPartySkillProto();
   std::string skill_id = skill_proto.id();
-  RunTestSequence(
-      Seed1PSkills({skill_proto}), ToggleGlicWindow(GlicWindowMode::kAttached),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
-      WaitFor1PSkills(), InvokeSkillDirectly(&skill_id),
-      VerifyInvocationInWebUI(skill_proto.prompt()));
+  RunTestSequence(Seed1PSkills({skill_proto}), OpenGlicAndInstrument(),
+                  WaitFor1PSkills(), InvokeSkillDirectly(&skill_id),
+                  VerifyInvocationInWebUI(skill_proto.prompt()));
 }
 
 IN_PROC_BROWSER_TEST_F(SkillsInvocationInteractiveUiTest,
@@ -208,21 +195,28 @@ IN_PROC_BROWSER_TEST_F(SkillsInvocationInteractiveUiTestV2,
 
   RunTestSequence(
       OpenGlicAndInstrument(), Do([this, &initial_instance_id]() {
-        ASSERT_TRUE(GetGlicInstanceImpl());
-        initial_instance_id = GetGlicInstanceImpl()->id();
+        auto* instance =
+            GetInstanceForTab(GetTabListInterface()->GetActiveTab());
+        ASSERT_TRUE(instance);
+        initial_instance_id = instance->id();
       }),
       SendPromptDirectlyV2(first_prompt, /*new_conversation=*/false),
       VerifyPromptInWebUI(first_prompt),
-      CheckResult([this]() { return GetGlicInstanceImpl()->id(); },
-                  testing::Eq(std::ref(initial_instance_id))),
+      CheckResult(
+          [this]() {
+            return GetInstanceForTab(GetTabListInterface()->GetActiveTab())
+                ->id();
+          },
+          testing::Eq(std::ref(initial_instance_id))),
       SendPromptDirectlyV2(second_prompt, /*new_conversation=*/true),
       PollUntil(
           [this, &initial_instance_id]() {
-            return GetGlicInstanceImpl() &&
-                   GetGlicInstanceImpl()->id() != initial_instance_id;
+            auto* instance =
+                GetInstanceForTab(GetTabListInterface()->GetActiveTab());
+            return instance && instance->id() != initial_instance_id;
           },
           "waiting for new Glic instance to bind"),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
+      WaitForAndInstrumentGlicForActiveTab(),
       VerifyPromptInWebUI(second_prompt));
 }
 

@@ -20,8 +20,7 @@ IN_PROC_BROWSER_TEST_F(SkillsUpdateInteractiveUiTest, ShowManageSkillsUi) {
       InstrumentTab(kFirstTabId), OpenGlicAndInstrument(),
       ClickOnGlicClientElement(kManageSkillsBtn),
       WaitForTabOpenedTo(1, GURL("chrome://skills/yourSkills")),
-      ActivateTabAt(0),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
+      ActivateTabAt(0), WaitForAndInstrumentGlicForActiveTab(),
       // Click the manage skills button again and verify that it activates the
       // existing tab on chrome://skills without opening a new tab.
       ClickOnGlicClientElement(kManageSkillsBtn), WaitForActiveTabChange(1));
@@ -34,7 +33,7 @@ IN_PROC_BROWSER_TEST_F(SkillsUpdateInteractiveUiTest, ShowBrowseSkillsUi) {
       InstrumentTab(kFirstTabId), OpenGlicAndInstrument(),
       ClickOnGlicClientElement(kBrowseSkillsBtn),
       WaitForTabOpenedTo(1, GURL("chrome://skills/browse")), ActivateTabAt(0),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
+      WaitForAndInstrumentGlicForActiveTab(),
       // Click the browse skills button again and verify that it activates the
       // existing tab on chrome://skills/browse without opening a new tab.
       ClickOnGlicClientElement(kBrowseSkillsBtn), WaitForActiveTabChange(1));

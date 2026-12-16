@@ -4,13 +4,6 @@
 
 #include "chrome/browser/skills/skills_functional_browsertest.h"
 
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/skills/skills_service_factory.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/common/chrome_features.h"
-#include "components/skills/features.h"
-#include "content/public/test/browser_test_utils.h"
-
 namespace skills {
 namespace {
 base::expected<std::string, std::string> GetStringValue(
@@ -37,68 +30,8 @@ base::expected<int, std::string> GetIntValue(const base::DictValue& dict,
 }
 }  // namespace
 
-SkillsFunctionalBrowserTestBase::SkillsFunctionalBrowserTestBase() {
-  scoped_feature_list_.InitWithFeatures(
-      {features::kSkillsEnabled, features::kGlic, features::kGlicRollout},
-      {features::kSkillsWebViewV2Enabled});
-}
-
-SkillsFunctionalBrowserTestBase::~SkillsFunctionalBrowserTestBase() = default;
-
-void SkillsFunctionalBrowserTestBase::SetUpOnMainThread() {
-  glic::test::GlicFunctionalBrowserTestBase::SetUpOnMainThread();
-  GetSkillsService()->SetServiceStatusForTesting(
-      skills::SkillsService::ServiceStatus::kReady);
-}
-
-skills::SkillsService* SkillsFunctionalBrowserTestBase::GetSkillsService() {
-  return skills::SkillsServiceFactory::GetForProfile(browser()->GetProfile());
-}
-
-void SkillsFunctionalBrowserTestBase::CreateSkill(
-    const glic::mojom::CreateSkillRequestPtr& request) {
-  base::DictValue dict;
-  if (!request->id.empty()) {
-    dict.Set("id", request->id);
-  }
-  if (!request->name.empty()) {
-    dict.Set("name", request->name);
-  }
-  if (!request->icon.empty()) {
-    dict.Set("icon", request->icon);
-  }
-  if (!request->prompt.empty()) {
-    dict.Set("prompt", request->prompt);
-  }
-  if (!request->description.empty()) {
-    dict.Set("description", request->description);
-  }
-  dict.Set("source", static_cast<int>(request->source));
-
-  EXPECT_OK(EvalJsInGlic(content::JsReplace(
-      "window.client.browser.createSkill($1)", std::move(dict))));
-}
-
-void SkillsFunctionalBrowserTestBase::UpdateSkill(
-    const glic::mojom::UpdateSkillRequestPtr& request) {
-  base::DictValue dict;
-  CHECK(!request->id.empty());
-  dict.Set("id", request->id);
-
-  EXPECT_OK(EvalJsInGlic(content::JsReplace(
-      "window.client.browser.updateSkill($1)", std::move(dict))));
-}
-
-base::expected<glic::mojom::SkillPtr, std::string>
-SkillsFunctionalBrowserTestBase::GetSkill(const std::string& skill_id) {
-  ASSIGN_OR_RETURN(base::Value result,
-                   EvalJsInGlic(content::JsReplace(
-                       "window.client.browser.getSkill($1)", skill_id)));
-  return ToMojoSkill(result);
-}
-
-base::expected<glic::mojom::SkillPtr, std::string>
-SkillsFunctionalBrowserTestBase::ToMojoSkill(const base::Value& value) {
+base::expected<glic::mojom::SkillPtr, std::string> ToMojoSkill(
+    const base::Value& value) {
   if (!value.is_dict()) {
     return base::unexpected("Skill value is not a dictionary.");
   }
