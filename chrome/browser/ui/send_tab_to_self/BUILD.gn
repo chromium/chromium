@@ -14,6 +14,7 @@ source_set("send_tab_to_self") {
     "send_tab_to_self_bubble.h",
     "send_tab_to_self_iph_controller.h",
     "send_tab_to_self_receiving_ui_handler.h",
+    "send_tab_to_self_sub_menu_controller.h",
     "send_tab_to_self_sub_menu_model.h",
     "send_tab_to_self_util.h",
   ]
@@ -38,6 +39,7 @@ source_set("impl") {
     "send_tab_to_self_activation_tracker.cc",
     "send_tab_to_self_iph_controller.cc",
     "send_tab_to_self_receiving_ui_handler.cc",
+    "send_tab_to_self_sub_menu_controller.cc",
     "send_tab_to_self_sub_menu_model.cc",
     "send_tab_to_self_util.cc",
   ]
@@ -153,6 +155,7 @@ source_set("unit_tests") {
     "send_tab_to_self_activation_tracker_unittest.cc",
     "send_tab_to_self_iph_controller_unittest.cc",
     "send_tab_to_self_receiving_ui_handler_unittest.cc",
+    "send_tab_to_self_sub_menu_controller_unittest.cc",
     "send_tab_to_self_sub_menu_model_unittest.cc",
   ]
   deps = [

@@ -26,6 +26,7 @@ StubSendTabToSelfSyncService::~StubSendTabToSelfSyncService() = default;
 std::optional<EntryPointDisplayReason>
 StubSendTabToSelfSyncService::GetEntryPointDisplayReason(
     base::optional_ref<const GURL> url_to_share) {
+  last_url_to_share_ = url_to_share.CopyAsOptional();
   return entry_point_display_reason_;
 }
 

@@ -12,9 +12,8 @@
 #include "base/containers/span.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "components/send_tab_to_self/entry_point_display_reason.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_controller.h"
 #include "components/send_tab_to_self/metrics_util.h"
-#include "components/sync_device_info/remote_device_info.h"
 #include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
 
@@ -24,8 +23,6 @@ class WebContents;
 
 namespace send_tab_to_self {
 
-// The maximum number of target devices to show.
-inline constexpr size_t kMaxDevices = 5;
 inline constexpr int IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE_LAST =
     IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + kMaxDevices - 1;
 
@@ -64,20 +61,20 @@ class SendTabToSelfSubMenuModel : public ui::SimpleMenuModel,
   void OnMenuWillShow(ui::SimpleMenuModel* source) override;
 
  private:
-  SendTabToSelfSubMenuModel(content::WebContents* primary_web_contents,
-                            EntryPointDisplayReason display_reason,
-                            std::vector<syncer::RemoteDeviceInfo> devices,
-                            ShareEntryPoint entry_point,
-                            const GURL& target_url,
-                            const std::string& target_title);
+  SendTabToSelfSubMenuModel(
+      content::WebContents* primary_web_contents,
+      std::unique_ptr<SendTabToSelfSubMenuController> controller,
+      ShareEntryPoint entry_point,
+      const GURL& target_url,
+      const std::string& target_title);
 
-  // Populates the submenu items appropriate for `display_reason_`.
+  // Populates the submenu items appropriate for the controller's display
+  // reason.
   void BuildMenu();
 
   base::WeakPtr<content::WebContents> primary_web_contents_;
   std::vector<base::WeakPtr<content::WebContents>> web_contents_list_;
-  const EntryPointDisplayReason display_reason_;
-  const std::vector<syncer::RemoteDeviceInfo> devices_;
+  const std::unique_ptr<SendTabToSelfSubMenuController> controller_;
   const ShareEntryPoint entry_point_;
   const GURL target_url_;
   const std::string target_title_;
