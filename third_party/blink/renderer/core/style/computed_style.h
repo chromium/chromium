@@ -2234,16 +2234,21 @@ class ComputedStyle final : public ComputedStyleBase {
   }
 
   // Returns |true| if filter should be considered to have non-initial value
-  // for the purposes of containing blocks.
+  // for the purposes of containing blocks. A current filter animation counts,
+  // since it acts as if will-change: filter is set.
   bool HasNonInitialFilter() const {
-    return HasFilter() || HasWillChangeProperty(CSSPropertyID::kFilter);
+    return HasFilter() || HasWillChangeProperty(CSSPropertyID::kFilter) ||
+           (RuntimeEnabledFeatures::AnimationImpliesWillChangeEnabled() &&
+            HasCurrentFilterAnimation());
   }
 
   // Returns |true| if backdrop-filter should be considered to have non-initial
   // value for the purposes of containing blocks.
   bool HasNonInitialBackdropFilter() const {
     return HasBackdropFilter() ||
-           HasWillChangeProperty(CSSPropertyID::kBackdropFilter);
+           HasWillChangeProperty(CSSPropertyID::kBackdropFilter) ||
+           (RuntimeEnabledFeatures::AnimationImpliesWillChangeEnabled() &&
+            HasCurrentBackdropFilterAnimation());
   }
 
   // Returns |true| if opacity should be considered to have non-initial value

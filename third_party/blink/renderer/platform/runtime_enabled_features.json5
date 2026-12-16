@@ -747,6 +747,13 @@
       status: "stable",
     },
     {
+      // A current animation acts as if will-change includes the animated
+      // property. https://drafts.csswg.org/web-animations/#side-effects-section
+      // crbug.com/41412936
+      name: "AnimationImpliesWillChange",
+      status: "stable",
+    },
+    {
       // https://chromestatus.com/feature/5083257285378048
       name: "AnimationProgressAPI",
       status: "stable",
