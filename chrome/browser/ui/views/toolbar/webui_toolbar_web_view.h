@@ -644,7 +644,8 @@ class WebUIToolbarWebView
   // the toolbar and the active main content's RenderWidgetHostView.
   void SetSurfaceSyncDeadline(std::optional<uint32_t> deadline_in_frames);
 
-  // Resolves the initial deadline from features and applies it if enabled.
+  // Resolves the initial deadline from features and applies it if enabled and
+  // first visually non-empty paint has not yet completed.
   void ApplyInitialSurfaceSyncDeadline();
 
   // Keeps the toolbar renderer visible until its first visually non-empty paint
@@ -815,6 +816,8 @@ class WebUIToolbarWebView
 
   raw_ptr<const base::TickClock> clock_;
   base::OnceClosure did_first_non_empty_paint_callback_;
+  // Seeded from CompletedFirstVisuallyNonEmptyPaint() on WebContents adoption
+  // and set by DidFirstVisuallyNonEmptyPaint().
   bool has_finished_first_non_empty_paint_ = false;
   // Keeps the toolbar renderer visible until first visually non-empty paint
   // completes, so native window occlusion cannot stop it from submitting its
@@ -842,9 +845,6 @@ class WebUIToolbarWebView
 
   // Tracks if synchronous sub-controls have been initialized once.
   bool sub_controls_initialized_ = false;
-
-  // True if the WebContents was pre-loaded.
-  bool is_preloaded_ = false;
 
   // True once the WebUI page navigation has finished and committed.
   bool is_webui_navigation_finished_ = false;

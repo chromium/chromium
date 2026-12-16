@@ -535,7 +535,6 @@ WebUIToolbarWebView::WebUIToolbarWebView(
     toolbar_contents = manager->TakeToolbarContents();
   }
   if (toolbar_contents) {
-    is_preloaded_ = true;
     const bool pre_navigate =
         features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get();
     if (pre_navigate) {
@@ -570,6 +569,11 @@ WebUIToolbarWebView::WebUIToolbarWebView(
     }
   }
   Observe(toolbar_contents.get());
+  // A preloaded WebContents may have completed its one-shot first paint before
+  // this view began observing it; seed the flag so AddedToWidget() does not
+  // install a SurfaceSync deadline or visibility lock that would never clear.
+  has_finished_first_non_empty_paint_ =
+      toolbar_contents->CompletedFirstVisuallyNonEmptyPaint();
   web_view->SetOwnedWebContents(std::move(toolbar_contents));
 
   content::WebContents* web_contents = web_view->GetWebContents();
@@ -657,22 +661,19 @@ void WebUIToolbarWebView::AddedToWidget() {
   }
 
   if (initialization_state_ == InitializationState::kUninitialized) {
-    // If the WebUI is in uninitialized state, it must be from the non-preloaded
-    // path, we move to the pending state and then load the initial URL.
+    // Move to pending and load the initial URL for non-preloaded or
+    // renderer-only preloaded toolbars.
     SetInitializationState(InitializationState::kPending);
     web_view_->LoadInitialURL(GURL(chrome::kChromeUIWebUIToolbarURL));
-    ApplyInitialSurfaceSyncDeadline();
-    // Acquire after attaching to a widget (so unbound prewarmed spares stay
-    // unaffected) and before BrowserView::Show() can deliver pre-commit native
-    // occlusion.
-    MaybeKeepPageVisibleUntilFirstPaint();
-  } else if (is_preloaded_ &&
-             initialization_state_ == InitializationState::kPending) {
-    // For preloaded path, apply sync deadline and keep-visible when added to
-    // the widget, before BrowserView::Show() can deliver native occlusion.
-    ApplyInitialSurfaceSyncDeadline();
-    MaybeKeepPageVisibleUntilFirstPaint();
   }
+
+  // Apply the SurfaceSync deadline and keep-visible lock after attaching to a
+  // widget (so unbound prewarmed spares stay unaffected) and before
+  // BrowserView::Show() can deliver pre-commit native occlusion. Both helpers
+  // skip installation once first visually non-empty paint has completed, since
+  // DidFirstVisuallyNonEmptyPaint() is one-shot and would never clear them.
+  ApplyInitialSurfaceSyncDeadline();
+  MaybeKeepPageVisibleUntilFirstPaint();
 
   // Initialize sub-controls exactly once when the view is first added to a
   // widget. Note that this may or may not be called after `OnPageInitialized()`
@@ -1665,7 +1666,8 @@ void WebUIToolbarWebView::SetSurfaceSyncDeadline(
 }
 
 void WebUIToolbarWebView::ApplyInitialSurfaceSyncDeadline() {
-  if (base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync)) {
+  if (base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync) &&
+      !has_finished_first_non_empty_paint_) {
     size_t frames_param =
         blink::features::kInitialWebUISurfaceSyncDeadlineInFrames.Get();
     uint32_t frames = frames_param == std::numeric_limits<size_t>::max()

@@ -6787,6 +6787,92 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewContentSettingsBrowserTest,
   EXPECT_FALSE(location_bar->content_setting_image_control().IsBubbleShowing());
 }
 
+namespace {
+
+class RwhVisibilityObserver : public content::RenderWidgetHostObserver {
+ public:
+  explicit RwhVisibilityObserver(content::RenderWidgetHost* rwh) {
+    observation_.Observe(rwh);
+  }
+  void RenderWidgetHostVisibilityChanged(content::RenderWidgetHost*,
+                                         bool became_visible) override {
+    events_.push_back(became_visible);
+  }
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost*) override {
+    observation_.Reset();
+  }
+  const std::vector<bool>& events() const { return events_; }
+
+ private:
+  std::vector<bool> events_;
+  base::ScopedObservation<content::RenderWidgetHost,
+                          content::RenderWidgetHostObserver>
+      observation_{this};
+};
+
+template <typename ViewT>
+std::pair<std::unique_ptr<views::Widget>, ViewT*> ShowInStandaloneWidget(
+    BrowserWindowInterface* browser,
+    std::unique_ptr<ViewT> view) {
+  auto widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.context = browser->GetWindow()->GetNativeWindow();
+  params.bounds = gfx::Rect(0, 0, 400, 50);
+  widget->Init(std::move(params));
+  ViewT* view_ptr = widget->GetContentsView()->AddChildView(std::move(view));
+  view_ptr->SetBounds(0, 0, 400, 50);
+  widget->Show();
+  return {std::move(widget), view_ptr};
+}
+
+std::unique_ptr<WebUIToolbarWebView> CreateStandaloneToolbar(
+    BrowserWindowInterface* target_browser,
+    BrowserWindowInterface* command_browser = nullptr) {
+  return std::make_unique<WebUIToolbarWebView>(
+      target_browser,
+      chrome::BrowserCommandController::From(command_browser ? command_browser
+                                                             : target_browser),
+      /*location_bar=*/nullptr, /*pane=*/nullptr);
+}
+
+uint32_t ExpectedSurfaceSyncDeadline() {
+  return base::checked_cast<uint32_t>(
+      blink::features::kInitialWebUISurfaceSyncDeadlineInFrames.Get());
+}
+
+void ExpectKeepVisibleLock(WebUIToolbarWebView* view,
+                           content::WebContents* web_contents,
+                           bool expect_locked) {
+  base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+      switches::kDisableBackgroundingOccludedWindowsForTesting);
+  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  // On macOS, attaching the child WebView to the unshown NSWindow marks
+  // `web_contents` VISIBLE before AddedToWidget() calls LoadInitialURL() and
+  // creates the RenderWidgetHostView, so UpdateWebContentsVisibility(VISIBLE)
+  // above returns early and leaves the new view hidden. Call WasShown() so the
+  // view is showing before simulating occlusion.
+  ASSERT_TRUE(web_contents->GetRenderWidgetHostView());
+  if (!web_contents->GetRenderWidgetHostView()->IsShowing()) {
+    web_contents->WasShown();
+  }
+  ASSERT_TRUE(web_contents->GetRenderWidgetHostView()->IsShowing());
+
+  RwhVisibilityObserver observer(
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  web_contents->UpdateWebContentsVisibility(content::Visibility::OCCLUDED);
+  EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
+  if (expect_locked) {
+    EXPECT_TRUE(observer.events().empty());
+    view->DidFirstVisuallyNonEmptyPaint();
+    EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
+  }
+  EXPECT_THAT(observer.events(), testing::ElementsAre(false));
+}
+
+}  // namespace
+
 class WebUIToolbarSurfaceSyncBrowserTest
     : public WebUIToolbarWebViewBrowserTest {
  public:
@@ -6872,80 +6958,19 @@ IN_PROC_BROWSER_TEST_P(WebUIToolbarKeepPageVisibleBrowserTest,
   const bool keep_visible = GetParam();
   ASSERT_EQ(keep_visible,
             features::kWebUIReloadButtonKeepVisibleUntilPaint.Get());
-  base::CommandLine::ForCurrentProcess()->RemoveSwitch(
-      switches::kDisableBackgroundingOccludedWindowsForTesting);
 
-  auto webui_toolbar_view = std::make_unique<WebUIToolbarWebView>(
-      browser(), chrome::BrowserCommandController::From(browser()),
-      /*location_bar=*/nullptr, /*pane=*/nullptr);
+  auto webui_toolbar_view = CreateStandaloneToolbar(browser());
   content::WebContents* web_contents =
       webui_toolbar_view->GetWebViewForTesting()->GetWebContents();
   ASSERT_TRUE(web_contents);
 
-  auto widget = std::make_unique<views::Widget>();
-  views::Widget::InitParams params(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
-      views::Widget::InitParams::TYPE_WINDOW);
-  params.context = browser()->GetWindow()->GetNativeWindow();
-  params.bounds = gfx::Rect(0, 0, 400, 50);
-  widget->Init(std::move(params));
-
-  WebUIToolbarWebView* view_ptr =
-      widget->GetContentsView()->AddChildView(std::move(webui_toolbar_view));
-  view_ptr->SetBounds(0, 0, 400, 50);
-  widget->Show();
+  auto [widget, view_ptr] =
+      ShowInStandaloneWidget(browser(), std::move(webui_toolbar_view));
   ASSERT_TRUE(web_contents->GetLastCommittedURL().is_empty());
   ASSERT_FALSE(web_contents->CompletedFirstVisuallyNonEmptyPaint());
 
-  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
-  // On macOS, attaching the child WebView to the unshown NSWindow marks
-  // `web_contents` VISIBLE before AddedToWidget() calls LoadInitialURL() and
-  // creates the RenderWidgetHostView, so UpdateWebContentsVisibility(VISIBLE)
-  // above returns early and leaves the new view hidden. Call WasShown() so the
-  // view is showing before simulating occlusion.
-  ASSERT_TRUE(web_contents->GetRenderWidgetHostView());
-  if (!web_contents->GetRenderWidgetHostView()->IsShowing()) {
-    web_contents->WasShown();
-  }
-  ASSERT_TRUE(web_contents->GetRenderWidgetHostView()->IsShowing());
-
-  class VisibilityObserver : public content::RenderWidgetHostObserver {
-   public:
-    explicit VisibilityObserver(content::RenderWidgetHost* rwh) {
-      observation_.Observe(rwh);
-    }
-    void RenderWidgetHostVisibilityChanged(
-        content::RenderWidgetHost* widget_host,
-        bool became_visible) override {
-      events_.push_back(became_visible);
-    }
-    void RenderWidgetHostDestroyed(
-        content::RenderWidgetHost* widget_host) override {
-      observation_.Reset();
-    }
-    const std::vector<bool>& events() const { return events_; }
-
-   private:
-    std::vector<bool> events_;
-    base::ScopedObservation<content::RenderWidgetHost,
-                            content::RenderWidgetHostObserver>
-        observation_{this};
-  };
-
-  VisibilityObserver rwh_observer(
-      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
-
-  web_contents->UpdateWebContentsVisibility(content::Visibility::OCCLUDED);
-  EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
-
-  if (keep_visible) {
-    EXPECT_TRUE(rwh_observer.events().empty());
-    view_ptr->DidFirstVisuallyNonEmptyPaint();
-    EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
-    EXPECT_THAT(rwh_observer.events(), testing::ElementsAre(false));
-  } else {
-    EXPECT_THAT(rwh_observer.events(), testing::ElementsAre(false));
-  }
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectKeepVisibleLock(view_ptr, web_contents, keep_visible));
 
   view_ptr->DestroyWebContents();
   widget->CloseNow();
@@ -6954,6 +6979,135 @@ IN_PROC_BROWSER_TEST_P(WebUIToolbarKeepPageVisibleBrowserTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          WebUIToolbarKeepPageVisibleBrowserTest,
                          testing::Bool());
+
+class WebUIToolbarPrewarmedSurfaceSyncBrowserTest
+    : public WebUIToolbarLifecycleBrowserTest {
+ protected:
+  WebUIToolbarPrewarmedSurfaceSyncBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kWebUIInProcessResourceLoadingV2, {}},
+         {features::kSkipIPCChannelPausingForNonGuests, {}},
+         {features::kInitialWebUI, {}},
+         {blink::features::kInitialWebUISurfaceSync, {}},
+         {features::kWebUIReloadButton,
+          {{"WebUIReloadButtonPrewarmWebUI", "true"},
+           {"WebUIReloadButtonPrewarmWebUIPreNavigate", "true"},
+           {"WebUIReloadButtonKeepVisibleUntilPaint", "true"}}}},
+        {features::kPreloadTopChromeWebUI});
+  }
+};
+
+// Verifies that re-adding a toolbar view to a widget while still kPending but
+// after DidFirstVisuallyNonEmptyPaint() does not re-install the SurfaceSync
+// deadline or KeepPageVisible() lock.
+IN_PROC_BROWSER_TEST_F(
+    WebUIToolbarPrewarmedSurfaceSyncBrowserTest,
+    AddedToWidgetAfterFirstPaintSkipsDeadlineAndKeepVisible) {
+  auto toolbar = CreateStandaloneToolbar(browser());
+  auto init_hold = toolbar->HoldPageInitializationForTesting();
+  content::WebContents* web_contents =
+      toolbar->GetWebViewForTesting()->GetWebContents();
+  ASSERT_TRUE(web_contents);
+
+  auto [widget1, view_ptr] =
+      ShowInStandaloneWidget(browser(), std::move(toolbar));
+  content::RenderWidgetHostView* toolbar_rwhv =
+      web_contents->GetRenderWidgetHostView();
+  content::RenderWidgetHostView* main_rwhv = browser()
+                                                 ->GetTabStripModel()
+                                                 ->GetActiveWebContents()
+                                                 ->GetRenderWidgetHostView();
+  ASSERT_TRUE(toolbar_rwhv);
+  ASSERT_TRUE(main_rwhv);
+
+  const uint32_t expected_deadline = ExpectedSurfaceSyncDeadline();
+  EXPECT_EQ(toolbar_rwhv->GetForceSpecifiedDeadlineForTesting(),
+            expected_deadline);
+  EXPECT_EQ(main_rwhv->GetForceSpecifiedDeadlineForTesting(),
+            expected_deadline);
+
+  view_ptr->DidFirstVisuallyNonEmptyPaint();
+  EXPECT_EQ(toolbar_rwhv->GetForceSpecifiedDeadlineForTesting(), std::nullopt);
+  EXPECT_EQ(main_rwhv->GetForceSpecifiedDeadlineForTesting(), std::nullopt);
+  ASSERT_TRUE(view_ptr->IsPendingForTesting());
+
+  auto [widget2, readded_view] = ShowInStandaloneWidget(
+      browser(), widget1->GetContentsView()->RemoveChildViewT(view_ptr));
+  EXPECT_EQ(web_contents->GetRenderWidgetHostView()
+                ->GetForceSpecifiedDeadlineForTesting(),
+            std::nullopt);
+  EXPECT_EQ(main_rwhv->GetForceSpecifiedDeadlineForTesting(), std::nullopt);
+  ASSERT_NO_FATAL_FAILURE(ExpectKeepVisibleLock(readded_view, web_contents,
+                                                /*expect_locked=*/false));
+
+  readded_view->DestroyWebContents();
+  widget2->CloseNow();
+  widget1->CloseNow();
+}
+
+class WebUIToolbarAdoptedPrewarmSurfaceSyncBrowserTest
+    : public WebUIToolbarPrewarmedSurfaceSyncBrowserTest,
+      public testing::WithParamInterface<bool> {};
+
+// Verifies that adopting a preloaded WebContents installs and clears the
+// SurfaceSync deadline and KeepPageVisible() lock when unpainted, and skips
+// both when first visually non-empty paint already completed.
+IN_PROC_BROWSER_TEST_P(WebUIToolbarAdoptedPrewarmSurfaceSyncBrowserTest,
+                       DeadlineAndKeepVisible) {
+  const bool already_painted = GetParam();
+  LifecycleTestSetup setup(browser());
+  auto manager = std::make_unique<InitialWebUIManager>(&setup.mock_browser);
+  content::WebContents* prewarmed = manager->GetToolbarContentsForTesting();
+  ASSERT_TRUE(prewarmed);
+
+  if (already_painted && !prewarmed->CompletedFirstVisuallyNonEmptyPaint()) {
+    auto host_web_view =
+        std::make_unique<views::WebView>(browser()->GetProfile());
+    host_web_view->SetWebContents(prewarmed);
+    auto [host_widget, host_web_view_ptr] =
+        ShowInStandaloneWidget(browser(), std::move(host_web_view));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return prewarmed->CompletedFirstVisuallyNonEmptyPaint(); }));
+    host_web_view_ptr->SetWebContents(nullptr);
+    host_widget->CloseNow();
+  }
+  ASSERT_EQ(prewarmed->CompletedFirstVisuallyNonEmptyPaint(), already_painted);
+
+  auto toolbar = CreateStandaloneToolbar(&setup.mock_browser, browser());
+  ASSERT_EQ(toolbar->GetWebViewForTesting()->GetWebContents(), prewarmed);
+  ASSERT_TRUE(toolbar->IsPendingForTesting());
+
+  bool callback_ran = false;
+  toolbar->SetDidFirstNonEmptyPaintCallbackForTesting(
+      base::BindLambdaForTesting([&]() { callback_ran = true; }));
+  EXPECT_EQ(callback_ran, already_painted);
+
+  auto [widget, view_ptr] =
+      ShowInStandaloneWidget(browser(), std::move(toolbar));
+  content::RenderWidgetHostView* rwhv = prewarmed->GetRenderWidgetHostView();
+  ASSERT_TRUE(rwhv);
+  EXPECT_EQ(rwhv->GetForceSpecifiedDeadlineForTesting(),
+            already_painted
+                ? std::nullopt
+                : std::make_optional(ExpectedSurfaceSyncDeadline()));
+
+  ASSERT_NO_FATAL_FAILURE(ExpectKeepVisibleLock(
+      view_ptr, prewarmed, /*expect_locked=*/!already_painted));
+  EXPECT_EQ(prewarmed->GetRenderWidgetHostView()
+                ->GetForceSpecifiedDeadlineForTesting(),
+            std::nullopt);
+  EXPECT_TRUE(callback_ran);
+
+  view_ptr->DestroyWebContents();
+  widget->CloseNow();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebUIToolbarAdoptedPrewarmSurfaceSyncBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "AlreadyPainted" : "Unpainted";
+                         });
 
 class WebUIToolbarWebViewPermissionBrowserTest
     : public WebUIToolbarWebViewBrowserTest,
