@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/not_fatal_until.h"
 #include "base/sequence_checker.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
@@ -21,23 +22,20 @@
 
 namespace {
 
-class SequenceBoundReceiver {
- public:
-  SequenceBoundReceiver() = default;
-  ~SequenceBoundReceiver() = default;
-
-  void OnReceivedOCR(
-      base::OnceCallback<void(screen_ai::mojom::VisualAnnotationPtr)> callback,
-      screen_ai::mojom::VisualAnnotationPtr visual_annotation) {
-    std::move(callback).Run(std::move(visual_annotation));
-  }
-};
-
 void RunCallback(base::OnceCallback<void(bool)> callback, bool result) {
   if (callback.is_null()) {
     return;
   }
   std::move(callback).Run(result);
+}
+
+// Runs `callback` with the answer of the service. `ocr` is here to keep the
+// recognizer alive until its service has answered.
+void RunOcrCallback(
+    scoped_refptr<screen_ai::OpticalCharacterRecognizer> ocr,
+    base::OnceCallback<void(screen_ai::mojom::VisualAnnotationPtr)> callback,
+    screen_ai::mojom::VisualAnnotationPtr visual_annotation) {
+  std::move(callback).Run(std::move(visual_annotation));
 }
 
 }  // namespace
@@ -184,18 +182,11 @@ void OpticalCharacterRecognizer::PerformOCR(
     return;
   }
 
-  // This function can be called on a different sequence, but only on one
-  // sequence other than the UI thread.
-  if (!sequence_bound_receiver_) {
-    sequence_bound_receiver_ =
-        std::make_unique<base::SequenceBound<SequenceBoundReceiver>>(
-            base::SequencedTaskRunner::GetCurrentDefault());
-  }
-
-  scoped_refptr<OpticalCharacterRecognizer> ref_ptr(this);
+  // The request runs on the UI thread, and `callback` runs on the calling
+  // sequence.
   content::GetUIThreadTaskRunner()->PostTask(
       FROM_HERE,
-      base::BindOnce(base::BindOnce(
+      base::BindOnce(
           [](scoped_refptr<OpticalCharacterRecognizer> ocr,
              const SkBitmap& image,
              base::OnceCallback<void(mojom::VisualAnnotationPtr)> callback) {
@@ -209,17 +200,10 @@ void OpticalCharacterRecognizer::PerformOCR(
             (*ocr->screen_ai_annotator_)
                 ->PerformOcrAndReturnAnnotation(image, std::move(callback));
           },
-          ref_ptr, std::move(image),
+          base::WrapRefCounted(this), image,
           base::BindOnce(
-              [](scoped_refptr<OpticalCharacterRecognizer> ocr,
-                 base::OnceCallback<void(mojom::VisualAnnotationPtr)> callback,
-                 screen_ai::mojom::VisualAnnotationPtr visual_annotation) {
-                ocr->sequence_bound_receiver_
-                    ->AsyncCall(&SequenceBoundReceiver::OnReceivedOCR)
-                    .WithArgs(std::move(callback),
-                              std::move(visual_annotation));
-              },
-              ref_ptr, std::move(callback)))));
+              &RunOcrCallback, base::WrapRefCounted(this),
+              base::BindPostTaskToCurrentDefault(std::move(callback)))));
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

@@ -14,13 +14,8 @@
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "base/threading/sequence_bound.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
-
-namespace {
-class SequenceBoundReceiver;
-}
 
 namespace screen_ai {
 
@@ -52,11 +47,6 @@ class OpticalCharacterRecognizer
       OcrServiceHandler* handler,
       mojom::OcrClientType client_type);
 
-  // Creates OCR for testing. The object will not be connected to ScreenAI
-  // service and always returns empty results.
-  static scoped_refptr<screen_ai::OpticalCharacterRecognizer>
-  CreateForTesting();
-
   OpticalCharacterRecognizer(const OpticalCharacterRecognizer&) = delete;
   OpticalCharacterRecognizer& operator=(const OpticalCharacterRecognizer&) =
       delete;
@@ -83,7 +73,8 @@ class OpticalCharacterRecognizer
 
   // Performs OCR on the given image and returns the results as a
   // `VisualAnnotation` struct. Returns empty results in the callback if the
-  // service is not ready yet.
+  // service is not ready yet. Can be called on any sequence, and `callback`
+  // runs on the sequence of the call.
   virtual void PerformOCR(
       const SkBitmap& image,
       base::OnceCallback<void(mojom::VisualAnnotationPtr)> callback);
@@ -162,13 +153,6 @@ class OpticalCharacterRecognizer
 
   // Called when the `screen_ai_annotator_` is disconnected.
   OcrDisconnectedCallback ocr_disconnected_callback_;
-
-  // For calls from another sequence, this object keeps a pointer to the task
-  // scheduler of the other sequence to return the result.
-  // Each `OpticalCharacterRecognizer` object can be used for at most one other
-  // sequence.
-  std::unique_ptr<base::SequenceBound<SequenceBoundReceiver>>
-      sequence_bound_receiver_;
 
   std::unique_ptr<mojo::Remote<mojom::ScreenAIAnnotator>> screen_ai_annotator_;
 

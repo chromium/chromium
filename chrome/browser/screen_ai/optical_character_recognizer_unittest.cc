@@ -264,12 +264,12 @@ TEST_F(OpticalCharacterRecognizerTest, DoesNotConnectWithoutHandler) {
   EXPECT_FALSE(ocr->is_connected());
 }
 
-// A client on another sequence checks `is_ready()` there. The recognizer then
-// posts the request to the UI thread. Here the handler shuts down before the
-// UI thread gets to the request. The recognizer answers without the service,
-// on the sequence of the client.
-TEST_F(OpticalCharacterRecognizerTest,
-       PerformOcrFromOtherSequenceWhenHandlerShutsDown) {
+// Clients on more than one sequence can use the same recognizer, and each
+// gets its answer on its own sequence. A client checks `is_ready()` on its
+// sequence, and the recognizer then posts the request to the UI thread. Here
+// the handler shuts down before the UI thread gets to the requests, so the
+// recognizer answers without the service.
+TEST_F(OpticalCharacterRecognizerTest, PerformOcrAnswersOnEachCallingSequence) {
   auto profile = std::make_unique<TestingProfile>();
   OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
   ASSERT_TRUE(handler);
@@ -277,19 +277,27 @@ TEST_F(OpticalCharacterRecognizerTest,
       base::MakeRefCounted<ReadyOpticalCharacterRecognizer>(handler);
   ASSERT_TRUE(ocr->is_ready());
 
-  base::test::TestFuture<bool, mojom::VisualAnnotationPtr> result;
+  base::test::TestFuture<bool, mojom::VisualAnnotationPtr> first_result;
   base::ThreadPool::CreateSequencedTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce(&PerformOcrOnCurrentSequence, ocr,
-                                result.GetSequenceBoundCallback()));
-  // Wait until the client has called. Its request is then in the queue of
-  // the UI thread, which is this thread, so it has not run yet.
+                                first_result.GetSequenceBoundCallback()));
+  // Wait until the first client has called, then let the second one call.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::test::TestFuture<bool, mojom::VisualAnnotationPtr> second_result;
+  base::ThreadPool::CreateSequencedTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&PerformOcrOnCurrentSequence, ocr,
+                                second_result.GetSequenceBoundCallback()));
   base::ThreadPoolInstance::Get()->FlushForTesting();
   profile.reset();
 
-  auto [on_client_sequence, annotation] = result.Take();
-  EXPECT_TRUE(on_client_sequence);
-  ASSERT_TRUE(annotation);
-  EXPECT_TRUE(annotation->lines.empty());
+  auto [first_on_client_sequence, first_annotation] = first_result.Take();
+  EXPECT_TRUE(first_on_client_sequence);
+  ASSERT_TRUE(first_annotation);
+  EXPECT_TRUE(first_annotation->lines.empty());
+  auto [second_on_client_sequence, second_annotation] = second_result.Take();
+  EXPECT_TRUE(second_on_client_sequence);
+  ASSERT_TRUE(second_annotation);
+  EXPECT_TRUE(second_annotation->lines.empty());
 }
 
 // Normally a client keeps its recognizer until it has its answers. Here a

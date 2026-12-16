@@ -8,10 +8,13 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -608,6 +611,60 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
   // Fake library always returns empty results.
 #if !BUILDFLAG(USE_FAKE_SCREEN_AI)
   ASSERT_FALSE(results2->lines.empty());
+#endif
+}
+
+// A client on another sequence gets its result on its own sequence. Here the
+// client also drops its recognizer right after the request. The request
+// keeps the recognizer alive until the service has answered.
+IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
+                       PerformOCR_FromOtherSequence) {
+  if (!IsOcrAvailable()) {
+    GTEST_SKIP() << "This test is only available when service is available";
+  }
+
+  base::test::TestFuture<bool> init_future;
+  scoped_refptr<OpticalCharacterRecognizer> client_ocr =
+      OpticalCharacterRecognizer::CreateWithStatusCallback(
+          OcrServiceHandlerFactory::GetForBrowserContext(
+              browser()->GetProfile()),
+          mojom::OcrClientType::kTest, init_future.GetCallback());
+  ASSERT_TRUE(init_future.Get());
+
+  SkBitmap bitmap = LoadImageFromTestFile(
+      base::FilePath(FILE_PATH_LITERAL("ocr/just_one_letter.png")));
+  // Tells if the result came on the sequence of the client, and the result.
+  base::test::TestFuture<bool, mojom::VisualAnnotationPtr> result;
+  // The task of the client gets the only reference to the recognizer.
+  base::ThreadPool::CreateSequencedTaskRunner({})->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](scoped_refptr<OpticalCharacterRecognizer> ocr,
+             const SkBitmap& bitmap,
+             base::OnceCallback<void(bool, mojom::VisualAnnotationPtr)>
+                 callback) {
+            ocr->PerformOCR(
+                bitmap,
+                base::BindOnce(
+                    [](scoped_refptr<base::SequencedTaskRunner> task_runner,
+                       base::OnceCallback<void(
+                           bool, mojom::VisualAnnotationPtr)> callback,
+                       mojom::VisualAnnotationPtr annotation) {
+                      std::move(callback).Run(
+                          task_runner->RunsTasksInCurrentSequence(),
+                          std::move(annotation));
+                    },
+                    base::SequencedTaskRunner::GetCurrentDefault(),
+                    std::move(callback)));
+          },
+          std::move(client_ocr), bitmap, result.GetSequenceBoundCallback()));
+
+  auto [on_client_sequence, annotation] = result.Take();
+  EXPECT_TRUE(on_client_sequence);
+  ASSERT_TRUE(annotation);
+  // Fake library always returns empty results.
+#if !BUILDFLAG(USE_FAKE_SCREEN_AI)
+  EXPECT_FALSE(annotation->lines.empty());
 #endif
 }
 

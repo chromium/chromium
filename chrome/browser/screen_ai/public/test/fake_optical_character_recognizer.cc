@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/functional/callback.h"
+#include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 
