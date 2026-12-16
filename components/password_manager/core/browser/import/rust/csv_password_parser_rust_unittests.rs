@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 mod field_parser_unittest;
+mod header_parser_unittest;
 
 chromium::import! {
     "//components/password_manager/core/browser/import:csv_password_parser_rust";

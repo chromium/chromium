@@ -61,5 +61,47 @@ TEST(CSVPasswordParserRustBindingsTest, SeekToNextValidRowAtEnd) {
   EXPECT_TRUE(ToStringView(split.rest).empty());
 }
 
+// Tests that `parse_csv_header` returns the column indices, including the
+// optional note column, and the data following the header row.
+TEST(CSVPasswordParserRustBindingsTest, ParseCsvHeader) {
+  constexpr std::string_view kCsv = "Name,URL,Login,Password,Notes\nrow";
+
+  csv_rust::header_parser::HeaderParseResult result =
+      csv_rust::header_parser::parse_csv_header(base::as_byte_span(kCsv));
+
+  EXPECT_TRUE(result.status ==
+              csv_rust::header_parser::ParseStatus::Ok::Make());
+  EXPECT_EQ(result.columns.origin, 1u);
+  EXPECT_EQ(result.columns.username, 2u);
+  EXPECT_EQ(result.columns.password, 3u);
+  ASSERT_TRUE(result.columns.note.has_value());
+  EXPECT_EQ(*result.columns.note, 4u);
+  EXPECT_EQ(ToStringView(result.data_rows), "row");
+}
+
+// Tests that `parse_csv_header` reports no note column when none is present.
+TEST(CSVPasswordParserRustBindingsTest, ParseCsvHeaderWithoutNote) {
+  constexpr std::string_view kCsv = "url,username,password";
+
+  csv_rust::header_parser::HeaderParseResult result =
+      csv_rust::header_parser::parse_csv_header(base::as_byte_span(kCsv));
+
+  EXPECT_TRUE(result.status ==
+              csv_rust::header_parser::ParseStatus::Ok::Make());
+  EXPECT_FALSE(result.columns.note.has_value());
+}
+
+// Tests that `parse_csv_header` reports syntax and semantic errors.
+TEST(CSVPasswordParserRustBindingsTest, ParseCsvHeaderErrors) {
+  EXPECT_TRUE(csv_rust::header_parser::parse_csv_header(
+                  base::as_byte_span(std::string_view()))
+                  .status ==
+              csv_rust::header_parser::ParseStatus::SyntaxError::Make());
+  EXPECT_TRUE(csv_rust::header_parser::parse_csv_header(
+                  base::as_byte_span(std::string_view("url,user")))
+                  .status ==
+              csv_rust::header_parser::ParseStatus::SemanticError::Make());
+}
+
 }  // namespace
 }  // namespace password_manager

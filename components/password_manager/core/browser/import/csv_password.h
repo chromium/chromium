@@ -21,11 +21,13 @@ namespace password_manager {
 class CSVPassword {
  public:
   // Status describes parsing errors.
+  // LINT.IfChange(Status)
   enum class Status {
     kOK = 0,
     kSyntaxError = 1,
     kSemanticError = 2,
   };
+  // LINT.ThenChange(//components/password_manager/core/browser/import/rust/header_parser.rs:ParseStatus)
 
   explicit CSVPassword();
   explicit CSVPassword(base::expected<GURL, std::string> url,
