@@ -5,15 +5,15 @@
 #include "third_party/blink/renderer/platform/peerconnection/h265_parameter_sets_tracker.h"
 
 #include <cstddef>
-#include <cstring>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
-#include "base/compiler_specific.h"
+#include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
+#include "base/numerics/checked_math.h"
 #include "third_party/webrtc/api/video/encoded_image.h"
 #include "third_party/webrtc/common_video/h265/h265_common.h"
 #include "third_party/webrtc/common_video/h265/h265_pps_parser.h"
@@ -57,8 +57,6 @@ H265ParameterSetsTracker::MaybeFixBitstream(
   bool has_irap_nalu = false;
   bool prepend_vps = true, prepend_sps = true, prepend_pps = true;
 
-  // Required size of fixed bitstream.
-  size_t required_size = 0;
   H265ParameterSetsTracker::FixedBitstream fixed;
   fixed.action = PacketAction::kPassThrough;
 
@@ -78,23 +76,22 @@ H265ParameterSetsTracker::MaybeFixBitstream(
       // H.265 NALU header is at least 2 bytes.
       return {PacketAction::kRequestKeyframe};
     }
-    const uint8_t* payload_start =
-        UNSAFE_TODO(bitstream.data() + nalu_index.payload_start_offset);
-    const uint8_t* nalu_start =
-        UNSAFE_TODO(bitstream.data() + nalu_index.start_offset);
-    size_t nalu_size = nalu_index.payload_size +
-                       nalu_index.payload_start_offset -
-                       nalu_index.start_offset;
-    uint8_t nalu_type = webrtc::H265::ParseNaluType(payload_start[0]);
+    const auto payload = bitstream.subspan(nalu_index.payload_start_offset,
+                                           nalu_index.payload_size);
+    const size_t nalu_size = nalu_index.payload_size +
+                             nalu_index.payload_start_offset -
+                             nalu_index.start_offset;
+    const auto nalu = bitstream.subspan(nalu_index.start_offset, nalu_size);
+    const uint8_t nalu_type = webrtc::H265::ParseNaluType(payload[0]);
+    // H.265 parameter set parsers expect NALU header already stripped.
+    const auto parameter_set = payload.subspan<2>();
 
     std::optional<webrtc::H265VpsParser::VpsState> vps;
     std::optional<webrtc::H265SpsParser::SpsState> sps;
 
     switch (nalu_type) {
       case webrtc::H265::NaluType::kVps:
-        // H.265 parameter set parsers expect NALU header already stripped.
-        vps = webrtc::H265VpsParser::ParseVps(UNSAFE_TODO(payload_start + 2),
-                                              nalu_index.payload_size - 2);
+        vps = webrtc::H265VpsParser::ParseVps(parameter_set);
         // Always replace VPS with the same ID. Same for other parameter sets.
         if (vps) {
           std::unique_ptr<VpsData> current_vps_data =
@@ -104,17 +101,14 @@ H265ParameterSetsTracker::MaybeFixBitstream(
               nalu_size > kMaxParameterSetSizeBytes) {
             return {PacketAction::kRequestKeyframe};
           }
-          current_vps_data->size = nalu_size;
-          uint8_t* vps_payload = new uint8_t[current_vps_data->size];
-          UNSAFE_TODO(memcpy(vps_payload, nalu_start, current_vps_data->size));
-          current_vps_data->payload.reset(vps_payload);
+          current_vps_data->payload =
+              base::HeapArray<uint8_t>::CopiedFrom(nalu);
           vps_data_.Set(vps->id, std::move(current_vps_data));
         }
         prepend_vps = false;
         break;
       case webrtc::H265::NaluType::kSps:
-        sps = webrtc::H265SpsParser::ParseSps(UNSAFE_TODO(payload_start + 2),
-                                              nalu_index.payload_size - 2);
+        sps = webrtc::H265SpsParser::ParseSps(parameter_set);
         if (sps) {
           std::unique_ptr<SpsData> current_sps_data =
               std::make_unique<SpsData>();
@@ -122,19 +116,16 @@ H265ParameterSetsTracker::MaybeFixBitstream(
               nalu_size > kMaxParameterSetSizeBytes) {
             return {PacketAction::kRequestKeyframe};
           }
-          current_sps_data->size = nalu_size;
           current_sps_data->vps_id = sps->vps_id;
-          uint8_t* sps_payload = new uint8_t[current_sps_data->size];
-          UNSAFE_TODO(memcpy(sps_payload, nalu_start, current_sps_data->size));
-          current_sps_data->payload.reset(sps_payload);
+          current_sps_data->payload =
+              base::HeapArray<uint8_t>::CopiedFrom(nalu);
           sps_data_.Set(sps->sps_id, std::move(current_sps_data));
         }
         prepend_sps = false;
         break;
       case webrtc::H265::NaluType::kPps:
-        if (webrtc::H265PpsParser::ParsePpsIds(UNSAFE_TODO(payload_start + 2),
-                                               nalu_index.payload_size - 2,
-                                               &slice_pps_id, &slice_sps_id)) {
+        if (webrtc::H265PpsParser::ParsePpsIds(parameter_set, &slice_pps_id,
+                                               &slice_sps_id)) {
           auto current_sps_data = sps_data_.find(slice_sps_id);
           if (current_sps_data == sps_data_.end()) {
             DLOG(WARNING) << "No SPS associated with current parsed PPS found.";
@@ -146,12 +137,9 @@ H265ParameterSetsTracker::MaybeFixBitstream(
                 nalu_size > kMaxParameterSetSizeBytes) {
               return {PacketAction::kRequestKeyframe};
             }
-            current_pps_data->size = nalu_size;
             current_pps_data->sps_id = slice_sps_id;
-            uint8_t* pps_payload = new uint8_t[current_pps_data->size];
-            UNSAFE_TODO(
-                memcpy(pps_payload, nalu_start, current_pps_data->size));
-            current_pps_data->payload.reset(pps_payload);
+            current_pps_data->payload =
+                base::HeapArray<uint8_t>::CopiedFrom(nalu);
             pps_data_.Set(slice_pps_id, std::move(current_pps_data));
           }
           prepend_pps = false;
@@ -196,27 +184,19 @@ H265ParameterSetsTracker::MaybeFixBitstream(
         if (!prepend_vps && !prepend_sps && !prepend_pps) {
           fixed.action = PacketAction::kPassThrough;
         } else {
-          required_size += vps_data->value->size + sps_data->value->size +
-                           pps_data->value->size;
-
-          required_size += bitstream.size();
-          size_t offset = 0;
-
+          const auto& vps_payload = vps_data->value->payload;
+          const auto& sps_payload = sps_data->value->payload;
+          const auto& pps_payload = pps_data->value->payload;
+          const size_t required_size =
+              base::CheckAdd(bitstream.size(), vps_payload.size(),
+                             sps_payload.size(), pps_payload.size())
+                  .ValueOrDie();
           fixed.bitstream = webrtc::EncodedImageBuffer::Create(required_size);
-          UNSAFE_TODO(memcpy(fixed.bitstream->data(),
-                             vps_data->value->payload.get(),
-                             vps_data->value->size));
-          offset += vps_data->value->size;
-          UNSAFE_TODO(memcpy(fixed.bitstream->data() + offset,
-                             sps_data->value->payload.get(),
-                             sps_data->value->size));
-          offset += sps_data->value->size;
-          UNSAFE_TODO(memcpy(fixed.bitstream->data() + offset,
-                             pps_data->value->payload.get(),
-                             pps_data->value->size));
-          offset += pps_data->value->size;
-          UNSAFE_TODO(memcpy(fixed.bitstream->data() + offset, bitstream.data(),
-                             bitstream.size()));
+          auto output = base::span(*fixed.bitstream);
+          output.take_first(vps_payload.size()).copy_from(vps_payload);
+          output.take_first(sps_payload.size()).copy_from(sps_payload);
+          output.take_first(pps_payload.size()).copy_from(pps_payload);
+          output.copy_from(bitstream);
 
           fixed.action = PacketAction::kInsert;
         }

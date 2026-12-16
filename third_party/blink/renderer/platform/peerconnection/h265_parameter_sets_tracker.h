@@ -5,9 +5,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_PEERCONNECTION_H265_PARAMETER_SETS_TRACKER_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_PEERCONNECTION_H265_PARAMETER_SETS_TRACKER_H_
 
-#include <cstddef>
+#include <cstdint>
 #include <memory>
 
+#include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
@@ -69,9 +70,7 @@ class PLATFORM_EXPORT H265ParameterSetsTracker {
 
     // The value of sps_seq_parameter_set_id for the active SPS.
     uint32_t sps_id = 0;
-    // Payload size.
-    size_t size = 0;
-    std::unique_ptr<uint8_t[]> payload;
+    base::HeapArray<uint8_t> payload;
   };
 
   // Stores SPS payload and the active VPS ID.
@@ -83,9 +82,7 @@ class PLATFORM_EXPORT H265ParameterSetsTracker {
 
     // The value of the vps_video_parameter_set_id of the active VPS.
     uint32_t vps_id = 0;
-    // Payload size.
-    size_t size = 0;
-    std::unique_ptr<uint8_t[]> payload;
+    base::HeapArray<uint8_t> payload;
   };
 
   // Stores VPS payload.
@@ -95,9 +92,7 @@ class PLATFORM_EXPORT H265ParameterSetsTracker {
     VpsData& operator=(VpsData&& rhs);
     ~VpsData();
 
-    // Payload size.
-    size_t size = 0;
-    std::unique_ptr<uint8_t[]> payload;
+    base::HeapArray<uint8_t> payload;
   };
 
   webrtc::H265BitstreamParser parser_;
