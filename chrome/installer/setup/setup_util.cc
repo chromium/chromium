@@ -579,6 +579,12 @@ bool StoreDMToken(const std::string& token) {
     return false;
   }
 
+  if (token != kInvalidDMToken &&
+      InstallUtil::GetCloudManagementEnrollmentToken().empty()) {
+    LOG(ERROR) << "Cannot store DMToken without an enrollment token";
+    return false;
+  }
+
   // Write the token both to the app-neutral and browser-specific locations.
   // Only the former is mandatory -- the latter is best-effort.
   base::win::RegKey key;

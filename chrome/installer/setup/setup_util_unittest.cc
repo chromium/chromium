@@ -18,6 +18,7 @@
 #include "base/base64.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/heap_array.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/logging.h"
@@ -435,10 +436,27 @@ TEST(SetupUtilTest, DecodeDMTokenSwitchValue) {
             *installer::DecodeDMTokenSwitchValue(base::UTF8ToWide(encoded)));
 }
 
+namespace {
+
+void SetEnrollmentToken(const wchar_t* enrollment_token) {
+  const auto paths =
+      InstallUtil::GetCloudManagementEnrollmentTokenRegistryPaths();
+  ASSERT_FALSE(paths.empty());
+  const auto& [key_path, value_name] = paths.front();
+  base::win::RegKey key;
+  ASSERT_EQ(ERROR_SUCCESS,
+            key.Create(HKEY_LOCAL_MACHINE, key_path.c_str(), KEY_SET_VALUE));
+  ASSERT_EQ(ERROR_SUCCESS,
+            key.WriteValue(value_name.c_str(), enrollment_token));
+}
+
+}  // namespace
+
 TEST(SetupUtilTest, StoreDMTokenToRegistrySuccess) {
   install_static::ScopedInstallDetails scoped_install_details(true);
   registry_util::RegistryOverrideManager registry_override_manager;
   registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE);
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
 
   // Use the 2 argument std::string constructor so that the length of the string
   // is not calculated by assuming the input char array is null terminated.
@@ -475,11 +493,72 @@ TEST(SetupUtilTest, StoreDMTokenToRegistrySuccess) {
             std::string_view(raw_value.data(), kExpectedSize));
 }
 
+TEST(SetupUtilTest, StoreDMTokenToRegistryShouldFailWhenEnrollmentTokenNotSet) {
+  install_static::ScopedInstallDetails scoped_install_details(true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+
+  EXPECT_FALSE(installer::StoreDMToken("fake-dm-token"));
+
+  for (const auto& is_browser_location : {InstallUtil::BrowserLocation(false),
+                                          InstallUtil::BrowserLocation(true)}) {
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(true), is_browser_location);
+    EXPECT_FALSE(key.Valid());
+  }
+}
+
+TEST(SetupUtilTest, StoreDMTokenToRegistryShouldFailWhenEnrollmentTokenEmpty) {
+  install_static::ScopedInstallDetails scoped_install_details(true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L""));
+
+  EXPECT_FALSE(installer::StoreDMToken("fake-dm-token"));
+
+  for (const auto& is_browser_location : {InstallUtil::BrowserLocation(false),
+                                          InstallUtil::BrowserLocation(true)}) {
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(true), is_browser_location);
+    EXPECT_FALSE(key.Valid());
+  }
+}
+
+TEST(SetupUtilTest,
+     StoreDMTokenToRegistryAllowsInvalidDMTokenWithoutEnrollmentToken) {
+  install_static::ScopedInstallDetails scoped_install_details(true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+
+  EXPECT_TRUE(installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+
+  for (const auto& is_browser_location : {InstallUtil::BrowserLocation(false),
+                                          InstallUtil::BrowserLocation(true)}) {
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(true), is_browser_location);
+    ASSERT_TRUE(key.Valid());
+
+    DWORD size = static_cast<DWORD>(installer::kInvalidDMToken.size());
+    auto raw_value = base::HeapArray<char>::Uninit(size);
+    DWORD dtype = REG_NONE;
+    ASSERT_EQ(ERROR_SUCCESS,
+              key.ReadValue(name.c_str(), raw_value.data(), &size, &dtype));
+    EXPECT_EQ(REG_BINARY, dtype);
+    ASSERT_EQ(installer::kInvalidDMToken.size(), size);
+    EXPECT_EQ(installer::kInvalidDMToken,
+              std::string_view(raw_value.data(), size));
+  }
+}
+
 TEST(SetupUtilTest, StoreDMTokenToRegistryShouldFailWhenDMTokenTooLarge) {
   install_static::ScopedInstallDetails scoped_install_details(true);
   registry_util::RegistryOverrideManager registry_override_manager;
   ASSERT_NO_FATAL_FAILURE(
       registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
 
   std::string token_too_large(installer::kMaxDMTokenLength + 1, 'x');
   ASSERT_GT(token_too_large.size(), installer::kMaxDMTokenLength);
@@ -491,6 +570,7 @@ TEST(SetupUtilTest, DeleteDMTokenFromRegistrySuccess) {
   install_static::ScopedInstallDetails scoped_install_details(true);
   registry_util::RegistryOverrideManager registry_override_manager;
   registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE);
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
 
   // Store the DMToken and confirm that it can be found in the registry.
   static constexpr char kTokenData[] = "tokens are \0 binary data";

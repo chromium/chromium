@@ -769,7 +769,7 @@ void AddUpdateBrandCodeWorkItem(const InstallerState& installer_state,
     if (result == ERROR_SUCCESS && dtype == REG_BINARY && size != 0) {
       std::string dmtoken_value(base::TrimWhitespaceASCII(
           std::string_view(raw_value.data(), size), base::TRIM_ALL));
-      if (dmtoken_value.compare("INVALID_DM_TOKEN")) {
+      if (dmtoken_value != kInvalidDMToken) {
         has_valid_dm_token = true;
       }
     }
