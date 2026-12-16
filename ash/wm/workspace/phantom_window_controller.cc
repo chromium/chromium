@@ -6,6 +6,8 @@
 
 #include <math.h>
 
+#include <utility>
+
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/root_window_controller.h"
 #include "ash/strings/grit/ash_strings.h"
@@ -229,12 +231,14 @@ std::unique_ptr<views::Widget> PhantomWindowController::CreatePhantomWidget(
   // Ensure the phantom and its shadow do not cover the shelf.
   phantom_widget_window->parent()->StackChildAtBottom(phantom_widget_window);
 
+  auto background = views::CreateLayerBasedRoundedBackground(
+      kColorAshPhantomWindowBackgroundColor,
+      gfx::RoundedCornersF(kPhantomWindowCornerRadius));
+  background->SetInternalName("PhantomWindow:Background");
+
   views::View* content_view =
       phantom_widget->SetContentsView(std::make_unique<views::View>());
-  content_view->SetBackground(views::CreateLayerBasedRoundedBackground(
-      kColorAshPhantomWindowBackgroundColor,
-      gfx::RoundedCornersF(kPhantomWindowCornerRadius)));
-  content_view->GetBackground()->SetInternalName("PhantomWindow:Background");
+  content_view->SetBackground(std::move(background));
   return phantom_widget;
 }
 

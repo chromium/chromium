@@ -7,6 +7,7 @@
 #include <math.h>  // std::ceil
 
 #include <memory>
+#include <utility>
 
 #include "ash/app_list/app_list_controller_impl.h"
 #include "ash/app_list/app_list_model_provider.h"
@@ -623,16 +624,17 @@ void HomeButton::CreateExpandableContainer() {
   const int home_button_width =
       ShelfControlButton::CalculatePreferredSize({}).width();
 
+  auto background = views::CreateLayerBasedRoundedBackground(
+      cros_tokens::kCrosSysSystemOnBase,
+      gfx::RoundedCornersF(home_button_width / 2.f));
+  background->SetInternalName("HomeButton:NudgeLabelContainer");
+
   // Add container at 0 index so it's stacked under other views (e.g.
   // `button_image_view_`, and focus ring).
   expandable_container_ = AddChildViewAt(std::make_unique<views::View>(), 0);
   expandable_container_->SetLayoutManager(
       std::make_unique<views::FillLayout>());
-  expandable_container_->SetBackground(views::CreateLayerBasedRoundedBackground(
-      cros_tokens::kCrosSysSystemOnBase,
-      gfx::RoundedCornersF(home_button_width / 2.f)));
-  expandable_container_->background()->SetInternalName(
-      "HomeButton:NudgeLabelContainer");
+  expandable_container_->SetBackground(std::move(background));
 }
 
 void HomeButton::UpdateTooltipText() {
