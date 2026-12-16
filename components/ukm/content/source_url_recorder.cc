@@ -260,13 +260,14 @@ void SourceUrlRecorderWebContentsObserver::DidOpenRequestedURL(
 }
 
 void SourceUrlRecorderWebContentsObserver::WebContentsDestroyed() {
-  // Inform the UKM recorder that the previous source is no longer needed to
-  // be kept alive in memory since the tab has been closed or discarded. In case
-  // of same-document navigation, a new source id would have been created
-  // similarly to full-navigation, thus we are marking the last committed source
-  // id regardless of which case it came from.
+  // Inform the UKM recorder that the sources of this tab are no longer needed
+  // to be kept alive in memory since the tab has been closed or discarded.
+  // If the last committed navigation was a same-document navigation, the
+  // source of the full navigation it belongs to has not been marked yet (see
+  // HandleSameDocumentNavigation()), so both source ids need to be marked.
   ukm::DelegatingUkmRecorder* ukm_recorder = ukm::DelegatingUkmRecorder::Get();
   if (ukm_recorder) {
+    ukm_recorder->MarkSourceForDeletion(GetLastCommittedSourceId());
     ukm_recorder->MarkSourceForDeletion(
         GetLastCommittedFullNavigationOrSameDocumentSourceId());
   }
