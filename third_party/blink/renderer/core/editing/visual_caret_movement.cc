@@ -6,6 +6,9 @@
 
 #include <unicode/ubidi.h>
 
+#include <algorithm>
+
+#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/position.h"
 #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
@@ -122,6 +125,235 @@ class VisualFragment {
   bool is_null_ = true;
 };
 
+// Unwraps a non-atomic inline box result (e.g. a LayoutInline that creates a
+// box fragment via padding/border/background) to its visual first/last inline
+// leaf on the same line, because VisualFragment and
+// MoveCaretVisually{Right,Left} expect a text or atomic-inline fragment.
+// Returns empty if the result is a line box (VisualFragment DCHECKs against
+// line boxes) or if a LayoutInline edge resolves to a forced line break
+// (|reject_line_break| covers culled LayoutInlines where
+// ComputeInlineCaretPosition returns the <br> text fragment directly, while
+// preserving explicit <br> anchors on blank lines).
+InlineCaretPosition UnwrapInlineBoxCaretPosition(
+    const InlineCaretPosition& caret_pos,
+    bool reject_line_break) {
+  if (!caret_pos || caret_pos.cursor.Current().IsAtomicInline()) {
+    return caret_pos;
+  }
+  if (caret_pos.cursor.Current().IsText()) {
+    return (reject_line_break && caret_pos.cursor.Current().IsLineBreak())
+               ? InlineCaretPosition()
+               : caret_pos;
+  }
+  if (caret_pos.cursor.Current().IsLineBox()) {
+    return InlineCaretPosition();
+  }
+  InlineCursor line = caret_pos.cursor;
+  line.MoveToContainingLine();
+  if (!line) {
+    return InlineCaretPosition();
+  }
+  const bool is_ltr_line = IsLtr(line.Current().BaseDirection());
+  const bool is_before =
+      caret_pos.position_type == InlineCaretPositionType::kBeforeBox;
+  const bool want_visual_last = is_ltr_line != is_before;
+
+  InlineCursor leaf;
+  for (InlineCursor c = caret_pos.cursor.CursorForDescendants(); c;
+       c.MoveToNext()) {
+    if (!c.Current().IsInlineLeaf()) {
+      continue;
+    }
+    leaf = c;
+    if (!want_visual_last) {
+      break;
+    }
+  }
+  if (!leaf || leaf.Current().IsLineBreak()) {
+    return InlineCaretPosition();
+  }
+  leaf.ExpandRootToContainingBlock();
+  const bool same_dir =
+      line.Current().BaseDirection() == leaf.Current().ResolvedDirection();
+  if (leaf.Current().IsText()) {
+    const wtf_size_t offset = same_dir == is_before
+                                  ? leaf.Current().TextStartOffset()
+                                  : leaf.Current().TextEndOffset();
+    return {leaf, InlineCaretPositionType::kAtTextOffset, offset};
+  }
+  const InlineCaretPositionType type = same_dir == is_before
+                                           ? InlineCaretPositionType::kBeforeBox
+                                           : InlineCaretPositionType::kAfterBox;
+  return {leaf, type, std::nullopt};
+}
+
+// Wraps ComputeInlineCaretPosition() so non-Before/AfterAnchor positions inside
+// a LayoutInline (including IsBeforeChildren() and kAfterChildren, which would
+// hit NOTREACHED() in inline_caret_position.cc) resolve via BeforeNode /
+// AfterNode of an adjacent inline child, and non-atomic inline boxes are
+// unwrapped to a leaf. On the fallback path |bidi_level| picks between adjacent
+// children; on the direct path it only retries the opposite affinity on the
+// same line (affecting Text and atomic-inline anchors). Text-node neighbors in
+// the fallback path return empty so callers fall back to logical movement
+// (without falling back to |before| when |after| is a Text node).
+InlineCaretPosition ComputeCaretPositionSafe(
+    const PositionWithAffinity& pos_with_affinity,
+    std::optional<UBiDiLevel> bidi_level = std::nullopt) {
+  const Position& pos = pos_with_affinity.GetPosition();
+  const LayoutObject* layout_object =
+      pos.AnchorNode() ? pos.AnchorNode()->GetLayoutObject() : nullptr;
+  const auto resolve_via_adjacent_child = [&]() -> InlineCaretPosition {
+    const Position offset_pos = pos.ToOffsetInAnchor();
+    if (offset_pos.IsNull() || offset_pos.AnchorNode()->IsTextNode()) {
+      return InlineCaretPosition();
+    }
+    const auto resolve_child = [&](const Node* child,
+                                   bool before_child) -> InlineCaretPosition {
+      if (!child) {
+        return InlineCaretPosition();
+      }
+      const LayoutObject* child_lo = child->GetLayoutObject();
+      if (!child_lo ||
+          (!child_lo->IsLayoutInline() && !child_lo->IsAtomicInline())) {
+        return InlineCaretPosition();
+      }
+      const Position edge = before_child ? Position::BeforeNode(*child)
+                                         : Position::AfterNode(*child);
+      return UnwrapInlineBoxCaretPosition(
+          ComputeInlineCaretPosition(
+              PositionWithAffinity(edge, pos_with_affinity.Affinity())),
+          /*reject_line_break=*/child_lo->IsLayoutInline());
+    };
+    const Node* after =
+        pos.IsBeforeAnchor() ? nullptr : offset_pos.ComputeNodeAfterPosition();
+    // Do not skip a Text node in |after| only to fall back to |before|, which
+    // would make rightward movement start on the preceding inline and stall at
+    // (after, 0).
+    if (after && after->IsTextNode()) {
+      return InlineCaretPosition();
+    }
+    InlineCaretPosition after_resolved =
+        resolve_child(after, /*before_child=*/true);
+    if (after_resolved &&
+        (!bidi_level.has_value() ||
+         after_resolved.cursor.Current().BidiLevel() == *bidi_level)) {
+      return after_resolved;
+    }
+    const Node* before =
+        pos.IsAfterAnchor() ? nullptr : offset_pos.ComputeNodeBeforePosition();
+    if (InlineCaretPosition before_resolved =
+            resolve_child(before, /*before_child=*/false)) {
+      if (!after_resolved ||
+          (bidi_level.has_value() &&
+           before_resolved.cursor.Current().BidiLevel() == *bidi_level)) {
+        return before_resolved;
+      }
+    }
+    return after_resolved;
+  };
+  if (layout_object && layout_object->IsLayoutInline() &&
+      !pos.IsBeforeAnchor() && !pos.IsAfterAnchor()) {
+    return resolve_via_adjacent_child();
+  }
+  const bool is_inline_anchor =
+      layout_object && layout_object->IsLayoutInline();
+  if (InlineCaretPosition raw = ComputeInlineCaretPosition(pos_with_affinity)) {
+    InlineCaretPosition resolved =
+        UnwrapInlineBoxCaretPosition(raw, is_inline_anchor);
+    if (!resolved) {
+      return InlineCaretPosition();
+    }
+    if (!bidi_level.has_value() ||
+        resolved.cursor.Current().BidiLevel() == *bidi_level) {
+      return resolved;
+    }
+    const TextAffinity other_affinity =
+        pos_with_affinity.Affinity() == TextAffinity::kDownstream
+            ? TextAffinity::kUpstream
+            : TextAffinity::kDownstream;
+    if (InlineCaretPosition alt = UnwrapInlineBoxCaretPosition(
+            ComputeInlineCaretPosition(
+                PositionWithAffinity(pos, other_affinity)),
+            is_inline_anchor);
+        alt && alt.cursor.Current().BidiLevel() == *bidi_level) {
+      InlineCursor resolved_line = resolved.cursor;
+      resolved_line.MoveToContainingLine();
+      InlineCursor alt_line = alt.cursor;
+      alt_line.MoveToContainingLine();
+      if (alt_line == resolved_line) {
+        return alt;
+      }
+    }
+    return resolved;
+  }
+  return resolve_via_adjacent_child();
+}
+
+// Returns true when crossing from |offset| in |box| to |entry| in a visually
+// adjacent same-level text fragment |other| stays on the same caret stop:
+// - For non-text anchors: matching offset, or |box| and |other| straddling
+//   |position| across an opposite-direction isolate boundary.
+// - For both non-text and text anchors: a non-empty (start < end) gap of only
+//   opaque bidi control characters (e.g. isolate LRI/RLI/PDI markers).
+bool IsSameCaretStopAcrossBoundary(const VisualFragment& box,
+                                   const VisualFragment& other,
+                                   const PositionInFlatTree& position,
+                                   wtf_size_t offset,
+                                   wtf_size_t entry) {
+  if (!box.IsText() || !other.IsText()) {
+    return false;
+  }
+  if (!position.AnchorNode()->IsTextNode()) {
+    if (entry == offset) {
+      return true;
+    }
+    const PositionInFlatTree offset_pos = position.ToOffsetInAnchor();
+    const LayoutObject* box_lo = box.GetLayoutObject();
+    const LayoutObject* other_lo = other.GetLayoutObject();
+    // Use GetLayoutObject()->GetNode() directly so node-less leaves
+    // (::before/::after, ::first-letter) do not trigger the straddle check.
+    const Node* box_node = box_lo ? box_lo->GetNode() : nullptr;
+    const Node* other_node = other_lo ? other_lo->GetNode() : nullptr;
+    if (!offset_pos.IsNull() && box_node && other_node) {
+      const Node* before = offset_pos.ComputeNodeBeforePosition();
+      const Node* after = offset_pos.ComputeNodeAfterPosition();
+      if (before && after &&
+          ((FlatTreeTraversal::IsInclusiveDescendantOf(*box_node, *before) &&
+            FlatTreeTraversal::IsInclusiveDescendantOf(*other_node, *after)) ||
+           (FlatTreeTraversal::IsInclusiveDescendantOf(*box_node, *after) &&
+            FlatTreeTraversal::IsInclusiveDescendantOf(*other_node,
+                                                       *before)))) {
+        return true;
+      }
+    }
+  }
+  const OffsetMapping* mapping = OffsetMapping::GetFor(box.GetLayoutObject());
+  if (!mapping) {
+    return false;
+  }
+  // Check non-empty bidi-control-only gaps (both the boundary-offset span and
+  // the logical gap between fragments) for Text-node anchors and when the
+  // straddle check cannot run (e.g. a comment node or empty element between
+  // containers, or a node-less fragment). Requiring start < end avoids
+  // matching an empty logical gap (k, k) on a node-less leaf like ::after and
+  // leaves non-isolate inline formatting boundaries unchanged for Text anchors.
+  auto has_only_bidi_controls = [&](wtf_size_t start, wtf_size_t end) {
+    return start < end && end <= mapping->GetText().length() &&
+           mapping->HasBidiControlCharactersOnly(start, end);
+  };
+  const auto [start, end] = std::minmax(entry, offset);
+  if (has_only_bidi_controls(start, end)) {
+    return true;
+  }
+  if (box.TextEndOffset() < other.TextStartOffset()) {
+    return has_only_bidi_controls(box.TextEndOffset(), other.TextStartOffset());
+  }
+  if (other.TextEndOffset() < box.TextStartOffset()) {
+    return has_only_bidi_controls(other.TextEndOffset(), box.TextStartOffset());
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Fragment resolution — bypasses ComputeInlineCaretPosition to avoid bidi
 // adjustment that corrupts fragment identification at bidi boundaries.
@@ -142,7 +374,8 @@ class VisualFragment {
 VisualFragment FindFragmentForPosition(
     const PositionInFlatTree& position,
     wtf_size_t* out_offset,
-    std::optional<UBiDiLevel> bidi_level = std::nullopt) {
+    std::optional<UBiDiLevel> bidi_level = std::nullopt,
+    TextAffinity affinity = TextAffinity::kDownstream) {
   if (position.IsNull()) {
     return VisualFragment();
   }
@@ -162,15 +395,13 @@ VisualFragment FindFragmentForPosition(
     return VisualFragment();
   }
 
-  // Non-text nodes (element boundaries): use ComputeInlineCaretPosition as
-  // a fallback since the element itself won't have text fragments.
-  // NOTE: This applies BidiAdjustment, which we normally bypass. This is
-  // safe here because non-text nodes (e.g., <img>, <br>) don't have bidi
-  // boundary ambiguity — there's only one fragment to resolve to.
+  // Non-text anchors (element boundaries, positions inside a LayoutInline, or
+  // between isolates) go through ComputeCaretPositionSafe(), which unwraps
+  // non-atomic inline boxes and uses |bidi_level| to disambiguate boundaries.
   if (!node->IsTextNode()) {
-    PositionWithAffinity pos_with_affinity(dom_pos, TextAffinity::kDownstream);
+    PositionWithAffinity pos_with_affinity(dom_pos, affinity);
     InlineCaretPosition caret_pos =
-        ComputeInlineCaretPosition(pos_with_affinity);
+        ComputeCaretPositionSafe(pos_with_affinity, bidi_level);
     if (!caret_pos) {
       return VisualFragment();
     }
@@ -467,14 +698,15 @@ VisualMovementState ResolveStartState(
 
   // Try direct fragment resolution with bidi level disambiguation.
   wtf_size_t tc_offset = 0;
-  state.box = FindFragmentForPosition(position, &tc_offset, bidi_level);
+  state.box = FindFragmentForPosition(position, &tc_offset, bidi_level,
+                                      position_with_affinity.Affinity());
 
   if (!state.box.IsNull() && state.box.IsText()) {
     state.offset = tc_offset;
     return state;
   }
 
-  // Fallback: use ComputeInlineCaretPosition for atomic inlines and
+  // Fallback: use ComputeCaretPositionSafe for atomic inlines and
   // other non-text cases.
   Position dom_pos = ToPositionInDomTree(position);
   if (dom_pos.IsNull()) {
@@ -483,7 +715,8 @@ VisualMovementState ResolveStartState(
 
   PositionWithAffinity pos_with_affinity(dom_pos,
                                          position_with_affinity.Affinity());
-  InlineCaretPosition caret_pos = ComputeInlineCaretPosition(pos_with_affinity);
+  InlineCaretPosition caret_pos =
+      ComputeCaretPositionSafe(pos_with_affinity, bidi_level);
   if (!caret_pos) {
     return state;
   }
@@ -717,12 +950,14 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
         // Same-direction crossing: not a bidi boundary, just enter normally.
         // With raw positions (no VisiblePosition canonicalization), span
         // boundaries are handled correctly because the position is preserved
-        // exactly as computed. Check if the raw position is the same as
-        // the input position (which can happen when the entry offset is
-        // at the exact boundary between fragments in the same DOM node).
+        // exactly as computed. Check if the raw position matches the input
+        // position, or stays on the same caret stop for a container-anchored
+        // input (including isolate bidi-control-only gaps).
         VisualCaretMoveResult result = MakeTextResult(next, entry, aff);
         if (result.position.IsNotNull() &&
-            result.position.GetPosition() == position) {
+            (result.position.GetPosition() == position ||
+             IsSameCaretStopAcrossBoundary(box, next, position, offset,
+                                           entry))) {
           // Entry point is the same as current position. Advance
           // one grapheme into the next fragment.
           wtf_size_t advanced = entry;
@@ -865,11 +1100,13 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
         }
       } else {
         // Same-direction crossing: not a bidi boundary, just enter normally.
-        // Mirror of MoveRight: with raw positions, compare directly to detect
-        // same-position entries at fragment boundaries.
+        // Mirror of MoveRight: detect same-position entries and container-
+        // anchored boundaries (including isolate bidi-control-only gaps).
         VisualCaretMoveResult result = MakeTextResult(prev, entry, aff);
         if (result.position.IsNotNull() &&
-            result.position.GetPosition() == position) {
+            (result.position.GetPosition() == position ||
+             IsSameCaretStopAcrossBoundary(box, prev, position, offset,
+                                           entry))) {
           wtf_size_t retreated = entry;
           if (IsLtr(prev.Direction())) {
             retreated = PreviousGraphemeOffset(prev, entry);

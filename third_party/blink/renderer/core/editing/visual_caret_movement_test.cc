@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/editing/visual_caret_movement.h"
 
+#include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/position.h"
 #include "third_party/blink/renderer/core/editing/selection_modifier.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
@@ -78,9 +80,22 @@ class VisualCaretMovementTest : public EditingTestBase {
       scoped_bidi_visual_order_caret_movement_{true};
 };
 
-// All tests below run with BidiVisualOrderCaretMovement enabled via
-// ScopedBidiVisualOrderCaretMovementForTest (member of the fixture),
-// unless explicitly noted otherwise (e.g. FlagDisabled_LogicalModeUnchanged).
+// Note: BidiVisualOrderCaretMovement declares depends_on: ["BidiCaretAffinity"]
+// in runtime_enabled_features.json5, so tests running through
+// SelectionModifier/FrameSelection need ScopedBidiCaretAffinityForTest{true}
+// (via VisualCaretMovementAffinityTest below) to exercise visual movement.
+// Enabling BidiCaretAffinity on the base fixture causes 11 pre-existing
+// VisualCaretMovementTest failures left for a separate change.
+class VisualCaretMovementAffinityTest : public VisualCaretMovementTest {
+ protected:
+  void SetUp() override {
+    VisualCaretMovementTest::SetUp();
+    ASSERT_TRUE(RuntimeEnabledFeatures::BidiVisualOrderCaretMovementEnabled());
+  }
+
+ private:
+  ScopedBidiCaretAffinityForTest scoped_bidi_caret_affinity_{true};
+};
 
 // ===========================================================================
 // PureLtrText: Pure LTR Text (Baseline)
@@ -1297,6 +1312,427 @@ TEST_F(VisualCaretMovementTest, DirectApi_MoveLeftCrossLine) {
       MoveCaretVisuallyLeft(pos_with_aff, result.bidi_level);
   EXPECT_TRUE(cross_line.position.IsNotNull());
   EXPECT_NE(pos_with_aff.GetPosition(), cross_line.position.GetPosition());
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       DirectApi_ComputeCaretPositionSafeInsideInline) {
+  const SelectionInDomTree start_sel = SetSelectionTextToBody(
+      "<p contenteditable><span>|<span>abc</span></span></p>");
+  VisualCaretMoveResult right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(start_sel.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><span><span>a|bc</span></span></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(right.position.GetPosition())));
+
+  SetSelectionTextToBody(
+      "<p contenteditable><span id=\"outer\"><span>abc</span></span>|</p>");
+  Element* outer = QuerySelector("#outer");
+  PositionInFlatTree after_children =
+      ToPositionInFlatTree(Position::LastPositionInNode(*outer));
+  VisualCaretMoveResult left = MoveCaretVisuallyLeft(
+      {after_children, TextAffinity::kUpstream}, std::nullopt);
+  ASSERT_TRUE(left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><span id=\"outer\"><span>ab|c</span></span></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(left.position.GetPosition())));
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       DirectApi_ComputeCaretPositionSafeNonCulledInlineBox) {
+  // Wrap the styled span in a culled <b> to test inline-anchored positions
+  // routing through resolve_child() -> ComputeInlineCaretPosition{Before,After}
+  // Inline(), which returns a non-atomic FragmentItem::kBox for
+  // UnwrapInlineBoxCaretPosition() to unwrap. Also test direct AfterNode below.
+  const SelectionInDomTree end_sel = SetSelectionTextToBody(
+      "<p contenteditable><b><span id=\"box\" style=\"padding: 2px\">abc"
+      "</span>|</b></p>");
+  VisualCaretMoveResult left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(end_sel.Focus()), TextAffinity::kUpstream},
+      std::nullopt);
+  ASSERT_TRUE(left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><b><span id=\"box\" style=\"padding: 2px\">ab|c"
+      "</span></b></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(left.position.GetPosition())));
+
+  VisualCaretMoveResult right_at_end = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(end_sel.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(right_at_end.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><b><span id=\"box\" style=\"padding: 2px\">abc"
+      "</span>|</b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(right_at_end.position.GetPosition())));
+
+  // Direct AfterNode on a non-culled LayoutInline also produces kBox.
+  Element* box = QuerySelector("#box");
+  VisualCaretMoveResult direct_after_left =
+      MoveCaretVisuallyLeft({ToPositionInFlatTree(Position::AfterNode(*box)),
+                             TextAffinity::kUpstream},
+                            std::nullopt);
+  ASSERT_TRUE(direct_after_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><b><span id=\"box\" style=\"padding: 2px\">ab|c"
+      "</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(direct_after_left.position.GetPosition())));
+
+  const SelectionInDomTree start_sel = SetSelectionTextToBody(
+      "<p contenteditable><b>|<span style=\"padding: 2px\">abc</span></b></p>");
+  VisualCaretMoveResult right_from_start = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(start_sel.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(right_from_start.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><b><span style=\"padding: 2px\">a|bc</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(right_from_start.position.GetPosition())));
+
+  // RTL styled inline box (visual start is right edge, visual end is left).
+  const SelectionInDomTree rtl_start = SetSelectionTextToBody(
+      "<p contenteditable dir=\"rtl\"><b>"
+      "|<span style=\"padding: 2px\">\xD7\x90\xD7\x91\xD7\x92</span></b></p>");
+  VisualCaretMoveResult rtl_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(rtl_start.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(rtl_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\"><b>"
+      "<span style=\"padding: 2px\">\xD7\x90|\xD7\x91\xD7\x92</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(rtl_left.position.GetPosition())));
+
+  const SelectionInDomTree rtl_end = SetSelectionTextToBody(
+      "<p contenteditable dir=\"rtl\"><b>"
+      "<span style=\"padding: 2px\">\xD7\x90\xD7\x91\xD7\x92</span>|</b></p>");
+  VisualCaretMoveResult rtl_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(rtl_end.Focus()), TextAffinity::kUpstream},
+      std::nullopt);
+  ASSERT_TRUE(rtl_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\"><b>"
+      "<span style=\"padding: 2px\">\xD7\x90\xD7\x91|\xD7\x92</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(rtl_right.position.GetPosition())));
+
+  // Styled inline box ending with a forced <br>: unwrapping returns empty so
+  // callers fall back to logical movement instead of skipping past the break.
+  const SelectionInDomTree trailing_br = SetSelectionTextToBody(
+      "<p contenteditable><b><span style=\"padding: 2px\">abc<br></span>|"
+      "</b>def</p>");
+  VisualCaretMoveResult br_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(trailing_br.Focus()), TextAffinity::kUpstream},
+      std::nullopt);
+  EXPECT_TRUE(br_left.position.IsNull());
+
+  // Same for a culled inline ending with <br> (where ComputeInlineCaretPosition
+  // returns the <br> fragment directly rather than a kBox).
+  const SelectionInDomTree culled_trailing_br = SetSelectionTextToBody(
+      "<p contenteditable><b><span>abc<br></span>|</b>def</p>");
+  VisualCaretMoveResult culled_br_right =
+      MoveCaretVisuallyRight({ToPositionInFlatTree(culled_trailing_br.Focus()),
+                              TextAffinity::kDownstream},
+                             std::nullopt);
+  EXPECT_TRUE(culled_br_right.position.IsNull());
+  VisualCaretMoveResult culled_br_left =
+      MoveCaretVisuallyLeft({ToPositionInFlatTree(culled_trailing_br.Focus()),
+                             TextAffinity::kUpstream},
+                            std::nullopt);
+  EXPECT_TRUE(culled_br_left.position.IsNull());
+
+  // Explicit AfterNode on a culled inline ending with <br> returns null rather
+  // than falling through to resolve_via_adjacent_child() onto the next sibling.
+  SetSelectionTextToBody(
+      "<p contenteditable><span id=\"br_span\">|abc<br></span>"
+      "<span>def</span></p>");
+  Element* br_span = QuerySelector("#br_span");
+  ASSERT_NE(nullptr, br_span);
+  EXPECT_TRUE(MoveCaretVisuallyRight({PositionInFlatTree::AfterNode(*br_span),
+                                      TextAffinity::kDownstream},
+                                     std::nullopt)
+                  .position.IsNull());
+
+  // Direct <br> anchor (LayoutBR, not a LayoutInline) is still resolved so
+  // blank <br> lines keep working.
+  SetSelectionTextToBody("<p contenteditable>|abc<br><br id=\"blank\">def</p>");
+  Element* blank_br = QuerySelector("#blank");
+  ASSERT_NE(nullptr, blank_br);
+  EXPECT_TRUE(MoveCaretVisuallyRight({PositionInFlatTree::BeforeNode(*blank_br),
+                                      TextAffinity::kDownstream},
+                                     std::nullopt)
+                  .position.IsNotNull());
+
+  // FindFragmentForPosition() preserves kUpstream on AfterNode(<img>) instead
+  // of forcing kDownstream onto the following text fragment (under
+  // BidiCaretAffinity, kDownstream cannot resolve after an atomic inline).
+  SetSelectionTextToBody(
+      "<p contenteditable>"
+      "|a<img id=\"pic\" style=\"width: 10px; height: 10px\">def</p>");
+  Element* pic = QuerySelector("#pic");
+  ASSERT_NE(nullptr, pic);
+  VisualCaretMoveResult pic_left_down = MoveCaretVisuallyLeft(
+      {PositionInFlatTree::AfterNode(*pic), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(pic_left_down.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable>"
+      "a<img id=\"pic\" style=\"width: 10px; height: 10px\">|def</p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(pic_left_down.position.GetPosition())));
+  VisualCaretMoveResult pic_left = MoveCaretVisuallyLeft(
+      {PositionInFlatTree::AfterNode(*pic), TextAffinity::kUpstream},
+      std::nullopt);
+  ASSERT_TRUE(pic_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable>"
+      "a|<img id=\"pic\" style=\"width: 10px; height: 10px\">def</p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(pic_left.position.GetPosition())));
+
+  // Styled inline box with ::after generated text: the empty logical gap (k, k)
+  // between "abc" and the node-less ::after leaf must not skip the abc| stop.
+  const SelectionInDomTree after_pseudo = SetSelectionTextToBody(
+      "<style>#gen::after{content:\"X\"}</style>"
+      "<p contenteditable><span id=\"gen\" style=\"padding: 2px\">abc"
+      "</span>|</p>");
+  VisualCaretMoveResult after_pseudo_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(after_pseudo.Focus()), TextAffinity::kUpstream},
+      std::nullopt);
+  ASSERT_TRUE(after_pseudo_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<style>#gen::after{content:\"X\"}</style>"
+      "<p contenteditable><span id=\"gen\" style=\"padding: 2px\">abc|"
+      "</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(after_pseudo_left.position.GetPosition())));
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       DirectApi_ComputeCaretPositionSafeBetweenIsolates) {
+  const SelectionInDomTree selection = SetSelectionTextToBody(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">abc</span>|"
+      "<span style=\"unicode-bidi: isolate\">def</span></p>");
+  PositionInFlatTree pos = ToPositionInFlatTree(selection.Focus());
+
+  VisualCaretMoveResult right =
+      MoveCaretVisuallyRight({pos, TextAffinity::kDownstream}, std::nullopt);
+  ASSERT_TRUE(right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">abc</span>"
+      "<span style=\"unicode-bidi: isolate\">d|ef</span></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(right.position.GetPosition())));
+
+  VisualCaretMoveResult left =
+      MoveCaretVisuallyLeft({pos, TextAffinity::kUpstream}, std::nullopt);
+  ASSERT_TRUE(left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">ab|c</span>"
+      "<span style=\"unicode-bidi: isolate\">def</span></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(left.position.GetPosition())));
+
+  // Passing bidi_level=0 with kDownstream between LTR and isolated RTL
+  // siblings resolves to the LTR sibling via resolve_via_adjacent_child()
+  // for both block-anchored and inline-anchored offset positions.
+  const SelectionInDomTree mixed_block = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\"><span>abc</span>|"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span></p>");
+  VisualCaretMoveResult mixed_block_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(mixed_block.Focus()), TextAffinity::kDownstream},
+      /*input_bidi_level=*/0);
+  ASSERT_TRUE(mixed_block_left.position.IsNotNull());
+  EXPECT_FALSE(mixed_block_left.entered_bidi_run);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\"><span>ab|c</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(mixed_block_left.position.GetPosition())));
+
+  const SelectionInDomTree mixed_inline = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\"><b><span>abc</span>|"
+      "<span dir=\"rtl\" id=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span></b></p>");
+  VisualCaretMoveResult mixed_inline_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(mixed_inline.Focus()), TextAffinity::kDownstream},
+      /*input_bidi_level=*/0);
+  ASSERT_TRUE(mixed_inline_left.position.IsNotNull());
+  EXPECT_FALSE(mixed_inline_left.entered_bidi_run);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\"><b><span>ab|c</span>"
+      "<span dir=\"rtl\" id=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(mixed_inline_left.position.GetPosition())));
+
+  // An explicit BeforeNode anchor that resolves directly via
+  // ComputeInlineCaretPosition() stays on that element even when |bidi_level|
+  // mismatches, rather than falling back onto the preceding sibling.
+  Element* rtl_span = QuerySelector("#rtl");
+  VisualCaretMoveResult explicit_before_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(Position::BeforeNode(*rtl_span)),
+       TextAffinity::kDownstream},
+      /*input_bidi_level=*/0);
+  ASSERT_TRUE(explicit_before_right.position.IsNotNull());
+  EXPECT_FALSE(explicit_before_right.entered_bidi_run);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\"><b><span>abc</span>"
+      "<span dir=\"rtl\" id=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91|\xD7\x92</span></b></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(explicit_before_right.position.GetPosition())));
+
+  // Moving from between two adjacent opposite-direction isolates enters the
+  // target isolate immediately instead of stalling at its boundary.
+  const SelectionInDomTree rtl_isolates = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span>|"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94\xD7\x95</span></p>");
+  VisualCaretMoveResult rtl_isolates_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(rtl_isolates.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(rtl_isolates_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90|\xD7\x91\xD7\x92</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94\xD7\x95</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(rtl_isolates_left.position.GetPosition())));
+
+  VisualCaretMoveResult rtl_isolates_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(rtl_isolates.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(rtl_isolates_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94|\xD7\x95</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(rtl_isolates_right.position.GetPosition())));
+
+  // Mirror: two adjacent LTR isolates inside an RTL block (MoveRight crosses).
+  const SelectionInDomTree ltr_isolates = SetSelectionTextToBody(
+      "<p contenteditable dir=\"rtl\">"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">abc</span>|"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">def</span></p>");
+  VisualCaretMoveResult ltr_isolates_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(ltr_isolates.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(ltr_isolates_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\">"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">a|bc</span>"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">def</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(ltr_isolates_right.position.GetPosition())));
+
+  VisualCaretMoveResult ltr_isolates_left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(ltr_isolates.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(ltr_isolates_left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\">"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">abc</span>"
+      "<span dir=\"ltr\" style=\"unicode-bidi: isolate\">de|f</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(ltr_isolates_left.position.GetPosition())));
+
+  // Comment node between adjacent isolates bypasses the straddle check,
+  // exercising the non-empty bidi-control-only minmax and logical-gap branches.
+  const SelectionInDomTree ltr_comment = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">"
+      "<span style=\"unicode-bidi: isolate\">abc</span>|<!---->"
+      "<span style=\"unicode-bidi: isolate\">def</span></p>");
+  VisualCaretMoveResult ltr_comment_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(ltr_comment.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(ltr_comment_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span style=\"unicode-bidi: isolate\">abc</span><!---->"
+      "<span style=\"unicode-bidi: isolate\">d|ef</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(ltr_comment_right.position.GetPosition())));
+
+  const SelectionInDomTree rtl_comment = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span>|<!---->"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94\xD7\x95</span></p>");
+  VisualCaretMoveResult rtl_comment_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(rtl_comment.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(rtl_comment_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span><!---->"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94|\xD7\x95</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(rtl_comment_right.position.GetPosition())));
+
+  // Continuous keyboard movement (Text-node anchors via SelectionModifier)
+  // across adjacent isolates makes progress on every keystroke without stalling
+  // on the opaque isolate bidi-control gap.
+  const SelectionInDomTree ltr_walk_sel = SetSelectionTextToBody(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">ab|c</span>"
+      "<span style=\"unicode-bidi: isolate\">def</span></p>");
+  SelectionModifier ltr_walk(GetFrame(), ltr_walk_sel);
+  EXPECT_EQ(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">abc|</span>"
+      "<span style=\"unicode-bidi: isolate\">def</span></p>",
+      MoveRight(ltr_walk));
+  EXPECT_EQ(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">abc</span>"
+      "<span style=\"unicode-bidi: isolate\">d|ef</span></p>",
+      MoveRight(ltr_walk));
+  EXPECT_EQ(
+      "<p contenteditable><span style=\"unicode-bidi: isolate\">abc</span>"
+      "<span style=\"unicode-bidi: isolate\">de|f</span></p>",
+      MoveRight(ltr_walk));
+
+  const SelectionInDomTree rtl_walk_sel = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94|\xD7\x95</span></p>");
+  SelectionModifier rtl_walk(GetFrame(), rtl_walk_sel);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90\xD7\x91\xD7\x92</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94\xD7\x95|</span></p>",
+      MoveLeft(rtl_walk));
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x90|\xD7\x91\xD7\x92</span>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate\">"
+      "\xD7\x93\xD7\x94\xD7\x95</span></p>",
+      MoveLeft(rtl_walk));
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       Affinity_SelectionModifierAndEditableRoot) {
+  const SelectionInDomTree selection =
+      SetSelectionTextToBody("<p contenteditable>|abc</p>");
+  SelectionModifier modifier(GetFrame(), selection);
+  EXPECT_EQ("<p contenteditable>a|bc</p>", MoveRight(modifier));
+  EXPECT_EQ(QuerySelector("p"),
+            RootEditableElementOf(modifier.Selection().AsSelection().Focus()));
 }
 
 }  // namespace blink

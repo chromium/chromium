@@ -79,8 +79,8 @@ CORE_EXPORT bool IsRichlyEditable(const Node&);
 
 CORE_EXPORT bool IsRootEditableElement(const Node&);
 CORE_EXPORT Element* RootEditableElement(const Node&);
-Element* RootEditableElementOf(const Position&);
-Element* RootEditableElementOf(const PositionInFlatTree&);
+CORE_EXPORT Element* RootEditableElementOf(const Position&);
+CORE_EXPORT Element* RootEditableElementOf(const PositionInFlatTree&);
 // Returns the text control enclosing |position| if the caret may be shown and
 // moved with the keyboard inside of it even when the text control isn't
 // editable, e.g. a readonly <input>. Returns nullptr if the text control is
