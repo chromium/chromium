@@ -2745,7 +2745,6 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/1181596")
     public void test_iframeAriaHidden() {
         performHtmlIframeTest("iframe-aria-hidden.html");
     }
