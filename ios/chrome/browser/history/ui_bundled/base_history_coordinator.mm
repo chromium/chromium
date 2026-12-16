@@ -63,14 +63,6 @@
 
   ProfileIOS* profile = self.profile;
 
-  // Initialize and set HistoryMediator.
-  _mediator = [[HistoryMediator alloc]
-      initWithFaviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
-                                profile)
-                prefService:profile->GetPrefs()];
-  _mediator.consumer = self.viewController;
-  self.viewController.imageDataSource = _mediator;
-
   // Initialize and configure HistoryServices.
   _browsingHistoryDriverDelegate =
       std::make_unique<IOSBrowsingHistoryDriverDelegateBridge>(
@@ -88,6 +80,16 @@
                           : nullptr,
       /*critical_action_provider=*/nullptr);
   self.viewController.historyService = _browsingHistoryService.get();
+
+  // Initialize and set HistoryMediator.
+  _mediator = [[HistoryMediator alloc]
+       initWithFaviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
+                                 profile)
+                 prefService:profile->GetPrefs()
+      browsingHistoryService:_browsingHistoryService.get()];
+  _mediator.consumer = self.viewController;
+  self.viewController.imageDataSource = _mediator;
+  self.viewController.mutator = _mediator;
 
   self.viewController.presentationDelegate = self.presentationDelegate;
 }

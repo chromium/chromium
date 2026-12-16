@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/history/ui_bundled/history_entry_inserter.h"
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item.h"
 #import "ios/chrome/browser/history/ui_bundled/history_menu_provider.h"
+#import "ios/chrome/browser/history/ui_bundled/history_mutator.h"
 #import "ios/chrome/browser/history/ui_bundled/history_table_view_controller_delegate.h"
 #import "ios/chrome/browser/history/ui_bundled/history_ui_constants.h"
 #import "ios/chrome/browser/history/ui_bundled/history_util.h"
@@ -91,8 +92,6 @@ enum class IndicatorState {
 
 // Section identifier for the header (sync information) section.
 const NSInteger kEntriesStatusSectionIdentifier = kSectionIdentifierEnumZero;
-// Maximum number of entries to retrieve in a single query to history service.
-const int kMaxFetchCount = 100;
 // Separation space between sections.
 const CGFloat kSeparationSpaceBetweenSections = 9;
 
@@ -277,11 +276,7 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
 // recent results are fetched, otherwise the results more recent than the
 // previous query will be returned.
 - (void)fetchHistoryForQuery:(NSString*)query continuation:(BOOL)continuation {
-  if (!self.browser) {
-    return;
-  }
-
-  if (!self.historyService) {
+  if (!self.browser || !self.historyService || !self.mutator) {
     return;
   }
 
@@ -326,17 +321,7 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
   } else if (!fetchAllHistory) {
     _initialLoadTimer.reset();
   }
-  std::u16string queryString =
-      fetchAllHistory ? std::u16string() : base::SysNSStringToUTF16(query);
-  history::QueryOptions options;
-  options.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
-  options.duplicate_policy =
-      fetchAllHistory ? history::QueryOptions::REMOVE_DUPLICATES_PER_DAY
-                      : history::QueryOptions::REMOVE_ALL_DUPLICATES;
-  options.max_count = kMaxFetchCount;
-  options.matching_algorithm =
-      query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
-  self.historyService->QueryHistory(queryString, options);
+  [self.mutator queryHistoryWithSearchText:query];
 }
 
 - (void)updateTableViewAfterDeletingEntries {

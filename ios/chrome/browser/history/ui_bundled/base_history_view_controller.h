@@ -17,6 +17,7 @@ enum class UrlLoadStrategy;
 @class ActionSheetCoordinator;
 @protocol TableViewFaviconDataSource;
 @protocol HistoryMenuProvider;
+@protocol HistoryMutator;
 @protocol HistoryTableViewControllerDelegate;
 @protocol HistoryPresentationDelegate;
 
@@ -33,6 +34,8 @@ using history::BrowsingHistoryService;
 // Abstraction to communicate with HistoryService and WebHistoryService.
 // Not owned by HistoryTableViewController.
 @property(nonatomic, assign) history::BrowsingHistoryService* historyService;
+// Mutator used to start history queries.
+@property(nonatomic, weak) id<HistoryMutator> mutator;
 // Opaque instructions on how to open urls.
 @property(nonatomic) UrlLoadStrategy loadStrategy;
 // Delegate for this HistoryTableView.

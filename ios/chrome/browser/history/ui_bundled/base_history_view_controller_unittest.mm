@@ -19,6 +19,7 @@
 #import "components/history/core/browser/features.h"
 #import "ios/chrome/browser/history/ui_bundled/base_history_view_controller+subclassing.h"
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item.h"
+#import "ios/chrome/browser/history/ui_bundled/history_mutator.h"
 #import "ios/chrome/browser/history/ui_bundled/history_table_view_controller.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -27,6 +28,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/table_view_favicon_data_source.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #import "url/gurl.h"
 
@@ -57,6 +59,19 @@ class FakeBrowsingHistoryService : public history::BrowsingHistoryService {
 
 @end
 
+// Fake mutator recording the history queries started by the view controller.
+@interface FakeHistoryMutator : NSObject <HistoryMutator>
+@property(nonatomic, assign) NSUInteger queryCount;
+@property(nonatomic, copy) NSString* lastSearchText;
+@end
+
+@implementation FakeHistoryMutator
+- (void)queryHistoryWithSearchText:(NSString*)searchText {
+  self.queryCount++;
+  self.lastSearchText = searchText;
+}
+@end
+
 // Fake data source to capture the asynchronous favicon completion block.
 @interface FakeFaviconDataSource : NSObject <TableViewFaviconDataSource>
 @property(nonatomic, copy) void (^completionBlock)(FaviconAttributes*, bool);
@@ -78,6 +93,7 @@ class BaseHistoryViewControllerTest
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     favicon_data_source_ = [[FakeFaviconDataSource alloc] init];
+    mutator_ = [[FakeHistoryMutator alloc] init];
     browsing_history_service_ = std::make_unique<FakeBrowsingHistoryService>();
 
     CreateController();
@@ -87,6 +103,7 @@ class BaseHistoryViewControllerTest
     history_controller_.browser = browser_.get();
     history_controller_.imageDataSource = favicon_data_source_;
     history_controller_.historyService = browsing_history_service_.get();
+    history_controller_.mutator = mutator_;
   }
 
   void TearDown() override {
@@ -131,6 +148,7 @@ class BaseHistoryViewControllerTest
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   FakeFaviconDataSource* favicon_data_source_;
+  FakeHistoryMutator* mutator_;
   std::unique_ptr<FakeBrowsingHistoryService> browsing_history_service_;
   BaseHistoryViewController* history_controller_;
 };
@@ -385,4 +403,49 @@ TEST_F(BaseHistoryViewControllerTest,
 
   [history_controller_ historyEntryItemDidRequestDelete:item];
   EXPECT_EQ(nil, history_controller_.tableView.indexPathForSelectedRow);
+}
+
+// Tests that new history queries are routed through the mutator with the
+// search text, and that continuations do not start a new query.
+TEST_F(BaseHistoryViewControllerTest, NewQueriesAreRoutedThroughMutator) {
+  CheckController();
+
+  [history_controller_ showHistoryMatchingQuery:nil];
+  EXPECT_EQ(1U, mutator_.queryCount);
+  EXPECT_EQ(nil, mutator_.lastSearchText);
+  EXPECT_TRUE(history_controller_.loading);
+
+  BrowsingHistoryService::QueryResultsInfo query_results_info;
+  [history_controller_ historyQueryWasCompletedWithResults:{}
+                                          queryResultsInfo:query_results_info
+                                       continuationClosure:base::DoNothing()];
+  [history_controller_ fetchHistoryForQuery:nil continuation:YES];
+  EXPECT_EQ(1U, mutator_.queryCount);
+
+  [history_controller_ showHistoryMatchingQuery:@"search_text"];
+  EXPECT_EQ(2U, mutator_.queryCount);
+  EXPECT_NSEQ(@"search_text", mutator_.lastSearchText);
+}
+
+// Tests that no query is started once the view controller has been detached
+// from the browser.
+TEST_F(BaseHistoryViewControllerTest, NoQueryAfterDetach) {
+  CheckController();
+
+  [history_controller_ detachFromBrowser];
+  [history_controller_ showHistoryMatchingQuery:nil];
+
+  EXPECT_EQ(0U, mutator_.queryCount);
+  EXPECT_FALSE(history_controller_.loading);
+}
+
+// Tests that no query is started without a mutator.
+TEST_F(BaseHistoryViewControllerTest, NoQueryWithoutMutator) {
+  CheckController();
+  history_controller_.mutator = nil;
+
+  [history_controller_ showHistoryMatchingQuery:nil];
+
+  EXPECT_EQ(0U, mutator_.queryCount);
+  EXPECT_FALSE(history_controller_.loading);
 }
