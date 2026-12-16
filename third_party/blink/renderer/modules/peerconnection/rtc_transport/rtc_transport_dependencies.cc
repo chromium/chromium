@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
+#include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
@@ -171,6 +172,7 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
                                                    PassKey)
     : Supplement(context),
       ExecutionContextLifecycleObserver(&context),
+      p2p_socket_dispatcher_(P2PSocketDispatcher::From(context)),
       webrtc_environment_(webrtc::EnvironmentFactory().Create()) {
   // Start initialization on the network thread.
   PostCrossThreadTask(
@@ -178,7 +180,7 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
       CrossThreadBindOnce(
           [](CrossThreadHandle<RtcTransportDependencies>
                  rtc_transport_dependencies,
-             scoped_refptr<P2PSocketDispatcher> p2p_socket_dispatcher,
+             P2PSocketDispatcher* p2p_socket_dispatcher,
              scoped_refptr<base::SequencedTaskRunner> task_runner) {
             std::unique_ptr<IpcNetworkManager, NetworkThreadDeleter>
                 network_manager(new IpcNetworkManager(
@@ -195,7 +197,8 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
                     MakeUnwrappingCrossThreadHandle(rtc_transport_dependencies),
                     std::move(network_manager), std::move(socket_factory)));
           },
-          MakeCrossThreadHandle(this), P2PSocketDispatcher::From(context),
+          MakeCrossThreadHandle(this),
+          CrossThreadPersistent(p2p_socket_dispatcher_.Get()),
           context.GetTaskRunner(TaskType::kNetworking)));
 }
 
@@ -265,6 +268,7 @@ void RtcTransportDependencies::ContextDestroyed() {
 void RtcTransportDependencies::Trace(Visitor* visitor) const {
   Supplement<ExecutionContext>::Trace(visitor);
   ExecutionContextLifecycleObserver::Trace(visitor);
+  visitor->Trace(p2p_socket_dispatcher_);
 }
 
 }  // namespace blink

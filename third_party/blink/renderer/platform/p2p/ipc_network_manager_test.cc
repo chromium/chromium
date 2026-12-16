@@ -7,11 +7,11 @@
 #include <algorithm>
 #include <memory>
 
-#include "base/memory/scoped_refptr.h"
 #include "net/base/ip_address.h"
 #include "net/base/network_change_notifier.h"
 #include "net/base/network_interfaces.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/p2p/network_list_manager.h"
 #include "third_party/webrtc/rtc_base/mdns_responder_interface.h"
 
@@ -19,7 +19,9 @@ namespace blink {
 
 namespace {
 
-class MockP2PSocketDispatcher : public NetworkListManager {
+class MockP2PSocketDispatcher
+    : public GarbageCollected<MockP2PSocketDispatcher>,
+      public NetworkListManager {
  public:
   void AddNetworkListObserver(
       blink::NetworkListObserver* network_list_observer) override {
@@ -33,8 +35,9 @@ class MockP2PSocketDispatcher : public NetworkListManager {
 
   int ObserverCount() const { return observer_count_; }
 
- protected:
-  ~MockP2PSocketDispatcher() override = default;
+  void Trace(Visitor* visitor) const override {
+    NetworkListManager::Trace(visitor);
+  }
 
  private:
   int observer_count_ = 0;
@@ -60,15 +63,15 @@ static const char kIPv4MappedAddrString[] = "::ffff:38.32.0.0";
 class IpcNetworkManagerTest : public testing::Test {
  public:
   IpcNetworkManagerTest()
-      : network_list_manager_(base::MakeRefCounted<MockP2PSocketDispatcher>()),
+      : network_list_manager_(MakeGarbageCollected<MockP2PSocketDispatcher>()),
         network_manager_(std::make_unique<IpcNetworkManager>(
-            network_list_manager_,
+            network_list_manager_.Get(),
             std::make_unique<EmptyMdnsResponder>())) {}
 
   ~IpcNetworkManagerTest() override { network_manager_->ContextDestroyed(); }
 
  protected:
-  scoped_refptr<MockP2PSocketDispatcher> network_list_manager_;
+  Persistent<MockP2PSocketDispatcher> network_list_manager_;
   std::unique_ptr<IpcNetworkManager> network_manager_;
 };
 

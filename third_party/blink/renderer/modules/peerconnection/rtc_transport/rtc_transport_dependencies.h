@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/p2p/port_allocator.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
@@ -25,6 +26,7 @@ namespace blink {
 
 class IpcNetworkManager;
 class IpcPacketSocketFactory;
+class P2PSocketDispatcher;
 
 class MODULES_EXPORT RtcTransportDependencies
     : public GarbageCollected<RtcTransportDependencies>,
@@ -70,6 +72,7 @@ class MODULES_EXPORT RtcTransportDependencies
   Vector<base::OnceClosure> initialized_callback_list_;
   void RunOnceInitialized(base::OnceClosure initialized_callback);
 
+  Member<P2PSocketDispatcher> p2p_socket_dispatcher_;
   std::unique_ptr<IpcNetworkManager, NetworkThreadDeleter> network_manager_;
   std::unique_ptr<IpcPacketSocketFactory, NetworkThreadDeleter> socket_factory_;
 
