@@ -9,14 +9,15 @@
 
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
+#include <utility>
 
 #include "base/uuid.h"
 #include "base/values.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "crypto/hash.h"
 #include "crypto/obsolete/md5.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace bookmarks {
 
@@ -57,7 +58,7 @@ class BookmarkCodec {
   // itself contained id collisions, noticeable via `ids_reassigned()` returning
   // true.
   bool Decode(const base::DictValue& value,
-              std::set<int64_t> already_assigned_ids,
+              absl::flat_hash_set<int64_t> already_assigned_ids,
               BookmarkNode* bb_node,
               BookmarkNode* other_folder_node,
               BookmarkNode* mobile_folder_node,
@@ -87,7 +88,12 @@ class BookmarkCodec {
     return computed_sha256_checksum_;
   }
 
-  std::set<int64_t> release_assigned_ids() { return std::move(ids_); }
+  absl::flat_hash_set<int64_t> release_assigned_ids() {
+    // Use `std::exchange` instead of `std::move` on Abseil sets so `ids_` is
+    // left in a valid empty state rather than a moved-from state that triggers
+    // sanitizer checks under `ABSL_SWISSTABLE_ENABLE_GENERATIONS`.
+    return std::exchange(ids_, {});
+  }
 
   // Names of the various keys written to the Value.
   static const char kRootsKey[];
@@ -192,11 +198,11 @@ class BookmarkCodec {
 
   // Contains the id of each of the nodes found in the file. Used to determine
   // if we have duplicates.
-  std::set<int64_t> ids_;
+  absl::flat_hash_set<int64_t> ids_;
 
   // Contains the UUID of each of the nodes found in the file. Used to determine
   // if we have duplicates.
-  std::set<base::Uuid> uuids_;
+  absl::flat_hash_set<base::Uuid, base::UuidHash> uuids_;
 
   // MD5 context used to compute MD5 hash of all bookmark data.
   crypto::obsolete::Md5 md5_hasher_;

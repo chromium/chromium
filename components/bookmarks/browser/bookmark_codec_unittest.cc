@@ -9,8 +9,10 @@
 
 #include <limits>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -31,6 +33,7 @@
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace bookmarks {
 namespace {
@@ -171,14 +174,14 @@ class BookmarkCodecTest : public testing::Test {
 
   bool Decode(BookmarkCodec* codec,
               const base::DictValue& value,
-              std::set<int64_t> already_assigned_ids,
+              absl::flat_hash_set<int64_t> already_assigned_ids,
               BookmarkModel* model,
               std::string* sync_metadata_str) {
     int64_t max_id;
     bool result = codec->Decode(
-        value, already_assigned_ids, AsMutable(model->bookmark_bar_node()),
-        AsMutable(model->other_node()), AsMutable(model->mobile_node()),
-        &max_id, sync_metadata_str);
+        value, std::move(already_assigned_ids),
+        AsMutable(model->bookmark_bar_node()), AsMutable(model->other_node()),
+        AsMutable(model->mobile_node()), &max_id, sync_metadata_str);
     model->set_next_node_id(max_id);
 
     // Because the model is created by `TestBookmarkClient::CreateModel()`, the
@@ -307,7 +310,7 @@ TEST_F(BookmarkCodecTest, DecodeModel) {
   EXPECT_FALSE(decoder.ids_reassigned());
   EXPECT_FALSE(decoder.required_recovery());
   EXPECT_EQ(decoder.release_assigned_ids(),
-            std::set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10}));
+            absl::flat_hash_set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10}));
   EXPECT_EQ(11, decoded_model->next_node_id());
 
   // Compare with the content of model_with_sync_metadata_1.json.
@@ -487,7 +490,7 @@ TEST_F(BookmarkCodecTest, DecodeWithDuplicateIds) {
               ElementsAre(Pair(4, 11)));
 
   EXPECT_EQ(decoder.release_assigned_ids(),
-            std::set<int64_t>({1, 3, 4, 5, 6, 7, 9, 10, 11}));
+            absl::flat_hash_set<int64_t>({1, 3, 4, 5, 6, 7, 9, 10, 11}));
   EXPECT_EQ(12, decoded_model->next_node_id());
 }
 
@@ -510,8 +513,9 @@ TEST_F(BookmarkCodecTest, DecodeWithAlreadyAssignedIds) {
   EXPECT_TRUE(decoder.ids_reassigned());
   EXPECT_TRUE(decoder.required_recovery());
 
-  EXPECT_EQ(decoder.release_assigned_ids(),
-            std::set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13}));
+  EXPECT_EQ(
+      decoder.release_assigned_ids(),
+      absl::flat_hash_set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13}));
   EXPECT_EQ(14, decoded_model->next_node_id());
 }
 
@@ -534,9 +538,36 @@ TEST_F(BookmarkCodecTest, DecodeWithDuplicateIdsAndAlreadyAssignedIds) {
   EXPECT_TRUE(decoder.ids_reassigned());
   EXPECT_TRUE(decoder.required_recovery());
 
-  EXPECT_EQ(decoder.release_assigned_ids(),
-            std::set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13}));
+  EXPECT_EQ(
+      decoder.release_assigned_ids(),
+      absl::flat_hash_set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13}));
   EXPECT_EQ(14, decoded_model->next_node_id());
+}
+
+TEST_F(BookmarkCodecTest, DecodeWithAlreadyAssignedIdsExceedingFileMaxId) {
+  base::FilePath test_file =
+      GetTestDataDir().AppendASCII("bookmarks/model_with_sync_metadata_1.json");
+  ASSERT_TRUE(base::PathExists(test_file));
+
+  JSONFileValueDeserializer deserializer(test_file);
+  std::unique_ptr<base::Value> root =
+      deserializer.Deserialize(nullptr, nullptr);
+
+  std::unique_ptr<BookmarkModel> decoded_model(
+      TestBookmarkClient::CreateModel());
+  BookmarkCodec decoder;
+  EXPECT_TRUE(Decode(&decoder, *(root->GetIfDict()),
+                     /*already_assigned_ids=*/{1, 50, 2}, decoded_model.get(),
+                     /*sync_metadata_str=*/nullptr));
+
+  EXPECT_TRUE(decoder.ids_reassigned());
+  EXPECT_TRUE(decoder.required_recovery());
+
+  EXPECT_EQ(
+      decoder.release_assigned_ids(),
+      absl::flat_hash_set<int64_t>({1, 2, 3, 4, 5, 6, 7, 9, 10, 50, 51, 52}));
+  EXPECT_TRUE(decoder.release_assigned_ids().empty());
+  EXPECT_EQ(53, decoded_model->next_node_id());
 }
 
 TEST_F(BookmarkCodecTest, EncodeAndDecodeMetaInfo) {

@@ -32,6 +32,7 @@
 #include "components/bookmarks/common/bookmark_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "crypto/hash.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -152,7 +153,7 @@ base::DictValue BookmarkCodec::Encode(const BookmarkNode* bookmark_bar_node,
 }
 
 bool BookmarkCodec::Decode(const base::DictValue& value,
-                           std::set<int64_t> already_assigned_ids,
+                           absl::flat_hash_set<int64_t> already_assigned_ids,
                            BookmarkNode* bb_node,
                            BookmarkNode* other_folder_node,
                            BookmarkNode* mobile_folder_node,
@@ -163,7 +164,10 @@ bool BookmarkCodec::Decode(const base::DictValue& value,
   }
 
   ids_ = std::move(already_assigned_ids);
-  maximum_id_ = ids_.empty() ? 0 : std::max<int64_t>(0, *ids_.rbegin());
+  maximum_id_ = 0;
+  for (int64_t id : ids_) {
+    maximum_id_ = std::max(maximum_id_, id);
+  }
   uuids_ = {base::Uuid::ParseLowercase(kRootNodeUuid),
             base::Uuid::ParseLowercase(kBookmarkBarNodeUuid),
             base::Uuid::ParseLowercase(kOtherBookmarksNodeUuid),
@@ -335,12 +339,11 @@ void BookmarkCodec::DecodeNode(const base::DictValue& value,
 
     // Guard against UUID collisions, which would violate BookmarkModel's
     // invariant that each UUID is unique.
-    if (uuids_.contains(uuid)) {
+    if (!uuids_.insert(uuid).second) {
       uuid = base::Uuid::GenerateRandomV4();
       uuids_reassigned_ = true;
+      uuids_.insert(uuid);
     }
-
-    uuids_.insert(uuid);
   }
 
   ASSIGN_OR_RETURN(std::string_view type_string, value.FindStr(kTypeKey),

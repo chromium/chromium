@@ -28,6 +28,7 @@
 #include "components/bookmarks/common/url_load_stats.h"
 #include "components/bookmarks/common/user_folder_load_stats.h"
 #include "components/os_crypt/async/common/encryptor.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace bookmarks {
 
@@ -216,7 +217,7 @@ std::unique_ptr<BookmarkLoadDetails> LoadBookmarks(
     ModelLoader::SaveSingleFileCallback save_account_single_file_callback) {
   auto details = std::make_unique<BookmarkLoadDetails>();
 
-  std::set<int64_t> ids_assigned_to_account_nodes;
+  absl::flat_hash_set<int64_t> ids_assigned_to_account_nodes;
 
   // Decode account bookmarks (if any). Doing this before decoding
   // local-or-syncable ones is interesting because, in case there are ID
