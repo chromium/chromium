@@ -11,11 +11,15 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabLayout;
@@ -39,6 +43,7 @@ public class StubTabModelUnitTest {
                     Arrays.asList(
                             "getTabModelType",
                             "getProfile",
+                            "getOriginalProfile",
                             "getUserDataHost",
                             "isIncognito",
                             "isOffTheRecord",
@@ -235,5 +240,23 @@ public class StubTabModelUnitTest {
                 () -> stubTabModel.setSplitTabVisualData(splitTabId, splitTabVisualData));
         assertNull(stubTabModel.getSplitTabData(splitTabId));
         assertTrue(stubTabModel.listSplits().isEmpty());
+    }
+
+    @Test
+    public void testGetOriginalProfileDefaultBehavior() {
+        var nullProfileModel = new StubTabModel(/* isIncognito= */ true, /* profile= */ null);
+        assertNull(nullProfileModel.getOriginalProfile());
+
+        Profile regularProfile = mock(Profile.class);
+        var regularModel = new StubTabModel(/* isIncognito= */ false, regularProfile);
+        assertEquals(regularProfile, regularModel.getOriginalProfile());
+        verify(regularProfile, never()).getOriginalProfile();
+
+        Profile originalProfile = mock(Profile.class);
+        Profile otrProfile = mock(Profile.class);
+        when(otrProfile.isOffTheRecord()).thenReturn(true);
+        when(otrProfile.getOriginalProfile()).thenReturn(originalProfile);
+        var otrModel = new StubTabModel(/* isIncognito= */ true, otrProfile);
+        assertEquals(originalProfile, otrModel.getOriginalProfile());
     }
 }

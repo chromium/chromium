@@ -79,6 +79,18 @@ public interface TabModel extends TabList {
     @Nullable Profile getProfile();
 
     /**
+     * Returns the original (non-off-the-record) profile that owns this model, or {@code null} if
+     * unavailable (e.g. {@link EmptyTabModel}). Unlike {@link #getProfile()}, an empty incognito
+     * model may still return its owning original profile without creating an off-the-record
+     * profile.
+     */
+    default @Nullable Profile getOriginalProfile() {
+        Profile profile = getProfile();
+        if (profile == null) return null;
+        return profile.isOffTheRecord() ? profile.getOriginalProfile() : profile;
+    }
+
+    /**
      * Returns the {@link UserDataHost} associated with this {@link TabModel}, or {@code null} if
      * this model does not support per-model user data (e.g., {@link EmptyTabModel}) or has been
      * destroyed.

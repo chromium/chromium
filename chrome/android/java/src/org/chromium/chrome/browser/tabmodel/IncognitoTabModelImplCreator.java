@@ -10,6 +10,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabModelImpl.IncognitoTabModelDelegate;
@@ -108,5 +109,10 @@ class IncognitoTabModelImplCreator implements IncognitoTabModelDelegate {
     @Override
     public TabCreator getIncognitoTabCreator() {
         return mIncognitoTabCreator;
+    }
+
+    @Override
+    public Profile getOriginalProfile() {
+        return mProfileProvider.getOriginalProfile();
     }
 }

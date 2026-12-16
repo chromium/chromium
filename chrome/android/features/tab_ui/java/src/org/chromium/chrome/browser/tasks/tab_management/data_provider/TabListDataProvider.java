@@ -14,6 +14,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabModel;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupColorUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils;
@@ -41,6 +43,13 @@ public abstract class TabListDataProvider {
     private final @Nullable NullableObservableSupplier<TabModel> mHighlightTabModelSupplier;
     private final Callback<@Nullable TabModel> mOnHighlightTabModelChanged =
             model -> refreshHighlight();
+    private final IncognitoTabModelObserver mIncognitoTabModelObserver =
+            new IncognitoTabModelObserver() {
+                @Override
+                public void onIncognitoModelCreated() {
+                    assertModelsSupported(mAttachedTabModels);
+                }
+            };
 
     /**
      * The models currently observed, in the order they were attached, with each tab ID held by at
@@ -206,6 +215,7 @@ public abstract class TabListDataProvider {
         // The provider only attaches to models between requestDataReset() and stop(), but the
         // mediator also asks while the list is hidden, so read the supplier's list instead.
         List<TabModel> models = mTabModelListSupplier.get();
+        assert haveSameProfile(models) : "All TabModels in one list must share one Profile.";
         return !models.isEmpty() && models.get(0).isIncognitoBranded();
     }
 
@@ -216,7 +226,9 @@ public abstract class TabListDataProvider {
      */
     public @Nullable Profile getProfile() {
         // Reads the supplier's list for the same reason as isIncognitoBranded().
-        for (TabModel model : mTabModelListSupplier.get()) {
+        List<TabModel> models = mTabModelListSupplier.get();
+        assert haveSameProfile(models) : "All TabModels in one list must share one Profile.";
+        for (TabModel model : models) {
             Profile profile = model.getProfile();
             if (profile != null) return profile;
         }
@@ -851,6 +863,7 @@ public abstract class TabListDataProvider {
 
     private void attachToModels(List<TabModel> models) {
         if (hasSameModels(models) || mTabModelObserver == null) return;
+        assertModelsSupported(models);
         detachFromAttachedModels();
         for (TabModel model : models) {
             attachToModel(model);
@@ -872,6 +885,9 @@ public abstract class TabListDataProvider {
         if (mTabGroupObserver != null) {
             model.addTabGroupObserver(mTabGroupObserver);
         }
+        if (supportsMultipleModels() && model instanceof IncognitoTabModel incognitoModel) {
+            incognitoModel.addIncognitoObserver(mIncognitoTabModelObserver);
+        }
         mAttachedTabModels.add(model);
         if (!model.isTabStateInitialized()) mLoadingTabModels.add(model);
     }
@@ -882,6 +898,9 @@ public abstract class TabListDataProvider {
         }
         if (mTabGroupObserver != null) {
             model.removeTabGroupObserver(mTabGroupObserver);
+        }
+        if (supportsMultipleModels() && model instanceof IncognitoTabModel incognitoModel) {
+            incognitoModel.removeIncognitoObserver(mIncognitoTabModelObserver);
         }
         mAttachedTabModels.remove(model);
         mLoadingTabModels.remove(model);
@@ -944,26 +963,38 @@ public abstract class TabListDataProvider {
 
     /**
      * Returns whether every model in {@code models} has the same off-the-record and incognito
-     * branded state, and every model that has a profile has the same one.
+     * branded state, every model that has a profile has the same one, and every model that reports
+     * an owning original profile has the same one.
      */
     private static boolean haveSameProfile(List<TabModel> models) {
-        if (models.isEmpty()) return true;
-        // An incognito model has no profile until its first tab is created, but it already reports
-        // that it's off the record, so compare that for every model and skip the null profile.
+        if (models.size() <= 1) return true;
+        // An incognito model has no off-the-record profile until its first tab is created, but it
+        // already reports that it's off the record and may report its owning original profile, so
+        // compare those for every model and skip null profiles.
         boolean offTheRecord = models.get(0).isOffTheRecord();
         // Some off-the-record models don't use the incognito look (e.g. ephemeral Custom Tabs), so
         // compare that too.
         boolean incognitoBranded = models.get(0).isIncognitoBranded();
         Profile profile = null;
+        Profile originalProfile = null;
         for (TabModel model : models) {
             if (model.isOffTheRecord() != offTheRecord) return false;
             if (model.isIncognitoBranded() != incognitoBranded) return false;
             Profile modelProfile = model.getProfile();
-            if (modelProfile == null) continue;
-            if (profile == null) {
-                profile = modelProfile;
-            } else if (modelProfile != profile) {
-                return false;
+            if (modelProfile != null) {
+                if (profile == null) {
+                    profile = modelProfile;
+                } else if (modelProfile != profile) {
+                    return false;
+                }
+            }
+            Profile modelOriginalProfile = model.getOriginalProfile();
+            if (modelOriginalProfile != null) {
+                if (originalProfile == null) {
+                    originalProfile = modelOriginalProfile;
+                } else if (modelOriginalProfile != originalProfile) {
+                    return false;
+                }
             }
         }
         return true;

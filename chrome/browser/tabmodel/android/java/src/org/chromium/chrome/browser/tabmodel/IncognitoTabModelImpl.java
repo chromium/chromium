@@ -57,6 +57,9 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
 
         /** Returns the tab creator for incognito tabs. */
         TabCreator getIncognitoTabCreator();
+
+        /** Returns the original profile that owns the incognito tab model. */
+        Profile getOriginalProfile();
     }
 
     private final IncognitoTabModelDelegate mDelegate;
@@ -215,6 +218,11 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
     @Override
     public @Nullable Profile getProfile() {
         return mDelegateModel.getProfile();
+    }
+
+    @Override
+    public Profile getOriginalProfile() {
+        return mDelegate.getOriginalProfile();
     }
 
     @Override

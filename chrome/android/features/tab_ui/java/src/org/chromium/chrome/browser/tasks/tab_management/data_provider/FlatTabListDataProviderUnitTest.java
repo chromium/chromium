@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 
@@ -37,6 +39,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabModel;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
@@ -973,9 +977,11 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         // The first is like an incognito model before its first tab: no Profile yet.
         when(mTabModel.isOffTheRecord()).thenReturn(true);
         when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mTabModel.getOriginalProfile()).thenReturn(mProfile);
         when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
         when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
         when(mOtherTabModel.getProfile()).thenReturn(mProfile);
+        when(mOtherTabModel.getOriginalProfile()).thenReturn(mProfile);
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         assertTrue(mProvider.isIncognitoBranded());
@@ -996,6 +1002,44 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
 
         assertThrows(AssertionError.class, () -> setUpSortedProvider(mTabModel, mOtherTabModel));
+    }
+
+    @Test
+    public void testMultipleModels_EmptyIncognitoDifferentOriginalProfiles_Asserts() {
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mTabModel.getOriginalProfile()).thenReturn(mProfile);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.getOriginalProfile()).thenReturn(mOtherProfile);
+
+        assertThrows(AssertionError.class, () -> setUpSortedProvider(mTabModel, mOtherTabModel));
+    }
+
+    @Test
+    public void testMultipleModels_IncognitoModelCreatedWithConflictingProfile_Asserts() {
+        IncognitoTabModel incognitoModel = mock(IncognitoTabModel.class);
+        when(incognitoModel.isOffTheRecord()).thenReturn(true);
+        when(incognitoModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.getProfile()).thenReturn(mProfile);
+        setUpSortedProvider(incognitoModel, mOtherTabModel);
+
+        ArgumentCaptor<IncognitoTabModelObserver> observerCaptor =
+                ArgumentCaptor.forClass(IncognitoTabModelObserver.class);
+        verify(incognitoModel).addIncognitoObserver(observerCaptor.capture());
+
+        when(incognitoModel.getProfile()).thenReturn(mOtherProfile);
+        assertThrows(AssertionError.class, observerCaptor.getValue()::onIncognitoModelCreated);
+
+        mProvider.stop();
+        verify(incognitoModel).removeIncognitoObserver(observerCaptor.getValue());
+
+        // Reading or re-attaching after a profile materialized while detached must also revalidate.
+        assertThrows(AssertionError.class, mProvider::isIncognitoBranded);
+        assertThrows(AssertionError.class, mProvider::getProfile);
+        assertThrows(AssertionError.class, mProvider::requestDataReset);
     }
 
     @Test

@@ -41,6 +41,7 @@ public class IncognitoTabModelImplUnitTest {
 
     @Mock private IncognitoTabModelDelegate mIncognitoTabModelDelegate;
     @Mock private Profile mProfile;
+    @Mock private Profile mOriginalProfile;
     @Mock private IncognitoTabModelObserver mIncognitoTabModelObserver;
     @Mock private TabGroupObserver mMockTabGroupObserver;
     @Mock private TabCreator mTabCreator;
@@ -63,6 +64,11 @@ public class IncognitoTabModelImplUnitTest {
                     @Override
                     public TabCreator getIncognitoTabCreator() {
                         return mTabCreator;
+                    }
+
+                    @Override
+                    public Profile getOriginalProfile() {
+                        return mOriginalProfile;
                     }
                 };
         when(mProfile.isOffTheRecord()).thenReturn(true);
@@ -168,5 +174,14 @@ public class IncognitoTabModelImplUnitTest {
         } finally {
             browserWindow.release();
         }
+    }
+
+    @Test
+    public void testGetOriginalProfileWhileEmpty() {
+        mTabModelSupplier =
+                () -> {
+                    throw new AssertionError("createTabModel should not be called");
+                };
+        assertEquals(mOriginalProfile, mIncognitoTabModel.getOriginalProfile());
     }
 }
