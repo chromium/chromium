@@ -44,7 +44,6 @@ android_library("java") {
     "//ui/accessibility:keyboard_focus_java",
     "//ui/android:ui_android_features_java",
     "//ui/android:ui_full_java",
-    "//ui/android:ui_utils_java",
     "//url:gurl_java",
   ]
 }
