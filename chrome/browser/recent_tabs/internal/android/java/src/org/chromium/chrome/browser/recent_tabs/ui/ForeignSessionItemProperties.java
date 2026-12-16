@@ -8,6 +8,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.modelutil.PropertyModel.ReadableIntPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
 
@@ -18,9 +19,12 @@ public class ForeignSessionItemProperties {
     public static final ReadableObjectPropertyKey<ForeignSession> SESSION_PROFILE =
             new ReadableObjectPropertyKey<>();
 
+    /** Number of restorable tabs in this session, excluding already-open synced groups. */
+    public static final ReadableIntPropertyKey NUM_RESTORABLE_TABS = new ReadableIntPropertyKey();
+
     /**
-     * An indicator of whether this device is the currently selected one. This key is kept
-     * in sync by the RestoreTabsMediator.
+     * An indicator of whether this device is the currently selected one. This key is kept in sync
+     * by the RestoreTabsMediator.
      */
     public static final WritableBooleanPropertyKey IS_SELECTED = new WritableBooleanPropertyKey();
 
@@ -30,13 +34,19 @@ public class ForeignSessionItemProperties {
 
     /** Creates a model for a ForeignSession device. */
     public static PropertyModel create(
-            ForeignSession session, boolean isSelected, Runnable onClickListener) {
+            ForeignSession session,
+            int numRestorableTabs,
+            boolean isSelected,
+            Runnable onClickListener) {
         return new PropertyModel.Builder(ALL_KEYS)
                 .with(SESSION_PROFILE, session)
+                .with(NUM_RESTORABLE_TABS, numRestorableTabs)
                 .with(IS_SELECTED, isSelected)
                 .with(ON_CLICK_LISTENER, onClickListener)
                 .build();
     }
 
-    public static final PropertyKey[] ALL_KEYS = {SESSION_PROFILE, IS_SELECTED, ON_CLICK_LISTENER};
+    public static final PropertyKey[] ALL_KEYS = {
+        SESSION_PROFILE, NUM_RESTORABLE_TABS, IS_SELECTED, ON_CLICK_LISTENER
+    };
 }

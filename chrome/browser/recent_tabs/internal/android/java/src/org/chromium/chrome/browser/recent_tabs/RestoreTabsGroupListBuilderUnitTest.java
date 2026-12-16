@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.recent_tabs;
 
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -24,12 +26,15 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.BuildResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.ReviewEntry;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
+import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
@@ -257,5 +262,43 @@ public class RestoreTabsGroupListBuilderUnitTest {
         ReviewEntry looseEntry = result.entries.get(1);
         Assert.assertFalse(looseEntry.isGroup());
         Assert.assertEquals(List.of(loose), looseEntry.tabs);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testGetSavedGroupsForMatching_reusesSingleLookupAcrossSessions() {
+        when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        SavedTabGroup work = createSavedGroup("g1", "Work", TabGroupColorId.RED, true, "t1");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g1"});
+        when(mTabGroupSyncService.getGroup("g1")).thenReturn(work);
+
+        ForeignSessionTab groupedTab =
+                new ForeignSessionTab(JUnitTestGURLs.URL_1, "Work 1", 1L, 1L, 0, false, "t1");
+        ForeignSessionTab looseTab =
+                new ForeignSessionTab(JUnitTestGURLs.URL_2, "Loose", 2L, 2L, 1);
+        ForeignSession s1 =
+                new ForeignSession(
+                        "s1",
+                        "Phone",
+                        10L,
+                        List.of(new ForeignSessionWindow(10L, 1, List.of(groupedTab))),
+                        FormFactor.PHONE);
+        ForeignSession s2 =
+                new ForeignSession(
+                        "s2",
+                        "Tablet",
+                        5L,
+                        List.of(new ForeignSessionWindow(5L, 2, List.of(looseTab))),
+                        FormFactor.TABLET);
+
+        List<SavedTabGroup> savedGroups =
+                RestoreTabsGroupListBuilder.getSavedGroupsForMatching(mProfile, List.of(s1, s2));
+
+        Assert.assertEquals(
+                0, RestoreTabsGroupListBuilder.buildForSession(s1, savedGroups).restorableTabCount);
+        Assert.assertEquals(
+                1, RestoreTabsGroupListBuilder.buildForSession(s2, savedGroups).restorableTabCount);
+        verify(mTabGroupSyncService, times(1)).getAllGroupIds();
     }
 }

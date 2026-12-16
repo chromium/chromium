@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
+import org.chromium.base.Token;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -65,7 +66,12 @@ import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.TransportState;
 import org.chromium.components.sync.UserSelectableType;
 import org.chromium.components.sync_device_info.FormFactor;
+import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
+import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -651,6 +657,101 @@ public class RestoreTabsFeatureHelperUnitTest {
         verify(mTabGroupSyncService, never()).isInitialized();
         verify(mSyncService, never()).getTransportState();
         verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_allAlreadyOpenGroups_skipsPromoBeforeTrigger() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(true);
+        SavedTabGroup openGroup = createAlreadyOpenGroup("g1", "t1");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g1"});
+        when(mTabGroupSyncService.getGroup("g1")).thenReturn(openGroup);
+
+        ForeignSession onlyOpenSession =
+                createSessionWithTabs(
+                        "tag1",
+                        32L,
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Open", 1L, 1L, 0, false, "t1"));
+        setUpSyncedSessions(List.of(onlyOpenSession));
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.RestoreTabsOnFRE.PromoShowResult2",
+                        RestoreTabsOnFREPromoShowResult.NO_RESTORABLE_TABS);
+        maybeShowPromo();
+
+        verify(mMockTracker, never()).shouldTriggerHelpUi(eq(RESTORE_TABS_FEATURE), any());
+        verify(mDelegate, never()).showPromo(anyList());
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_secondSessionHasRestorableTabs_showsPromo() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(true);
+        SavedTabGroup openGroup = createAlreadyOpenGroup("g1", "t1");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g1"});
+        when(mTabGroupSyncService.getGroup("g1")).thenReturn(openGroup);
+
+        ForeignSession onlyOpenSession =
+                createSessionWithTabs(
+                        "tag1",
+                        40L,
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Open", 1L, 1L, 0, false, "t1"));
+        ForeignSession restorableSession =
+                createSessionWithTabs(
+                        "tag2",
+                        32L,
+                        new ForeignSessionTab(JUnitTestGURLs.URL_2, "Loose", 2L, 2L, 1));
+        setUpSyncedSessions(List.of(onlyOpenSession, restorableSession));
+
+        maybeShowPromo();
+
+        verify(mMockTracker)
+                .shouldTriggerHelpUi(
+                        eq(RESTORE_TABS_FEATURE), eq(new FeatureProperties(UiFormat.BOTTOM_SHEET)));
+        verify(mDelegate).showPromo(anyList());
+    }
+
+    private static SavedTabGroup createAlreadyOpenGroup(String syncId, String... tabGuids) {
+        SavedTabGroup group = new SavedTabGroup();
+        group.syncId = syncId;
+        group.title = "Work";
+        group.color = TabGroupColorId.BLUE;
+        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        for (String guid : tabGuids) {
+            SavedTabGroupTab savedTab = new SavedTabGroupTab();
+            savedTab.syncId = guid;
+            group.savedTabs.add(savedTab);
+        }
+        return group;
+    }
+
+    private static ForeignSession createSessionWithTabs(
+            String tag, long modifiedTime, ForeignSessionTab... tabs) {
+        return new ForeignSession(
+                tag,
+                "Pixel",
+                modifiedTime,
+                List.of(new ForeignSessionWindow(31L, 1, List.of(tabs))),
+                FormFactor.PHONE);
+    }
+
+    private void setUpSyncedSessions(List<ForeignSession> sessions) {
+        doAnswer(
+                        invocation -> {
+                            List<ForeignSession> invokedSessions = invocation.getArgument(1);
+                            invokedSessions.addAll(sessions);
+                            return true;
+                        })
+                .when(mForeignSessionHelperJniMock)
+                .getMobileAndTabletForeignSessions(mNativeForeignSessionHelper, new ArrayList<>());
     }
 
     private void setUpTabGroupSync(boolean enabled) {

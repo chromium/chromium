@@ -212,6 +212,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
         PropertyModel model =
                 ForeignSessionItemProperties.create(
                         /* session= */ session,
+                        /* numRestorableTabs= */ 0,
                         /* isSelected= */ true,
                         /* onClickListener= */ () -> {
                             mModel.set(CURRENT_SCREEN, DEVICE_SCREEN);
@@ -250,6 +251,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
         PropertyModel model =
                 ForeignSessionItemProperties.create(
                         /* session= */ session,
+                        /* numRestorableTabs= */ 0,
                         /* isSelected= */ true,
                         /* onClickListener= */ () -> {
                             mModel.set(CURRENT_SCREEN, DEVICE_SCREEN);

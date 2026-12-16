@@ -17,6 +17,7 @@ public class RestoreTabsMetricsHelper {
 
     // These values are persisted to logs. Entries should not be renumbered and
     // numeric values should never be reused.
+    // LINT.IfChange(RestoreTabsOnFREPromoShowResult)
     @IntDef({
         RestoreTabsOnFREPromoShowResult.SHOWN,
         RestoreTabsOnFREPromoShowResult.NOT_ELIGIBLE,
@@ -24,6 +25,7 @@ public class RestoreTabsMetricsHelper {
         RestoreTabsOnFREPromoShowResult.NULL_PROFILE,
         RestoreTabsOnFREPromoShowResult.TAB_SYNC_DISABLED,
         RestoreTabsOnFREPromoShowResult.TAB_GROUPS_NOT_READY,
+        RestoreTabsOnFREPromoShowResult.NO_RESTORABLE_TABS,
         RestoreTabsOnFREPromoShowResult.NUM_ENTRIES
     })
     public @interface RestoreTabsOnFREPromoShowResult {
@@ -33,10 +35,13 @@ public class RestoreTabsMetricsHelper {
         int NULL_PROFILE = 3;
         int TAB_SYNC_DISABLED = 4;
         int TAB_GROUPS_NOT_READY = 5;
+        int NO_RESTORABLE_TABS = 6;
 
         // Be sure to also update enums.xml when updating these values.
-        int NUM_ENTRIES = 6;
+        int NUM_ENTRIES = 7;
     }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:RestoreTabsOnFREPromoShowResult)
 
     // These values are persisted to logs. Entries should not be renumbered and
     // numeric values should never be reused.

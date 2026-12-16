@@ -12,7 +12,9 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupRestoreMatcher;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupRestoreMatcher.GroupMatch;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupRestoreMatcher.SessionTabRef;
@@ -106,6 +108,37 @@ public final class RestoreTabsGroupListBuilder {
     private RestoreTabsGroupListBuilder() {}
 
     /**
+     * Loads synced tab groups for {@code profile} once for matching across {@code sessions},
+     * returning empty if the feature is disabled, sync is unready, or no session has a matchable
+     * tab.
+     */
+    public static List<SavedTabGroup> getSavedGroupsForMatching(
+            Profile profile, List<ForeignSession> sessions) {
+        for (ForeignSession session : sessions) {
+            for (ForeignSessionWindow window : session.windows) {
+                if (hasMatchableTab(window.tabs)) {
+                    return getSavedGroupsForMatching(profile);
+                }
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    /** Flattens all windows in {@code session} and builds its grouped review list. */
+    public static BuildResult buildForSession(Profile profile, ForeignSession session) {
+        return build(profile, flattenTabs(session));
+    }
+
+    /**
+     * Flattens all windows in {@code session} and builds its grouped review list using preloaded
+     * {@code savedGroups}.
+     */
+    public static BuildResult buildForSession(
+            ForeignSession session, List<SavedTabGroup> savedGroups) {
+        return build(flattenTabs(session), savedGroups);
+    }
+
+    /**
      * Matches foreign session tabs against synced tab groups for {@code profile} and returns
      * interleaved review entries in source session order.
      */
@@ -113,8 +146,12 @@ public final class RestoreTabsGroupListBuilder {
         if (!hasMatchableTab(tabs)) {
             return buildFlatResult(tabs);
         }
-        List<SavedTabGroup> savedGroups = getSavedGroupsForMatching(profile);
-        if (savedGroups.isEmpty()) {
+        return build(tabs, getSavedGroupsForMatching(profile));
+    }
+
+    private static BuildResult build(
+            List<ForeignSessionTab> tabs, List<SavedTabGroup> savedGroups) {
+        if (savedGroups.isEmpty() || !hasMatchableTab(tabs)) {
             return buildFlatResult(tabs);
         }
 
@@ -128,6 +165,14 @@ public final class RestoreTabsGroupListBuilder {
         }
 
         return buildGroupedResult(tabs, savedGroups, matches);
+    }
+
+    private static List<ForeignSessionTab> flattenTabs(ForeignSession session) {
+        List<ForeignSessionTab> tabs = new ArrayList<>();
+        for (ForeignSessionWindow window : session.windows) {
+            tabs.addAll(window.tabs);
+        }
+        return tabs;
     }
 
     /** Returns whether any unpinned tab has a non-empty saved tab GUID to match. */

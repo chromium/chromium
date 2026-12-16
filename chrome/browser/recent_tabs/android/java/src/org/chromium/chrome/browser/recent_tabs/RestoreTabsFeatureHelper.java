@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
+import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.BuildResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFREPromoShowResult;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
@@ -35,6 +36,7 @@ import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.TransportState;
 import org.chromium.components.sync.UserSelectableType;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -140,7 +142,15 @@ public class RestoreTabsFeatureHelper {
         // is expected to show, which can help determine if it is being shown for the first or
         // second time.
         List<ForeignSession> sessions = mForeignSessionHelper.getMobileAndTabletForeignSessions();
-        if (hasValidSyncedDevices(sessions)
+        boolean hasSyncedTabs = hasValidSyncedDevices(sessions);
+        if (hasSyncedTabs && !hasRestorableSyncedTabs(profile, sessions)) {
+            destroy();
+
+            RestoreTabsMetricsHelper.recordPromoShowResultHistogram(
+                    RestoreTabsOnFREPromoShowResult.NO_RESTORABLE_TABS);
+            return;
+        }
+        if (hasSyncedTabs
                 && tracker.shouldTriggerHelpUi(
                         FeatureConstants.RESTORE_TABS_ON_FRE_FEATURE, featureProperties)) {
             createDelegate(
@@ -273,6 +283,25 @@ public class RestoreTabsFeatureHelper {
                 if (window.tabs.size() != 0) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    private boolean hasRestorableSyncedTabs(Profile profile, List<ForeignSession> sessions) {
+        if (!ChromeFeatureList.sRestoreTabGroupsOnFre.isEnabled()) {
+            return true;
+        }
+        List<SavedTabGroup> savedGroups =
+                RestoreTabsGroupListBuilder.getSavedGroupsForMatching(profile, sessions);
+        if (savedGroups.isEmpty()) {
+            return true;
+        }
+        for (ForeignSession session : sessions) {
+            BuildResult buildResult =
+                    RestoreTabsGroupListBuilder.buildForSession(session, savedGroups);
+            if (buildResult.restorableTabCount > 0) {
+                return true;
             }
         }
         return false;

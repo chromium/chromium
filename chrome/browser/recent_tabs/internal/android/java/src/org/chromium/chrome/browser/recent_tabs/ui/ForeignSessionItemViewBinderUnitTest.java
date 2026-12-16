@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.recent_tabs.ui;
 
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.ALL_KEYS;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.IS_SELECTED;
+import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.SESSION_PROFILE;
 
@@ -66,6 +67,7 @@ public class ForeignSessionItemViewBinderUnitTest {
                                         JAN_1_1970,
                                         new ArrayList<>(),
                                         FormFactor.PHONE))
+                        .with(NUM_RESTORABLE_TABS, 0)
                         .with(IS_SELECTED, true)
                         .with(
                                 ON_CLICK_LISTENER,
@@ -100,6 +102,7 @@ public class ForeignSessionItemViewBinderUnitTest {
                                         JAN_1_1970,
                                         windows,
                                         FormFactor.TABLET))
+                        .with(NUM_RESTORABLE_TABS, 1)
                         .with(IS_SELECTED, true)
                         .with(
                                 ON_CLICK_LISTENER,
@@ -167,5 +170,35 @@ public class ForeignSessionItemViewBinderUnitTest {
         TextView sessionInfoView =
                 mForeignSessionItemView2.findViewById(R.id.restore_tabs_detail_sheet_session_info);
         Assert.assertEquals("1 tab, last updated: Jan 1, 1970", sessionInfoView.getText());
+    }
+
+    @Test
+    public void testSessionProfile_usesNumRestorableTabsOverRawWindowTabs() {
+        List<ForeignSessionTab> tabs =
+                List.of(
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "t1", JAN_1_1970, JAN_1_1970, 0),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "t2", JAN_1_1970, JAN_1_1970, 1),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_3, "t3", JAN_1_1970, JAN_1_1970, 2));
+        ForeignSession session =
+                new ForeignSession(
+                        "tag3",
+                        "Pixel",
+                        JAN_1_1970,
+                        List.of(new ForeignSessionWindow(JAN_1_1970, 1, tabs)),
+                        FormFactor.PHONE);
+        View view =
+                LayoutInflater.from(mActivity)
+                        .inflate(R.layout.restore_tabs_foreign_session_item, /* root= */ null);
+        PropertyModel model =
+                ForeignSessionItemProperties.create(
+                        session, /* numRestorableTabs= */ 1, /* isSelected= */ false, () -> {});
+        PropertyModelChangeProcessor.create(model, view, ForeignSessionItemViewBinder::bind);
+
+        TextView sessionInfoView = view.findViewById(R.id.restore_tabs_detail_sheet_session_info);
+        Assert.assertEquals("1 tab, last updated: Jan 1, 1970", sessionInfoView.getText());
+        Assert.assertTrue(view.getContentDescription().toString().contains("1 tab, last updated:"));
     }
 }

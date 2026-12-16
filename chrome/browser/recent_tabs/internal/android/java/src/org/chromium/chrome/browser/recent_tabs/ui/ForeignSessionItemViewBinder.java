@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.recent_tabs.ui;
 
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.IS_SELECTED;
+import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.SESSION_PROFILE;
 
@@ -17,7 +18,6 @@ import android.widget.TextView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
-import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.R;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -48,8 +48,10 @@ public class ForeignSessionItemViewBinder {
             assert (session.formFactor == FormFactor.PHONE
                             || session.formFactor == FormFactor.TABLET)
                     : "Unsupported form factor device retrieved.";
-
-            String sessionInfo = getSessionInfo(view, session);
+        } else if (propertyKey == NUM_RESTORABLE_TABS) {
+            String sessionInfo =
+                    getSessionInfo(
+                            view, model.get(SESSION_PROFILE), model.get(NUM_RESTORABLE_TABS));
             TextView sessionInfoView =
                     view.findViewById(R.id.restore_tabs_detail_sheet_session_info);
             sessionInfoView.setText(sessionInfo);
@@ -59,12 +61,16 @@ public class ForeignSessionItemViewBinder {
             view.findViewById(R.id.restore_tabs_detail_sheet_device_item_selected_icon)
                     .setVisibility(model.get(IS_SELECTED) ? View.VISIBLE : View.GONE);
         }
-        setAccessibilityContent(view, model.get(SESSION_PROFILE), model.get(IS_SELECTED));
+        setAccessibilityContent(
+                view,
+                model.get(SESSION_PROFILE),
+                model.get(NUM_RESTORABLE_TABS),
+                model.get(IS_SELECTED));
     }
 
     private static void setAccessibilityContent(
-            View view, ForeignSession session, boolean isSelected) {
-        String sessionInfo = getSessionInfo(view, session);
+            View view, ForeignSession session, int tabCount, boolean isSelected) {
+        String sessionInfo = getSessionInfo(view, session, tabCount);
         StringBuilder builder = new StringBuilder();
         builder.append(session.name);
         builder.append(sessionInfo);
@@ -78,12 +84,7 @@ public class ForeignSessionItemViewBinder {
         view.setContentDescription(builder.toString());
     }
 
-    private static String getSessionInfo(View view, ForeignSession session) {
-        int tabCount = 0;
-        for (ForeignSessionWindow window : session.windows) {
-            tabCount += window.tabs.size();
-        }
-
+    private static String getSessionInfo(View view, ForeignSession session, int tabCount) {
         CharSequence lastModifiedTimeString =
                 DateUtils.getRelativeTimeSpanString(
                         session.modifiedTime, System.currentTimeMillis(), 0);

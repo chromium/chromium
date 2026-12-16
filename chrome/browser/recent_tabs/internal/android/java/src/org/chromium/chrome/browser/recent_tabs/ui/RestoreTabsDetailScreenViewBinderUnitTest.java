@@ -104,6 +104,7 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
         PropertyModel model =
                 ForeignSessionItemProperties.create(
                         /* session= */ session,
+                        /* numRestorableTabs= */ 0,
                         /* isSelected= */ true,
                         /* onClickListener= */ () -> {});
         deviceItems.add(new ListItem(DetailItemType.DEVICE, model));
@@ -148,6 +149,7 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
         PropertyModel model =
                 ForeignSessionItemProperties.create(
                         /* session= */ session,
+                        /* numRestorableTabs= */ 0,
                         /* isSelected= */ true,
                         /* onClickListener= */ () -> {});
         deviceItems.add(new ListItem(DetailItemType.DEVICE, model));

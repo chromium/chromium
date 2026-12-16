@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.recent_tabs.ui;
 
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.IS_SELECTED;
+import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties.SESSION_PROFILE;
 
@@ -32,6 +33,7 @@ public class ForeignSessionItemPropertiesUnitTest {
         mModel =
                 ForeignSessionItemProperties.create(
                         /* session= */ mSession,
+                        /* numRestorableTabs= */ 2,
                         /* isSelected= */ false,
                         /* onClickListener= */ () -> {});
     }
@@ -44,6 +46,7 @@ public class ForeignSessionItemPropertiesUnitTest {
     @Test
     public void testForeignSessionItemProperties_initCreatesValidDefaultModel() {
         Assert.assertEquals(mModel.get(SESSION_PROFILE), mSession);
+        Assert.assertEquals(2, mModel.get(NUM_RESTORABLE_TABS));
         Assert.assertEquals(false, mModel.get(IS_SELECTED));
         Assert.assertNotNull(mModel.get(ON_CLICK_LISTENER));
     }

@@ -46,6 +46,7 @@ import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -54,6 +55,7 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessi
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFRERestoredTabsResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
+import org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsDetailScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsPromoScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.TabGroupItemProperties;
@@ -1013,5 +1015,70 @@ public class RestoreTabsMediatorUnitTest {
                 .onResult(staleGroupModel);
         Assert.assertEquals(1, items.size());
         Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testSetDeviceListItems_prefersMostRecentRestorableSessionAndSetsDeviceCounts() {
+        TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJni);
+        when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+
+        SavedTabGroup openGroup =
+                createSavedGroup("g2", "Work", TabGroupColorId.RED, true, "t3", "t4");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g2"});
+        when(mTabGroupSyncService.getGroup("g2")).thenReturn(openGroup);
+
+        List<ForeignSessionTab> alreadyOpenTabs =
+                List.of(
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Work 1", 1L, 1L, 0, false, "t3"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "Work 2", 2L, 2L, 1, false, "t4"));
+        ForeignSession newestAllOpen =
+                new ForeignSession(
+                        "newest",
+                        "Phone 1",
+                        100L,
+                        List.of(new ForeignSessionWindow(31L, 1, alreadyOpenTabs)),
+                        FormFactor.PHONE);
+
+        List<ForeignSessionTab> mixedTabs =
+                List.of(
+                        new ForeignSessionTab(JUnitTestGURLs.URL_3, "Loose", 3L, 3L, 2),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Work 1", 1L, 1L, 3, false, "t3"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "Work 2", 2L, 2L, 4, false, "t4"));
+        ForeignSession olderRestorable =
+                new ForeignSession(
+                        "older",
+                        "Phone 2",
+                        50L,
+                        List.of(new ForeignSessionWindow(32L, 2, mixedTabs)),
+                        FormFactor.PHONE);
+
+        mMediator.setDeviceListItems(new ArrayList<>(List.of(olderRestorable, newestAllOpen)));
+
+        Assert.assertEquals(olderRestorable, mModel.get(SELECTED_DEVICE));
+        Assert.assertEquals(1, mModel.get(NUM_RESTORABLE_TABS));
+        ModelList deviceItems = mModel.get(DEVICE_MODEL_LIST);
+        Assert.assertEquals(2, deviceItems.size());
+        Assert.assertEquals(
+                0, deviceItems.get(0).model.get(ForeignSessionItemProperties.NUM_RESTORABLE_TABS));
+        Assert.assertFalse(deviceItems.get(0).model.get(ForeignSessionItemProperties.IS_SELECTED));
+        Assert.assertEquals(
+                1, deviceItems.get(1).model.get(ForeignSessionItemProperties.NUM_RESTORABLE_TABS));
+        Assert.assertTrue(deviceItems.get(1).model.get(ForeignSessionItemProperties.IS_SELECTED));
+
+        UserActionTester userActionTester = new UserActionTester();
+        deviceItems.get(1).model.get(ForeignSessionItemProperties.ON_CLICK_LISTENER).run();
+        Assert.assertEquals(
+                0, userActionTester.getActionCount("RestoreTabsOnFRE.SelectedNonDefaultDevice"));
+        deviceItems.get(0).model.get(ForeignSessionItemProperties.ON_CLICK_LISTENER).run();
+        Assert.assertEquals(
+                1, userActionTester.getActionCount("RestoreTabsOnFRE.SelectedNonDefaultDevice"));
+        userActionTester.tearDown();
     }
 }

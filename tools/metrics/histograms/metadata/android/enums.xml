@@ -2469,6 +2469,8 @@ chromium-metrics-reviews@google.com.
       label="User restored tabs from the only synced device available"/>
 </enum>
 
+<!-- LINT.IfChange(RestoreTabsOnFREPromoShowResult) -->
+
 <enum name="RestoreTabsOnFREPromoShowResult">
   <int value="0" label="Promo was shown"/>
   <int value="1" label="Promo was not eligible to show"/>
@@ -2477,7 +2479,10 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Promo was not shown due to a null profile"/>
   <int value="4" label="Tab sync was not enabled"/>
   <int value="5" label="Synced tab groups had not loaded yet"/>
+  <int value="6" label="All synced tabs belong to already-open tab groups"/>
 </enum>
+
+<!-- LINT.ThenChange(//chrome/browser/recent_tabs/internal/android/java/src/org/chromium/chrome/browser/recent_tabs/RestoreTabsMetricsHelper.java:RestoreTabsOnFREPromoShowResult) -->
 
 <enum name="RestoreTabsOnFRERestoredTabsResult">
   <int value="0" label="All tabs were restored"/>

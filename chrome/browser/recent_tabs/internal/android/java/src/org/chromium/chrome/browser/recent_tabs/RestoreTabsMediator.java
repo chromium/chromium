@@ -16,7 +16,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
-import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.BuildResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.ReviewEntry;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupRestorer.RestoreItem;
@@ -40,6 +39,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.EventConstants;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -220,11 +220,12 @@ public class RestoreTabsMediator {
     }
 
     /**
-     * Sets the device items and creates the corresponding models for the
-     * device item entries on the device profiles page.
-     * If there is a selected device profile prior to calling this method, the device
-     * with the same tag will remain selected. If no prior selection was made or this
-     * tag no longer exists, the first device is selected.
+     * Sets the device items and creates the corresponding models for the device item entries on the
+     * device profiles page. If there is a selected device profile prior to calling this method, the
+     * device with the same tag remains selected. If no prior selection was made or this tag no
+     * longer exists, the most recent device with restorable tabs is selected (falling back to the
+     * most recent device).
+     *
      * @param sessions The list of ForeignSession to set as device profiles.
      */
     @VisibleForTesting
@@ -238,20 +239,39 @@ public class RestoreTabsMediator {
                 sessions,
                 (ForeignSession s1, ForeignSession s2) ->
                         Long.compare(s2.modifiedTime, s1.modifiedTime));
-        ForeignSession newSelection = sessions.get(0);
-        // Set the default selected session for metrics collection to the last used session.
-        mDefaultSelectedSession = sessions.get(0);
 
-        // Populate all model entries.
+        // Load synced tab groups once for all sessions and reuse each session's BuildResult.
+        List<SavedTabGroup> savedGroups =
+                RestoreTabsGroupListBuilder.getSavedGroupsForMatching(mProfile, sessions);
+
+        // Populate all model entries and prefer the most recent session with restorable tabs as
+        // the default selection when no previous selection matches.
+        ForeignSession firstRestorableSession = null;
+        BuildResult firstRestorableBuildResult = null;
+        ForeignSession matchedPreviousSelection = null;
+        BuildResult matchedPreviousBuildResult = null;
+        BuildResult firstSessionBuildResult = null;
         ModelList sessionItems = mModel.get(RestoreTabsProperties.DEVICE_MODEL_LIST);
         sessionItems.clear();
         for (ForeignSession session : sessions) {
+            BuildResult buildResult =
+                    RestoreTabsGroupListBuilder.buildForSession(session, savedGroups);
+            if (firstSessionBuildResult == null) {
+                firstSessionBuildResult = buildResult;
+            }
+            int restorableTabCount = buildResult.restorableTabCount;
+            if (firstRestorableSession == null && restorableTabCount > 0) {
+                firstRestorableSession = session;
+                firstRestorableBuildResult = buildResult;
+            }
             if (previousSelection != null && session.tag.equals(previousSelection.tag)) {
-                newSelection = session;
+                matchedPreviousSelection = session;
+                matchedPreviousBuildResult = buildResult;
             }
             PropertyModel model =
                     ForeignSessionItemProperties.create(
                             /* session= */ session,
+                            /* numRestorableTabs= */ restorableTabCount,
                             /* isSelected= */ false,
                             /* onClickListener= */ () -> {
                                 setSelectedDeviceItem(session);
@@ -265,16 +285,38 @@ public class RestoreTabsMediator {
             sessionItems.add(new ListItem(DetailItemType.DEVICE, model));
         }
 
-        setSelectedDeviceItem(newSelection);
+        // Set the default selected session for metrics collection to the most recent session with
+        // restorable tabs, falling back to the most recent session if none has restorable tabs.
+        mDefaultSelectedSession =
+                firstRestorableSession != null ? firstRestorableSession : sessions.get(0);
+        ForeignSession newSelection;
+        BuildResult newSelectionBuildResult;
+        if (matchedPreviousSelection != null) {
+            newSelection = matchedPreviousSelection;
+            newSelectionBuildResult = matchedPreviousBuildResult;
+        } else if (firstRestorableSession != null) {
+            newSelection = firstRestorableSession;
+            newSelectionBuildResult = firstRestorableBuildResult;
+        } else {
+            newSelection = sessions.get(0);
+            newSelectionBuildResult = firstSessionBuildResult;
+        }
+        setSelectedDeviceItem(newSelection, newSelectionBuildResult);
     }
 
     /**
-     * Sets the selected device profile and updates the IS_SELECTED entry in the models
-     * of the device item entries on the device profiles page.
+     * Sets the selected device profile and updates the IS_SELECTED entry in the models of the
+     * device item entries on the device profiles page.
+     *
      * @param selectedSession The device that is to be selected.
      */
     @VisibleForTesting
     public void setSelectedDeviceItem(ForeignSession selectedSession) {
+        setSelectedDeviceItem(selectedSession, /* prebuiltResult= */ null);
+    }
+
+    private void setSelectedDeviceItem(
+            ForeignSession selectedSession, @Nullable BuildResult prebuiltResult) {
         assert selectedSession != null;
         mModel.set(RestoreTabsProperties.SELECTED_DEVICE, selectedSession);
 
@@ -287,7 +329,7 @@ public class RestoreTabsMediator {
         }
 
         // After selecting a device, rebuild all the tab list items for the new selection.
-        setTabListItems();
+        setTabListItems(prebuiltResult);
     }
 
     /**
@@ -296,18 +338,14 @@ public class RestoreTabsMediator {
      */
     @VisibleForTesting
     public void setTabListItems() {
+        setTabListItems(/* prebuiltResult= */ null);
+    }
+
+    private void setTabListItems(@Nullable BuildResult prebuiltResult) {
         // TODO(crbug.com/40262659): Refactor ForeignSessionHelper to retrieve only the
         // necessary data instead of preloading all the sessions.
         ForeignSession session = mModel.get(RestoreTabsProperties.SELECTED_DEVICE);
         assert session != null;
-
-        List<ForeignSessionWindow> windows = session.windows;
-        List<ForeignSessionTab> tabs = new ArrayList<>();
-
-        // Flatten all tabs in every window into one list
-        for (ForeignSessionWindow window : windows) {
-            tabs.addAll(window.tabs);
-        }
 
         // Populate all model entries.
         ModelList tabItems = mModel.get(RestoreTabsProperties.REVIEW_TABS_MODEL_LIST);
@@ -315,7 +353,10 @@ public class RestoreTabsMediator {
         mGroupEntries.clear();
         mModel.set(RestoreTabsProperties.NUM_TABS_DESELECTED, 0);
 
-        BuildResult result = RestoreTabsGroupListBuilder.build(mProfile, tabs);
+        BuildResult result =
+                prebuiltResult != null
+                        ? prebuiltResult
+                        : RestoreTabsGroupListBuilder.buildForSession(mProfile, session);
         for (ReviewEntry entry : result.entries) {
             if (entry.isGroup()) {
                 tabItems.add(createGroupListItem(entry));

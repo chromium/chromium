@@ -202,6 +202,7 @@ public class RestoreTabsUiRenderTest {
                     PropertyModel model =
                             ForeignSessionItemProperties.create(
                                     /* session= */ session,
+                                    /* numRestorableTabs= */ 0,
                                     /* isSelected= */ false,
                                     /* onClickListener= */ () -> {});
                     sessionItems.add(new ListItem(DetailItemType.DEVICE, model));
@@ -251,6 +252,7 @@ public class RestoreTabsUiRenderTest {
                         PropertyModel model =
                                 ForeignSessionItemProperties.create(
                                         /* session= */ session,
+                                        /* numRestorableTabs= */ 0,
                                         /* isSelected= */ true,
                                         /* onClickListener= */ () -> {});
                         sessionItems.add(new ListItem(DetailItemType.DEVICE, model));
@@ -309,6 +311,7 @@ public class RestoreTabsUiRenderTest {
                         PropertyModel model =
                                 ForeignSessionItemProperties.create(
                                         /* session= */ session,
+                                        /* numRestorableTabs= */ 0,
                                         /* isSelected= */ false,
                                         /* onClickListener= */ () -> {});
                         sessionItems.add(new ListItem(DetailItemType.DEVICE, model));
