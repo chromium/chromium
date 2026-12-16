@@ -205,7 +205,7 @@
 <translation id="1562601408588733317">Управувајте со наоѓањето и пополнувањето податоци со Gemini</translation>
 <translation id="1565371473877914088">Нова инкогнито картичка</translation>
 <translation id="1567960978791353852">Прикажи Reading Mode</translation>
-<translation id="1571780780926010134">Картички „Инкогнито“</translation>
+<translation id="1571780780926010134">Инкогнито картички</translation>
 <translation id="1580715474678097352">Заштитете се од опасни веб-сајтови</translation>
 <translation id="1580783302095112590">Поштата е испратена.</translation>
 <translation id="1582732959743469162">Ова ќе го запре целиот напредок на моменталното преземање.</translation>
@@ -2714,7 +2714,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="973788791897303708">Оваа група картички е полна</translation>
 <translation id="981498610235328462">Вашата организација ви дозволува да се најавите само со одредени сметки. Сметките што не се дозволени се скриени.</translation>
 <translation id="984275831282074731">Начини на плаќање</translation>
-<translation id="985379595344853742">Затворете ги сите картички „Инкогнито“</translation>
+<translation id="985379595344853742">Затвори ги сите картички „Инкогнито“</translation>
 <translation id="988141524645182168">Други уреди</translation>
 <translation id="994184244350700431">Во Google Wallet за <ph name="USER_EMAIL" /></translation>
 <translation id="995174784802614337">{count,plural, =1{Увезен е {count} криптографски клуч}one{Увезени се {count} криптографски клуч}other{Увезени се {count} криптографски клуча}}</translation>
