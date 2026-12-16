@@ -63,6 +63,7 @@ import org.chromium.components.browser_ui.share.ShareHelper;
 import org.chromium.components.browser_ui.util.FirstDrawDetector;
 import org.chromium.ui.base.ActivityIntentRequestTrackerDelegate;
 import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.UiAndroidFeatureList;
@@ -948,6 +949,7 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
 
+        Clipboard.getInstance().onWindowFocusChanged(hasFocus);
         mLifecycleDispatcher.dispatchOnWindowFocusChanged(hasFocus);
     }
 

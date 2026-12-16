@@ -298,7 +298,6 @@ import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.AcceleratorManager;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.ApplicationViewportInsetTracker;
-import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.KeyEventPreHandleResult;
 import org.chromium.ui.base.PageTransition;
@@ -1362,8 +1361,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-
-        Clipboard.getInstance().onWindowFocusChanged(hasFocus);
 
         // If we've lost window focus but we're still top Resumed, then we've probably either
         // entered the app switcher, or opened a dialog. When an app is swiped away from the app

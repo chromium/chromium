@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -46,6 +48,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.lifecycle.WindowFocusChangedObserver;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -56,6 +59,7 @@ import org.chromium.chrome.browser.util.PictureInPictureWindowOptions;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayAndroidManager;
 import org.chromium.ui.insets.InsetObserver;
@@ -131,6 +135,8 @@ public class DocumentPictureInPictureActivityUnitTest {
     @Mock private RenderFrameHost mOpenerFrame;
     @Mock private ChromeBrowserInitializer mBrowserInitializer;
     @Mock private InsetObserver mInsetObserver;
+    @Mock private Clipboard mClipboard;
+    @Mock private WindowFocusChangedObserver mWindowFocusObserver;
 
     private final Set<TabObserver> mInitiatorTabObservers = new LinkedHashSet<>();
     private TestDocumentPictureInPictureActivity mActivity;
@@ -737,6 +743,22 @@ public class DocumentPictureInPictureActivityUnitTest {
         verify(mInitiatorTab, never()).addObserver(any());
         verify(mInitiatorTab, never()).removeObserver(any());
         Assert.assertTrue(mInitiatorTabObservers.isEmpty());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testOnWindowFocusChanged_NotifiesClipboardBeforeObservers() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        mActivity.getLifecycleDispatcher().register(mWindowFocusObserver);
+
+        mActivity.onWindowFocusChanged(true);
+        mActivity.onWindowFocusChanged(false);
+
+        InOrder inOrder = inOrder(mClipboard, mWindowFocusObserver);
+        inOrder.verify(mClipboard).onWindowFocusChanged(true);
+        inOrder.verify(mWindowFocusObserver).onWindowFocusChanged(true);
+        inOrder.verify(mClipboard).onWindowFocusChanged(false);
+        inOrder.verify(mWindowFocusObserver).onWindowFocusChanged(false);
     }
 
     private void createInitiatorTabController(boolean includeWindowOptions) {
