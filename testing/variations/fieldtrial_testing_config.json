@@ -13488,6 +13488,22 @@
             ]
         }
     ],
+    "LazyMediaRouterInit": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "LazyMediaRouterInit"
+                    ]
+                }
+            ]
+        }
+    ],
     "LazyParseInlineStyleSheets": [
         {
             "platforms": [
