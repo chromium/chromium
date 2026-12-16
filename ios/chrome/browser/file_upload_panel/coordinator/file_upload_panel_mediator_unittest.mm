@@ -473,6 +473,34 @@ TEST_F(FileUploadPanelMediatorTest, AcceptedDocumentTypes) {
   }
 }
 
+// Tests that `acceptedDocumentTypes` maps wildcard MIME types (`image/*`,
+// `video/*`, `*/*`) to the expected UTTypes.
+TEST_F(FileUploadPanelMediatorTest, AcceptedDocumentTypesWildcards) {
+  if (@available(iOS 18.4, *)) {
+    struct TestCase {
+      std::string mime_type;
+      UTType* expected_type;
+    };
+    const TestCase kTestCases[] = {
+        {"image/*", UTTypeImage},
+        {"video/*", UTTypeMovie},
+        {"*/*", UTTypeItem},
+    };
+    for (const TestCase& test_case : kTestCases) {
+      ChooseFileEvent event = ChooseFileEvent::Builder()
+                                  .SetWebState(web_state_.get())
+                                  .SetAcceptMimeTypes({test_case.mime_type})
+                                  .Build();
+      controller_ = std::make_unique<FakeChooseFileController>(event);
+      FileUploadPanelMediator* mediator = [[FileUploadPanelMediator alloc]
+          initWithChooseFileController:controller_.get()];
+      EXPECT_NSEQ(@[ test_case.expected_type ], mediator.acceptedDocumentTypes)
+          << "MIME type: " << test_case.mime_type;
+      [mediator disconnect];
+    }
+  }
+}
+
 // Tests that `allowsDirectorySelection` returns true when directory selection
 // is allowed.
 TEST_F(FileUploadPanelMediatorTest, AllowsDirectorySelection) {

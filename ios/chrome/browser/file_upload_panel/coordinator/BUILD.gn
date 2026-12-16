@@ -38,16 +38,23 @@ source_set("coordinator") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "file_upload_panel_coordinator_unittest.mm",
     "file_upload_panel_mediator_unittest.mm",
     "file_upload_panel_picker_result_loader_unittest.mm",
   ]
   deps = [
     ":coordinator",
     "//base/test:test_support",
+    "//ios/chrome/browser/file_upload_panel/ui:constants",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/web/model/choose_file",
     "//ios/chrome/browser/web/model/choose_file:test_support",
+    "//ios/chrome/test/fakes",
+    "//ios/testing:block_swizzler",
     "//ios/web/public/test",
     "//testing/gtest",
     "//third_party/ocmock",
