@@ -246,7 +246,9 @@ class HelpBubbleWindowTargeter : public aura::WindowTargeter {
   // aura::WindowTargeter:
   std::unique_ptr<HitTestRects> GetExtraHitTestShapeRects(
       aura::Window* target) const override {
-    if (!view_tracker_.view()) {
+    // The hit rect is in the installed window's coordinates and only applies to
+    // that window.
+    if (target != window() || !view_tracker_.view()) {
       return nullptr;
     }
 

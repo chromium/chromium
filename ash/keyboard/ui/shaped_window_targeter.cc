@@ -18,6 +18,11 @@ ShapedWindowTargeter::~ShapedWindowTargeter() = default;
 
 std::unique_ptr<aura::WindowTargeter::HitTestRects>
 ShapedWindowTargeter::GetExtraHitTestShapeRects(aura::Window* target) const {
+  // `hit_test_rects_` are in the installed window's coordinates and only apply
+  // to that window.
+  if (target != window()) {
+    return nullptr;
+  }
   return std::make_unique<aura::WindowTargeter::HitTestRects>(hit_test_rects_);
 }
 

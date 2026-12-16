@@ -57,10 +57,12 @@ class AURA_EXPORT WindowTargeter : public ui::EventTargeter {
                                gfx::Rect* hit_test_rect_touch) const;
 
   // Returns additional hit-test areas or nullptr when there are none. Used when
-  // a window needs a complex shape hit-test area. This additional area is
-  // clipped to |hit_test_rect_mouse| returned by GetHitTestRects or the window
-  // bounds when GetHitTestRects is not overridden.
-  // Returned rectangles are in |target|'s coordinates.
+  // a window needs a complex shape hit-test area. This is called for any window
+  // in the subtree using this targeter; overrides whose shape only applies to
+  // `window()` should return nullptr when `target != window()`. This additional
+  // area is clipped to `hit_test_rect_mouse` returned by `GetHitTestRects()` or
+  // the window bounds when `GetHitTestRects()` is not overridden.
+  // Returned rectangles are in `target`'s coordinates.
   virtual std::unique_ptr<HitTestRects> GetExtraHitTestShapeRects(
       Window* target) const;
 
