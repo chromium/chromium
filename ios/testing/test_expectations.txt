@@ -315,7 +315,6 @@ crbug.com/395066388 [ Simulator ] BrowsingPreventDefaultTestCase/testPreventDefa
 crbug.com/395066388 [ Simulator ] BrowsingPreventDefaultTestCase/testPreventDefaultOverridesWindowOpen [ Pass Failure ]
 crbug.com/443199230 ErrorPageTestCase/testBackForwardErrorPage [ Pass Failure ]
 crbug.com/1185639 [ Simulator ] ErrorPageTestCase/testNavigateForwardToErrorPage [ Pass Failure ]
-crbug.com/495387290 [ Simulator ] FormsTestCase/testRepostFormCancellingAfterRedirect [ Pass Failure ]
 crbug.com/1147654 FormsTestCase/testPostFormEntryWithKeyboard [ Pass Failure ]
 crbug.com/405302626 LookalikeUrlTestCase/testRestoreToWarningPagePreservesHistory [ Pass Failure ]
 crbug.com/435144099 [ Device ] RestoreWithCacheTestCase/testRestoreHistory [ Pass Failure ]
