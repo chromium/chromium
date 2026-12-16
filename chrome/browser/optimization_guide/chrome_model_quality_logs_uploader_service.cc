@@ -152,6 +152,8 @@ ChromeModelQualityLogsUploaderService::GetPerformanceClass() {
     case OnDeviceModelPerformanceClass::kError:
     case OnDeviceModelPerformanceClass::kServiceCrash:
     case OnDeviceModelPerformanceClass::kGpuBlocked:
+    case OnDeviceModelPerformanceClass::kGpuBlockedCpuAdapter:
+    case OnDeviceModelPerformanceClass::kGpuConfigError:
     case OnDeviceModelPerformanceClass::kFailedToLoadLibrary:
       return proto::PERFORMANCE_CLASS_UNSPECIFIED;
   }

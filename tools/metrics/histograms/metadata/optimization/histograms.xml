@@ -1544,8 +1544,61 @@ chromium-metrics-reviews@google.com.
   <owner>wittman@chromium.org</owner>
   <summary>
     Records the estimated performance class of this device based on a
-    microbenchmark. This is recorded once on startup after a delay.
+    microbenchmark or GPU blocklist/service disconnect outcome. Recorded once
+    per evaluation (typically on startup after a delay when the cached
+    classification is missing or the browser version changed). Starting in M161,
+    intentional service disconnects on non-CPU-capable devices record GPU
+    blocked or Failed to load library instead of Service Crash; starting in
+    M162, disconnects and blocked GPU responses further distinguish CPU-adapter
+    blocklist and GPU config error outcomes from GPU blocked.
   </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClassStartupState"
+    enum="OnDeviceModelPerformanceClassStartupState" expires_after="2027-04-14">
+  <owner>cduvall@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records whether the cached on-device model performance class was reused at
+    startup or why re-evaluation was required. Recorded once when
+    PerformanceClassifier is constructed.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClassTransition.{CachedPerformanceClass}"
+    enum="OnDeviceModelPerformanceClass" expires_after="2027-04-14">
+  <owner>cduvall@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the newly evaluated on-device model performance class when the
+    previous cached performance class in Local State prefs was
+    {CachedPerformanceClass}. Recorded each time PerformanceClassifier completes
+    an evaluation (via OnDeviceAndPerformanceInfo() or OnServiceDisconnected()),
+    including when a run-to-run downgrade on the same GPU is suppressed and does
+    not overwrite the cached pref.
+  </summary>
+<!-- LINT.IfChange(CachedPerformanceClass) -->
+
+  <token key="CachedPerformanceClass">
+    <variant name="Error" summary="Error"/>
+    <variant name="FailedToLoadLibrary" summary="FailedToLoadLibrary"/>
+    <variant name="GpuBlocked" summary="GpuBlocked"/>
+    <variant name="GpuBlockedCpuAdapter" summary="GpuBlockedCpuAdapter"/>
+    <variant name="GpuConfigError" summary="GpuConfigError"/>
+    <variant name="High" summary="High"/>
+    <variant name="Low" summary="Low"/>
+    <variant name="Medium" summary="Medium"/>
+    <variant name="ServiceCrash" summary="ServiceCrash"/>
+    <variant name="Unknown" summary="Unknown"/>
+    <variant name="VeryHigh" summary="VeryHigh"/>
+    <variant name="VeryLow" summary="VeryLow"/>
+  </token>
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/performance_class.cc:SyntheticTrialGroupForPerformanceClass) -->
+
 </histogram>
 
 <histogram

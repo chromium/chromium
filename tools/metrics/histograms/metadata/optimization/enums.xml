@@ -185,6 +185,8 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h:OnDeviceModelMidSessionLowDiskRecoveryTime) -->
 
+<!-- LINT.IfChange(OnDeviceModelPerformanceClass) -->
+
 <enum name="OnDeviceModelPerformanceClass">
   <int value="0" label="Unknown"/>
   <int value="1" label="Error"/>
@@ -196,7 +198,23 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Service Crash"/>
   <int value="8" label="GPU blocked"/>
   <int value="9" label="Failed to load library"/>
+  <int value="10" label="GPU blocked (CPU adapter)"/>
+  <int value="11" label="GPU config error"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/performance_class.h:OnDeviceModelPerformanceClass) -->
+
+<!-- LINT.IfChange(OnDeviceModelPerformanceClassStartupState) -->
+
+<enum name="OnDeviceModelPerformanceClassStartupState">
+  <int value="0" label="Cached classification reused"/>
+  <int value="1" label="No cached classification"/>
+  <int value="2" label="Browser version changed"/>
+  <int value="3" label="Forced re-fetch on every startup"/>
+  <int value="4" label="Overridden by switch or testing"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/performance_class.h:OnDeviceModelPerformanceClassStartupState) -->
 
 <!-- LINT.IfChange(OnDeviceModelRegistrationMode) -->
 

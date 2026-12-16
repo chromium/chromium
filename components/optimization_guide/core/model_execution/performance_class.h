@@ -34,6 +34,7 @@ base::TimeDelta GetOnDeviceStartupMetricDelay();
 //
 // These values are persisted to logs and prefs. Entries should not be
 // renumbered and numeric values should never be reused.
+// LINT.IfChange(OnDeviceModelPerformanceClass)
 enum class OnDeviceModelPerformanceClass : int {
   kUnknown = 0,
 
@@ -57,12 +58,45 @@ enum class OnDeviceModelPerformanceClass : int {
   // Native library failed to load.
   kFailedToLoadLibrary = 9,
 
+  // GPU was blocked because the adapter is a software/CPU adapter.
+  kGpuBlockedCpuAdapter = 10,
+
+  // Unable to configure or query the WebGPU adapter.
+  kGpuConfigError = 11,
+
   // This must be kept in sync with
   // OnDeviceModelPerformanceClass in optimization/enums.xml.
 
   // Insert new values before this line.
-  kMaxValue = kFailedToLoadLibrary,
+  kMaxValue = kGpuConfigError,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelPerformanceClass)
+
+// Startup classification cache state recorded when `PerformanceClassifier` is
+// constructed.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(OnDeviceModelPerformanceClassStartupState)
+enum class OnDeviceModelPerformanceClassStartupState {
+  // Cached classification from the current browser version was reused.
+  kCachedReused = 0,
+  // No cached classification existed in Local State prefs (fresh profile).
+  kNoCachedClassification = 1,
+  // Cached classification existed, but the browser version changed.
+  kVersionChanged = 2,
+  // Re-evaluation was forced by
+  // kOnDeviceModelFetchPerformanceClassEveryStartup.
+  kForceFetchEveryStartup = 3,
+  // Classification was overridden via command-line switch or Chrome for
+  // Testing.
+  kOverridden = 4,
+
+  // This must be kept in sync with
+  // OnDeviceModelPerformanceClassStartupState in optimization/enums.xml.
+  kMaxValue = kOverridden,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelPerformanceClassStartupState)
 
 // Convert from mojo enum.
 OnDeviceModelPerformanceClass ConvertToOnDeviceModelPerformanceClass(

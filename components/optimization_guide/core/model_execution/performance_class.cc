@@ -93,14 +93,27 @@ const base::FeatureParam<int> kOnDeviceModelAudioInputVramMin{
 const char kOverridePerformanceClassSwitch[] =
     "optimization-guide-performance-class";
 
-bool NeedsPerformanceClassUpdate(const PrefService& local_state) {
+OnDeviceModelPerformanceClassStartupState GetStartupState(
+    const PrefService& local_state,
+    OnDeviceModelPerformanceClass override_class) {
+  if (override_class != OnDeviceModelPerformanceClass::kUnknown) {
+    return OnDeviceModelPerformanceClassStartupState::kOverridden;
+  }
   if (base::FeatureList::IsEnabled(
           kOnDeviceModelFetchPerformanceClassEveryStartup)) {
-    return true;
+    return OnDeviceModelPerformanceClassStartupState::kForceFetchEveryStartup;
   }
-  return local_state.GetString(model_execution::prefs::localstate::
-                                   kOnDevicePerformanceClassVersion) !=
-         version_info::GetVersionNumber();
+  const std::string& cached_version = local_state.GetString(
+      model_execution::prefs::localstate::kOnDevicePerformanceClassVersion);
+  if (cached_version == version_info::GetVersionNumber()) {
+    return OnDeviceModelPerformanceClassStartupState::kCachedReused;
+  }
+  if (PerformanceClassFromPref(local_state) ==
+          OnDeviceModelPerformanceClass::kUnknown &&
+      cached_version.empty()) {
+    return OnDeviceModelPerformanceClassStartupState::kNoCachedClassification;
+  }
+  return OnDeviceModelPerformanceClassStartupState::kVersionChanged;
 }
 
 // Convert a number to a performance class.
@@ -127,10 +140,8 @@ OnDeviceModelPerformanceClass GetPerformanceClassSwitch() {
 }
 
 bool IsSignificantPerformanceChange(
-    PrefService* local_state,
+    OnDeviceModelPerformanceClass current_class,
     OnDeviceModelPerformanceClass performance_class) {
-  OnDeviceModelPerformanceClass current_class =
-      PerformanceClassFromPref(*local_state);
   // For performance class change between VeryLow and VeryHigh, there can be
   // run to run variability depending on whether the device is plugged in or is
   // on battery power. Consider these changes alone as insignificant.
@@ -143,6 +154,52 @@ bool IsSignificantPerformanceChange(
     return false;
   }
   return true;
+}
+
+OnDeviceModelPerformanceClass PerformanceClassFromDisconnectReason(
+    on_device_model::ServiceDisconnectReason reason) {
+  switch (reason) {
+    case on_device_model::ServiceDisconnectReason::kGpuBlocked:
+      return OnDeviceModelPerformanceClass::kGpuBlocked;
+    case on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter:
+      return OnDeviceModelPerformanceClass::kGpuBlockedCpuAdapter;
+    case on_device_model::ServiceDisconnectReason::kGpuConfigError:
+      return OnDeviceModelPerformanceClass::kGpuConfigError;
+    case on_device_model::ServiceDisconnectReason::kFailedToLoadLibrary:
+      return OnDeviceModelPerformanceClass::kFailedToLoadLibrary;
+    case on_device_model::ServiceDisconnectReason::kUnspecified:
+      return OnDeviceModelPerformanceClass::kServiceCrash;
+  }
+}
+
+OnDeviceModelPerformanceClass PerformanceClassFromDeviceInfo(
+    const on_device_model::mojom::DevicePerformanceInfo& perf_info,
+    const on_device_model::mojom::DeviceInfo& device_info) {
+  switch (device_info.gpu_blocked_reason.value_or(
+      on_device_model::mojom::GpuBlockedReason::kNotBlocked)) {
+    case on_device_model::mojom::GpuBlockedReason::kBlocklisted:
+      return OnDeviceModelPerformanceClass::kGpuBlocked;
+    case on_device_model::mojom::GpuBlockedReason::kBlocklistedForCpuAdapter:
+      return OnDeviceModelPerformanceClass::kGpuBlockedCpuAdapter;
+    case on_device_model::mojom::GpuBlockedReason::kGpuConfigError:
+      return OnDeviceModelPerformanceClass::kGpuConfigError;
+    case on_device_model::mojom::GpuBlockedReason::kNotBlocked:
+      return ConvertToOnDeviceModelPerformanceClass(
+          perf_info.performance_class);
+  }
+}
+
+void RecordPerformanceClassHistograms(
+    OnDeviceModelPerformanceClass cached_class,
+    OnDeviceModelPerformanceClass performance_class) {
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      performance_class);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"OptimizationGuide.ModelExecution."
+                    "OnDeviceModelPerformanceClassTransition.",
+                    SyntheticTrialGroupForPerformanceClass(cached_class)}),
+      performance_class);
 }
 
 std::string GetPerformanceClassGPUId(uint32_t vendor_id,
@@ -184,6 +241,7 @@ OnDeviceModelPerformanceClass ConvertToOnDeviceModelPerformanceClass(
   }
 }
 
+// LINT.IfChange(SyntheticTrialGroupForPerformanceClass)
 std::string_view SyntheticTrialGroupForPerformanceClass(
     OnDeviceModelPerformanceClass performance_class) {
   switch (performance_class) {
@@ -203,12 +261,17 @@ std::string_view SyntheticTrialGroupForPerformanceClass(
       return "VeryHigh";
     case OnDeviceModelPerformanceClass::kGpuBlocked:
       return "GpuBlocked";
+    case OnDeviceModelPerformanceClass::kGpuBlockedCpuAdapter:
+      return "GpuBlockedCpuAdapter";
+    case OnDeviceModelPerformanceClass::kGpuConfigError:
+      return "GpuConfigError";
     case OnDeviceModelPerformanceClass::kFailedToLoadLibrary:
       return "FailedToLoadLibrary";
     case OnDeviceModelPerformanceClass::kServiceCrash:
       return "ServiceCrash";
   }
 }
+// LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/histograms.xml:CachedPerformanceClass)
 
 std::string_view SyntheticTrialGroupForPerformanceHint(
     proto::OnDeviceModelPerformanceHint performance_hint) {
@@ -245,6 +308,10 @@ std::ostream& operator<<(std::ostream& out,
       return out << "ServiceCrash";
     case OnDeviceModelPerformanceClass::kGpuBlocked:
       return out << "GpuBlocked";
+    case OnDeviceModelPerformanceClass::kGpuBlockedCpuAdapter:
+      return out << "GpuBlockedCpuAdapter";
+    case OnDeviceModelPerformanceClass::kGpuConfigError:
+      return out << "GpuConfigError";
     case OnDeviceModelPerformanceClass::kFailedToLoadLibrary:
       return out << "FailedToLoadLibrary";
   }
@@ -317,13 +384,18 @@ PerformanceClassifier::PerformanceClassifier(
     override_class = OnDeviceModelPerformanceClass::kGpuBlocked;
   }
 #endif
-  if (override_class != OnDeviceModelPerformanceClass::kUnknown) {
+  const OnDeviceModelPerformanceClassStartupState startup_state =
+      GetStartupState(*local_state_, override_class);
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.ModelExecution."
+      "OnDeviceModelPerformanceClassStartupState",
+      startup_state);
+  if (startup_state == OnDeviceModelPerformanceClassStartupState::kOverridden) {
     UpdatePerformanceClassPref(local_state_, override_class);
     UpdateDeviceInfoPrefs(local_state_, on_device_model::mojom::DeviceInfo());
     performance_class_state_ = PerformanceClassState::kComplete;
-    return;
-  }
-  if (!NeedsPerformanceClassUpdate(*local_state_)) {
+  } else if (startup_state ==
+             OnDeviceModelPerformanceClassStartupState::kCachedReused) {
     performance_class_state_ = PerformanceClassState::kComplete;
   }
 }
@@ -501,24 +573,11 @@ void PerformanceClassifier::OnServiceDisconnected(
   TRACE_EVENT("optimization_guide",
               "PerformanceClassifier::OnServiceDisconnected");
   service_disconnect_subscription_ = {};
-  OnDeviceModelPerformanceClass disconnect_class =
-      OnDeviceModelPerformanceClass::kServiceCrash;
-  switch (reason) {
-    case on_device_model::ServiceDisconnectReason::kGpuBlocked:
-    case on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter:
-    case on_device_model::ServiceDisconnectReason::kGpuConfigError:
-      disconnect_class = OnDeviceModelPerformanceClass::kGpuBlocked;
-      break;
-    case on_device_model::ServiceDisconnectReason::kFailedToLoadLibrary:
-      disconnect_class = OnDeviceModelPerformanceClass::kFailedToLoadLibrary;
-      break;
-    case on_device_model::ServiceDisconnectReason::kUnspecified:
-      disconnect_class = OnDeviceModelPerformanceClass::kServiceCrash;
-      break;
-  }
-  base::UmaHistogramEnumeration(
-      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
-      disconnect_class);
+  const OnDeviceModelPerformanceClass cached_class =
+      PerformanceClassFromPref(*local_state_);
+  const OnDeviceModelPerformanceClass disconnect_class =
+      PerformanceClassFromDisconnectReason(reason);
+  RecordPerformanceClassHistograms(cached_class, disconnect_class);
   UpdatePerformanceClassPref(local_state_, disconnect_class);
   performance_class_state_ = PerformanceClassState::kComplete;
   performance_class_callbacks_.Notify();
@@ -532,17 +591,17 @@ void PerformanceClassifier::OnDeviceAndPerformanceInfo(
   service_disconnect_subscription_ = {};
   CHECK(perf_info);
   CHECK(device_info);
-  OnDeviceModelPerformanceClass performance_class =
-      ConvertToOnDeviceModelPerformanceClass(perf_info->performance_class);
-  base::UmaHistogramEnumeration(
-      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
-      performance_class);
+  const OnDeviceModelPerformanceClass cached_class =
+      PerformanceClassFromPref(*local_state_);
+  const OnDeviceModelPerformanceClass performance_class =
+      PerformanceClassFromDeviceInfo(*perf_info, *device_info);
+  RecordPerformanceClassHistograms(cached_class, performance_class);
   base::UmaHistogramMemoryLargeMB(
       "OptimizationGuide.OnDeviceModel.DetectedVram", perf_info->vram_mb);
   UpdateVramPref(local_state_, perf_info->vram_mb);
 
   if (HasDeviceInfoChanged(local_state_, *device_info) ||
-      IsSignificantPerformanceChange(local_state_, performance_class)) {
+      IsSignificantPerformanceChange(cached_class, performance_class)) {
     UpdatePerformanceClassPref(local_state_, performance_class);
     UpdateDeviceInfoPrefs(local_state_, *device_info);
   } else {
