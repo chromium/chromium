@@ -460,6 +460,10 @@ class CORE_EXPORT InspectorCSSAgent final
 
   InspectorStyleSheet* BindStyleSheet(CSSStyleSheet*);
   String UnbindStyleSheet(InspectorStyleSheet*);
+
+  // Returns true if `style_sheet` (must be non-null) is still the bound sheet
+  // for its page stylesheet.
+  bool IsStyleSheetBound(InspectorStyleSheet* style_sheet) const;
   InspectorStyleSheet* InspectorStyleSheetForRule(CSSStyleRule*);
 
   InspectorStyleSheet* CreateViaInspectorStyleSheet(Document*, bool);
