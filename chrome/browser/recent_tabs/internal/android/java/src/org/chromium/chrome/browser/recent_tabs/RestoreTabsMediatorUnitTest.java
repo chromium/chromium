@@ -44,6 +44,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
@@ -53,6 +54,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
+import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupMetricsHelper.RestoreTabsOnFRETabGroupRestoreOutcome;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFRERestoredTabsResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
 import org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties;
@@ -60,6 +62,7 @@ import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsDetailScreenCoordin
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsPromoScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.TabGroupItemProperties;
 import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
@@ -106,6 +109,8 @@ public class RestoreTabsMediatorUnitTest {
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabModel mRegularTabModel;
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
+    @Mock private Tab mTab1;
+    @Mock private Tab mTab2;
 
     private PropertyModel mModel = RestoreTabsProperties.createDefaultModel();
     private final RestoreTabsMediator mMediator = new RestoreTabsMediator();
@@ -1080,5 +1085,140 @@ public class RestoreTabsMediatorUnitTest {
         Assert.assertEquals(
                 1, userActionTester.getActionCount("RestoreTabsOnFRE.SelectedNonDefaultDevice"));
         userActionTester.tearDown();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_recordsGroupAndDuplicateMetrics() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        ForeignSession session = setupSessionWithGroups();
+        when(mForeignSessionHelper.openForeignSessionTabsInBackground(
+                        any(), eq(session), eq(mRegularTabModel)))
+                .thenReturn(new int[] {101});
+        when(mTabGroupUiActionHandler.openTabGroup(
+                        "g1", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO))
+                .thenReturn(true);
+
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.RestoreTabsOnFRE.TabGroupsRestoredCount", 1)
+                        .expectIntRecords(
+                                "Android.RestoreTabsOnFRE.TabGroupRestoreOutcome",
+                                RestoreTabsOnFRETabGroupRestoreOutcome.OPENED,
+                                RestoreTabsOnFRETabGroupRestoreOutcome.SKIPPED_ALREADY_OPEN)
+                        .expectIntRecord(
+                                "Android.RestoreTabsOnFRE.SavedTabGuidMatchedTabsPercentage", 67)
+                        .expectIntRecord(
+                                "Android.RestoreTabsOnFRE.DuplicateTabsAfterRestoreCount", 0)
+                        .build();
+
+        mModel.get(HOME_SCREEN_DELEGATE).onAllTabsChosen();
+
+        watcher.assertExpected();
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_flagDisabled_recordsOnlyDuplicateTabsMetric() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        when(mRegularTabModel.getCount()).thenReturn(2);
+        when(mRegularTabModel.getTabAt(0)).thenReturn(mTab1);
+        when(mRegularTabModel.getTabAt(1)).thenReturn(mTab2);
+        when(mTab1.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        when(mTab2.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "Tab", 32L, 32L, 0);
+        ForeignSession session =
+                new ForeignSession(
+                        "tag",
+                        "Phone",
+                        32L,
+                        List.of(new ForeignSessionWindow(31L, 1, List.of(tab))),
+                        FormFactor.PHONE);
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupsRestoredCount")
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupRestoreOutcome")
+                        .expectNoRecords(
+                                "Android.RestoreTabsOnFRE.SavedTabGuidMatchedTabsPercentage")
+                        .expectIntRecord(
+                                "Android.RestoreTabsOnFRE.DuplicateTabsAfterRestoreCount", 1)
+                        .build();
+
+        mModel.get(HOME_SCREEN_DELEGATE).onAllTabsChosen();
+
+        watcher.assertExpected();
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_nullRegularTabModel_recordsNoGroupOrDuplicateMetrics() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        when(mDelegate.getRegularTabModel()).thenReturn(null);
+
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "Tab", 32L, 32L, 0);
+        ForeignSession session =
+                new ForeignSession(
+                        "tag",
+                        "Phone",
+                        32L,
+                        List.of(new ForeignSessionWindow(31L, 1, List.of(tab))),
+                        FormFactor.PHONE);
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupsRestoredCount")
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupRestoreOutcome")
+                        .expectNoRecords(
+                                "Android.RestoreTabsOnFRE.SavedTabGuidMatchedTabsPercentage")
+                        .expectNoRecords("Android.RestoreTabsOnFRE.DuplicateTabsAfterRestoreCount")
+                        .build();
+
+        mModel.get(HOME_SCREEN_DELEGATE).onAllTabsChosen();
+
+        watcher.assertExpected();
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void
+            testRestoreChosenTabs_nonStandardRegularTabModel_recordsNoGroupOrDuplicateMetrics() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "Tab", 32L, 32L, 0);
+        ForeignSession session =
+                new ForeignSession(
+                        "tag",
+                        "Phone",
+                        32L,
+                        List.of(new ForeignSessionWindow(31L, 1, List.of(tab))),
+                        FormFactor.PHONE);
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupsRestoredCount")
+                        .expectNoRecords("Android.RestoreTabsOnFRE.TabGroupRestoreOutcome")
+                        .expectNoRecords(
+                                "Android.RestoreTabsOnFRE.SavedTabGuidMatchedTabsPercentage")
+                        .expectNoRecords("Android.RestoreTabsOnFRE.DuplicateTabsAfterRestoreCount")
+                        .build();
+
+        mModel.get(HOME_SCREEN_DELEGATE).onAllTabsChosen();
+
+        watcher.assertExpected();
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
     }
 }

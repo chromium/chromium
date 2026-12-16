@@ -2497,6 +2497,16 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Promo was dismissed via swipe down"/>
 </enum>
 
+<!-- LINT.IfChange(RestoreTabsOnFRETabGroupRestoreOutcome) -->
+
+<enum name="RestoreTabsOnFRETabGroupRestoreOutcome">
+  <int value="0" label="Opened via Tab Group Sync"/>
+  <int value="1" label="Skipped because the group was already open locally"/>
+  <int value="2" label="Fell back to ungrouped restore"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/recent_tabs/internal/android/java/src/org/chromium/chrome/browser/recent_tabs/RestoreTabsGroupMetricsHelper.java:RestoreTabsOnFRETabGroupRestoreOutcome) -->
+
 <!-- LINT.IfChange(SameOriginMinimizationNavigationType) -->
 
 <enum name="SameOriginMinimizationNavigationType">

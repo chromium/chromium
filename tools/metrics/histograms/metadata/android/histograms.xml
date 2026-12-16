@@ -5991,6 +5991,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.RestoreTabsOnFRE.DuplicateTabsAfterRestoreCount"
+    units="tabs" expires_after="2027-06-06">
+  <owner>madhavpruthi@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>bjfong@google.com</owner>
+  <summary>
+    The number of excess duplicate HTTP(S) tab URLs present in the regular tab
+    model immediately after restoring tabs from the Restore Tabs promo. Recorded
+    once per promo accept when the regular tab model is available.
+  </summary>
+</histogram>
+
 <histogram name="Android.RestoreTabsOnFRE.EligibleTabsForRestoreCount"
     units="count" expires_after="2027-04-01">
   <owner>ckitagawa@chromium.org</owner>
@@ -6047,6 +6059,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.RestoreTabsOnFRE.SavedTabGuidMatchedTabsPercentage"
+    units="%" expires_after="2027-06-06">
+  <owner>madhavpruthi@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>bjfong@google.com</owner>
+  <summary>
+    The percentage of unpinned tabs in the selected foreign session whose saved
+    tab GUID matched an eligible synced tab group. Recorded once per promo
+    accept when RestoreTabGroupsOnFre is enabled, Tab Group Sync is initialized,
+    and at least one eligible synced tab group and unpinned tab exist.
+  </summary>
+</histogram>
+
 <histogram name="Android.RestoreTabsOnFRE.SyncedDevicesCount" units="count"
     expires_after="2027-04-01">
   <owner>ckitagawa@chromium.org</owner>
@@ -6055,6 +6080,32 @@ chromium-metrics-reviews@google.com.
   <summary>
     The total count of synced devices on the user logged in account. Recorded
     once per user interaction with the entire workflow.
+  </summary>
+</histogram>
+
+<histogram name="Android.RestoreTabsOnFRE.TabGroupRestoreOutcome"
+    enum="RestoreTabsOnFRETabGroupRestoreOutcome" expires_after="2027-06-06">
+  <owner>madhavpruthi@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>bjfong@google.com</owner>
+  <summary>
+    The restore outcome for each matched tab group during a Restore Tabs promo
+    accept when RestoreTabGroupsOnFre is enabled, including already-open groups
+    skipped on the review list. Recorded once per selected or already-open
+    matched group at accept time.
+  </summary>
+</histogram>
+
+<histogram name="Android.RestoreTabsOnFRE.TabGroupsRestoredCount"
+    units="groups" expires_after="2027-06-06">
+  <owner>madhavpruthi@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>bjfong@google.com</owner>
+  <summary>
+    The number of synced tab groups successfully opened via Tab Group Sync on a
+    single Restore Tabs promo accept when RestoreTabGroupsOnFre is enabled.
+    Recorded once per promo accept when the feature is enabled, including 0 when
+    no groups are opened.
   </summary>
 </histogram>
 

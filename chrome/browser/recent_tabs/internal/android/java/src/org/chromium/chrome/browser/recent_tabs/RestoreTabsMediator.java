@@ -532,20 +532,23 @@ public class RestoreTabsMediator {
 
         List<ForeignSessionTab> tabs = new ArrayList<>();
         List<RestoreItem> restoreItems = new ArrayList<>();
+        int alreadyOpenGroupCount = 0;
         ModelList selectedTabs = mModel.get(RestoreTabsProperties.REVIEW_TABS_MODEL_LIST);
         for (ListItem item : selectedTabs) {
             if (item.type == DetailItemType.TAB && item.model.get(TabItemProperties.IS_SELECTED)) {
                 ForeignSessionTab tab = item.model.get(TabItemProperties.FOREIGN_SESSION_TAB);
                 tabs.add(tab);
                 restoreItems.add(RestoreItem.forTab(tab));
-            } else if (item.type == DetailItemType.TAB_GROUP
-                    && !item.model.get(TabGroupItemProperties.ALREADY_OPEN)
-                    && item.model.get(TabGroupItemProperties.IS_SELECTED)) {
-                ReviewEntry entry = mGroupEntries.get(item.model);
-                if (entry != null) {
-                    tabs.addAll(entry.tabs);
-                    restoreItems.add(
-                            RestoreItem.forGroup(assumeNonNull(entry.groupSyncId), entry.tabs));
+            } else if (item.type == DetailItemType.TAB_GROUP) {
+                if (item.model.get(TabGroupItemProperties.ALREADY_OPEN)) {
+                    alreadyOpenGroupCount++;
+                } else if (item.model.get(TabGroupItemProperties.IS_SELECTED)) {
+                    ReviewEntry entry = mGroupEntries.get(item.model);
+                    if (entry != null) {
+                        tabs.addAll(entry.tabs);
+                        restoreItems.add(
+                                RestoreItem.forGroup(assumeNonNull(entry.groupSyncId), entry.tabs));
+                    }
                 }
             }
         }
@@ -559,9 +562,10 @@ public class RestoreTabsMediator {
         assert tabs.size() > 0 && mForeignSessionHelper != null;
         ForeignSession selectedDevice = mModel.get(RestoreTabsProperties.SELECTED_DEVICE);
         TabModel regularTabModel = mDelegate.getRegularTabModel();
-        if (ChromeFeatureList.sRestoreTabGroupsOnFre.isEnabled()
-                && regularTabModel != null
-                && regularTabModel.getTabModelType() == TabModelType.STANDARD) {
+        boolean hasStandardRegularTabModel =
+                regularTabModel != null
+                        && regularTabModel.getTabModelType() == TabModelType.STANDARD;
+        if (ChromeFeatureList.sRestoreTabGroupsOnFre.isEnabled() && hasStandardRegularTabModel) {
             TabGroupSyncService service =
                     TabGroupSyncFeatures.isTabGroupSyncEnabled(mProfile)
                             ? TabGroupSyncServiceFactory.getForProfile(mProfile)
@@ -572,13 +576,20 @@ public class RestoreTabsMediator {
             RestoreTabsGroupRestorer restorer =
                     new RestoreTabsGroupRestorer(
                             mForeignSessionHelper,
-                            regularTabModel,
+                            assumeNonNull(regularTabModel),
                             initializedService,
                             actionHandler);
-            restorer.restore(selectedDevice, restoreItems);
+            RestoreTabsGroupRestorer.Result result = restorer.restore(selectedDevice, restoreItems);
+            RestoreTabsGroupMetricsHelper.recordTabGroupRestorationMetrics(
+                    selectedDevice, initializedService, result, alreadyOpenGroupCount);
         } else {
             mForeignSessionHelper.openForeignSessionTabsAsBackgroundTabs(
                     tabs, selectedDevice, mTabCreatorManager);
+        }
+
+        if (hasStandardRegularTabModel) {
+            RestoreTabsGroupMetricsHelper.recordDuplicateTabsAfterRestore(
+                    assumeNonNull(regularTabModel));
         }
 
         TrackerFactory.getTrackerForProfile(mProfile)
