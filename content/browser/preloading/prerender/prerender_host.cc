@@ -850,23 +850,31 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   std::vector<FrameTreeNode*> subframe_nodes(std::next(node_range.begin()),
                                              node_range.end());
 
-  // Delete the RenderFrameHosts in the subframes' pending deletion lists (i.e.,
+  // Delete the RenderFrameHosts in all nodes' pending deletion lists (i.e.,
   // the ones swapped out on navigation and still waiting for unload
-  // completion), as if their unload timeout expired. They are owned by the
-  // RenderFrameHostManagers of `subframe_nodes`, so they would be moved to
-  // `target_frame_tree` along with the subframes. However,
-  // FrameTreeNode::SetFrameTree() below doesn't update their FrameTree (nor
-  // the ones of their descendants), which would dangle once the prerendering
-  // FrameTree is destroyed, while they can still receive messages from the
-  // renderer (see https://crbug.com/583734992). The RenderFrameHosts in the
-  // root's pending deletion list are not moved, and are deleted when the
-  // prerendering FrameTree is shut down.
+  // completion), as if their unload timeout expired:
+  // - Subframes' pending deletion RenderFrameHosts would be moved to
+  //   `target_frame_tree` along with `subframe_nodes`, but
+  //   FrameTreeNode::SetFrameTree() below doesn't update their FrameTree (nor
+  //   the ones of their descendants), which would dangle once the prerendering
+  //   FrameTree is destroyed while they can still receive messages from the
+  //   renderer (see https://crbug.com/583734992).
+  // - The root's pending deletion RenderFrameHosts would otherwise be deleted
+  //   later during `frame_tree_delegate_.reset()`, after TakePrerenderedPage()
+  //   and after their RenderViewHost may already have been moved to
+  //   `target_frame_tree`. Clearing them before TakePrerenderedPage() keeps the
+  //   RenderFrameHost and its RenderViewHost on the same FrameTree during
+  //   RenderFrameDeleted(), and lets a SiteInstanceGroup with a
+  //   NavigationStateKeepAlive preserve its proxy and RenderViewHost through
+  //   StoredPage instead of being dropped by
+  //   StoredPage::ActiveFrameCountIsZero().
   //
   // This needs to happen before TakePrerenderedPage() below, as deleting a
   // RenderFrameHost notifies observers.
   //
   // TODO(crbug.com/40177949): Consider moving these RenderFrameHosts to
   // `target_frame_tree` instead, so that their unload handlers can complete.
+  GetFrameTree()->root()->render_manager()->ClearRFHsPendingShutdown();
   for (FrameTreeNode* subframe_node : subframe_nodes) {
     subframe_node->render_manager()->ClearRFHsPendingShutdown();
   }
@@ -937,28 +945,49 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   }
 
   // Iterate over the root RenderFrameHost's subframes and update the
-  // associated frame tree. Note that subframe proxies don't need their
-  // FrameTrees independently updated, since their FrameTreeNodes don't
-  // change, and FrameTree references in those FrameTreeNodes will be updated
-  // through RenderFrameHosts. The RenderFrameHosts in the subframes' pending
-  // deletion lists don't need to be updated either, as they were deleted
-  // above.
+  // associated frame tree. Subframe proxies keep their FrameTreeNodes, whose
+  // FrameTree is updated by `FrameTreeNode::SetFrameTree()` below. The
+  // RenderFrameHosts in the subframes' pending deletion lists don't need to be
+  // updated either, as they were deleted above.
   for (FrameTreeNode* subframe_node : subframe_nodes) {
     subframe_node->SetFrameTree(target_frame_tree);
   }
 
+  // Update FrameTree for any remaining RenderViewHosts in `page` that still
+  // belong to the prerendering FrameTree. Most RenderViewHosts are already
+  // updated through their RenderFrameHosts above, but a proxy-only
+  // SiteInstanceGroup (for example, kept alive by a NavigationStateKeepAlive
+  // after its last active RenderFrameHost was deleted) has no RenderFrameHost
+  // in the moved subtree and would otherwise keep a dangling pointer to the
+  // prerendering FrameTree after it is destroyed (see
+  // https://crbug.com/596801153).
+  //
+  // Note that `page->render_view_hosts()` can also contain RenderViewHosts from
+  // inner FrameTrees (e.g., fenced frames), whose FrameTree must not be
+  // changed.
+  for (const auto& rvh : page->render_view_hosts()) {
+    if (rvh->frame_tree() == GetFrameTree()) {
+      rvh->SetFrameTree(target_frame_tree);
+    }
+  }
+
   frame_tree_delegate_.reset();
 
+  // The visibility state of the prerendering page has not been updated by
+  // WebContentsImpl::UpdateVisibilityAndNotifyPageAndView(). So update the
+  // visibility state using the PageVisibilityState of `web_contents`.
+  const blink::mojom::PageVisibilityState visibility =
+      web_contents_->GetPageVisibilityState();
   page->render_frame_host()->ForEachRenderFrameHostImplIncludingSpeculative(
-      [this](RenderFrameHostImpl* rfh) {
-        // The visibility state of the prerendering page has not been
-        // updated by
-        // WebContentsImpl::UpdateVisibilityAndNotifyPageAndView(). So
-        // updates the visibility state using the PageVisibilityState of
-        // `web_contents`.
-        rfh->render_view_host()->SetFrameTreeVisibility(
-            web_contents_->GetPageVisibilityState());
+      [visibility](RenderFrameHostImpl* rfh) {
+        rfh->render_view_host()->SetFrameTreeVisibility(visibility);
       });
+  // Also update proxy-only RenderViewHosts that have no RenderFrameHost in the
+  // moved subtree. SetFrameTreeVisibility() is a no-op for RenderViewHosts
+  // already updated above.
+  for (const auto& rvh : page->render_view_hosts()) {
+    rvh->SetFrameTreeVisibility(visibility);
+  }
 
   for (auto& observer : observers_) {
     observer.OnActivated();
