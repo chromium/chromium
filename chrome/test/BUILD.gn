@@ -3266,7 +3266,6 @@ test("unit_tests") {
       "//chrome/browser/ui/webui/cr_components/customize_color_scheme_mode:unit_tests",
       "//chrome/browser/ui/webui/cr_components/searchbox:unit_tests",
       "//chrome/browser/ui/webui/discards:unit_tests",
-      "//chrome/browser/ui/webui/downloads:unit_tests",
       "//chrome/browser/ui/webui/drive_picker_host:unit_tests",
       "//chrome/browser/ui/webui/omnibox_internals/aim_eligibility:unit_tests",
       "//chrome/browser/ui/webui/omnibox_popup:unit_tests",
@@ -3287,6 +3286,10 @@ test("unit_tests") {
     if (include_js2gtest_tests && is_chromeos) {
       data += js2gtest_js_libraries
     }
+  }
+
+  if (enable_webui_downloads) {
+    deps += [ "//chrome/browser/ui/webui/downloads:unit_tests" ]
   }
 
   if (enable_webui_ntp) {
@@ -3820,7 +3823,6 @@ if (!is_android && !is_chromeos_device) {
       "//chrome/browser/ui/web_applications:interactive_ui_tests",
       "//chrome/browser/ui/webauthn:interactive_ui_tests",
       "//chrome/browser/ui/webui/access_code_cast:interactive_ui_tests",
-      "//chrome/browser/ui/webui/downloads:interactive_ui_tests",
       "//chrome/browser/ui/webui/organizer_panel:interactive_ui_tests",
       "//chrome/browser/ui/webui/searchbox:interactive_ui_tests",
       "//chrome/browser/ui/webui/settings:interactive_ui_tests",
@@ -3842,6 +3844,10 @@ if (!is_android && !is_chromeos_device) {
       "//ui/display:display_interactive_ui_tests",
       "//ui/events:events_interactive_ui_tests",
     ]
+
+    if (enable_webui_downloads) {
+      deps += [ "//chrome/browser/ui/webui/downloads:interactive_ui_tests" ]
+    }
 
     if (enable_print_preview) {
       deps += [ "//chrome/browser/ui/webui/print_preview:interactive_ui_tests" ]

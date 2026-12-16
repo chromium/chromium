@@ -13,6 +13,7 @@
 #include "base/threading/thread.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/download/download_core_service.h"
@@ -211,9 +212,13 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   // Download Row ESB Promo:
+#if BUILDFLAG(IS_ANDROID)
+  source->AddBoolean("esbDownloadRowPromo", false);
+#else
   source->AddBoolean("esbDownloadRowPromo",
                      base::FeatureList::IsEnabled(
                          feature_engagement::kEsbDownloadRowPromoFeature));
+#endif
 #endif
 
   // Build an Accelerator to describe undo shortcut

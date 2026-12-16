@@ -21,7 +21,8 @@ class DownloadItem;
 
 // Platform-specific hooks for the Downloads WebUI, letting the shared handler
 // build on platforms without the desktop browser UI. Desktop implementations
-// live in `downloads_ui_platform_handlers_desktop.cc`.
+// live in `downloads_ui_platform_handlers_desktop.cc` and Android
+// implementations live in `downloads_ui_platform_handlers_android.cc`.
 namespace downloads {
 
 // Outcome of a download warning interaction on the downloads page, used to

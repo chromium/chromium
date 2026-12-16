@@ -289,7 +289,6 @@ source_set("configs") {
 
   if (!is_android) {
     deps += [
-      "//chrome/browser/ui/webui/downloads",
       "//chrome/browser/ui/webui/support_tool",
       "//chrome/browser/ui/webui/system",
       "//chrome/browser/ui/webui/user_education_internals",
@@ -320,6 +319,10 @@ source_set("configs") {
 
   if (enable_webui_bookmarks) {
     deps += [ "//chrome/browser/ui/webui/bookmarks" ]
+  }
+
+  if (enable_webui_downloads) {
+    deps += [ "//chrome/browser/ui/webui/downloads" ]
   }
 
   if (enable_webui_history) {
@@ -675,12 +678,15 @@ source_set("chrome_web_ui_controller_factory") {
   } else {
     deps += [
       "//chrome/browser/ui/webui/app_service_internals",
-      "//chrome/browser/ui/webui/downloads",
       "//chrome/browser/ui/webui/iwa_dev",
       "//chrome/browser/ui/webui/password_manager:password_manager_ui",
       "//chrome/browser/ui/webui/settings",
       "//ui/web_dialogs",
     ]
+  }
+
+  if (enable_webui_downloads) {
+    deps += [ "//chrome/browser/ui/webui/downloads" ]
   }
 
   if (enable_webui_history) {
@@ -899,17 +905,17 @@ if (!is_android) {
       deps += [ "//chromeos/ash/components/demo_mode" ]
     }
   }
+}
 
-  source_set("webui_load_timer") {
-    sources = [
-      "webui_load_timer.cc",
-      "webui_load_timer.h",
-    ]
-    deps = [
-      "//base",
-      "//content/public/browser",
-    ]
-  }
+source_set("webui_load_timer") {
+  sources = [
+    "webui_load_timer.cc",
+    "webui_load_timer.h",
+  ]
+  deps = [
+    "//base",
+    "//content/public/browser",
+  ]
 }
 
 source_set("ntp_tiles_internals_ui") {

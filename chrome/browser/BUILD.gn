@@ -2996,7 +2996,6 @@ source_set("browser") {
       "//chrome/browser/ui/views/drive_picker_host:mojo_bindings",
       "//chrome/browser/ui/webui/access_code_cast:mojo_bindings",
       "//chrome/browser/ui/webui/data_sharing:mojo_bindings",
-      "//chrome/browser/ui/webui/downloads:mojo_bindings",
       "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
       "//chrome/browser/ui/webui/infobar_internals:mojo_bindings",
       "//chrome/browser/ui/webui/multistep_filter_internals:mojo_bindings",
@@ -3263,7 +3262,6 @@ source_set("browser") {
       "//chrome/browser/ui/webui/customize_toolbar",
       "//chrome/browser/ui/webui/data_sharing",
       "//chrome/browser/ui/webui/data_sharing:impl",
-      "//chrome/browser/ui/webui/downloads",
       "//chrome/browser/ui/webui/drive_picker_host",
       "//chrome/browser/ui/webui/drive_picker_host/untrusted",
       "//chrome/browser/ui/webui/feedback",
@@ -4239,6 +4237,10 @@ source_set("browser") {
   }
   if (enable_rlz) {
     deps += [ "//chrome/browser/rlz" ]
+  }
+  if (enable_webui_downloads) {
+    deps += [ "//chrome/browser/ui/webui/downloads" ]
+    public_deps += [ "//chrome/browser/ui/webui/downloads:mojo_bindings" ]
   }
   if (enable_webui_history) {
     deps += [ "//chrome/browser/ui/webui/history" ]

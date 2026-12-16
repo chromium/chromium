@@ -48,12 +48,12 @@
 
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && !BUILDFLAG(IS_ANDROID)
 #include "base/strings/string_number_conversions.h"
-#include "chrome/browser/download/download_warning_desktop_hats_utils.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
-#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/survey_config.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
+#include "chrome/browser/download/download_warning_desktop_hats_utils.h"  // nogncheck
+#include "chrome/browser/ui/hats/hats_service_factory.h"  // nogncheck
+#include "chrome/browser/ui/hats/mock_hats_service.h"     // nogncheck
+#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"  // nogncheck
+#include "chrome/browser/ui/hats/survey_config.h"  // nogncheck
+#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"  // nogncheck
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"

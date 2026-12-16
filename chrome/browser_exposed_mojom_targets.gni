@@ -45,7 +45,6 @@ browser_exposed_mojom_targets = [
   "//chrome/browser/ui/webui/customize_toolbar:mojo_bindings",
   "//chrome/browser/ui/webui/default_browser:modal_mojo_bindings",
   "//chrome/browser/ui/webui/discards:mojo_bindings",
-  "//chrome/browser/ui/webui/downloads:mojo_bindings",
   "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
   "//chrome/browser/ui/webui/drive_picker_host/untrusted:mojo_bindings",
   "//chrome/browser/ui/webui/extensions_zero_state_promo:mojo_bindings",
@@ -371,6 +370,11 @@ if (!is_chromeos) {
 if (enable_ttc_debug_tools) {
   browser_exposed_mojom_targets +=
       [ "//chrome/browser/ttc/debug:mojo_bindings" ]
+}
+
+if (enable_webui_downloads) {
+  browser_exposed_mojom_targets +=
+      [ "//chrome/browser/ui/webui/downloads:mojo_bindings" ]
 }
 
 if (enable_webui_ntp) {

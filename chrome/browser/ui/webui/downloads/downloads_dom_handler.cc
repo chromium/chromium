@@ -23,6 +23,7 @@
 #include "base/threading/thread.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
+#include "build/build_config.h"
 #include "chrome/browser/download/download_danger_prompt.h"
 #include "chrome/browser/download/download_history.h"
 #include "chrome/browser/download/download_item_model.h"
@@ -619,7 +620,7 @@ void DownloadsDOMHandler::ReviewDangerousRequiringGesture(
 #endif
 }
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_ANDROID)
 // This function will be called when a user clicks on the ESB
 // (Enhanced Safe Browsing) download row promo. It will notify
 // the feature engagement backend to record the event that the
@@ -675,9 +676,8 @@ void DownloadsDOMHandler::LogEsbPromotionRowViewed() {
                                 SafeBrowsingEsbDownloadRowPromoOutcome::kShown);
 }
 #else
-// These next three functions are empty implementations for the non-branded
-// chromium build since the ESB download row promo only runs on branded
-// google chrome.
+// These next three functions are empty implementations for non-branded builds
+// and Android, since the ESB download row promo only runs on branded desktop.
 void DownloadsDOMHandler::OpenEsbSettings() {
   return;
 }
