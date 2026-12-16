@@ -1420,39 +1420,55 @@ TEST_P(BookmarkBarViewAreaKeyboardNavigationTest, TabGroupAreaFocusBehavior) {
   }
 }
 
-// Left/Right arrows move focus within the Bookmarks area and wrap around.
-TEST_P(BookmarkBarViewAreaKeyboardNavigationTest, ArrowKeysWrapWithinArea) {
+// Left/Right arrows move focus across areas and wrap around the bar.
+TEST_P(BookmarkBarViewAreaKeyboardNavigationTest, ArrowKeysWrapAcrossAreas) {
   if (!IsAreaNavigationActive()) {
     GTEST_SKIP() << "Area keyboard navigation is not active.";
   }
+  profile()->GetPrefs()->SetBoolean(
+      bookmarks::prefs::kShowAppsShortcutInBookmarkBar, true);
   ShowWithBookmarks("a b c ");
   ASSERT_EQ(3u, test_helper_->GetBookmarkButtonCount());
-
-  views::View* a = test_helper_->GetBookmarkButton(0);
-  views::View* b = test_helper_->GetBookmarkButton(1);
-  views::View* c = test_helper_->GetBookmarkButton(2);
   ASSERT_FALSE(bookmark_bar_view()->overflow_button()->GetVisible());
-  // The "All Bookmarks" button, if visible, is the last item of the area.
-  views::View* last = bookmark_bar_view()->all_bookmarks_button()->GetVisible()
-                          ? bookmark_bar_view()->all_bookmarks_button()
-                          : c;
 
-  a->RequestFocus();
-  ASSERT_EQ(a, GetFocusedView());
+  tab_groups::SavedTabGroupBar* stg_bar = test_helper_->saved_tab_group_bar();
+  ASSERT_TRUE(stg_bar);
+  views::test::RunScheduledLayout(stg_bar);
+
+  std::vector<views::View*> expected_buttons;
+  if (test_helper_->apps_page_shortcut()->GetVisible()) {
+    expected_buttons.push_back(test_helper_->apps_page_shortcut());
+  }
+  const std::vector<views::View*> stg_buttons =
+      stg_bar->GetVisibleKeyboardNavigationButtons();
+  ASSERT_FALSE(stg_buttons.empty());
+  expected_buttons.insert(expected_buttons.end(), stg_buttons.begin(),
+                          stg_buttons.end());
+  expected_buttons.push_back(test_helper_->GetBookmarkButton(0));
+  expected_buttons.push_back(test_helper_->GetBookmarkButton(1));
+  expected_buttons.push_back(test_helper_->GetBookmarkButton(2));
+  if (bookmark_bar_view()->all_bookmarks_button()->GetVisible()) {
+    expected_buttons.push_back(bookmark_bar_view()->all_bookmarks_button());
+  }
+
+  expected_buttons.front()->RequestFocus();
+  ASSERT_EQ(expected_buttons.front(), GetFocusedView());
+
+  for (size_t i = 1; i < expected_buttons.size(); ++i) {
+    PressKey(ui::VKEY_RIGHT);
+    EXPECT_EQ(expected_buttons[i], GetFocusedView());
+  }
 
   PressKey(ui::VKEY_RIGHT);
-  EXPECT_EQ(b, GetFocusedView());
-  PressKey(ui::VKEY_RIGHT);
-  EXPECT_EQ(c, GetFocusedView());
-  PressKey(ui::VKEY_LEFT);
-  EXPECT_EQ(b, GetFocusedView());
-  PressKey(ui::VKEY_LEFT);
-  EXPECT_EQ(a, GetFocusedView());
+  EXPECT_EQ(expected_buttons.front(), GetFocusedView());
 
   PressKey(ui::VKEY_LEFT);
-  EXPECT_EQ(last, GetFocusedView());
-  PressKey(ui::VKEY_RIGHT);
-  EXPECT_EQ(a, GetFocusedView());
+  EXPECT_EQ(expected_buttons.back(), GetFocusedView());
+
+  for (size_t i = expected_buttons.size() - 1; i > 0; --i) {
+    PressKey(ui::VKEY_LEFT);
+    EXPECT_EQ(expected_buttons[i - 1], GetFocusedView());
+  }
 }
 
 }  // namespace

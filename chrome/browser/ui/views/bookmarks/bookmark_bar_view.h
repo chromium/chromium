@@ -288,9 +288,8 @@ class BookmarkBarView
   std::vector<views::View*> GetVisiblePreButtons() const;
   std::vector<views::View*> GetVisibleBookmarkButtons() const;
 
-  // Visible buttons of the keyboard navigation area (Pre-buttons, Saved Tab
-  // Groups, or Bookmarks) containing `view`, in visual order.
-  std::vector<views::View*> GetAreaForView(const views::View* view) const;
+  // All visible keyboard-navigable buttons on the bar, in visual order.
+  std::vector<views::View*> GetVisibleKeyboardNavigationButtons() const;
 
   // Sets focus behaviors for the Pre-buttons and Bookmarks areas. The Tab
   // Groups area is handled in SavedTabGroupBar::Layout(), which runs later.

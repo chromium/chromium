@@ -790,7 +790,7 @@ inline constexpr char kBookmarkBarAreaKeyboardNavigationName[] =
 inline constexpr char kBookmarkBarAreaKeyboardNavigationDescription[] =
     "Splits the bookmarks bar into keyboard navigation areas (apps and managed "
     "bookmarks, saved tab groups, bookmarks). Tab stops once per area and "
-    "Left/Right arrow keys move between buttons within the area.";
+    "Left/Right arrow keys move across visible buttons on the bar.";
 
 inline constexpr char kNewTabPagePrefetchName[] = "NewTabPagePrefetch";
 inline constexpr char kNewTabPagePrefetchDescription[] =

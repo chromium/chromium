@@ -2441,16 +2441,20 @@ std::vector<views::View*> BookmarkBarView::GetVisibleBookmarkButtons() const {
   return buttons;
 }
 
-std::vector<views::View*> BookmarkBarView::GetAreaForView(
-    const views::View* view) const {
-  if (saved_tab_group_bar_ && saved_tab_group_bar_->Contains(view)) {
-    return saved_tab_group_bar_->GetVisibleKeyboardNavigationButtons();
+std::vector<views::View*> BookmarkBarView::GetVisibleKeyboardNavigationButtons()
+    const {
+  std::vector<views::View*> buttons = GetVisiblePreButtons();
+  if (saved_tab_group_bar_) {
+    const std::vector<views::View*> tab_group_buttons =
+        saved_tab_group_bar_->GetVisibleKeyboardNavigationButtons();
+    buttons.insert(buttons.end(), tab_group_buttons.begin(),
+                   tab_group_buttons.end());
   }
-  std::vector<views::View*> pre_buttons = GetVisiblePreButtons();
-  if (std::ranges::find(pre_buttons, view) != pre_buttons.end()) {
-    return pre_buttons;
-  }
-  return GetVisibleBookmarkButtons();
+  const std::vector<views::View*> bookmark_buttons =
+      GetVisibleBookmarkButtons();
+  buttons.insert(buttons.end(), bookmark_buttons.begin(),
+                 bookmark_buttons.end());
+  return buttons;
 }
 
 void BookmarkBarView::UpdateAreaFocusBehaviors() {
@@ -2461,8 +2465,8 @@ void BookmarkBarView::UpdateAreaFocusBehaviors() {
   SetAreaFocusBehavior(GetVisibleBookmarkButtons());
 }
 
-// Moves focus within the focused button's area, wrapping around. Skipped in F6
-// pane mode, where AccessiblePaneView handles arrows.
+// Moves focus across all visible buttons on the bar, wrapping around. Skipped
+// in F6 pane mode, where AccessiblePaneView handles arrows.
 bool BookmarkBarView::OnKeyPressed(const ui::KeyEvent& event) {
   if (!IsAreaKeyboardNavigationEnabled() || pane_has_focus() ||
       (event.key_code() != ui::VKEY_LEFT &&
@@ -2477,21 +2481,22 @@ bool BookmarkBarView::OnKeyPressed(const ui::KeyEvent& event) {
     return AccessiblePaneView::OnKeyPressed(event);
   }
 
-  const std::vector<views::View*> area = GetAreaForView(focused);
-  const auto it = std::ranges::find(area, focused);
-  if (it == area.end()) {
+  const std::vector<views::View*> buttons =
+      GetVisibleKeyboardNavigationButtons();
+  const auto it = std::ranges::find(buttons, focused);
+  if (it == buttons.end()) {
     return AccessiblePaneView::OnKeyPressed(event);
   }
 
   // Buttons are mirrored in RTL, so Right moves backwards in logical order.
   const bool forward =
       (event.key_code() == ui::VKEY_RIGHT) != base::i18n::IsRTL();
-  const size_t size = area.size();
-  const size_t index = static_cast<size_t>(it - area.begin());
+  const size_t size = buttons.size();
+  const size_t index = static_cast<size_t>(it - buttons.begin());
   const size_t next_index =
       forward ? (index + 1) % size : (index + size - 1) % size;
   focus_manager->SetFocusedViewWithReason(
-      area[next_index],
+      buttons[next_index],
       views::FocusManager::FocusChangeReason::kFocusTraversal);
   return true;
 }
