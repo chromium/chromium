@@ -46,6 +46,7 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
+#include "third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_program.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context.h"
@@ -1306,6 +1307,88 @@ TEST_F(WebGLRenderingContextBaseDefaultFeaturesTest,
   rendering_ctx->CopyRenderingResultsToVideoFrame(
       &frame_pool, kBackBuffer, gfx::ColorSpace::CreateREC709(),
       base::DoNothing());
+}
+
+// Verifies that clears and draws issued while GL_RASTERIZER_DISCARD is enabled
+// do not mark the WebGL2 drawing buffer as changed and therefore do not cause
+// subsequent exports to expose an invalidated, un-cleared back buffer.
+TEST_F(WebGLRenderingContextBaseTest,
+       RasterizerDiscardDoesNotMarkCanvasChangedForExport) {
+  auto* offscreen = MakeGarbageCollected<OffscreenCanvas>(
+      page_holder_->GetDocument().GetExecutionContext(), gfx::Size(16, 16), 0,
+      0, canvas_->GetDomNodeId());
+  CanvasContextCreationAttributesCore attrs;
+  attrs.preserve_drawing_buffer = false;
+  auto* base_ctx =
+      DynamicTo<WebGLRenderingContextBase>(offscreen->GetCanvasRenderingContext(
+          page_holder_->GetDocument().GetExecutionContext(),
+          CanvasRenderingContext::CanvasRenderingAPI::kWebgl2, attrs));
+  ASSERT_NE(base_ctx, nullptr);
+  ASSERT_TRUE(base_ctx->IsWebGL2());
+  auto* gl_ctx = static_cast<WebGL2RenderingContextBase*>(base_ctx);
+
+  WebGLProgram* program = gl_ctx->createProgram();
+  ASSERT_NE(program, nullptr);
+  gl_ctx->linkProgram(program);
+  gl_ctx->useProgram(program);
+
+  // Export the initial frame so the back buffer is swapped and awaiting an
+  // implicit clear.
+  scoped_refptr<StaticBitmapImage> initial_image =
+      gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage();
+  ASSERT_NE(initial_image, nullptr);
+  EXPECT_TRUE(initial_image->IsTextureBacked());
+
+  constexpr std::array<GLfloat, 4> kRed = {1.0f, 0.0f, 0.0f, 1.0f};
+  auto expect_no_back_buffer_export = [&]() {
+    viz::TransferableResource resource;
+    viz::ReleaseCallback release_callback;
+    EXPECT_FALSE(gl_ctx->GetDrawingBuffer()->PrepareTransferableResource(
+        &resource, &release_callback));
+
+    scoped_refptr<StaticBitmapImage> exported =
+        gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage();
+    ASSERT_NE(exported, nullptr);
+    EXPECT_FALSE(exported->IsTextureBacked());
+    SkPixmap pixmap;
+    ASSERT_TRUE(
+        exported->PaintImageForCurrentFrame().GetSwSkImage()->peekPixels(
+            &pixmap));
+    EXPECT_EQ(SK_ColorTRANSPARENT, pixmap.getColor(0, 0));
+  };
+
+  gl_ctx->enable(GL_RASTERIZER_DISCARD);
+
+  gl_ctx->clear(GL_COLOR_BUFFER_BIT);
+  expect_no_back_buffer_export();
+
+  gl_ctx->clearBufferfv(GL_COLOR, 0, kRed, 0);
+  expect_no_back_buffer_export();
+
+  gl_ctx->drawArrays(GL_TRIANGLES, 0, 3);
+  expect_no_back_buffer_export();
+
+  // With GL_RASTERIZER_DISCARD disabled, each operation genuinely modifies the
+  // drawing buffer and exports an accelerated frame.
+  gl_ctx->disable(GL_RASTERIZER_DISCARD);
+
+  gl_ctx->clear(GL_COLOR_BUFFER_BIT);
+  scoped_refptr<StaticBitmapImage> clear_image =
+      gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage();
+  ASSERT_NE(clear_image, nullptr);
+  EXPECT_TRUE(clear_image->IsTextureBacked());
+
+  gl_ctx->clearBufferfv(GL_COLOR, 0, kRed, 0);
+  scoped_refptr<StaticBitmapImage> clear_buffer_image =
+      gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage();
+  ASSERT_NE(clear_buffer_image, nullptr);
+  EXPECT_TRUE(clear_buffer_image->IsTextureBacked());
+
+  gl_ctx->drawArrays(GL_TRIANGLES, 0, 3);
+  scoped_refptr<StaticBitmapImage> draw_image =
+      gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage();
+  ASSERT_NE(draw_image, nullptr);
+  EXPECT_TRUE(draw_image->IsTextureBacked());
 }
 
 }  // namespace blink

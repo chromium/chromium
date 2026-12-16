@@ -1181,7 +1181,10 @@ class MODULES_EXPORT WebGLRenderingContextBase
     kJustClear,
     // Combine webgl.clear() API with the backbuffer clear, so webgl.clear()
     // doesn't have to call glClear() again.
-    kCombinedClear
+    kCombinedClear,
+    // A backbuffer clear is needed, but was skipped because the caller's
+    // operation is discarded (e.g., GL_RASTERIZER_DISCARD is enabled).
+    kClearNeededButDiscarded,
   };
   enum ClearCaller {
     // Caller of ClearIfComposited is a user-level draw or clear call.
