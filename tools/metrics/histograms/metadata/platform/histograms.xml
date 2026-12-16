@@ -559,16 +559,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Platform.CumulativeCpuTime" units="seconds"
-    expires_after="M78">
-  <owner>semenzato@chromium.org</owner>
-  <owner>bsimonnet@chromium.org</owner>
-  <summary>
-    Total CPU time accumulated since the last version update. Reported at most
-    once a day.
-  </summary>
-</histogram>
-
 <histogram name="Platform.DailyUseTime" units="seconds" expires_after="never">
 <!-- expires-never: Used to assess Chrome OS platform stability. -->
 
