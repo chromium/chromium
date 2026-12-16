@@ -6,8 +6,10 @@ package org.chromium.chrome.browser;
 
 import android.content.Intent;
 
+import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -32,6 +34,7 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
     private @SupportedProfileType int mSupportedProfileType = SupportedProfileType.UNSET;
     private @Nullable TabModelSelector mTabModelSelector;
     private @Nullable ActivityWindowAndroid mWindowAndroid;
+    private @Nullable OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
 
     public void setTaskId(int taskId) {
         mTaskId = taskId;
@@ -63,6 +66,11 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
 
     public void setWindowAndroid(@Nullable ActivityWindowAndroid windowAndroid) {
         mWindowAndroid = windowAndroid;
+    }
+
+    public void setProfileProviderSupplier(
+            @Nullable OneshotSupplier<ProfileProvider> profileProviderSupplier) {
+        mProfileProviderSupplier = profileProviderSupplier;
     }
 
     public List<Intent> getNewIntents() {
@@ -102,6 +110,13 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
     @Override
     public @Nullable ActivityWindowAndroid getWindowAndroid() {
         return mWindowAndroid;
+    }
+
+    @Override
+    public OneshotSupplier<ProfileProvider> getProfileProviderSupplier() {
+        return mProfileProviderSupplier != null
+                ? mProfileProviderSupplier
+                : super.getProfileProviderSupplier();
     }
 
     @Override

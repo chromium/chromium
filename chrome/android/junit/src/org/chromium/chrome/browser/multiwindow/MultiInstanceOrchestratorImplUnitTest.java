@@ -25,8 +25,10 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.tabwindow.TabWindowManager.INVALID_WINDOW_ID;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.ActivityManager.AppTask;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
@@ -43,13 +45,17 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowContextImpl;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -62,6 +68,7 @@ import org.chromium.chrome.browser.TestChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -70,9 +77,12 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.MoveToWin
 import org.chromium.chrome.browser.multiwindow.TabbedStartupWindowPolicyDelegate.StartupMode;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.profiles.TestProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
@@ -110,7 +120,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
             "Android.MultiWindowMode.MoveToWindow.Result";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
+    @Mock private ActivityManager mActivityManager;
+    @Mock private IncognitoUtils.Natives mIncognitoUtilsJniMock;
     @Mock private MultiInstanceManagerApi31 mMultiInstanceManager1;
     @Mock private MultiInstanceManagerApi31 mMultiInstanceManager2;
     @Mock private TabReparentingDelegate mTabReparentingDelegate;
@@ -383,6 +396,140 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertTrue(
                 intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testFocusExistingWindowOrCreateNewForProfile_focusesExistingRegularWindow() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestProfile profile1 = TestProfile.createRegular("Profile 1");
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+        createProfileWindow(1, 20, SupportedProfileType.REGULAR, profile1);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, profile1, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager).moveTaskToFront(/* taskId= */ 20, /* flags= */ 0);
+        assertNull(Shadows.shadowOf(sourceWindow).getNextStartedActivity());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testFocusExistingWindowOrCreateNewForProfile_picksMostRecentlyAccessedWindow() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestProfile profile1 = TestProfile.createRegular("Profile 1");
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+        createProfileWindow(1, 20, SupportedProfileType.REGULAR, profile1);
+        createProfileWindow(2, 21, SupportedProfileType.REGULAR, profile1);
+
+        mFakeTimeTestRule.advanceMillis(1000);
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(/* instanceId= */ 1);
+        mFakeTimeTestRule.advanceMillis(1000);
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(/* instanceId= */ 2);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, profile1, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager).moveTaskToFront(/* taskId= */ 21, /* flags= */ 0);
+        assertNull(Shadows.shadowOf(sourceWindow).getNextStartedActivity());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testFocusExistingWindowOrCreateNewForProfile_noMatchingRegularWindow_createsNew() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestProfile profile1 = TestProfile.createRegular("Profile 1");
+        stubProfileToken(profile1, "profile-1-token");
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+        // Incognito window for profile1 should not be focused when targeting a regular window.
+        createProfileWindow(1, 20, SupportedProfileType.OFF_THE_RECORD, profile1);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, profile1, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager, never()).moveTaskToFront(anyInt(), anyInt());
+        Intent intent = Shadows.shadowOf(sourceWindow).getNextStartedActivity();
+        assertNotNull(intent);
+        assertFalse(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testFocusExistingWindowOrCreateNewForProfile_sameActivity_noOp() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, defaultProfile, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager, never()).moveTaskToFront(anyInt(), anyInt());
+        assertNull(Shadows.shadowOf(sourceWindow).getNextStartedActivity());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID
+    })
+    public void
+            testFocusExistingWindowOrCreateNewForProfile_forcedIncognito_focusesIncognitoWindow() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsJniMock);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestProfile profile1 = TestProfile.createRegular("Profile 1");
+        when(mIncognitoUtilsJniMock.getIncognitoModeForced(profile1)).thenReturn(true);
+
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+        createProfileWindow(1, 20, SupportedProfileType.OFF_THE_RECORD, profile1);
+        createProfileWindow(2, 21, SupportedProfileType.REGULAR, profile1);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, profile1, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager).moveTaskToFront(/* taskId= */ 20, /* flags= */ 0);
+        assertNull(Shadows.shadowOf(sourceWindow).getNextStartedActivity());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID
+    })
+    public void
+            testFocusExistingWindowOrCreateNewForProfile_forcedIncognito_createsIncognitoWindow() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsJniMock);
+        TestProfile defaultProfile = TestProfile.createRegular("Default");
+        TestProfile profile1 = TestProfile.createRegular("Profile 1");
+        when(mIncognitoUtilsJniMock.getIncognitoModeForced(profile1)).thenReturn(true);
+        stubProfileToken(profile1, "profile-1-token");
+
+        TestChromeTabbedActivity sourceWindow =
+                createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
+        createProfileWindow(1, 20, SupportedProfileType.REGULAR, profile1);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile(
+                        sourceWindow, profile1, NewWindowAppSource.ACCOUNT_MENU));
+        verify(mActivityManager, never()).moveTaskToFront(anyInt(), anyInt());
+        Intent intent = Shadows.shadowOf(sourceWindow).getNextStartedActivity();
+        assertNotNull(intent);
+        assertTrue(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
     }
 
     @Test
@@ -1896,6 +2043,32 @@ public class MultiInstanceOrchestratorImplUnitTest {
                             eq(mTabbedActivity2), eq(mTabGroupMetadata), eq(-1), eq(true));
             verify(mMultiInstanceManager1).closeChromeWindowIfEmpty(SOURCE_WINDOW_ID);
         }
+    }
+
+    private TestChromeTabbedActivity createProfileWindow(
+            int windowId,
+            int taskId,
+            @SupportedProfileType int supportedProfileType,
+            Profile regularProfile) {
+        OneshotSupplierImpl<ProfileProvider> supplier = new OneshotSupplierImpl<>();
+        supplier.set(new TestProfileProvider(regularProfile, /* offTheRecordProfile= */ null));
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        activity.setWindowId(windowId);
+        activity.setTaskId(taskId);
+        activity.setSupportedProfileType(supportedProfileType);
+        activity.setProfileProviderSupplier(supplier);
+        ShadowContextImpl shadowContext = Shadow.extract(activity.getBaseContext());
+        shadowContext.setSystemService(Context.ACTIVITY_SERVICE, mActivityManager);
+        ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
+        return activity;
+    }
+
+    private static void stubProfileToken(Profile regularProfile, String token) {
+        ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
+        ProfileResolverJni.setInstanceForTesting(resolverNatives);
+        when(resolverNatives.tokenizeProfileToBytes(regularProfile))
+                .thenReturn(token.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void createActiveInstances(
