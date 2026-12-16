@@ -30,7 +30,9 @@ enum class ConsentOutcome {
 };
 
 // Enum representing the different outcomes of the Mini Map flow.
-// Reported in histogram, do not change order.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(MiniMapOutcome)
 enum class MiniMapOutcome {
   kNormalOutcome = 0,
   kOpenedURL = 1,
@@ -40,8 +42,10 @@ enum class MiniMapOutcome {
   kUserDisabled = 5,
   kUserDisabledThenSettings = 6,
   kFallbackToURL = 7,
-  kMaxValue = kFallbackToURL,
+  kQueryWithoutSearchEngine = 8,
+  kMaxValue = kQueryWithoutSearchEngine,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSMiniMapOutcome)
 
 // Returns the histogram name for the consent outcome based on the query type.
 std::string_view MiniMapConsentOutcomeHistogram(MiniMapQueryType type) {
@@ -144,6 +148,11 @@ std::string_view MiniMapOutcomeHistogram(MiniMapQueryType type) {
 - (void)miniMapFallbackToURL {
   base::UmaHistogramEnumeration(MiniMapOutcomeHistogram(_type),
                                 MiniMapOutcome::kFallbackToURL);
+}
+
+- (void)miniMapQueryWithoutSearchEngine {
+  base::UmaHistogramEnumeration(MiniMapOutcomeHistogram(_type),
+                                MiniMapOutcome::kQueryWithoutSearchEngine);
 }
 
 - (void)userDisabledOneTapSettingFromMiniMap {

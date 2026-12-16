@@ -8,6 +8,8 @@
 #import "base/ios/ios_util.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "components/search_engines/default_search_manager.h"
+#import "components/search_engines/template_url_service.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/mini_map/coordinator/mini_map_mediator.h"
 #import "ios/chrome/browser/mini_map/coordinator/mini_map_mediator_delegate.h"
@@ -18,6 +20,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/mini_map_commands.h"
+#import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
@@ -37,6 +40,7 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "ui/base/page_transition_types.h"
+#import "url/gurl.h"
 
 typedef void (^BlockWithViewController)(UIViewController*);
 
@@ -317,14 +321,67 @@ TEST_F(MiniMapCoordinatorTest, TestOpenQuery) {
       presentMapsNativePreviewWithPresentingViewController:[OCMArg any]]);
   SetupCoordinator(NO, MiniMapMode::kMap);
   OCMExpect([mock_mini_map_command_handler_ hideMiniMap]);
-  OCMExpect([mock_scene_handler_ openURLInNewTab:[OCMArg any]]);
+  __block OpenNewTabCommand* open_tab_command;
+  OCMExpect([mock_scene_handler_
+      openURLInNewTab:AssignValueToVariable(open_tab_command)]);
 
   ASSERT_NE(nil, completion_block);
   completion_block(@"Query test");
-  // Expect url outcome.
+  // Expect query outcome.
   histogram_tester.ExpectBucketCount("IOS.MiniMap.Outcome", 4 /*kOpenedQuery*/,
                                      1);
+  histogram_tester.ExpectTotalCount("IOS.MiniMap.Link.Outcome", 0);
   EXPECT_OCMOCK_VERIFY(mini_map_controller);
+
+  GURL expected_url =
+      ios::TemplateURLServiceFactory::GetForProfile(profile_.get())
+          ->GenerateSearchURLForDefaultSearchProvider(u"Query test");
+  ASSERT_TRUE(expected_url.is_valid());
+  ASSERT_NE(nil, open_tab_command);
+  EXPECT_EQ(expected_url, open_tab_command.URL);
+  EXPECT_FALSE(open_tab_command.inIncognito);
+  EXPECT_TRUE(open_tab_command.fromChrome);
+}
+
+// Tests that the query is opened in Incognito if requested on dismiss in an
+// Incognito browser.
+TEST_F(MiniMapCoordinatorTest, TestOpenQueryIncognito) {
+  browser_ = std::make_unique<TestBrowser>(profile_->GetOffTheRecordProfile());
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  [dispatcher startDispatchingToTarget:mock_scene_handler_
+                           forProtocol:@protocol(SceneCommands)];
+  [dispatcher startDispatchingToTarget:mock_mini_map_command_handler_
+                           forProtocol:@protocol(MiniMapCommands)];
+
+  id mini_map_controller = OCMStrictProtocolMock(@protocol(MiniMapController));
+  factory_.controller = mini_map_controller;
+
+  __block MiniMapControllerCompletionWithString completion_block;
+  OCMExpect([mini_map_controller configureAddress:[OCMArg any]]);
+  OCMExpect([mini_map_controller configureCompletion:[OCMArg any]]);
+  OCMExpect([mini_map_controller
+      configureCompletionWithSearchQuery:AssignValueToVariable(
+                                             completion_block)]);
+  OCMExpect([mini_map_controller configureFooterWithTitle:[OCMArg any]
+                                       leadingButtonTitle:[OCMArg any]
+                                      trailingButtonTitle:[OCMArg any]
+                                      leadingButtonAction:[OCMArg any]
+                                     trailingButtonAction:[OCMArg any]]);
+  OCMExpect([mini_map_controller
+      presentMapsNativePreviewWithPresentingViewController:[OCMArg any]]);
+  SetupCoordinator(NO, MiniMapMode::kMap);
+  EXPECT_OCMOCK_VERIFY(mini_map_controller);
+
+  OCMExpect([mock_mini_map_command_handler_ hideMiniMap]);
+  __block OpenNewTabCommand* open_tab_command;
+  OCMExpect([mock_scene_handler_
+      openURLInNewTab:AssignValueToVariable(open_tab_command)]);
+  ASSERT_NE(nil, completion_block);
+  completion_block(@"Query test");
+
+  ASSERT_NE(nil, open_tab_command);
+  EXPECT_TRUE(open_tab_command.URL.is_valid());
+  EXPECT_TRUE(open_tab_command.inIncognito);
 }
 
 // Tests the footer buttons.
@@ -601,4 +658,45 @@ TEST_F(MiniMapCoordinatorTest, TestNativePreviewFailureFallbackToURL) {
   EXPECT_TRUE(ui::PageTransitionCoreTypeIs(params->transition,
                                            ui::PAGE_TRANSITION_LINK));
   EXPECT_FALSE(params->is_renderer_initiated);
+}
+
+// Tests that when a query is requested on dismiss and there is no default
+// search engine, `MiniMapCoordinator` ends the workflow without opening a tab
+// or recording a search.
+TEST_F(MiniMapCoordinatorTest, TestOpenQueryWithoutDefaultSearchEngine) {
+  base::HistogramTester histogram_tester;
+  TemplateURLService* template_url_service =
+      ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+  template_url_service->ApplyDefaultSearchChangeForTesting(
+      nullptr, DefaultSearchManager::FROM_POLICY);
+  ASSERT_FALSE(template_url_service->GetDefaultSearchProvider());
+
+  id mini_map_controller = OCMStrictProtocolMock(@protocol(MiniMapController));
+  factory_.controller = mini_map_controller;
+
+  __block MiniMapControllerCompletionWithString completion_block;
+  OCMExpect([mini_map_controller configureAddress:[OCMArg any]]);
+  OCMExpect([mini_map_controller configureCompletion:[OCMArg any]]);
+  OCMExpect([mini_map_controller
+      configureCompletionWithSearchQuery:AssignValueToVariable(
+                                             completion_block)]);
+  OCMExpect([mini_map_controller configureFooterWithTitle:[OCMArg any]
+                                       leadingButtonTitle:[OCMArg any]
+                                      trailingButtonTitle:[OCMArg any]
+                                      leadingButtonAction:[OCMArg any]
+                                     trailingButtonAction:[OCMArg any]]);
+  OCMExpect([mini_map_controller
+      presentMapsNativePreviewWithPresentingViewController:[OCMArg any]]);
+  SetupCoordinator(NO, MiniMapMode::kMap);
+  EXPECT_OCMOCK_VERIFY(mini_map_controller);
+
+  // `mock_scene_handler_` is a strict mock, so `openURLInNewTab:` being called
+  // would fail the test.
+  OCMExpect([mock_mini_map_command_handler_ hideMiniMap]);
+  ASSERT_NE(nil, completion_block);
+  completion_block(@"Query test");
+
+  histogram_tester.ExpectUniqueSample("IOS.MiniMap.Outcome",
+                                      8 /*kQueryWithoutSearchEngine*/, 1);
+  histogram_tester.ExpectTotalCount("IOS.MiniMap.Link.Outcome", 0);
 }

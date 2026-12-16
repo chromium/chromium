@@ -67,6 +67,10 @@ enum class MiniMapQueryType {
 // The MiniMap failed to show and fallback to open the URL.
 - (void)miniMapFallbackToURL;
 
+// The MiniMap requested a search for a query, which could not be opened because
+// there is no default search engine.
+- (void)miniMapQueryWithoutSearchEngine;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_MINI_MAP_COORDINATOR_MINI_MAP_MEDIATOR_H_

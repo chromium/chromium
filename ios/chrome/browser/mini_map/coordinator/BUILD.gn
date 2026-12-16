@@ -31,6 +31,7 @@ source_set("coordinator") {
     "//ios/web/public/annotations",
     "//ui/base",
     "//ui/base/mojom",
+    "//url",
   ]
 }
 
@@ -43,6 +44,7 @@ source_set("unit_tests") {
   deps = [
     ":coordinator",
     "//base/test:test_support",
+    "//components/search_engines",
     "//components/sync_preferences:test_support",
     "//components/test/ios",
     "//ios/chrome/app/strings",
@@ -61,5 +63,6 @@ source_set("unit_tests") {
     "//third_party/ocmock",
     "//ui/base",
     "//ui/base/mojom",
+    "//url",
   ]
 }

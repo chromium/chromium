@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/mini_map/coordinator/mini_map_coordinator.h"
 
+#import "base/check.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/pref_service.h"
 #import "components/search_engines/template_url_service.h"
@@ -31,6 +32,7 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "ui/base/page_transition_types.h"
+#import "url/gurl.h"
 
 @interface MiniMapCoordinator () <MiniMapMediatorDelegate>
 
@@ -321,23 +323,40 @@
 
 - (void)mapDismissedRequestingQuery:(NSString*)query {
   _showingMap = NO;
-  if (query) {
-    [self.mediator userOpenedQueryFromMiniMap];
-    TemplateURLService* templateURLService =
-        ios::TemplateURLServiceFactory::GetForProfile(self.profile);
-    GURL url = templateURLService->GenerateSearchURLForDefaultSearchProvider(
-        base::SysNSStringToUTF16(query));
-
-    OpenNewTabCommand* command =
-        [OpenNewTabCommand commandWithURLFromChrome:url
-                                        inIncognito:self.isOffTheRecord];
-    id<SceneCommands> sceneHandler =
-        HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
-    [sceneHandler openURLInNewTab:command];
-  } else {
+  if (!query) {
     [self.mediator userClosedMiniMap];
+    [self workflowEnded];
+    return;
   }
+
+  GURL searchURL = [self searchURLForQuery:query];
+  if (!searchURL.is_valid()) {
+    // An invalid URL would open a blank new tab instead of a search.
+    [self.mediator miniMapQueryWithoutSearchEngine];
+    [self workflowEnded];
+    return;
+  }
+
+  [self.mediator userOpenedQueryFromMiniMap];
+  OpenNewTabCommand* command =
+      [OpenNewTabCommand commandWithURLFromChrome:searchURL
+                                      inIncognito:self.isOffTheRecord];
+  id<SceneCommands> sceneHandler =
+      HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
+  // Opening the tab dismisses modals, which stops this coordinator. End the
+  // workflow first so that the teardown is not re-entrant; `self.browser` must
+  // not be used after that.
   [self workflowEnded];
+  [sceneHandler openURLInNewTab:command];
+}
+
+// Returns the URL searching for `query` with the default search engine. The URL
+// is invalid if there is no default search engine (e.g. disabled by policy).
+- (GURL)searchURLForQuery:(NSString*)query {
+  TemplateURLService* templateURLService =
+      ios::TemplateURLServiceFactory::GetForProfile(self.profile);
+  return templateURLService->GenerateSearchURLForDefaultSearchProvider(
+      base::SysNSStringToUTF16(query));
 }
 
 @end
