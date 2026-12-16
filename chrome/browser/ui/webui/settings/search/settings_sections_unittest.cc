@@ -75,6 +75,9 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
                                         mojom::SettingId::kPrivacy))));
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
+                                        mojom::SettingId::kSearchEngine))));
+  EXPECT_THAT(registry.GetItems(),
+              Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kSecurity))));
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
