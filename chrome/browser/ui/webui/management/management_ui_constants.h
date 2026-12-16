@@ -77,6 +77,8 @@ extern const char kManagementOnDataCopiedEvent[];
 extern const char kManagementOnDataCopiedVisibleData[];
 extern const char kManagementOnPrintEvent[];
 extern const char kManagementOnPrintVisibleData[];
+extern const char kManagementOnNetworkRequestEvent[];
+extern const char kManagementOnNetworkRequestVisibleData[];
 extern const char kManagementOnPageVisitedEvent[];
 extern const char kManagementOnPageVisitedVisibleData[];
 extern const char kManagementOnSecureGatewayEvent[];

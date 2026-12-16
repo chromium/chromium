@@ -279,6 +279,11 @@ class DataProtectionNavigationControllerPolicyTest
       public testing::WithParamInterface<
           base::RepeatingCallback<void(PrefService*)>> {
  public:
+  DataProtectionNavigationControllerPolicyTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector);
+  }
+
   void EnablePolicy() { GetParam().Run(browser()->GetProfile()->GetPrefs()); }
 
   void TearDownOnMainThread() override {
@@ -309,6 +314,9 @@ class DataProtectionNavigationControllerPolicyTest
     browser()->GetProfile()->GetPrefs()->ClearPref(
         enterprise_connectors::kEnterpriseRealTimeUrlCheckScope);
   }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_P(DataProtectionNavigationControllerPolicyTest,

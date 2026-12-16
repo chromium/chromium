@@ -512,6 +512,8 @@ base::DictValue ManagementUIHandler::GetThreatProtectionInfo(Profile* profile) {
       {enterprise_connectors::FILE_TRANSFER, kManagementOnFileTransferEvent,
        kManagementOnFileTransferVisibleData},
 #endif
+      {enterprise_connectors::NETWORK_REQUEST, kManagementOnNetworkRequestEvent,
+       kManagementOnNetworkRequestVisibleData},
   };
   auto* connectors_service =
       enterprise_connectors::ConnectorsServiceFactory::GetForBrowserContext(

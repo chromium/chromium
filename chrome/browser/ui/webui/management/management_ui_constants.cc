@@ -67,6 +67,10 @@ const char kManagementOnDataCopiedVisibleData[] =
     "managementOnDataCopiedVisibleData";
 const char kManagementOnPrintEvent[] = "managementOnPrintEvent";
 const char kManagementOnPrintVisibleData[] = "managementOnPrintVisibleData";
+const char kManagementOnNetworkRequestEvent[] =
+    "managementOnNetworkRequestEvent";
+const char kManagementOnNetworkRequestVisibleData[] =
+    "managementOnNetworkRequestVisibleData";
 
 const char kManagementOnPageVisitedEvent[] = "managementOnPageVisitedEvent";
 const char kManagementOnPageVisitedVisibleData[] =

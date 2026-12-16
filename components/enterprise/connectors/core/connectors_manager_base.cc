@@ -280,6 +280,14 @@ void ConnectorsManagerBase::CacheAnalysisConnectorPolicy(
   }
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_IOS)
+  if (connector == AnalysisConnector::NETWORK_REQUEST &&
+      !policy_value.empty() &&
+      !base::FeatureList::IsEnabled(kEnableAuditOnlyNetworkRequestConnector)) {
+    return;
+  }
+#endif  // !BUILDFLAG(IS_IOS)
+
   for (const base::Value& service_settings : policy_value) {
     if (connector == AnalysisConnector::NETWORK_REQUEST) {
 #if BUILDFLAG(IS_IOS)

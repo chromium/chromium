@@ -235,6 +235,12 @@ TEST_F(ConnectorsManagerBaseNetworkRequestFeatureDisabledTest,
   EXPECT_FALSE(settings.has_value());
   EXPECT_FALSE(
       manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+  EXPECT_FALSE(
+      manager.IsAnalysisConnectorEnabled(AnalysisConnector::NETWORK_REQUEST));
+  EXPECT_TRUE(
+      manager
+          .GetAnalysisServiceProviderNames(AnalysisConnector::NETWORK_REQUEST)
+          .empty());
 }
 
 class ConnectorsManagerBaseNetworkRequestTest
@@ -260,6 +266,11 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest, DynamicPolicies) {
     const auto& cached_settings =
         manager.GetAnalysisConnectorsSettingsForTesting();
     ASSERT_EQ(1u, cached_settings.count(AnalysisConnector::NETWORK_REQUEST));
+    EXPECT_TRUE(
+        manager.IsAnalysisConnectorEnabled(AnalysisConnector::NETWORK_REQUEST));
+    EXPECT_EQ(std::vector<std::string>{"google"},
+              manager.GetAnalysisServiceProviderNames(
+                  AnalysisConnector::NETWORK_REQUEST));
 
     auto settings = manager.GetNetworkRequestAnalysisSettings(
         GURL("https://foo.com"), GURL("https://bar.org"));
@@ -270,6 +281,12 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest, DynamicPolicies) {
   }
 
   ASSERT_TRUE(manager.GetAnalysisConnectorsSettingsForTesting().empty());
+  EXPECT_FALSE(
+      manager.IsAnalysisConnectorEnabled(AnalysisConnector::NETWORK_REQUEST));
+  EXPECT_TRUE(
+      manager
+          .GetAnalysisServiceProviderNames(AnalysisConnector::NETWORK_REQUEST)
+          .empty());
 }
 
 TEST_F(ConnectorsManagerBaseNetworkRequestTest, NoMatchingRule) {
@@ -344,6 +361,12 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest, EmptyPolicy) {
   EXPECT_FALSE(settings.has_value());
   EXPECT_FALSE(
       manager.CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
+  EXPECT_FALSE(
+      manager.IsAnalysisConnectorEnabled(AnalysisConnector::NETWORK_REQUEST));
+  EXPECT_TRUE(
+      manager
+          .GetAnalysisServiceProviderNames(AnalysisConnector::NETWORK_REQUEST)
+          .empty());
 }
 
 TEST_F(ConnectorsManagerBaseNetworkRequestTest,

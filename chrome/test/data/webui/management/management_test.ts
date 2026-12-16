@@ -85,4 +85,39 @@ suite('ManagementUIConnectors', function() {
     assertTrue(listItem!.textContent.includes(expectedEvent));
     assertTrue(listItem!.textContent.includes(expectedVisibleData));
   });
+
+  test('NetworkRequestConnectorRenderedInTableAndList', async () => {
+    await ManagementBrowserProxyImpl.getInstance().getThreatProtectionInfo();
+    await microtasksFinished();
+
+    webUIListenerCallback('threat-protection-info-updated', {
+      description: 'Threat protection description',
+      info: [{
+        title: 'managementOnNetworkRequestEvent',
+        permission: 'managementOnNetworkRequestVisibleData',
+      }],
+    });
+    await microtasksFinished();
+
+    const expectedEvent =
+        loadTimeData.getString('managementOnNetworkRequestEvent');
+    const expectedVisibleData =
+        loadTimeData.getString('managementOnNetworkRequestVisibleData');
+    assertTrue(expectedEvent.length > 0);
+    assertTrue(expectedVisibleData.length > 0);
+
+    // Wide-screen semantic table row.
+    const tableRowCells = element.shadowRoot!.querySelectorAll<HTMLElement>(
+        'table.wide-screen-only td');
+    assertEquals(2, tableRowCells.length);
+    assertEquals(expectedEvent, tableRowCells[0]!.textContent.trim());
+    assertEquals(expectedVisibleData, tableRowCells[1]!.textContent.trim());
+
+    // Small-screen semantic stacked list item.
+    const listItem = element.shadowRoot!.querySelector<HTMLElement>(
+        'ul.small-screen-only li.connector-item');
+    assertNotEquals(null, listItem);
+    assertTrue(listItem!.textContent.includes(expectedEvent));
+    assertTrue(listItem!.textContent.includes(expectedVisibleData));
+  });
 });

@@ -1936,6 +1936,8 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
   SetConnectorPolicyValue(policy::key::kOnFileTransferEnterpriseConnector, "[]",
                           chrome_policies);
 #endif
+  SetConnectorPolicyValue(policy::key::kOnNetworkRequestEnterpriseConnector,
+                          "[]", chrome_policies);
   SetConnectorPolicyValue(policy::key::kOnSecurityEventEnterpriseConnector,
                           "[]", chrome_policies);
   profile_->GetPrefs()->SetInteger(
@@ -1972,6 +1974,9 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
       profile_->GetPrefs(), enterprise_connectors::FILE_TRANSFER,
       "[{\"service_provider\":\"google\"}]");
 #endif
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::NETWORK_REQUEST,
+      R"({"audit":{"tab_domain":["example.com"]},"tags":["dlp"]})");
   enterprise_connectors::test::SetOnSecurityEventReporting(
       /*prefs=*/profile_->GetPrefs(),
       /*enabled=*/true,
@@ -2006,13 +2011,17 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
   const bool bulk_data_entry_disclosed = true;
 #endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_CHROMEOS)
-  const size_t expected_size = 9u;
+  size_t expected_size = 9u;
 #elif BUILDFLAG(IS_ANDROID)
-  const size_t expected_size = 4u + (file_attached_disclosed ? 1u : 0u) +
-                               (bulk_data_entry_disclosed ? 1u : 0u);
+  size_t expected_size = 4u + (file_attached_disclosed ? 1u : 0u) +
+                         (bulk_data_entry_disclosed ? 1u : 0u);
 #else
-  const size_t expected_size = 8u;
+  size_t expected_size = 8u;
 #endif  // BUILDFLAG(IS_CHROMEOS)
+  if (base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector)) {
+    expected_size++;
+  }
   EXPECT_EQ(expected_size, info.FindList("info")->size());
   EXPECT_EQ(
       l10n_util::GetStringUTF16(IDS_MANAGEMENT_THREAT_PROTECTION_DESCRIPTION),
@@ -2059,6 +2068,13 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
     expected_info.Append(std::move(value));
   }
 #endif
+  if (base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector)) {
+    base::DictValue value;
+    value.Set("title", kManagementOnNetworkRequestEvent);
+    value.Set("permission", kManagementOnNetworkRequestVisibleData);
+    expected_info.Append(std::move(value));
+  }
   {
     base::DictValue value;
     value.Set("title", kManagementEnterpriseReportingEvent);
@@ -2154,6 +2170,48 @@ TEST_F(ManagementUIHandlerTests,
   EXPECT_EQ(expected_info, *info.FindList("info"));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(ManagementUIHandlerTests, ThreatReportingInfo_NetworkRequestDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector);
+  ResetTestConfig();
+  ASSERT_TRUE(SetUpProfileAndHandler());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::NETWORK_REQUEST,
+      R"({"audit":{"tab_domain":["example.com"]},"tags":["dlp"]})");
+
+  base::DictValue info = handler_.GetThreatProtectionInfo(profile_);
+  EXPECT_TRUE(info.FindList("info")->empty());
+}
+
+TEST_F(ManagementUIHandlerTests, ThreatReportingInfo_NetworkRequestEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector);
+  ResetTestConfig();
+  ASSERT_TRUE(SetUpProfileAndHandler());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateInvalidToken());
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::NETWORK_REQUEST,
+      R"({"audit":{"tab_domain":["example.com"]},"tags":["dlp"]})");
+
+  base::DictValue info = handler_.GetThreatProtectionInfo(profile_);
+  EXPECT_TRUE(info.FindList("info")->empty());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
+
+  base::ListValue expected_info;
+  expected_info.Append(
+      base::DictValue()
+          .Set("title", kManagementOnNetworkRequestEvent)
+          .Set("permission", kManagementOnNetworkRequestVisibleData));
+
+  info = handler_.GetThreatProtectionInfo(profile_);
+  EXPECT_EQ(expected_info, *info.FindList("info"));
+}
 
 TEST_F(ManagementUIHandlerTests, ThreatReportingInfo_SecureGateway) {
   ResetTestConfig();

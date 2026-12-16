@@ -32,6 +32,7 @@
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/service_provider_config.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/policy/core/common/policy_types.h"
@@ -41,10 +42,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_CHROMEOS)
 #include "base/files/file_path.h"
 #include "base/task/sequenced_task_runner.h"
-#include "components/enterprise/connectors/core/features.h"
 #include "components/policy/core/common/cloud/cloud_external_data_manager.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/machine_level_user_cloud_policy_manager.h"
@@ -393,21 +393,23 @@ TEST_F(ConnectorsServiceTest, RealtimeURLCheck) {
   EXPECT_TRUE(identifier.empty());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-struct DomainAndroidTestParam {
+#if !BUILDFLAG(IS_CHROMEOS)
+struct DomainTestParam {
   AnalysisConnector connector;
   raw_ref<const base::Feature> feature;
   bool enabled;
+  const char* name;
 };
 
-// The paste and file upload connectors only contribute the management domain
-// on Android while their feature flag is on.
-class ConnectorsServiceDomainAndroidTest
+// Feature-gated connectors only contribute the management domain while their
+// feature flag is on. Excluded on ChromeOS because GetDmToken() ignores
+// per-connector scope prefs there and GetManagementDomain() always returns the
+// account manager identity when a device DM token is present.
+class ConnectorsServiceDomainTest
     : public ConnectorsServiceTestBase,
-      public testing::WithParamInterface<DomainAndroidTestParam> {
+      public testing::WithParamInterface<DomainTestParam> {
  public:
-  ConnectorsServiceDomainAndroidTest()
-      : ConnectorsServiceTestBase("test-user") {
+  ConnectorsServiceDomainTest() : ConnectorsServiceTestBase("test-user") {
     scoped_feature_list_.InitWithFeatureState(*GetParam().feature,
                                               GetParam().enabled);
   }
@@ -452,12 +454,19 @@ class ConnectorsServiceDomainAndroidTest
       machine_policy_manager_;
 };
 
-TEST_P(ConnectorsServiceDomainAndroidTest, ManagementDomain) {
+TEST_P(ConnectorsServiceDomainTest, ManagementDomain) {
+  static constexpr char kNetworkRequestPolicy[] = R"({
+    "audit": {"tab_domain": ["example.com"]},
+    "tags": ["dlp"]
+  })";
+  static constexpr char kAnalysisPolicy[] = R"({
+    "service_provider": "google",
+    "enable": [{"url_list": ["*"], "tags": ["dlp"]}]
+  })";
   test::SetAnalysisConnector(profile_->GetPrefs(), GetParam().connector,
-                             R"({
-                               "service_provider": "google",
-                               "enable": [{"url_list": ["*"], "tags": ["dlp"]}]
-                             })",
+                             GetParam().connector == NETWORK_REQUEST
+                                 ? kNetworkRequestPolicy
+                                 : kAnalysisPolicy,
                              /*machine_scope=*/true);
 
   auto* service = ConnectorsServiceFactory::GetForBrowserContext(profile_);
@@ -467,25 +476,31 @@ TEST_P(ConnectorsServiceDomainAndroidTest, ManagementDomain) {
 
 INSTANTIATE_TEST_SUITE_P(
     ,
-    ConnectorsServiceDomainAndroidTest,
+    ConnectorsServiceDomainTest,
     testing::Values(
-        DomainAndroidTestParam{BULK_DATA_ENTRY,
-                               raw_ref(kEnableBulkDataEntryAndroid), false},
-        DomainAndroidTestParam{BULK_DATA_ENTRY,
-                               raw_ref(kEnableBulkDataEntryAndroid), true},
-        DomainAndroidTestParam{
-            FILE_ATTACHED, raw_ref(kEnableFileAttachedEnterpriseScanOnClank),
-            false},
-        DomainAndroidTestParam{
-            FILE_ATTACHED, raw_ref(kEnableFileAttachedEnterpriseScanOnClank),
-            true}),
-    [](const testing::TestParamInfo<DomainAndroidTestParam>& info) {
-      return base::StrCat({info.param.connector == BULK_DATA_ENTRY
-                               ? "BulkDataEntry"
-                               : "FileAttached",
-                           info.param.enabled ? "Enabled" : "Disabled"});
+#if BUILDFLAG(IS_ANDROID)
+        DomainTestParam{BULK_DATA_ENTRY, raw_ref(kEnableBulkDataEntryAndroid),
+                        false, "BulkDataEntry"},
+        DomainTestParam{BULK_DATA_ENTRY, raw_ref(kEnableBulkDataEntryAndroid),
+                        true, "BulkDataEntry"},
+        DomainTestParam{FILE_ATTACHED,
+                        raw_ref(kEnableFileAttachedEnterpriseScanOnClank),
+                        false, "FileAttached"},
+        DomainTestParam{FILE_ATTACHED,
+                        raw_ref(kEnableFileAttachedEnterpriseScanOnClank), true,
+                        "FileAttached"},
+#endif
+        DomainTestParam{NETWORK_REQUEST,
+                        raw_ref(kEnableAuditOnlyNetworkRequestConnector), false,
+                        "NetworkRequest"},
+        DomainTestParam{NETWORK_REQUEST,
+                        raw_ref(kEnableAuditOnlyNetworkRequestConnector), true,
+                        "NetworkRequest"}),
+    [](const testing::TestParamInfo<DomainTestParam>& info) {
+      return base::StrCat(
+          {info.param.name, info.param.enabled ? "Enabled" : "Disabled"});
     });
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 class ConnectorsServiceExemptURLsTest
