@@ -57,6 +57,11 @@ void UpdateLayerSettings(H264RateControllerSettings& settings,
         UsesLegacySettings(num_layers) ? i : num_layers - 1 - i;
     layer.frame_rate =
         framerate / static_cast<float>(1u << frame_rate_divisor_log2);
+    // The rate controller takes its frame rate from the top layer and needs at
+    // least 1 fps there, which the legacy settings miss at 1 fps.
+    if (UsesLegacySettings(num_layers)) {
+      layer.frame_rate = std::max(layer.frame_rate, 1.0f);
+    }
     layer.hrd_buffer_size = GetSoftwareRateControllerHRDBufferSize(sum_bitrate);
   }
 }

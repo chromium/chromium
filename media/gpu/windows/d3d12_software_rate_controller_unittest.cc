@@ -551,6 +551,32 @@ TEST(D3D12SoftwareRateControllerTest, TwoTemporalLayersUseBaseLayerQp) {
   }
 }
 
+TEST(D3D12SoftwareRateControllerTest, TwoTemporalLayersAtOneFps) {
+  // L1T2 runs the top layer at half the frame rate of the base layer, but the
+  // rate controller needs the top layer at 1 fps or more.
+  constexpr uint32_t kBitrate = 1000000u;
+  VideoEncodeAccelerator::Config config = GetConfig(kBitrate);
+  config.framerate = 1;
+  VideoBitrateAllocation allocation(Bitrate::Mode::kConstant);
+  allocation.SetBitrate(0, 0, kBitrate * 7 / 10);
+  allocation.SetBitrate(0, 1, kBitrate * 3 / 10);
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      config, allocation, /*num_temporal_layers=*/2, /*min_qp=*/16,
+      /*max_qp=*/51);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+  for (int i = 0; i < 30; ++i) {
+    const bool is_keyframe = i == 0;
+    const size_t layer = i % 2;
+    const uint32_t qp =
+        rate_controller.ComputeQp(base::Seconds(i), is_keyframe, layer);
+    EXPECT_GE(qp, 16u);
+    EXPECT_LE(qp, 51u);
+    rate_controller.FinishFrame(50000, is_keyframe, layer);
+  }
+}
+
 TEST(RateControllerTimestampMapperTest, FollowsFrameTimestamps) {
   RateControllerTimestampMapper mapper;
   // The timeline starts at zero, whatever the first input timestamp is.
