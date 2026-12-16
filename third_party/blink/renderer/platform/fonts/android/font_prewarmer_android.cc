@@ -27,8 +27,11 @@ void PrewarmFamilyOnBackgroundThread(const std::string& family_name) {
 }  // namespace
 
 FontPrewarmer::FontPrewarmer() {
+  // `WithBaseSyncPrimitives()` is needed when `kFontDataServiceAndroid` is
+  // enabled, as `FontDataManager::matchFamilyStyle()` issues a sync Mojo IPC.
   prewarm_task_runner_ = base::ThreadPool::CreateSequencedTaskRunner(
-      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+      {base::MayBlock(), base::WithBaseSyncPrimitives(),
+       base::TaskPriority::USER_VISIBLE,
        base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
 }
 

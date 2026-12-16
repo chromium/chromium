@@ -183,13 +183,13 @@ int RendererMain(MainFunctionParams parameters) {
 
   InitializeSkia();
 
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS)
-  // On Linux, Windows, and ChromeOS, the font manager is overridden or
-  // specially handled in RendererBlinkPlatformImpl(). On other platforms,
-  // initialise the default one on a thread pool, to avoid blocking on it later.
-  base::ThreadPool::PostTask(FROM_HERE,
-                             base::BindOnce([] { skia::DefaultFontMgr(); }));
-#endif
+  // Skip eager initialization when `FontDataService` is enabled so
+  // `skia::OverrideDefaultSkFontMgr()` in `RendererBlinkPlatformImpl()` can
+  // install `FontDataManager` without racing `skia::DefaultFontMgr()`.
+  if (!features::IsFontDataServiceEnabled()) {
+    base::ThreadPool::PostTask(FROM_HERE,
+                               base::BindOnce([] { skia::DefaultFontMgr(); }));
+  }
 
   // This function allows pausing execution using the --renderer-startup-dialog
   // flag allowing us to attach a debugger.

@@ -123,6 +123,10 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kFocusRenderWidgetHostViewAndroidOnMouseDown);
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataServiceAndroid);
+#endif
+
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataManagerCacheResolvedTypefaces);
 #if BUILDFLAG(IS_WIN)
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFontDataManagerPrewarming);

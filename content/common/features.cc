@@ -357,6 +357,12 @@ BASE_FEATURE(kFontDataManagerCacheResolvedTypefaces,
 BASE_FEATURE(kFontDataManagerPrewarming, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+// Controls whether renderers on Android use `FontDataManager` to fetch fonts
+// from the browser's `FontDataService`. See crbug.com/593527816.
+BASE_FEATURE(kFontDataServiceAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
+
 // When enabled, route CSS local() font lookups through FontDataService.
 BASE_FEATURE(kFontDataServiceForCSSLocalFonts,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -364,6 +370,8 @@ BASE_FEATURE(kFontDataServiceForCSSLocalFonts,
 bool IsFontDataServiceEnabled() {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   return true;
+#elif BUILDFLAG(IS_ANDROID)
+  return base::FeatureList::IsEnabled(features::kFontDataServiceAndroid);
 #else
   return false;
 #endif

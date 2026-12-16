@@ -157,10 +157,13 @@ target(link_target_type, "child") {
   }
 
   if (is_win || is_linux || is_chromeos) {
+    sources += [ "font_integration_init.cc" ]
+  }
+
+  if (is_win || is_linux || is_chromeos || is_android) {
     sources += [
       "font_data/font_data_manager.cc",
       "font_data/font_data_manager.h",
-      "font_integration_init.cc",
     ]
     deps += [
       # For font_data_manager

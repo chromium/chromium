@@ -33,6 +33,14 @@ namespace font_data_service {
 
 namespace {
 
+#if BUILDFLAG(IS_WIN)
+constexpr char kTestFamilyName[] = "Segoe UI";
+#elif BUILDFLAG(IS_ANDROID)
+constexpr char kTestFamilyName[] = "sans-serif";
+#else
+constexpr char kTestFamilyName[] = "Arimo";
+#endif
+
 class TestFontDataService : public FontDataServiceImpl {
  public:
   using FontDataServiceImpl::OpenFontFile;
@@ -244,44 +252,26 @@ TEST_F(FontDataServiceImplUnitTest, FamiliesThatRequireMatchingStyles) {
 
 TEST_F(FontDataServiceImplUnitTest, MatchFamilyName) {
   mojom::MatchFamilyNameResponsePtr response;
-#if BUILDFLAG(IS_WIN)
-  std::string family_name = "Segoe UI";
-#else
-  std::string family_name = "Arimo";
-#endif
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
 
   font_service_->MatchFamilyName(
-      family_name, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
-      &response);
+      kTestFamilyName,
+      CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman), &response);
   EXPECT_NE(response->get_result()->typeface_id, 0u);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   EXPECT_TRUE(response->get_result()->typeface_data->is_font_file());
   EXPECT_TRUE(response->get_result()
                   ->typeface_data->get_font_file()
                   ->file_handle.IsValid());
-#else
-  // For now, on other platforms we always hit the memory region fallback, and
-  // therefore also adds to the cache.
-  EXPECT_EQ(impl_.GetCacheSizeForTesting(), 1u);
-  EXPECT_TRUE(response->get_result()->typeface_data->is_region());
-  EXPECT_TRUE(response->get_result()->typeface_data->get_region().IsValid());
-#endif
 }
 
 TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameNoSuchFamily) {
   mojom::MatchFamilyNameResponsePtr response;
-#if BUILDFLAG(IS_WIN)
-  std::string family_name = "Segoe UI";
-#else
-  std::string family_name = "Arimo";
-#endif
 
   // A family that exists is never reported as missing.
   font_service_->MatchFamilyName(
-      family_name, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
-      &response);
+      kTestFamilyName,
+      CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman), &response);
   EXPECT_TRUE(response->is_result());
 
   // A family that does not exist is, for every style.
@@ -349,11 +339,7 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameNoSuchFamilyDisabled) {
 
 TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameMemoryCacheSize) {
   mojom::MatchFamilyNameResponsePtr response;
-#if BUILDFLAG(IS_WIN)
-  std::string family_name = "Segoe UI";
-#else
-  std::string family_name = "Arimo";
-#endif
+  std::string family_name = kTestFamilyName;
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   impl_.set_use_memory_fallback(true);
 
@@ -375,6 +361,8 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameMemoryCacheSize) {
 #if BUILDFLAG(IS_WIN)
   // Bahnschrift is a font with 2 variations. Check result for 2 coordinates.
   family_name = "Bahnschrift";
+#elif BUILDFLAG(IS_ANDROID)
+  family_name = "serif";
 #else
   family_name = "Tinos";
 #endif
@@ -405,16 +393,16 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameMemoryCacheSize) {
 }
 
 // The Linux/ChromeOS SkFontMgr doesn't support MatchFamilyStyleCharacter().
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameCharacterNoLanguageTags) {
   mojom::MatchFamilyNameResultPtr out_result;
-  std::string family_name = "Segoe UI";
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   SkUnichar uni_char = 0x0041;  // 'A'
 
   font_service_->MatchFamilyNameCharacter(
-      family_name, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
-      {}, uni_char, &out_result);
+      kTestFamilyName,
+      CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman), {}, uni_char,
+      &out_result);
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   EXPECT_TRUE(out_result->typeface_data->is_font_file());
   EXPECT_TRUE(
@@ -423,16 +411,16 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameCharacterNoLanguageTags) {
 #endif
 
 // The Linux/ChromeOS SkFontMgr doesn't support MatchFamilyStyleCharacter().
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameCharacterWithLanguageTags) {
   mojom::MatchFamilyNameResultPtr out_result;
-  std::string family_name = "Segoe UI";
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   SkUnichar uni_char = 0x0041;  // 'A'
 
   font_service_->MatchFamilyNameCharacter(
-      family_name, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
-      {"zh"}, uni_char, &out_result);
+      kTestFamilyName,
+      CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman), {"zh"},
+      uni_char, &out_result);
   EXPECT_EQ(impl_.GetCacheSizeForTesting(), 0u);
   EXPECT_TRUE(out_result->typeface_data->is_font_file());
   EXPECT_TRUE(
@@ -440,8 +428,40 @@ TEST_F(FontDataServiceImplUnitTest, MatchFamilyNameCharacterWithLanguageTags) {
 }
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+// Verifies that `family_name` carries `SkFontMgr_Android`'s canonical/synthetic
+// family name so callers such as `FontCache::GetGenericFamilyNameForScript()`
+// and `FontCache::SystemFontFamily()` can round-trip it back to
+// `MatchFamilyName()`.
+TEST_F(FontDataServiceImplUnitTest, ReturnsCanonicalFamilyNameOnAndroid) {
+  constexpr SkUnichar kHanExemplar = 0x4E00;
+  mojom::MatchFamilyNameResultPtr char_result;
+  font_service_->MatchFamilyNameCharacter(
+      "", CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman), {"ja"},
+      kHanExemplar, &char_result);
+  ASSERT_TRUE(char_result);
+  ASSERT_FALSE(char_result->family_name.empty());
+
+  mojom::MatchFamilyNameResponsePtr match_response;
+  font_service_->MatchFamilyName(
+      char_result->family_name,
+      CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
+      &match_response);
+  ASSERT_TRUE(match_response->is_result());
+  EXPECT_EQ(match_response->get_result()->typeface_id,
+            char_result->typeface_id);
+
+  mojom::MatchFamilyNameResultPtr default_result;
+  font_service_->LegacyMakeTypeface(
+      std::nullopt, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
+      &default_result);
+  ASSERT_TRUE(default_result);
+  EXPECT_EQ(default_result->family_name, "sans-serif");
+}
+#endif
+
 // The Linux/ChromeOS SkFontMgr doesn't support countFamilies().
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 TEST_F(FontDataServiceImplUnitTest, GetAllFamilyNames) {
   std::vector<std::string> out_result;
   font_service_->GetAllFamilyNames(&out_result);
@@ -464,15 +484,9 @@ TEST_F(FontDataServiceImplUnitTest, LegacyMakeTypefaceNullFamilyName) {
   font_service_->LegacyMakeTypeface(
       std::nullopt, CreateTypefaceStyle(400, 5, mojom::TypefaceSlant::kRoman),
       &out_result);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   EXPECT_TRUE(out_result->typeface_data->is_font_file());
   EXPECT_TRUE(
       out_result->typeface_data->get_font_file()->file_handle.IsValid());
-#else
-  // For now, on other platforms we always hit the memory region fallback.
-  EXPECT_TRUE(out_result->typeface_data->is_region());
-  EXPECT_TRUE(out_result->typeface_data->get_region().IsValid());
-#endif
 }
 
 #if BUILDFLAG(IS_WIN)

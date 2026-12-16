@@ -4,6 +4,8 @@
 
 #include "components/services/font_data/font_data_service_impl.h"
 
+#include "build/build_config.h"
+
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 #endif  // BUILDFLAG(IS_WIN)
@@ -535,6 +537,18 @@ FontDataServiceImpl::CreateMatchFamilyNameResult(
   }
 
   result->typeface_id = typeface->uniqueID();
+#if BUILDFLAG(IS_ANDROID)
+  // Unlike other platforms that index system fonts by their embedded font-file
+  // family names, Android indexes fonts from `fonts.xml` using logical family
+  // names (e.g. "sans-serif") and synthetic names for unnamed fallback blocks
+  // (e.g. "91##fallback"). A typeface created directly from the font file in
+  // the renderer would report the embedded font name instead, which Android's
+  // font manager may not recognize on subsequent lookups, so forward the
+  // browser-side name here.
+  SkString sk_family_name;
+  typeface->getFamilyName(&sk_family_name);
+  result->family_name.assign(sk_family_name.data(), sk_family_name.size());
+#endif
   result->synthetic_bold = typeface->isSyntheticBold();
   result->synthetic_oblique = typeface->isSyntheticOblique();
 

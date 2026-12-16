@@ -23,6 +23,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/trace_event/trace_event.h"
+#include "build/build_config.h"
 #include "content/common/features.h"
 #include "content/public/child/child_thread.h"
 #include "skia/ext/font_utils.h"
@@ -32,6 +33,9 @@
 #include "third_party/skia/src/ports/SkTypeface_win_dw.h"  // nogncheck
 #endif
 #if !BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_ANDROID)
+#include "third_party/skia/include/ports/SkFontMgr_android.h"
+#endif
 #include "third_party/skia/include/ports/SkTypeface_fontations.h"
 #endif
 
@@ -602,6 +606,14 @@ sk_sp<SkTypeface> FontDataManager::CreateTypefaceFromMatchResult(
             SkMemoryStream::MakeDirect(mapped_memory, mapped_size), args);
       }
     }
+
+#if BUILDFLAG(IS_ANDROID)
+    // Apply `SkFontMgr_Android`'s `fonts.xml` family name so `getFamilyName()`
+    // matches what `FontDataServiceImpl::CreateMatchFamilyNameResult()` sent
+    // (a raw `SkTypeface_Fontations` reports the TTF `name` table instead).
+    typeface = SkTypeface_Make_AndroidSystem(std::move(typeface),
+                                             match_result->family_name);
+#endif
 
     if (typeface_id != 0 && typeface) {
       base::AutoLock locked(typeface_cache_lock_);
