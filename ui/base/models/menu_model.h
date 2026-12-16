@@ -153,6 +153,13 @@ class COMPONENT_EXPORT(UI_BASE) MenuModel {
   // in which case it should always be treated as plain text.
   virtual bool MayHaveMnemonicsAt(size_t index) const;
 
+  // Returns whether typing a character that uniquely matches the mnemonic or
+  // the first character of the title of the item at the specified index may
+  // activate that item. If false, such a match only selects the item and the
+  // user has to confirm the activation explicitly (e.g. with the Enter key).
+  // Items whose labels come from untrusted sources should return false.
+  virtual bool CanActivateByCharacterAt(size_t index) const;
+
   // Returns the accessible name for the menu item at the specified index.
   virtual std::u16string GetAccessibleNameAt(size_t index) const;
 

@@ -96,6 +96,10 @@ bool MenuModel::MayHaveMnemonicsAt(size_t index) const {
   return true;
 }
 
+bool MenuModel::CanActivateByCharacterAt(size_t index) const {
+  return true;
+}
+
 std::u16string MenuModel::GetAccessibleNameAt(size_t index) const {
   return std::u16string();
 }

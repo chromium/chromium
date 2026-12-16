@@ -414,6 +414,11 @@ void SimpleMenuModel::SetMayHaveMnemonicsAt(size_t index,
   items_[ValidateItemIndex(index)].may_have_mnemonics = may_have_mnemonics;
 }
 
+void SimpleMenuModel::SetCanActivateByCharacterAt(size_t index,
+                                                  bool can_activate) {
+  items_[ValidateItemIndex(index)].can_activate_by_character = can_activate;
+}
+
 void SimpleMenuModel::SetAccessibleNameAt(size_t index,
                                           std::u16string accessible_name) {
   items_[ValidateItemIndex(index)].accessible_name = std::move(accessible_name);
@@ -609,6 +614,10 @@ std::optional<NewBadgeType> SimpleMenuModel::GetNewBadgeTypeAt(
 
 bool SimpleMenuModel::MayHaveMnemonicsAt(size_t index) const {
   return items_[ValidateItemIndex(index)].may_have_mnemonics;
+}
+
+bool SimpleMenuModel::CanActivateByCharacterAt(size_t index) const {
+  return items_[ValidateItemIndex(index)].can_activate_by_character;
 }
 
 std::u16string SimpleMenuModel::GetAccessibleNameAt(size_t index) const {

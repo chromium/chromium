@@ -174,6 +174,8 @@ MenuItemView* MenuModelAdapter::AddMenuItemFromModelAt(ui::MenuModel* model,
   menu_item_view->set_new_badge_type(model->GetNewBadgeTypeAt(model_index));
   menu_item_view->set_may_have_mnemonics(
       model->MayHaveMnemonicsAt(model_index));
+  menu_item_view->set_can_activate_by_character(
+      model->CanActivateByCharacterAt(model_index));
   if (const std::u16string acc_name = model->GetAccessibleNameAt(model_index);
       !acc_name.empty()) {
     menu_item_view->GetViewAccessibility().SetName(acc_name);

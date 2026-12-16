@@ -1754,6 +1754,53 @@ TEST_F(MenuControllerTest, SelectByChar) {
   EXPECT_EQ(4, pending_state_item()->GetCommand());
 }
 
+// Tests that a unique match on the first character of the title only selects
+// an item that can't be activated by a character, while other items are still
+// activated by a unique match.
+TEST_F(MenuControllerTest, SelectByCharTitleMatchRespectsCanActivate) {
+  if (MenuConfig::instance().all_menus_use_prefix_selection) {
+    GTEST_SKIP() << "Title matches only select items on this platform";
+  }
+  CreateMenu();
+  SubmenuView* const submenu = menu_item()->GetSubmenu();
+  MenuItemView* const four = submenu->GetMenuItemAt(3);
+  four->set_can_activate_by_character(false);
+
+  // "Four" is the only item starting with 'f'. It's selected, not activated.
+  SelectByChar('f');
+  EXPECT_EQ(four, pending_state_item());
+  EXPECT_TRUE(showing());
+  EXPECT_EQ(MenuController::ExitType::kNone, menu_exit_type());
+  EXPECT_EQ(0, menu_controller_delegate()->on_menu_closed_called());
+
+  // "One" is the only item starting with 'o'. It's activated as before.
+  SelectByChar('o');
+  EXPECT_EQ(1, menu_controller_delegate()->on_menu_closed_called());
+  EXPECT_EQ(submenu->GetMenuItemAt(0),
+            menu_controller_delegate()->on_menu_closed_menu());
+}
+
+// Tests that a unique mnemonic match only selects an item that can't be
+// activated by a character.
+TEST_F(MenuControllerTest, SelectByCharMnemonicMatchRespectsCanActivate) {
+  if (!MenuConfig::instance().use_mnemonics) {
+    GTEST_SKIP() << "Mnemonics are not enabled on this platform";
+  }
+  CreateMenu();
+  SetHasMnemonics(true);
+  // The mnemonic differs from the first character of the title, so only a
+  // mnemonic match can find the item.
+  MenuItemView* const item = menu_item()->AppendMenuItem(5, u"Z&ebra");
+  item->set_can_activate_by_character(false);
+  ShowSubmenu();
+
+  SelectByChar('e');
+  EXPECT_EQ(item, pending_state_item());
+  EXPECT_TRUE(showing());
+  EXPECT_EQ(MenuController::ExitType::kNone, menu_exit_type());
+  EXPECT_EQ(0, menu_controller_delegate()->on_menu_closed_called());
+}
+
 TEST_F(MenuControllerTest, SelectChildButtonView) {
   CreateMenu();
   AddButtonMenuItems(/*single_child=*/false);

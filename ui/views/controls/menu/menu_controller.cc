@@ -4276,6 +4276,10 @@ void MenuController::AcceptOrSelect(MenuItemView* parent,
       }
     } else if (item->HasSubmenu()) {
       SetSelection(item, SELECTION_OPEN_SUBMENU | SELECTION_UPDATE_IMMEDIATELY);
+    } else if (!item->can_activate_by_character()) {
+      // The item opted out of single-key activation, so only select it. The
+      // user can still activate it explicitly.
+      SelectItemAndHotTrackButton(item, nullptr);
     } else {
       Accept(item, 0);
     }

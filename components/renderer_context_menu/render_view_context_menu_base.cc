@@ -80,6 +80,15 @@ bool IsCustomItemCheckedInternal(
 const size_t kMaxCustomMenuDepth = 5;
 const size_t kMaxCustomMenuTotalItems = 1000;
 
+// Custom item labels are supplied by the renderer and are untrusted. Treat them
+// as plain text (no mnemonics), and only allow the user to activate custom
+// items explicitly rather than with a single matching key press.
+void MarkLastCustomItemUntrusted(ui::SimpleMenuModel* menu_model) {
+  const size_t index = menu_model->GetItemCount() - 1;
+  menu_model->SetMayHaveMnemonicsAt(index, false);
+  menu_model->SetCanActivateByCharacterAt(index, false);
+}
+
 }  // namespace
 
 void RenderViewContextMenuBase::AddCustomItemsToMenu(
@@ -111,6 +120,7 @@ void RenderViewContextMenuBase::AddCustomItemsToMenu(
             RenderViewContextMenuBase::ConvertToContentCustomCommandId(
                 item->action),
             item->label);
+        MarkLastCustomItemUntrusted(menu_model);
         if (item->is_experimental_feature) {
           menu_model->SetMinorIcon(menu_model->GetItemCount() - 1,
                                    ui::ImageModel::FromVectorIcon(
@@ -140,6 +150,7 @@ void RenderViewContextMenuBase::AddCustomItemsToMenu(
             RenderViewContextMenuBase::ConvertToContentCustomCommandId(
                 item->action),
             item->label);
+        MarkLastCustomItemUntrusted(menu_model);
         if (item->is_experimental_feature) {
           menu_model->SetMinorIcon(menu_model->GetItemCount() - 1,
                                    ui::ImageModel::FromVectorIcon(
@@ -164,6 +175,7 @@ void RenderViewContextMenuBase::AddCustomItemsToMenu(
             RenderViewContextMenuBase::ConvertToContentCustomCommandId(
                 item->action),
             item->label, submenu);
+        MarkLastCustomItemUntrusted(menu_model);
         if (!item->feature_name.empty()) {
           menu_model->SetIsNewFeatureAt(
               menu_model->GetItemCount() - 1,

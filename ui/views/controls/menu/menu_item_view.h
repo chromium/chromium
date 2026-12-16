@@ -440,6 +440,14 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
   }
   bool may_have_mnemonics() const { return may_have_mnemonics_; }
 
+  // Sets whether typing a character that uniquely matches this item may
+  // activate it. If false, such a match only selects the item. See
+  // ui::MenuModel::CanActivateByCharacterAt().
+  void set_can_activate_by_character(bool can_activate_by_character) {
+    can_activate_by_character_ = can_activate_by_character;
+  }
+  bool can_activate_by_character() const { return can_activate_by_character_; }
+
   // Called when the drop or selection status (as determined by SubmenuView) may
   // have changed.
   void OnDropOrSelectionStatusMayHaveChanged();
@@ -817,6 +825,9 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
 
   // Whether the menu item contains user-created text.
   bool may_have_mnemonics_ = true;
+
+  // Whether a unique character match may activate this item.
+  bool can_activate_by_character_ = true;
 
   // Submenu, created via `CreateSubmenu`.
   std::unique_ptr<SubmenuView> submenu_;

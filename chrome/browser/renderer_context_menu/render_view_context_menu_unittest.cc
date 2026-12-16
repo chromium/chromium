@@ -911,6 +911,45 @@ TEST_F(RenderViewContextMenuPrefsTest, IsCustomCommandIdEnabled) {
   EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_CUSTOM_FIRST));
 }
 
+// Checks that labels of renderer-supplied custom items are treated as plain
+// text and that the items can't be activated by typing a single character.
+TEST_F(RenderViewContextMenuPrefsTest, CustomItemsAreUntrusted) {
+  auto make_item = [](blink::mojom::CustomContextMenuItemType type,
+                      unsigned action, std::u16string label) {
+    auto item = blink::mojom::CustomContextMenuItem::New();
+    item->type = type;
+    item->action = action;
+    item->label = std::move(label);
+    item->enabled = true;
+    return item;
+  };
+  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
+  params.custom_items.push_back(make_item(
+      blink::mojom::CustomContextMenuItemType::kOption, 1, u"&Option"));
+  params.custom_items.push_back(
+      make_item(blink::mojom::CustomContextMenuItemType::kCheckableOption, 2,
+                u"&Checkable"));
+  auto submenu = make_item(blink::mojom::CustomContextMenuItemType::kSubMenu, 3,
+                           u"&Submenu");
+  submenu->submenu.push_back(make_item(
+      blink::mojom::CustomContextMenuItemType::kOption, 4, u"&Nested"));
+  params.custom_items.push_back(std::move(submenu));
+
+  auto menu = std::make_unique<TestRenderViewContextMenu>(
+      *web_contents()->GetPrimaryMainFrame(), params);
+  menu->Init();
+
+  for (unsigned action : {1u, 2u, 3u, 4u}) {
+    SCOPED_TRACE(action);
+    auto model_and_index = menu->GetMenuModelAndItemIndex(
+        RenderViewContextMenuBase::ConvertToContentCustomCommandId(action));
+    ASSERT_TRUE(model_and_index.has_value());
+    const auto [model, index] = *model_and_index;
+    EXPECT_FALSE(model->MayHaveMnemonicsAt(index));
+    EXPECT_FALSE(model->CanActivateByCharacterAt(index));
+  }
+}
+
 // Check that if image is broken "Load image" menu item is present.
 TEST_F(RenderViewContextMenuPrefsTest, LoadBrokenImage) {
   content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);

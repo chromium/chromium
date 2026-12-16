@@ -260,6 +260,10 @@ class COMPONENT_EXPORT(UI_MENUS) SimpleMenuModel : public MenuModel {
   // Sets whether the item at |index| is may have mnemonics.
   void SetMayHaveMnemonicsAt(size_t index, bool may_have_mnemonics);
 
+  // Sets whether a character match may activate the item at |index|. See
+  // MenuModel::CanActivateByCharacterAt().
+  void SetCanActivateByCharacterAt(size_t index, bool can_activate);
+
   // Sets the accessible name of item at |index|.
   void SetAccessibleNameAt(size_t index, std::u16string accessible_name);
 
@@ -317,6 +321,7 @@ class COMPONENT_EXPORT(UI_MENUS) SimpleMenuModel : public MenuModel {
   bool IsNewFeatureAt(size_t index) const override;
   std::optional<NewBadgeType> GetNewBadgeTypeAt(size_t index) const override;
   bool MayHaveMnemonicsAt(size_t index) const override;
+  bool CanActivateByCharacterAt(size_t index) const override;
   std::u16string GetAccessibleNameAt(size_t index) const override;
   ElementIdentifier GetElementIdentifierAt(size_t index) const override;
   void ActivatedAt(size_t index) override;
@@ -358,6 +363,7 @@ class COMPONENT_EXPORT(UI_MENUS) SimpleMenuModel : public MenuModel {
     bool visible = true;
     std::optional<NewBadgeType> new_badge_type = std::nullopt;
     bool may_have_mnemonics = true;
+    bool can_activate_by_character = true;
     bool force_show_accelerator_for_item = false;
     std::u16string accessible_name;
     ElementIdentifier unique_id;
