@@ -33,6 +33,7 @@
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 
 #if BUILDFLAG(ENABLE_REPORTING)
@@ -271,6 +272,19 @@ class NetworkHandler : public DevToolsDomainHandler,
       const std::string& request_id,
       const char* resource_type,
       const network::URLLoaderCompletionStatus& completion_status);
+
+  // Handles a Network lifecycle event that the renderer reported. The
+  // function builds the CDP event and sends it to the client. The renderer is
+  // not trusted, and the report has no connection or security data.
+  // `event` must not be null.
+  CONTENT_EXPORT void RendererReportedNetworkEvent(
+      blink::mojom::DevToolsNetworkEventPtr event);
+
+  // Builds the CDP event for `event` and sends it to `frontend`. A session
+  // without a NetworkHandler (a worklet target) calls this function directly.
+  CONTENT_EXPORT static void EmitRendererReportedNetworkEvent(
+      const blink::mojom::DevToolsNetworkEvent& event,
+      Network::Frontend& frontend);
 
   void FetchKeepAliveRequestWillBeSent(
       const std::string& request_id,

@@ -14,12 +14,19 @@
 
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/i18n/icu_string_conversions.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
+#include "base/values.h"
 #include "content/browser/devtools/protocol/network.h"
+#include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/protocol/protocol.h"
+#include "content/browser/devtools/protocol/runtime.h"
 #include "content/browser/devtools/protocol/security.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/ip_address.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
@@ -37,12 +44,20 @@
 #include "services/network/public/mojom/blocked_by_response_reason.mojom-shared.h"
 #include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
+#include "services/network/public/mojom/http_raw_headers.mojom.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom.h"
 #include "services/network/public/mojom/trust_tokens.mojom.h"
+#include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/loader/referrer_utils.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
+#include "third_party/blink/public/mojom/loader/mixed_content.mojom-shared.h"
 #include "third_party/blink/public/platform/resource_request_blocked_reason.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
+#include "third_party/inspector_protocol/crdtp/cbor.h"
+#include "third_party/inspector_protocol/crdtp/parser_handler.h"
+#include "third_party/inspector_protocol/crdtp/span.h"
+#include "third_party/inspector_protocol/crdtp/status.h"
 #include "url/gurl.h"
 
 namespace content::protocol {
@@ -126,6 +141,233 @@ String GetTrustTokenRefreshPolicy(
     case network::mojom::TrustTokenRefreshPolicy::kRefresh:
       return protocol::Network::TrustTokenParams::RefreshPolicyEnum::Refresh;
   }
+}
+
+// Returns the Blink reason for `reason`. The two enums have the same reasons.
+std::optional<blink::ResourceRequestBlockedReason>
+ToResourceRequestBlockedReason(network::mojom::BlockedByResponseReason reason) {
+  switch (reason) {
+    case network::mojom::BlockedByResponseReason::
+        kCoepFrameResourceNeedsCoepHeader:
+      return blink::ResourceRequestBlockedReason::
+          kCoepFrameResourceNeedsCoepHeader;
+    case network::mojom::BlockedByResponseReason::
+        kCoopSandboxedIFrameCannotNavigateToCoopPage:
+      return blink::ResourceRequestBlockedReason::
+          kCoopSandboxedIFrameCannotNavigateToCoopPage;
+    case network::mojom::BlockedByResponseReason::kCorpNotSameOrigin:
+      return blink::ResourceRequestBlockedReason::kCorpNotSameOrigin;
+    case network::mojom::BlockedByResponseReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByCoep:
+      return blink::ResourceRequestBlockedReason::
+          kCorpNotSameOriginAfterDefaultedToSameOriginByCoep;
+    case network::mojom::BlockedByResponseReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByDip:
+      return blink::ResourceRequestBlockedReason::
+          kCorpNotSameOriginAfterDefaultedToSameOriginByDip;
+    case network::mojom::BlockedByResponseReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByCoepAndDip:
+      return blink::ResourceRequestBlockedReason::
+          kCorpNotSameOriginAfterDefaultedToSameOriginByCoepAndDip;
+    case network::mojom::BlockedByResponseReason::kCorpNotSameSite:
+      return blink::ResourceRequestBlockedReason::kCorpNotSameSite;
+    case network::mojom::BlockedByResponseReason::kSRIMessageSignatureMismatch:
+      return blink::ResourceRequestBlockedReason::kSRIMessageSignatureMismatch;
+  }
+  return std::nullopt;
+}
+
+// Returns the reason that blink::ResourceError::GetResourceRequestBlockedReason
+// returns for `status`. Blink reads an extended error code as a reason only
+// when the code is not larger than kMax. A larger code is a reason of the
+// embedder (see content::ResourceRequestBlockedReason).
+std::optional<blink::ResourceRequestBlockedReason> GetBlinkBlockedReason(
+    const network::URLLoaderCompletionStatus& status) {
+  if (status.blocked_by_response_reason) {
+    return ToResourceRequestBlockedReason(*status.blocked_by_response_reason);
+  }
+  if (status.extended_error_code >= 0 &&
+      status.extended_error_code <=
+          static_cast<int>(blink::ResourceRequestBlockedReason::kMax)) {
+    return static_cast<blink::ResourceRequestBlockedReason>(
+        status.extended_error_code);
+  }
+  return std::nullopt;
+}
+
+// Returns the text that Blink adds to the name of the error for `reason`, or
+// null when Blink adds no text.
+const char* GetBlockedReasonSuffix(blink::ResourceRequestBlockedReason reason) {
+  switch (reason) {
+    case blink::ResourceRequestBlockedReason::kOther:
+      return nullptr;
+    case blink::ResourceRequestBlockedReason::kCSP:
+      return "CSP";
+    case blink::ResourceRequestBlockedReason::kMixedContent:
+      return "MixedContent";
+    case blink::ResourceRequestBlockedReason::kOrigin:
+      return "Origin";
+    case blink::ResourceRequestBlockedReason::kInspector:
+      return "Inspector";
+    case blink::ResourceRequestBlockedReason::kIntegrity:
+      return "Integrity";
+    case blink::ResourceRequestBlockedReason::kSubresourceFilter:
+      return "SubresourceFilter";
+    case blink::ResourceRequestBlockedReason::kContentType:
+      return "ContentType";
+    case blink::ResourceRequestBlockedReason::kCoepFrameResourceNeedsCoepHeader:
+      return "ResponseNeedsCrossOriginEmbedderPolicy";
+    case blink::ResourceRequestBlockedReason::
+        kCoopSandboxedIFrameCannotNavigateToCoopPage:
+      return "SandboxedIFrameCannotNavigateToOriginIsolatedPage";
+    case blink::ResourceRequestBlockedReason::kCorpNotSameOrigin:
+      return "NotSameOrigin";
+    case blink::ResourceRequestBlockedReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByCoep:
+      return "NotSameOriginAfterDefaultedToSameOriginByCoep";
+    case blink::ResourceRequestBlockedReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByDip:
+      return "NotSameOriginAfterDefaultedToSameOriginByDip";
+    case blink::ResourceRequestBlockedReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByCoepAndDip:
+      return "NotSameOriginAfterDefaultedToSameOriginByCoepAndDip";
+    case blink::ResourceRequestBlockedReason::kCorpNotSameSite:
+      return "NotSameSite";
+    case blink::ResourceRequestBlockedReason::kConversionRequest:
+      return "ConversionRequest";
+    case blink::ResourceRequestBlockedReason::kSRIMessageSignatureMismatch:
+      return "SRIMessageSignatureMismatch";
+  }
+  return nullptr;
+}
+
+// Validates the CBOR bytes of a renderer report.
+// 1. Rejects 8-bit strings that are not UTF-8 (the CDP deserializer copies
+//    STRING8 bytes as they are).
+// 2. Limits container nesting depth below crdtp's CBOR stack limit (300),
+//    because the browser wraps the value inside notification -> params ->
+//    initiator -> stack (+3 levels) before converting CBOR to JSON.
+class RendererCborChecker : public crdtp::ParserHandler {
+ public:
+  // Leaves headroom for the outer CDP notification envelope.
+  static constexpr int kMaxNestingDepth = 250;
+
+  // Returns true when the bytes are valid CBOR within the depth limit and
+  // each 8-bit string is UTF-8.
+  bool ok() const { return ok_; }
+
+  // crdtp::ParserHandler:
+  void HandleMapBegin() override { EnterContainer(); }
+  void HandleMapEnd() override { LeaveContainer(); }
+  void HandleArrayBegin() override { EnterContainer(); }
+  void HandleArrayEnd() override { LeaveContainer(); }
+  void HandleString8(crdtp::span<uint8_t> chars) override {
+    ok_ = ok_ && base::IsStringUTF8AllowingNoncharacters(
+                     base::as_string_view(base::span(chars)));
+  }
+  void HandleString16(crdtp::span<uint16_t> chars) override {}
+  void HandleBinary(crdtp::span<uint8_t> bytes) override {}
+  void HandleDouble(double value) override {}
+  void HandleInt32(int32_t value) override {}
+  void HandleBool(bool value) override {}
+  void HandleNull() override {}
+  void HandleError(crdtp::Status error) override { ok_ = false; }
+
+ private:
+  void EnterContainer() {
+    ++depth_;
+    if (depth_ > kMaxNestingDepth) {
+      ok_ = false;
+    }
+  }
+  void LeaveContainer() {
+    if (depth_ > 0) {
+      --depth_;
+    }
+  }
+
+  int depth_ = 0;
+  bool ok_ = true;
+};
+
+// Reads a CDP object of type T from the CBOR bytes of a renderer report.
+// Returns null when the bytes are empty, when they are not the CBOR of a T,
+// when the nesting depth exceeds RendererCborChecker::kMaxNestingDepth, or
+// when a string in them is not UTF-8. `cbor` is a copy of the bytes: the
+// renderer can change a shared memory buffer.
+template <typename T>
+std::unique_ptr<T> ReadRendererCbor(std::vector<uint8_t> cbor) {
+  if (cbor.empty()) {
+    return nullptr;
+  }
+  RendererCborChecker checker;
+  crdtp::cbor::ParseCBOR(crdtp::span<uint8_t>(cbor), &checker);
+  if (!checker.ok()) {
+    return nullptr;
+  }
+  // T::FromBinary() does not report an error, so use ReadFrom().
+  auto result = T::ReadFrom(std::move(cbor));
+  if (!result.ok()) {
+    return nullptr;
+  }
+  return std::move(result).value();
+}
+
+// Returns the CDP Security.MixedContentType for `type`, as
+// MixedContentTypeForContextType() in inspector_network_agent.cc does.
+String BuildMixedContentTypeFromRenderer(
+    blink::mojom::MixedContentContextType type) {
+  switch (type) {
+    case blink::mojom::MixedContentContextType::kNotMixedContent:
+      return Security::MixedContentTypeEnum::None;
+    case blink::mojom::MixedContentContextType::kBlockable:
+      return Security::MixedContentTypeEnum::Blockable;
+    case blink::mojom::MixedContentContextType::kOptionallyBlockable:
+    case blink::mojom::MixedContentContextType::kShouldBeBlockable:
+      return Security::MixedContentTypeEnum::OptionallyBlockable;
+  }
+  return Security::MixedContentTypeEnum::None;
+}
+
+std::unique_ptr<Network::AdProvenance> BuildAdProvenanceFromRenderer(
+    const blink::mojom::DevToolsRendererAdProvenance& provenance) {
+  auto result = Network::AdProvenance::Create().Build();
+  if (provenance.filterlist_rule) {
+    result->SetFilterlistRule(
+        SanitizeRendererString(*provenance.filterlist_rule));
+  }
+  if (provenance.ad_script_ancestry) {
+    const auto& ancestry = *provenance.ad_script_ancestry;
+    auto chain =
+        std::make_unique<protocol::Array<Network::AdScriptIdentifier>>();
+    for (const auto& script : ancestry.ancestry_chain) {
+      chain->push_back(
+          Network::AdScriptIdentifier::Create()
+              .SetScriptId(SanitizeRendererString(script->script_id))
+              .SetDebuggerId(SanitizeRendererString(script->debugger_id))
+              .SetName(SanitizeRendererString(script->name))
+              .Build());
+    }
+    auto protocol_ancestry = Network::AdAncestry::Create()
+                                 .SetAncestryChain(std::move(chain))
+                                 .Build();
+    if (ancestry.root_script_filterlist_rule) {
+      protocol_ancestry->SetRootScriptFilterlistRule(
+          SanitizeRendererString(*ancestry.root_script_filterlist_rule));
+    }
+    result->SetAdScriptAncestry(std::move(protocol_ancestry));
+  }
+  return result;
+}
+
+std::unique_ptr<base::DictValue> BuildHeadersFromRenderer(
+    const std::vector<network::mojom::HttpRawHeaderPairPtr>& headers) {
+  auto headers_dict = std::make_unique<base::DictValue>();
+  for (const auto& header : headers) {
+    headers_dict->Set(SanitizeRendererString(header->key),
+                      SanitizeRendererString(header->value));
+  }
+  return headers_dict;
 }
 
 }  // namespace
@@ -439,6 +681,243 @@ std::unique_ptr<protocol::Network::TrustTokenParams> BuildTrustTokenParams(
   }
 
   return protocol_params;
+}
+
+std::string SanitizeRendererString(const std::string& value) {
+  if (base::IsStringUTF8AllowingNoncharacters(value)) {
+    return value;
+  }
+  std::string utf8;
+  if (base::ConvertToUtf8AndNormalize(value, base::kCodepageLatin1, &utf8)) {
+    return utf8;
+  }
+  return std::string();
+}
+
+std::optional<std::string> SanitizeRendererString(
+    const std::optional<std::string>& value) {
+  if (!value) {
+    return std::nullopt;
+  }
+  return SanitizeRendererString(*value);
+}
+
+std::string BuildErrorTextLikeBlink(
+    const network::URLLoaderCompletionStatus& status) {
+  if (!net::IsOkOrDefinedError(status.error_code)) {
+    // The code comes from a renderer. net::ErrorToString() does not accept a
+    // code that is not in the list of errors.
+    return "net::ERR_<unknown>";
+  }
+  if (status.error_code == net::ERR_TEMPORARILY_THROTTLED) {
+    return blink::kThrottledErrorDescription;
+  }
+  if (status.error_code != net::ERR_BLOCKED_BY_CLIENT &&
+      status.error_code != net::ERR_BLOCKED_BY_RESPONSE) {
+    return net::ExtendedErrorToString(status.error_code,
+                                      status.extended_error_code);
+  }
+  std::string text = net::ErrorToString(status.error_code);
+  const std::optional<blink::ResourceRequestBlockedReason> reason =
+      GetBlinkBlockedReason(status);
+  if (const char* suffix = reason ? GetBlockedReasonSuffix(*reason) : nullptr) {
+    text += ".";
+    text += suffix;
+  }
+  return text;
+}
+
+std::optional<String> GetBlockedReasonForRendererReport(
+    const network::URLLoaderCompletionStatus& status) {
+  if (status.error_code != net::ERR_BLOCKED_BY_CLIENT &&
+      status.error_code != net::ERR_BLOCKED_BY_RESPONSE) {
+    return std::nullopt;
+  }
+  if (status.blocked_by_response_reason) {
+    return GetBlockedReasonFor(status);
+  }
+  const int code = status.extended_error_code;
+  // As in Blink, a code that is larger than kMax is not a Blink reason. See
+  // GetBlinkBlockedReason().
+  if (code < 0 ||
+      code > static_cast<int>(blink::ResourceRequestBlockedReason::kMax)) {
+    return {protocol::Network::BlockedReasonEnum::Other};
+  }
+  switch (static_cast<blink::ResourceRequestBlockedReason>(code)) {
+    case blink::ResourceRequestBlockedReason::kConversionRequest:
+      // Blink reports this request as finished, not as failed.
+      return {protocol::Network::BlockedReasonEnum::Other};
+    case blink::ResourceRequestBlockedReason::
+        kCorpNotSameOriginAfterDefaultedToSameOriginByCoepAndDip:
+      return {protocol::Network::BlockedReasonEnum::
+                  CorpNotSameOriginAfterDefaultedToSameOriginByCoepAndDip};
+    default:
+      return blockedReason(
+          static_cast<blink::ResourceRequestBlockedReason>(code));
+  }
+}
+
+std::optional<std::string> BuildIdFromRenderer(
+    const std::optional<base::UnguessableToken>& token) {
+  if (!token) {
+    return std::nullopt;
+  }
+  return token->ToString();
+}
+
+String BuildResourceTypeFromRenderer(
+    blink::mojom::DevToolsRendererResourceType type) {
+  using Type = blink::mojom::DevToolsRendererResourceType;
+  switch (type) {
+    case Type::kDocument:
+      return Network::ResourceTypeEnum::Document;
+    case Type::kStylesheet:
+      return Network::ResourceTypeEnum::Stylesheet;
+    case Type::kImage:
+      return Network::ResourceTypeEnum::Image;
+    case Type::kFont:
+      return Network::ResourceTypeEnum::Font;
+    case Type::kMedia:
+      return Network::ResourceTypeEnum::Media;
+    case Type::kScript:
+      return Network::ResourceTypeEnum::Script;
+    case Type::kTextTrack:
+      return Network::ResourceTypeEnum::TextTrack;
+    case Type::kXHR:
+      return Network::ResourceTypeEnum::XHR;
+    case Type::kFetch:
+      return Network::ResourceTypeEnum::Fetch;
+    case Type::kEventSource:
+      return Network::ResourceTypeEnum::EventSource;
+    case Type::kWebSocket:
+      return Network::ResourceTypeEnum::WebSocket;
+    case Type::kManifest:
+      return Network::ResourceTypeEnum::Manifest;
+    case Type::kSignedExchange:
+      return Network::ResourceTypeEnum::SignedExchange;
+    case Type::kPing:
+      return Network::ResourceTypeEnum::Ping;
+    case Type::kOther:
+      return Network::ResourceTypeEnum::Other;
+  }
+  return Network::ResourceTypeEnum::Other;
+}
+
+std::optional<String> BuildRenderBlockingBehaviorFromRenderer(
+    std::optional<blink::mojom::DevToolsRendererRenderBlockingBehavior>
+        behavior) {
+  using Behavior = blink::mojom::DevToolsRendererRenderBlockingBehavior;
+  if (!behavior) {
+    return std::nullopt;
+  }
+  switch (*behavior) {
+    case Behavior::kBlocking:
+      return {Network::RenderBlockingBehaviorEnum::Blocking};
+    case Behavior::kNonBlocking:
+      return {Network::RenderBlockingBehaviorEnum::NonBlocking};
+    case Behavior::kNonBlockingDynamic:
+      return {Network::RenderBlockingBehaviorEnum::NonBlockingDynamic};
+    case Behavior::kPotentiallyBlocking:
+      return {Network::RenderBlockingBehaviorEnum::PotentiallyBlocking};
+    case Behavior::kInBodyParserBlocking:
+      return {Network::RenderBlockingBehaviorEnum::InBodyParserBlocking};
+  }
+  return std::nullopt;
+}
+
+std::unique_ptr<Network::Initiator> BuildInitiatorFromRenderer(
+    const blink::mojom::DevToolsRendererInitiator& initiator) {
+  using Type = blink::mojom::DevToolsRendererInitiatorType;
+  String type = Network::Initiator::TypeEnum::Other;
+  switch (initiator.type) {
+    case Type::kParser:
+      type = Network::Initiator::TypeEnum::Parser;
+      break;
+    case Type::kScript:
+      type = Network::Initiator::TypeEnum::Script;
+      break;
+    case Type::kOther:
+      break;
+  }
+  auto result = Network::Initiator::Create().SetType(type).Build();
+  if (initiator.stack_cbor) {
+    if (auto stack = ReadRendererCbor<Runtime::StackTrace>(std::vector<uint8_t>(
+            initiator.stack_cbor->begin(), initiator.stack_cbor->end()))) {
+      result->SetStack(std::move(stack));
+    }
+  }
+  if (initiator.url) {
+    result->SetUrl(initiator.url->possibly_invalid_spec());
+  }
+  if (initiator.line_number) {
+    result->SetLineNumber(*initiator.line_number);
+  }
+  if (initiator.column_number) {
+    result->SetColumnNumber(*initiator.column_number);
+  }
+  return result;
+}
+
+std::unique_ptr<Network::Request> BuildRequestFromRenderer(
+    const blink::mojom::DevToolsRendererRequest& request) {
+  std::string url_fragment;
+  auto result =
+      Network::Request::Create()
+          .SetUrl(NetworkHandler::ExtractFragment(request.url, &url_fragment))
+          .SetMethod(SanitizeRendererString(request.method))
+          .SetHeaders(BuildHeadersFromRenderer(request.headers))
+          .SetInitialPriority(resourcePriority(request.priority))
+          .SetReferrerPolicy(referrerPolicy(request.referrer_policy))
+          .Build();
+  if (!url_fragment.empty()) {
+    result->SetUrlFragment(url_fragment);
+  }
+  if (request.has_post_data) {
+    result->SetHasPostData(true);
+  }
+  if (!request.post_data_entries.empty()) {
+    auto entries =
+        std::make_unique<protocol::Array<protocol::Network::PostDataEntry>>();
+    std::string body;
+    for (const auto& entry : request.post_data_entries) {
+      // Copy the bytes one time: the renderer can change a shared memory
+      // buffer.
+      std::vector<uint8_t> bytes(entry.begin(), entry.end());
+      body.append(base::as_string_view(base::span(bytes)));
+      entries->push_back(
+          protocol::Network::PostDataEntry::Create()
+              .SetBytes(protocol::Binary::fromVector(std::move(bytes)))
+              .Build());
+    }
+    result->SetPostDataEntries(std::move(entries));
+    // As FormDataToString() in inspector_network_agent.cc does: the body is
+    // UTF-8 text, or Latin-1 text when the bytes are not UTF-8.
+    if (!body.empty()) {
+      result->SetPostData(SanitizeRendererString(body));
+    }
+  }
+  if (request.trust_token_params) {
+    result->SetTrustTokenParams(
+        BuildTrustTokenParams(*request.trust_token_params));
+  }
+  if (request.is_ad_related) {
+    result->SetIsAdRelated(true);
+  }
+  if (request.ad_provenance) {
+    result->SetAdProvenance(
+        BuildAdProvenanceFromRenderer(*request.ad_provenance));
+  }
+  if (request.mixed_content_type) {
+    result->SetMixedContentType(
+        BuildMixedContentTypeFromRenderer(*request.mixed_content_type));
+  }
+  if (request.is_link_preload) {
+    result->SetIsLinkPreload(true);
+  }
+  if (request.is_same_site.has_value()) {
+    result->SetIsSameSite(*request.is_same_site);
+  }
+  return result;
 }
 
 }  // namespace content::protocol

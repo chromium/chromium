@@ -29,6 +29,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/mojom/trust_tokens.mojom-blink-forward.h"
+#include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/resource_request_blocked_reason.h"
 #include "third_party/blink/public/platform/web_string.h"
@@ -38,12 +39,6 @@
 #include "third_party/blink/renderer/platform/loader/fetch/trust_token_params_conversion.h"
 
 namespace blink {
-
-namespace {
-constexpr char kThrottledErrorDescription[] =
-    "Request throttled. Visit https://dev.chromium.org/throttling for more "
-    "information.";
-}  // namespace
 
 ResourceError ResourceError::CancelledError(const KURL& url) {
   return ResourceError(net::ERR_ABORTED, url, std::nullopt);

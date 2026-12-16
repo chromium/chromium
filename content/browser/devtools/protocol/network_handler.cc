@@ -10,9 +10,12 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/base64.h"
@@ -26,9 +29,11 @@
 #include "base/i18n/i18n_constants.h"
 #include "base/i18n/icu_string_conversions.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/process/process_handle.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -98,6 +103,7 @@
 #include "net/http/http_util.h"
 #include "net/url_request/referrer_policy.h"
 #include "services/network/public/cpp/constants.h"
+#include "services/network/public/cpp/cors/cors_error_status.h"
 #include "services/network/public/cpp/data_element.h"
 #include "services/network/public/cpp/devtools_observer_util.h"
 #include "services/network/public/cpp/features.h"
@@ -113,6 +119,7 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "url/third_party/mozilla/url_parse.h"
@@ -3247,14 +3254,138 @@ void NetworkHandler::LoadingComplete(
         status.cors_error_status
             ? BuildCorsErrorStatus(*status.cors_error_status)
             : nullptr);
+  } else {
+    frontend_->LoadingFinished(
+        request_id,
+        status.completion_time.ToInternalValue() /
+            static_cast<double>(base::Time::kMicrosecondsPerSecond),
+        status.encoded_data_length.InBytesF(),
+        status.encoded_body_length.InBytesF());
+  }
+}
+
+namespace {
+
+// Sends Network.requestWillBeSent for `report` to `frontend`.
+void EmitRequestWillBeSent(
+    const blink::mojom::DevToolsRendererRequestWillBeSent& report,
+    Network::Frontend& frontend) {
+  frontend.RequestWillBeSent(
+      SanitizeRendererString(report.request_id),
+      BuildIdFromRenderer(report.loader_id).value_or(std::string()),
+      report.document_url.possibly_invalid_spec(),
+      BuildRequestFromRenderer(*report.request),
+      report.timestamp.since_origin().InSecondsF(),
+      report.wall_time.InSecondsFSinceUnixEpoch(),
+      BuildInitiatorFromRenderer(*report.initiator),
+      report.redirect_has_extra_info,
+      // TODO(crbug.com/590592171): Build the redirect response.
+      /*redirectResponse=*/nullptr,
+      BuildResourceTypeFromRenderer(report.resource_type),
+      BuildIdFromRenderer(report.frame_id), report.has_user_gesture,
+      BuildRenderBlockingBehaviorFromRenderer(report.render_blocking_behavior));
+}
+
+// Sends Network.loadingFailed for `report` to `frontend`.
+void EmitLoadingFailed(
+    const blink::mojom::DevToolsRendererLoadingFailed& report,
+    Network::Frontend& frontend) {
+  if (report.blocked_before_start) {
+    // Blink reports a request that it blocked before the start with an
+    // empty error text and without a CORS error.
+    network::URLLoaderCompletionStatus status(net::ERR_BLOCKED_BY_CLIENT);
+    status.extended_error_code = report.extended_error_code;
+    frontend.LoadingFailed(SanitizeRendererString(report.request_id),
+                           report.timestamp.since_origin().InSecondsF(),
+                           BuildResourceTypeFromRenderer(report.resource_type),
+                           /*errorText=*/"", /*canceled=*/false,
+                           GetBlockedReasonForRendererReport(status));
     return;
   }
-  frontend_->LoadingFinished(
-      request_id,
-      status.completion_time.ToInternalValue() /
-          static_cast<double>(base::Time::kMicrosecondsPerSecond),
-      status.encoded_data_length.InBytesF(),
-      status.encoded_body_length.InBytesF());
+  network::URLLoaderCompletionStatus status(report.error_code);
+  status.extended_error_code = report.extended_error_code;
+  status.blocked_by_response_reason = report.blocked_by_response_reason;
+  std::unique_ptr<protocol::Network::CorsErrorStatus> cors_error_status;
+  if (report.cors_error) {
+    cors_error_status =
+        NetworkHandler::BuildCorsErrorStatus(network::CorsErrorStatus(
+            report.cors_error->error,
+            SanitizeRendererString(report.cors_error->failed_parameter)));
+  }
+  frontend.LoadingFailed(SanitizeRendererString(report.request_id),
+                         report.timestamp.since_origin().InSecondsF(),
+                         BuildResourceTypeFromRenderer(report.resource_type),
+                         BuildErrorTextLikeBlink(status), report.canceled,
+                         GetBlockedReasonForRendererReport(status),
+                         std::move(cors_error_status));
+}
+
+}  // namespace
+
+void NetworkHandler::RendererReportedNetworkEvent(
+    blink::mojom::DevToolsNetworkEventPtr event) {
+  if (!enabled_) {
+    return;
+  }
+  EmitRendererReportedNetworkEvent(*event, *frontend_);
+}
+
+// static
+void NetworkHandler::EmitRendererReportedNetworkEvent(
+    const blink::mojom::DevToolsNetworkEvent& event,
+    Network::Frontend& frontend) {
+  // Each case sends one event. The client can destroy the session when it
+  // receives an event.
+  using Tag = blink::mojom::DevToolsNetworkEvent::Tag;
+  switch (event.which()) {
+    case Tag::kRequestWillBeSent:
+      EmitRequestWillBeSent(*event.get_request_will_be_sent(), frontend);
+      return;
+    case Tag::kResponseReceived:
+      // TODO(crbug.com/590592171): Build this event.
+      return;
+    case Tag::kDataReceived: {
+      const auto& report = *event.get_data_received();
+      std::optional<protocol::Binary> data;
+      if (report.data) {
+        // Copy the bytes: the renderer can change a shared memory buffer.
+        data = protocol::Binary::fromVector(
+            std::vector<uint8_t>(report.data->begin(), report.data->end()));
+      }
+      frontend.DataReceived(
+          SanitizeRendererString(report.request_id),
+          report.timestamp.since_origin().InSecondsF(),
+          base::saturated_cast<int>(report.data_length),
+          base::saturated_cast<int>(report.encoded_data_length),
+          std::move(data));
+      return;
+    }
+    case Tag::kLoadingFinished: {
+      const auto& report = *event.get_loading_finished();
+      frontend.LoadingFinished(SanitizeRendererString(report.request_id),
+                               report.timestamp.since_origin().InSecondsF(),
+                               report.encoded_data_length,
+                               report.encoded_body_length);
+      return;
+    }
+    case Tag::kLoadingFailed:
+      EmitLoadingFailed(*event.get_loading_failed(), frontend);
+      return;
+    case Tag::kPriorityChanged: {
+      const auto& report = *event.get_priority_changed();
+      frontend.ResourceChangedPriority(
+          SanitizeRendererString(report.request_id),
+          resourcePriority(report.priority),
+          report.timestamp.since_origin().InSecondsF());
+      return;
+    }
+    case Tag::kRequestServedFromCache: {
+      const auto& report = *event.get_request_served_from_cache();
+      frontend.RequestServedFromCache(
+          SanitizeRendererString(report.request_id));
+      return;
+    }
+  }
 }
 
 void NetworkHandler::FetchKeepAliveRequestWillBeSent(

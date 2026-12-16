@@ -24,6 +24,13 @@ BLINK_COMMON_EXPORT extern const char kGlobalPrivacyControlHeader[];
 constexpr double kInitialLoadProgress = 0.1;
 constexpr double kFinalLoadProgress = 1.0;
 
+// The description of the error of a request that the network stack throttled
+// (net::ERR_TEMPORARILY_THROTTLED). Blink and the DevTools code in //content
+// report the same text.
+inline constexpr char kThrottledErrorDescription[] =
+    "Request throttled. Visit https://dev.chromium.org/throttling for more "
+    "information.";
+
 }  // namespace blink
 
 #endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_LOADER_LOADER_CONSTANTS_H_
