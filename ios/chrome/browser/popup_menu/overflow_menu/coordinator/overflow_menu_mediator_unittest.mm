@@ -133,6 +133,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -1475,6 +1476,98 @@ TEST_F(OverflowMenuMediatorTest, TestSettingsBlueDotBadge) {
   EXPECT_NSEQ(kToolsMenuSettingsId,
               promotedDestination.accessibilityIdentifier);
   EXPECT_EQ(BadgeTypePromo, promotedDestination.badge);
+}
+
+// Tests that tapping the Settings destination forwards
+// `hasDefaultBrowserBlueDot:YES` when the Settings destination has the default
+// browser promo badge.
+TEST_F(OverflowMenuMediatorTest,
+       TestOpenSettingsForwardsDefaultBrowserBlueDot) {
+  CreateMediator(/*incognito=*/NO);
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  mediator_.sceneHandler = mock_scene_handler;
+
+  ON_CALL(sync_service_, GetUserActionableError())
+      .WillByDefault(Return(syncer::SyncService::UserActionableError::kNone));
+  mediator_.syncService = &sync_service_;
+  mediator_.hasSettingsBlueDot = true;
+  mediator_.model = model_;
+
+  OverflowMenuDestination* settings_destination =
+      GetDestination(kToolsMenuSettingsId);
+  ASSERT_NE(nil, settings_destination);
+  ASSERT_EQ(BadgeTypePromo, settings_destination.badge);
+
+  OCMExpect([mock_scene_handler
+       showSettingsFromViewController:baseViewController_
+             hasDefaultBrowserBlueDot:YES
+      shouldShowLevelUpWalkthroughIPH:NO]);
+
+  settings_destination.handler();
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+}
+
+// Tests that tapping the Settings destination forwards
+// `hasDefaultBrowserBlueDot:NO` when the Settings destination has no badge.
+TEST_F(OverflowMenuMediatorTest, TestOpenSettingsWithoutDefaultBrowserBlueDot) {
+  CreateMediator(/*incognito=*/NO);
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  mediator_.sceneHandler = mock_scene_handler;
+
+  ON_CALL(sync_service_, GetUserActionableError())
+      .WillByDefault(Return(syncer::SyncService::UserActionableError::kNone));
+  mediator_.syncService = &sync_service_;
+  mediator_.hasSettingsBlueDot = false;
+  mediator_.model = model_;
+
+  OverflowMenuDestination* settings_destination =
+      GetDestination(kToolsMenuSettingsId);
+  ASSERT_NE(nil, settings_destination);
+  ASSERT_EQ(BadgeTypeNone, settings_destination.badge);
+
+  OCMExpect([mock_scene_handler
+       showSettingsFromViewController:baseViewController_
+             hasDefaultBrowserBlueDot:NO
+      shouldShowLevelUpWalkthroughIPH:NO]);
+
+  settings_destination.handler();
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+}
+
+// Tests that tapping the Settings destination forwards
+// `hasDefaultBrowserBlueDot:NO` when an identity error badge overrides the
+// default browser blue dot.
+TEST_F(OverflowMenuMediatorTest,
+       TestOpenSettingsDoesNotForwardBlueDotWhenOverriddenByIdentityError) {
+  CreateMediator(/*incognito=*/NO);
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  mediator_.sceneHandler = mock_scene_handler;
+
+  ON_CALL(sync_service_, GetUserActionableError())
+      .WillByDefault(
+          Return(syncer::SyncService::UserActionableError::kNeedsPassphrase));
+  mediator_.syncService = &sync_service_;
+  mediator_.hasSettingsBlueDot = true;
+  mediator_.model = model_;
+
+  OverflowMenuDestination* settings_destination =
+      GetDestination(kToolsMenuSettingsId);
+  ASSERT_NE(nil, settings_destination);
+  ASSERT_EQ(BadgeTypeError, settings_destination.badge);
+
+  OCMExpect([mock_scene_handler
+       showSettingsFromViewController:baseViewController_
+             hasDefaultBrowserBlueDot:NO
+      shouldShowLevelUpWalkthroughIPH:NO]);
+
+  settings_destination.handler();
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }
 
 // Tests that the destinations are still promoted when there is no usage

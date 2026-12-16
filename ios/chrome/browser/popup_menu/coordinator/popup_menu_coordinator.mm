@@ -359,6 +359,11 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
       SubscriptionEligibilityServiceFactory::GetForProfile(profile);
   mediator.tabBasedIPHBrowserAgent =
       TabBasedIPHBrowserAgent::FromBrowser(browser);
+  // Snapshot the blue dot state before presenting the menu and notifying the
+  // FET below: on the last eligible impression, notifying
+  // `kBlueDotPromoOverflowMenuOpened` clears the tools menu blue dot while the
+  // overflow menu is still open, and tapping Settings must still carry the dot
+  // to the Default Browser row.
   mediator.hasSettingsBlueDot =
       [self.popupMenuHelpCoordinator hasBlueDotForOverflowMenu];
   self.contentBlockerMediator.consumer = mediator;

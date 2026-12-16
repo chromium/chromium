@@ -68,6 +68,24 @@ id<GREYMatcher> GetWhatsNewDestinationWithNewBadgeMatcher() {
       GetDestinationIdWithNewBadge(kToolsMenuWhatsNewId));
 }
 
+// Returns a matcher for the Default Browser row in Settings, with or without
+// the blue dot notification badge.
+id<GREYMatcher> DefaultBrowserSettingsRowMatcher(bool has_blue_dot) {
+  NSString* label =
+      l10n_util::GetNSString(IDS_IOS_SETTINGS_SET_DEFAULT_BROWSER);
+  if (has_blue_dot) {
+    // `TableViewDetailIconItem` appends an inline image attachment for the
+    // notification dot before adding the "new item" accessibility hint.
+    label =
+        [NSString stringWithFormat:@"%@ %C, %@", label,
+                                   static_cast<unichar>(NSAttachmentCharacter),
+                                   l10n_util::GetNSString(
+                                       IDS_IOS_NEW_ITEM_ACCESSIBILITY_HINT)];
+  }
+  return grey_allOf(grey_accessibilityLabel(label),
+                    grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
+}
+
 // Cleans up the data related to the destination badge highlight features, e.g.,
 // to highlight What's New with a badge.
 void CleanupDestinationsHighlightFeaturesData() {
@@ -76,6 +94,8 @@ void CleanupDestinationsHighlightFeaturesData() {
       resetDataForLocalStatePref:prefs::kOverflowMenuDestinationUsageHistory];
   [ChromeEarlGrey
       resetDataForLocalStatePref:prefs::kOverflowMenuNewDestinations];
+  [ChromeEarlGrey resetDataForLocalStatePref:
+                      prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay];
 
   // Clean up What's New destination promo data.
   [ChromeEarlGrey removeUserDefaultsObjectForKey:kWhatsNewM116UsageEntryKey];
@@ -114,6 +134,11 @@ void ResolvePassphraseErrorFromOverflowMenu() {
   if ([self.name containsString:@"AITierRing"]) {
     config.features_enabled.push_back(kAiSubscriptionAvatarRingIOS);
     config.features_enabled.push_back(kAiSubscriptionAvatarRingFollowupIOS);
+  } else if ([self isRunningTest:
+                       @selector(testDefaultBrowserBlueDotHandoffToSettings)]) {
+    config.relaunch_policy = ForceRelaunchByCleanShutdown;
+    config.iph_feature_enabled =
+        feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature.name;
   }
   return config;
 }
@@ -210,6 +235,37 @@ void ResolvePassphraseErrorFromOverflowMenu() {
   [[EarlGrey
       selectElementWithMatcher:GetWhatsNewDestinationWithNewBadgeMatcher()]
       assertWithMatcher:grey_notNil()];
+}
+
+// Tests that opening Settings from a blue-dot-badged overflow menu carries the
+// blue dot to the Default Browser row even after opening the overflow menu
+// exhausts the Feature Engagement Tracker, and clears the dot once tapped.
+- (void)testDefaultBrowserBlueDotHandoffToSettings {
+  // The blue dot is computed when the relaunched app becomes active. Don't
+  // background and foreground the app: the demo mode Feature Engagement Tracker
+  // only triggers the promo once per session, so recomputing would hide it.
+  [ChromeEarlGreyUI openToolsMenu];
+  [ChromeEarlGreyUI
+      tapToolsMenuButton:GetSettingsDestinationWithPromoBadgeMatcher()];
+
+  // Tapping the badged Default Browser row verifies the blue dot was handed off
+  // to Settings and dismisses the badge.
+  [ChromeEarlGreyUI tapSettingsMenuButton:DefaultBrowserSettingsRowMatcher(
+                                              /*has_blue_dot=*/true)];
+
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::SettingsMenuBackButton()]
+      performAction:grey_tap()];
+
+  // Verify the blue dot has been cleared on the Default Browser row.
+  [[[EarlGrey selectElementWithMatcher:DefaultBrowserSettingsRowMatcher(
+                                           /*has_blue_dot=*/false)]
+         usingSearchAction:grey_scrollInDirection(kGREYDirectionDown, 200)
+      onElementWithMatcher:chrome_test_util::SettingsCollectionView()]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::SettingsDoneButton()]
+      performAction:grey_tap()];
 }
 
 // Tests that the overflow menu footer displays Family Link disclaimer with a

@@ -95,7 +95,10 @@ enum class GeminiDismissalBehavior {
 
 // TODO(crbug.com/41352590) : Do not pass baseViewController through dispatcher.
 // Shows the Settings UI, presenting from `baseViewController` and with blue dot
-// for default browser settings if specified.
+// for default browser settings if specified. `hasDefaultBrowserBlueDot`
+// snapshots whether the blue dot was shown for the current impression (e.g.,
+// in the overflow menu), because recording that impression may exhaust the
+// Feature Engagement Tracker cap before Settings is opened.
 - (void)showSettingsFromViewController:(UIViewController*)baseViewController
               hasDefaultBrowserBlueDot:(BOOL)hasDefaultBrowserBlueDot;
 
@@ -108,7 +111,8 @@ enum class GeminiDismissalBehavior {
 // TODO(crbug.com/41352590): Do not pass baseViewController through dispatcher.
 // Shows the Settings UI, presenting from `baseViewController`, with blue dot
 // for default browser settings and showing Level Up walkthrough IPH if
-// specified.
+// specified. See `-showSettingsFromViewController:hasDefaultBrowserBlueDot:`
+// for why `hasDefaultBrowserBlueDot` is passed explicitly.
 - (void)showSettingsFromViewController:(UIViewController*)baseViewController
               hasDefaultBrowserBlueDot:(BOOL)hasDefaultBrowserBlueDot
        shouldShowLevelUpWalkthroughIPH:(BOOL)shouldShowLevelUpWalkthroughIPH;
