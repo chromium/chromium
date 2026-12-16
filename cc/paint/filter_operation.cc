@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "base/notreached.h"
@@ -17,8 +18,8 @@
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/outsets_f.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
 namespace cc {
@@ -330,13 +331,20 @@ void FilterOperation::AsValueInto(base::trace_event::TracedValue* value) const {
 
 namespace {
 
-SkVector MapStdDeviation(float std_deviation, const SkMatrix* ctm) {
-  // Corresponds to SpreadForStdDeviation in filter_operations.cc.
-  SkVector sigma = SkVector::Make(std_deviation, std_deviation);
+gfx::OutsetsF OutsetsForStdDeviation(float std_deviation, const SkMatrix* ctm) {
+  // Map the local X and Y basis vectors separately so rotations and shears
+  // cannot cancel an axis to zero.
+  SkVector sigma_x = SkVector::Make(std_deviation, 0.0f);
+  SkVector sigma_y = SkVector::Make(0.0f, std_deviation);
   if (ctm) {
-    sigma = ctm->mapVector(sigma);
+    sigma_x = ctm->mapVector(sigma_x);
+    sigma_y = ctm->mapVector(sigma_y);
   }
-  return sigma * SkIntToScalar(3);
+  // Axis-aligned half-extents of the mapped [-3*sigma, 3*sigma]^2 support.
+  float spread_x = (std::abs(sigma_x.x()) + std::abs(sigma_y.x())) * 3.0f;
+  float spread_y = (std::abs(sigma_x.y()) + std::abs(sigma_y.y())) * 3.0f;
+  // OutsetsF::VH takes (vertical, horizontal).
+  return gfx::OutsetsF::VH(spread_y, spread_x);
 }
 
 gfx::Rect MapRectInternal(const FilterOperation& op,
@@ -345,25 +353,18 @@ gfx::Rect MapRectInternal(const FilterOperation& op,
                           SkImageFilter::MapDirection direction) {
   switch (op.type()) {
     case FilterOperation::BLUR: {
-      SkVector spread = MapStdDeviation(op.amount(), ctm);
-      float spread_x = std::abs(spread.x());
-      float spread_y = std::abs(spread.y());
-
       // Mapping a blur both forward/backward requires an outset. For the
       // forward case this is the bounds that will be modified by the filter
       // which is larger than `rect`. For the reverse case this is the pixels
       // needed as input for the filter which is also larger than `rect`. See
       // https://crbug.com/1385154.
       gfx::RectF result(rect);
-      result.Outset(gfx::OutsetsF::VH(spread_x, spread_y));
+      result.Outset(OutsetsForStdDeviation(op.amount(), ctm));
       return gfx::ToEnclosingRect(result);
     }
     case FilterOperation::DROP_SHADOW: {
-      SkVector spread = MapStdDeviation(op.amount(), ctm);
-      float spread_x = std::abs(spread.x());
-      float spread_y = std::abs(spread.y());
       gfx::RectF result(rect);
-      result.Inset(gfx::InsetsF::VH(-spread_y, -spread_x));
+      result.Outset(OutsetsForStdDeviation(op.amount(), ctm));
 
       SkVector mapped_drop_shadow_offset =
           SkVector::Make(op.offset().x(), op.offset().y());

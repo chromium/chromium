@@ -23,11 +23,21 @@ TEST(FilterOperationsTest, MapRectBlur) {
   FilterOperations ops;
   ops.Append(FilterOperation::CreateBlurFilter(20));
   EXPECT_EQ(gfx::Rect(-60, -60, 130, 130),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10)));
+  EXPECT_EQ(gfx::Rect(-60, -60, 130, 130),
             ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::I()));
   EXPECT_EQ(gfx::Rect(-120, -120, 260, 260),
             ops.MapRect(gfx::Rect(0, 0, 20, 20), SkMatrix::Scale(2, 2)));
   EXPECT_EQ(gfx::Rect(-60, -70, 130, 130),
             ops.MapRect(gfx::Rect(0, -10, 10, 10), SkMatrix::Scale(1, -1)));
+  // Non-uniform scale verifies horizontal and vertical outsets are not swapped.
+  EXPECT_EQ(gfx::Rect(-120, -180, 250, 370),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::Scale(2, 3)));
+  // Rotation and shear must not cancel spread along either axis.
+  EXPECT_EQ(gfx::Rect(-85, -85, 180, 180),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::RotateDeg(45)));
+  EXPECT_EQ(gfx::Rect(-120, -60, 250, 130),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::Skew(-1, 0)));
 }
 
 TEST(FilterOperationsTest, MapRectBlurOverflow) {
@@ -48,6 +58,11 @@ TEST(FilterOperationsTest, MapRectReverseBlur) {
   EXPECT_EQ(
       gfx::Rect(-60, -70, 130, 130),
       ops.MapRectReverse(gfx::Rect(0, -10, 10, 10), SkMatrix::Scale(1, -1)));
+  EXPECT_EQ(gfx::Rect(-120, -180, 250, 370),
+            ops.MapRectReverse(gfx::Rect(0, 0, 10, 10), SkMatrix::Scale(2, 3)));
+  EXPECT_EQ(
+      gfx::Rect(-85, -85, 180, 180),
+      ops.MapRectReverse(gfx::Rect(0, 0, 10, 10), SkMatrix::RotateDeg(45)));
 }
 
 TEST(FilterOperationsTest, MapRectLargeBlurReferenceFilter) {
@@ -196,6 +211,10 @@ TEST(FilterOperationsTest, MapRectDropShadow) {
             ops.MapRect(gfx::Rect(0, 0, 20, 20), SkMatrix::Scale(2, 2)));
   EXPECT_EQ(gfx::Rect(-57, -78, 130, 130),
             ops.MapRect(gfx::Rect(0, -10, 10, 10), SkMatrix::Scale(1, -1)));
+  EXPECT_EQ(gfx::Rect(-114, -156, 250, 370),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::Scale(2, 3)));
+  EXPECT_EQ(gfx::Rect(-89, -78, 181, 181),
+            ops.MapRect(gfx::Rect(0, 0, 10, 10), SkMatrix::RotateDeg(45)));
 }
 
 TEST(FilterOperationsTest, MapRectReverseDropShadow) {
@@ -209,6 +228,11 @@ TEST(FilterOperationsTest, MapRectReverseDropShadow) {
   EXPECT_EQ(
       gfx::Rect(-63, -62, 130, 130),
       ops.MapRectReverse(gfx::Rect(0, -10, 10, 10), SkMatrix::Scale(1, -1)));
+  EXPECT_EQ(gfx::Rect(-126, -204, 250, 370),
+            ops.MapRectReverse(gfx::Rect(0, 0, 10, 10), SkMatrix::Scale(2, 3)));
+  EXPECT_EQ(
+      gfx::Rect(-82, -93, 181, 181),
+      ops.MapRectReverse(gfx::Rect(0, 0, 10, 10), SkMatrix::RotateDeg(45)));
 }
 
 TEST(FilterOperationsTest, MapRectDropShadowDoesNotContract) {
