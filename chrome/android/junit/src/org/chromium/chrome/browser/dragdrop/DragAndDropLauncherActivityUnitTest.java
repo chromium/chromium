@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -59,7 +60,9 @@ import java.util.Map.Entry;
 public class DragAndDropLauncherActivityUnitTest {
     private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public ExpectedException exception = ExpectedException.none();
     @Mock private Profile mProfile;
     private TestChromeTabbedActivity mActivity;
