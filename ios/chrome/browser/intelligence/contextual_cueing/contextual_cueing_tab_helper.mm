@@ -571,7 +571,7 @@ void ContextualCueingTabHelper::CancelClassification() {
 }
 
 void ContextualCueingTabHelper::StartClassification() {
-  if (!web_state_) {
+  if (!web_state_ || !web_state_->IsVisible()) {
     return;
   }
 
@@ -621,8 +621,7 @@ void ContextualCueingTabHelper::StartClassification() {
     return;
   }
 
-  classification_start_time_ =
-      web_state_->IsVisible() ? base::TimeTicks::Now() : base::TimeTicks();
+  classification_start_time_ = base::TimeTicks::Now();
 
   PageClassificationMode mode = IsIgnoreContextualCueingThresholdsEnabled()
                                     ? PageClassificationMode::kOnDeviceOnly

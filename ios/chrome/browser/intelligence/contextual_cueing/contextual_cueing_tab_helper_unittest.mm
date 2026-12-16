@@ -597,6 +597,7 @@ TEST_F(ContextualCueingTabHelperTest, IgnoresOffTheRecordProfile) {
   auto otr_web_state = std::make_unique<web::FakeWebState>();
   otr_web_state->SetBrowserState(otr_profile);
   otr_web_state->SetCurrentURL(GURL("https://example.com"));
+  otr_web_state->WasShown();
 
   ContextualCueingTabHelper::CreateForWebState(otr_web_state.get());
   auto* tab_helper =
@@ -3768,10 +3769,10 @@ TEST_F(ContextualCueingTabHelperTest,
             ContextualCueUiType::kOmniboxChip);
 }
 
-// Tests that showing a cue after the tab was backgrounded during classification
-// omits end-to-end latency so background dwell time is not counted.
+// Tests that a hidden background tab does not classify or call MES on page
+// load, and instead defers classification until the tab is shown.
 TEST_F(ContextualCueingTabHelperTest,
-       BackgroundTabCueShownDoesNotRecordLatency) {
+       PageLoadedWhileHiddenDefersClassificationUntilShown) {
   base::HistogramTester histogram_tester;
 
   const GURL url("https://example.com/article");
@@ -3782,8 +3783,6 @@ TEST_F(ContextualCueingTabHelperTest,
   ContextualCueingTabHelper::CreateForWebState(web_state_.get());
   auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
 
-  // Run classification and receive the cue while the tab is hidden, then show
-  // the tab to trigger presentation.
   web_state_->WasHidden();
   fake_opt_guide_service_->SetResponse(
       optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
@@ -3792,17 +3791,28 @@ TEST_F(ContextualCueingTabHelperTest,
   std::vector<page_content_annotations::Category> categories = {
       {page_content_annotations::CategoryType::kShopping, 0.85f}};
   OnPageClassified(tab_helper, url, categories);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return tab_helper->GetContextualCue().has_value(); }));
+
+  EXPECT_FALSE(
+      fake_page_classification_service_->last_classified_web_state_id_.valid());
+  EXPECT_FALSE(fake_opt_guide_service_->last_request().has_value());
+  EXPECT_FALSE(tab_helper->GetCategories().has_value());
+  EXPECT_FALSE(tab_helper->GetContextualCue().has_value());
   histogram_tester.ExpectTotalCount(kContextualCueFormFactorShownHistogram, 0);
 
+  // Showing the tab starts classification, calls MES, and records latency from
+  // when classification started on the visible tab.
   web_state_->WasShown();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_helper->GetContextualCue().has_value(); }));
 
+  EXPECT_EQ(fake_page_classification_service_->last_classified_web_state_id_,
+            web_state_->GetUniqueIdentifier());
+  EXPECT_TRUE(fake_opt_guide_service_->last_request().has_value());
   histogram_tester.ExpectUniqueSample(kContextualCueFormFactorShownHistogram,
                                       CueFormFactor::kAnchoredMessage, 1);
   histogram_tester.ExpectUniqueSample(kContextualCueShownCategoryHistogram,
                                       IOSContextualCueCategory::kShopping, 1);
-  histogram_tester.ExpectTotalCount(kContextualCueShownLatencyHistogram, 0);
+  histogram_tester.ExpectTotalCount(kContextualCueShownLatencyHistogram, 1);
 }
 
 // Tests that terminal interactions are logged at most once per presentation
