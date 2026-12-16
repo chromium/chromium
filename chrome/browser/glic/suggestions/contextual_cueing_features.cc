@@ -186,7 +186,7 @@ constexpr base::FeatureParam<RecentPagesSource>::Option
 const base::FeatureParam<RecentPagesSource> kRecentPagesSource(
     &kGlicBrowsingHistoryZeroStateSuggestions,
     "ZSSRecentPagesSource",
-    RecentPagesSource::kAllRecentVisits,
+    RecentPagesSource::kOpenTabsOnly,
     &kRecentPagesSourceOptions);
 
 }  // namespace glic

@@ -31,7 +31,7 @@ namespace glic {
 
 // Collects the pages recently visited on this device, most recent first, as
 // additional context for zero state suggestions. The source is selected by the
-// kRecentPagesSource feature param: local history (default) or open tabs.
+// kRecentPagesSource feature param: open tabs (default) or local history.
 // Limits come from the kGlicBrowsingHistoryZeroStateSuggestions feature params.
 class RecentPagesCollector {
  public:

@@ -872,9 +872,11 @@ class ZeroStateSuggestionsRecentPagesBrowserTest : public InProcessBrowserTest {
   }
 
   virtual void InitializeFeatureList() {
-    scoped_feature_list_.InitWithFeatures(
-        {kGlicZeroStateSuggestions, kGlicBrowsingHistoryZeroStateSuggestions,
-         features::kGlicDefaultTabContextSetting},
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{kGlicZeroStateSuggestions, {}},
+         {kGlicBrowsingHistoryZeroStateSuggestions,
+          {{kRecentPagesSource.name, "all_recent_visits"}}},
+         {features::kGlicDefaultTabContextSetting, {}}},
         {});
   }
 

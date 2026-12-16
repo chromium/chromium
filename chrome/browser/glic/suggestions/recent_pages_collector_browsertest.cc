@@ -108,8 +108,9 @@ class RecentPagesCollectorBrowserTest : public InProcessBrowserTest {
   }
 
   virtual void InitializeFeatureList() {
-    scoped_feature_list_.InitAndEnableFeature(
-        kGlicBrowsingHistoryZeroStateSuggestions);
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kGlicBrowsingHistoryZeroStateSuggestions,
+        {{kRecentPagesSource.name, "all_recent_visits"}});
   }
 
  protected:
