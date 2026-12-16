@@ -133,6 +133,7 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/app/tabwindow/TabWindowManagerSingleton.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLauncherActivity.java",
+    "+chrome/android/java/src/org/chromium/chrome/browser/multiwindow/MultiWindowUtils.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchActivitySession.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchActivityUtils.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchBoxDataProvider.java",

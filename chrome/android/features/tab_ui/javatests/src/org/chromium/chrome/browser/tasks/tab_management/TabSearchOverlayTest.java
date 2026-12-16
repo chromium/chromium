@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.history.BrowsingHistoryBridge;
 import org.chromium.chrome.browser.history.HistoryItem;
 import org.chromium.chrome.browser.history.HistoryProvider.BrowsingHistoryObserver;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
@@ -48,6 +49,7 @@ import org.chromium.chrome.test.util.TabRestoreServiceUtils;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.url.GURL;
 
 import java.util.List;
 import java.util.concurrent.TimeoutException;
@@ -233,29 +235,45 @@ public class TabSearchOverlayTest {
         mPage = mPage.openFakeLinkToWebPage(url2);
         Tab tab2 = mPage.getTab();
 
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.TabSearch.DismissalReason", TabSearchDismissalReason.URL_LOADED);
+        CallbackHelper pageLoadStarted = new CallbackHelper();
+        TabObserver reloadObserver =
+                new TabObserver() {
+                    @Override
+                    public void onPageLoadStarted(Tab tab, GURL url) {
+                        pageLoadStarted.notifyCalled();
+                    }
+                };
+        ThreadUtils.runOnUiThreadBlocking(() -> tab1.addObserver(reloadObserver));
+        try {
+            HistogramWatcher watcher =
+                    HistogramWatcher.newSingleRecordWatcher(
+                            "Android.TabSearch.DismissalReason",
+                            TabSearchDismissalReason.TAB_SELECTED);
 
-        TabSearchOverlayFacility<CtaPageStation> tabSearchOverlay = mPage.openTabSearchOverlay();
-        tabSearchOverlay.typeInSearchBox("one.html");
+            TabSearchOverlayFacility<CtaPageStation> tabSearchOverlay =
+                    mPage.openTabSearchOverlay();
+            tabSearchOverlay.typeInSearchBox("one.html");
 
-        TabSuggestionFacility suggestion =
-                tabSearchOverlay.findTabSuggestion(
-                        /* index= */ null, /* title= */ "One", /* urlSubstring= */ null);
-        mPage = suggestion.pressEnterToSelectTab();
+            TabSuggestionFacility suggestion =
+                    tabSearchOverlay.findTabSuggestion(
+                            /* index= */ null, /* title= */ "One", /* urlSubstring= */ null);
+            mPage = suggestion.pressEnterToSelectTab();
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ChromeTabbedActivity cta = mCtaTestRule.getActivity();
-                    TabModel normalTabModel =
-                            cta.getTabModelSelector().getModel(/* incognito= */ false);
-                    assertEquals(2, normalTabModel.getCount());
-                    assertEquals(tab1, mPage.getTab());
-                    assertEquals("One", mPage.getTab().getTitle());
-                });
-        assertOverlayNotVisible();
-        watcher.assertExpected();
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
+                        TabModel normalTabModel =
+                                cta.getTabModelSelector().getModel(/* incognito= */ false);
+                        assertEquals(2, normalTabModel.getCount());
+                        assertEquals(tab1, mPage.getTab());
+                        assertEquals("One", mPage.getTab().getTitle());
+                    });
+            assertOverlayNotVisible();
+            assertEquals(0, pageLoadStarted.getCallCount());
+            watcher.assertExpected();
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> tab1.removeObserver(reloadObserver));
+        }
     }
 
     // --- Zero-Prefix Suggestions (ZPS) Tests ---
