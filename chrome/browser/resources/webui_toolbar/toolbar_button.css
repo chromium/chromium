@@ -29,6 +29,9 @@ cr-icon-button {
   --cr-icon-button-size: var(--toolbar-button-height);
   --cr-icon-button-icon-size: var(--toolbar-button-icon-size);
   --cr-icon-button-fill-color: var(--color-toolbar-button-icon);
+  --cr-icon-button-hover-background-color: var(--color-toolbar-ink-drop-hover);
+  --cr-icon-button-active-background-color:
+      var(--color-toolbar-ink-drop-ripple);
   /* Pressed color painted in the IPH pulse; see help_bubble_anchor.css.
    * Matches the ripple of native ConfigureInkDrop(). */
   --iph-pressed-color: var(--color-toolbar-ink-drop-ripple);
@@ -69,7 +72,7 @@ cr-button {
 cr-icon-button[is-menu-open],
 cr-button[is-menu-open],
 :host(.anchor-highlight) cr-icon-button {
-  background-color: var(--cr-active-background-color);
+  background-color: var(--color-toolbar-ink-drop-ripple);
 }
 
 /* The rules below style the icon-only toolbar buttons (class="icon-button"),
