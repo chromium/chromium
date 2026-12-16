@@ -22,6 +22,7 @@ example_value: https://vertexaisearch.cloud.google.com/home/cid/12345678-1234-12
 future_on:
 - chrome.*
 - chrome_os
+- android
 
 features:
   dynamic_refresh: false

@@ -21,7 +21,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
-#include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/chrome_test_utils.h"
+#include "chrome/test/base/platform_browser_test.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
@@ -63,13 +64,13 @@ std::vector<base::test::FeatureRef> GetGeicDisabledFeatures() {
 // when keyed services are created for profiles loaded by the browser, rather
 // than through test-only overrides. GEiC is enabled and its guest URL comes
 // from the command line.
-class GlicProviderLatchBrowserTest : public InProcessBrowserTest {
+class GlicProviderLatchBrowserTest : public PlatformBrowserTest {
  public:
   GlicProviderLatchBrowserTest()
       : glic_test_env_(GlicTestEnvironmentConfig{}, GetGeicEnabledFeatures()) {}
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpCommandLine(command_line);
+    PlatformBrowserTest::SetUpCommandLine(command_line);
     command_line->AppendSwitchASCII(kGeicGuestUrlSwitch, kGuestUrl);
   }
 
@@ -79,15 +80,15 @@ class GlicProviderLatchBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchBrowserTest,
                        LatchesGeminiEnterpriseOnStartup) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGeminiEnterprise,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_EQ(GetLocalizedGuestURL(GURL(kGuestUrl)),
             GetGlicProviderSpec(profile).GetGuestUrl(profile));
 }
 
-// ChromeOS does not support multiple profiles.
-#if !BUILDFLAG(IS_CHROMEOS)
+// ChromeOS and Android do not support multiple profiles.
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchBrowserTest,
                        LatchesGeminiEnterpriseForNewProfile) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -100,11 +101,11 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchBrowserTest,
   EXPECT_EQ(GetLocalizedGuestURL(GURL(kGuestUrl)),
             GetGlicProviderSpec(&second_profile).GetGuestUrl(&second_profile));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 // With `features::kGeic` disabled, profiles are latched as Gemini even though a
 // GEiC guest URL is configured.
-class GlicProviderLatchGeicDisabledBrowserTest : public InProcessBrowserTest {
+class GlicProviderLatchGeicDisabledBrowserTest : public PlatformBrowserTest {
  public:
   GlicProviderLatchGeicDisabledBrowserTest()
       : glic_test_env_(GlicTestEnvironmentConfig{},
@@ -112,7 +113,7 @@ class GlicProviderLatchGeicDisabledBrowserTest : public InProcessBrowserTest {
                        GetGeicDisabledFeatures()) {}
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpCommandLine(command_line);
+    PlatformBrowserTest::SetUpCommandLine(command_line);
     command_line->AppendSwitchASCII(kGeicGuestUrlSwitch, kGuestUrl);
   }
 
@@ -122,14 +123,14 @@ class GlicProviderLatchGeicDisabledBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDisabledBrowserTest,
                        LatchesGeminiOnStartup) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGemini,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_NE(GetLocalizedGuestURL(GURL(kGuestUrl)),
             GetGlicProviderSpec(profile).GetGuestUrl(profile));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDisabledBrowserTest,
                        LatchesGeminiForNewProfile) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -142,19 +143,19 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDisabledBrowserTest,
   EXPECT_NE(GetLocalizedGuestURL(GURL(kGuestUrl)),
             GetGlicProviderSpec(&second_profile).GetGuestUrl(&second_profile));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 // With `features::kGeic` enabled and the GEiC guest URL set by the
 // GeminiEnterpriseUrl policy (and no command-line switch), profiles are
 // latched as Gemini Enterprise. The policy is set before the browser starts, so
 // it is loaded before the profile's keyed services are created.
-class GlicProviderLatchGeicPolicyBrowserTest : public InProcessBrowserTest {
+class GlicProviderLatchGeicPolicyBrowserTest : public PlatformBrowserTest {
  public:
   GlicProviderLatchGeicPolicyBrowserTest()
       : glic_test_env_(GlicTestEnvironmentConfig{}, GetGeicEnabledFeatures()) {}
 
   void SetUpInProcessBrowserTestFixture() override {
-    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    PlatformBrowserTest::SetUpInProcessBrowserTestFixture();
     policy_provider_.SetDefaultReturns(
         /*is_initialization_complete_return=*/true,
         /*is_first_policy_load_complete_return=*/true);
@@ -174,7 +175,7 @@ class GlicProviderLatchGeicPolicyBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicPolicyBrowserTest,
                        LatchesGeminiEnterpriseOnStartup) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGeminiEnterprise,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_EQ(GetLocalizedGuestURL(GURL(kCanonicalPolicyUrl)),
@@ -182,7 +183,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicPolicyBrowserTest,
   EXPECT_FALSE(GetGlicProviderSpec(profile).CanSwitchBetweenGeminiProviders());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicPolicyBrowserTest,
                        LatchesGeminiEnterpriseForNewProfile) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -197,8 +198,10 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicPolicyBrowserTest,
   EXPECT_FALSE(
       GetGlicProviderSpec(&second_profile).CanSwitchBetweenGeminiProviders());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
+// Android does not let personal profiles switch between Gemini providers.
+#if !BUILDFLAG(IS_ANDROID)
 // With `GeminiEnterpriseUrl` configured at `policy::POLICY_SCOPE_MACHINE`,
 // personal profiles latch as Gemini Enterprise with
 // `CanSwitchBetweenGeminiProviders() == true` by default, latch as consumer
@@ -207,13 +210,13 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicPolicyBrowserTest,
 // and latch back as Gemini Enterprise on the subsequent launch after setting
 // it to `AssistantSelection::kEnterprise`.
 class GlicProviderLatchGeicDevicePolicyBrowserTest
-    : public InProcessBrowserTest {
+    : public PlatformBrowserTest {
  public:
   GlicProviderLatchGeicDevicePolicyBrowserTest()
       : glic_test_env_(GlicTestEnvironmentConfig{}, GetGeicEnabledFeatures()) {}
 
   void SetUpInProcessBrowserTestFixture() override {
-    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    PlatformBrowserTest::SetUpInProcessBrowserTestFixture();
     policy_provider_.SetDefaultReturns(
         /*is_initialization_complete_return=*/true,
         /*is_first_policy_load_complete_return=*/true);
@@ -236,7 +239,7 @@ class GlicProviderLatchGeicDevicePolicyBrowserTest
 // then sets `kGlicAssistantSelection` to `kConsumer` for the next launch.
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDevicePolicyBrowserTest,
                        PRE_PRE_UserOptOutLatchesGeminiOnNextLaunch) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGeminiEnterprise,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_EQ(GetLocalizedGuestURL(GURL(kCanonicalPolicyUrl)),
@@ -254,7 +257,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDevicePolicyBrowserTest,
 // for the next launch.
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDevicePolicyBrowserTest,
                        PRE_UserOptOutLatchesGeminiOnNextLaunch) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGemini,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_TRUE(GetGlicProviderSpec(profile).CanSwitchBetweenGeminiProviders());
@@ -269,13 +272,15 @@ IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDevicePolicyBrowserTest,
 // provider switching still enabled in Settings.
 IN_PROC_BROWSER_TEST_F(GlicProviderLatchGeicDevicePolicyBrowserTest,
                        UserOptOutLatchesGeminiOnNextLaunch) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_EQ(GlicProvider::kGeminiEnterprise,
             GlicProviderLatch::GetProviderForTesting(*profile));
   EXPECT_EQ(GetLocalizedGuestURL(GURL(kCanonicalPolicyUrl)),
             GetGlicProviderSpec(profile).GetGuestUrl(profile));
   EXPECT_TRUE(GetGlicProviderSpec(profile).CanSwitchBetweenGeminiProviders());
 }
+
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace glic

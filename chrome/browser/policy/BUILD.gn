@@ -1374,6 +1374,7 @@ source_set("impl") {
     "//chrome/browser/external_protocol",
     "//chrome/browser/first_run",
     "//chrome/browser/glic",
+    "//chrome/browser/glic/gemini_enterprise:policy_handler",
     "//chrome/browser/infobars",
     "//chrome/browser/invalidation",
     "//chrome/browser/lifetime",
@@ -1516,10 +1517,6 @@ source_set("impl") {
       "//components/performance_manager",
       "//components/themes:policy",
     ]
-  }
-
-  if (is_win || is_mac || is_linux || is_chromeos) {
-    deps += [ "//chrome/browser/glic/gemini_enterprise:policy_handler" ]
   }
 
   if (!is_android) {

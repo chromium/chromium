@@ -84,8 +84,6 @@ class GeicEnablingTest : public testing::Test {
                                      url);
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
   void SetPolicyWithScope(const std::string& url, policy::PolicyScope scope) {
     policy::PolicyMap policies;
     policies.Set(policy::key::kGeminiEnterpriseUrl,
@@ -94,7 +92,6 @@ class GeicEnablingTest : public testing::Test {
     policy_provider_.UpdateChromePolicy(policies);
     SetPolicyUrl(url);
   }
-#endif
 
   void SetSwitchUrl(const std::string& url) {
     scoped_command_line_.GetProcessCommandLine()->AppendSwitchASCII(
@@ -510,6 +507,24 @@ TEST_F(GeicEnablingTest, ShouldLatchToGeminiEnterprise) {
   // Null BrowserContext -> Consumer.
   EXPECT_FALSE(ShouldLatchToGeminiEnterprise(nullptr, kValidGuestUrl));
 }
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(GeicEnablingTest, IsGeminiEnterpriseUrlSetByMachinePolicy) {
+  EXPECT_FALSE(IsGeminiEnterpriseUrlSetByMachinePolicy(nullptr));
+  EXPECT_FALSE(IsGeminiEnterpriseUrlSetByMachinePolicy(profile()));
+
+  SetPolicyWithScope("https://business.gemini.google/home/cid/user",
+                     policy::POLICY_SCOPE_USER);
+  EXPECT_FALSE(IsGeminiEnterpriseUrlSetByMachinePolicy(profile()));
+
+  SetPolicyWithScope("", policy::POLICY_SCOPE_MACHINE);
+  EXPECT_FALSE(IsGeminiEnterpriseUrlSetByMachinePolicy(profile()));
+
+  SetPolicyWithScope("https://business.gemini.google/home/cid/device",
+                     policy::POLICY_SCOPE_MACHINE);
+  EXPECT_TRUE(IsGeminiEnterpriseUrlSetByMachinePolicy(profile()));
+}
 
 TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProviders) {
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(nullptr));
@@ -536,10 +551,10 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProviders) {
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 
   // Machine-scoped policy with a valid URL allows switching on a personal
-  // (unmanaged) profile.
+  // (unmanaged) profile on desktop, but not on Android.
   SetPolicyWithScope("https://business.gemini.google/home/cid/device",
                      policy::POLICY_SCOPE_MACHINE);
-  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_EQ(CanSwitchBetweenGeminiProviders(profile()), !BUILDFLAG(IS_ANDROID));
 
   // Off-the-record profiles return false.
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(
@@ -550,7 +565,7 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProviders) {
   profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
   profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(false);
-  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_EQ(CanSwitchBetweenGeminiProviders(profile()), !BUILDFLAG(IS_ANDROID));
 
   // When consumer Gemini is disabled by admin policy (`GeminiSettings`), the
   // switch is not offered.
@@ -563,14 +578,12 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProviders) {
       optimization_guide::prefs::kGeminiSettings,
       static_cast<int>(
           optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_EQ(CanSwitchBetweenGeminiProviders(profile()), !BUILDFLAG(IS_ANDROID));
 
   // Command-line switch takes precedence over the device policy.
   SetSwitchUrl("https://business.gemini.google/cli-panel");
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersWithFeatureFlag) {
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(nullptr));
@@ -635,8 +648,6 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersWithFeatureFlag) {
           optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
   EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
   // Policy-configured managed profiles (user-scoped or machine-scoped) can
   // switch when `kGeicAllowAssistantSwitch` is enabled.
   SetPolicyWithScope("https://ucs-widget.corp.google.com/side-panel",
@@ -653,8 +664,6 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersWithFeatureFlag) {
   SetPolicyWithScope("https://evil.com/side-panel",
                      policy::POLICY_SCOPE_MACHINE);
   EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
 
   // Command-line `--geic-guest-url` also allows switching when the feature is
   // enabled.

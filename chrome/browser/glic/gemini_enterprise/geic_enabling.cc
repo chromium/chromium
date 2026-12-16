@@ -47,8 +47,6 @@ namespace {
 
 const policy::PolicyMap::Entry* GetGeminiEnterpriseUrlPolicyEntry(
     Profile* profile) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
   if (!profile || !profile->GetProfilePolicyConnector() ||
       !profile->GetProfilePolicyConnector()->policy_service()) {
     return nullptr;
@@ -57,9 +55,6 @@ const policy::PolicyMap::Entry* GetGeminiEnterpriseUrlPolicyEntry(
       profile->GetProfilePolicyConnector()->policy_service()->GetPolicies(
           policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME, std::string()));
   return policies.Get(policy::key::kGeminiEnterpriseUrl);
-#else
-  return nullptr;
-#endif
 }
 
 bool IsConsumerGeminiAllowedByPolicy(Profile* profile) {
@@ -74,11 +69,13 @@ bool IsConsumerGeminiAllowedByPolicy(Profile* profile) {
                                     GeminiSettingsPolicyState::kEnabled);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 bool IsPersonalProfile(Profile* profile) {
   return profile && !profile->IsOffTheRecord() &&
          profile->GetProfilePolicyConnector() &&
          !profile->GetProfilePolicyConnector()->IsManaged();
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Command-line override (`--geic-guest-url`), which can also be set from
 // `chrome://flags`. Accepts the same URLs as Finch, or any HTTP or HTTPS URL
@@ -242,11 +239,16 @@ bool CanSwitchBetweenGeminiProviders(content::BrowserContext* browser_context) {
                                  features::kGeicAllowAssistantSwitch)) {
     return true;
   }
+#if BUILDFLAG(IS_ANDROID)
+  // Android does not let personal profiles switch between Gemini providers yet.
+  return false;
+#else
   if (resolved->source() != GuestUrlSource::kPolicy ||
       !IsPersonalProfile(profile)) {
     return false;
   }
   return IsGeminiEnterpriseUrlSetByMachinePolicy(browser_context);
+#endif
 }
 
 bool IsGeminiEnterpriseUrlSetByMachinePolicy(

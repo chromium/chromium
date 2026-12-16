@@ -59,25 +59,23 @@ source_set("url_allowlist") {
   ]
 }
 
-if (is_win || is_mac || is_linux || is_chromeos) {
-  source_set("policy_handler") {
-    sources = [
-      "gemini_enterprise_url_policy_handler.cc",
-      "gemini_enterprise_url_policy_handler.h",
-    ]
+source_set("policy_handler") {
+  sources = [
+    "gemini_enterprise_url_policy_handler.cc",
+    "gemini_enterprise_url_policy_handler.h",
+  ]
 
-    public_deps = [ "//components/policy/core/browser" ]
+  public_deps = [ "//components/policy/core/browser" ]
 
-    deps = [
-      ":url_allowlist",
-      "//base",
-      "//chrome/browser/glic",
-      "//components/policy:generated",
-      "//components/policy/core/common",
-      "//components/strings:components_strings_grit",
-      "//url",
-    ]
-  }
+  deps = [
+    ":url_allowlist",
+    "//base",
+    "//chrome/browser/glic",
+    "//components/policy:generated",
+    "//components/policy/core/common",
+    "//components/strings:components_strings_grit",
+    "//url",
+  ]
 }
 
 source_set("guest_url") {
@@ -174,6 +172,7 @@ source_set("unit_tests") {
     "geic_guest_url_unittest.cc",
     "geic_sign_in_controller_unittest.cc",
     "geic_url_allowlist_unittest.cc",
+    "gemini_enterprise_url_policy_handler_unittest.cc",
     "glic_gemini_enterprise_manager_unittest.cc",
   ]
 
@@ -183,6 +182,7 @@ source_set("unit_tests") {
     ":geic_pref_names",
     ":gemini_enterprise",
     ":guest_url",
+    ":policy_handler",
     ":url_allowlist",
     "//base",
     "//base/test:test_support",
@@ -198,10 +198,12 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//components/optimization_guide/core:features",
     "//components/policy:generated",
+    "//components/policy/core/browser",
     "//components/policy/core/common",
     "//components/policy/core/common:test_support",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/strings:components_strings_grit",
     "//components/variations",
     "//components/variations/service",
     "//content/test:test_support",
@@ -209,18 +211,9 @@ source_set("unit_tests") {
     "//net",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
     "//url",
   ]
-
-  if (is_win || is_mac || is_linux || is_chromeos) {
-    sources += [ "gemini_enterprise_url_policy_handler_unittest.cc" ]
-    deps += [
-      ":policy_handler",
-      "//components/policy/core/browser",
-      "//components/strings:components_strings_grit",
-      "//ui/base",
-    ]
-  }
 }
 
 source_set("browser_tests") {
