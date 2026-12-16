@@ -538,6 +538,11 @@ public abstract class ConditionalState {
      *
      * <p>Adds this ConditionalState as context.
      *
+     * <p>When multiple activities are {@code RESUMED} (e.g. in multi-window or split-screen), this
+     * falls back to {@link androidx.test.uiautomator.UiDevice#pressBack()}, which targets whichever
+     * window currently holds input focus. Unfocused callers must call {@link
+     * Station#bringWindowToFront()} first.
+     *
      * @return a {@link TripBuilder} to perform the Transition.
      */
     public TripBuilder pressBackTo() {
