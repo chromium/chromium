@@ -2,8 +2,11 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//ios/build/chrome_build.gni")
 import("//testing/test.gni")
+
+if (target_platform == "iphoneos") {
+  import("//ios/build/chrome_build.gni")
+}
 
 source_set("eg_app_support+eg2") {
   testonly = true
@@ -28,7 +31,7 @@ source_set("eg_app_support+eg2") {
 
   frameworks = [ "UIKit.framework" ]
 
-  if (!ios_is_perf_test) {
+  if (target_platform == "iphoneos" && !ios_is_perf_test) {
     sources += [ "eg_show_touches.mm" ]
     frameworks += [ "QuartzCore.framework" ]
   }
