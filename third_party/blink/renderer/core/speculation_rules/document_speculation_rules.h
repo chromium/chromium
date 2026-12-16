@@ -150,6 +150,10 @@ class CORE_EXPORT DocumentSpeculationRules final
   void LinkAttributeChanged(HTMLAnchorElementBase* link);
   void DocumentPropertyChanged();
 
+  // Rule-set management helpers:
+  bool HasNonBrowserInjectedRuleSet() const;
+  void RemoveOptedOutBrowserInjectedRuleSets();
+
   // Populates |selectors_| and notifies the StyleEngine.
   void UpdateSelectors();
 

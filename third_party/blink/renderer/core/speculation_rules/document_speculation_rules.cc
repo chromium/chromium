@@ -378,18 +378,15 @@ void DocumentSpeculationRules::OnLCPPredicted(const Element*) {
 void DocumentSpeculationRules::AddRuleSet(SpeculationRuleSet* rule_set) {
   const SpeculationRulesLoadOutcome outcome = ClassifyLoadOutcome(*rule_set);
   if (outcome == SpeculationRulesLoadOutcome::kSuccess &&
-      rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut()) {
+      rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut() &&
+      HasNonBrowserInjectedRuleSet()) {
     // Don't insert browser-injected rule sets that respect the opt-out on pages
     // that have other rules.
-    for (const auto& other_rule_set : rule_sets_) {
-      if (!other_rule_set->source()->IsFromBrowserInjected()) {
-        CountSpeculationRulesLoadOutcome(
-            SpeculationRulesLoadOutcome::kAutoSpeculationRulesOptedOut);
-        UseCounter::Count(GetSupplementable(),
-                          WebFeature::kAutoSpeculationRulesOptedOut);
-        return;
-      }
-    }
+    CountSpeculationRulesLoadOutcome(
+        SpeculationRulesLoadOutcome::kAutoSpeculationRulesOptedOut);
+    UseCounter::Count(GetSupplementable(),
+                      WebFeature::kAutoSpeculationRulesOptedOut);
+    return;
   }
 
   CountSpeculationRulesLoadOutcome(outcome);
@@ -423,23 +420,12 @@ void DocumentSpeculationRules::AddRuleSet(SpeculationRuleSet* rule_set) {
 
   RecordRuleSetActionUseCounters(*GetSupplementable(), *rule_set);
 
-  // If non-browser-injected speculation rules are injected, then remove all
-  // opt-out respecting browser-injected speculation rules.
+  // If a non-browser-injected rule set was added, remove any opt-out
+  // respecting browser-injected rule sets. This intentionally runs after adding
+  // and notifying DevTools of `rule_set`, and delegates to `RemoveRuleSet()`
+  // (which also forces a style update so removals take effect promptly).
   if (!rule_set->source()->IsFromBrowserInjected()) {
-    HeapVector<Member<SpeculationRuleSet>> to_remove;
-    for (const auto& other_rule_set : rule_sets_) {
-      if (other_rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut()) {
-        to_remove.push_back(other_rule_set);
-      }
-    }
-
-    if (!to_remove.empty()) {
-      UseCounter::Count(GetSupplementable(),
-                        WebFeature::kAutoSpeculationRulesOptedOut);
-      for (const auto& to_remove_rule_set : to_remove) {
-        RemoveRuleSet(to_remove_rule_set);
-      }
-    }
+    RemoveOptedOutBrowserInjectedRuleSets();
   }
 }
 
@@ -478,6 +464,31 @@ void DocumentSpeculationRules::RemoveRuleSet(SpeculationRuleSet* rule_set) {
   QueueUpdateSpeculationCandidates(/*force_style_update=*/true);
 
   probe::DidRemoveSpeculationRuleSet(*GetSupplementable(), *rule_set);
+}
+
+bool DocumentSpeculationRules::HasNonBrowserInjectedRuleSet() const {
+  return std::ranges::any_of(rule_sets_, [](const auto& rule_set) {
+    return !rule_set->source()->IsFromBrowserInjected();
+  });
+}
+
+void DocumentSpeculationRules::RemoveOptedOutBrowserInjectedRuleSets() {
+  HeapVector<Member<SpeculationRuleSet>> to_remove;
+  for (const auto& rule_set : rule_sets_) {
+    if (rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut()) {
+      to_remove.push_back(rule_set);
+    }
+  }
+
+  if (to_remove.empty()) {
+    return;
+  }
+
+  UseCounter::Count(GetSupplementable(),
+                    WebFeature::kAutoSpeculationRulesOptedOut);
+  for (SpeculationRuleSet* rule_set : to_remove) {
+    RemoveRuleSet(rule_set);
+  }
 }
 
 void DocumentSpeculationRules::AddSpeculationRuleLoader(
