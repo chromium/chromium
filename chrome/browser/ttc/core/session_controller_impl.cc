@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -72,6 +73,9 @@
 
 #if BUILDFLAG(ENABLE_SPEECH_SERVICE)
 #include "chrome/browser/ttc/core/speech/soda_speech_installer.h"
+#include "chrome/browser/ttc/core/speech/soda_speech_source.h"
+#include "components/soda/constants.h"
+#include "components/soda/soda_util.h"
 #endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
@@ -83,6 +87,34 @@
 namespace ttc {
 
 namespace {
+
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+// Resolves the SODA recognition language for deictic speech capture. Uses the
+// profile's Live Caption language when it shares the UI language's SODA
+// language pack (e.g. en-GB Live Caption on en-US UI), and otherwise falls
+// back to the UI language's SODA pack so a mismatched Live Caption setting
+// neither disables capture for English-UI users nor runs an English recognizer
+// for non-English-UI users. Returns empty if the UI language has no SODA
+// language pack.
+std::string ResolveSpeechCaptureLocale(Profile& profile) {
+  const std::string ui_locale = g_browser_process->GetApplicationLocale();
+  const std::optional<speech::SodaLanguagePackComponentConfig> ui_config =
+      speech::GetLanguageComponentConfigMatchingLanguageSubtag(ui_locale);
+  if (!ui_config) {
+    return std::string();
+  }
+  const std::string recognition_locale = GetTtcRecognitionLanguage(profile);
+  const std::optional<speech::SodaLanguagePackComponentConfig>
+      recognition_config =
+          speech::GetLanguageComponentConfigMatchingLanguageSubtag(
+              recognition_locale);
+  if (recognition_config &&
+      recognition_config->language_code == ui_config->language_code) {
+    return recognition_locale;
+  }
+  return std::string(ui_config->language_name);
+}
+#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 
 void DCheckSessionLifecycleTransition(SessionLifecycle from,
                                       SessionLifecycle to) {
@@ -625,7 +657,12 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
   if (!pointer_snapshot_cache_ || !g_browser_process) {
     return;
   }
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+  const std::string locale =
+      ResolveSpeechCaptureLocale(CHECK_DEREF(GetProfile()));
+#else
   const std::string& locale = g_browser_process->GetApplicationLocale();
+#endif
   // `SessionSpeechMonitor` requires a language that the detector supports.
   if (!DeicticWordDetector::IsLanguageSupported(locale)) {
     return;
@@ -638,7 +675,11 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
   } else {
 #if BUILDFLAG(IS_ANDROID)
     source = std::make_unique<AndroidSpeechSource>();
-#endif  // BUILDFLAG(IS_ANDROID)
+#elif BUILDFLAG(ENABLE_SPEECH_SERVICE)
+    if (speech::IsOnDeviceSpeechRecognitionSupported()) {
+      source = std::make_unique<SodaSpeechSource>(CHECK_DEREF(GetProfile()));
+    }
+#endif
   }
   if (!source) {
     return;
