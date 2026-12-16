@@ -72,6 +72,41 @@ enum class AccountSwitchingConfirmationBubbleEvent {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingConfirmationBubbleEvent)
 
+// Lifecycle and outcome events for the Desktop Smart Account Switching
+// browser-modal switch-back confirmation dialog (in-profile switch arm).
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingSwitchBackConfirmationDialogEvent)
+enum class AccountSwitchingSwitchBackConfirmationDialogEvent {
+  kShown = 0,
+  kConfirmed = 1,
+  kCancelled = 2,
+  kDismissedEscapeKey = 3,
+  kClosedAccountInvalidated = 4,
+  kIgnored = 5,
+  kNotDisplayed = 6,
+  kMaxValue = kNotDisplayed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingSwitchBackConfirmationDialogEvent)
+
+// Events for the Desktop Smart Account Switching 7-day Profile Menu switch-back
+// row (in-profile switch arm). Row clicks are recorded separately in
+// `Profile.Menu.ClickedActionableItem` as `kSwitchAccountButton`.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingSwitchBackEvent)
+enum class AccountSwitchingSwitchBackEvent {
+  kRowShown = 0,
+  kSwitchSucceeded = 1,
+  kSwitchFailed = 2,
+  kMaxValue = kSwitchFailed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingSwitchBackEvent)
+
 // Records the outcome of attempting to present the Desktop Smart Account
 // Switching prompt bubble.
 void RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult result);
@@ -101,6 +136,20 @@ void RecordAccountSwitchingPromoSwitchSucceeded(bool success);
 // post-switch confirmation bubble.
 void RecordAccountSwitchingConfirmationBubbleEvent(
     AccountSwitchingConfirmationBubbleEvent event);
+
+// Records a lifecycle or outcome event for the Desktop Smart Account Switching
+// switch-back confirmation modal dialog.
+void RecordAccountSwitchingSwitchBackConfirmationDialogEvent(
+    AccountSwitchingSwitchBackConfirmationDialogEvent event);
+
+// Records an impression or switch outcome for the Desktop Smart Account
+// Switching Profile Menu switch-back row.
+void RecordAccountSwitchingSwitchBackEvent(
+    AccountSwitchingSwitchBackEvent event);
+
+// Records the 1-based cumulative number of completed switch-backs within the
+// active 7-day switch-back window, including the switch-back just completed.
+void RecordAccountSwitchingSwitchBackCount(int switch_back_count);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Records the `SigninPrefs::AccountSwitchingTag` (`kSwitchedFrom`,

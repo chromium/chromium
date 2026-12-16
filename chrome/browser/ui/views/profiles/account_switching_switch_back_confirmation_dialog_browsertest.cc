@@ -12,10 +12,12 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -38,8 +40,11 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/test_event.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
@@ -51,13 +56,26 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/window/client_view.h"
 
 namespace {
 
+using DialogEvent = signin::AccountSwitchingSwitchBackConfirmationDialogEvent;
+
+constexpr char kDialogEventHistogram[] =
+    "Signin.AccountSwitching.SwitchBack.ConfirmationDialog.Event";
 constexpr char kCurrentPrimaryEmail[] = "camille.c.walsh2@gmail.com";
 constexpr char16_t kCurrentPrimaryEmail16[] = u"camille.c.walsh2@gmail.com";
 constexpr char kTargetEmail[] = "camille.c.walsh@gmail.com";
 constexpr char16_t kTargetEmail16[] = u"camille.c.walsh@gmail.com";
+
+void ExpectShownAndOutcome(const base::HistogramTester& histogram_tester,
+                           DialogEvent outcome) {
+  histogram_tester.ExpectBucketCount(kDialogEventHistogram, DialogEvent::kShown,
+                                     1);
+  histogram_tester.ExpectBucketCount(kDialogEventHistogram, outcome, 1);
+  histogram_tester.ExpectTotalCount(kDialogEventHistogram, 2);
+}
 
 class AccountSwitchingSwitchBackConfirmationDialogBrowserTest
     : public SigninBrowserTestBase {
@@ -142,6 +160,7 @@ class AccountSwitchingSwitchBackConfirmationDialogBrowserTest
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        ShowsContentAsBrowserModalAndConfirmRunsCallback) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(1);
 
@@ -149,6 +168,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   ASSERT_TRUE(dialog_widget);
   EXPECT_TRUE(dialog_widget->IsVisible());
   EXPECT_TRUE(SigninViewController::From(browser())->ShowsModalDialog());
+  histogram_tester.ExpectUniqueSample(kDialogEventHistogram,
+                                      DialogEvent::kShown, 1);
 
   views::WidgetDelegate* widget_delegate = dialog_widget->widget_delegate();
   ASSERT_TRUE(widget_delegate);
@@ -212,11 +233,13 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   destroyed_waiter.Wait();
 
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
+  ExpectShownAndOutcome(histogram_tester, DialogEvent::kConfirmed);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        CancelButtonClosesWithoutConfirming) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -236,27 +259,37 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   destroyed_waiter.Wait();
 
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
+  ExpectShownAndOutcome(histogram_tester, DialogEvent::kCancelled);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        EscapeKeyClosesWithoutConfirming) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
   views::Widget* dialog_widget = ShowDialogAndWait(on_confirm.Get());
   ASSERT_TRUE(dialog_widget);
+  ASSERT_TRUE(dialog_widget->client_view());
 
   views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
-  dialog_widget->CloseWithReason(views::Widget::ClosedReason::kEscKeyPressed);
+  // Dispatch Escape directly to the client view rather than through
+  // `FocusManager::ProcessAccelerator()`, since `View::CanHandleAccelerators()`
+  // requires an active top-level widget on Desktop Aura, which is not
+  // guaranteed in parallel browser_tests.
+  EXPECT_TRUE(dialog_widget->client_view()->AcceleratorPressed(
+      ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
   destroyed_waiter.Wait();
 
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
+  ExpectShownAndOutcome(histogram_tester, DialogEvent::kDismissedEscapeKey);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        CloseModalSigninClosesSynchronouslyWithoutConfirming) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -267,11 +300,13 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   SigninViewController::From(browser())->CloseModalSignin();
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
   destroyed_waiter.Wait();
+  ExpectShownAndOutcome(histogram_tester, DialogEvent::kIgnored);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        AutoClosesOnPrimaryAccountSignOut) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -282,11 +317,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   identity_test_env()->ClearPrimaryAccount();
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
   destroyed_waiter.Wait();
+  ExpectShownAndOutcome(histogram_tester,
+                        DialogEvent::kClosedAccountInvalidated);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        AutoClosesOnPrimaryAccountPersistentAuthError) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -301,11 +339,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
               CREDENTIALS_REJECTED_BY_SERVER));
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
   destroyed_waiter.Wait();
+  ExpectShownAndOutcome(histogram_tester,
+                        DialogEvent::kClosedAccountInvalidated);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        AutoClosesOnTargetAccountRemoved) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -317,11 +358,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
       target_account_.GetAccountId());
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
   destroyed_waiter.Wait();
+  ExpectShownAndOutcome(histogram_tester,
+                        DialogEvent::kClosedAccountInvalidated);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        AutoClosesOnTargetAccountPersistentAuthError) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure on_confirm;
   EXPECT_CALL(on_confirm, Run()).Times(0);
 
@@ -336,11 +380,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
               CREDENTIALS_REJECTED_BY_SERVER));
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
   destroyed_waiter.Wait();
+  ExpectShownAndOutcome(histogram_tester,
+                        DialogEvent::kClosedAccountInvalidated);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        ReplacesExistingModalDialog) {
   SetUpAccounts();
+  base::HistogramTester histogram_tester;
   base::MockOnceClosure first_confirm;
   base::MockOnceClosure second_confirm;
   EXPECT_CALL(first_confirm, Run()).Times(0);
@@ -368,10 +415,18 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   views::test::ButtonTestApi(confirm_button).NotifyClick(ui::test::TestEvent());
   second_destroyed.Wait();
   EXPECT_FALSE(SigninViewController::From(browser())->ShowsModalDialog());
+  histogram_tester.ExpectBucketCount(kDialogEventHistogram, DialogEvent::kShown,
+                                     2);
+  histogram_tester.ExpectBucketCount(kDialogEventHistogram,
+                                     DialogEvent::kIgnored, 1);
+  histogram_tester.ExpectBucketCount(kDialogEventHistogram,
+                                     DialogEvent::kConfirmed, 1);
+  histogram_tester.ExpectTotalCount(kDialogEventHistogram, 4);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
                        DoesNotShowWhenAccountsAreInvalid) {
+  base::HistogramTester histogram_tester;
   SigninViewController* controller = SigninViewController::From(browser());
   ASSERT_TRUE(controller);
 
@@ -398,6 +453,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,
   controller->ShowAccountSwitchingSwitchBackConfirmationDialog(
       secondary.GetCoreAccountInfo(), base::DoNothing());
   EXPECT_FALSE(controller->ShowsModalDialog());
+  histogram_tester.ExpectUniqueSample(kDialogEventHistogram,
+                                      DialogEvent::kNotDisplayed, 3);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingSwitchBackConfirmationDialogBrowserTest,

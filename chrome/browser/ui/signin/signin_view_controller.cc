@@ -1105,6 +1105,9 @@ void SigninViewController::ShowAccountSwitchingSwitchBackConfirmationDialog(
     const CoreAccountInfo& target_account,
     base::OnceClosure on_confirm) {
   if (!browser_->GetWindow()) {
+    signin::RecordAccountSwitchingSwitchBackConfirmationDialogEvent(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::
+            kNotDisplayed);
     return;
   }
 
@@ -1116,6 +1119,9 @@ void SigninViewController::ShowAccountSwitchingSwitchBackConfirmationDialog(
       target_account.email.empty() ||
       target_account.account_id == primary_account.account_id ||
       !HasValidRefreshToken(identity_manager, target_account.account_id)) {
+    signin::RecordAccountSwitchingSwitchBackConfirmationDialogEvent(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::
+            kNotDisplayed);
     return;
   }
 

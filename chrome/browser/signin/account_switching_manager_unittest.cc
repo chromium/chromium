@@ -1242,10 +1242,16 @@ TEST_F(AccountSwitchingManagerTest,
 }
 
 TEST_F(AccountSwitchingManagerTest, SwitchBackWindowInactiveByDefault) {
+  base::HistogramTester histogram_tester;
   EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
   EXPECT_FALSE(manager_->SwitchBackAccount());
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      AccountSwitchingSwitchBackEvent::kSwitchFailed, 1);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitching.SwitchBack.Count",
+                                    0);
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -1307,6 +1313,11 @@ TEST_F(AccountSwitchingManagerTest,
         signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 3, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Event",
+        AccountSwitchingSwitchBackEvent::kSwitchSucceeded, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Count", 1, 1);
     EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
                   .GetAccountSwitchingTag(primary_account_.GetGaiaId()),
               SigninPrefs::AccountSwitchingTag::kSwitchedBack);
@@ -1334,6 +1345,11 @@ TEST_F(AccountSwitchingManagerTest,
     EXPECT_TRUE(manager_->SwitchBackAccount());
     histogram_tester.ExpectTotalCount(
         "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 0);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Event",
+        AccountSwitchingSwitchBackEvent::kSwitchSucceeded, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Count", 2, 1);
   }
   EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
                 ConsentLevel::kSignin),
@@ -1841,6 +1857,11 @@ TEST_F(AccountSwitchingManagerTest,
     EXPECT_TRUE(manager_->SwitchBackAccount());
     histogram_tester.ExpectUniqueSample(
         "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 2, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Event",
+        AccountSwitchingSwitchBackEvent::kSwitchSucceeded, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Count", 1, 1);
   }
   EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
                 ConsentLevel::kSignin),
@@ -1944,8 +1965,14 @@ TEST_F(AccountSwitchingManagerTest,
   ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
 
   {
+    base::HistogramTester histogram_tester;
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
     EXPECT_FALSE(manager_->SwitchBackAccount());
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.SwitchBack.Event",
+        AccountSwitchingSwitchBackEvent::kSwitchFailed, 1);
+    histogram_tester.ExpectTotalCount(
+        "Signin.AccountSwitching.SwitchBack.Count", 0);
   }
   EXPECT_EQ(
       SigninPrefs(*profile_->GetPrefs())

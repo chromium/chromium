@@ -129,6 +129,9 @@ void MaybeRecordTagEnumeration(std::string_view histogram, Profile* profile) {
 // 1..20 impressions + overflow bucket at 21+.
 constexpr int kPromoShownCountExclusiveMax = 21;
 
+// 1..20 switch-backs + overflow bucket at 21+.
+constexpr int kSwitchBackCountExclusiveMax = 21;
+
 // LINT.IfChange(AccountSwitchingPromoAction)
 std::string_view GetPromoActionName(AccountSwitchingPromoResult result) {
   switch (result) {
@@ -187,6 +190,24 @@ void RecordAccountSwitchingConfirmationBubbleEvent(
     AccountSwitchingConfirmationBubbleEvent event) {
   base::UmaHistogramEnumeration(
       "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", event);
+}
+
+void RecordAccountSwitchingSwitchBackConfirmationDialogEvent(
+    AccountSwitchingSwitchBackConfirmationDialogEvent event) {
+  base::UmaHistogramEnumeration(
+      "Signin.AccountSwitching.SwitchBack.ConfirmationDialog.Event", event);
+}
+
+void RecordAccountSwitchingSwitchBackEvent(
+    AccountSwitchingSwitchBackEvent event) {
+  base::UmaHistogramEnumeration("Signin.AccountSwitching.SwitchBack.Event",
+                                event);
+}
+
+void RecordAccountSwitchingSwitchBackCount(int switch_back_count) {
+  base::UmaHistogramExactLinear("Signin.AccountSwitching.SwitchBack.Count",
+                                switch_back_count,
+                                kSwitchBackCountExclusiveMax);
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
