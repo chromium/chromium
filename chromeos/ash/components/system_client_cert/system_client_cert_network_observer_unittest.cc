@@ -833,8 +833,8 @@ TEST_F(SystemClientCertNetworkObserverTest,
 
   base::test::TestFuture<void> clear_site_data_future;
   observer_->OnClearSiteData(GURL("https://example.com"), std::nullopt,
-                             std::nullopt, "\"cookies\"", /*load_flags=*/0,
-                             std::nullopt,
+                             std::nullopt, /*has_cross_site_ancestor=*/false,
+                             "\"cookies\"", /*load_flags=*/0, std::nullopt,
                              /*partitioned_state_allowed_only=*/false,
                              clear_site_data_future.GetCallback());
   EXPECT_TRUE(clear_site_data_future.Wait());

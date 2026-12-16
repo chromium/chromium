@@ -79,6 +79,7 @@ class UrlLoaderNetworkServiceObserver
       const GURL& url,
       const std::optional<net::SchemefulSite>& top_level_site,
       const std::optional<base::UnguessableToken>& nonce,
+      bool has_cross_site_ancestor,
       const std::string& header_value,
       int load_flags,
       const std::optional<net::CookiePartitionKey>& cookie_partition_key,

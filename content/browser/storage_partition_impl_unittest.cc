@@ -88,6 +88,7 @@
 #include "gpu/ipc/common/gpu_disk_cache_type.h"
 #include "gpu/ipc/host/gpu_disk_cache.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/features.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
@@ -105,6 +106,7 @@
 #include "net/net_buildflags.h"
 #include "services/network/cookie_manager.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/originating_process_id.h"
 #include "services/network/public/mojom/clear_data_filter.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
@@ -2755,8 +2757,8 @@ class StoragePartitionImplClearSiteDataTest
     base::test::TestFuture<void> done;
     observer->OnClearSiteData(
         url, /*top_level_site=*/std::nullopt, /*nonce=*/std::nullopt,
-        "\"cookies\", \"storage\"", net::LOAD_NORMAL,
-        /*cookie_partition_key=*/std::nullopt,
+        /*has_cross_site_ancestor=*/true, "\"cookies\", \"storage\"",
+        net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
         /*partitioned_state_allowed_only=*/false, done.GetCallback());
     ASSERT_TRUE(done.Wait());
     remover_delegate_.VerifyAndClearExpectations();
@@ -2810,8 +2812,8 @@ TEST_F(
                                   blink::mojom::AncestorChainBit::kCrossSite));
     base::test::TestFuture<void> done;
     main_frame_observer->OnClearSiteData(
-        kOrigin2Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-        net::LOAD_NORMAL,
+        kOrigin2Url, kSite1, /*nonce=*/std::nullopt,
+        /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
         net::CookiePartitionKey::FromURLForTesting(
             kOrigin1Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
         /*partitioned_state_allowed_only=*/false, done.GetCallback());
@@ -2828,8 +2830,8 @@ TEST_F(
                                   blink::mojom::AncestorChainBit::kSameSite));
     base::test::TestFuture<void> done;
     main_frame_observer->OnClearSiteData(
-        kOrigin1Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-        net::LOAD_NORMAL,
+        kOrigin1Url, kSite1, /*nonce=*/std::nullopt,
+        /*has_cross_site_ancestor=*/false, "\"storage\"", net::LOAD_NORMAL,
         net::CookiePartitionKey::FromURLForTesting(
             kOrigin1Url, net::CookiePartitionKey::AncestorChainBit::kSameSite),
         /*partitioned_state_allowed_only=*/false, done.GetCallback());
@@ -2847,22 +2849,25 @@ TEST_F(
                                   blink::mojom::AncestorChainBit::kCrossSite));
     base::test::TestFuture<void> done;
     cross_site_subframe_observer->OnClearSiteData(
-        kOrigin1Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-        net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
+        kOrigin1Url, kSite1, /*nonce=*/std::nullopt,
+        /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
+        /*cookie_partition_key=*/std::nullopt,
         /*partitioned_state_allowed_only=*/false, done.GetCallback());
     ASSERT_TRUE(done.Wait());
     remover_delegate_.VerifyAndClearExpectations();
   }
 
-  // Nonced partition (e.g. fenced frame or credentialless iframe).
+  // Cross-site nonced partition (e.g. credentialless iframe or fenced-frame
+  // subframe): `top_level_site` is the top-frame site (`example.com`) while
+  // `cookie_partition_key` is keyed by the frame site (`example.org`).
   {
     const base::UnguessableToken nonce = base::UnguessableToken::Create();
     ExpectStorageClearCall(kOrigin2,
                            blink::StorageKey::CreateWithNonce(kOrigin2, nonce));
     base::test::TestFuture<void> done;
     main_frame_observer->OnClearSiteData(
-        kOrigin2Url, net::SchemefulSite(kOrigin2), nonce, "\"storage\"",
-        net::LOAD_NORMAL,
+        kOrigin2Url, kSite1, nonce, /*has_cross_site_ancestor=*/true,
+        "\"storage\"", net::LOAD_NORMAL,
         net::CookiePartitionKey::FromURLForTesting(
             kOrigin2Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite,
             nonce),
@@ -2880,8 +2885,8 @@ TEST_F(
                                   blink::mojom::AncestorChainBit::kCrossSite));
     base::test::TestFuture<void> done;
     dedicated_worker_observer->OnClearSiteData(
-        kOrigin1Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-        net::LOAD_NORMAL,
+        kOrigin1Url, kSite1, /*nonce=*/std::nullopt,
+        /*has_cross_site_ancestor=*/false, "\"storage\"", net::LOAD_NORMAL,
         net::CookiePartitionKey::FromURLForTesting(
             kOrigin1Url, net::CookiePartitionKey::AncestorChainBit::kSameSite),
         /*partitioned_state_allowed_only=*/false, done.GetCallback());
@@ -2910,8 +2915,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> cross_site_done;
   missing_frame_observer->OnClearSiteData(
-      kOrigin2Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kOrigin2Url, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kOrigin1Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
       /*partitioned_state_allowed_only=*/false, cross_site_done.GetCallback());
@@ -2925,12 +2930,29 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> aba_done;
   missing_frame_observer->OnClearSiteData(
-      kOrigin1Url, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kOrigin1Url, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kOrigin1Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
       /*partitioned_state_allowed_only=*/false, aba_done.GetCallback());
   ASSERT_TRUE(aba_done.Wait());
+  remover_delegate_.VerifyAndClearExpectations();
+
+  // Reconstructs `A -> B -> A` cross-site key from `has_cross_site_ancestor`
+  // even when `cookie_partition_key` is `std::nullopt` (e.g. when partitioned
+  // cookies are disabled).
+  ExpectStorageClearCall(
+      kOrigin1,
+      blink::StorageKey::Create(kOrigin1, kSite1,
+                                blink::mojom::AncestorChainBit::kCrossSite));
+  base::test::TestFuture<void> aba_no_cookie_key_done;
+  missing_frame_observer->OnClearSiteData(
+      kOrigin1Url, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
+      /*cookie_partition_key=*/std::nullopt,
+      /*partitioned_state_allowed_only=*/false,
+      aba_no_cookie_key_done.GetCallback());
+  ASSERT_TRUE(aba_no_cookie_key_done.Wait());
   remover_delegate_.VerifyAndClearExpectations();
 
   // Clears no storage when neither context nor network provides
@@ -2993,8 +3015,9 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> subframe_done;
   subframe_nav_observer->OnClearSiteData(
-      kOrigin1ClearUrl, kSite1, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
+      kOrigin1ClearUrl, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
+      /*cookie_partition_key=*/std::nullopt,
       /*partitioned_state_allowed_only=*/false, subframe_done.GetCallback());
   ASSERT_TRUE(subframe_done.Wait());
   remover_delegate_.VerifyAndClearExpectations();
@@ -3031,8 +3054,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> keyed_done;
   keyed_worker_observer->OnClearSiteData(
-      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kTargetUrl, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
       /*partitioned_state_allowed_only=*/false, keyed_done.GetCallback());
@@ -3050,8 +3073,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                          blink::StorageKey::CreateFirstParty(kTargetOrigin));
   base::test::TestFuture<void> browser_fp_done;
   browser_observer->OnClearSiteData(
-      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/false, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kTargetUrl, net::CookiePartitionKey::AncestorChainBit::kSameSite),
       /*partitioned_state_allowed_only=*/false, browser_fp_done.GetCallback());
@@ -3066,8 +3089,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> browser_cross_site_done;
   browser_observer->OnClearSiteData(
-      kTargetUrl, kWorkerSite, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kTargetUrl, kWorkerSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           GURL("https://example.org"),
           net::CookiePartitionKey::AncestorChainBit::kCrossSite),
@@ -3083,12 +3106,28 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> browser_aba_done;
   browser_observer->OnClearSiteData(
-      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kTargetUrl, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
       /*partitioned_state_allowed_only=*/false, browser_aba_done.GetCallback());
   ASSERT_TRUE(browser_aba_done.Wait());
+  remover_delegate_.VerifyAndClearExpectations();
+  // `A -> B -> A` 3P request on browser-process observer when
+  // `cookie_partition_key` is `std::nullopt` (e.g. when partitioned cookies are
+  // disabled).
+  ExpectStorageClearCall(
+      kTargetOrigin,
+      blink::StorageKey::Create(kTargetOrigin, kTargetSite,
+                                blink::mojom::AncestorChainBit::kCrossSite));
+  base::test::TestFuture<void> browser_aba_no_cookie_key_done;
+  browser_observer->OnClearSiteData(
+      kTargetUrl, kTargetSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
+      /*cookie_partition_key=*/std::nullopt,
+      /*partitioned_state_allowed_only=*/false,
+      browser_aba_no_cookie_key_done.GetCallback());
+  ASSERT_TRUE(browser_aba_no_cookie_key_done.Wait());
   remover_delegate_.VerifyAndClearExpectations();
 
   // Keyless renderer worker observer and Device Bound Sessions observer:
@@ -3104,8 +3143,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
             kTargetOrigin, blink::StorageKey::CreateFirstParty(kTargetOrigin));
         base::test::TestFuture<void> fp_done;
         observer->OnClearSiteData(
-            kTargetUrl, kTargetSite, /*nonce=*/std::nullopt, "\"storage\"",
-            net::LOAD_NORMAL,
+            kTargetUrl, kTargetSite, /*nonce=*/std::nullopt,
+            /*has_cross_site_ancestor=*/false, "\"storage\"", net::LOAD_NORMAL,
             net::CookiePartitionKey::FromURLForTesting(
                 kTargetUrl,
                 net::CookiePartitionKey::AncestorChainBit::kSameSite),
@@ -3119,8 +3158,8 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                    blink::mojom::AncestorChainBit::kCrossSite));
         base::test::TestFuture<void> cross_site_done;
         observer->OnClearSiteData(
-            kTargetUrl, kWorkerSite, /*nonce=*/std::nullopt, "\"storage\"",
-            net::LOAD_NORMAL,
+            kTargetUrl, kWorkerSite, /*nonce=*/std::nullopt,
+            /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
             net::CookiePartitionKey::FromURLForTesting(
                 GURL("https://example.org"),
                 net::CookiePartitionKey::AncestorChainBit::kCrossSite),
@@ -3181,13 +3220,120 @@ TEST_F(StoragePartitionImplClearSiteDataTest,
                                 blink::mojom::AncestorChainBit::kCrossSite));
   base::test::TestFuture<void> done;
   observer->OnClearSiteData(
-      kTargetUrl, kEmbedderSite, /*nonce=*/std::nullopt, "\"storage\"",
-      net::LOAD_NORMAL,
+      kTargetUrl, kEmbedderSite, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
       net::CookiePartitionKey::FromURLForTesting(
           kEmbedderUrl, net::CookiePartitionKey::AncestorChainBit::kCrossSite),
       /*partitioned_state_allowed_only=*/false, done.GetCallback());
   ASSERT_TRUE(done.Wait());
   remover_delegate_.VerifyAndClearExpectations();
+}
+
+TEST_F(StoragePartitionImplClearSiteDataTest,
+       LiveNavigationWithCrossSiteAncestorScopesWithoutCookiePartitionKey) {
+  NavigateAndCommit(GURL("https://example.com/"));
+  RenderFrameHost* subframe =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("sandboxed");
+
+  const GURL kOrigin1ClearUrl("https://example.com/clear");
+  const url::Origin kOrigin1 = url::Origin::Create(kOrigin1ClearUrl);
+  const net::SchemefulSite kSite1(kOrigin1);
+
+  std::unique_ptr<NavigationSimulator> nav =
+      NavigationSimulator::CreateRendererInitiated(kOrigin1ClearUrl, subframe);
+  nav->Start();
+  NavigationRequest* nav_req =
+      NavigationRequest::From(nav->GetNavigationHandle());
+  ASSERT_TRUE(nav_req);
+  mojo::Remote<network::mojom::URLLoaderNetworkServiceObserver> nav_observer(
+      partition()->CreateURLLoaderNetworkObserverForNavigationRequest(
+          *nav_req));
+
+  // Even while the frame is alive and `cookie_partition_key` is absent (e.g.
+  // when partitioned cookies are disabled), `has_cross_site_ancestor = true`
+  // prevents a first-party StorageKey from being used (e.g. for sandboxed or
+  // cross-site chains).
+  ExpectStorageClearCall(
+      kOrigin1,
+      blink::StorageKey::Create(kOrigin1, kSite1,
+                                blink::mojom::AncestorChainBit::kCrossSite));
+  base::test::TestFuture<void> done;
+  nav_observer->OnClearSiteData(
+      kOrigin1ClearUrl, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true, "\"storage\"", net::LOAD_NORMAL,
+      /*cookie_partition_key=*/std::nullopt,
+      /*partitioned_state_allowed_only=*/false, done.GetCallback());
+  ASSERT_TRUE(done.Wait());
+  remover_delegate_.VerifyAndClearExpectations();
+}
+
+TEST_F(StoragePartitionImplClearSiteDataTest,
+       InconsistentClearSiteDataParamsReportBadMessage) {
+  const GURL kSite1Url("https://example.com/clear");
+  const GURL kSite2Url("https://example.org/clear");
+  const net::SchemefulSite kSite1(kSite1Url);
+
+  auto expect_bad_message =
+      [&](const GURL& url,
+          const std::optional<net::SchemefulSite>& top_level_site,
+          const std::optional<base::UnguessableToken>& nonce,
+          bool has_cross_site_ancestor,
+          const std::optional<net::CookiePartitionKey>& cookie_partition_key) {
+        mojo::test::BadMessageObserver bad_message_observer;
+        mojo::Remote<network::mojom::URLLoaderNetworkServiceObserver> observer(
+            partition()->CreateURLLoaderNetworkObserverForServiceOrSharedWorker(
+                network::OriginatingProcessId::browser(), url::Origin()));
+        observer->OnClearSiteData(
+            url, top_level_site, nonce, has_cross_site_ancestor, "\"storage\"",
+            net::LOAD_NORMAL, cookie_partition_key,
+            /*partitioned_state_allowed_only=*/false, base::DoNothing());
+        EXPECT_EQ("Inconsistent Clear-Site-Data partition parameters",
+                  bad_message_observer.WaitForBadMessage());
+        remover_delegate_.VerifyAndClearExpectations();
+      };
+
+  // Third-party `cookie_partition_key` with `has_cross_site_ancestor=false`.
+  expect_bad_message(
+      kSite1Url, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/false,
+      net::CookiePartitionKey::FromURLForTesting(
+          kSite1Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite));
+
+  // Unnonced `cookie_partition_key` whose site disagrees with
+  // `top_level_site`.
+  expect_bad_message(
+      kSite2Url, kSite1, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/true,
+      net::CookiePartitionKey::FromURLForTesting(
+          kSite2Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite));
+
+  // Missing `top_level_site` with `cookie_partition_key` present.
+  expect_bad_message(
+      kSite1Url, /*top_level_site=*/std::nullopt, /*nonce=*/std::nullopt,
+      /*has_cross_site_ancestor=*/false,
+      net::CookiePartitionKey::FromURLForTesting(
+          kSite1Url, net::CookiePartitionKey::AncestorChainBit::kSameSite));
+
+  // `nonce` disagrees with `cookie_partition_key->nonce()`.
+  expect_bad_message(
+      kSite1Url, kSite1, base::UnguessableToken::Create(),
+      /*has_cross_site_ancestor=*/true,
+      net::CookiePartitionKey::FromURLForTesting(
+          kSite1Url, net::CookiePartitionKey::AncestorChainBit::kCrossSite,
+          base::UnguessableToken::Create()));
+
+  // `nonce` without a cross-site ancestor, with no `cookie_partition_key`.
+  expect_bad_message(kSite1Url, kSite1, base::UnguessableToken::Create(),
+                     /*has_cross_site_ancestor=*/false,
+                     /*cookie_partition_key=*/std::nullopt);
+
+  // Nonced `cookie_partition_key` that isn't third-party.
+  const base::UnguessableToken nonce = base::UnguessableToken::Create();
+  expect_bad_message(
+      kSite1Url, kSite1, nonce, /*has_cross_site_ancestor=*/true,
+      net::CookiePartitionKey::FromURLForTesting(
+          kSite1Url, net::CookiePartitionKey::AncestorChainBit::kSameSite,
+          nonce));
 }
 
 }  // namespace

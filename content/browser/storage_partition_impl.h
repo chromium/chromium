@@ -363,6 +363,7 @@ class CONTENT_EXPORT StoragePartitionImpl
       const GURL& url,
       const std::optional<net::SchemefulSite>& top_level_site,
       const std::optional<base::UnguessableToken>& nonce,
+      bool has_cross_site_ancestor,
       const std::string& header_value,
       int load_flags,
       const std::optional<net::CookiePartitionKey>& cookie_partition_key,
@@ -815,15 +816,17 @@ class CONTENT_EXPORT StoragePartitionImpl
   // - `top_level_site`: Trusted top-level site from the network service, used
   //   as a fallback when the initiating frame is gone (e.g. keepalive requests)
   //   and to scope cross-site requests to a third-party key.
-  // - `cookie_partition_key`: Optional (`nullptr` when unavailable; not
-  //   retained) partition key from the network service, used to detect
-  //   third-party requests when `origin` is same-site with `top_level_site`
-  //   (e.g. a cross-site subframe requesting a top-level-site resource).
+  // - `has_cross_site_ancestor`: Whether the network request's `IsolationInfo`
+  //   has a cross-site ancestor (or nonced/opaque/empty partition), or is a
+  //   non-main-frame request whose target URL is cross-site to
+  //   `site_for_cookies`. Used to detect third-party requests even when
+  //   `cookie_partition_key` is absent; `cookie_partition_key->IsThirdParty()`
+  //   always implies `has_cross_site_ancestor`.
   std::optional<blink::StorageKey> CalculateStorageKeyForClearSiteData(
       const url::Origin& origin,
       const std::optional<net::SchemefulSite>& top_level_site,
       const std::optional<base::UnguessableToken>& nonce,
-      const net::CookiePartitionKey* cookie_partition_key);
+      bool has_cross_site_ancestor);
 
   GlobalRenderFrameHostId GetRenderFrameHostIdFromNetworkContext();
 

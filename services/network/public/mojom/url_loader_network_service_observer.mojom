@@ -186,11 +186,19 @@ interface URLLoaderNetworkServiceObserver {
   // Called when the Clear-Site-Data header has been received. The callback
   // should be run after the data is deleted.
   // https://www.w3.org/TR/clear-site-data/
+  // `has_cross_site_ancestor` indicates whether the request's IsolationInfo
+  // reflects a cross-site ancestor chain (or nonced/opaque/empty partition),
+  // or is a non-main-frame request whose target URL is cross-site to
+  // `site_for_cookies`. It is populated even when `cookie_partition_key` is
+  // absent (e.g. when partitioned cookies are disabled), and
+  // `cookie_partition_key->IsThirdParty()` always implies
+  // `has_cross_site_ancestor`.
   // TODO(crbug.com/41409604): We might want to move header parsing work to
   // Network Service for security concerns (e.g. |header_value| => booleans).
   OnClearSiteData(url.mojom.Url url,
                   SchemefulSite? top_level_site,
                   mojo_base.mojom.UnguessableToken? nonce,
+                  bool has_cross_site_ancestor,
                   string header_value,
                   int32 load_flags,
                   CookiePartitionKey? cookie_partition_key,

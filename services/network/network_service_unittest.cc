@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -32,17 +33,23 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/platform_thread.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/base/features.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/isolation_info.h"
 #include "net/base/mock_network_change_notifier.h"
+#include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "net/base/url_util.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_util.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/dns/dns_client.h"
@@ -73,9 +80,12 @@
 #include "services/network/network_context.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/network_switches.h"
+#include "services/network/public/cpp/originating_process_id.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/cookie_encryption_provider.mojom.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/devtools_observer.mojom.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/host_resolver.mojom.h"
 #include "services/network/public/mojom/net_log.mojom.h"
 #include "services/network/public/mojom/network_annotation_monitor.mojom.h"
@@ -83,6 +93,8 @@
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/system_dns_resolution.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
 #include "services/network/test/fake_test_cert_verifier_params_factory.h"
 #include "services/network/test/test_network_context_client.h"
 #include "services/network/test/test_url_loader_client.h"
@@ -2287,12 +2299,14 @@ class NetworkServiceNetworkDelegateTest : public NetworkServiceTest {
       OriginatingProcessId process_id,
       int options = mojom::kURLLoadOptionNone,
       mojo::PendingRemote<mojom::URLLoaderNetworkServiceObserver>
-          url_loader_network_observer = mojo::NullRemote()) {
+          url_loader_network_observer = mojo::NullRemote(),
+      bool is_trusted = false) {
     client_ = std::make_unique<TestURLLoaderClient>();
     mojo::Remote<mojom::URLLoaderFactory> loader_factory;
     mojom::URLLoaderFactoryParamsPtr params =
         mojom::URLLoaderFactoryParams::New();
     params->process_id = process_id;
+    params->is_trusted = is_trusted;
     params->is_orb_enabled = false;
     params->url_loader_network_observer =
         std::move(url_loader_network_observer);
@@ -2369,12 +2383,14 @@ class ClearSiteDataAuthCertObserver : public TestURLLoaderNetworkObserver {
       const GURL& url,
       const std::optional<net::SchemefulSite>& top_level_site,
       const std::optional<base::UnguessableToken>& nonce,
+      bool has_cross_site_ancestor,
       const std::string& header_value,
       int load_flags,
       const std::optional<net::CookiePartitionKey>& cookie_partition_key,
       bool partitioned_state_allowed_only,
       OnClearSiteDataCallback callback) override {
     ++on_clear_site_data_counter_;
+    last_has_cross_site_ancestor_ = has_cross_site_ancestor;
     last_on_clear_site_data_header_value_ = header_value;
     last_cookie_partition_key_ = cookie_partition_key;
     last_partitioned_state_allowed_only_ = partitioned_state_allowed_only;
@@ -2382,6 +2398,10 @@ class ClearSiteDataAuthCertObserver : public TestURLLoaderNetworkObserver {
   }
 
   int on_clear_site_data_counter() const { return on_clear_site_data_counter_; }
+
+  bool last_has_cross_site_ancestor() const {
+    return last_has_cross_site_ancestor_;
+  }
 
   const std::string& last_on_clear_site_data_header_value() const {
     return last_on_clear_site_data_header_value_;
@@ -2398,6 +2418,7 @@ class ClearSiteDataAuthCertObserver : public TestURLLoaderNetworkObserver {
 
   void ClearOnClearSiteDataCounter() {
     on_clear_site_data_counter_ = 0;
+    last_has_cross_site_ancestor_ = false;
     last_on_clear_site_data_header_value_.clear();
     last_cookie_partition_key_.reset();
     last_partitioned_state_allowed_only_ = false;
@@ -2405,6 +2426,7 @@ class ClearSiteDataAuthCertObserver : public TestURLLoaderNetworkObserver {
 
  private:
   int on_clear_site_data_counter_ = 0;
+  bool last_has_cross_site_ancestor_ = false;
   std::string last_on_clear_site_data_header_value_;
   std::optional<net::CookiePartitionKey> last_cookie_partition_key_;
   bool last_partitioned_state_allowed_only_ = false;
@@ -2432,6 +2454,124 @@ TEST_F(NetworkServiceNetworkDelegateTest, ClearSiteDataObserver) {
   LoadURL(url, mojom::kURLLoadOptionNone, clear_site_observer.Bind());
   EXPECT_EQ(net::OK, client()->completion_status().error_code);
   EXPECT_EQ(1, clear_site_observer.on_clear_site_data_counter());
+}
+
+// Check that a Clear-Site-Data header still completes the request if the
+// observer's pipe is already disconnected, in which case the observer callback
+// is dropped without being run.
+TEST_F(NetworkServiceNetworkDelegateTest,
+       ClearSiteDataWithDisconnectedObserver) {
+  static constexpr char kClearCookiesHeader[] = "Clear-Site-Data: \"cookies\"";
+  CreateNetworkContext();
+
+  mojo::PendingRemote<mojom::URLLoaderNetworkServiceObserver>
+      disconnected_observer;
+  std::ignore = disconnected_observer.InitWithNewPipeAndPassReceiver();
+
+  GURL url = https_server()->GetURL("/foo");
+  url = AddQuery(url, "header", kClearCookiesHeader);
+  LoadURL(url, mojom::kURLLoadOptionNone, std::move(disconnected_observer));
+  EXPECT_EQ(net::OK, client()->completion_status().error_code);
+}
+
+TEST_F(NetworkServiceNetworkDelegateTest, ClearSiteDataHasCrossSiteAncestor) {
+  static constexpr char kClearStorageHeader[] = "Clear-Site-Data: \"storage\"";
+  CreateNetworkContext();
+
+  GURL url = https_server()->GetURL("/clear");
+  url = AddQuery(url, "header", kClearStorageHeader);
+  const url::Origin target_origin = url::Origin::Create(url);
+  const url::Origin other_origin =
+      url::Origin::Create(GURL("https://other.example"));
+
+  // `expected_cookie_partition_key_is_third_party` is `std::nullopt` if no
+  // `cookie_partition_key` is expected.
+  auto run_request =
+      [&](const net::IsolationInfo& isolation_info,
+          bool expected_has_cross_site_ancestor,
+          std::optional<bool> expected_cookie_partition_key_is_third_party,
+          bool force_main_frame = false) {
+        ClearSiteDataAuthCertObserver observer;
+        ResourceRequest request;
+        request.url = url;
+        request.method = "GET";
+        request.request_initiator = target_origin;
+        request.site_for_cookies = isolation_info.site_for_cookies();
+        request.trusted_params = ResourceRequest::TrustedParams();
+        request.trusted_params->isolation_info = isolation_info;
+        if (force_main_frame) {
+          request.mode = mojom::RequestMode::kNavigate;
+          request.destination = mojom::RequestDestination::kEmpty;
+          request.original_destination = mojom::RequestDestination::kDocument;
+        }
+
+        StartLoadingURL(request, OriginatingProcessId::browser(),
+                        mojom::kURLLoadOptionNone, observer.Bind(),
+                        /*is_trusted=*/true);
+        client_->RunUntilComplete();
+
+        EXPECT_EQ(net::OK, client()->completion_status().error_code);
+        EXPECT_EQ(1, observer.on_clear_site_data_counter());
+        EXPECT_EQ(expected_has_cross_site_ancestor,
+                  observer.last_has_cross_site_ancestor());
+        if (expected_cookie_partition_key_is_third_party) {
+          EXPECT_THAT(observer.last_cookie_partition_key(),
+                      testing::Optional(testing::Property(
+                          &net::CookiePartitionKey::IsThirdParty,
+                          *expected_cookie_partition_key_is_third_party)));
+        } else {
+          EXPECT_EQ(std::nullopt, observer.last_cookie_partition_key());
+        }
+      };
+
+  // First-party subresource request.
+  run_request(
+      net::IsolationInfo::Create(
+          net::IsolationInfo::RequestType::kOther, target_origin, target_origin,
+          net::SiteForCookies::FromOrigin(target_origin)),
+      /*expected_has_cross_site_ancestor=*/false,
+      /*expected_cookie_partition_key_is_third_party=*/false);
+
+  // Cross-site subresource request.
+  run_request(net::IsolationInfo::Create(
+                  net::IsolationInfo::RequestType::kOther, other_origin,
+                  other_origin, net::SiteForCookies::FromOrigin(other_origin)),
+              /*expected_has_cross_site_ancestor=*/true,
+              /*expected_cookie_partition_key_is_third_party=*/true);
+
+  // `A -> B -> A` subresource request (same top-level site as request URL,
+  // but null SiteForCookies due to cross-site intermediate frame).
+  run_request(net::IsolationInfo::Create(
+                  net::IsolationInfo::RequestType::kOther, target_origin,
+                  target_origin, net::SiteForCookies()),
+              /*expected_has_cross_site_ancestor=*/true,
+              /*expected_cookie_partition_key_is_third_party=*/true);
+
+  // Nonced main-frame partition (e.g. fenced frame navigation).
+  run_request(net::IsolationInfo::Create(
+                  net::IsolationInfo::RequestType::kMainFrame, target_origin,
+                  target_origin, net::SiteForCookies(),
+                  base::UnguessableToken::Create()),
+              /*expected_has_cross_site_ancestor=*/true,
+              /*expected_cookie_partition_key_is_third_party=*/true);
+
+  // Main-frame navigation request.
+  run_request(
+      net::IsolationInfo::Create(
+          net::IsolationInfo::RequestType::kMainFrame, target_origin,
+          target_origin, net::SiteForCookies::FromOrigin(target_origin)),
+      /*expected_has_cross_site_ancestor=*/false,
+      /*expected_cookie_partition_key_is_third_party=*/false);
+
+  // Navigation-like request from a cross-site context (`kNavigate` with
+  // `kDocument` original_destination) keeps `has_cross_site_ancestor == true`
+  // consistent with `cookie_partition_key`.
+  run_request(net::IsolationInfo::Create(
+                  net::IsolationInfo::RequestType::kOther, target_origin,
+                  target_origin, net::SiteForCookies()),
+              /*expected_has_cross_site_ancestor=*/true,
+              /*expected_cookie_partition_key_is_third_party=*/true,
+              /*force_main_frame=*/true);
 }
 
 // Verifies the observer precedence:

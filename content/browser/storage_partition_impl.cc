@@ -39,7 +39,6 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/sequence_local_storage_slot.h"
 #include "base/timer/elapsed_timer.h"
-#include "base/types/optional_util.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/leveldb_proto/public/proto_database_provider.h"
@@ -200,13 +199,13 @@ using Type = StoragePartitionImpl::ContextType;
 std::optional<blink::StorageKey> ClearSiteDataStorageKeyFromNetwork(
     const url::Origin& origin,
     const std::optional<net::SchemefulSite>& top_level_site,
-    const net::CookiePartitionKey* cookie_partition_key) {
+    bool has_cross_site_ancestor) {
   if (!top_level_site) {
     return std::nullopt;
   }
-  const bool is_same_site =
-      !top_level_site->opaque() && top_level_site->IsSameSiteWith(origin) &&
-      (!cookie_partition_key || !cookie_partition_key->IsThirdParty());
+  const bool is_same_site = !top_level_site->opaque() &&
+                            top_level_site->IsSameSiteWith(origin) &&
+                            !has_cross_site_ancestor;
   return blink::StorageKey::Create(
       origin, *top_level_site,
       is_same_site ? blink::mojom::AncestorChainBit::kSameSite
@@ -217,17 +216,17 @@ blink::StorageKey AdjustClearSiteDataStorageKey(
     const blink::StorageKey& proposed_storage_key,
     const url::Origin& context_origin,
     const std::optional<net::SchemefulSite>& top_level_site,
-    const net::CookiePartitionKey* cookie_partition_key) {
+    bool has_cross_site_ancestor) {
   // `proposed_storage_key` is derived from the initiating context's StorageKey,
   // saved when the observer was created. It can be first-party even though the
   // network service reports a cross-site context for the request (a different
-  // `top_level_site`, or a third-party `cookie_partition_key`). In that case,
-  // rebuild the 3P key from the trusted network data. This ensures that a
-  // Clear-Site-Data header seen in a 1P context clears 1P and 3P data, but the
-  // same header seen in a 3P context only clears 3P data.
+  // `top_level_site`, or a cross-site ancestor). In that case, rebuild the 3P
+  // key from the trusted network data. This ensures that a Clear-Site-Data
+  // header seen in a 1P context clears 1P and 3P data, but the same header seen
+  // in a 3P context only clears 3P data.
   if (proposed_storage_key.IsFirstPartyContext() && top_level_site &&
       (*top_level_site != proposed_storage_key.top_level_site() ||
-       (cookie_partition_key && cookie_partition_key->IsThirdParty()))) {
+       has_cross_site_ancestor)) {
     return blink::StorageKey::Create(
         proposed_storage_key.origin(), *top_level_site,
         blink::mojom::AncestorChainBit::kCrossSite);
@@ -2898,28 +2897,31 @@ void StoragePartitionImpl::OnClearSiteData(
     const GURL& url,
     const std::optional<net::SchemefulSite>& top_level_site,
     const std::optional<base::UnguessableToken>& nonce,
+    bool has_cross_site_ancestor,
     const std::string& header_value,
     int load_flags,
     const std::optional<net::CookiePartitionKey>& cookie_partition_key,
     bool partitioned_state_allowed_only,
     OnClearSiteDataCallback callback) {
   CHECK(initialized_, base::NotFatalUntil::M159);
-  // Theoretically, it's possible for CHIPS/3PCP to be off while storage
-  // partitioning is enabled, so we cannot directly derive `nonce` and
-  // `top_level_site` from `cookie_partition_key`. That said, where
-  // `cookie_partition_key` is set, it should match `nonce` and
-  // `top_level_site` (where relevant).
+  // Reject partition parameters that the network service would never send.
+  // A nonced partition always has a cross-site ancestor. `cookie_partition_key`
+  // may be missing (e.g. if partitioned cookies are disabled), but when set it
+  // must match the other parameters.
+  bool valid = !nonce || has_cross_site_ancestor;
   if (cookie_partition_key) {
-    CHECK(top_level_site, base::NotFatalUntil::M160);
-    if (cookie_partition_key->nonce()) {
-      CHECK(nonce, base::NotFatalUntil::M160);
-      CHECK_EQ(*nonce, *cookie_partition_key->nonce(),
-               base::NotFatalUntil::M160);
-    } else {
-      CHECK(!nonce, base::NotFatalUntil::M160);
-      CHECK_EQ(*top_level_site, cookie_partition_key->site(),
-               base::NotFatalUntil::M161);
-    }
+    // Nonced keys use the frame site, not `top_level_site`.
+    valid =
+        valid && top_level_site &&
+        (nonce || *top_level_site == cookie_partition_key->site()) &&
+        (!cookie_partition_key->IsThirdParty() || has_cross_site_ancestor) &&
+        (!nonce || cookie_partition_key->IsThirdParty()) &&
+        nonce == cookie_partition_key->nonce();
+  }
+  if (!valid) {
+    url_loader_network_observers_.ReportBadMessage(
+        "Inconsistent Clear-Site-Data partition parameters");
+    return;
   }
 
   URLLoaderNetworkContext& context =
@@ -2955,8 +2957,7 @@ void StoragePartitionImpl::OnClearSiteData(
   if (blink::StorageKey::IsThirdPartyStoragePartitioningEnabled() &&
       !origin.opaque()) {
     storage_key = CalculateStorageKeyForClearSiteData(
-        origin, top_level_site, nonce,
-        base::OptionalToPtr(cookie_partition_key));
+        origin, top_level_site, nonce, has_cross_site_ancestor);
     storage_partition_unknown = !storage_key.has_value();
   }
 
@@ -3943,7 +3944,7 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
     const url::Origin& origin,
     const std::optional<net::SchemefulSite>& top_level_site,
     const std::optional<base::UnguessableToken>& nonce,
-    const net::CookiePartitionKey* cookie_partition_key) {
+    bool has_cross_site_ancestor) {
   CHECK(blink::StorageKey::IsThirdPartyStoragePartitioningEnabled());
   CHECK(!origin.opaque());
 
@@ -3960,14 +3961,14 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
       return worker_context->storage_key->WithOrigin(origin);
     }
     return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
-                                              cookie_partition_key);
+                                              has_cross_site_ancestor);
   }
 
   if (std::holds_alternative<
           URLLoaderNetworkContext::DeviceBoundSessionContext>(
           context.context())) {
     return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
-                                              cookie_partition_key);
+                                              has_cross_site_ancestor);
   }
 
   if (GetContentClient()->browser()->ShouldUseFirstPartyStorageKey(origin)) {
@@ -3981,10 +3982,10 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
       return AdjustClearSiteDataStorageKey(
           rfh_context->storage_key->WithOrigin(origin),
           rfh_context->storage_key->origin(), top_level_site,
-          cookie_partition_key);
+          has_cross_site_ancestor);
     }
     return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
-                                              cookie_partition_key);
+                                              has_cross_site_ancestor);
   }
 
   // Subframe navigations scope to the parent frame's StorageKey, saved when the
@@ -3997,10 +3998,10 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
     return AdjustClearSiteDataStorageKey(
         nav_context.parent_storage_key->WithOrigin(origin),
         nav_context.parent_storage_key->origin(), top_level_site,
-        cookie_partition_key);
+        has_cross_site_ancestor);
   }
   return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
-                                            cookie_partition_key);
+                                            has_cross_site_ancestor);
 }
 
 GlobalRenderFrameHostId

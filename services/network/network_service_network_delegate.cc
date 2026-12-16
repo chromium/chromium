@@ -7,21 +7,29 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 
+#include "base/check.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/types/optional_ref.h"
 #include "base/types/optional_util.h"
 #include "build/build_config.h"
 #include "components/domain_reliability/monitor.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/features.h"
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
+#include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "net/cookies/cookie_util.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/url_request/clear_site_data.h"
 #include "net/url_request/referrer_policy.h"
 #include "net/url_request/url_request.h"
@@ -35,6 +43,7 @@
 #include "services/network/url_loader.h"
 #include "services/network/url_loader_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_WEBSOCKETS)
 #include "services/network/websocket.h"
@@ -459,19 +468,48 @@ int NetworkServiceNetworkDelegate::HandleClearSiteDataHeader(
       privacy_settings ==
       net::NetworkDelegate::PrivacySetting::kPartitionedStateAllowedOnly;
 
+  const net::IsolationInfo& isolation_info = request->isolation_info();
+  bool has_cross_site_ancestor = true;
+  if (!isolation_info.nonce()) {
+    if (isolation_info.IsMainFrameRequest()) {
+      has_cross_site_ancestor = !isolation_info.top_frame_origin() ||
+                                isolation_info.top_frame_origin()->opaque();
+    } else if (!isolation_info.site_for_cookies().IsNull()) {
+      has_cross_site_ancestor =
+          !isolation_info.site_for_cookies().IsFirstParty(request->url());
+    }
+  }
+
+  const std::optional<net::CookiePartitionKey> cookie_partition_key =
+      allow_partitioned_cookies ? request->cookie_partition_key()
+                                : std::nullopt;
+  if (cookie_partition_key && cookie_partition_key->IsThirdParty()) {
+    // Keep `has_cross_site_ancestor` in sync with
+    // `CookiePartitionKey::FromNetworkIsolationKey()` so the browser's
+    // `OnClearSiteData()` invariant holds by construction.
+    // TODO(crbug.com/595145605): Remove the fallback once the CHECK is fatal.
+    CHECK(has_cross_site_ancestor, base::NotFatalUntil::M165);
+    has_cross_site_ancestor = true;
+  }
+
   url_loader_network_observer->OnClearSiteData(
       request->url(),
-      request->isolation_info().top_frame_origin()
-          ? std::make_optional(net::SchemefulSite(
-                *request->isolation_info().top_frame_origin()))
+      isolation_info.top_frame_origin()
+          ? std::make_optional(
+                net::SchemefulSite(*isolation_info.top_frame_origin()))
           : std::nullopt,
-      request->isolation_info().nonce(), *header_value, request->load_flags(),
-      allow_partitioned_cookies ? request->cookie_partition_key()
-                                : std::nullopt,
+      isolation_info.nonce(), has_cross_site_ancestor, *header_value,
+      request->load_flags(), cookie_partition_key,
       partitioned_state_allowed_only,
-      base::BindOnce(&NetworkServiceNetworkDelegate::FinishedClearSiteData,
-                     weak_ptr_factory_.GetWeakPtr(), request->GetWeakPtr(),
-                     std::move(callback)));
+      // Always complete asynchronously. If the observer drops the callback
+      // (e.g. because its pipe is already disconnected or it reports a bad
+      // message), the default invocation could otherwise run `callback`
+      // synchronously, before this method returns `net::ERR_IO_PENDING`.
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          base::BindPostTaskToCurrentDefault(base::BindOnce(
+              &NetworkServiceNetworkDelegate::FinishedClearSiteData,
+              weak_ptr_factory_.GetWeakPtr(), request->GetWeakPtr(),
+              std::move(callback)))));
 
   return net::ERR_IO_PENDING;
 }
