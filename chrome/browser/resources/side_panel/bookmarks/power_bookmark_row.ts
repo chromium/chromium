@@ -56,7 +56,6 @@ export class PowerBookmarkRowElement extends CrLitElement {
       isPriceTracked: {type: Boolean},
       searchQuery: {type: String},
       shoppingCollectionFolderId: {type: String},
-      rowAriaDescription: {type: String},
       trailingIconTooltip: {type: String},
       listItemSize: {type: String},
       toggleExpand: {type: Boolean},
@@ -89,7 +88,6 @@ export class PowerBookmarkRowElement extends CrLitElement {
   accessor renamingId: string = '';
   accessor searchQuery: string|undefined;
   accessor shoppingCollectionFolderId: string = '';
-  accessor rowAriaDescription: string = '';
   accessor trailingIconTooltip: string = '';
   accessor toggleExpand: boolean = false;
   accessor imageUrls: {[key: string]: string} = {};
@@ -183,15 +181,6 @@ export class PowerBookmarkRowElement extends CrLitElement {
       changedProperties.delete('updatedElementIds');
     }
     return super.shouldUpdate(changedProperties);
-  }
-
-  override async getUpdateComplete() {
-    // Wait for all children to update before marking as complete.
-    const result = await super.getUpdateComplete();
-    const children = [...this.shadowRoot.querySelectorAll<CrLitElement>(
-        'power-bookmark-row')];
-    await Promise.all(children.map(el => el.updateComplete));
-    return result;
   }
 
   override focus() {

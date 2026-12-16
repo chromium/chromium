@@ -7,10 +7,8 @@
 
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
-class BrowserWindowInterface;
 class SidePanelEntryScope;
 class SidePanelRegistry;
 
@@ -29,8 +27,6 @@ class BookmarksSidePanelCoordinator {
   BookmarksSidePanelCoordinator(ui::UnownedUserDataHost& unowned_user_data_host,
                                 SidePanelRegistry& global_registry);
   ~BookmarksSidePanelCoordinator();
-
-  static BookmarksSidePanelCoordinator* From(BrowserWindowInterface* browser);
 
   DECLARE_USER_DATA(BookmarksSidePanelCoordinator);
 

@@ -126,19 +126,10 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
     this.methodCalled('contextMenuDelete', ids, source);
   }
 
-  copyBookmark(id: string): Promise<void> {
-    this.methodCalled('copyBookmark', id);
-    return Promise.resolve();
-  }
-
   createFolder(parentId: string, title: string):
       Promise<{newFolderId: string}> {
     this.methodCalled('createFolder', parentId, title);
     return Promise.resolve({newFolderId: '0'});
-  }
-
-  cutBookmark(id: string) {
-    this.methodCalled('cutBookmark', id);
   }
 
   deleteBookmarks(ids: string[]) {
@@ -148,11 +139,6 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
 
   dropBookmarks(parentId: string) {
     this.methodCalled('dropBookmarks', parentId);
-    return Promise.resolve();
-  }
-
-  pasteToBookmark(parentId: string, destinationId?: string): Promise<void> {
-    this.methodCalled('pasteToBookmark', parentId, destinationId);
     return Promise.resolve();
   }
 

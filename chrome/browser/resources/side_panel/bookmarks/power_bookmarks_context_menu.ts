@@ -471,7 +471,6 @@ export class PowerBookmarksContextMenuElement extends CrLitElement {
         }
         break;
       case MenuItemId.DIVIDER:
-      case MenuItemId.EDIT:
         break;
       default:
         assertNotReachedCase(id);

@@ -36062,22 +36062,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="SidePanel.Bookmarks.FolderClose">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <description>
-    The user collapsed a bookmarks folder within the side panel.
-  </description>
-</action>
-
-<action name="SidePanel.Bookmarks.FolderOpen">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <description>
-    The user expanded a bookmarks folder within the side panel.
-  </description>
-</action>
-
 <action name="SidePanel.Bookmarks.Navigation">
   <owner>corising@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>

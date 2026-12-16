@@ -221,16 +221,6 @@ cr-icon[invisible] {
   }
 }
 
-@keyframes title-slide-out-to-left {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-30px);
-  }
-}
 @keyframes title-fade-out {
   from {
     opacity: 1;

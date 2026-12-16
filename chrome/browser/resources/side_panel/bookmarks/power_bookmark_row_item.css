@@ -40,7 +40,6 @@ cr-input {
   width: 100%;
 }
 
-iron-icon,
 cr-icon {
   --iron-icon-fill-color: currentColor;
   height: 16px;

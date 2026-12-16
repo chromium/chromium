@@ -8,7 +8,6 @@
  */
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './sp_list_item_badge.css.js';
 import {getHtml} from './sp_list_item_badge.html.js';
@@ -28,11 +27,6 @@ export class SpListItemBadgeElement extends CrLitElement {
 
   static override get properties() {
     return {
-      actionable: {
-        type: Boolean,
-        reflect: true,
-      },
-
       wasUpdated: {
         type: Boolean,
         reflect: true,
@@ -40,22 +34,7 @@ export class SpListItemBadgeElement extends CrLitElement {
     };
   }
 
-  accessor actionable: boolean = false;
   accessor wasUpdated: boolean = false;
-
-  override updated(changedProperties: PropertyValues<this>) {
-    super.updated(changedProperties);
-
-    if (changedProperties.has('actionable')) {
-      if (this.actionable) {
-        this.setAttribute('tabindex', '1');
-        this.setAttribute('role', 'button');
-      } else {
-        this.removeAttribute('tabindex');
-        this.removeAttribute('role');
-      }
-    }
-  }
 }
 
 declare global {
