@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 
 /**
  * Handles initializing an Activity appropriate ProfileProvider.
@@ -31,8 +32,8 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
         implements ProfileManager.Observer, DestroyObserver {
     private static final String TAG = "ActivityProfile";
 
-    private final @Nullable String mProfileToken;
-    private final @Nullable String mProfileBaseName;
+    private final @Nullable String mEncodedProfileToken;
+    private final ProfileToken mProfileToken;
     private @Nullable OtrProfileId mOtrProfileId;
     private boolean mHasCreatedOtrProfileId;
     private boolean mDestroyed;
@@ -50,15 +51,25 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
      */
     public ActivityProfileProvider(
             ActivityLifecycleDispatcher lifecycleDispatcher, @Nullable String profileToken) {
-        mProfileToken = profileToken;
-        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && mProfileToken != null) {
-            mProfileBaseName = ProfileTokenUtils.getOriginalProfileBaseName(mProfileToken);
-            if (mProfileBaseName == null) {
-                throw new IllegalStateException("The profile token could not be parsed.");
+        mEncodedProfileToken = profileToken;
+        String relativePath = ProfileManager.DEFAULT_PROFILE_BASE_NAME;
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            if (mEncodedProfileToken != null) {
+                ProfileToken parsed = ProfileTokenUtils.parseProfileToken(mEncodedProfileToken);
+                if (parsed == null) {
+                    throw new IllegalStateException("The profile token could not be parsed.");
+                }
+                relativePath = parsed.getRelativePath();
+            } else {
+                // TODO(crbug.com/40254448): Remove with the getLastUsedRegularProfile() fallback
+                // once all Activity launch paths pass an explicit profile token.
+                String lastUsedBaseName = ProfileManager.getLastUsedProfileBaseName();
+                if (lastUsedBaseName != null) {
+                    relativePath = lastUsedBaseName;
+                }
             }
-        } else {
-            mProfileBaseName = null;
         }
+        mProfileToken = ProfileToken.newBuilder().setRelativePath(relativePath).build();
         lifecycleDispatcher.register(this);
 
         if (ProfileManager.isInitialized()) {
@@ -69,21 +80,16 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
     }
 
     /**
-     * Returns the encoded profile token this Activity was launched with, or null if none was
-     * provided. This returns the launch token verbatim without invoking native resolution.
+     * Returns the parsed regular-profile token for this Activity, available before native. It is
+     * parsed from the launch profile token (with {@code otr_profile_id} cleared, matching {@link
+     * ProfileProvider#getOriginalProfile()}) or, without one, built for the profile Chrome is
+     * expected to start with, which is the profile this provider falls back to. Use it to open
+     * per-profile state before native, e.g. with {@code
+     * ProfileSharedPreferences#getForProfileToken}, instead of guessing the profile. This value
+     * never changes after construction.
      */
-    public @Nullable String getProfileToken() {
+    public ProfileToken getProfileToken() {
         return mProfileToken;
-    }
-
-    /**
-     * Returns the base name of the regular profile associated with this Activity derived from the
-     * launch profile token, or null if no profile token was provided or {@link
-     * ChromeFeatureList#sAndroidMultiprofile} is disabled. This value is immutable and never
-     * changes after construction.
-     */
-    public @Nullable String getOriginalProfileBaseName() {
-        return mProfileBaseName;
     }
 
     @Override
@@ -97,7 +103,7 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
     public void onProfileDestroyed(Profile profile) {}
 
     private void onProfileManagerReady() {
-        if (mProfileToken == null) {
+        if (mEncodedProfileToken == null) {
             // TODO(crbug.com/40254448): Remove the getLastUsedRegularProfile() fallback once all
             // Activity launch paths pass an explicit profile token.
             if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
@@ -107,7 +113,7 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
             return;
         }
         ProfileTokenUtils.resolveProfileToken(
-                mProfileToken,
+                mEncodedProfileToken,
                 (profile) -> {
                     if (mDestroyed) return;
                     // Browser initialization waits for the provider, so it can't stay unset.
@@ -123,12 +129,13 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
 
     private void setProfileProvider(Profile originalProfile) {
         assert !originalProfile.isOffTheRecord();
-        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && mProfileBaseName != null) {
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()
+                && ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_MULTIPROFILE)) {
             String resolvedBaseName = originalProfile.getBaseName();
-            if (!mProfileBaseName.equals(resolvedBaseName)) {
+            if (!mProfileToken.getRelativePath().equals(resolvedBaseName)) {
                 throw new IllegalStateException(
                         "Pre-native profile base name "
-                                + mProfileBaseName
+                                + mProfileToken.getRelativePath()
                                 + " does not match resolved profile "
                                 + resolvedBaseName
                                 + ".");

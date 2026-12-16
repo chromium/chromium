@@ -39,6 +39,8 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -311,16 +313,14 @@ public class ActivityProfileProviderTest {
         clearInvocations(mProfileResolverNatives);
 
         ActivityProfileProvider provider = createProvider(/* profileToken= */ null);
-        Assert.assertNull(provider.getProfileToken());
-        Assert.assertNull(provider.getOriginalProfileBaseName());
+        Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
         Assert.assertNull(provider.get());
 
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
         Assert.assertNotNull(provider.get());
         Assert.assertEquals(mOriginalProfile, provider.get().getOriginalProfile());
         Assert.assertEquals("Default", provider.get().getOriginalProfile().getBaseName());
-        Assert.assertNull(provider.getOriginalProfileBaseName());
-        Assert.assertNull(provider.getProfileToken());
+        Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
         verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
         verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
@@ -335,8 +335,7 @@ public class ActivityProfileProviderTest {
         byte[] expectedTokenBytes = buildProfileTokenBytes("Profile 2");
 
         ActivityProfileProvider provider = createProvider(encodedToken);
-        Assert.assertEquals(encodedToken, provider.getProfileToken());
-        Assert.assertEquals("Profile 2", provider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 2", provider.getProfileToken().getRelativePath());
 
         verify(mProfileResolverNatives)
                 .resolveProfileFromBytes(
@@ -344,8 +343,7 @@ public class ActivityProfileProviderTest {
         mResolveCallbackCaptor.getValue().onResult(mRegularProfile);
         Assert.assertNotNull(provider.get());
         Assert.assertEquals(mRegularProfile, provider.get().getOriginalProfile());
-        Assert.assertEquals("Profile 2", provider.getOriginalProfileBaseName());
-        Assert.assertEquals(encodedToken, provider.getProfileToken());
+        Assert.assertEquals("Profile 2", provider.getProfileToken().getRelativePath());
         verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
@@ -360,8 +358,7 @@ public class ActivityProfileProviderTest {
         String encodedToken = encodeOtrProfileToken("Profile 2", otrId);
 
         ActivityProfileProvider provider = createProvider(encodedToken);
-        Assert.assertEquals(encodedToken, provider.getProfileToken());
-        Assert.assertEquals("Profile 2", provider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 2", provider.getProfileToken().getRelativePath());
 
         verify(mProfileResolverNatives)
                 .resolveProfileFromBytes(
@@ -369,8 +366,7 @@ public class ActivityProfileProviderTest {
         mResolveCallbackCaptor.getValue().onResult(mOtrProfile);
         Assert.assertNotNull(provider.get());
         Assert.assertEquals(mRegularProfile, provider.get().getOriginalProfile());
-        Assert.assertEquals("Profile 2", provider.getOriginalProfileBaseName());
-        Assert.assertEquals(encodedToken, provider.getProfileToken());
+        Assert.assertEquals("Profile 2", provider.getProfileToken().getRelativePath());
         verify(mOtrProfile).getOriginalProfile();
         verify(mRegularProfile).getBaseName();
         verify(mOtrProfile, never()).getBaseName();
@@ -396,6 +392,68 @@ public class ActivityProfileProviderTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testPreNativeProfileToken_TokenUsesItsOriginalProfile() {
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, "Profile 3");
+        String otrId = OtrProfileId.serialize(OtrProfileId.getPrimaryOtrProfileId());
+
+        ProfileToken token = createProvider(encodeProfileToken("Profile 2")).getProfileToken();
+        ProfileToken otrToken =
+                createProvider(encodeOtrProfileToken("Profile 2", otrId)).getProfileToken();
+
+        Assert.assertEquals("Profile 2", token.getRelativePath());
+        Assert.assertEquals("", token.getOtrProfileId());
+        Assert.assertEquals("Profile 2", otrToken.getRelativePath());
+        Assert.assertEquals("", otrToken.getOtrProfileId());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testPreNativeProfileToken_NoTokenUsesLastUsedProfile() {
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, "Profile 3");
+
+        ActivityProfileProvider provider = createProvider(/* profileToken= */ null);
+
+        Assert.assertEquals("Profile 3", provider.getProfileToken().getRelativePath());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testPreNativeProfileToken_NoTokenOrLastUsedProfileUsesDefault() {
+        ActivityProfileProvider provider = createProvider(/* profileToken= */ null);
+
+        Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testPreNativeProfileToken_MultiprofileDisabledUsesDefault() {
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, "Profile 3");
+
+        ActivityProfileProvider provider = createProvider(encodeProfileToken("Profile 2"));
+
+        Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSetProfileProvider_NoTokenBaseNameMismatchThrowsIllegalStateException() {
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, "Profile 3");
+        ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
+
+        Assert.assertThrows(
+                IllegalStateException.class, () -> createProvider(/* profileToken= */ null));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testSetProfileProvider_BaseNameMismatchThrowsIllegalStateException() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
         when(mRegularProfile.getBaseName()).thenReturn("Profile 2");
@@ -403,7 +461,7 @@ public class ActivityProfileProviderTest {
         byte[] expectedTokenBytes = buildProfileTokenBytes("Profile 1");
 
         ActivityProfileProvider provider = createProvider(encodedToken);
-        Assert.assertEquals("Profile 1", provider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 1", provider.getProfileToken().getRelativePath());
 
         verify(mProfileResolverNatives)
                 .resolveProfileFromBytes(
@@ -411,7 +469,7 @@ public class ActivityProfileProviderTest {
         Callback<Profile> callback = mResolveCallbackCaptor.getValue();
         Assert.assertThrows(IllegalStateException.class, () -> callback.onResult(mRegularProfile));
         Assert.assertNull(provider.get());
-        Assert.assertEquals("Profile 1", provider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 1", provider.getProfileToken().getRelativePath());
     }
 
     @Test
@@ -430,7 +488,7 @@ public class ActivityProfileProviderTest {
         Assert.assertThrows(
                 IllegalStateException.class, () -> emptyCallback.onResult(mRegularProfile));
         Assert.assertNull(emptyProvider.get());
-        Assert.assertEquals("Profile 1", emptyProvider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 1", emptyProvider.getProfileToken().getRelativePath());
 
         clearInvocations(mProfileResolverNatives);
         when(mRegularProfile.getBaseName()).thenReturn(null);
@@ -442,7 +500,7 @@ public class ActivityProfileProviderTest {
         Assert.assertThrows(
                 IllegalStateException.class, () -> nullCallback.onResult(mRegularProfile));
         Assert.assertNull(nullProvider.get());
-        Assert.assertEquals("Profile 1", nullProvider.getOriginalProfileBaseName());
+        Assert.assertEquals("Profile 1", nullProvider.getProfileToken().getRelativePath());
     }
 
     @Test
@@ -451,17 +509,14 @@ public class ActivityProfileProviderTest {
         String encodedToken = encodeProfileToken("Profile 1");
         byte[] expectedTokenBytes = buildProfileTokenBytes("Profile 1");
         ActivityProfileProvider validTokenProvider = createProvider(encodedToken);
-        Assert.assertNull(validTokenProvider.getOriginalProfileBaseName());
-        Assert.assertEquals(encodedToken, validTokenProvider.getProfileToken());
+        Assert.assertEquals("Default", validTokenProvider.getProfileToken().getRelativePath());
 
         ActivityProfileProvider invalidTokenProvider = createProvider("not base64!");
-        Assert.assertNull(invalidTokenProvider.getOriginalProfileBaseName());
-        Assert.assertEquals("not base64!", invalidTokenProvider.getProfileToken());
+        Assert.assertEquals("Default", invalidTokenProvider.getProfileToken().getRelativePath());
         invalidTokenProvider.onDestroy();
 
         ActivityProfileProvider emptyTokenProvider = createProvider("");
-        Assert.assertNull(emptyTokenProvider.getOriginalProfileBaseName());
-        Assert.assertEquals("", emptyTokenProvider.getProfileToken());
+        Assert.assertEquals("Default", emptyTokenProvider.getProfileToken().getRelativePath());
         emptyTokenProvider.onDestroy();
         verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
 
@@ -470,13 +525,13 @@ public class ActivityProfileProviderTest {
                 .resolveProfileFromBytes(
                         aryEq(expectedTokenBytes), mResolveCallbackCaptor.capture());
         mResolveCallbackCaptor.getValue().onResult(mRegularProfile);
-        Assert.assertNull(validTokenProvider.getOriginalProfileBaseName());
+        Assert.assertEquals("Default", validTokenProvider.getProfileToken().getRelativePath());
         Assert.assertNotNull(validTokenProvider.get());
         Assert.assertEquals(mRegularProfile, validTokenProvider.get().getOriginalProfile());
         verify(mRegularProfile, never()).getBaseName();
 
         ActivityProfileProvider legacyProvider = createProvider(/* profileToken= */ null);
-        Assert.assertNull(legacyProvider.getOriginalProfileBaseName());
+        Assert.assertEquals("Default", legacyProvider.getProfileToken().getRelativePath());
         Assert.assertNotNull(legacyProvider.get());
         Assert.assertEquals(mOriginalProfile, legacyProvider.get().getOriginalProfile());
         verify(mOriginalProfile, never()).getBaseName();
