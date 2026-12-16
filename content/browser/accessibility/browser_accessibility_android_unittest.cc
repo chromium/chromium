@@ -182,6 +182,8 @@ class MockContentClient : public TestContentClient {
         return u"content information";
       case IDS_AX_ROLE_FOOTER:
         return u"footer";
+      case IDS_AX_ROLE_MAIN_CONTENT:
+        return u"main";
       case IDS_AX_ROLE_NOTE:
         return u"note";
       case IDS_AX_ROLE_DESCRIPTION_TERM:
@@ -5087,6 +5089,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
     EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
     EXPECT_EQ(u"footer", node->GetAndroidRoleDescription());
   }
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkMainClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kMain,
+      features::kAccessibilityMapToNewLandmarkClassNames,
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions,
+      ui::kAXMainContentClassname, u"main");
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,

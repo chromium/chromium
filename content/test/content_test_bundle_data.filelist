@@ -1816,6 +1816,7 @@ data/accessibility/aria/aria-hidden-focused-button-expected-blink.txt
 data/accessibility/aria/aria-hidden-focused-button-expected-mac.txt
 data/accessibility/aria/aria-hidden-focused-button-expected-uia-win.txt
 data/accessibility/aria/aria-hidden-focused-button-expected-win.txt
+data/accessibility/aria/aria-hidden-focused-button-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-hidden-focused-button-owned-expected-blink.txt
 data/accessibility/aria/aria-hidden-focused-button-owned.html
 data/accessibility/aria/aria-hidden-focused-button.html
@@ -2033,6 +2034,8 @@ data/accessibility/aria/aria-main-expected-auralinux.txt
 data/accessibility/aria/aria-main-expected-blink.txt
 data/accessibility/aria/aria-main-expected-mac.txt
 data/accessibility/aria/aria-main-expected-win.txt
+data/accessibility/aria/aria-main-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-main-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-main.html
 data/accessibility/aria/aria-marquee-expected-android-assist-data.txt
 data/accessibility/aria/aria-marquee-expected-android-external.txt
@@ -3995,6 +3998,7 @@ data/accessibility/event/name-change-indirect-expected-android.txt
 data/accessibility/event/name-change-indirect-expected-mac.txt
 data/accessibility/event/name-change-indirect-expected-uia-win.txt
 data/accessibility/event/name-change-indirect-expected-win.txt
+data/accessibility/event/name-change-indirect-new-class-feature-expected-android.txt
 data/accessibility/event/name-change-indirect.html
 data/accessibility/event/name-change.html
 data/accessibility/event/native-spinbutton-appending-text-changed-expected-android.txt
@@ -4004,6 +4008,7 @@ data/accessibility/event/native-spinbutton-arrow-up-changed.html
 data/accessibility/event/navigation-api-expected-android.txt
 data/accessibility/event/navigation-api-expected-auralinux.txt
 data/accessibility/event/navigation-api-expected-win.txt
+data/accessibility/event/navigation-api-new-class-feature-expected-android.txt
 data/accessibility/event/navigation-api.html
 data/accessibility/event/popover-expanded-changed-expected-android.txt
 data/accessibility/event/popover-expanded-changed-expected-auralinux.txt
@@ -4384,6 +4389,8 @@ data/accessibility/html/aside-inside-section-role-generic-expected-mac.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-uia-win.txt
 data/accessibility/html/aside-inside-section-role-generic-expected-win.txt
 data/accessibility/html/aside-inside-section-role-generic.html
+data/accessibility/html/aside-new-class-feature-expected-android-external.txt
+data/accessibility/html/aside-new-class-feature-expected-android.txt
 data/accessibility/html/aside.html
 data/accessibility/html/audio-expected-android-external.txt
 data/accessibility/html/audio-expected-android.txt
@@ -6021,6 +6028,8 @@ data/accessibility/html/main-expected-fuchsia.txt
 data/accessibility/html/main-expected-mac.txt
 data/accessibility/html/main-expected-uia-win.txt
 data/accessibility/html/main-expected-win.txt
+data/accessibility/html/main-new-class-feature-expected-android-external.txt
+data/accessibility/html/main-new-class-feature-expected-android.txt
 data/accessibility/html/main.html
 data/accessibility/html/malformed-map.html
 data/accessibility/html/map-any-contents-expected-android-assist-data.txt

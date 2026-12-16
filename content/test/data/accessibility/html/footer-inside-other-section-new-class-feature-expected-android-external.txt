@@ -5,6 +5,6 @@ WebView focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="ro
 ++View actions:[AX_FOCUS] bundle:[chromeRole="sectionWithoutName"]
 ++++SectionFooter actions:[AX_FOCUS] bundle:[chromeRole="sectionFooter"]
 ++++++TextView text:"footer inside section." actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="paragraph"]
-++View actions:[AX_FOCUS] bundle:[chromeRole="main", roleDescription="main"]
+++MainContent actions:[AX_FOCUS] bundle:[chromeRole="main", roleDescription="main"]
 ++++SectionFooter actions:[AX_FOCUS] bundle:[chromeRole="sectionFooter"]
 ++++++TextView text:"footer inside main." actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="paragraph"]

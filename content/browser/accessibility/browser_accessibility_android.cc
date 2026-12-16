@@ -1829,6 +1829,7 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     case ax::mojom::Role::kBanner:
     case ax::mojom::Role::kContentInfo:
     case ax::mojom::Role::kFooter:
+    case ax::mojom::Role::kMain:
       return features::ShouldDeprecateLandmarkRoleDescriptions()
                  ? std::u16string()
                  : GetLocalizedStringForRoleDescription();

@@ -34,6 +34,7 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.test.ContentJUnit4ClassRunner;
 import org.chromium.content_public.common.ContentFeatures;
+import org.chromium.ui.accessibility.AccessibilityFeatures;
 import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.concurrent.TimeUnit;
@@ -1521,6 +1522,10 @@ public class WebContentsAccessibilityEventsTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_nameChangedIndirect() {
         performTest(
                 "name-change-indirect.html",
@@ -1530,10 +1535,36 @@ public class WebContentsAccessibilityEventsTest {
 
     @Test
     @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
+    public void test_nameChangedIndirect_newClass() {
+        performTest(
+                "name-change-indirect.html",
+                "name-change-indirect-new-class-feature-expected-android.txt",
+                /* shouldFilterTrivialEvents= */ false);
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_navigationApi() {
         performTestWithServer(
                 "navigation-api.html",
                 "navigation-api-expected-android.txt",
+                /* shouldFilterTrivialEvents= */ false);
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
+    public void test_navigationApi_newClass() {
+        performTestWithServer(
+                "navigation-api.html",
+                "navigation-api-new-class-feature-expected-android.txt",
                 /* shouldFilterTrivialEvents= */ false);
     }
 

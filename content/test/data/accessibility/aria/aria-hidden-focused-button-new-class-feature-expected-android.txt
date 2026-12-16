@@ -1,0 +1,6 @@
+android.webkit.WebView focusable
+++android.accessibility.role.MainContent role_description='main'
+++++android.view.View
+++++++android.view.View
+++++++++android.widget.Button clickable focusable interesting name='Button 1'
+++++++++android.widget.Button clickable focusable focused interesting name='Button 2'
