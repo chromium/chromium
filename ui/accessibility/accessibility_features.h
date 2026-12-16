@@ -410,6 +410,12 @@ AX_BASE_EXPORT bool IsImmersiveReadAnythingPrintEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingSendFeedback);
 AX_BASE_EXPORT bool IsReadAnythingSendFeedbackEnabled();
 
+// Enables logging metrics on how smart spacing would split long paragraphs in
+// reading mode. On by default, and only exists as a kill switch in case the
+// metrics cause crashes or slow down the panel.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingSmartSpacingMetrics);
+AX_BASE_EXPORT bool IsReadAnythingSmartSpacingMetricsEnabled();
+
 // ScreenAI library's Main Content Extraction service is enabled.
 AX_BASE_EXPORT bool IsScreenAIMainContentExtractionEnabled();
 

@@ -318,6 +318,8 @@ ReadAnythingUntrustedUI::ReadAnythingUntrustedUI(content::WebUI* web_ui)
       !profile->IsOffTheRecord() && chrome::CanSubmitFeedback(profile));
   source->AddBoolean("aiPlaybackFeedbackOtherEnabled",
                      features::IsReadAnythingAiPlaybackFeedbackOtherEnabled());
+  source->AddBoolean("smartSpacingMetricsEnabled",
+                     features::IsReadAnythingSmartSpacingMetricsEnabled());
 
   // If the ThemeSource isn't added here, since Read Anything is
   // chrome-untrusted, it will be unable to load stylesheets until a new tab

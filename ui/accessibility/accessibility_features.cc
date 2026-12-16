@@ -466,6 +466,13 @@ bool IsReadAnythingSendFeedbackEnabled() {
   return base::FeatureList::IsEnabled(::features::kReadAnythingSendFeedback);
 }
 
+BASE_FEATURE(kReadAnythingSmartSpacingMetrics,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+bool IsReadAnythingSmartSpacingMetricsEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kReadAnythingSmartSpacingMetrics);
+}
+
 // This feature is only used in tests and must not be enabled by default.
 BASE_FEATURE(kScreenAITestMode, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsScreenAITestModeEnabled() {
