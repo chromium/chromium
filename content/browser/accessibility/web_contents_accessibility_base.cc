@@ -26,7 +26,6 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/types/fixed_array.h"
-#include "content/browser/accessibility/ax_style_data.h"
 #include "content/browser/accessibility/browser_accessibility_android.h"
 #include "content/browser/accessibility/browser_accessibility_manager_android.h"
 #include "content/browser/accessibility/browser_accessibility_state_impl_android.h"
@@ -53,6 +52,7 @@
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
+#include "ui/accessibility/platform/ax_style_data.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/accessibility/platform/one_shot_accessibility_tree_search.h"
@@ -74,7 +74,7 @@ namespace content {
 
 namespace {
 
-using RangePairs = AXStyleData::RangePairs;
+using RangePairs = ui::AXStyleData::RangePairs;
 
 // Returns the manager of the main frame if `node` is the root of the main
 // frame's accessibility tree (the node directly under the Android WebView),
@@ -1861,9 +1861,9 @@ void WebContentsAccessibilityBase::
   recorder.StartTimer(TextFormattingMetric::kTotalDuration);
 
   recorder.StartTimer(TextFormattingMetric::kCheckAXFocusDuration);
-  std::unique_ptr<AXStyleData> style_data;
+  std::unique_ptr<ui::AXStyleData> style_data;
   if (IsAccessibilityFocused(node)) {
-    style_data = std::make_unique<AXStyleData>();
+    style_data = std::make_unique<ui::AXStyleData>();
   }
   recorder.StopTimer(TextFormattingMetric::kCheckAXFocusDuration);
 

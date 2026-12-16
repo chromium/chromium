@@ -19,9 +19,11 @@
 #include "ui/accessibility/platform/ax_platform_node.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
 
-namespace content {
-
+namespace ui {
 struct AXStyleData;
+}  // namespace ui
+
+namespace content {
 
 class CONTENT_EXPORT BrowserAccessibilityAndroid
     : public ui::BrowserAccessibility {
@@ -198,7 +200,7 @@ class CONTENT_EXPORT BrowserAccessibilityAndroid
   // If `style_data` is provided, it's populated with styling information.
   std::u16string GetSubstringTextContentUTF16(
       std::optional<size_t> min_length,
-      AXStyleData* style_data = nullptr) const;
+      ui::AXStyleData* style_data = nullptr) const;
   static EarlyExitPredicate NonEmptyPredicate();
   static EarlyExitPredicate LengthAtLeast(size_t length);
 
@@ -405,7 +407,7 @@ class CONTENT_EXPORT BrowserAccessibilityAndroid
   // recursively appending text from its subtree.
   void AppendSubtreeTextRecursive(std::u16string* accumulated_text,
                                   std::optional<size_t> min_length,
-                                  AXStyleData* style_data) const;
+                                  ui::AXStyleData* style_data) const;
 
   // Helper function that accumulates the text of a MathML root node by
   // recursively appending text from MathML nodes in its subtree.

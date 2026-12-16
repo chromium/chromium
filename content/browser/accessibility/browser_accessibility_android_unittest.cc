@@ -14,7 +14,6 @@
 #include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
-#include "content/browser/accessibility/ax_style_data.h"
 #include "content/browser/accessibility/browser_accessibility_manager_android.h"
 #include "content/browser/accessibility/web_contents_accessibility_base.h"
 #include "content/common/features.h"
@@ -27,6 +26,7 @@
 #include "ui/accessibility/android/accessibility_state.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
+#include "ui/accessibility/platform/ax_style_data.h"
 #include "ui/accessibility/platform/ax_unique_id.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/accessibility/platform/test_ax_node_id_delegate.h"
@@ -141,6 +141,7 @@ void ExpectTextChangeTriple(const BrowserAccessibilityAndroid& node,
 }  // namespace
 
 using RetargetEventType = ui::AXTreeManager::RetargetEventType;
+using ui::AXStyleData;
 using RangePairs = AXStyleData::RangePairs;
 
 using ::testing::Eq;

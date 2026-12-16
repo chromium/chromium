@@ -2,13 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/browser/accessibility/ax_style_data.h"
+#include "ui/accessibility/platform/ax_style_data.h"
+
+#include <string>
 
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 
-namespace content {
+namespace ui {
 
 using testing::Pair;
 using testing::UnorderedElementsAre;
@@ -119,4 +121,4 @@ TEST_F(AXStyleDataTest, AddRange_OverlappingRanges) {
       UnorderedElementsAre(Pair(24.0f, RangePairs{{10, 30}, {20, 40}})));
 }
 
-}  // namespace content
+}  // namespace ui

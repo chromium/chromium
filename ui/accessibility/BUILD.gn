@@ -351,6 +351,7 @@ test("accessibility_unittests") {
     "null_ax_action_target_unittest.cc",
     "platform/ax_platform_node_unittest.cc",
     "platform/ax_platform_node_unittest.h",
+    "platform/ax_style_data_unittest.cc",
     "platform/ax_unique_id_unittest.cc",
     "platform/inspect/ax_event_recorder_unittest.cc",
     "platform/inspect/ax_inspect_scenario_unittest.cc",

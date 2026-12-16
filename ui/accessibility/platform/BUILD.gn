@@ -67,6 +67,7 @@ component("platform") {
     "ax_platform_node_id.h",
     "ax_platform_tree_manager.h",
     "ax_platform_tree_manager_delegate.h",
+    "ax_style_data.h",
     "ax_unique_id.h",
     "compute_attributes.h",
     "inspect/ax_api_type.h",
@@ -86,6 +87,7 @@ component("platform") {
     "ax_platform_node_base.cc",
     "ax_platform_node_delegate.cc",
     "ax_platform_tree_manager.cc",
+    "ax_style_data.cc",
     "ax_unique_id.cc",
     "child_iterator.h",
     "child_iterator_base.cc",
@@ -109,12 +111,12 @@ component("platform") {
   configs += [ "//build/config/compiler:wglobal_constructors" ]
 
   deps = [
-    "//third_party/abseil-cpp:absl",
     "//ui/strings:auto_image_annotation_strings",
     "//ui/strings:ax_strings",
   ]
 
   public_deps = [
+    "//third_party/abseil-cpp:absl",
     "//ui/accessibility:accessibility_internal",
     "//ui/accessibility:ax_base",
     "//ui/base:buildflags",

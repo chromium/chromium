@@ -2,21 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_BROWSER_ACCESSIBILITY_AX_STYLE_DATA_H_
-#define CONTENT_BROWSER_ACCESSIBILITY_AX_STYLE_DATA_H_
+#ifndef UI_ACCESSIBILITY_PLATFORM_AX_STYLE_DATA_H_
+#define UI_ACCESSIBILITY_PLATFORM_AX_STYLE_DATA_H_
 
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/check_op.h"
-#include "content/common/content_export.h"
+#include "base/component_export.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/accessibility/ax_enums.mojom-forward.h"
 
-namespace content {
+namespace ui {
 
 // Struct to hold text styling information for accessibility.
-struct CONTENT_EXPORT AXStyleData {
+struct COMPONENT_EXPORT(AX_PLATFORM) AXStyleData {
  public:
   // Pairs of start and end indices.
   using RangePairs = std::vector<std::pair<int, int>>;
@@ -60,11 +62,8 @@ struct CONTENT_EXPORT AXStyleData {
     }
     (*field)[std::move(value)].emplace_back(start, end);
   }
-
-  // Returns a string representation of the style data for testing.
-  std::string ToStringForTesting() const;
 };
 
-}  // namespace content
+}  // namespace ui
 
-#endif  // CONTENT_BROWSER_ACCESSIBILITY_AX_STYLE_DATA_H_
+#endif  // UI_ACCESSIBILITY_PLATFORM_AX_STYLE_DATA_H_

@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
-#include "content/browser/accessibility/ax_style_data.h"
 #include "content/browser/accessibility/web_contents_accessibility.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
@@ -23,6 +22,7 @@
 #include "third_party/abseil-cpp/absl/container/node_hash_map.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
 #include "ui/accessibility/platform/ax_node_id_delegate.h"
+#include "ui/accessibility/platform/ax_style_data.h"
 #include "ui/accessibility/platform/ax_unique_id.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -626,7 +626,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   base::android::ScopedJavaLocalRef<jobject> ToJavaCanonicalStringRangesMap(
       JNIEnv* env,
       const std::optional<
-          absl::flat_hash_map<std::string, AXStyleData::RangePairs>>& attrs,
+          absl::flat_hash_map<std::string, ui::AXStyleData::RangePairs>>& attrs,
       int* ranges_count);
 
   raw_ptr<WebContentsImpl> web_contents_;

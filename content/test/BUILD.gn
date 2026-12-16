@@ -3215,7 +3215,6 @@ test("content_unittests") {
 
   if (is_android) {
     sources += [
-      "../browser/accessibility/ax_style_data_unittest.cc",
       "../browser/accessibility/browser_accessibility_android_unittest.cc",
       "../browser/accessibility/text_formatting_metrics_android_unittest.cc",
       "../browser/android/nfc_host_unittest.cc",

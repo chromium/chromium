@@ -21,7 +21,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "content/browser/accessibility/ax_style_data.h"
 #include "content/browser/accessibility/browser_accessibility_manager_android.h"
 #include "content/common/features.h"
 #include "content/public/common/content_client.h"
@@ -37,6 +36,7 @@
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_selection.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
+#include "ui/accessibility/platform/ax_style_data.h"
 #include "ui/accessibility/platform/ax_unique_id.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/strings/grit/auto_image_annotation_strings.h"
@@ -104,7 +104,7 @@ enum {
   ANDROID_VIEW_ACCESSIBILITY_CHECKED_STATE_PARTIAL = 2,
 };
 
-using AXStyleData = content::AXStyleData;
+using AXStyleData = ui::AXStyleData;
 
 using UniqueIdMap =
     absl::flat_hash_map<int32_t, content::BrowserAccessibilityAndroid*>;
@@ -1082,7 +1082,7 @@ int BrowserAccessibilityAndroid::GetTextContentLengthUTF16() const {
 
 std::u16string BrowserAccessibilityAndroid::GetSubstringTextContentUTF16(
     std::optional<size_t> min_length,
-    AXStyleData* style_data) const {
+    ui::AXStyleData* style_data) const {
   std::u16string text;
   AppendSubtreeTextRecursive(&text, min_length, style_data);
   return text;
@@ -1091,12 +1091,12 @@ std::u16string BrowserAccessibilityAndroid::GetSubstringTextContentUTF16(
 void BrowserAccessibilityAndroid::AppendSubtreeTextRecursive(
     std::u16string* accumulated_text,
     std::optional<size_t> min_length,
-    AXStyleData* style_data) const {
+    ui::AXStyleData* style_data) const {
   CHECK(accumulated_text);
   std::u16string text;
   base::ScopedClosureRunner accumulate_text_and_styling(base::BindOnce(
       [](const BrowserAccessibilityAndroid& node, std::u16string* dest,
-         std::u16string& src, AXStyleData* style_data) {
+         std::u16string& src, ui::AXStyleData* style_data) {
         PopulateStyleData(node, *dest, src, style_data);
         base::StrAppend(dest, {std::move(src)});
       },
