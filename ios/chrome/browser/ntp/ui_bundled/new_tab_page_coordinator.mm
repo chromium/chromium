@@ -1613,12 +1613,6 @@
   [self.feedTopSectionCoordinator signinPromoHasChangedVisibility:visible];
 }
 
-- (void)cancelOmniboxEdit {
-  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
-  [browserCoordinatorHandler hideComposebox];
-}
-
 - (void)focusOmnibox {
   if (IsChromeNextIaEnabled()) {
     id<BrowserCoordinatorCommands> browserCoordinatorHandler =
@@ -1996,6 +1990,13 @@
 
 #pragma mark - Private
 
+// Hides the composebox when omnibox edit state should be cancelled.
+- (void)cancelOmniboxEdit {
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [browserCoordinatorHandler hideComposebox];
+}
+
 // Notifies `TipsManagerIOS` that the user engaged with AI Mode.
 - (void)notifyAIModeUsedSignal {
   ProfileIOS* profile = self.profile;
@@ -2276,7 +2277,6 @@
   CHECK(self.webState);
 
   self.visible = visible;
-  self.NTPViewController.NTPVisible = visible;
   self.NTPMediator.NTPVisible = visible;
 
   if (visible) {

@@ -95,9 +95,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 // Handles the actions for the NTP shortcuts, like Lens or voice search.
 @property(nonatomic, weak) id<NewTabPageShortcutsHandler> NTPShortcutsHandler;
 
-// `YES` if the NTP is currently visible.
-@property(nonatomic, assign) BOOL NTPVisible;
-
 // The layout guide center for referencing views.
 @property(nonatomic, weak) LayoutGuideCenter* layoutGuideCenter;
 

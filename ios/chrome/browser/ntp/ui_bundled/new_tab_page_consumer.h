@@ -65,16 +65,6 @@
 // Handles scroll-view and omnibox math specific to NewTabPageViewController.
 @protocol NewTabPageScrollConsumer
 
-// Indicates that the omnibox has become the first responder to the keyboard.
-- (void)omniboxDidBecomeFirstResponder;
-
-// Indicates that the omnibox will stop being the first responder to the
-// keyboard.
-- (void)omniboxWillResignFirstResponder;
-
-// Indicates that the omnibox stopped being the first responder to the keyboard.
-- (void)omniboxDidEndEditing;
-
 // Restores a given scroll position if applicable.
 - (void)restoreScrollPosition:(CGFloat)scrollPosition;
 

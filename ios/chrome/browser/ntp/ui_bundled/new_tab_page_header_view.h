@@ -103,9 +103,6 @@ enum class SearchEngineLogoState;
 // Sends notification to focus the accessibility of the omnibox.
 - (void)focusAccessibilityOnOmnibox;
 
-// Resets fakebox state when omnibox ends editing.
-- (void)omniboxDidEndEditing;
-
 // Returns the view containing the fake omnibox.
 - (UIView*)fakeOmniboxView;
 

@@ -107,17 +107,9 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 // Array of all objects (views or view controllers) above the feed.
 @property(nonatomic, strong) NSMutableArray<id>* objectsAboveFeed;
 
-// `YES` if the collection is scrolled to the point where the omnibox is stuck
-// to the top of the NTP. Used to lock this position in place on various frame
-// changes.
-@property(nonatomic, assign, readwrite) BOOL scrolledToMinimumHeight;
-
 // YES if `-viewDidLoad:` has finished executing. This is used to ensure that
 // constraints are not set before the views have been added to view hierarchy.
 @property(nonatomic, assign) BOOL viewDidFinishLoading;
-
-// `YES` when notifications indicate the omnibox is focused.
-@property(nonatomic, assign) BOOL omniboxFocused;
 
 @end
 
@@ -286,7 +278,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     [self setContentOffsetToTop];
   }
 
-  if (self.focusAccessibilityOmniboxWhenViewAppears && !self.omniboxFocused) {
+  if (self.focusAccessibilityOmniboxWhenViewAppears) {
     [self.headerView focusAccessibilityOnOmnibox];
   }
 }
@@ -594,21 +586,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 }
 
 - (void)setContentOffsetToTop {
-  // There are many instances during NTP startup where the NTP layout is reset
-  // (e.g. calling -updateNTPLayout), which involves resetting the scroll
-  // offset. Some come from mutliple layout calls from the BVC, some come from
-  // an ambifuous source (likely the Feed). Particularly, the mediator's
-  // -setContentOffsetForWebState: call happens late in the cycle, which can
-  // clash with an already focused omnibox state. That call to reset the content
-  // offset to the top is important since the MVTiles and Google doodle are aync
-  // fetched/displayed, thus needed a reset. However, in the instance where the
-  // omnibox is focused, it is more important to keep that focused state and not
-  // show a "double" omnibox state.
-  // TODO(crbug.com/40241297): Replace the -setContentOffsetForWebState: call
-  // with calls directly from all async updates to the NTP.
-  if (self.omniboxFocused) {
-    return;
-  }
   _scrolledToTop = YES;
   [self setContentOffset:-[self heightAboveFeed]];
   // TODO(crbug.com/40252945): Constraint updating should not be necessary since
@@ -786,33 +763,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   return [self.headerView pinnedOffsetY] - [self heightAboveFeed];
 }
 
-- (void)omniboxDidBecomeFirstResponder {
-  self.omniboxFocused = YES;
-  self.headerView.alpha = 0.01;
-}
-
-- (void)omniboxWillResignFirstResponder {
-  self.omniboxFocused = NO;
-  if ([self isFakeboxPinned]) {
-    // Return early to allow the omnibox defocus animation to show.
-    return;
-  }
-
-  [self omniboxDidEndEditing];
-}
-
-- (void)omniboxDidEndEditing {
-  if (![self.headerView isShowing] && !self.scrolledToMinimumHeight) {
-    return;
-  }
-
-  // Do not trigger defocus animation if the user is already navigating away
-  // from the NTP.
-  if (self.NTPVisible) {
-    [self.headerView omniboxDidEndEditing];
-  }
-}
-
 - (void)setBackgroundImage:(UIImage*)backgroundImage
         framingCoordinates:
             (HomeCustomizationFramingCoordinates*)framingCoordinates {
@@ -969,8 +919,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [self.overscrollActionsController scrollViewDidScroll:scrollView];
   [self updateFakeOmniboxForScrollPosition];
 
-  [self updateScrolledToMinimumHeight];
-
   CGFloat scrollPosition = scrollView.contentOffset.y;
   [self handleStickyElementsForScrollPosition:scrollPosition force:NO];
 
@@ -1055,8 +1003,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   // called before setSavedContentOffset: is no problem since then it will be
   // subsequently overridden to YES.
   self.hasSavedOffsetFromPreviousScrollState = NO;
-  // Unfocus omnibox without scrolling back.
-  [self unfocusOmnibox];
   return YES;
 }
 
@@ -1233,13 +1179,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [self.view setNeedsLayout];
   [self.view layoutIfNeeded];
 
-  // Pinned offset is different based on the orientation, so we reevaluate
-  // the minimum scroll position upon device rotation.
-  CGFloat pinnedOffsetY = [self pinnedOffsetY];
-  if (self.omniboxFocused && [self scrollPosition] < pinnedOffsetY) {
-    self.collectionView.contentOffset = CGPointMake(0, pinnedOffsetY);
-  }
-
   if (!self.feedVisible) {
     [self setMinimumHeight];
   }
@@ -1255,16 +1194,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     [self updateFeedInsetsForMinimumHeight];
   }
   [self updateFeedContainerSizeAndPosition];
-}
-
-// Either signals to the omnibox to cancel its focused state or just update the
-// NTP state for an unfocused state.
-- (void)unfocusOmnibox {
-  if (self.omniboxFocused) {
-    [self.NTPContentDelegate cancelOmniboxEdit];
-  } else {
-    [self omniboxDidEndEditing];
-  }
 }
 
 // Pins the fake omnibox to the top of the NTP.
@@ -1369,11 +1298,8 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       didUpdateNTPTabOmniboxScrollProgress:self.headerView.scrollProgress];
 }
 
-// Sets an top inset to the feed collection view to fit the content above it.
+// Sets a top inset to the feed collection view to fit the content above it.
 - (void)updateFeedInsetsForContentAbove {
-  // Setting the contentInset will cause a scroll, which will call
-  // scrollViewDidScroll which calls updateScrolledToMinimumHeight. So no need
-  // to call here.
   self.collectionView.contentInset = UIEdgeInsetsMake(
       [self heightAboveFeed], 0, self.collectionView.contentInset.bottom, 0);
 }
@@ -1391,13 +1317,11 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
       [self scrollPosition] + self.view.frame.size.height;
 
   // Signin promo is logged as visible when at least the top 2/3 or bottom 1/3
-  // of it can be seen. This is not logged if the user focuses the omnibox since
-  // the suggestion sheet covers the NTP content.
+  // of it can be seen.
   BOOL isFeedSigninPromoVisible =
-      (visibleContentStartingPoint > -([self feedTopSectionHeight] * 2) / 3 &&
-       ([self scrollPosition] <
-        -([self stickyOmniboxHeight] + [self feedTopSectionHeight] / 3))) &&
-      !self.omniboxFocused;
+      visibleContentStartingPoint > -([self feedTopSectionHeight] * 2) / 3 &&
+      [self scrollPosition] <
+          -([self stickyOmniboxHeight] + [self feedTopSectionHeight] / 3);
 
   [self.NTPContentDelegate
       signinPromoHasChangedVisibility:isFeedSigninPromoVisible];
@@ -2024,15 +1948,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     [parentView addSubview:subView];
     [self.feedMetricsRecorder recordBrokenNTPHierarchy:relationship];
   }
-}
-
-// Checks if the collection view is scrolled at least to the minimum height and
-// updates property.
-- (void)updateScrolledToMinimumHeight {
-  CGFloat scrollPosition = [self scrollPosition];
-  CGFloat minimumHeightOffset = AlignValueToLowerPixel([self pinnedOffsetY]);
-
-  self.scrolledToMinimumHeight = scrollPosition >= minimumHeightOffset;
 }
 
 - (UIView*)viewForAboveFeedObject:(id)obj {

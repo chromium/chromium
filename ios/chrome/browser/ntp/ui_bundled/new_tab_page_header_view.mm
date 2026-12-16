@@ -2300,10 +2300,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
           InProductHelpType::kSwitchAccountsWithNTPAccountParticleDisc];
 }
 
-- (void)omniboxDidEndEditing {
-  [self updateFakeboxDisplay];
-}
-
 - (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot {
   _hasToolsMenuBlueDot = hasBlueDot;
   self.toolsMenuButton.blueDot = hasBlueDot;
