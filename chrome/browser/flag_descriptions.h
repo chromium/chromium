@@ -7835,11 +7835,6 @@ inline constexpr char kIppFirstSetupForUsbPrintersDescription[] =
     "When enabled, ChromeOS attempts to setup USB printers via IPP Everywhere "
     "first, then falls back to PPD-based setup.";
 
-inline constexpr char kImeSystemEmojiPickerMojoSearchName[] =
-    "Enable mojo search for the System Emoji Picker";
-inline constexpr char kImeSystemEmojiPickerMojoSearchDescription[] =
-    "Enable mojo search for the System Emoji Picker.";
-
 inline constexpr char kImeSystemEmojiPickerVariantGroupingName[] =
     "System emoji picker global variant grouping";
 inline constexpr char kImeSystemEmojiPickerVariantGroupingDescription[] =

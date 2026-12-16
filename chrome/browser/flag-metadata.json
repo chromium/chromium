@@ -3861,11 +3861,6 @@
     "expiry_milestone": 250
   },
   {
-    "name": "enable-cros-ime-system-emoji-picker-mojo-search",
-    "owners": [ "jopalmer@chromium.org", "essential-inputs-team@google.com" ],
-    "expiry_milestone": 140
-  },
-  {
     "name": "enable-cros-ime-system-emoji-picker-variant-grouping",
     "owners": [ "lukefl@google.com", "essential-inputs-team@google.com" ],
     "expiry_milestone": 175
