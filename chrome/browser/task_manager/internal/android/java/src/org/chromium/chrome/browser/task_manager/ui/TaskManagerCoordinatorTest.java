@@ -12,6 +12,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
+import static org.robolectric.Shadows.shadowOf;
 
 import static org.chromium.chrome.browser.task_manager.ui.TaskManagerProperties.ALL_COLUMN_KEYS;
 import static org.chromium.chrome.browser.task_manager.ui.TaskManagerProperties.COLUMNS;
@@ -33,11 +34,13 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.annotation.Px;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Before;
@@ -207,13 +210,42 @@ public class TaskManagerCoordinatorTest {
 
     @Test
     public void testSortIndicator() {
-        TextView taskNameHeader = mHeaderView.findViewById(R.id.task_name);
+        ViewGroup taskNameColumn = mHeaderView.findViewById(R.id.task_name);
+        TextView taskNameHeader = (TextView) taskNameColumn.getChildAt(0);
         String defaultText = taskNameHeader.getText().toString();
 
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, taskNameHeader.getLayoutParams().width);
         assertNotEquals("", defaultText);
+        assertNull(taskNameHeader.getCompoundDrawablesRelative()[2]);
+        assertFalse(taskNameColumn.isSelected());
+        assertNull(ViewCompat.getStateDescription(taskNameColumn));
 
         mHeaderModel.set(SORT_DESCRIPTOR, new SortDescriptor(TASK_NAME, false));
-        assertNotEquals(defaultText, taskNameHeader.getText().toString());
+        assertTrue(taskNameColumn.isSelected());
+        assertEquals(
+                mActivity.getString(R.string.task_manager_sorted_descending),
+                ViewCompat.getStateDescription(taskNameColumn));
+        assertEquals(defaultText, taskNameHeader.getText().toString());
+        Drawable downArrow = taskNameHeader.getCompoundDrawablesRelative()[2];
+        assertNotNull(downArrow);
+        assertEquals(R.drawable.ic_sort_arrow_down, shadowOf(downArrow).getCreatedFromResId());
+
+        mHeaderModel.set(SORT_DESCRIPTOR, new SortDescriptor(TASK_NAME, true));
+        assertTrue(taskNameColumn.isSelected());
+        assertEquals(
+                mActivity.getString(R.string.task_manager_sorted_ascending),
+                ViewCompat.getStateDescription(taskNameColumn));
+        assertEquals(defaultText, taskNameHeader.getText().toString());
+        Drawable upArrow = taskNameHeader.getCompoundDrawablesRelative()[2];
+        assertNotNull(upArrow);
+        assertEquals(R.drawable.ic_sort_arrow_up, shadowOf(upArrow).getCreatedFromResId());
+        assertEquals(downArrow.getIntrinsicWidth(), upArrow.getIntrinsicWidth());
+        assertEquals(downArrow.getIntrinsicHeight(), upArrow.getIntrinsicHeight());
+
+        mHeaderModel.set(SORT_DESCRIPTOR, null);
+        assertFalse(taskNameColumn.isSelected());
+        assertNull(ViewCompat.getStateDescription(taskNameColumn));
+        assertNull(taskNameHeader.getCompoundDrawablesRelative()[2]);
     }
 
     @Test

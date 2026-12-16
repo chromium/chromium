@@ -56,6 +56,8 @@ android_library("java") {
 
 android_resources("java_resources") {
   sources = [
+    "java/res/drawable/ic_sort_arrow_down.xml",
+    "java/res/drawable/ic_sort_arrow_up.xml",
     "java/res/drawable/task_card_background.xml",
     "java/res/drawable/task_header_divider.xml",
     "java/res/layout/task_header.xml",
@@ -92,6 +94,7 @@ robolectric_library("junit") {
     "//components/browser_ui/widget/android:java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_appcompat_appcompat_java",
+    "//third_party/androidx:androidx_core_core_java",
     "//third_party/androidx:androidx_recyclerview_recyclerview_java",
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",

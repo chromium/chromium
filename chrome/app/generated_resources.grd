@@ -4730,6 +4730,12 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_TASK_MANAGER_NA_CELL_TEXT" desc="The value displayed for resource usage when the information is not available, or not applicable to the process." formatter_data="android_java">
         &#8211;
       </message>
+      <message name="IDS_TASK_MANAGER_SORTED_ASCENDING" is_accessibility_with_no_ui="true" desc="Accessibility state description announced by screen readers when a Task Manager column header is sorted in ascending order." formatter_data="android_java">
+        Sorted in ascending order
+      </message>
+      <message name="IDS_TASK_MANAGER_SORTED_DESCENDING" is_accessibility_with_no_ui="true" desc="Accessibility state description announced by screen readers when a Task Manager column header is sorted in descending order." formatter_data="android_java">
+        Sorted in descending order
+      </message>
       <message name="IDS_TASK_MANAGER_BACKGROUNDED_TEXT" desc="The value displayed for a process with backgrounded priority">
         Low
       </message>

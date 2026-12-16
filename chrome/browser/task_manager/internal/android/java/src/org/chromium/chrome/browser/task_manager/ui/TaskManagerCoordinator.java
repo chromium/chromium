@@ -21,17 +21,20 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.IdRes;
 import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -315,21 +318,33 @@ class TaskManagerCoordinator {
         Set<PropertyKey> selectedKeys = Set.of(model.get(TaskManagerProperties.COLUMNS));
 
         for (PropertyKey columnKey : TaskManagerProperties.ALL_COLUMN_KEYS) {
-            TextView textView = view.findViewById(getTaskItemViewId(columnKey));
+            ViewGroup columnView = view.findViewById(getTaskItemViewId(columnKey));
             if (!selectedKeys.contains(columnKey)) {
-                textView.setVisibility(View.GONE);
+                columnView.setVisibility(View.GONE);
                 continue;
             }
-            textView.setVisibility(View.VISIBLE);
+            columnView.setVisibility(View.VISIBLE);
 
+            TextView textView = (TextView) columnView.getChildAt(0);
             textView.setText(getColumnTextResourceId(columnKey));
 
-            // TOOD(crbug.com/380158700): Descriptive message for a11y.
             boolean isSorted = descriptor != null && descriptor.key == columnKey;
+            @DrawableRes int arrowRes = 0;
+            String stateDescription = null;
             if (isSorted) {
-                textView.append(assumeNonNull(descriptor).ascending ? " ▲" : " ▼");
+                boolean ascending = assumeNonNull(descriptor).ascending;
+                arrowRes = ascending ? R.drawable.ic_sort_arrow_up : R.drawable.ic_sort_arrow_down;
+                stateDescription =
+                        view.getResources()
+                                .getString(
+                                        ascending
+                                                ? R.string.task_manager_sorted_ascending
+                                                : R.string.task_manager_sorted_descending);
             }
-            textView.setSelected(isSorted);
+            textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    /* start= */ 0, /* top= */ 0, arrowRes, /* bottom= */ 0);
+            columnView.setSelected(isSorted);
+            ViewCompat.setStateDescription(columnView, stateDescription);
         }
     }
 

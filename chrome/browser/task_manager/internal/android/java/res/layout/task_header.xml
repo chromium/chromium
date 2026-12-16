@@ -9,31 +9,44 @@ found in the LICENSE file.
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="@dimen/task_item_margin_bottom"
+    android:baselineAligned="false"
     android:divider="@drawable/task_header_divider"
     android:showDividers="middle"
     android:orientation="horizontal"
     android:padding="16dp">
 
     <!-- TODO(crbug.com/381352682): Make the header items easier to click. -->
-    <TextView
+    <FrameLayout
         android:id="@+id/task_name"
-        style="@style/TaskManagerHeaderColumn" />
-    <TextView
+        style="@style/TaskManagerHeaderColumn">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
+    <FrameLayout
         android:id="@+id/memory_footprint"
         style="@style/TaskManagerHeaderColumn"
-        android:layout_weight="1.6" />
-    <TextView
+        android:layout_weight="1.6">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
+    <FrameLayout
         android:id="@+id/cpu"
         style="@style/TaskManagerHeaderColumn"
-        android:layout_weight="0.6" />
-    <TextView
+        android:layout_weight="0.6">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
+    <FrameLayout
         android:id="@+id/network_usage"
-        style="@style/TaskManagerHeaderColumn" />
-    <TextView
+        style="@style/TaskManagerHeaderColumn">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
+    <FrameLayout
         android:id="@+id/process_id"
-        style="@style/TaskManagerHeaderColumn" />
-    <TextView
+        style="@style/TaskManagerHeaderColumn">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
+    <FrameLayout
         android:id="@+id/gpu_memory_id"
-        style="@style/TaskManagerHeaderColumn" />
+        style="@style/TaskManagerHeaderColumn">
+        <TextView style="@style/TaskManagerHeaderColumnText" />
+    </FrameLayout>
 
 </LinearLayout>
