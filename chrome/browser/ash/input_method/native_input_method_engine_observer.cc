@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/input_method/native_input_method_engine_observer.h"
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -506,14 +507,17 @@ mojom::PhysicalKeyEventPtr CreatePhysicalKeyEventFromKeyEvent(
       ModifierStateFromEvent(event));
 }
 
-uint32_t Utf16ToCodepoint(std::u16string_view str) {
+// Returns the codepoint if `str` consists of exactly one valid codepoint.
+// Otherwise (e.g. empty, multiple codepoints or invalid UTF-16), returns
+// std::nullopt.
+std::optional<uint32_t> ToSingleCodepoint(std::u16string_view str) {
   size_t index = 0;
   base_icu::UChar32 codepoint = 0;
-  base::ReadUnicodeCharacter(str, &index, &codepoint);
-
-  // Should only contain a single codepoint.
-  CHECK_EQ(index, str.length() - 1, base::NotFatalUntil::M160);
-  return codepoint;
+  if (!base::ReadUnicodeCharacter(str, &index, &codepoint) ||
+      index + 1 != str.length()) {
+    return std::nullopt;
+  }
+  return static_cast<uint32_t>(codepoint);
 }
 
 ui::ImeTextSpan::Thickness GetCompositionSpanThickness(
@@ -1040,10 +1044,20 @@ void NativeInputMethodEngineObserver::OnKeyEvent(
       }
 
       if (filtered) {
+        const std::optional<uint32_t> codepoint =
+            ToSingleCodepoint(character_composer_.composed_character());
+        if (!codepoint) {
+          // The key is consumed by the character composer as a part of an
+          // ongoing or cancelled sequence (e.g. Ctrl+Shift+U hex input, or a
+          // dead key followed by a non-composable key), and there is no
+          // single character to send. Do not send an invalid key to the IME,
+          // and let the system handle it.
+          std::move(callback).Run(ui::ime::KeyEventHandledState::kNotHandled);
+          return;
+        }
         // TODO(b/174612548): Transform the corresponding KEY_RELEASED event
         // to use the composed character as well.
-        key_event->key = mojom::DomKey::NewCodepoint(
-            Utf16ToCodepoint(character_composer_.composed_character()));
+        key_event->key = mojom::DomKey::NewCodepoint(*codepoint);
       }
       auto process_key_event_callback =
           mojo::WrapCallbackWithDefaultInvokeIfNotRun(
