@@ -1,0 +1,13 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob([
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "Makefile",
+        "NEWS",
+        "README.md",
+        "emoji_presentation_scanner.c",
+        "emoji_presentation_scanner.rl",
+    ]),
+)
