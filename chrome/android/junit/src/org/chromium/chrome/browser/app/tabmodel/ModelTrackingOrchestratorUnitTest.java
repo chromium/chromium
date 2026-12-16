@@ -81,6 +81,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Captor private ArgumentCaptor<IncognitoTabModelObserver> mIncognitoObserverCaptor;
     @Captor private ArgumentCaptor<TabGroupObserver> mTabGroupObserverCaptor;
+    @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
 
     @Mock private PersistentStoreMigrationManager mMigrationManager;
     @Mock private TabModelSelector mTabModelSelector;
@@ -1492,6 +1493,246 @@ public class ModelTrackingOrchestratorUnitTest {
 
         verify(mTabStateStorageService, never()).createBatch();
         verify(mTabStateStorageService, never()).saveTabData(any());
+    }
+
+    @Test
+    public void testDestroy_BlocksInFlightFullSaveCallback() {
+        stubRegularModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable inFlightCallback = mRunnableCaptor.getValue();
+        clearInvocations(mMigrationManager);
+
+        mOrchestrator.destroy();
+
+        inFlightCallback.run();
+        ShadowLooper.runUiThreadTasks();
+
+        assertFalse(mOrchestrator.isModelCaughtUpForTesting(/* incognito= */ false));
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testDestroy_IsIdempotentAndBlocksPostDestroyLifecycle() {
+        stubRegularModelForFullSave();
+        stubIncognitoModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        mOrchestrator.onRestoreFinished();
+        assertTrue(mOrchestrator.isSynchronizerPresent(/* incognito= */ false));
+        assertTrue(mOrchestrator.isSynchronizerPresent(/* incognito= */ true));
+
+        mOrchestrator.destroy();
+        verify(mIncognitoTabModel, times(1)).removeIncognitoObserver(any());
+        verify(mRegularTabModel, times(1)).removeTabGroupObserver(any());
+        verify(mIncognitoTabModel, times(1)).removeTabGroupObserver(any());
+        verify(mRegularSynchronizer, times(1)).destroy();
+        verify(mIncognitoSynchronizer, times(1)).destroy();
+
+        clearInvocations(
+                mIncognitoTabModel,
+                mRegularTabModel,
+                mRegularSynchronizer,
+                mIncognitoSynchronizer,
+                mSynchronizerFactory,
+                mActiveTabCache);
+
+        mOrchestrator.destroy();
+        verify(mIncognitoTabModel, never()).removeIncognitoObserver(any());
+        verify(mRegularTabModel, never()).removeTabGroupObserver(any());
+        verify(mIncognitoTabModel, never()).removeTabGroupObserver(any());
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mIncognitoSynchronizer, never()).destroy();
+        verify(mActiveTabCache, never()).stopTracking(anyBoolean());
+
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ true);
+        ShadowLooper.runUiThreadTasks();
+
+        assertFalse(mOrchestrator.isSynchronizerPresent(/* incognito= */ false));
+        assertFalse(mOrchestrator.isSynchronizerPresent(/* incognito= */ true));
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+        verify(mIncognitoSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+    }
+
+    @Test
+    public void testReset_RemovesTabGroupObserver() {
+        stubRegularModelForTracking();
+        stubIncognitoModelForTracking();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ true);
+        mOrchestrator.onRestoredForModel(/* incognito= */ true);
+        clearInvocations(
+                mRegularSynchronizer, mIncognitoSynchronizer, mRegularTabModel, mIncognitoTabModel);
+
+        mOrchestrator.reset();
+        verify(mRegularSynchronizer).destroy();
+        verify(mIncognitoSynchronizer).destroy();
+        verify(mRegularTabModel).removeTabGroupObserver(any());
+        verify(mIncognitoTabModel).removeTabGroupObserver(any());
+    }
+
+    @Test
+    public void testShadowStoreCatchUpLifecycle_IncognitoDidBecomeEmptyDuringInFlightSave() {
+        stubRegularModelForFullSave();
+        stubIncognitoModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        verify(mIncognitoTabModel).addIncognitoObserver(mIncognitoObserverCaptor.capture());
+        IncognitoTabModelObserver observer = mIncognitoObserverCaptor.getValue();
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(true);
+        mOrchestrator.onRestoreFinished();
+
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable regularCallback = mRunnableCaptor.getValue();
+        verify(mIncognitoSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable staleIncognitoCallback = mRunnableCaptor.getValue();
+
+        regularCallback.run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        observer.didBecomeEmpty();
+
+        assertFalse(mOrchestrator.isSynchronizerPresent(/* incognito= */ true));
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+
+        staleIncognitoCallback.run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testShadowStoreCatchUpLifecycle_IncognitoDidBecomeEmptyThenReopened() {
+        stubRegularModelForFullSave();
+        stubIncognitoModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        verify(mIncognitoTabModel).addIncognitoObserver(mIncognitoObserverCaptor.capture());
+        IncognitoTabModelObserver observer = mIncognitoObserverCaptor.getValue();
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(true);
+        mOrchestrator.onRestoreFinished();
+
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable regularCallback = mRunnableCaptor.getValue();
+        verify(mIncognitoSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable staleIncognitoCallback = mRunnableCaptor.getValue();
+
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        observer.didBecomeEmpty();
+        clearInvocations(mIncognitoSynchronizer);
+        observer.onIncognitoModelCreated();
+
+        verify(mIncognitoSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable newIncognitoCallback = mRunnableCaptor.getValue();
+
+        regularCallback.run();
+        staleIncognitoCallback.run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+
+        newIncognitoCallback.run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testShadowStoreCatchUpLifecycle_IncognitoDidBecomeEmptyBeforeRestoreFinished() {
+        when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        verify(mIncognitoTabModel).addIncognitoObserver(mIncognitoObserverCaptor.capture());
+        IncognitoTabModelObserver observer = mIncognitoObserverCaptor.getValue();
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(true);
+
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        observer.didBecomeEmpty();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+
+        mOrchestrator.onRestoreFinished();
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testReset_ClearsAuthoritativeStateLoaded() {
+        stubRegularModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.reset();
+        clearInvocations(mMigrationManager, mRegularSynchronizer);
+
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        mRunnableCaptor.getValue().run();
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testReset_ClearsAuthoritativeStateLoadedAndBlocksStaleShadowCatchUp() {
+        stubRegularModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable staleInitialSaveCallback = mRunnableCaptor.getValue();
+
+        mOrchestrator.reset();
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        clearInvocations(mMigrationManager);
+
+        staleInitialSaveCallback.run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testReset_NonOtrShadowStore_AllowsCatchUpAfterReset() {
+        stubRegularModelForFullSave();
+        createOrchestrator(/* hasSessionStateCryptor= */ false, /* isAuthoritative= */ false);
+
+        mOrchestrator.setLoadIncognitoTabsOnStart(true);
+        mOrchestrator.reset();
+        clearInvocations(mMigrationManager, mRegularSynchronizer);
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.onRestoreFinished();
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        mRunnableCaptor.getValue().run();
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
     }
 
     private MockTab createTabWithUrl(int id, GURL url) {

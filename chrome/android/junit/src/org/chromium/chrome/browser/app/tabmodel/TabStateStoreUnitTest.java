@@ -428,16 +428,6 @@ public class TabStateStoreUnitTest {
     }
 
     @Test
-    public void testClearCurrentWindow() {
-        mTabStateStore.onNativeLibraryReady();
-        mTabStateStore.clearCurrentWindow();
-        verify(mTabStateStorageService).clearWindow(WINDOW_TAG);
-        verify(mTabCountTracker).clearCurrentWindow();
-        verify(mActiveTabCache).clearCurrentWindow();
-        verify(mMigrationManager).onWindowCleared();
-    }
-
-    @Test
     public void testOnNativeLibraryReady_Authoritative_Raze() {
         mTabStateStore =
                 new TabStateStore(
@@ -1479,40 +1469,39 @@ public class TabStateStoreUnitTest {
         verify(mTabStateStorageService).clearUnusedNodesForWindow(WINDOW_TAG, true, null);
     }
 
-    @Test
-    public void testClearCurrentWindow_Authoritative() {
+    private void verifyClearCurrentWindow(boolean isAuthoritative) {
+        if (!isAuthoritative) {
+            createNonAuthoritativeStore();
+        }
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearCurrentWindow();
 
         InOrder inOrder =
                 inOrder(
                         mMigrationManager,
+                        mModelTrackingOrchestrator,
                         mTabStateStorageService,
                         mTabCountTracker,
                         mActiveTabCache);
-        inOrder.verify(mMigrationManager).onWindowCleared();
+        if (isAuthoritative) {
+            inOrder.verify(mMigrationManager).onWindowCleared();
+        } else {
+            inOrder.verify(mMigrationManager).onShadowStoreRazed();
+        }
+        inOrder.verify(mModelTrackingOrchestrator).reset();
         inOrder.verify(mTabStateStorageService).clearWindow(WINDOW_TAG);
         inOrder.verify(mTabCountTracker).clearCurrentWindow();
         inOrder.verify(mActiveTabCache).clearCurrentWindow();
     }
 
     @Test
+    public void testClearCurrentWindow_Authoritative() {
+        verifyClearCurrentWindow(/* isAuthoritative= */ true);
+    }
+
+    @Test
     public void testClearCurrentWindow_NonAuthoritative() {
-        createNonAuthoritativeStore();
-
-        mTabStateStore.onNativeLibraryReady();
-        mTabStateStore.clearCurrentWindow();
-
-        InOrder inOrder =
-                inOrder(
-                        mMigrationManager,
-                        mTabStateStorageService,
-                        mTabCountTracker,
-                        mActiveTabCache);
-        inOrder.verify(mMigrationManager).onShadowStoreRazed();
-        inOrder.verify(mTabStateStorageService).clearWindow(WINDOW_TAG);
-        inOrder.verify(mTabCountTracker).clearCurrentWindow();
-        inOrder.verify(mActiveTabCache).clearCurrentWindow();
+        verifyClearCurrentWindow(/* isAuthoritative= */ false);
     }
 
     @Test

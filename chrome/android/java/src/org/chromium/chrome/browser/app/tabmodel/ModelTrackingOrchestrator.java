@@ -138,6 +138,9 @@ public class ModelTrackingOrchestrator {
                 public void didBecomeEmpty() {
                     mActiveTabCache.clearActiveTab(/* incognito= */ true);
                     assumeNonNull(mIncognitoSynchronizerManager).reset();
+                    if (!mIsAuthoritative && mIsRestoreFinished) {
+                        markModelCaughtUp(/* incognito= */ true);
+                    }
                 }
             };
 
@@ -168,6 +171,7 @@ public class ModelTrackingOrchestrator {
     private boolean mIsAuthoritativeStateLoaded;
     private boolean mIsRestoreFinished;
     private boolean mShadowStoreCaughtUpNotified;
+    private boolean mIsDestroyed;
 
     /**
      * @param windowTag The window tag to use for the window.
@@ -275,6 +279,7 @@ public class ModelTrackingOrchestrator {
      * @param incognito Whether the model is incognito.
      */
     public void onRestoredForModel(boolean incognito) {
+        if (mIsDestroyed) return;
         if (!incognito) {
             mRegularSynchronizerManager.onRestoreFinished();
         } else if (mIncognitoSynchronizerManager != null) {
@@ -314,11 +319,8 @@ public class ModelTrackingOrchestrator {
 
     /** Performs the cleanup required for the synchronizers when the TabStateStore is destroyed. */
     public void destroy() {
-        mIncognitoModelCaughtUp = false;
-        mRegularModelCaughtUp = false;
-        mIsAuthoritativeStateLoaded = false;
-        mIsRestoreFinished = false;
-        mShadowStoreCaughtUpNotified = false;
+        if (mIsDestroyed) return;
+        mIsDestroyed = true;
 
         TabModel incognitoModel = mTabModelSelector.getModel(true);
         if (mIncognitoSynchronizerManager != null
@@ -326,23 +328,25 @@ public class ModelTrackingOrchestrator {
             itm.removeIncognitoObserver(mIncognitoTabModelObserver);
         }
 
-        for (boolean incognito : new boolean[] {false, true}) {
-            TabModel tabModel = getTabModel(incognito);
-            if (tabModel != null) {
-                tabModel.removeTabGroupObserver(
-                        incognito
-                                ? mIncognitoVisualDataUpdateObserver
-                                : mRegularVisualDataUpdateObserver);
-            }
-        }
+        reset();
+    }
 
-        mRegularDirtyTabs.clear();
-        mIncognitoDirtyTabs.clear();
-        mRegularUnpersistedTabs.clear();
-        mIncognitoUnpersistedTabs.clear();
+    /** Resets tracking state for both models. */
+    public void reset() {
+        mIncognitoModelCaughtUp = !mIsDestroyed && mIncognitoSynchronizerManager == null;
+        mRegularModelCaughtUp = !mIsDestroyed && !wasModelCreated(/* incognito= */ false);
+        mIsAuthoritativeStateLoaded = false;
+        mIsRestoreFinished = false;
+        mShadowStoreCaughtUpNotified = false;
+        mLoadIncognitoTabsOnStart = false;
 
         mRegularSynchronizerManager.reset();
-        if (mIncognitoSynchronizerManager != null) mIncognitoSynchronizerManager.reset();
+        if (mIncognitoSynchronizerManager != null) {
+            mIncognitoSynchronizerManager.reset();
+        } else {
+            mIncognitoDirtyTabs.clear();
+            mIncognitoUnpersistedTabs.clear();
+        }
     }
 
     private Set<Tab> getDirtyTabs(boolean incognito) {
@@ -522,6 +526,10 @@ public class ModelTrackingOrchestrator {
         return synchronizer != null;
     }
 
+    boolean isModelCaughtUpForTesting(boolean incognito) {
+        return incognito ? mIncognitoModelCaughtUp : mRegularModelCaughtUp;
+    }
+
     private StorageCollectionSynchronizer getSynchronizer(
             ProfileAndCollection profileAndCollection, boolean incognito) {
         if (incognito) {
@@ -584,6 +592,11 @@ public class ModelTrackingOrchestrator {
             getDirtyTabs(incognito).add(tab);
         }
 
+        SynchronizerManager manager =
+                incognito
+                        ? assumeNonNull(mIncognitoSynchronizerManager)
+                        : mRegularSynchronizerManager;
+        final int resetGeneration = manager.mResetGeneration;
         initializeTrackingSuite(incognito);
         try (ScopedStorageBatch ignored = mTabStateStorageService.createBatch()) {
             saveStructureSnapshot(
@@ -591,7 +604,13 @@ public class ModelTrackingOrchestrator {
                     /* clearUnusedNodes= */ true,
                     () ->
                             PostTask.postTask(
-                                    TaskTraits.UI_DEFAULT, () -> markModelCaughtUp(incognito)));
+                                    TaskTraits.UI_DEFAULT,
+                                    () -> {
+                                        if (!mIsDestroyed
+                                                && resetGeneration == manager.mResetGeneration) {
+                                            markModelCaughtUp(incognito);
+                                        }
+                                    }));
             flushPendingStructureSnapshot(incognito);
         }
         return true;
@@ -720,6 +739,7 @@ public class ModelTrackingOrchestrator {
         private @SynchronizerState int mState = SynchronizerState.START;
         private @Nullable Runnable mInitRestoreOrchestratorCallback;
         private boolean mIsRestoreCancelled;
+        private int mResetGeneration;
 
         SynchronizerManager(boolean incognito) {
             mIncognito = incognito;
@@ -798,6 +818,7 @@ public class ModelTrackingOrchestrator {
         }
 
         public void reset() {
+            mResetGeneration++;
             getDirtyTabs(mIncognito).clear();
             getUnpersistedTabs(mIncognito).clear();
             if (mIncognito) {
@@ -812,6 +833,11 @@ public class ModelTrackingOrchestrator {
                     mRegularSynchronizer = null;
                 }
             }
+            getTabModel(mIncognito)
+                    .removeTabGroupObserver(
+                            mIncognito
+                                    ? mIncognitoVisualDataUpdateObserver
+                                    : mRegularVisualDataUpdateObserver);
             mState = SynchronizerState.START;
             mInitRestoreOrchestratorCallback = null;
             mIsRestoreCancelled = false;

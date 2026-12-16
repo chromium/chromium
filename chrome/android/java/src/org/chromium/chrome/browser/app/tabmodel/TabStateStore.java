@@ -563,6 +563,9 @@ public class TabStateStore implements TabPersistentStore {
             mMigrationManager.onShadowStoreRazed();
         }
 
+        if (mModelTrackingManager != null) {
+            mModelTrackingManager.reset();
+        }
         mTabStateStorageService.clearWindow(mWindowTag);
         mTabCountTracker.clearCurrentWindow();
         mActiveTabCache.clearCurrentWindow();
