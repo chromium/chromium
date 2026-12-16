@@ -98,6 +98,29 @@ LayoutUnit StackingAxisGap(const ComputedStyle& style,
       style, percentage_resolution_size, stacking_axis_direction);
 }
 
+// For subgrid items, fix the available size along the subgridded axis to the
+// size carved out by the parent grid-lanes (minus the subgrid's own margins).
+// This ensures the subgrid's tracks line up with the parent's and that the
+// subgrid doesn't size itself independently in that dimension.
+void ApplySubgridFixedAvailableSize(
+    const SubgriddedItemData& subgridded_item,
+    const LogicalSize& containing_size,
+    WritingDirectionMode container_writing_direction,
+    LogicalSize& fixed_available_size) {
+  if (!subgridded_item.IsSubgrid()) {
+    return;
+  }
+  const auto subgrid_margins = ComputeMarginsFor(subgridded_item->node.Style(),
+                                                 containing_size.inline_size,
+                                                 container_writing_direction);
+  const auto fixed_size = ShrinkLogicalSize(containing_size, subgrid_margins);
+  if (subgridded_item->has_subgridded_columns) {
+    fixed_available_size.inline_size = fixed_size.inline_size;
+  } else if (subgridded_item->has_subgridded_rows) {
+    fixed_available_size.block_size = fixed_size.block_size;
+  }
+}
+
 GridSizingTree BuildAndSizeSubgridSizingTree(
     const GridLayoutAlgorithm& algorithm,
     const SubgriddedItemData& subgridded_item_data,
@@ -277,8 +300,7 @@ MinMaxSizesResult GridLanesLayoutAlgorithm::ComputeMinMaxSizes(
     // `running_positions` whenever an item is placed, but the very last
     // addition should be deleted as there is no item after it.
     const auto stacking_axis_gap =
-        GridTrackSizingAlgorithm::CalculateGutterSize(
-            style, grid_lanes_available_size_, kForColumns);
+        StackingAxisGap(style, grid_lanes_available_size_);
     return running_positions.GetStackingAxisSizeForSpan(
                GridSpan::TranslatedDefiniteGridSpan(
                    /*start_line=*/0,
@@ -4780,22 +4802,9 @@ ConstraintSpace GridLanesLayoutAlgorithm::CreateConstraintSpaceForLayout(
     }
   }
 
-  // For subgrid items, fix the available size along the subgridded axis to
-  // the size carved out by the parent grid-lanes (minus the subgrid's own
-  // margins). This ensures the subgrid's tracks line up with the parent's
-  // and that the subgrid doesn't size itself independently in that
-  // dimension.
-  if (subgridded_item.IsSubgrid()) {
-    const auto subgrid_margins = ComputeMarginsFor(
-        subgridded_item->node.Style(), containing_size.inline_size,
-        GetConstraintSpace().GetWritingDirection());
-    const auto fixed_size = ShrinkLogicalSize(containing_size, subgrid_margins);
-    if (subgridded_item->has_subgridded_columns) {
-      fixed_available_size.inline_size = fixed_size.inline_size;
-    } else if (subgridded_item->has_subgridded_rows) {
-      fixed_available_size.block_size = fixed_size.block_size;
-    }
-  }
+  ApplySubgridFixedAvailableSize(subgridded_item, containing_size,
+                                 GetConstraintSpace().GetWritingDirection(),
+                                 fixed_available_size);
 
   return CreateConstraintSpace(
       *subgridded_item, containing_size, fixed_available_size,
@@ -4825,9 +4834,8 @@ ConstraintSpace GridLanesLayoutAlgorithm::CreateConstraintSpaceForMeasure(
     // a subgrid's stacking extent instead preserves its inherited grid axis.
     if (make_grid_axis_definite &&
         (!is_parallel_with_root_grid || is_for_subgrid_stacking)) {
-      LayoutUnit start_offset;
       containing_size.inline_size = subgridded_item->CalculateAvailableSize(
-          subgridded_item.Columns(writing_mode), &start_offset);
+          subgridded_item.Columns(writing_mode));
     }
 
     // For subgridded items, derive the stacking-axis containing block from the
@@ -4857,9 +4865,8 @@ ConstraintSpace GridLanesLayoutAlgorithm::CreateConstraintSpaceForMeasure(
     // measurement, but preserve inherited tracks for subgrid stacking.
     if (make_grid_axis_definite &&
         (is_parallel_with_root_grid || is_for_subgrid_stacking)) {
-      LayoutUnit start_offset;
       containing_size.block_size = subgridded_item->CalculateAvailableSize(
-          subgridded_item.Rows(writing_mode), &start_offset);
+          subgridded_item.Rows(writing_mode));
     }
 
     // For subgridded items, derive the stacking-axis containing block from the
@@ -4878,23 +4885,10 @@ ConstraintSpace GridLanesLayoutAlgorithm::CreateConstraintSpaceForMeasure(
     }
   }
 
-  // For subgrid items, fix the available size along the subgridded axis to
-  // the size carved out by the parent grid-lanes (minus the subgrid's own
-  // margins). This ensures the subgrid's tracks line up with the parent's
-  // and that the subgrid doesn't size itself independently in that
-  // dimension.
   LogicalSize fixed_available_size = kIndefiniteLogicalSize;
-  if (subgridded_item.IsSubgrid()) {
-    const auto subgrid_margins = ComputeMarginsFor(
-        subgridded_item->node.Style(), containing_size.inline_size,
-        GetConstraintSpace().GetWritingDirection());
-    const auto fixed_size = ShrinkLogicalSize(containing_size, subgrid_margins);
-    if (subgridded_item->has_subgridded_columns) {
-      fixed_available_size.inline_size = fixed_size.inline_size;
-    } else if (subgridded_item->has_subgridded_rows) {
-      fixed_available_size.block_size = fixed_size.block_size;
-    }
-  }
+  ApplySubgridFixedAvailableSize(subgridded_item, containing_size,
+                                 GetConstraintSpace().GetWritingDirection(),
+                                 fixed_available_size);
 
   if (opt_fixed_inline_size) {
     const auto item_writing_mode =
