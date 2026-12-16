@@ -623,6 +623,16 @@ TEST_F(ContextualTasksUtilsTest, IsUrlValidForContextSharing) {
       GURL("chrome-extension://abcdefghijklmnop/index.html")));
 }
 
+TEST_F(ContextualTasksUtilsTest, IsInternalPageUrl) {
+  EXPECT_TRUE(IsInternalPageUrl(GURL("chrome://version")));
+  EXPECT_TRUE(IsInternalPageUrl(GURL("chrome-untrusted://test")));
+  EXPECT_TRUE(IsInternalPageUrl(
+      GURL("chrome-extension://abcdefghijklmnop/index.html")));
+  EXPECT_FALSE(IsInternalPageUrl(GURL("https://example.com")));
+  EXPECT_FALSE(IsInternalPageUrl(GURL("about:blank")));
+  EXPECT_FALSE(IsInternalPageUrl(GURL()));
+}
+
 TEST_F(ContextualTasksUtilsTest, CreateImageEncodingOptions) {
   lens::ImageEncodingOptions options = CreateImageEncodingOptions();
   EXPECT_GT(options.max_size, 0);

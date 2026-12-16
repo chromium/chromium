@@ -352,7 +352,7 @@ void WebuiOmniboxHandler::AddTabContext(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
     return;
   }
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  tabs::TabInterface* const tab = GetShareableTabForProfile(tab_id);
   content::WebContents* const tab_contents = tab ? tab->GetContents() : nullptr;
   TabUIHelper* const tab_ui_helper = tab ? TabUIHelper::From(tab) : nullptr;
   if (!tab || tab->GetBrowserWindowInterface() != browser_window_interface ||

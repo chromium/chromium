@@ -244,6 +244,10 @@ void UpdateAiModeThreadForTask(
     const GURL& url,
     std::optional<std::string> synced_title = std::nullopt);
 
+// Returns true if `url` is an internal page (chrome://, chrome-untrusted:// or
+// chrome-extension://) whose contents must not be shared as tab context.
+bool IsInternalPageUrl(const GURL& url);
+
 // Returns true if the given URL is valid for sharing as tab context with AI
 // Mode (matches the composebox '+' menu tab picker eligibility).
 bool IsUrlValidForContextSharing(const GURL& url);

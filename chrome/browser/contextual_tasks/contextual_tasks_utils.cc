@@ -790,13 +790,14 @@ bool IsAndroidDesktopFormFactor() {
 #endif
 }
 
+bool IsInternalPageUrl(const GURL& url) {
+  return url.SchemeIs(content::kChromeUIScheme) ||
+         url.SchemeIs(content::kChromeUIUntrustedScheme) ||
+         url.SchemeIs("chrome-extension");
+}
+
 bool IsUrlValidForContextSharing(const GURL& url) {
-  if (!url.is_valid() || url.IsAboutBlank()) {
-    return false;
-  }
-  return !url.SchemeIs(content::kChromeUIScheme) &&
-         !url.SchemeIs(content::kChromeUIUntrustedScheme) &&
-         !url.SchemeIs("chrome-extension");
+  return url.is_valid() && !url.IsAboutBlank() && !IsInternalPageUrl(url);
 }
 
 bool IsRecentTabSelectable(
