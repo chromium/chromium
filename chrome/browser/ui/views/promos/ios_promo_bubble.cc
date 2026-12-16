@@ -7,9 +7,11 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "build/branding_buildflags.h"
@@ -33,6 +35,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/link.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
@@ -309,6 +312,49 @@ IOSPromoConstants::IOSPromoTypeConfigs SetUpPriceTrackingBubble(
   return config;
 }
 
+// Creates and returns IOSPromoTypeConfigs for the Safety bubble.
+IOSPromoConstants::IOSPromoTypeConfigs SetUpSafetyBubble(
+    BubbleType bubble_type) {
+  IOSPromoConstants::IOSPromoTypeConfigs config;
+  config.with_header = false;
+  switch (bubble_type) {
+    case BubbleType::kQRCode:
+      config.with_banner = true;
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+      config.banner_light_id = IDR_SAFETY_ON_IOS;
+      config.banner_dark_id = IDR_SAFETY_ON_IOS_DARK;
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+      config.promo_title_id = IDS_IOS_DESKTOP_SAFETY_PROMO_BUBBLE_TITLE_QR;
+      config.promo_description_id =
+          IDS_IOS_DESKTOP_SAFETY_PROMO_BUBBLE_DESCRIPTION_QR;
+      config.promo_image =
+          CreateQrCodeImage(IOSPromoConstants::kIOSPromoSafetyQRCodeURL);
+      config.qr_code_url = IOSPromoConstants::kIOSPromoSafetyQRCodeURL;
+      break;
+    case BubbleType::kReminder:
+      config.with_banner = true;
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+      config.banner_light_id = IDR_SAFETY_ON_IOS;
+      config.banner_dark_id = IDR_SAFETY_ON_IOS_DARK;
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+      config.promo_title_id =
+          IDS_IOS_DESKTOP_SAFETY_PROMO_BUBBLE_TITLE_REMINDER;
+      config.promo_description_id =
+          IDS_IOS_DESKTOP_SAFETY_PROMO_BUBBLE_DESCRIPTION_REMINDER;
+      config.accept_button_text_id =
+          IDS_IOS_DESKTOP_PROMO_BUBBLE_BUTTON_ACCEPT_REMINDER;
+      config.decline_button_text_id =
+          IDS_IOS_DESKTOP_PROMO_BUBBLE_BUTTON_DECLINE;
+      break;
+    case BubbleType::kReminderConfirmation:
+      SetUpBaseReminderConfirmationConfig(config);
+      config.promo_description_id =
+          IDS_IOS_DESKTOP_SAFETY_PROMO_REMINDER_CONFIRMATION;
+      break;
+  }
+  return config;
+}
+
 }  // namespace
 
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kIOSPromoBubbleElementId);
@@ -406,8 +452,7 @@ IOSPromoConstants::IOSPromoTypeConfigs IOSPromoBubble::SetUpBubble(
     case PromoType::kPriceTracking:
       return SetUpPriceTrackingBubble(bubble_type);
     case PromoType::kSafety:
-      // TODO(crbug.com/587366243): Present Safety via the Wave 2 bubble UI.
-      return IOSPromoConstants::IOSPromoTypeConfigs();
+      return SetUpSafetyBubble(bubble_type);
   }
 }
 
@@ -494,12 +539,20 @@ std::unique_ptr<views::View> IOSPromoBubble::CreateButtonsView(
 // static
 std::unique_ptr<views::View> IOSPromoBubble::CreateImageAndBodyTextView(
     const IOSPromoConstants::IOSPromoTypeConfigs& ios_promo_config,
-    BubbleType bubble_type) {
-  views::Builder<views::View> image_view;
+    BubbleType bubble_type,
+    base::RepeatingClosure learn_more_callback) {
+  const auto* layout_provider = views::LayoutProvider::Get();
+  auto container =
+      views::Builder<views::BoxLayoutView>()
+          .SetOrientation(views::BoxLayout::Orientation::kHorizontal)
+          .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter)
+          .SetBetweenChildSpacing(layout_provider->GetDistanceMetric(
+              views::DistanceMetric::DISTANCE_RELATED_CONTROL_HORIZONTAL))
+          .Build();
+
   if (!ios_promo_config.promo_image.IsEmpty()) {
     const int corner_radius =
-        views::LayoutProvider::Get()->GetCornerRadiusMetric(
-            views::Emphasis::kHigh);
+        layout_provider->GetCornerRadiusMetric(views::Emphasis::kHigh);
     auto image_view_builder =
         views::Builder<views::ImageView>()
             .SetID(IOSPromoConstants::kImageViewID)
@@ -526,13 +579,10 @@ std::unique_ptr<views::View> IOSPromoBubble::CreateImageAndBodyTextView(
     // Add a border if the image is a QRCode.
     if (bubble_type == BubbleType::kQRCode) {
       image_container_builder.SetBorder(views::CreateRoundedRectBorder(
-          /*thickness=*/1,
-          views::LayoutProvider::Get()->GetCornerRadiusMetric(
-              views::Emphasis::kHigh),
-          SK_ColorLTGRAY));
+          /*thickness=*/1, corner_radius, SK_ColorLTGRAY));
     }
 
-    image_view = std::move(image_container_builder);
+    container->AddChildView(std::move(image_container_builder).Build());
   }
 
   auto description_label =
@@ -551,14 +601,28 @@ std::unique_ptr<views::View> IOSPromoBubble::CreateImageAndBodyTextView(
                            /*adjust_height_for_width=*/true))
           .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_TO_HEAD);
 
-  return views::Builder<views::BoxLayoutView>()
-      .SetOrientation(views::BoxLayout::Orientation::kHorizontal)
-      .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter)
-      .SetBetweenChildSpacing(views::LayoutProvider::Get()->GetDistanceMetric(
-          views::DistanceMetric::DISTANCE_RELATED_CONTROL_HORIZONTAL))
-      .AddChild(std::move(image_view))
-      .AddChild(description_label)
-      .Build();
+  if (learn_more_callback) {
+    auto* text_column = container->AddChildView(
+        views::Builder<views::BoxLayoutView>()
+            .SetOrientation(views::BoxLayout::Orientation::kVertical)
+            .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kStart)
+            .SetBetweenChildSpacing(layout_provider->GetDistanceMetric(
+                views::DISTANCE_RELATED_CONTROL_VERTICAL))
+            .AddChild(std::move(description_label))
+            .AddChild(views::Builder<views::Link>(
+                          std::make_unique<views::Link>(
+                              l10n_util::GetStringUTF16(IDS_LEARN_MORE),
+                              views::style::CONTEXT_DIALOG_BODY_TEXT,
+                              views::style::STYLE_SECONDARY))
+                          .SetID(IOSPromoConstants::kLearnMoreLinkID)
+                          .SetCallback(std::move(learn_more_callback)))
+            .Build());
+    container->SetFlexForView(text_column, 1);
+  } else {
+    container->AddChildView(std::move(description_label).Build());
+  }
+
+  return container;
 }
 
 // static
@@ -571,6 +635,7 @@ void IOSPromoBubble::ShowPromoBubble(
     BubbleType bubble_type) {
   IOSPromoConstants::IOSPromoTypeConfigs ios_promo_config =
       SetUpBubble(promo_type, bubble_type);
+  CHECK(!ios_promo_config.with_banner);
 
   if (ios_promo_delegate_) {
     return;

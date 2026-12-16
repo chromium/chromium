@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -99,10 +100,11 @@ class IOSPromoBubble {
       desktop_to_mobile_promos::BubbleType bubble_type);
 
   // Creates the body of the promo bubble, which includes the QR code or
-  // icon, and the description.
+  // icon, the description, and an optional "Learn more" link.
   static std::unique_ptr<views::View> CreateImageAndBodyTextView(
       const IOSPromoConstants::IOSPromoTypeConfigs& ios_promo_config,
-      desktop_to_mobile_promos::BubbleType bubble_type);
+      desktop_to_mobile_promos::BubbleType bubble_type,
+      base::RepeatingClosure learn_more_callback = base::NullCallback());
 
   // Creates the buttons view for the promo bubble.
   static std::unique_ptr<views::View> CreateButtonsView(

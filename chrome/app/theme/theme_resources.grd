@@ -211,6 +211,10 @@
             <structure type="chrome_scaled_image" name="IDR_DICTATION_ONBOARDING_BANNER_DARK" file="common/dictation_onboarding_banner_dark.png" />
           </else>
         </if>
+        <if expr="_google_chrome">
+          <structure type="chrome_scaled_image" name="IDR_SAFETY_ON_IOS" file="google_chrome/safety_on_ios.png" />
+          <structure type="chrome_scaled_image" name="IDR_SAFETY_ON_IOS_DARK" file="google_chrome/safety_on_ios_dark.png" />
+        </if>
         <structure type="chrome_scaled_image" name="IDR_SAFETY_TIP_ILLUSTRATION_DARK" file="common/safety_tip_illustration_dark.png" />
         <structure type="chrome_scaled_image" name="IDR_SAFETY_TIP_ILLUSTRATION_LIGHT" file="common/safety_tip_illustration_light.png" />
         <structure type="chrome_scaled_image" name="IDR_SAVED_PASSWORDS_NEUTRAL_STATE" file="common/passwords_neutral_state.png" />

@@ -61,6 +61,7 @@ inline constexpr int kImageSize = 80;
 // place.
 inline constexpr int kDescriptionLabelID = 1;
 inline constexpr int kImageViewID = 2;
+inline constexpr int kLearnMoreLinkID = 3;
 
 struct IOSPromoTypeConfigs {
   IOSPromoTypeConfigs();
@@ -76,7 +77,15 @@ struct IOSPromoTypeConfigs {
   int accept_button_text_id = -1;
   int feature_name_id = -1;
   ui::ImageModel promo_image;
-  bool with_header;
+  // True for legacy Autofill promos with a checkmark and title/subtitle header.
+  bool with_header = false;
+  // True for Wave 2 promos with a top illustration banner and buttonless QR
+  // layout.
+  bool with_banner = false;
+  // Light/dark theme resource IDs for the top banner when `with_banner` is
+  // true.
+  int banner_light_id = -1;
+  int banner_dark_id = -1;
   std::string qr_code_url;
 };
 

@@ -10,9 +10,11 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/branding_buildflags.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_trigger_service.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_trigger_service_factory.h"
+#include "chrome/browser/ui/views/promos/ios_promo_constants.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/desktop_to_mobile_promos/desktop_to_mobile_promos_metrics.h"
@@ -26,10 +28,18 @@
 #include "content/public/common/referrer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/events/event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/controls/link.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 using desktop_to_mobile_promos::BubbleType;
 using desktop_to_mobile_promos::PromoType;
@@ -277,4 +287,104 @@ TEST_F(IOSPromoBubbleViewTest, AcceptOpensUrl_QRCode) {
   bubble_view_ = nullptr;
   bubble_widget_->Close();
   run_loop.Run();
+}
+
+// Tests that the Safety QR banner bubble has no dialog buttons and activating
+// its "Learn more" link opens the Safety QR URL, notifies kAction, and does
+// not double-log dismissal when closed.
+TEST_F(IOSPromoBubbleViewTest, LearnMoreOpensUrlAndNotifiesAction_SafetyQR) {
+  CreateAndShowBubble(PromoType::kSafety, BubbleType::kQRCode);
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_NE(bubble_view_->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_EQ(bubble_view_->buttons(),
+            static_cast<int>(ui::mojom::DialogButton::kNone));
+  histograms()->ExpectUniqueSample(
+      "UserEducation.DesktopToIOSPromo.Safety.BubbleView.Created",
+      desktop_to_mobile_promos::DesktopPromoBubbleType::kQRCode, 1);
+
+  base::MockCallback<IOSPromoBubbleView::OpenUrlCallback> mock_callback;
+  bubble_view_->SetOpenUrlCallbackForTesting(mock_callback.Get());
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(user_action_callback_,
+                Run(IOSPromoBubbleView::UserAction::kAction));
+    EXPECT_CALL(mock_callback, Run(testing::_))
+        .WillOnce([](const content::OpenURLParams& params) {
+          EXPECT_EQ(params.url,
+                    GURL(IOSPromoConstants::kIOSPromoSafetyQRCodeURL));
+          EXPECT_EQ(params.disposition,
+                    ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+        });
+  }
+  EXPECT_CALL(user_action_callback_,
+              Run(IOSPromoBubbleView::UserAction::kDismiss))
+      .Times(0);
+
+  auto* link = views::AsViewClass<views::Link>(
+      bubble_view_->GetViewByID(IOSPromoConstants::kLearnMoreLinkID));
+  ASSERT_NE(link, nullptr);
+  EXPECT_TRUE(link->OnKeyPressed(
+      ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_SPACE, ui::EF_NONE)));
+
+  bubble_view_ = nullptr;
+  bubble_widget_->Close();
+  base::RunLoop().RunUntilIdle();
+
+  histograms()->ExpectUniqueSample(
+      "UserEducation.DesktopToIOSPromo.Safety.QRCode.Action",
+      desktop_to_mobile_promos::DesktopPromoActionType::kAccept, 1);
+}
+
+// Tests the 2-step Safety reminder flow: the Reminder state has no body image,
+// and accepting sends the reminder, clears any banner header, adds the
+// confirmation checkmark image and formatted text, and closes on "Got it".
+TEST_F(IOSPromoBubbleViewTest, AcceptShowsConfirmation_SafetyReminder) {
+  auto* service = static_cast<MockIOSPromoTriggerService*>(
+      IOSPromoTriggerServiceFactory::GetForProfile(GetProfile()));
+  ASSERT_TRUE(service);
+  EXPECT_CALL(*service, SetReminderForIOSDevice(PromoType::kSafety, "guid"));
+
+  CreateAndShowBubble(PromoType::kSafety, BubbleType::kReminder);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_NE(bubble_view_->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_EQ(bubble_view_->GetViewByID(IOSPromoConstants::kImageViewID),
+            nullptr);
+
+  // First accept ("Remind me on iOS") transitions to confirmation.
+  EXPECT_FALSE(bubble_view_->Accept());
+  EXPECT_FALSE(bubble_widget_->IsClosed());
+  EXPECT_EQ(bubble_view_->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+  EXPECT_NE(bubble_view_->GetViewByID(IOSPromoConstants::kImageViewID),
+            nullptr);
+  auto* description = views::AsViewClass<views::Label>(
+      bubble_view_->GetViewByID(IOSPromoConstants::kDescriptionLabelID));
+  ASSERT_NE(description, nullptr);
+  EXPECT_TRUE(description->GetText().contains(u"iPhone"));
+
+  histograms()->ExpectBucketCount(
+      "UserEducation.DesktopToIOSPromo.Safety.BubbleView.Created",
+      desktop_to_mobile_promos::DesktopPromoBubbleType::kReminder, 1);
+  histograms()->ExpectBucketCount(
+      "UserEducation.DesktopToIOSPromo.Safety.BubbleView.Created",
+      desktop_to_mobile_promos::DesktopPromoBubbleType::kReminderConfirmation,
+      1);
+  histograms()->ExpectUniqueSample(
+      "UserEducation.DesktopToIOSPromo.Safety.Reminder.Action",
+      desktop_to_mobile_promos::DesktopPromoActionType::kAccept, 1);
+
+  // Second accept ("Got it") closes the bubble.
+  EXPECT_TRUE(bubble_view_->Accept());
+  histograms()->ExpectUniqueSample(
+      "UserEducation.DesktopToIOSPromo.Safety.ReminderConfirmation.Action",
+      desktop_to_mobile_promos::DesktopPromoActionType::kAccept, 1);
+
+  bubble_view_ = nullptr;
+  bubble_widget_->CloseNow();
 }

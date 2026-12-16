@@ -33,7 +33,11 @@ class IOSPromoBubbleView : public views::BubbleDialogDelegateView,
   using OpenUrlCallback =
       base::RepeatingCallback<void(const content::OpenURLParams&)>;
 
-  // Factory method to create an IOSPromoBubbleView.
+  // Factory method to create an IOSPromoBubbleView. Callers registering a
+  // banner QR promo via `FeaturePromoSpecification::CreateForCustomUi()` must
+  // pass a non-null `callback_for_custom_action` (e.g., `base::DoNothing()`),
+  // because clicking "Learn more" emits
+  // `CustomHelpBubbleUi::UserAction::kAction`.
   static std::unique_ptr<IOSPromoBubbleView> Create(
       desktop_to_mobile_promos::PromoType promo_type,
       const scoped_refptr<user_education::UserEducationContext>& context,
@@ -64,6 +68,9 @@ class IOSPromoBubbleView : public views::BubbleDialogDelegateView,
 
   // Called when the bubble is dismissed.
   void OnDismissal();
+
+  // Called when the "Learn more" link is activated on a banner QR bubble.
+  void OnLearnMoreClicked();
 
   // Updates the bubble content to show the reminder confirmation message.
   void ShowReminderConfirmation();

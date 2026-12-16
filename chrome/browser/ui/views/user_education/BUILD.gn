@@ -223,6 +223,7 @@ source_set("unit_tests") {
   deps = [
     ":user_education",
     "//base",
+    "//build:branding_buildflags",
     "//chrome/app:generated_resources",
     "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/profiles:profile",

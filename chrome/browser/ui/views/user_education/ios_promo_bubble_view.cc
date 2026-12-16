@@ -4,7 +4,11 @@
 
 #include "chrome/browser/ui/views/user_education/ios_promo_bubble_view.h"
 
+#include <string>
+
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/desktop_to_mobile_promos/promos_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -27,16 +31,23 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/color/color_id.h"
+#include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/text_constants.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/theme_tracking_image_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -138,6 +149,24 @@ class IOSPromoBubbleHeaderView : public views::View {
 BEGIN_METADATA(IOSPromoBubbleHeaderView)
 END_METADATA
 
+void OpenQRCodeUrl(const std::string& url,
+                   const IOSPromoBubbleView::OpenUrlCallback& open_url_callback,
+                   BrowserWindowInterface* browser) {
+  content::OpenURLParams params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          GURL(url), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          ui::PAGE_TRANSITION_LINK);
+
+  if (open_url_callback) {
+    open_url_callback.Run(params);
+    return;
+  }
+
+  if (browser) {
+    browser->OpenURL(params, /*navigation_handle_callback=*/{});
+  }
+}
+
 }  // namespace
 
 using desktop_to_mobile_promos::BubbleType;
@@ -197,20 +226,28 @@ IOSPromoBubbleView::IOSPromoBubbleView(BrowserWindowInterface* browser,
     SetTitle(config_.promo_title_id);
   }
 
-  SetWidth(config_.with_header ? views::DISTANCE_BUBBLE_PREFERRED_WIDTH
-                               : views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH);
-  AddChildView(
-      IOSPromoBubble::CreateImageAndBodyTextView(config_, promo_bubble_type_));
-
-  // Set up buttons.
-  SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel) |
-             static_cast<int>(ui::mojom::DialogButton::kOk));
-  SetDefaultButton(static_cast<int>(ui::mojom::DialogButton::kOk));
-  SetButtonLabel(ui::mojom::DialogButton::kOk,
-                 l10n_util::GetStringUTF16(config_.accept_button_text_id));
-  SetButtonLabel(ui::mojom::DialogButton::kCancel,
-                 l10n_util::GetStringUTF16(config_.decline_button_text_id));
-  SetButtonStyle(ui::mojom::DialogButton::kCancel, ui::ButtonStyle::kDefault);
+  SetWidth((config_.with_header || config_.with_banner)
+               ? views::DISTANCE_BUBBLE_PREFERRED_WIDTH
+               : views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH);
+  if (config_.with_banner && promo_bubble_type_ == BubbleType::kQRCode) {
+    AddChildView(IOSPromoBubble::CreateImageAndBodyTextView(
+        config_, promo_bubble_type_,
+        base::BindRepeating(&IOSPromoBubbleView::OnLearnMoreClicked,
+                            base::Unretained(this))));
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+  } else {
+    AddChildView(IOSPromoBubble::CreateImageAndBodyTextView(
+        config_, promo_bubble_type_));
+    // Set up buttons.
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel) |
+               static_cast<int>(ui::mojom::DialogButton::kOk));
+    SetDefaultButton(static_cast<int>(ui::mojom::DialogButton::kOk));
+    SetButtonLabel(ui::mojom::DialogButton::kOk,
+                   l10n_util::GetStringUTF16(config_.accept_button_text_id));
+    SetButtonLabel(ui::mojom::DialogButton::kCancel,
+                   l10n_util::GetStringUTF16(config_.decline_button_text_id));
+    SetButtonStyle(ui::mojom::DialogButton::kCancel, ui::ButtonStyle::kDefault);
+  }
   SetCloseCallback(
       base::BindOnce(&IOSPromoBubbleView::OnDismissal, base::Unretained(this)));
 
@@ -232,6 +269,28 @@ void IOSPromoBubbleView::AddedToWidget() {
         l10n_util::GetStringUTF16(config_.bubble_title_id),
         l10n_util::GetStringUTF16(config_.bubble_subtitle_id), browser_view,
         GetBubbleFrameView()->GetRoundedCorners().upper_left()));
+  } else if (config_.with_banner && config_.banner_light_id != -1 &&
+             config_.banner_dark_id != -1) {
+    const int vertical_padding =
+        views::LayoutProvider::Get()->GetDistanceMetric(
+            views::DISTANCE_RELATED_CONTROL_VERTICAL);
+    const float top_radius =
+        GetBubbleFrameView()->GetRoundedCorners().upper_left();
+    auto banner_image = std::make_unique<views::ThemeTrackingImageView>(
+        ui::ImageModel::FromResourceId(config_.banner_light_id),
+        ui::ImageModel::FromResourceId(config_.banner_dark_id),
+        ui::kColorSysSurface);
+    banner_image->GetViewAccessibility().SetIsIgnored(true);
+    banner_image->SetBorder(
+        views::CreateEmptyBorder(gfx::Insets::VH(vertical_padding, 0)));
+    banner_image->SetBackground(
+        views::CreateSolidBackground(ui::kColorSysSurface));
+    banner_image->SetPaintToLayer();
+    banner_image->layer()->SetFillsBoundsOpaquely(false);
+    banner_image->layer()->SetRoundedCornerRadius(
+        gfx::RoundedCornersF(top_radius, top_radius, 0, 0));
+    banner_image->layer()->SetIsFastRoundedCorner(true);
+    SetHeaderView(std::move(banner_image));
   }
 }
 
@@ -283,20 +342,7 @@ bool IOSPromoBubbleView::Accept() {
       return false;
     }
     case BubbleType::kQRCode: {
-      content::OpenURLParams params =
-          content::OpenURLParams::CreateBrowserInitiated(
-              GURL(config_.qr_code_url),
-              ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-              ui::PAGE_TRANSITION_LINK);
-
-      if (open_url_callback_) {
-        open_url_callback_.Run(params);
-        return true;
-      }
-
-      if (browser_) {
-        browser_->OpenURL(params, /*navigation_handle_callback=*/{});
-      }
+      OpenQRCodeUrl(config_.qr_code_url, open_url_callback_, browser_);
       return true;
     }
     case BubbleType::kReminderConfirmation:
@@ -312,6 +358,7 @@ void IOSPromoBubbleView::SetOpenUrlCallbackForTesting(  // IN-TEST
 void IOSPromoBubbleView::SetWidth(views::DistanceMetric metric) {
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(metric));
 }
+
 void IOSPromoBubbleView::OnDismissal() {
   LogDesktopPromoAction(promo_type_, promo_bubble_type_,
                         DesktopPromoActionType::kDismiss);
@@ -319,11 +366,24 @@ void IOSPromoBubbleView::OnDismissal() {
   NotifyUserAction(CustomHelpBubbleUi::UserAction::kDismiss);
 }
 
+void IOSPromoBubbleView::OnLearnMoreClicked() {
+  LogDesktopPromoAction(promo_type_, promo_bubble_type_,
+                        DesktopPromoActionType::kAccept);
+  std::string url = config_.qr_code_url;
+  OpenUrlCallback open_url_callback = open_url_callback_;
+  base::WeakPtr<BrowserWindowInterface> browser =
+      browser_ ? browser_->GetWeakPtr() : nullptr;
+  SetCloseCallback(base::OnceClosure());
+  NotifyUserAction(CustomHelpBubbleUi::UserAction::kAction);
+  OpenQRCodeUrl(url, open_url_callback, browser.get());
+}
+
 void IOSPromoBubbleView::ShowReminderConfirmation() {
   if (!ios_device_info_) {
     return;
   }
 
+  const bool had_banner = config_.with_banner;
   config_ = IOSPromoBubble::SetUpBubble(promo_type_,
                                         BubbleType::kReminderConfirmation);
 
@@ -332,15 +392,23 @@ void IOSPromoBubbleView::ShowReminderConfirmation() {
   // Update the title.
   SetTitle(l10n_util::GetStringFUTF16(config_.promo_title_id, device_name));
 
+  if (had_banner) {
+    SetHeaderView(nullptr);
+    SetWidth(views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH);
+    // Banner-based reminders have no body image, so rebuild the body view to
+    // add the confirmation checkmark image.
+    RemoveAllChildViews();
+    AddChildView(IOSPromoBubble::CreateImageAndBodyTextView(
+        config_, promo_bubble_type_));
+  } else if (auto* image = views::AsViewClass<views::ImageView>(
+                 GetViewByID(IOSPromoConstants::kImageViewID))) {
+    image->SetImage(config_.promo_image);
+  }
+
   // Update description based on promo type.
   if (auto* description = views::AsViewClass<views::Label>(
           GetViewByID(IOSPromoConstants::kDescriptionLabelID))) {
     description->SetText(GetConfirmationDescriptionText(device_name));
-  }
-
-  if (auto* image = views::AsViewClass<views::ImageView>(
-          GetViewByID(IOSPromoConstants::kImageViewID))) {
-    image->SetImage(config_.promo_image);
   }
 
   // Reconfigure buttons to remove the kCancel button and update the title of
@@ -365,6 +433,7 @@ std::u16string IOSPromoBubbleView::GetConfirmationDescriptionText(
     case PromoType::kPassword:
     case PromoType::kTabGroups:
     case PromoType::kPriceTracking:
+    case PromoType::kSafety:
       return l10n_util::GetStringFUTF16(config_.promo_description_id,
                                         device_name);
     case PromoType::kEnhancedBrowsing:
@@ -372,10 +441,6 @@ std::u16string IOSPromoBubbleView::GetConfirmationDescriptionText(
       return l10n_util::GetStringFUTF16(
           config_.promo_description_id,
           l10n_util::GetStringUTF16(config_.feature_name_id));
-    case PromoType::kSafety:
-      // TODO(crbug.com/589704930): Add strings for Wave 2 reminder confirmation
-      // flows depending on UX clarification.
-      return std::u16string();
     case PromoType::kAddress:
     case PromoType::kPayment:
       // These types do not have a reminder flow.
