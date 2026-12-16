@@ -21,18 +21,16 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
-#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/types/expected.h"
 #include "chrome/browser/agents/agent.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_observer.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
+class Profile;
 class TabStripModel;
 
 namespace content {
@@ -208,10 +206,12 @@ struct PaneFilter {
 // reloading, directly sequences side-panel detach and sync calls on
 // window-scoped `AgentPaneHost` instances, and notifies pure `Observer`s only
 // after state and host updates complete.
-class AgentPaneManager : public ProfileObserver {
+class AgentPaneManager {
  public:
   // Pure observation interface for pane creation and presentation transitions.
-  // Observers must not trigger side effects back into `AgentPaneManager`.
+  // Notifications are posted asynchronously on the UI sequence so observers
+  // cannot re-enter `AgentPaneManager` or `TabStripModel`, and pending
+  // notifications are cancelled if `AgentPaneManager` is destroyed.
   class Observer : public base::CheckedObserver {
    public:
     // Called after a new pane is created via `CreatePane()` or
@@ -226,21 +226,11 @@ class AgentPaneManager : public ProfileObserver {
 
   using AgentLookup =
       base::RepeatingCallback<const Agent*(const extensions::ExtensionId&)>;
-  using WebContentsHook = base::RepeatingCallback<void(content::WebContents*)>;
 
   AgentPaneManager(Profile* profile, AgentLookup agent_lookup);
   AgentPaneManager(const AgentPaneManager&) = delete;
   AgentPaneManager& operator=(const AgentPaneManager&) = delete;
-  ~AgentPaneManager() override;
-
-  // Sets an optional hook invoked immediately after `CreatePane()` creates a
-  // new `WebContents` (e.g., to attach tab/extension helpers).
-  void SetWebContentsCreatedHook(WebContentsHook hook);
-
-  // Sets an optional hook invoked immediately after a tab's `WebContents` is
-  // detached from its `TabStripModel` for docking into the side panel (e.g., to
-  // close an attached DevTools window).
-  void SetWebContentsWillDockHook(WebContentsHook hook);
+  ~AgentPaneManager();
 
   // Creates a new pane owned by `agent_id`. `options.url` must satisfy
   // `IsUrlAllowedForAgent()`. Returns an error string on validation failure.
@@ -312,15 +302,8 @@ class AgentPaneManager : public ProfileObserver {
   // the user's open web tab.
   void RemovePanesForAgent(const extensions::ExtensionId& agent_id);
 
-  // Tears down all owned `WebContents` and clears tracking state without
-  // emitting close notifications. Safe to call multiple times.
-  void Shutdown();
-
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
-
-  // ProfileObserver:
-  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // Returns true if `url` is allowed to load in a pane belonging to `agent`:
   // either an extension URL for `agent.extension_id` or a same-origin HTTP(S)
@@ -355,17 +338,24 @@ class AgentPaneManager : public ProfileObserver {
   void OnCobrowseWindowDidClose(const std::string& pane_id,
                                 BrowserWindowInterface* browser);
 
-  // Detaches `web_contents` from `window`'s `AgentPaneHost`, if any, while
-  // guarding against reentrant calls back into `AgentPaneManager`.
+  // Detaches `web_contents` from `window`'s `AgentPaneHost`, if any.
   void DetachFromHost(BrowserWindowInterface* window,
                       content::WebContents* web_contents);
 
   // Synchronizes `window`'s `AgentPaneHost` UI with its active tab's bound
-  // pane while guarding against reentrant calls back into `AgentPaneManager`.
+  // pane.
   void SyncHost(BrowserWindowInterface* window);
 
-  // Detaches `tab` from `source_strip` for docking into the side panel, runs
-  // the dock hook, prunes navigation history, and sets the tab view type.
+  // Posts observer notifications asynchronously via `weak_ptr_factory_` so
+  // observers cannot re-enter `AgentPaneManager` or `TabStripModel`.
+  void PostPaneCreated(AgentPaneInfo info);
+  void PostPanePresentationChanged(AgentPanePresentationChange change);
+  void NotifyPaneCreated(AgentPaneInfo info);
+  void NotifyPanePresentationChanged(AgentPanePresentationChange change);
+
+  // Detaches `tab` from `source_strip` for docking into the side panel, closes
+  // any attached DevTools window, prunes navigation history, and sets the tab
+  // view type.
   std::unique_ptr<content::WebContents> DetachTabForDocking(
       TabStripModel& source_strip,
       tabs::TabHandle tab);
@@ -441,13 +431,8 @@ class AgentPaneManager : public ProfileObserver {
 
   const raw_ptr<Profile> profile_;
   AgentLookup agent_lookup_;
-  WebContentsHook web_contents_created_hook_;
-  WebContentsHook web_contents_will_dock_hook_;
-  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 
   uint64_t next_creation_seq_ = 1;
-  bool is_shutdown_ = false;
-  bool in_host_call_ = false;
 
   // All active panes keyed by `pane_id`.
   base::flat_map<std::string, std::unique_ptr<PaneEntry>, std::less<>> panes_;

@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -25,6 +24,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/agent_pane_host.h"
+#include "chrome/browser/devtools/devtools_ui_bindings.h"
+#include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -62,6 +63,14 @@ void PruneNavigationHistoryOnDock(content::WebContents* web_contents) {
   content::NavigationController& controller = web_contents->GetController();
   if (controller.CanPruneAllButLastCommitted()) {
     controller.PruneAllButLastCommitted();
+  }
+}
+
+void CloseDevToolsForWebContents(content::WebContents* web_contents) {
+  CHECK(web_contents);
+  if (DevToolsUIBindings::Delegate* devtools =
+          DevToolsWindow::GetInstanceForInspectedWebContents(web_contents)) {
+    devtools->CloseWindow();
   }
 }
 
@@ -253,32 +262,38 @@ AgentPaneManager::AgentPaneManager(Profile* profile, AgentLookup agent_lookup)
     : profile_(profile), agent_lookup_(std::move(agent_lookup)) {
   CHECK(profile_);
   CHECK(agent_lookup_);
-  profile_observation_.Observe(profile_);
 }
 
 AgentPaneManager::~AgentPaneManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Shutdown();
-}
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  tab_to_pane_id_.clear();
+  web_contents_to_pane_id_.clear();
 
-void AgentPaneManager::SetWebContentsCreatedHook(WebContentsHook hook) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  web_contents_created_hook_ = std::move(hook);
-}
+  base::flat_map<std::string, std::unique_ptr<PaneEntry>, std::less<>>
+      local_panes = std::move(panes_);
+  panes_.clear();
 
-void AgentPaneManager::SetWebContentsWillDockHook(WebContentsHook hook) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  web_contents_will_dock_hook_ = std::move(hook);
+  for (auto& [pane_id, entry] : local_panes) {
+    BrowserWindowInterface* cobrowse_window = entry->cobrowse_window;
+    ClearCobrowseWindow(*entry);
+    entry->bound_tab_subscriptions.clear();
+    ClearHostedTab(*entry);
+    entry->web_contents_observer.reset();
+    if (entry->owned_web_contents) {
+      DetachFromHost(cobrowse_window, entry->web_contents);
+      entry->web_contents = nullptr;
+      entry->owned_web_contents.reset();
+    } else {
+      entry->web_contents = nullptr;
+    }
+  }
 }
 
 base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
     const extensions::ExtensionId& agent_id,
     CreatePaneOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return base::unexpected("AgentPaneManager is shut down.");
-  }
   const Agent* agent = agent_lookup_.Run(agent_id);
   if (!agent) {
     return base::unexpected("Unknown agent.");
@@ -333,12 +348,6 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
       content::WebContents::Create(create_params);
   extensions::SetViewType(web_contents.get(),
                           extensions::mojom::ViewType::kTabContents);
-  if (web_contents_created_hook_) {
-    web_contents_created_hook_.Run(web_contents.get());
-    if (is_shutdown_) {
-      return base::unexpected("AgentPaneManager is shut down.");
-    }
-  }
 
   content::NavigationController::LoadURLParams load_params(options.url);
   load_params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
@@ -394,10 +403,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
     SyncHost(window);
   }
 
-  for (const AgentPanePresentationChange& change : displaced_changes) {
-    observers_.Notify(&Observer::OnPanePresentationChanged, change);
+  for (AgentPanePresentationChange& change : displaced_changes) {
+    PostPanePresentationChanged(std::move(change));
   }
-  observers_.Notify(&Observer::OnPaneCreated, info);
+  PostPaneCreated(info);
   return info;
 }
 
@@ -406,10 +415,6 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
     tabs::TabHandle source_tab,
     CreatePaneFromTabOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return base::unexpected("AgentPaneManager is shut down.");
-  }
   const Agent* agent = agent_lookup_.Run(agent_id);
   if (!agent) {
     return base::unexpected("Unknown agent.");
@@ -481,10 +486,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
     SyncHost(window);
   }
 
-  for (const AgentPanePresentationChange& change : displaced_changes) {
-    observers_.Notify(&Observer::OnPanePresentationChanged, change);
+  for (AgentPanePresentationChange& change : displaced_changes) {
+    PostPanePresentationChanged(std::move(change));
   }
-  observers_.Notify(&Observer::OnPaneCreated, info);
+  PostPaneCreated(info);
   return info;
 }
 
@@ -493,10 +498,6 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     std::string_view pane_id,
     std::vector<tabs::TabHandle> target_tabs) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return base::unexpected("AgentPaneManager is shut down.");
-  }
   const std::string owned_pane_id(pane_id);
   auto it = panes_.find(owned_pane_id);
   if (it == panes_.end() || it->second->agent_id != agent_id) {
@@ -590,10 +591,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     SyncHost(window);
   }
 
-  for (const AgentPanePresentationChange& displaced : displaced_changes) {
-    observers_.Notify(&Observer::OnPanePresentationChanged, displaced);
+  for (AgentPanePresentationChange& displaced : displaced_changes) {
+    PostPanePresentationChanged(std::move(displaced));
   }
-  observers_.Notify(&Observer::OnPanePresentationChanged, change);
+  PostPanePresentationChanged(std::move(change));
   return info;
 }
 
@@ -602,10 +603,6 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
     std::string_view pane_id,
     ShowAsTabOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return base::unexpected("AgentPaneManager is shut down.");
-  }
   const std::string owned_pane_id(pane_id);
   auto it = panes_.find(owned_pane_id);
   if (it == panes_.end() || it->second->agent_id != agent_id) {
@@ -652,8 +649,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
   SyncHost(old_window);
 
   AgentPaneInfo info = BuildPaneInfo(*entry);
-  observers_.Notify(
-      &Observer::OnPanePresentationChanged,
+  PostPanePresentationChanged(
       MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi));
   return info;
 }
@@ -662,10 +658,6 @@ base::expected<void, std::string> AgentPaneManager::ClosePane(
     const extensions::ExtensionId& agent_id,
     std::string_view pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return base::unexpected("AgentPaneManager is shut down.");
-  }
   auto it = panes_.find(pane_id);
   if (it == panes_.end() || it->second->agent_id != agent_id) {
     return base::unexpected("Pane not found.");
@@ -677,10 +669,6 @@ base::expected<void, std::string> AgentPaneManager::ClosePane(
 
 bool AgentPaneManager::ClosePaneFromUserAction(std::string_view pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return false;
-  }
   return ClosePaneInternal(pane_id, AgentPaneChangeReason::kUserAction,
                            /*close_hosted_tab=*/true);
 }
@@ -770,10 +758,6 @@ content::WebContents* AgentPaneManager::GetWebContents(
 void AgentPaneManager::RemovePanesForAgent(
     const extensions::ExtensionId& agent_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  if (is_shutdown_) {
-    return;
-  }
   std::vector<std::pair<std::string, bool>> panes_to_remove;
   for (const auto& [id, entry] : panes_) {
     if (entry->agent_id == agent_id) {
@@ -792,38 +776,6 @@ void AgentPaneManager::RemovePanesForAgent(
   }
 }
 
-void AgentPaneManager::Shutdown() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  profile_observation_.Reset();
-  if (is_shutdown_) {
-    return;
-  }
-  is_shutdown_ = true;
-  weak_ptr_factory_.InvalidateWeakPtrs();
-  tab_to_pane_id_.clear();
-  web_contents_to_pane_id_.clear();
-
-  base::flat_map<std::string, std::unique_ptr<PaneEntry>, std::less<>>
-      local_panes = std::move(panes_);
-  panes_.clear();
-
-  for (auto& [pane_id, entry] : local_panes) {
-    BrowserWindowInterface* cobrowse_window = entry->cobrowse_window;
-    ClearCobrowseWindow(*entry);
-    entry->bound_tab_subscriptions.clear();
-    ClearHostedTab(*entry);
-    entry->web_contents_observer.reset();
-    if (entry->owned_web_contents) {
-      DetachFromHost(cobrowse_window, entry->web_contents);
-      entry->web_contents = nullptr;
-      entry->owned_web_contents.reset();
-    } else {
-      entry->web_contents = nullptr;
-    }
-  }
-}
-
 void AgentPaneManager::AddObserver(Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.AddObserver(observer);
@@ -832,12 +784,6 @@ void AgentPaneManager::AddObserver(Observer* observer) {
 void AgentPaneManager::RemoveObserver(Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.RemoveObserver(observer);
-}
-
-void AgentPaneManager::OnProfileWillBeDestroyed(Profile* profile) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK_EQ(profile, profile_);
-  Shutdown();
 }
 
 // static
@@ -933,8 +879,6 @@ void AgentPaneManager::OnCobrowseWindowDidClose(
     const std::string& pane_id,
     BrowserWindowInterface* browser) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   PaneEntry& entry = *it->second;
@@ -943,9 +887,8 @@ void AgentPaneManager::OnCobrowseWindowDidClose(
   const AgentPaneMode previous_mode = entry.mode;
   LeaveCobrowse(entry);
 
-  observers_.Notify(&Observer::OnPanePresentationChanged,
-                    MakePresentationChange(BuildPaneInfo(entry), previous_mode,
-                                           AgentPaneChangeReason::kUserAction));
+  PostPanePresentationChanged(MakePresentationChange(
+      BuildPaneInfo(entry), previous_mode, AgentPaneChangeReason::kUserAction));
 }
 
 void AgentPaneManager::DetachFromHost(BrowserWindowInterface* window,
@@ -955,20 +898,43 @@ void AgentPaneManager::DetachFromHost(BrowserWindowInterface* window,
     return;
   }
   if (AgentPaneHost* host = AgentPaneHost::From(window)) {
-    base::AutoReset<bool> guard(&in_host_call_, true);
     host->DetachPaneWebContents(web_contents);
   }
 }
 
 void AgentPaneManager::SyncHost(BrowserWindowInterface* window) {
-  CHECK(!is_shutdown_);
   if (!window) {
     return;
   }
   if (AgentPaneHost* host = AgentPaneHost::From(window)) {
-    base::AutoReset<bool> guard(&in_host_call_, true);
     host->SyncSidePanelToActiveTab();
   }
+}
+
+void AgentPaneManager::PostPaneCreated(AgentPaneInfo info) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&AgentPaneManager::NotifyPaneCreated,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(info)));
+}
+
+void AgentPaneManager::PostPanePresentationChanged(
+    AgentPanePresentationChange change) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&AgentPaneManager::NotifyPanePresentationChanged,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(change)));
+}
+
+void AgentPaneManager::NotifyPaneCreated(AgentPaneInfo info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnPaneCreated, info);
+}
+
+void AgentPaneManager::NotifyPanePresentationChanged(
+    AgentPanePresentationChange change) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnPanePresentationChanged, change);
 }
 
 std::unique_ptr<content::WebContents> AgentPaneManager::DetachTabForDocking(
@@ -978,9 +944,7 @@ std::unique_ptr<content::WebContents> AgentPaneManager::DetachTabForDocking(
       source_strip.DetachWebContentsForInsertion(
           tab, TabRemovedReason::kInsertedIntoSidePanel);
   CHECK(detached_contents);
-  if (web_contents_will_dock_hook_) {
-    web_contents_will_dock_hook_.Run(detached_contents.get());
-  }
+  CloseDevToolsForWebContents(detached_contents.get());
   PruneNavigationHistoryOnDock(detached_contents.get());
   extensions::SetViewType(detached_contents.get(),
                           extensions::mojom::ViewType::kTabContents);
@@ -1048,9 +1012,8 @@ AgentPaneManager::UpdateOrMoveHostedTab(PaneEntry& entry,
 
   AgentPaneInfo info = BuildPaneInfo(entry);
   if (entry.window_id != previous_window_id) {
-    observers_.Notify(&Observer::OnPanePresentationChanged,
-                      MakePresentationChange(info, AgentPaneMode::kTab,
-                                             AgentPaneChangeReason::kApi));
+    PostPanePresentationChanged(MakePresentationChange(
+        info, AgentPaneMode::kTab, AgentPaneChangeReason::kApi));
   }
   return info;
 }
@@ -1231,10 +1194,8 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
 
   SyncHost(old_window);
 
-  observers_.Notify(
-      &Observer::OnPanePresentationChanged,
-      MakePresentationChange(BuildClosedPaneInfo(*entry, last_url),
-                             previous_mode, reason));
+  PostPanePresentationChanged(MakePresentationChange(
+      BuildClosedPaneInfo(*entry, last_url), previous_mode, reason));
   return true;
 }
 
@@ -1243,8 +1204,6 @@ void AgentPaneManager::OnBoundTabWillDetach(
     tabs::TabInterface* tab,
     tabs::TabInterface::DetachReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   PaneEntry& entry = *it->second;
@@ -1273,7 +1232,7 @@ void AgentPaneManager::OnBoundTabWillDetach(
   if (moved_to_other_window) {
     change.detached_tab = detached_handle;
   }
-  observers_.Notify(&Observer::OnPanePresentationChanged, change);
+  PostPanePresentationChanged(std::move(change));
 }
 
 void AgentPaneManager::OnHostedTabWillDetach(
@@ -1281,8 +1240,6 @@ void AgentPaneManager::OnHostedTabWillDetach(
     tabs::TabInterface* tab,
     tabs::TabInterface::DetachReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
 
@@ -1299,8 +1256,6 @@ void AgentPaneManager::OnHostedTabWillDetach(
 void AgentPaneManager::OnHostedTabDidInsert(const std::string& pane_id,
                                             tabs::TabInterface* tab) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   PaneEntry& entry = *it->second;
@@ -1313,8 +1268,7 @@ void AgentPaneManager::OnHostedTabDidInsert(const std::string& pane_id,
   }
   entry.window_id = new_window_id;
 
-  observers_.Notify(
-      &Observer::OnPanePresentationChanged,
+  PostPanePresentationChanged(
       MakePresentationChange(BuildPaneInfo(entry), AgentPaneMode::kTab,
                              AgentPaneChangeReason::kUserAction));
 }
@@ -1325,8 +1279,6 @@ void AgentPaneManager::OnHostedTabWillDiscardContents(
     content::WebContents* old_contents,
     content::WebContents* new_contents) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   CHECK(old_contents);
   CHECK(new_contents);
   auto it = panes_.find(pane_id);
@@ -1341,8 +1293,6 @@ void AgentPaneManager::OnHostedTabWillDiscardContents(
 
 void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   CHECK(!it->second->owned_web_contents);
@@ -1356,16 +1306,13 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   web_contents_to_pane_id_.erase(entry->web_contents);
   entry->web_contents = nullptr;
 
-  observers_.Notify(
-      &Observer::OnPanePresentationChanged,
-      MakePresentationChange(BuildClosedPaneInfo(*entry, last_url),
-                             AgentPaneMode::kTab,
-                             AgentPaneChangeReason::kUserAction));
+  PostPanePresentationChanged(MakePresentationChange(
+      BuildClosedPaneInfo(*entry, last_url), AgentPaneMode::kTab,
+      AgentPaneChangeReason::kUserAction));
 }
 
 void AgentPaneManager::OnPaneNavigationCommitted(const std::string& pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   const PaneEntry& entry = *it->second;
@@ -1384,8 +1331,6 @@ void AgentPaneManager::OnPaneNavigationCommitted(const std::string& pane_id) {
 
 void AgentPaneManager::HandlePaneNavigatedAway(const std::string& pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!in_host_call_);
-  CHECK(!is_shutdown_);
   auto it = panes_.find(pane_id);
   if (it == panes_.end()) {
     return;

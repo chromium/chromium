@@ -926,10 +926,7 @@ void AgentService::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   origin_gating_registration_.reset();
 #if !BUILDFLAG(IS_ANDROID)
-  if (pane_manager_) {
-    pane_manager_->Shutdown();
-    pane_manager_.reset();
-  }
+  pane_manager_.reset();
   tab_group_coordinator_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   // Destroying the managers drops their pending `RequestAccess()` replies. The
