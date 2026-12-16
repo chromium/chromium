@@ -21,6 +21,7 @@
 #include "components/component_updater/component_updater_service.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/disk_space_status.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
@@ -119,9 +120,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
   void EnsureInitialization(BrokerInit::TaskCallback callback);
   // Escalates initialization on behalf of an active consumer.
   void EnsureConsumerInitialization(BrokerInit::TaskCallback callback);
-  // Refreshes stale disk-space status and runs `callback` once updated (or
-  // immediately if `asset_manager_` is not yet created or status is fresh).
-  void EnsureDiskSpaceEvaluated(base::OnceClosure callback);
+  // Called when `disk_space_status_` refreshes free disk space.
+  void OnDiskSpaceEvaluated();
   // Called by ManifestMonitor whenever the manifest or load error is updated.
   void OnManifestUpdated(
       base::expected<Manifest, Manifest::ParseError> manifest);
@@ -159,6 +159,10 @@ class ManifestBrokerState final : public OnDeviceCapability,
   const base::ElapsedTimer construction_timer_;
   raw_ref<PrefService> local_state_;
   std::unique_ptr<ManifestAssetManagerDelegate> delegate_;
+  DiskSpaceStatus disk_space_status_{
+      *delegate_,
+      base::BindRepeating(&ManifestBrokerState::OnDiskSpaceEvaluated,
+                          base::Unretained(this))};
   on_device_model::ServiceClient service_client_;
   base::CallbackListSubscription service_disconnect_subscription_;
   const raw_ptr<component_updater::ComponentUpdateService>

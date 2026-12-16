@@ -79,8 +79,8 @@ ManifestBrokerState::ManifestBrokerState(
               base::Unretained(this)),
           base::BindRepeating(&ManifestBrokerState::AddDownloadProgressObserver,
                               base::Unretained(this)),
-          base::BindRepeating(&ManifestBrokerState::EnsureDiskSpaceEvaluated,
-                              base::Unretained(this))),
+          base::BindRepeating(&DiskSpaceStatus::EnsureEvaluated,
+                              base::Unretained(&disk_space_status_))),
       performance_classifier_(&local_state, service_client_.GetSafeRef()),
       manifest_monitor_(local_state, performance_classifier_, *delegate_),
       manifest_validator_(access_controller_, model_broker_impl_) {
@@ -157,7 +157,7 @@ std::unique_ptr<OnDeviceSession> ManifestBrokerState::StartSession(
     if (unavailable_reason == mojom::ModelUnavailableReason::kUnknown ||
         unavailable_reason == mojom::ModelUnavailableReason::kTransientError) {
       EnsureInitialization(BrokerInit::TaskCallback());
-      EnsureDiskSpaceEvaluated(base::DoNothing());
+      disk_space_status_.EnsureEvaluated();
     }
     VLOG(1) << "Failed to create Session:" << reason;
     return nullptr;
@@ -225,7 +225,7 @@ void ManifestBrokerState::GetOnDeviceModelEligibilityAsync(
     return;
   }
   PromoteInitialization();
-  EnsureDiskSpaceEvaluated(base::BindOnce(
+  disk_space_status_.EnsureEvaluated(base::BindOnce(
       [](base::WeakPtr<ManifestBrokerState> self,
          BrokerInit::TaskCallback callback) {
         if (self) {
@@ -254,13 +254,9 @@ void ManifestBrokerState::EnsureInitialization(
   }
 }
 
-void ManifestBrokerState::EnsureDiskSpaceEvaluated(base::OnceClosure callback) {
+void ManifestBrokerState::OnDiskSpaceEvaluated() {
   if (asset_manager_) {
-    asset_manager_->EnsureDiskSpaceEvaluated(std::move(callback));
-    return;
-  }
-  if (callback) {
-    std::move(callback).Run();
+    asset_manager_->OnDiskSpaceEvaluated();
   }
 }
 
@@ -306,8 +302,12 @@ void ManifestBrokerState::OnManifestUpdated(
           &ManifestBrokerState::NotifyObserversOfBrokerStateChange,
           weak_ptr_factory_.GetWeakPtr()));
   if (!asset_manager_) {
+    // Evaluate disk space before constructing `asset_manager_` so synchronous
+    // `GetFreeDiskSpace()` implementations populate freshness before
+    // `ManifestAssetManager::UpdateRegistrations()` runs in the constructor.
+    disk_space_status_.EnsureEvaluated();
     asset_manager_ = std::make_unique<ManifestAssetManager>(
-        *local_state_, usage_tracker_, ledger_, *delegate_,
+        *local_state_, usage_tracker_, ledger_, disk_space_status_, *delegate_,
         component_update_service_, model_observers_, std::move(manifest_state));
   } else {
     asset_manager_->UpdateManifestState(std::move(manifest_state));

@@ -129,12 +129,14 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelMidSessionLowDiskRecoveryTime)
 
   // Constructs a ManifestAssetManager, and begins providing assets for the
-  // given `manifest_state`. `ledger`, `model_observers`, and other referenced
-  // objects are retained and must outlive `ManifestAssetManager`.
+  // given `manifest_state`. `ledger`, `disk_space_status`, `model_observers`,
+  // and other referenced objects are retained and must outlive
+  // `ManifestAssetManager`.
   ManifestAssetManager(
       PrefService& local_state,
       UsageTracker& usage_tracker,
       AssetLedger& ledger,
+      DiskSpaceStatus& disk_space_status,
       ManifestAssetManagerDelegate& delegate,
       component_updater::ComponentUpdateService* component_update_service,
       base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
@@ -167,9 +169,8 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // Refreshes all solutions for the current manifest state, if any.
   void RefreshSolutions();
 
-  // Ensures disk space status is fresh and registrations are updated before
-  // running `on_complete`.
-  void EnsureDiskSpaceEvaluated(base::OnceClosure on_complete);
+  // Called when `disk_space_status_` finishes an evaluation.
+  void OnDiskSpaceEvaluated();
 
   // Returns a list of assets for the broker state info.
   std::vector<mojom::BrokerAssetInfoPtr> GetBrokerAssets() const;
@@ -252,10 +253,6 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // manifest, or returns `std::nullopt` if `use_case` is unknown.
   std::optional<base::flat_set<std::string>> GetRequiredComponentIdsForUseCase(
       const std::string& use_case) const;
-
-  // Updates free disk space on the solution factory and calls
-  // `UpdateRegistrations()`.
-  void OnDiskSpaceEvaluated();
 
   // Records staging directory free disk space for a to-be-installed
   // foundational base model when registration completes.
@@ -356,13 +353,15 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // for the union of components in the manifest and persisted contexts.
   const raw_ref<AssetLedger> ledger_ GUARDED_BY_CONTEXT(sequence_checker_);
 
+  // Tracks the available free disk space, owned by `ManifestBrokerState`.
+  const raw_ref<DiskSpaceStatus> disk_space_status_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
   std::unordered_map<std::string, UseCaseProgressManager> progress_managers_
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   std::map<std::string, std::unique_ptr<ComponentDownloadObserver>>
       asset_download_observers_ GUARDED_BY_CONTEXT(sequence_checker_);
-
-  DiskSpaceStatus disk_space_status_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Most recent non-empty free disk space observation used to detect
   // mid-session downward crossings into the low-disk band.

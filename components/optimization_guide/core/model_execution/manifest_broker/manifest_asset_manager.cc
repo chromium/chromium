@@ -238,6 +238,7 @@ ManifestAssetManager::ManifestAssetManager(
     PrefService& local_state,
     UsageTracker& usage_tracker,
     AssetLedger& ledger,
+    DiskSpaceStatus& disk_space_status,
     ManifestAssetManagerDelegate& delegate,
     component_updater::ComponentUpdateService* component_update_service,
     base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
@@ -248,10 +249,10 @@ ManifestAssetManager::ManifestAssetManager(
       component_update_service_(component_update_service),
       model_observers_(model_observers),
       ledger_(ledger),
-      disk_space_status_(
-          delegate,
-          base::BindRepeating(&ManifestAssetManager::OnDiskSpaceEvaluated,
-                              base::Unretained(this))) {
+      disk_space_status_(disk_space_status),
+      last_observed_free_disk_space_(disk_space_status.IsFresh()
+                                         ? disk_space_status.free_space()
+                                         : std::nullopt) {
   delegate_->SetAssetManager(weak_ptr_factory_.GetWeakPtr());
 
   // Initialize with the initial manifest state. This will call
@@ -424,7 +425,7 @@ void ManifestAssetManager::UpdateManifestState(
     return GetRequiredComponentIdsForUseCase(use_case) != entry.component_ids;
   });
   if (std::optional<base::ByteSize> free_space =
-          disk_space_status_.free_space()) {
+          disk_space_status_->free_space()) {
     solution_factory().UpdateFreeDiskSpace(free_space);
   }
 
@@ -440,12 +441,6 @@ void ManifestAssetManager::UpdateManifestState(
 void ManifestAssetManager::RefreshSolutions() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   solution_factory().UpdateSolutions();
-}
-
-void ManifestAssetManager::EnsureDiskSpaceEvaluated(
-    base::OnceClosure on_complete) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  disk_space_status_.EnsureEvaluated(std::move(on_complete));
 }
 
 void ManifestAssetManager::OnPriorityIncrease(
@@ -485,8 +480,8 @@ void ManifestAssetManager::OnUserBlockingUsageRequested(
     }
     if (context->state() == ComponentState::kNotRegistered ||
         context->requested_version() != component->target_version()) {
-      if (!disk_space_status_.IsFresh() ||
-          disk_space_status_.IsSufficientForOnDemandInstall()) {
+      if (!disk_space_status_->IsFresh() ||
+          disk_space_status_->IsSufficientForOnDemandInstall()) {
         needs_registration_update = true;
         break;
       }
@@ -606,8 +601,8 @@ void ManifestAssetManager::OnDiskSpaceEvaluated() {
               "ManifestAssetManager::OnDiskSpaceEvaluated",
               perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  solution_factory().UpdateFreeDiskSpace(disk_space_status_.free_space());
-  UpdateMidSessionLowDiskState(disk_space_status_.free_space());
+  solution_factory().UpdateFreeDiskSpace(disk_space_status_->free_space());
+  UpdateMidSessionLowDiskState(disk_space_status_->free_space());
   UpdateRegistrations();
 }
 
@@ -619,7 +614,7 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_already_installed || !component ||
       component->target_version() != version ||
-      !disk_space_status_.IsSufficientForOnDemandInstall() ||
+      !disk_space_status_->IsSufficientForOnDemandInstall() ||
       !ShouldRetain(context)) {
     return;
   }
@@ -780,10 +775,10 @@ bool ManifestAssetManager::ShouldRetain(const ComponentContext& context) const {
 bool ManifestAssetManager::ShouldRegisterNewVersion(
     const ComponentContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(disk_space_status_.IsFresh());
-  if (!disk_space_status_.IsSufficientForOnDemandInstall()) {
+  DCHECK(disk_space_status_->IsFresh());
+  if (!disk_space_status_->IsSufficientForOnDemandInstall()) {
     if (std::optional<base::ByteSize> free_space =
-            disk_space_status_.free_space()) {
+            disk_space_status_->free_space()) {
       base::UmaHistogramCounts100(
           "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
           "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
@@ -799,7 +794,7 @@ bool ManifestAssetManager::ShouldInstallOrRetain(
     const ComponentContext& context,
     const proto::OnDemandComponent* component) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(disk_space_status_.IsFresh());
+  DCHECK(disk_space_status_->IsFresh());
   if (!component) {
     return false;
   }
@@ -838,7 +833,7 @@ bool ManifestAssetManager::CouldDownloadIgnoringUsage(
   }
   return (context.requested_version() == component->target_version() &&
           ShouldRetain(context)) ||
-         disk_space_status_.IsSufficientForOnDemandInstall();
+         disk_space_status_->IsSufficientForOnDemandInstall();
 }
 
 bool ManifestAssetManager::ShouldRequestForegroundDownload(
@@ -972,7 +967,7 @@ void ManifestAssetManager::UpdateRegistrations() {
   TRACE_EVENT("optimization_guide", "ManifestAssetManager::UpdateRegistrations",
               perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const bool needs_disk_evaluation = !disk_space_status_.IsFresh();
+  const bool needs_disk_evaluation = !disk_space_status_->IsFresh();
   const bool needs_foreground_evaluation =
       needs_disk_evaluation && AnyAssetIsUserBlockingAndNotReady();
   delegate_->SetDiskSpaceCheckPriority(
@@ -980,7 +975,7 @@ void ManifestAssetManager::UpdateRegistrations() {
       needs_foreground_evaluation);
   if (needs_disk_evaluation) {
     // Don't do anything yet, just refresh the disk space status.
-    disk_space_status_.EnsureEvaluated();
+    disk_space_status_->EnsureEvaluated();
     return;
   }
 
@@ -1228,7 +1223,7 @@ void ManifestAssetManager::OnMeteredConnectionChanged() {
         manifest().GetAssetByPublicKey(public_key);
     // Eagerly notify initialized components in settled states when disk space
     // is stale so eligibility updates before async disk evaluation finishes.
-    if (!disk_space_status_.IsFresh() && component &&
+    if (!disk_space_status_->IsFresh() && component &&
         solution_factory().IsAssetInitialized(context.asset_id()) &&
         context.ShouldNotifyFactory()) {
       NotifyFactory(public_key, context);
