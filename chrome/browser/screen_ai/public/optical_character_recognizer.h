@@ -73,7 +73,8 @@ class OpticalCharacterRecognizer
 
   bool StatusAvailableForTesting() { return ready_.has_value(); }
 
-  // Connects to the OCR service if not already connected.
+  // Connects to the OCR service if not already connected. Does nothing if the
+  // OCR has no handler, or if its handler has shut down.
   void MaybeConnectToOcrService();
 
   // Performs OCR on the given image and returns the results as a

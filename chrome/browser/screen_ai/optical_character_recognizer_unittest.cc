@@ -83,6 +83,24 @@ class ReadyOpticalCharacterRecognizer : public OpticalCharacterRecognizer {
   base::OnceClosure on_destroyed_;
 };
 
+// Calls `PerformOCR()` on the current sequence. Gives `callback` the answer,
+// and whether the answer came on this sequence.
+void PerformOcrOnCurrentSequence(
+    scoped_refptr<OpticalCharacterRecognizer> ocr,
+    base::OnceCallback<void(bool, mojom::VisualAnnotationPtr)> callback) {
+  ocr->PerformOCR(
+      SkBitmap(),
+      base::BindOnce(
+          [](scoped_refptr<base::SequencedTaskRunner> task_runner,
+             base::OnceCallback<void(bool, mojom::VisualAnnotationPtr)>
+                 callback,
+             mojom::VisualAnnotationPtr annotation) {
+            std::move(callback).Run(task_runner->RunsTasksInCurrentSequence(),
+                                    std::move(annotation));
+          },
+          base::SequencedTaskRunner::GetCurrentDefault(), std::move(callback)));
+}
+
 }  // namespace
 
 // Normally a recognizer asks its OCR service handler to start the service, and
@@ -231,6 +249,47 @@ TEST_F(OpticalCharacterRecognizerTest, HandlerShutdownDropsLastReference) {
 
   profile.reset();
   EXPECT_TRUE(destroyed.IsReady());
+}
+
+// A recognizer without a handler has no service to connect to.
+TEST_F(OpticalCharacterRecognizerTest, DoesNotConnectWithoutHandler) {
+  base::test::TestFuture<bool> status;
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      OpticalCharacterRecognizer::CreateWithStatusCallback(
+          /*handler=*/nullptr, mojom::OcrClientType::kTest,
+          status.GetCallback());
+  ASSERT_FALSE(status.Get());
+
+  ocr->MaybeConnectToOcrService();
+  EXPECT_FALSE(ocr->is_connected());
+}
+
+// A client on another sequence checks `is_ready()` there. The recognizer then
+// posts the request to the UI thread. Here the handler shuts down before the
+// UI thread gets to the request. The recognizer answers without the service,
+// on the sequence of the client.
+TEST_F(OpticalCharacterRecognizerTest,
+       PerformOcrFromOtherSequenceWhenHandlerShutsDown) {
+  auto profile = std::make_unique<TestingProfile>();
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  ASSERT_TRUE(handler);
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      base::MakeRefCounted<ReadyOpticalCharacterRecognizer>(handler);
+  ASSERT_TRUE(ocr->is_ready());
+
+  base::test::TestFuture<bool, mojom::VisualAnnotationPtr> result;
+  base::ThreadPool::CreateSequencedTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&PerformOcrOnCurrentSequence, ocr,
+                                result.GetSequenceBoundCallback()));
+  // Wait until the client has called. Its request is then in the queue of
+  // the UI thread, which is this thread, so it has not run yet.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  profile.reset();
+
+  auto [on_client_sequence, annotation] = result.Take();
+  EXPECT_TRUE(on_client_sequence);
+  ASSERT_TRUE(annotation);
+  EXPECT_TRUE(annotation->lines.empty());
 }
 
 }  // namespace screen_ai

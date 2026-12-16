@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -124,6 +125,12 @@ void OpticalCharacterRecognizer::OnOcrDisconnected() {
 }
 
 void OpticalCharacterRecognizer::MaybeConnectToOcrService() {
+  // Without a handler there is no service to connect to. Such a recognizer is
+  // never ready, and every request checks that first.
+  if (!handler_) {
+    CHECK(!is_ready());
+    return;
+  }
   if (is_connected()) {
     return;
   }
@@ -188,6 +195,12 @@ void OpticalCharacterRecognizer::PerformOCR(
           [](scoped_refptr<OpticalCharacterRecognizer> ocr,
              const SkBitmap& image,
              base::OnceCallback<void(mojom::VisualAnnotationPtr)> callback) {
+            // The handler can shut down between the check on the calling
+            // sequence and this task.
+            if (!ocr->is_ready()) {
+              std::move(callback).Run(mojom::VisualAnnotation::New());
+              return;
+            }
             ocr->MaybeConnectToOcrService();
             (*ocr->screen_ai_annotator_)
                 ->PerformOcrAndReturnAnnotation(image, std::move(callback));
