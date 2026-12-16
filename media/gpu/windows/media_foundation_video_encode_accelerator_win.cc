@@ -20,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/bits.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/heap_array.h"
 #include "base/features.h"
@@ -154,23 +153,19 @@ uint32_t AdjustBitrateToFrameRate(uint32_t bitrate,
   return bitrate * configured_framerate / requested_framerate;
 }
 
-// Computes the bitrate corresponding to uncompressed 8-bit 4:2:0 (NV12) frames
-// (12 bits per macroblock-aligned pixel = 1.5 bytes/pixel) at
-// `configured_framerate`. Used to cap AMD H.264 HMFT CBR bitrates so CBR filler
-// padding stays safely below the driver's internal 2.5 bytes/pixel ring-wrap
-// reassembly buffer (https://crbug.com/593747923).
-uint32_t MaxRawNV12Bitrate(const gfx::Size& frame_size,
-                           uint32_t configured_framerate) {
+// Computes the maximum CBR bitrate for AMD HMFT encoders (3 bits per pixel at
+// `configured_framerate`) so CBR filler padding stays within internal driver
+// buffer limits (https://crbug.com/593747923, https://crbug.com/596678254).
+uint32_t MaxAmdCbrBitrate(const gfx::Size& frame_size,
+                          uint32_t configured_framerate) {
   if (frame_size.IsEmpty() || configured_framerate == 0u) {
     return 0u;
   }
-  constexpr uint64_t kRawNV12BitsPerPixel = 12;
-  const uint64_t coded_width = base::bits::AlignUp(
-      base::checked_cast<uint64_t>(frame_size.width()), uint64_t{16});
-  const uint64_t coded_height = base::bits::AlignUp(
-      base::checked_cast<uint64_t>(frame_size.height()), uint64_t{16});
-  return base::ClampedNumeric<uint64_t>(coded_width) * coded_height *
-         kRawNV12BitsPerPixel * configured_framerate;
+  constexpr uint64_t kMaxAmdCbrBitsPerPixel = 3;
+  const uint64_t width = base::checked_cast<uint64_t>(frame_size.width());
+  const uint64_t height = base::checked_cast<uint64_t>(frame_size.height());
+  return base::ClampedNumeric<uint64_t>(width) * height *
+         kMaxAmdCbrBitsPerPixel * configured_framerate;
 }
 
 VideoRateControlWrapper::RateControlConfig CreateRateControllerConfig(
@@ -466,6 +461,7 @@ bool MediaFoundationVideoEncodeAccelerator::
                     ? framerate
                     : kDefaultFrameRateNumerator / kDefaultFrameRateDenominator;
   bitrate_allocation_ = BitrateToBitrateAllocation(bitrate);
+  SetSWRateControl();
   return SetEncoderModes() &&
          InitializeInputOutputParameters(output_profile, is_constrained_h264);
 }
@@ -1325,7 +1321,7 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
                        "Couldn't set output frame size: " + PrintHr(hr)});
     return false;
   }
-  if (ShouldClampAmdH264CbrBitrate()) {
+  if (ShouldClampAmdCbrBitrate()) {
     UINT32 bitrate = GetAdjustedBitrate(bitrate_allocation_.GetSumBps(),
                                         configured_frame_rate_);
     if (bitrate > 0) {
@@ -1996,17 +1992,15 @@ void MediaFoundationVideoEncodeAccelerator::SetSWRateControl() {
   }
 }
 
-bool MediaFoundationVideoEncodeAccelerator::ShouldClampAmdH264CbrBitrate()
-    const {
-  return vendor_ == DriverVendor::kAMD && codec_ == VideoCodec::kH264 &&
-         !rate_ctrl_ &&
+bool MediaFoundationVideoEncodeAccelerator::ShouldClampAmdCbrBitrate() const {
+  return vendor_ == DriverVendor::kAMD && !rate_ctrl_ &&
          bitrate_allocation_.GetMode() == Bitrate::Mode::kConstant;
 }
 
 uint32_t MediaFoundationVideoEncodeAccelerator::GetAdjustedBitrate(
     uint32_t bitrate_bps,
     uint32_t configured_framerate) const {
-  if (!ShouldClampAmdH264CbrBitrate()) {
+  if (!ShouldClampAmdCbrBitrate()) {
     return AdjustBitrateToFrameRate(bitrate_bps, configured_framerate,
                                     frame_rate_);
   }
@@ -2015,13 +2009,13 @@ uint32_t MediaFoundationVideoEncodeAccelerator::GetAdjustedBitrate(
     return 0u;
   }
 
-  // Use 64-bit saturated scaling in the AMD H.264 CBR path to avoid 32-bit
-  // overflow when scaling bitrates across framerate drops (fixing overflow in
+  // Use 64-bit saturated scaling in the AMD CBR path to avoid 32-bit overflow
+  // when scaling bitrates across framerate drops (fixing overflow in
   // AdjustBitrateToFrameRate() globally is deferred to a follow-up CL).
   const uint32_t adjusted = base::saturated_cast<uint32_t>(
       uint64_t{bitrate_bps} * configured_framerate / frame_rate_);
   return std::min(adjusted,
-                  MaxRawNV12Bitrate(input_visible_size_, configured_framerate));
+                  MaxAmdCbrBitrate(input_visible_size_, configured_framerate));
 }
 
 bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
@@ -2098,12 +2092,12 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
 
   if (!rate_ctrl_ &&
       bitrate_allocation_.GetMode() != Bitrate::Mode::kExternal) {
-    // For AMD H.264 CBR, use `frame_rate_` since `configured_frame_rate_` has
-    // not been updated by `InitializeInputOutputParameters()` yet; otherwise
-    // the raw NV12 cap would use the default 30 fps instead of the configured
-    // output framerate.
+    // For AMD CBR, use `frame_rate_` since `configured_frame_rate_` has not
+    // been updated by `InitializeInputOutputParameters()` yet; otherwise the
+    // bitrate cap would use the default 30 fps instead of the configured output
+    // framerate.
     const uint32_t effective_configured_framerate =
-        ShouldClampAmdH264CbrBitrate() ? frame_rate_ : configured_frame_rate_;
+        ShouldClampAmdCbrBitrate() ? frame_rate_ : configured_frame_rate_;
     var.ulVal = GetAdjustedBitrate(bitrate_allocation_.GetSumBps(),
                                    effective_configured_framerate);
     DVLOG(3) << "bitrate_allocation_.GetSumBps() is "
