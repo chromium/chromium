@@ -749,6 +749,7 @@ robolectric_binary("content_junit_tests") {
     "junit/src/org/chromium/content/browser/ScreenOrientationProviderImplTest.java",
     "junit/src/org/chromium/content/browser/SpareChildConnectionTest.java",
     "junit/src/org/chromium/content/browser/SpeechRecognitionImplTest.java",
+    "junit/src/org/chromium/content/browser/TtsPlatformImplTest.java",
     "junit/src/org/chromium/content/browser/WindowEventObserverManagerTest.java",
     "junit/src/org/chromium/content/browser/accessibility/AccessibilityNodeInfoBuilderTest.java",
     "junit/src/org/chromium/content/browser/accessibility/AccessibilityNodeInfoUtilsUnitTest.java",

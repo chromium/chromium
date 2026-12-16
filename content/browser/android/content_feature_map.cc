@@ -70,6 +70,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kFedCmNativeIdPs,
     &features::kHidePastePopupOnGSB,
     &features::kNoSelectionMenuCaching,
+    &features::kOffThreadAndroidTtsBinding,
     &features::kPrefetchOffTheMainThread,
     &features::kPreviewHandwritingGesture,
     &features::kReduceGpuPriorityOnBackground,

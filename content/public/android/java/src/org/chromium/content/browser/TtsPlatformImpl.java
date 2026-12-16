@@ -4,15 +4,19 @@
 
 package org.chromium.content.browser;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.text.TextUtils;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.LocaleUtils;
 import org.chromium.base.TraceEvent;
@@ -21,6 +25,8 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.content.common.ContentInternalFeatures;
+import org.chromium.content_public.browser.ContentFeatureMap;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,17 +35,21 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * This class is the Java counterpart to the C++ TtsPlatformImplAndroid class.
- * It implements the Android-native text-to-speech code to support the web
- * speech synthesis API.
+ * This class is the Java counterpart to the C++ TtsPlatformImplAndroid class. It implements the
+ * Android-native text-to-speech code to support the web speech synthesis API.
  *
- * Threading model note: all calls from C++ must happen on the UI thread.
- * Callbacks from Android may happen on a different thread, so we always
- * use PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, ...)  when calling back to C++.
+ * <p>Threading model note: all calls from C++ must happen on the UI thread. Callbacks from Android
+ * may happen on a different thread, so we always use PostTask.runOrPostTask(TaskTraits.UI_DEFAULT,
+ * ...) when calling back to C++.
  */
 @JNINamespace("content")
 @NullMarked
 class TtsPlatformImpl {
+    @VisibleForTesting
+    interface TextToSpeechFactory {
+        TextToSpeech create(Context context, TextToSpeech.OnInitListener listener);
+    }
+
     private static class TtsVoice {
         private final String mName;
         private final String mLanguage;
@@ -85,9 +95,10 @@ class TtsPlatformImpl {
     }
 
     private static class TtsEngine {
-        private final @Nullable TextToSpeech mTextToSpeech;
+        private @Nullable TextToSpeech mTextToSpeech;
         private @Nullable List<TtsVoice> mVoices;
         private boolean mInitialized;
+        private boolean mInitSucceeded;
         private @Nullable String mCurrentLanguage;
         private @Nullable PendingUtterance mPendingUtterance;
         private long mNativeTtsPlatformImplAndroid;
@@ -96,10 +107,19 @@ class TtsPlatformImpl {
         private TtsEngine(long nativeTtsPlatformImplAndroid) {
             mNativeTtsPlatformImplAndroid = nativeTtsPlatformImplAndroid;
             mInitialized = false;
+        }
+
+        private void startDefault(
+                Callback<@Nullable TextToSpeech> onTtsAttached, TextToSpeechFactory ttsFactory) {
+            if (ContentFeatureMap.isEnabled(
+                    ContentInternalFeatures.OFF_THREAD_ANDROID_TTS_BINDING)) {
+                startDefaultAsync(onTtsAttached, ttsFactory);
+                return;
+            }
             TextToSpeech tts = null;
             try {
                 tts =
-                        new TextToSpeech(
+                        ttsFactory.create(
                                 ContextUtils.getApplicationContext(),
                                 status -> {
                                     if (status == TextToSpeech.SUCCESS) {
@@ -111,6 +131,58 @@ class TtsPlatformImpl {
                 // Ignore exception if binding to TTS service fails.
             }
             mTextToSpeech = tts;
+            onTtsAttached.onResult(tts);
+        }
+
+        private void startDefaultAsync(
+                Callback<@Nullable TextToSpeech> onTtsAttached, TextToSpeechFactory ttsFactory) {
+            PostTask.postTask(
+                    TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                    () -> createDefaultTtsInBackground(onTtsAttached, ttsFactory));
+        }
+
+        private void createDefaultTtsInBackground(
+                Callback<@Nullable TextToSpeech> onTtsAttached, TextToSpeechFactory ttsFactory) {
+            TextToSpeech.OnInitListener initListener =
+                    status -> postDefaultInitCallback(status == TextToSpeech.SUCCESS);
+
+            TextToSpeech tts = null;
+            try (var ignored = TraceEvent.scoped("TtsEngine:create_default_async")) {
+                tts = ttsFactory.create(ContextUtils.getApplicationContext(), initListener);
+            } catch (Exception e) {
+                // Ignore exception if binding to TTS service fails.
+            }
+
+            TextToSpeech createdTts = tts;
+            PostTask.postTask(
+                    TaskTraits.UI_DEFAULT,
+                    () -> onDefaultCreationComplete(createdTts, onTtsAttached));
+        }
+
+        private void postDefaultInitCallback(boolean succeeded) {
+            PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, () -> onDefaultInitCallback(succeeded));
+        }
+
+        private void onDefaultCreationComplete(
+                @Nullable TextToSpeech tts, Callback<@Nullable TextToSpeech> onTtsAttached) {
+            if (mNativeTtsPlatformImplAndroid == 0) {
+                if (tts != null) tts.shutdown();
+                return;
+            }
+            if (tts == null) return;
+            mTextToSpeech = tts;
+            onTtsAttached.onResult(tts);
+            if (mInitSucceeded) {
+                initializeDefault();
+            }
+        }
+
+        private void onDefaultInitCallback(boolean succeeded) {
+            if (!succeeded || mInitSucceeded) return;
+            mInitSucceeded = true;
+            if (mNativeTtsPlatformImplAndroid != 0 && mTextToSpeech != null) {
+                initializeDefault();
+            }
         }
 
         /**
@@ -258,11 +330,11 @@ class TtsPlatformImpl {
     private final TtsEngine mDefaultTtsEngine;
     private final Map<String, TtsEngine> mNonDefaultTtsEnginesMap;
 
-    private TtsPlatformImpl(long nativeTtsPlatformImplAndroid) {
+    private TtsPlatformImpl(long nativeTtsPlatformImplAndroid, TextToSpeechFactory ttsFactory) {
         mNativeTtsPlatformImplAndroid = nativeTtsPlatformImplAndroid;
         mDefaultTtsEngine = new TtsEngine(mNativeTtsPlatformImplAndroid);
         mNonDefaultTtsEnginesMap = new HashMap<String, TtsEngine>();
-        addOnUtteranceProgressListener(mDefaultTtsEngine.getTextToSpeech());
+        mDefaultTtsEngine.startDefault(this::addOnUtteranceProgressListener, ttsFactory);
     }
 
     private boolean isEngineInstalled(String engineId) {
@@ -294,40 +366,47 @@ class TtsPlatformImpl {
     }
 
     /**
-     * Create a TtsPlatformImpl object, which is owned by TtsPlatformImplAndroid
-     * on the C++ side.
-     *  @param nativeTtsPlatformImplAndroid The C++ object that owns us.
+     * Create a TtsPlatformImpl object, which is owned by TtsPlatformImplAndroid on the C++ side.
      *
+     * @param nativeTtsPlatformImplAndroid The C++ object that owns us.
      */
     @CalledByNative
     private static TtsPlatformImpl create(long nativeTtsPlatformImplAndroid) {
-        return new TtsPlatformImpl(nativeTtsPlatformImplAndroid);
+        return new TtsPlatformImpl(nativeTtsPlatformImplAndroid, TextToSpeech::new);
+    }
+
+    static TtsPlatformImpl createForTesting(
+            long nativeTtsPlatformImplAndroid, TextToSpeechFactory ttsFactory) {
+        return new TtsPlatformImpl(nativeTtsPlatformImplAndroid, ttsFactory);
     }
 
     /**
      * Called when our C++ counterpoint is deleted. Clear the handle to our native C++ object,
      * ensuring it's never called.
      */
+    @VisibleForTesting
     @CalledByNative
-    private void destroy() {
+    void destroy() {
         mNativeTtsPlatformImplAndroid = 0;
         mDefaultTtsEngine.clearNativePtr();
     }
 
     /**
-     * @return true if our TextToSpeech object is initialized and we've
-     * finished scanning the list of voices.
+     * @return true if our TextToSpeech object is initialized and we've finished scanning the list
+     *     of voices.
      */
+    @VisibleForTesting
     @CalledByNative
-    private boolean isInitialized() {
+    boolean isInitialized() {
         return mDefaultTtsEngine.isInitialized();
     }
 
     /**
      * @return the number of voices.
      */
+    @VisibleForTesting
     @CalledByNative
-    private int getVoiceCount() {
+    int getVoiceCount() {
         assert mDefaultTtsEngine.isInitialized();
         return mDefaultTtsEngine.getVoices().size();
     }
@@ -351,23 +430,22 @@ class TtsPlatformImpl {
     }
 
     /**
-     * Attempt to start speaking an utterance. If it returns true, will call back on
-     * start and end.
+     * Attempt to start speaking an utterance. If it returns true, will call back on start and end.
      *
-     * @param utteranceId A unique id for this utterance so that callbacks can be tied
-     *     to a particular utterance.
+     * @param utteranceId A unique id for this utterance so that callbacks can be tied to a
+     *     particular utterance.
      * @param text The text to speak.
      * @param lang The language code for the text (e.g., "en-US").
-     * @param engineId The ID of the underlying TTS engine to use for this utterance.
-     *     If not specified or we are unable to create the engine, we use the default
-     *     engine.
+     * @param engineId The ID of the underlying TTS engine to use for this utterance. If not
+     *     specified or we are unable to create the engine, we use the default engine.
      * @param rate The speech rate, in the units expected by Android TextToSpeech.
      * @param pitch The speech pitch, in the units expected by Android TextToSpeech.
      * @param volume The speech volume, in the units expected by Android TextToSpeech.
      * @return true on success.
      */
+    @VisibleForTesting
     @CalledByNative
-    private boolean speak(
+    boolean speak(
             int utteranceId,
             String text,
             String lang,
@@ -389,8 +467,9 @@ class TtsPlatformImpl {
     }
 
     /** Stop the current utterance. */
+    @VisibleForTesting
     @CalledByNative
-    private void stop() {
+    void stop() {
         mDefaultTtsEngine.stop();
         for (Map.Entry<String, TtsEngine> entry : mNonDefaultTtsEnginesMap.entrySet()) {
             entry.getValue().stop();
