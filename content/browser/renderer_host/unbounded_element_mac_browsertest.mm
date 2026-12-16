@@ -527,6 +527,41 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedZOrderTest,
   EXPECT_EQ(1, recorder.TakeDismissCount());
   [file_menu removeItem:test_menu_item];
 
+  // Page zoom shortcuts (Cmd+-, Cmd++, Cmd+0) dispatched via commandDispatch:
+  // do not dismiss the surface, while extra modifiers (e.g. Cmd+Option+-) still
+  // dismiss.
+  struct ZoomTestCase {
+    NSString* key_equivalent;
+    NSEventModifierFlags menu_modifiers;
+    ui::KeyboardCode key_code;
+    NSEventModifierFlags event_modifiers;
+    int expected_dismiss_count;
+  };
+  const ZoomTestCase zoom_cases[] = {
+      {@"-", NSEventModifierFlagCommand, ui::VKEY_OEM_MINUS,
+       NSEventModifierFlagCommand, 0},
+      {@"+", NSEventModifierFlagCommand, ui::VKEY_OEM_PLUS,
+       NSEventModifierFlagCommand | NSEventModifierFlagShift, 0},
+      {@"0", NSEventModifierFlagCommand, ui::VKEY_0, NSEventModifierFlagCommand,
+       0},
+      {@"-", NSEventModifierFlagCommand | NSEventModifierFlagOption,
+       ui::VKEY_OEM_MINUS,
+       NSEventModifierFlagCommand | NSEventModifierFlagOption, 1},
+  };
+  for (const auto& test_case : zoom_cases) {
+    NSMenuItem* zoom_item =
+        [[NSMenuItem alloc] initWithTitle:@"Zoom Command"
+                                   action:@selector(commandDispatch:)
+                            keyEquivalent:test_case.key_equivalent];
+    zoom_item.keyEquivalentModifierMask = test_case.menu_modifiers;
+    [file_menu addItem:zoom_item];
+    [NSApp sendEvent:cocoa_test_event_utils::SynthesizeKeyEvent(
+                         parent_nswindow, /*keyDown=*/true, test_case.key_code,
+                         test_case.event_modifiers)];
+    EXPECT_EQ(test_case.expected_dismiss_count, recorder.TakeDismissCount());
+    [file_menu removeItem:zoom_item];
+  }
+
   // A key-down while focus is in other browser UI in the same window (e.g. the
   // omnibox) dismisses the surface.
   FocusableTestView* other_view =

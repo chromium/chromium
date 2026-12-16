@@ -349,6 +349,26 @@ bool IsEditingAction(SEL action) {
          action == @selector(redo:) || action == @selector(delete:);
 }
 
+// TODO(crbug.com/567606684): Mirrors Chrome's zoom menu items in
+// chrome/browser/ui/cocoa/accelerators_cocoa.mm (and IsZoomShortcut() in
+// render_widget_host_impl.cc). Delegate to the embedder if non-Chrome
+// embedders adopt unbounded elements or if zoom shortcuts diverge.
+bool IsZoomCommand(NSMenuItem* item) {
+  if (item.action != @selector(commandDispatch:)) {
+    return false;
+  }
+  const NSEventModifierFlags modifiers =
+      item.keyEquivalentModifierMask &
+      (NSEventModifierFlagDeviceIndependentFlagsMask &
+       ~NSEventModifierFlagShift);
+  if (modifiers != NSEventModifierFlagCommand) {
+    return false;
+  }
+  NSString* key = item.keyEquivalent;
+  return [key isEqualToString:@"-"] || [key isEqualToString:@"+"] ||
+         [key isEqualToString:@"="] || [key isEqualToString:@"0"];
+}
+
 // Returns true if `event`, seen by the local event monitor, should dismiss
 // the unbounded surface shown in `surface_window` for `owner_view`.
 bool ShouldDismissForLocalEvent(NSEvent* event,
@@ -367,11 +387,12 @@ bool ShouldDismissForLocalEvent(NSEvent* event,
     // RenderWidgetHostViewCocoa or RenderWidgetHostImpl. When a menu item in
     // the main menu matches this event, dismiss the surface for browser
     // commands, but avoid dismissing on text editing commands (e.g. Cmd+C,
-    // Cmd+V, Cmd+X, Cmd+A, Cmd+Z) or unhandled shortcuts.
+    // Cmd+V, Cmd+X, Cmd+A, Cmd+Z), page zoom commands (Cmd+-, Cmd++, Cmd+0),
+    // or unhandled shortcuts.
     if ((event.modifierFlags & NSEventModifierFlagCommand) != 0) {
       NSMenuItem* item =
           [[NSApp mainMenu] cr_menuItemForKeyEquivalentEvent:event];
-      if (item && !IsEditingAction(item.action)) {
+      if (item && !IsEditingAction(item.action) && !IsZoomCommand(item)) {
         return true;
       }
       return false;

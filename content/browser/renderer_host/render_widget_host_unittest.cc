@@ -2412,6 +2412,39 @@ TEST_F(RenderWidgetHostTest,
       blink::mojom::InputEventResultState::kNotConsumed);
   EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
 
+  // Handled browser zoom shortcuts (Cmd/Ctrl + -, +, 0) must not dismiss,
+  // while adding Alt/Option still dismisses.
+  delegate_->set_prehandle_keyboard_event_result(
+      KeyboardEventProcessingResult::HANDLED);
+#if BUILDFLAG(IS_MAC)
+  constexpr int kPrimaryModifier = WebInputEvent::kMetaKey;
+#else
+  constexpr int kPrimaryModifier = WebInputEvent::kControlKey;
+#endif
+  for (ui::KeyboardCode key_code :
+       {ui::VKEY_OEM_MINUS, ui::VKEY_SUBTRACT, ui::VKEY_OEM_PLUS, ui::VKEY_ADD,
+        ui::VKEY_0, ui::VKEY_NUMPAD0}) {
+    auto zoom_event = CreateNativeWebKeyboardEvent(
+        WebInputEvent::Type::kRawKeyDown, key_code);
+    zoom_event.SetModifiers(kPrimaryModifier);
+    host_->ForwardKeyboardEvent(zoom_event);
+    EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  }
+  {
+    auto shift_plus_event = CreateNativeWebKeyboardEvent(
+        WebInputEvent::Type::kRawKeyDown, ui::VKEY_OEM_PLUS);
+    shift_plus_event.SetModifiers(kPrimaryModifier | WebInputEvent::kShiftKey);
+    host_->ForwardKeyboardEvent(shift_plus_event);
+    EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  }
+  {
+    auto alt_minus_event = CreateNativeWebKeyboardEvent(
+        WebInputEvent::Type::kRawKeyDown, ui::VKEY_OEM_MINUS);
+    alt_minus_event.SetModifiers(kPrimaryModifier | WebInputEvent::kAltKey);
+    host_->ForwardKeyboardEvent(alt_minus_event);
+    EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  }
+
   delegate_->set_prehandle_keyboard_event_result(std::nullopt);
 
   // Synchronous destruction of the host/view during PreHandleKeyboardEvent

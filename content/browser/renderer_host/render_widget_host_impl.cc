@@ -430,12 +430,44 @@ bool HasActiveUnboundedSurface(RenderWidgetHostImpl& host) {
   return root_view && root_view->HasActiveUnboundedSurface();
 }
 
+// TODO(crbug.com/567606684): Mirrors Chrome's zoom accelerators in
+// chrome/browser/ui/accelerator_table.cc and
+// chrome/browser/ui/cocoa/accelerators_cocoa.mm (and IsZoomCommand() in
+// unbounded_surface_window_mac.mm). Delegate to the embedder instead of
+// duplicating zoom key bindings in content/ if non-Chrome embedders adopt
+// unbounded elements or if accelerators diverge.
+bool IsZoomShortcut(const input::NativeWebKeyboardEvent& key_event) {
+  const int modifiers = key_event.GetModifiers() &
+                        (WebInputEvent::kControlKey | WebInputEvent::kAltKey |
+                         WebInputEvent::kMetaKey);
+#if BUILDFLAG(IS_MAC)
+  constexpr int kPrimaryModifier = WebInputEvent::kMetaKey;
+#else
+  constexpr int kPrimaryModifier = WebInputEvent::kControlKey;
+#endif
+  if (modifiers != kPrimaryModifier) {
+    return false;
+  }
+  switch (key_event.windows_key_code) {
+    case ui::VKEY_OEM_MINUS:
+    case ui::VKEY_SUBTRACT:
+    case ui::VKEY_OEM_PLUS:
+    case ui::VKEY_ADD:
+    case ui::VKEY_0:
+    case ui::VKEY_NUMPAD0:
+      return true;
+    default:
+      return false;
+  }
+}
+
 // Dismisses the active unbounded surface of `host`'s root view, if any, for a
 // keydown. Returns true if a dismissal was requested.
 bool DismissUnboundedSurfaceOnKeyDown(
     base::WeakPtr<RenderWidgetHostImpl> host,
     const input::NativeWebKeyboardEvent& key_event) {
-  if (!host || !IsKeyDown(key_event) || !HasActiveUnboundedSurface(*host)) {
+  if (!host || !IsKeyDown(key_event) || !HasActiveUnboundedSurface(*host) ||
+      IsZoomShortcut(key_event)) {
     return false;
   }
   host->GetView()->GetRootView()->DismissUnboundedSurface();
