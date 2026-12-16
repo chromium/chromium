@@ -22,7 +22,7 @@ import "components/sharing_message/proto/actuator_downstream_message.proto";
 
 // Payload for a control command that is processed internally by the channel
 // (when the PayloadType is `..._CONTROL_COMMAND` typed).
-// Next ID: 7
+// Next ID: 10
 message ControlCommand {
   oneof command {
     CloseChannel close_channel = 1;
@@ -34,6 +34,13 @@ message ControlCommand {
     // Client-to-server notification that a requested upstream envelope is no
     // longer available in Chrome's replay buffer.
     UpstreamUnavailable upstream_unavailable = 6;
+    // Field 7 is assigned on the server.
+    // Server-to-client request asking an active Chrome session to reconnect
+    // its WatchSessions stream.
+    ReconnectSession reconnect_session = 8;
+    // Client-to-server confirmation that an active Chrome session processed
+    // ReconnectSession.
+    ReconnectSessionAck reconnect_session_ack = 9;
   }
   // Closes the channel between the client and the server.
   message CloseChannel {}
@@ -71,6 +78,13 @@ message ControlCommand {
     }
     Reason reason = 1;
   }
+
+  // Asks an active Chrome session to reconnect its WatchSessions stream.
+  message ReconnectSession {}
+
+  // Confirmation sent from Chrome to server that ReconnectSession was
+  // processed.
+  message ReconnectSessionAck {}
 }
 
 // Synthetic end-to-end transport probe payload (when the PayloadType is

@@ -87,6 +87,25 @@ void ControlTransportHandler::OnMessage(PayloadType payload_type,
           DownstreamControlCommand::kUpstreamUnavailable);
       DLOG(WARNING) << "Ignoring unexpected downstream UpstreamUnavailable";
       break;
+    case browser_actuator::ControlCommand::kReconnectSession: {
+      RecordDownstreamControlCommand(
+          DownstreamControlCommand::kReconnectSession);
+      browser_actuator::ControlCommand command_ack;
+      command_ack.mutable_reconnect_session_ack();
+      auto result = SendUpstreamMessage(PayloadType::kControl, command_ack);
+      if (!result.has_value()) {
+        DLOG(ERROR) << "Failed to send ReconnectSessionAck: "
+                    << static_cast<int>(result.error());
+      }
+      break;
+    }
+    case browser_actuator::ControlCommand::kReconnectSessionAck:
+      // `ReconnectSessionAck` is Chrome -> server only; ignore if received
+      // downstream.
+      RecordDownstreamControlCommand(
+          DownstreamControlCommand::kReconnectSessionAck);
+      DLOG(WARNING) << "Ignoring unexpected downstream ReconnectSessionAck";
+      break;
     case browser_actuator::ControlCommand::COMMAND_NOT_SET:
       RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
       DLOG(WARNING) << "Received unexpected command case, skipping: "

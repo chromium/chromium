@@ -34,6 +34,8 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="StartSessionAck"/>
   <int value="5" label="ResendUpstream"/>
   <int value="6" label="UpstreamUnavailable"/>
+  <int value="8" label="ReconnectSession"/>
+  <int value="9" label="ReconnectSessionAck"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:DownstreamControlCommand) -->
