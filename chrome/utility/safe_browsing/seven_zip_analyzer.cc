@@ -27,8 +27,7 @@ SevenZipAnalyzer::SevenZipAnalyzer() = default;
 SevenZipAnalyzer::~SevenZipAnalyzer() = default;
 
 void SevenZipAnalyzer::OnOpenError(seven_zip::Result result) {
-  results()->success = false;
-  results()->analysis_result = ArchiveAnalysisResult::kFailedToOpen;
+  RecordResult(ArchiveAnalysisResult::kFailedToOpen);
   results()->encryption_info.is_encrypted |=
       result == seven_zip::Result::kEncryptedHeaders;
   if (IsTopLevelArchive()) {
@@ -60,8 +59,9 @@ bool SevenZipAnalyzer::OnEntry(const seven_zip::EntryInfo& entry,
       temp_file_.Duplicate(), {0, static_cast<size_t>(entry.file_size)},
       base::MemoryMappedFile::READ_WRITE_EXTEND);
   if (!mapped_file_ok) {
-    results()->success = false;
-    results()->analysis_result = ArchiveAnalysisResult::kUnknown;
+    // Returning `false` aborts `SevenZipReader::Extract()` mid-iteration and
+    // skips any remaining entries, so record a sticky iteration failure.
+    RecordResult(ArchiveAnalysisResult::kFailedDuringIteration);
     return false;
   }
 
@@ -96,8 +96,9 @@ bool SevenZipAnalyzer::EntryDone(seven_zip::Result result,
   } else {
     // If an unencrypted entry failed to unpack, mark the entire archive
     // analysis as failed so we do not report it as a valid archive.
-    results()->success = false;
-    results()->analysis_result = ArchiveAnalysisResult::kFailedDuringIteration;
+    RecordResult(result == seven_zip::Result::kDiskFull
+                     ? ArchiveAnalysisResult::kDiskError
+                     : ArchiveAnalysisResult::kFailedDuringIteration);
   }
 
   return true;
@@ -141,15 +142,12 @@ void SevenZipAnalyzer::OnGetTempFile(base::File temp_file) {
     return;
   }
 
-  results()->success = true;
-  results()->analysis_result = ArchiveAnalysisResult::kValid;
-
   reader_ =
       seven_zip::SevenZipReader::Create(std::move(GetArchiveFile()), *this);
   if (!reader_) {
-    // We will have been notified through OnOpenError and updated `results_`
-    // appropriately
-    InitComplete(results()->analysis_result);
+    // We will have been notified through OnOpenError and updated encryption
+    // info appropriately.
+    InitComplete(ArchiveAnalysisResult::kFailedToOpen);
     return;
   }
 

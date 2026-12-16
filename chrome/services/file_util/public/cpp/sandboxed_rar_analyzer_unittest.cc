@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/base_paths.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file.h"
@@ -884,6 +885,27 @@ void FinishRar5Archive(std::vector<uint8_t>& archive) {
   AppendRar5Header(archive, kRar5HeaderTypeEnd, /*hflags=*/0, kRar5ZeroVint);
 }
 
+void AppendRar5StoredFileEntry(std::vector<uint8_t>& out,
+                               std::string_view name,
+                               base::span<const uint8_t> data) {
+  constexpr uint64_t kRar5HeaderTypeFile = 2;
+  constexpr uint64_t kRar5FileFlagCrc32 = 4;
+  std::vector<uint8_t> body;
+  AppendRar5Vint(body, kRar5FileFlagCrc32);
+  AppendRar5Vint(body, data.size());
+  AppendRar5Vint(body, 0x20);  // FileAttr.
+  const auto crc_bytes = base::U32ToLittleEndian(ComputeRar5Crc32(data));
+  body.insert(body.end(), crc_bytes.begin(), crc_bytes.end());
+  AppendRar5Vint(body, 0);  // Compression: stored.
+  AppendRar5Vint(body, 1);  // HostOS (Unix).
+  AppendRar5Vint(body, name.size());
+  body.insert(body.end(), name.begin(), name.end());
+
+  AppendRar5Header(out, kRar5HeaderTypeFile, kRar5HeaderFlagData, body,
+                   data.size());
+  out.insert(out.end(), data.begin(), data.end());
+}
+
 void PutRar5PreLengths(Rar5BitWriter& bw) {
   for (int i = 0; i < 12; ++i) {
     bw.Put(4, 4);
@@ -1159,6 +1181,40 @@ TEST_F(SandboxedRarAnalyzerTest,
   EXPECT_EQ(results.archived_binary[0].length(), 16);
   EXPECT_EQ(base::as_byte_span(results.archived_binary[0].digests().sha256()),
             crypto::hash::Sha256(base::as_byte_span(expected)));
+}
+
+TEST_F(SandboxedRarAnalyzerTest,
+       NestedSevenZipFailedDuringIterationPreservesError) {
+  base::FilePath src_test_data_root;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT,
+                                     &src_test_data_root));
+  std::string seven_zip_bytes;
+  ASSERT_TRUE(base::ReadFileToString(
+      src_test_data_root.AppendASCII(
+          "third_party/lzma_sdk/google/test_data/unsupported_coder_chain.7z"),
+      &seven_zip_bytes));
+  std::vector<uint8_t> outer_rar = StartRar5Archive();
+  AppendRar5StoredFileEntry(outer_rar, "nested.7z",
+                            base::as_byte_span(seven_zip_bytes));
+  AppendRar5StoredFileEntry(outer_rar, "benign.txt",
+                            base::as_byte_span(std::string_view("ok")));
+  FinishRar5Archive(outer_rar);
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.rar");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_rar));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  AnalyzeFile(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(
+      results.archived_archive_filenames,
+      testing::ElementsAre(base::FilePath(FILE_PATH_LITERAL("nested.7z"))));
 }
 
 }  // namespace

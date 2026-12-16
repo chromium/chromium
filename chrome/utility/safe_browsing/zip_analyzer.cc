@@ -110,14 +110,12 @@ bool ZipAnalyzer::ResumeExtraction() {
   }
 
   if (has_disk_error_) {
-    results()->analysis_result = ArchiveAnalysisResult::kDiskError;
+    RecordResult(ArchiveAnalysisResult::kDiskError);
   } else if (reader_.ok()) {
-    results()->analysis_result = ArchiveAnalysisResult::kValid;
+    RecordResult(ArchiveAnalysisResult::kValid);
   } else {
-    results()->analysis_result = ArchiveAnalysisResult::kFailedDuringIteration;
+    RecordResult(ArchiveAnalysisResult::kFailedDuringIteration);
   }
-
-  results()->success = reader_.ok() && !has_disk_error_;
   return true;
 }
 

@@ -46,14 +46,16 @@ bool RarAnalyzer::ResumeExtraction() {
   }
 
   if (reader_.HasWriteError()) {
-    results()->analysis_result = ArchiveAnalysisResult::kDiskError;
-    results()->success = false;
-    return false;
+    RecordResult(ArchiveAnalysisResult::kDiskError);
+    // Defensive: `RarReader::write_error_` is not currently set on write
+    // failures in `unrar_wrapper.cc`, but if write-error propagation is wired
+    // up, return `true` so the caller invokes `finished_analysis_callback_`
+    // (`false` means paused for async nested analysis).
+    return true;
   }
 
   if (reader_.HasError()) {
-    results()->analysis_result = ArchiveAnalysisResult::kFailedDuringIteration;
-    results()->success = false;
+    RecordResult(ArchiveAnalysisResult::kFailedDuringIteration);
     return true;
   }
 
@@ -63,8 +65,7 @@ bool RarAnalyzer::ResumeExtraction() {
     results()->encryption_info.password_status = EncryptionInfo::kKnownCorrect;
   }
 
-  results()->success = true;
-  results()->analysis_result = ArchiveAnalysisResult::kValid;
+  RecordResult(ArchiveAnalysisResult::kValid);
   return true;
 }
 

@@ -4,11 +4,17 @@
 
 #include "chrome/services/file_util/public/cpp/sandboxed_seven_zip_analyzer.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base_paths.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
@@ -23,6 +29,126 @@ namespace safe_browsing {
 namespace {
 
 using ::testing::_;
+
+void AppendLittleEndian32(std::string& out, uint32_t value) {
+  out.push_back(static_cast<char>(value & 0xFF));
+  out.push_back(static_cast<char>((value >> 8) & 0xFF));
+  out.push_back(static_cast<char>((value >> 16) & 0xFF));
+  out.push_back(static_cast<char>((value >> 24) & 0xFF));
+}
+
+void AppendLittleEndian64(std::string& out, uint64_t value) {
+  AppendLittleEndian32(out, static_cast<uint32_t>(value & 0xFFFFFFFFu));
+  AppendLittleEndian32(out, static_cast<uint32_t>(value >> 32));
+}
+
+// Appends a 7z 1-byte UINT64 value (valid only for values in [0, 127]).
+void AppendSevenZipSingleByteUint64(std::string& out, size_t value) {
+  CHECK_LE(value, 0x7Fu);
+  out.push_back(static_cast<char>(value));
+}
+
+uint32_t ComputeCrc32(std::string_view data) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (unsigned char byte : data) {
+    crc ^= byte;
+    for (int i = 0; i < 8; ++i) {
+      crc = (crc >> 1) ^ (0xEDB88320u & -(crc & 1u));
+    }
+  }
+  return ~crc;
+}
+
+void AppendUtf16LeNulTerminated(std::string& out, std::string_view ascii) {
+  for (char c : ascii) {
+    out.push_back(c);
+    out.push_back('\0');
+  }
+  out.push_back('\0');
+  out.push_back('\0');
+}
+
+// Builds a non-solid 7z archive with two folders:
+//   0: "payload.exe" using an unsupported coder (BZip2, 0x040202)
+//   1: "decoy.7z" stored uncompressed (Copy, 0x00) containing `decoy_7z`
+std::string BuildSevenZipWithUnsupportedEntryAndDecoy(
+    std::string_view decoy_7z) {
+  constexpr std::string_view kDummyBzip2Payload = "BZh9";
+
+  std::string packed_streams;
+  packed_streams.append(kDummyBzip2Payload);
+  packed_streams.append(decoy_7z);
+
+  std::string header;
+  header.push_back(0x01);  // kHeader
+  header.push_back(0x04);  // kMainStreamsInfo
+
+  // kPackInfo
+  header.push_back(0x06);  // kPackInfo
+  header.push_back(0x00);  // PackPos = 0
+  header.push_back(0x02);  // NumPackStreams = 2
+  header.push_back(0x09);  // kSize
+  AppendSevenZipSingleByteUint64(header, kDummyBzip2Payload.size());
+  AppendSevenZipSingleByteUint64(header, decoy_7z.size());
+  header.push_back(0x00);  // kEnd (PackInfo)
+
+  // kUnpackInfo
+  header.push_back(0x07);  // kUnpackInfo
+  header.push_back(0x0B);  // kFolder
+  header.push_back(0x02);  // NumFolders = 2
+  header.push_back(0x00);  // External = 0
+  // Folder 0: 1 simple coder, 3-byte id = BZip2 (04 02 02).
+  header.push_back(0x01);
+  header.push_back(0x03);
+  header.push_back(0x04);
+  header.push_back(0x02);
+  header.push_back(0x02);
+  // Folder 1: 1 simple coder, 1-byte id = Copy (00).
+  header.push_back(0x01);
+  header.push_back(0x01);
+  header.push_back(0x00);
+  // kCodersUnpackSize
+  header.push_back(0x0C);
+  AppendSevenZipSingleByteUint64(header, kDummyBzip2Payload.size());
+  AppendSevenZipSingleByteUint64(header, decoy_7z.size());
+  // kCRC
+  header.push_back(0x0A);
+  header.push_back(0x01);  // AllAreDefined = 1
+  AppendLittleEndian32(header, ComputeCrc32(kDummyBzip2Payload));
+  AppendLittleEndian32(header, ComputeCrc32(decoy_7z));
+  header.push_back(0x00);  // kEnd (UnpackInfo)
+
+  header.push_back(0x00);  // kEnd (MainStreamsInfo)
+
+  // kFilesInfo
+  header.push_back(0x05);  // kFilesInfo
+  header.push_back(0x02);  // NumFiles = 2
+  std::string names;
+  names.push_back(0x00);  // External = 0
+  AppendUtf16LeNulTerminated(names, "payload.exe");
+  AppendUtf16LeNulTerminated(names, "decoy.7z");
+  header.push_back(0x11);  // kName
+  AppendSevenZipSingleByteUint64(header, names.size());
+  header.append(names);
+  header.push_back(0x00);  // kEnd (FilesInfo)
+
+  header.push_back(0x00);  // kEnd (Header)
+
+  std::string start_header;
+  AppendLittleEndian64(start_header, packed_streams.size());
+  AppendLittleEndian64(start_header, header.size());
+  AppendLittleEndian32(start_header, ComputeCrc32(header));
+
+  std::string out;
+  out.append({'7', 'z', static_cast<char>(0xBC), static_cast<char>(0xAF),
+              static_cast<char>(0x27), static_cast<char>(0x1C)});
+  out.append({0x00, 0x04});  // Format version 0.4
+  AppendLittleEndian32(out, ComputeCrc32(start_header));
+  out.append(start_header);
+  out.append(packed_streams);
+  out.append(header);
+  return out;
+}
 
 }  // namespace
 
@@ -290,6 +416,28 @@ TEST_F(SandboxedSevenZipAnalyzerTest, InvalidPath) {
   EXPECT_FALSE(results.success);
   EXPECT_EQ(results.analysis_result,
             safe_browsing::ArchiveAnalysisResult::kFailedToOpen);
+}
+
+TEST_F(SandboxedSevenZipAnalyzerTest,
+       FailedEntryFollowedByValidNestedSevenZipPreservesError) {
+  std::string empty_7z;
+  ASSERT_TRUE(base::ReadFileToString(
+      dir_test_data_.Append(FILE_PATH_LITERAL("empty.7z")), &empty_7z));
+  std::string bypass_7z = BuildSevenZipWithUnsupportedEntryAndDecoy(empty_7z);
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath archive_path = temp_dir.GetPath().AppendASCII("bypass.7z");
+  ASSERT_TRUE(base::WriteFile(archive_path, bypass_7z));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(archive_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(ArchiveAnalysisResult::kFailedDuringIteration,
+            results.analysis_result);
+  EXPECT_FALSE(results.has_archive);
+  EXPECT_TRUE(results.archived_binary.empty());
 }
 
 }  // namespace safe_browsing

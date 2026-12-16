@@ -4,10 +4,15 @@
 
 #include "chrome/services/file_util/public/cpp/sandboxed_zip_analyzer.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
+#include "base/base_paths.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
@@ -17,6 +22,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -46,6 +52,113 @@ const char kAppInZipHistogramName[] =
 #endif  // BUILDFLAG(IS_MAC)
 
 using testing::_;
+
+struct StoredZipEntry {
+  std::string name;
+  std::string data;
+};
+
+void AppendLittleEndian16(std::string& out, uint16_t value) {
+  out.push_back(static_cast<char>(value & 0xFF));
+  out.push_back(static_cast<char>((value >> 8) & 0xFF));
+}
+
+void AppendLittleEndian32(std::string& out, uint32_t value) {
+  out.push_back(static_cast<char>(value & 0xFF));
+  out.push_back(static_cast<char>((value >> 8) & 0xFF));
+  out.push_back(static_cast<char>((value >> 16) & 0xFF));
+  out.push_back(static_cast<char>((value >> 24) & 0xFF));
+}
+
+uint32_t ComputeCrc32(std::string_view data) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (unsigned char byte : data) {
+    crc ^= byte;
+    for (int i = 0; i < 8; ++i) {
+      crc = (crc >> 1) ^ (0xEDB88320u & -(crc & 1u));
+    }
+  }
+  return ~crc;
+}
+
+// Builds a stored-only ZIP archive. If `corrupt_cd_entry_index` is set, the
+// corresponding Central Directory entry signature is zeroed so opening the
+// archive succeeds on earlier entries and fails during iteration when reaching
+// that entry.
+std::string BuildStoredZip(
+    const std::vector<StoredZipEntry>& entries,
+    std::optional<size_t> corrupt_cd_entry_index = std::nullopt) {
+  std::string out;
+  std::vector<uint32_t> local_header_offsets;
+  std::vector<uint32_t> crcs;
+  local_header_offsets.reserve(entries.size());
+  crcs.reserve(entries.size());
+
+  for (const StoredZipEntry& entry : entries) {
+    local_header_offsets.push_back(base::checked_cast<uint32_t>(out.size()));
+    uint32_t crc = ComputeCrc32(entry.data);
+    crcs.push_back(crc);
+    uint32_t size = base::checked_cast<uint32_t>(entry.data.size());
+
+    // Local file header.
+    AppendLittleEndian32(out, 0x04034B50u);
+    AppendLittleEndian16(out, 20);  // version needed to extract
+    AppendLittleEndian16(out, 0);   // general purpose bit flag
+    AppendLittleEndian16(out, 0);   // compression method: stored
+    AppendLittleEndian16(out, 0);   // last mod file time
+    AppendLittleEndian16(out, 0);   // last mod file date
+    AppendLittleEndian32(out, crc);
+    AppendLittleEndian32(out, size);
+    AppendLittleEndian32(out, size);
+    AppendLittleEndian16(out, base::checked_cast<uint16_t>(entry.name.size()));
+    AppendLittleEndian16(out, 0);  // extra field length
+    out.append(entry.name);
+    out.append(entry.data);
+  }
+
+  uint32_t cd_offset = base::checked_cast<uint32_t>(out.size());
+  for (size_t i = 0; i < entries.size(); ++i) {
+    const StoredZipEntry& entry = entries[i];
+    uint32_t size = base::checked_cast<uint32_t>(entry.data.size());
+    uint32_t signature =
+        (corrupt_cd_entry_index.has_value() && *corrupt_cd_entry_index == i)
+            ? 0x00000000u
+            : 0x02014B50u;
+
+    // Central Directory file header.
+    AppendLittleEndian32(out, signature);
+    AppendLittleEndian16(out, 20);  // version made by
+    AppendLittleEndian16(out, 20);  // version needed to extract
+    AppendLittleEndian16(out, 0);   // general purpose bit flag
+    AppendLittleEndian16(out, 0);   // compression method: stored
+    AppendLittleEndian16(out, 0);   // last mod file time
+    AppendLittleEndian16(out, 0);   // last mod file date
+    AppendLittleEndian32(out, crcs[i]);
+    AppendLittleEndian32(out, size);
+    AppendLittleEndian32(out, size);
+    AppendLittleEndian16(out, base::checked_cast<uint16_t>(entry.name.size()));
+    AppendLittleEndian16(out, 0);  // extra field length
+    AppendLittleEndian16(out, 0);  // file comment length
+    AppendLittleEndian16(out, 0);  // disk number start
+    AppendLittleEndian16(out, 0);  // internal file attributes
+    AppendLittleEndian32(out, 0);  // external file attributes
+    AppendLittleEndian32(out, local_header_offsets[i]);
+    out.append(entry.name);
+  }
+  uint32_t cd_size = base::checked_cast<uint32_t>(out.size()) - cd_offset;
+
+  // End of Central Directory record.
+  AppendLittleEndian32(out, 0x06054B50u);
+  AppendLittleEndian16(out, 0);  // number of this disk
+  AppendLittleEndian16(out, 0);  // disk where central directory starts
+  AppendLittleEndian16(out, base::checked_cast<uint16_t>(entries.size()));
+  AppendLittleEndian16(out, base::checked_cast<uint16_t>(entries.size()));
+  AppendLittleEndian32(out, cd_size);
+  AppendLittleEndian32(out, cd_offset);
+  AppendLittleEndian16(out, 0);  // comment length
+
+  return out;
+}
 
 }  // namespace
 
@@ -715,4 +828,245 @@ TEST_F(SandboxedZipAnalyzerTest, ObfuscatedNestedZip) {
   EXPECT_TRUE(results.has_executable);
   EXPECT_FALSE(results.has_archive);
   EXPECT_EQ(6, results.archived_binary.size());
+}
+
+TEST_F(SandboxedZipAnalyzerTest, NestedZipFailedDuringIterationPreservesError) {
+  std::string nested_zip =
+      BuildStoredZip({{"first.txt", "hello"}, {"second.txt", "world"}},
+                     /*corrupt_cd_entry_index=*/1);
+  std::string outer_zip = BuildStoredZip(
+      {{"nested_corrupt.zip", nested_zip}, {"benign.txt", "ok"}});
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.zip");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_zip));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(results.archived_archive_filenames,
+              testing::ElementsAre(
+                  base::FilePath(FILE_PATH_LITERAL("nested_corrupt.zip"))));
+  std::string nested_first_path =
+      base::FilePath(FILE_PATH_LITERAL("nested_corrupt.zip"))
+          .AppendASCII("first.txt")
+          .AsUTF8Unsafe();
+  EXPECT_THAT(
+      results.archived_binary,
+      testing::ElementsAre(
+          testing::AllOf(
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      file_path,
+                  testing::Eq(nested_first_path)),
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      is_archive,
+                  testing::IsFalse())),
+          testing::AllOf(
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      file_path,
+                  testing::Eq("nested_corrupt.zip")),
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      is_archive,
+                  testing::IsTrue()),
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      download_type,
+                  testing::Eq(safe_browsing::
+                                  ClientDownloadRequest_DownloadType_ARCHIVE))),
+          testing::AllOf(
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      file_path,
+                  testing::Eq("benign.txt")),
+              testing::Property(
+                  &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                      is_archive,
+                  testing::IsFalse()))));
+}
+
+TEST_F(SandboxedZipAnalyzerTest,
+       NestedZipIterationFailureNotOverwrittenBySiblingArchives) {
+  base::FilePath src_test_data_root;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT,
+                                     &src_test_data_root));
+  std::string valid_seven_zip;
+  ASSERT_TRUE(base::ReadFileToString(
+      src_test_data_root.AppendASCII(
+          "third_party/lzma_sdk/google/test_data/empty.7z"),
+      &valid_seven_zip));
+
+  std::string corrupt_zip =
+      BuildStoredZip({{"first.txt", "hello"}, {"second.txt", "world"}},
+                     /*corrupt_cd_entry_index=*/1);
+  std::string valid_zip = BuildStoredZip({{"inner.txt", "clean"}});
+  std::string outer_zip = BuildStoredZip({
+      {"corrupt.zip", corrupt_zip},
+      {"not_a_rar.rar", "not a valid rar"},
+      {"not_a_7z.7z", "not a valid 7z"},
+      {"valid.zip", valid_zip},
+      {"valid.7z", valid_seven_zip},
+  });
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.zip");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_zip));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(
+      results.archived_archive_filenames,
+      testing::ElementsAre(base::FilePath(FILE_PATH_LITERAL("corrupt.zip")),
+                           base::FilePath(FILE_PATH_LITERAL("not_a_rar.rar")),
+                           base::FilePath(FILE_PATH_LITERAL("not_a_7z.7z"))));
+  std::string corrupt_first_path =
+      base::FilePath(FILE_PATH_LITERAL("corrupt.zip"))
+          .AppendASCII("first.txt")
+          .AsUTF8Unsafe();
+  std::string valid_inner_path = base::FilePath(FILE_PATH_LITERAL("valid.zip"))
+                                     .AppendASCII("inner.txt")
+                                     .AsUTF8Unsafe();
+  EXPECT_THAT(results.archived_binary,
+              testing::ElementsAre(
+                  testing::AllOf(
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              file_path,
+                          testing::Eq(corrupt_first_path)),
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              is_archive,
+                          testing::IsFalse())),
+                  testing::AllOf(
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              file_path,
+                          testing::Eq("corrupt.zip")),
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              is_archive,
+                          testing::IsTrue())),
+                  testing::AllOf(
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              file_path,
+                          testing::Eq("not_a_rar.rar")),
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              is_archive,
+                          testing::IsTrue())),
+                  testing::AllOf(
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              file_path,
+                          testing::Eq("not_a_7z.7z")),
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              is_archive,
+                          testing::IsTrue())),
+                  testing::AllOf(
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              file_path,
+                          testing::Eq(valid_inner_path)),
+                      testing::Property(
+                          &safe_browsing::ClientDownloadRequest_ArchivedBinary::
+                              is_archive,
+                          testing::IsFalse()))));
+}
+
+TEST_F(SandboxedZipAnalyzerTest, NestedRarFailedDuringIterationPreservesError) {
+  std::string rar_bytes;
+  ASSERT_TRUE(base::ReadFileToString(
+      dir_test_data_.AppendASCII("rar/solid_dictionary_growth.rar"),
+      &rar_bytes));
+  std::string outer_zip =
+      BuildStoredZip({{"nested.rar", rar_bytes}, {"benign.txt", "ok"}});
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.zip");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_zip));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(
+      results.archived_archive_filenames,
+      testing::ElementsAre(base::FilePath(FILE_PATH_LITERAL("nested.rar"))));
+}
+
+TEST_F(SandboxedZipAnalyzerTest,
+       NestedSevenZipFailedDuringIterationPreservesError) {
+  base::FilePath src_test_data_root;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT,
+                                     &src_test_data_root));
+  std::string seven_zip_bytes;
+  ASSERT_TRUE(base::ReadFileToString(
+      src_test_data_root.AppendASCII(
+          "third_party/lzma_sdk/google/test_data/unsupported_coder_chain.7z"),
+      &seven_zip_bytes));
+  std::string outer_zip =
+      BuildStoredZip({{"nested.7z", seven_zip_bytes}, {"benign.txt", "ok"}});
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.zip");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_zip));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(
+      results.archived_archive_filenames,
+      testing::ElementsAre(base::FilePath(FILE_PATH_LITERAL("nested.7z"))));
+}
+
+TEST_F(SandboxedZipAnalyzerTest,
+       NestedThreeLevelZipIterationFailurePreservesError) {
+  std::string inner_corrupt_zip =
+      BuildStoredZip({{"first.txt", "hello"}, {"second.txt", "world"}},
+                     /*corrupt_cd_entry_index=*/1);
+  std::string middle_zip = BuildStoredZip(
+      {{"inner_corrupt.zip", inner_corrupt_zip}, {"middle.txt", "ok"}});
+  std::string outer_zip =
+      BuildStoredZip({{"middle.zip", middle_zip}, {"outer.txt", "ok"}});
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath outer_path = temp_dir.GetPath().AppendASCII("outer.zip");
+  ASSERT_TRUE(base::WriteFile(outer_path, outer_zip));
+
+  safe_browsing::ArchiveAnalyzerResults results;
+  RunAnalyzer(outer_path, &results);
+
+  EXPECT_FALSE(results.success);
+  EXPECT_EQ(results.analysis_result,
+            safe_browsing::ArchiveAnalysisResult::kFailedDuringIteration);
+  EXPECT_TRUE(results.has_archive);
+  EXPECT_THAT(results.archived_archive_filenames,
+              testing::ElementsAre(
+                  base::FilePath(FILE_PATH_LITERAL("inner_corrupt.zip"))));
 }

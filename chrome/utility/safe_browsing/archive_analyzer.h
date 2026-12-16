@@ -66,6 +66,28 @@ class ArchiveAnalyzer {
   const base::FilePath& GetRootPath() const;
   ArchiveAnalyzerResults* results() { return results_; }
   const std::optional<std::string>& password() const { return password_; }
+  // Reflects this analyzer's own `analysis_result_`, which may differ from the
+  // shared `results_->success` when another analyzer recorded a sticky failure.
+  bool success() const {
+    return analysis_result_ == ArchiveAnalysisResult::kValid;
+  }
+
+  // Records `result` for this analyzer and updates the shared `results_`.
+  //
+  // Security: `results_` is shared across the outer archive and all nested
+  // analyzers. Once a `kFailedDuringIteration` or `kDiskError` failure is
+  // recorded, some archive entries may not have been extracted or inspected
+  // (e.g. an executable using an unsupported coder or located past a malformed
+  // entry). Preserving these failures prevents a subsequent valid nested
+  // archive or the enclosing analyzer from overwriting `results_->success` back
+  // to `true` (`kValid`), which would otherwise cause Safe Browsing to report
+  // the download as a fully inspected valid archive.
+  //
+  // A new `kDiskError` is allowed to overwrite `kFailedDuringIteration` (while
+  // keeping `results_->success` false) so local I/O failures such as running
+  // out of disk space take precedence over archive-format unpacking errors,
+  // matching the precedence already used by `ZipAnalyzer` and `RarAnalyzer`.
+  void RecordResult(ArchiveAnalysisResult result);
 
   // Request a temporary file for use during extraction.
   void GetTempFile(base::OnceCallback<void(base::File)> callback);
@@ -110,6 +132,7 @@ class ArchiveAnalyzer {
   std::optional<std::string> password_;
 
   std::unique_ptr<safe_browsing::ArchiveAnalyzer> nested_analyzer_;
+  ArchiveAnalysisResult analysis_result_ = ArchiveAnalysisResult::kUnspecified;
 };
 
 }  // namespace safe_browsing

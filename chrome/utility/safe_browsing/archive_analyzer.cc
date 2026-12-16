@@ -4,6 +4,7 @@
 
 #include "chrome/utility/safe_browsing/archive_analyzer.h"
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
@@ -22,6 +23,23 @@
 #endif
 
 namespace safe_browsing {
+
+namespace {
+
+// Returns whether `results` already holds a "sticky" failure — an error that
+// indicates incomplete archive traversal (`kFailedDuringIteration`) or a local
+// I/O failure (`kDiskError`). Once recorded on the shared `results`, a sticky
+// failure must not be overwritten back to `kValid` (or to an init-time error)
+// by subsequent sibling nested analyzers or enclosing analyzers; only a new
+// `kDiskError` may replace it.
+bool IsStickyFailure(const ArchiveAnalyzerResults& results) {
+  return !results.success &&
+         (results.analysis_result ==
+              ArchiveAnalysisResult::kFailedDuringIteration ||
+          results.analysis_result == ArchiveAnalysisResult::kDiskError);
+}
+
+}  // namespace
 
 // static
 std::unique_ptr<ArchiveAnalyzer> ArchiveAnalyzer::CreateForArchiveType(
@@ -63,6 +81,7 @@ void ArchiveAnalyzer::Analyze(
   finished_analysis_callback_ = std::move(finished_analysis_callback);
   get_temp_file_callback_ = std::move(get_temp_file_callback);
   results_ = results;
+  analysis_result_ = ArchiveAnalysisResult::kUnspecified;
 
   Init();
 }
@@ -96,6 +115,16 @@ void ArchiveAnalyzer::GetTempFile(
 }
 const base::FilePath& ArchiveAnalyzer::GetRootPath() const {
   return root_path_;
+}
+
+void ArchiveAnalyzer::RecordResult(ArchiveAnalysisResult result) {
+  analysis_result_ = result;
+  if (IsStickyFailure(*results_) &&
+      result != ArchiveAnalysisResult::kDiskError) {
+    return;
+  }
+  results_->analysis_result = result;
+  results_->success = (result == ArchiveAnalysisResult::kValid);
 }
 
 bool ArchiveAnalyzer::UpdateResultsForEntry(base::File entry,
@@ -137,15 +166,11 @@ bool ArchiveAnalyzer::UpdateResultsForEntry(base::File entry,
 }
 
 void ArchiveAnalyzer::InitComplete(ArchiveAnalysisResult result) {
+  RecordResult(result);
   if (result != ArchiveAnalysisResult::kValid) {
-    results_->success = false;
-    results_->analysis_result = result;
     std::move(finished_analysis_callback_).Run();
     return;
   }
-
-  results_->success = true;
-  results_->analysis_result = ArchiveAnalysisResult::kValid;
 
   if (ResumeExtraction()) {
     std::move(finished_analysis_callback_).Run();
@@ -155,10 +180,8 @@ void ArchiveAnalyzer::InitComplete(ArchiveAnalysisResult result) {
 void ArchiveAnalyzer::NestedAnalysisFinished(base::File entry,
                                              base::FilePath path,
                                              int entry_size) {
-  // `results_->success` will contain the latest analyzer's success
-  // status and can be used to determine if the nester archive unpacked
-  // successfully.
-  if (!results_->success) {
+  CHECK(nested_analyzer_);
+  if (!nested_analyzer_->success()) {
     results_->has_archive = true;
     results_->file_count++;
     results_->archived_archive_filenames.push_back(path.BaseName());

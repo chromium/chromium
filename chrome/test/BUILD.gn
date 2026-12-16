@@ -3458,7 +3458,10 @@ test("unit_tests") {
   }
 
   if (safe_browsing_mode == 1) {
-    deps += [ "//chrome/services/file_util/public/cpp:unit_tests" ]
+    deps += [
+      "//chrome/services/file_util/public/cpp:unit_tests",
+      "//chrome/utility/safe_browsing:unit_tests",
+    ]
     if (is_mac) {
       deps += [ "//chrome/utility/safe_browsing/mac:unit_tests" ]
     }
