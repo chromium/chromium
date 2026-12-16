@@ -197,4 +197,18 @@ suite('GeicAssistantSwitcher', function() {
     assertFalse(switcher.$.switchButton.disabled);
   });
   // </if>
+
+  test('CardLayoutReflectsAttribute', async () => {
+    await createSwitcher();
+    assertFalse(switcher.cardLayout);
+    assertFalse(switcher.hasAttribute('card-layout'));
+
+    switcher.cardLayout = true;
+    await microtasksFinished();
+    assertTrue(switcher.hasAttribute('card-layout'));
+
+    switcher.cardLayout = false;
+    await microtasksFinished();
+    assertFalse(switcher.hasAttribute('card-layout'));
+  });
 });

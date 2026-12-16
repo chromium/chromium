@@ -58,4 +58,8 @@
   .settings-row settings-toggle-button {
     border-radius: 0;
   }
+
+  .settings-row > .separator {
+    display: none;
+  }
 }

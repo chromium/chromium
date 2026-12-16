@@ -70,6 +70,7 @@ export class SettingsGlicWebActuationSectionElement extends
         type: Boolean,
         reflect: true,
       },
+      cardLayout: {type: Boolean, reflect: true},
       disallowedByAdmin: {type: Boolean},
       isWebActuationDisabledForEnterprise_: {type: Boolean},
       webActuationEnabledExpanded_: {type: Boolean},
@@ -77,6 +78,7 @@ export class SettingsGlicWebActuationSectionElement extends
   }
 
   override accessor hidden: boolean = true;
+  accessor cardLayout: boolean = false;
   accessor disallowedByAdmin: boolean = false;
   protected accessor isWebActuationDisabledForEnterprise_: boolean =
       loadTimeData.getBoolean('isWebActuationDisabledForEnterprise');

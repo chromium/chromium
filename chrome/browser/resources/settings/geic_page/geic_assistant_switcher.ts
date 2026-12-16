@@ -57,11 +57,13 @@ export class SettingsGeicAssistantSwitcherElement extends
 
   static override get properties() {
     return {
+      cardLayout: {type: Boolean, reflect: true},
       targetSelection: {type: Number},
       buttonDisabled_: {type: Boolean},
     };
   }
 
+  accessor cardLayout: boolean = false;
   accessor targetSelection: GlicAssistantSelection =
       GlicAssistantSelection.AUTO;
   protected accessor buttonDisabled_: boolean = false;

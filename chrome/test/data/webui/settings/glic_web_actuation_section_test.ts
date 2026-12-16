@@ -254,4 +254,21 @@ suite('GlicWebActuationSection', function() {
     assertEquals(
         chrome.settingsPrivate.Enforcement.ENFORCED, toggle.pref.enforcement);
   });
+
+  test('CardLayoutTogglesCardClassAndAttribute', async () => {
+    await createSection();
+    assertFalse(element.cardLayout);
+    assertFalse(element.hasAttribute('card-layout'));
+    assertFalse(!!element.shadowRoot.querySelector('.card'));
+
+    element.cardLayout = true;
+    await microtasksFinished();
+    assertTrue(element.hasAttribute('card-layout'));
+    assertTrue(!!element.shadowRoot.querySelector('.card'));
+
+    element.cardLayout = false;
+    await microtasksFinished();
+    assertFalse(element.hasAttribute('card-layout'));
+    assertFalse(!!element.shadowRoot.querySelector('.card'));
+  });
 });

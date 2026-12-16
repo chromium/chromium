@@ -66,3 +66,10 @@
     padding-inline-start: 0;
   }
 }
+
+:host-context([settings-refresh-2026]):host([card-layout]) {
+  #section {
+    border-radius: var(--cr-card-border-radius);
+    margin: 0;
+  }
+}

@@ -17,3 +17,9 @@
 .section {
   padding: 0 var(--cr-section-padding);
 }
+
+:host-context([settings-refresh-2026]):host([card-layout]) {
+  .section {
+    padding: 0;
+  }
+}
