@@ -147,6 +147,7 @@ void FakeEphemeralKeyServer::SetHttpErrorToReturn(
 
 std::optional<std::string> FakeEphemeralKeyServer::DecryptContent(
     std::string_view serialized_access_token,
+    std::string_view item_id,
     std::string_view encrypted_content) const {
   const std::optional<sync_pb::TabContextContainerAccessToken::Payload>
       payload = DecryptTokenPayload(serialized_access_token);
@@ -154,7 +155,8 @@ std::optional<std::string> FakeEphemeralKeyServer::DecryptContent(
     return std::nullopt;
   }
 
-  if (payload->container_key().empty() || encrypted_content.empty()) {
+  if (payload->container_id().empty() || payload->container_key().empty() ||
+      item_id.empty() || encrypted_content.empty()) {
     return std::nullopt;
   }
 
@@ -173,9 +175,11 @@ std::optional<std::string> FakeEphemeralKeyServer::DecryptContent(
     return std::nullopt;
   }
 
+  const std::string associated_data =
+      base::StrCat({payload->container_id(), ":", item_id});
   // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
   auto decrypted_content_bytes =
-      aead->Decrypt(encrypted_content, /*associated_data=*/"");
+      aead->Decrypt(encrypted_content, associated_data);
   if (!decrypted_content_bytes.ok()) {
     return std::nullopt;
   }

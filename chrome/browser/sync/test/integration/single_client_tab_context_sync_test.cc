@@ -264,8 +264,13 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
   ASSERT_TRUE(access_token.has_value());
 
   EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
+                *access_token, server_item_specifics.item_id(),
+                server_item_specifics.encrypted_content()),
             kPageContext);
+  EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
+                *access_token, "wrong_entry_id",
+                server_item_specifics.encrypted_content()),
+            std::nullopt);
   const GaiaId expected_gaia_id =
       GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
@@ -310,7 +315,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientTabContextSyncTest,
   ASSERT_TRUE(access_token.has_value());
 
   EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
+                *access_token, server_item_specifics.item_id(),
+                server_item_specifics.encrypted_content()),
             kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,
@@ -371,7 +377,8 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(access_token.has_value());
 
   EXPECT_EQ(GetEphemeralKeyServer()->DecryptContent(
-                *access_token, server_item_specifics.encrypted_content()),
+                *access_token, server_item_specifics.item_id(),
+                server_item_specifics.encrypted_content()),
             kPageContext);
   EXPECT_TRUE(GetEphemeralKeyServer()->VerifyAssociatedContainer(
       *access_token,

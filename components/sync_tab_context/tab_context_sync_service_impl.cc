@@ -20,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -96,6 +97,7 @@ std::optional<std::string> CompressAndSerializePageContextOnBackgroundThread(
 // thread during compression and encryption.
 std::optional<std::string> CompressAndEncryptPageContextOnBackgroundThread(
     crypto::tink::KeysetHandle key_set,
+    std::string associated_data,
     std::string page_context) {
   const std::optional<std::string> serialized_content =
       CompressAndSerializePageContextOnBackgroundThread(
@@ -107,7 +109,7 @@ std::optional<std::string> CompressAndEncryptPageContextOnBackgroundThread(
   std::unique_ptr<crypto::tink::Aead> aead =
       key_set.GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
           .value();
-  return aead->Encrypt(*serialized_content, /*associated_data=*/"").value();
+  return aead->Encrypt(*serialized_content, associated_data).value();
 }
 
 }  // namespace
@@ -284,12 +286,17 @@ void TabContextSyncServiceImpl::UploadPageContext(
     return;
   }
 
+  // Bind `container_id` and `entry_id` as AEAD associated data so the
+  // ciphertext cannot be swapped between items or containers.
+  std::string associated_data =
+      base::StrCat({container_id.value().AsLowercaseString(), ":", entry_id});
+
   // Compress and encrypt on a sequenced background runner to avoid blocking the
   // UI thread while preserving FIFO ordering across uploads.
   backend_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&CompressAndEncryptPageContextOnBackgroundThread, *key_set,
-                     std::move(page_context)),
+                     std::move(associated_data), std::move(page_context)),
       base::BindOnce(
           &TabContextSyncServiceImpl::OnPageContextCompressedAndEncrypted,
           weak_ptr_factory_.GetWeakPtr(), container_id, expected_gaia_id,

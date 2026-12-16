@@ -286,8 +286,9 @@ void WaitForEntitiesOnFakeServer(int entity_count,
   const std::string_view encryptedContent(
       static_cast<const char*>(encryptedData.bytes), encryptedData.length);
   const std::optional<std::string> decrypted =
-      GetSharedServer().ephemeral_key_server->DecryptContent(*accessToken,
-                                                             encryptedContent);
+      GetSharedServer().ephemeral_key_server->DecryptContent(
+          *accessToken, base::SysNSStringToUTF8(kTestEntryId),
+          encryptedContent);
   GREYAssertTrue(decrypted.has_value(),
                  @"Failed to decrypt content with token from JS bridge");
   GREYAssertTrue(*decrypted == kTestPageContext,

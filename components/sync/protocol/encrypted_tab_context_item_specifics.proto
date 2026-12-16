@@ -33,7 +33,8 @@ message EncryptedTabContextItemSpecifics {
   // Deprecated in M161; replaced by `encrypted_content`.
   optional EncryptedData deprecated_encrypted_content = 3;
   // Tink AEAD ciphertext of the serialized `TabContextItemContent` proto,
-  // encrypted with empty associated data using the container's encryption key.
-  // Replaces `deprecated_encrypted_content` in M161.
+  // encrypted using the container's encryption key with associated data
+  // `<container_id>:<item_id>` (UTF-8, where `container_id` is the canonical
+  // lowercase UUID string). Replaces `deprecated_encrypted_content` in M161.
   optional bytes encrypted_content = 4;
 }

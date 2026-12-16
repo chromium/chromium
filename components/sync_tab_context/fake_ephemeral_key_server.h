@@ -58,13 +58,15 @@ class FakeEphemeralKeyServer {
   // `std::nullopt` to resume returning valid ephemeral keys.
   void SetHttpErrorToReturn(std::optional<net::HttpStatusCode> http_error);
 
-  // Decrypts and decompresses `encrypted_content` using the container key
-  // wrapped inside `serialized_access_token` (which must have been encrypted
-  // with an ephemeral key previously issued by this server). Returns
+  // Decrypts and decompresses `encrypted_content` for `item_id` using the
+  // container key wrapped inside `serialized_access_token` (which must have
+  // been encrypted with an ephemeral key previously issued by this server),
+  // authenticating `<container_id>:<item_id>` as AEAD associated data. Returns
   // `std::nullopt` if the token is unknown/invalid or decryption/decompression
   // fails.
   std::optional<std::string> DecryptContent(
       std::string_view serialized_access_token,
+      std::string_view item_id,
       std::string_view encrypted_content) const;
 
   // Decrypts `serialized_access_token` (which must have been encrypted with an

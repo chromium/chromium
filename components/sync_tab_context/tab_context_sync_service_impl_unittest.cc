@@ -20,6 +20,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -159,10 +160,11 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
 
   // Simulates server-side decryption: extracts the container key set from
   // `serialized_access_token` using the issued ephemeral key, and then decrypts
-  // `encrypted_data` using that container key set.
+  // `encrypted_data` using that container key set and `associated_data`.
   std::optional<std::string> DecryptWithAccessToken(
       std::string_view serialized_access_token,
-      std::string_view encrypted_data) const {
+      std::string_view encrypted_data,
+      std::string_view associated_data) const {
     std::unique_ptr<crypto::tink::KeysetHandle> container_key_set =
         DecryptContainerKeySet(serialized_access_token);
     if (!container_key_set || encrypted_data.empty()) {
@@ -173,7 +175,7 @@ class FakeEphemeralKeyFetcher : public EphemeralKeyFetcher {
             ->GetPrimitive<crypto::tink::Aead>(crypto::tink::ConfigAead2026())
             .value();
     // `auto` avoids naming StatusOr, which is banned by Chromium presubmit.
-    auto plaintext = aead->Decrypt(encrypted_data, /*associated_data=*/"");
+    auto plaintext = aead->Decrypt(encrypted_data, associated_data);
     if (!plaintext.ok()) {
       return std::nullopt;
     }
@@ -522,8 +524,10 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_TRUE(token_string.has_value());
 
   std::optional<std::string> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.encrypted_content(),
+          base::StrCat(
+              {item_specifics.container_id(), ":", item_specifics.item_id()}));
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -535,6 +539,54 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_TRUE(compression::GzipUncompress(item_content.gzip_compressed_data(),
                                           &uncompressed_page_context));
   EXPECT_EQ(uncompressed_page_context, kPageContext);
+
+  item_worker_->AckOnePendingCommit();
+  EXPECT_EQ(upload_future.Get(), UploadOutcome::kSucceeded);
+}
+
+TEST_F(TabContextSyncServiceImplTest,
+       ShouldBindContainerAndItemIdInAssociatedData) {
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !service_->GetTrackedGaiaId().empty(); }));
+
+  const std::optional<ContainerId> container_id = service_->CreateContainer();
+  ASSERT_TRUE(container_id.has_value());
+
+  base::test::TestFuture<UploadOutcome> upload_future;
+  service_->UploadPageContext(*container_id, "entry_1", "page_context",
+                              upload_future.GetCallback());
+
+  const std::vector<const syncer::CommitRequestData*> commit_batch =
+      item_worker_->WaitForPendingCommits();
+  ASSERT_EQ(commit_batch.size(), 1u);
+  const sync_pb::EncryptedTabContextItemSpecifics& item_specifics =
+      commit_batch[0]->entity->specifics.encrypted_tab_context_item();
+
+  const std::optional<std::string> token_string =
+      GetContainerAccessToken(*container_id);
+  ASSERT_TRUE(token_string.has_value());
+
+  const std::string valid_aad =
+      base::StrCat({container_id->value().AsLowercaseString(), ":entry_1"});
+  EXPECT_TRUE(fake_fetcher_
+                  ->DecryptWithAccessToken(*token_string,
+                                           item_specifics.encrypted_content(),
+                                           valid_aad)
+                  .has_value());
+  EXPECT_EQ(fake_fetcher_->DecryptWithAccessToken(
+                *token_string, item_specifics.encrypted_content(), ""),
+            std::nullopt);
+  EXPECT_EQ(fake_fetcher_->DecryptWithAccessToken(
+                *token_string, item_specifics.encrypted_content(),
+                base::StrCat(
+                    {container_id->value().AsLowercaseString(), ":entry_2"})),
+            std::nullopt);
+  EXPECT_EQ(
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.encrypted_content(),
+          base::StrCat({base::Uuid::GenerateRandomV4().AsLowercaseString(),
+                        ":entry_1"})),
+      std::nullopt);
 
   item_worker_->AckOnePendingCommit();
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kSucceeded);
@@ -673,8 +725,10 @@ TEST_F(TabContextSyncServiceImplTest,
       item_commit_batch[0]->entity->specifics.encrypted_tab_context_item();
 
   const std::optional<std::string> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.encrypted_content(),
+          base::StrCat(
+              {item_specifics.container_id(), ":", item_specifics.item_id()}));
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -734,8 +788,10 @@ TEST_F(TabContextSyncServiceImplTest,
   const sync_pb::EncryptedTabContextItemSpecifics& item_specifics =
       item_commit_batch[0]->entity->specifics.encrypted_tab_context_item();
   EXPECT_TRUE(fake_fetcher_
-                  ->DecryptWithAccessToken(*token_string,
-                                           item_specifics.encrypted_content())
+                  ->DecryptWithAccessToken(
+                      *token_string, item_specifics.encrypted_content(),
+                      base::StrCat({item_specifics.container_id(), ":",
+                                    item_specifics.item_id()}))
                   .has_value());
 
   item_worker_->AckOnePendingCommit();
@@ -897,8 +953,10 @@ TEST_F(TabContextSyncServiceImplTest,
       GetContainerAccessToken(container_id);
   ASSERT_TRUE(token_string.has_value());
   const std::optional<std::string> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.encrypted_content(),
+          base::StrCat(
+              {item_specifics.container_id(), ":", item_specifics.item_id()}));
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
@@ -949,8 +1007,10 @@ TEST_F(TabContextSyncServiceImplTest,
       GetContainerAccessToken(container_id);
   ASSERT_TRUE(token_string.has_value());
   const std::optional<std::string> decrypted_bytes =
-      fake_fetcher_->DecryptWithAccessToken(*token_string,
-                                            item_specifics.encrypted_content());
+      fake_fetcher_->DecryptWithAccessToken(
+          *token_string, item_specifics.encrypted_content(),
+          base::StrCat(
+              {item_specifics.container_id(), ":", item_specifics.item_id()}));
   ASSERT_TRUE(decrypted_bytes.has_value());
 
   sync_pb::TabContextItemContent item_content;
