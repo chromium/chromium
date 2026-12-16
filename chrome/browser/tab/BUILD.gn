@@ -324,6 +324,7 @@ source_set("unit_tests") {
     "payload_util_unittest.cc",
     "storage_database_connection_unittest.cc",
     "storage_loaded_data_unittest.cc",
+    "tab_state_storage_database_unittest.cc",
     "tab_state_storage_service_unittest.cc",
     "tab_storage_package_unittest.cc",
     "tab_storage_util_unittest.cc",
