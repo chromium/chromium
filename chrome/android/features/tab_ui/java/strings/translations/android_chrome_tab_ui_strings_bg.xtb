@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Отхвърляне на картата.</translation>
 <translation id="4861953997778766866">Всеки може да прави промени в споделените от вас групи раздели</translation>
 <translation id="4871719318659334896">Затваряне на групата</translation>
+<translation id="4873349390401707819">Добавяне на раздели към търсенето ви</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Възстановяване и отваряне на групата раздели „<ph name="TITLE_OF_GROUP" />“ с(ъс) <ph name="COLOR_NAME" /> цвят, в която има <ph name="TABS_COUNT_ONE" /> раздел.}other{Възстановяване и отваряне на групата раздели „<ph name="TITLE_OF_GROUP" />“ с(ъс) <ph name="COLOR_NAME" /> цвят, в която има <ph name="TABS_COUNT_MANY" /> раздела.}}</translation>
 <translation id="4881695831933465202">Отваряне</translation>
 <translation id="4894777338623123366">Раздел със споделен екран</translation>

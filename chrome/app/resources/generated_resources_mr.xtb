@@ -631,6 +631,7 @@
 <translation id="1677306805708094828"><ph name="EXTENSION_TYPE_PARAMETER" /> जोडू शकत नाही</translation>
 <translation id="1678849866171627536">स्कॅन पूर्ण झाले नाही. या फाइलमध्ये व्हायरस किंवा मालवेअर असू शकते.</translation>
 <translation id="1679068421605151609">डेव्हलपर टूल</translation>
+<translation id="1680276953419215057">तुमच्या दुसऱ्या कॉंप्युटरवर खात्यासाठी प्रोफाइल तयार करा</translation>
 <translation id="1682195225331129001">आता करून पहा</translation>
 <translation id="1682548588986054654">नवीन गुप्त विंडो</translation>
 <translation id="1682867089915960590">कॅरेट ब्राउझिंग सुरू करायचे आहे का?</translation>
@@ -896,6 +897,7 @@
 <translation id="1949332606889020901">क्रॅश आयडी</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> लाइव्ह)</translation>
 <translation id="1949980990364952348">अ‍ॅपचे नाव</translation>
+<translation id="1950875465199125152">तुम्ही टॅब स्ट्रिपवर राइट-क्लिक करून आणि “टॅब उभ्या पद्धतीने दाखवा” निवडून तुमचे टॅब परत बाजूला हलवू शकता</translation>
 <translation id="1951823516285577843">पर्याय शोधा</translation>
 <translation id="1953626242273481999">रिमोट डीबगिंगला अनुमती द्यायची आहे का?</translation>
 <translation id="1953796913175502363">तुमची कार्य प्रोफाइल सेट करा</translation>
@@ -2767,6 +2769,7 @@
 <translation id="3920938867981797493">अपडेटर धोरणे</translation>
 <translation id="3921132130819999051">Chrome ला तुमच्यासाठी ब्राउझ करू द्या</translation>
 <translation id="3922823422695198027">इतर ॲप्स ही <ph name="APP_NAME" /> सारख्याच लिंक उघडण्यासाठी सेट केली आहेत. हे <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> आणि <ph name="APP_NAME_4" /> ला सपोर्ट असलेल्या लिंक उघडण्यापासून बंद करेल.</translation>
+<translation id="3922981856298530337">पुन्हा बदला</translation>
 <translation id="3923676227229836009">या पेजला फाइल पाहण्याची अनुमती आहे</translation>
 <translation id="3923958273791212723">परफॉर्मन्समधील समस्यांसंबंधित सूचना</translation>
 <translation id="3924487862883651986">URL तपासण्यासाठी त्या सुरक्षित ब्राउझिंग ला पाठवतो. तसेच नवीन धोके शोधण्यात मदत करण्यासाठी पेज, डाउनलोड, एक्स्टेंशन अ‍ॅक्टिव्हिटी आणि सिस्टीम माहिती यांचे लहान नमुने पाठवतो. Google अ‍ॅप्सवर तुमचे संरक्षण करण्यासाठी, तुम्ही साइन इन केलेले असताना हा डेटा तुमच्या Google खाते शी तात्पुरता लिंक करतो.</translation>
@@ -3000,6 +3003,7 @@
 <translation id="4206585797409671301">विनंत्या दाखवण्याची अनुमती दिली आहे</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">परवानगीची विनंती केली आहे, प्रतिसाद देण्यासाठी F6 प्रेस करा</translation>
+<translation id="4208735142505895994"><ph name="USER_EMAIL" /> साठी प्रोफाइल तयार केली आहे. तुम्ही या मेनूमध्ये प्रोफाइल स्विच करू शकता.</translation>
 <translation id="4209092469652827314">मोठा</translation>
 <translation id="4209247656298167054">अपडेट नाही</translation>
 <translation id="4209251085232852247">बंद केले</translation>
@@ -3058,6 +3062,7 @@
 <translation id="4265517943561857930">वर असलेली साइट अनम्यूट करा</translation>
 <translation id="426564820080660648">अपडेट तपासण्यासाठी, कृपया इथरनेट, वाय-फाय किंवा मोबाइल डेटा सक्षम करा.</translation>
 <translation id="426652736638196239">हा IBAN फक्त या डिव्हाइसवर सेव्ह केला जाईल</translation>
+<translation id="4266880267902413153">सुरू असताना, डेटा तुमच्या <ph name="EMAIL" /> या Google खाते मध्ये सेव्ह केला जातो आणि तुमच्या सर्व डिव्हाइसवर वापरला जाऊ शकतो. बंद असेल, तेव्हा डेटा फक्त या डिव्हाइसमध्ये सेव्ह केला जातो.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{No passwords found}=1{एक परिणाम आढळला}other{{COUNT} परिणाम आढळले}}</translation>
 <translation id="4268168858499812335">उपलब्ध साइट शॉर्टकट</translation>
 <translation id="4268516942564021145">हे सेटिंग तुमच्या खात्यासाठी उपलब्ध नाही.</translation>
@@ -3531,6 +3536,7 @@
 <translation id="4777866634702576038">टॅब गट हटवायचा आहे का?</translation>
 <translation id="4778630024246633221">प्रमाणपत्र व्यवस्थापक</translation>
 <translation id="4778653490315793244">अद्याप दाखवण्यासाठी काहीही नाही</translation>
+<translation id="4778654838507641640">तुमच्या दुसऱ्या काँप्युटरवरील खात्यावर बदला</translation>
 <translation id="4779083564647765204">झूम</translation>
 <translation id="4779136857077979611">ओनिगिरी</translation>
 <translation id="4780321648949301421">पेज या फॉरमॅटमध्ये सेव्ह करा...</translation>
@@ -3705,6 +3711,7 @@
 <translation id="4954652437333037880">फाइल</translation>
 <translation id="4954831709600868883"><ph name="TEXT" /> विषयी विचारा</translation>
 <translation id="4956593309300508411">शेअर करणे थांबवायचे आहे का?</translation>
+<translation id="4957834029862932650">तुमचा दुसरा काँप्युटर अधिक सेव्ह केलेल्या माहितीसह वेगळे खाते वापरतो. ते खाते या काँप्युटरवर आणण्यासाठी, नवीन विंडोमध्ये प्रोफाइल तयार करा. तुमचे सद्य टॅब उघडे राहतात.</translation>
 <translation id="4958009531430054995">फक्त या डिव्हाइसवरील फोल्डरमध्ये सेव्ह करायचा आहे का?</translation>
 <translation id="4958931830785526368">तळाशी असलेली साइट म्यूट करा</translation>
 <translation id="4959262764292427323">तुम्हाला कोणत्याही डिव्हाइसवर वापरता यावे यासाठी तुमच्या Google खात्यामध्ये पासवर्ड सेव्ह केले जातात</translation>
@@ -3740,6 +3747,7 @@
 <translation id="4994754230098574403">सेट अप करीत आहे</translation>
 <translation id="4995676741161760215">सुरू, एक्स्टेंशन सुरू केले</translation>
 <translation id="4996127101220660414">तुमचा फोन अधिक सेव्ह केलेल्या माहितीसह वेगळे खाते वापरतो. तुम्ही या कॉंप्युटरवरदेखील ते खाते वापरू शकता. तुमचे सद्य टॅब उघडे राहतात.</translation>
+<translation id="4996607983523315798">पुन्हा बदला</translation>
 <translation id="4997086284911172121">इंटरनेट कनेक्‍शन नाही.</translation>
 <translation id="4999850761179946438">Gemini ला इमेजविषयी माहिती विचारा</translation>
 <translation id="5001526427543320409">तृतीय पक्ष कुकी</translation>
@@ -4043,6 +4051,7 @@
 <translation id="5340787663756381836">&amp;शोधा आणि संपादित करा</translation>
 <translation id="534449933710420173">निनावी फोल्डर</translation>
 <translation id="5345916423802287046">तुम्ही साइन इन केल्यानंतर अ‍ॅप सुरू करा</translation>
+<translation id="5346502268358693029">सुरू असताना, डेटा तुमच्या <ph name="EMAIL" /> या Google खाते मध्ये सेव्ह केला जातो आणि तुमच्या सर्व डिव्हाइसवर वापरला जाऊ शकतो. बंद असेल, तेव्हा डेटा फक्त या डिव्हाइसमध्ये सेव्ह केला जातो. ChromeOS सिंक पर्यायांसाठी, <ph name="LINK_BEGIN" />ChromeOS सेटिंग्ज<ph name="LINK_END" /> वर जा.</translation>
 <translation id="5350116201946341974">विचित्र</translation>
 <translation id="535123479159372765">दुसर्‍या डिव्हाइसवरून कॉपी केलेला मजकूर</translation>
 <translation id="5352257124367865087">साइट परवानग्या व्यवस्थापित करा</translation>
@@ -4634,6 +4643,7 @@ I feel - विटांची इमारत</translation>
 <translation id="6022659036123304283">Chrome ला तुमच्या आवडीनुसार बनवा</translation>
 <translation id="6024317249717725918"><ph name="VISUAL_SEARCH_PROVIDER" /> वापरून व्हिडिओ फ्रेम शोधा</translation>
 <translation id="6025215716629925253">स्टॅक ट्रेस</translation>
+<translation id="6025847581686394662">तुम्ही टॅब काँटेक्स्ट मेनू उघडून आणि “टॅब उभ्या पद्धतीने दाखवा” निवडून तुमचे टॅब बाजूला हलवू शकता</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> - USB डिव्हाइस कनेक्ट केले</translation>
 <translation id="6027945736510816438">तुम्हाला <ph name="WEBSITE" /> म्हणायचे आहे का?</translation>
 <translation id="6028117231645531007">फिंगरप्रिंट जोडा</translation>
@@ -4795,6 +4805,7 @@ I feel - विटांची इमारत</translation>
 <translation id="6200780647297916498">टॅबचे स्थान</translation>
 <translation id="6201345951596836663">लिंक कॉपी केली</translation>
 <translation id="6203247599828309566">तुम्ही या साइटवर पासवर्डसाठी टीप सेव्ह केली आहे. ती पाहण्यासाठी, की आयकनवर क्लिक करा.</translation>
+<translation id="6205807433466016885">तुम्ही टॅब स्ट्रिपवर राइट-क्लिक करून आणि “टॅब उभ्या पद्धतीने दाखवा” निवडून तुमचे टॅब परत बाजूला हलवू शकता</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - मायक्रोफोन रेकॉर्डिंग</translation>
 <translation id="6206199626856438589">प्रदर्शित केलेल्या साइटमधून तुम्हाला साइन आउट केले जाईल, ज्यामध्ये उघड्या टॅबचा समावेश आहे</translation>
 <translation id="6206311232642889873">इमेज कॉ&amp;पी करा</translation>
@@ -5855,6 +5866,7 @@ I feel - विटांची इमारत</translation>
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{१ बुकमार्क फक्त या डिव्हाइसवर सेव्ह केला आहे. इतर डिव्हाइसवर वापरण्यासाठी, तो तुमच्या Google खाते मध्ये सेव्ह करा.}other{{BOOKMARK_COUNT} बुकमार्क फक्त या डिव्हाइसवर सेव्ह केले आहेत. इतर डिव्हाइसवर वापरण्यासाठी, ते तुमच्या Google खाते मध्ये सेव्ह करा.}}</translation>
 <translation id="7328867076235380839">चुकीचे कॉंबिनेशन</translation>
+<translation id="7329498115253166766">तुमचा दुसरा काँप्युटर अधिक सेव्ह केलेल्या माहितीसह वेगळे खाते वापरतो. तुम्ही या काँप्युटरवरदेखील ते खाते वापरू शकता. तुमचे सद्य टॅब उघडे राहतात.</translation>
 <translation id="733058866272972585">या साइटला संरक्षित आशय प्ले करण्यासाठी आयडेंटिफायर वापरण्यापासून ब्लॉक केले आहे.</translation>
 <translation id="7332618715997319332">सुरू केली आहे</translation>
 <translation id="7335974957018254119">यासाठी स्पेल चेक वापरा</translation>
@@ -6126,6 +6138,7 @@ I feel - विटांची इमारत</translation>
 <translation id="7627749368210392160">तुमच्या स्थानिक नेटवर्कवरील इतर डिव्हाइस ॲक्सेस करण्यासाठी साइट हे वैशिष्ट्य वापरू शकतात</translation>
 <translation id="7629206210984165492">फिकट</translation>
 <translation id="7631887513477658702">&amp;नेहमी या प्रकारच्या फाइल उघडा</translation>
+<translation id="7634098349019154859">Drive उघडा</translation>
 <translation id="7635048370253485243">तुमच्या अ‍ॅडमिनिस्ट्रेटरने पिन केले</translation>
 <translation id="7635733478696751470">संबंधित टॅब गटबद्ध करण्यासाठी राइट-क्लिक करा</translation>
 <translation id="7636175154537919400">इतर टॅब तात्पुरते लपवण्यासाठी राइट-क्लिक करा</translation>
@@ -6441,6 +6454,7 @@ I feel - विटांची इमारत</translation>
 <translation id="798779949890829624">हे सेटिंग तुमच्या अ‍ॅडमिनिस्ट्रेटरद्वारे व्यवस्थापित केले जाते</translation>
 <translation id="7988355189918024273">ॲक्सेस वैशिष्ट्ये सक्षम करा</translation>
 <translation id="7992462686695281167">&amp;Incognito</translation>
+<translation id="7995510082635820598">तुम्ही टॅब काँटेक्स्ट मेनू उघडून आणि “टॅब उभ्या पद्धतीने दाखवा” निवडून तुमचे टॅब बाजूला हलवू शकता</translation>
 <translation id="7997826902155442747">प्रक्रिया प्राधान्य</translation>
 <translation id="7998701048266085837">URLs</translation>
 <translation id="7999229196265990314">खालील फाइल तयार केल्या:
@@ -7296,6 +7310,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8904787158537906492">लिंक क्‍लिपबोर्डवर कॉपी केली आहे</translation>
 <translation id="890518297681039136">अज्ञात कारणामुळे ऑपरेशन पूर्ण झाले नाही.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> यांनी या वेबसाइटसाठी क्लिष्ट पासवर्ड तयार केला आहे</translation>
+<translation id="8905373190779815968">डिव्हाइसवरील AI साठी फीडबॅक पाठवा</translation>
 <translation id="890616557918890486">स्रोत बदला</translation>
 <translation id="8909833622202089127">साइट तुमचे स्थान ट्रॅक करत आहे</translation>
 <translation id="8911478306361447917">तुमची वैशिष्ट्य आणि एक्स्टेंशन शॉर्टकट</translation>

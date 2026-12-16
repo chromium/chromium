@@ -2616,6 +2616,7 @@
 <translation id="3786224729726357296">ለ<ph name="SITE" /> የጣቢያ ውሂብ እና ፈቃዶችን ይሰርዙ</translation>
 <translation id="3786890785076278600">የማይንቀሳቀስ መስመር</translation>
 <translation id="3787434344076711519">ትርጉምን በመጠበቅ ላይ</translation>
+<translation id="378881628763859478">ቀጣዩ ስብሰባዎ ነገ <ph name="START_TIME" /> ላይ ነው</translation>
 <translation id="3789432704615470433">የSharePoint እና OneDrive ፋይሎች</translation>
 <translation id="3789493399245366422">ሙሉ ማያ፣ ሙሉ መስኮት ማሳያ፣ ማሳደግ፣ ማሳደግ፣ መሳጭ፣ የመሣሪያ አሞሌን ደብቅ፣ የዝግጅት አቀራረብ፣ F11</translation>
 <translation id="3789841737615482174">ጫን  </translation>
@@ -2895,6 +2896,7 @@
 <translation id="4086790464420017258">ተግባርዎን ለመጀመር በመዘጋጀት ላይ…</translation>
 <translation id="4087089424473531098">ቅጥያውን ፈጥሯል፦<ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ቅንብሮች ተቀምጠዋል። ስምረት ጀምሯል።</translation>
+<translation id="4090539374356483788">ዛሬ ምንም ስብሰባዎች የሉም</translation>
 <translation id="4091346685368677743">ከሥርዓት ኦዲዮ ጋር አጋራ። ይህ መሣሪያ ግብረመልስን ለመከላከል ድምፀ-ከል ይደረጋል።</translation>
 <translation id="4092709865241032354">Google የይለፍ ቃል አስተዳዳሪ የእርስዎን በመለያ መግቢያ መረጃ እንዲያስቀምጥ ለማገዝ ለዚህ ጣቢያ የተጠቃሚ ስምዎን ያክሉ</translation>
 <translation id="4093955363990068916">አካባቢያዊ ፋይል፦</translation>
@@ -4029,6 +4031,7 @@
 <translation id="5357010010552553606">ወደ ሙሉ ገጽ ዕይታ በራስ-ሰር እንዲገባ አይፈቀድም</translation>
 <translation id="5359910752122114278">1 ውጤት</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> ትር</translation>
+<translation id="5361178654165527562">ለቀጣዮቹ 7 ቀናት ስብሰባዎች እዚህ ይታያሉ</translation>
 <translation id="5362741141255528695">የግል ቁልፍ ፋይል ይምረጡ።</translation>
 <translation id="536278396489099088">የChromeOS ሥርዓት ሁኔታ እና ሪፖርቶች</translation>
 <translation id="5362916924854054326">የSharePoint እና OneDrive ፋይሎችን አታሳይ</translation>
@@ -5636,6 +5639,7 @@
 <translation id="71200494435060621">እንደ <ph name="OWNER_FULL_NAME" /> ይቀላቀሉ</translation>
 <translation id="7121728544325372695">ዘመናዊ ዳሾች</translation>
 <translation id="7123030151043029868">ብዙ ፋይሎችን በራስ-ሰር ለማውረድ ተፈቅዷል</translation>
+<translation id="7123552243137865079">የዛሬ እና የነገ ስብሰባዎች እዚህ ይታያሉ</translation>
 <translation id="7124712201233930202">የድርጅትዎ መመሪያዎች አልተሟሉም</translation>
 <translation id="7125576351373654452">በሁሉም መሣሪያዎችዎ ላይ ቅጥያዎችዎን እና ሌሎችንም ለማግኘት በመለያ ይግቡ</translation>
 <translation id="7127980134843952133">የአውርድ ታሪክ</translation>
@@ -6585,6 +6589,7 @@ nil</translation>
 <translation id="8160775796528709999">የቀጥታ መግለጫ ጽሑፍን በቅንብሮች ውስጥ በማንቃት ለኦዲዮ እና ቪድዮ መግለጫ ጽሑፎችን ያግኙ</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">ማሰስን ከቆመበት ቀጥል</translation>
+<translation id="8162119658466024976">ቀጣዩ ስብሰባዎ <ph name="DAY" /> <ph name="START_TIME" /> ላይ ነው</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{ትር ወደ አዲስ መስኮት ውሰድ}one{ትሮችን ወደ አዲስ መስኮት ውሰድ}other{ትሮችን ወደ አዲስ መስኮት ውሰድ}}</translation>
 <translation id="8163152278172770963">ጣቢያዎች በራስ-ሰር ስዕል-ላይ-ስዕል ውስጥ እንዲገቡ አይፍቀዱ</translation>
 <translation id="8163708146810922598">በጣም የድሮ</translation>

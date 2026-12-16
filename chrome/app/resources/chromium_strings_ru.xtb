@@ -366,6 +366,7 @@
 <translation id="5088350632679445418">Начать новый чат с Поиском</translation>
 <translation id="5123973130450702873">Chromium необходимо разрешение на отслеживание рук</translation>
 <translation id="5141988424377517949">Вы давно не посещали этот сайт. Браузер Chromium отозвал разрешения "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" и "<ph name="PERMISSION_3" />".</translation>
+<translation id="5168954962162525521">Спросить об этой странице</translation>
 <translation id="5171868502429358653">Вход в Chromium</translation>
 <translation id="5174969993834422967">Обычно вы блокируете уведомления. Чтобы получать их с этого сайта, нажмите на значок оповещений в правом верхнем углу адресной строки.</translation>
 <translation id="5174983315706567306">Недостаточно места на диске.</translation>
@@ -698,6 +699,7 @@
 <translation id="81770708095080097">Chromium заблокировал этот файл как опасный.</translation>
 <translation id="8177354974561647890">Чтобы использовать этот профиль для поиска через Chromium, откройте Chromium и войдите в аккаунт.</translation>
 <translation id="8177472873527554730">На странице не обнаружен контент.</translation>
+<translation id="8177569936387833594">Закрыть поиск по изображениям</translation>
 <translation id="8200109504272824693">Чтобы использовать и сохранять данные Chromium в аккаунте <ph name="USER_EMAIL" />, введите кодовую фразу.</translation>
 <translation id="820759916613250543">Найти это изображение с помощью поиска картинок</translation>
 <translation id="8221491193165283816">Обычно вы блокируете уведомления. Чтобы получать их с этого сайта, нажмите здесь.</translation>

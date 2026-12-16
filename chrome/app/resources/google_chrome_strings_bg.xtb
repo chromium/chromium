@@ -862,6 +862,7 @@
 <translation id="93760716455950538">Рестартиране на ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Прекратяване на споделянето на раздела с Google Търсене}other{Прекратяване на споделянето на # раздела с Google Търсене}}</translation>
 <translation id="945522503751344254">Изпращане на отзиви</translation>
+<translation id="977913350136942227">Затваряне на Google Обектив</translation>
 <translation id="983803489796659991">Инсталирането не бе успешно, защото сървърът за актуализиране няма хеш данни за приложението.</translation>
 <translation id="989816563149873169">Посредством <ph name="SHORTCUT" /> можете да превключвате между потребителските профили в Chrome</translation>
 </translationbundle>

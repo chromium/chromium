@@ -865,6 +865,7 @@ Je kunt pas nieuwe bookmarks opslaan in je account als je er een paar hebt verwi
 <translation id="93760716455950538">Chrome OS Flex opnieuw opstarten</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Tabblad niet meer delen met Google Zoeken}other{# tabbladen niet meer delen met Google Zoeken}}</translation>
 <translation id="945522503751344254">Feedback sturen</translation>
+<translation id="977913350136942227">Google Lens sluiten</translation>
 <translation id="983803489796659991">De installatie is mislukt omdat de updateserver geen hash-gegevens voor de app heeft.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> kan schakelen tussen Chrome-profielen</translation>
 </translationbundle>

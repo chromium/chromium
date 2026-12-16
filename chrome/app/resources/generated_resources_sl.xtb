@@ -2622,6 +2622,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3786224729726357296">Izbris podatkov spletnega mesta in dovoljenj za <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statična vrstica</translation>
 <translation id="3787434344076711519">Čakanje na prevod</translation>
+<translation id="378881628763859478">Naslednji sestanek je jutri ob <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Datoteke v storitvah SharePoint in OneDrive</translation>
 <translation id="3789493399245366422">celozaslonski način, celozaslonsko, povečaj, povečava, poglobljeno, skrij orodno vrstico, predstavitev, F11</translation>
 <translation id="3789841737615482174">Namesti</translation>
@@ -2903,6 +2904,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Nastavitve so bile shranjene. Sinhronizacija se je začela.</translation>
+<translation id="4090539374356483788">Danes ni sestankov</translation>
 <translation id="4091346685368677743">Deljenje s sistemskim zvokom. V tej napravi bo zvok izklopljen, da ne bo prišlo do zvočne povratne zanke.</translation>
 <translation id="4092709865241032354">Če želite Googlovemu upravitelju gesel pomagati shraniti podatke za prijavo, dodajte uporabniško ime za to spletno mesto</translation>
 <translation id="4093955363990068916">Lokalna datoteka:</translation>
@@ -4038,6 +4040,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5357010010552553606">Samodejni preklop v celozaslonski način ni dovoljen</translation>
 <translation id="5359910752122114278">1 rezultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> zavihek</translation>
+<translation id="5361178654165527562">Sestanki za naslednjih 7 dni so prikazani tukaj</translation>
 <translation id="5362741141255528695">Izberite datoteko z zasebnim ključem.</translation>
 <translation id="536278396489099088">Stanje sistema ChromeOS in poročila</translation>
 <translation id="5362916924854054326">Ne prikaži datotek iz storitev SharePoint in OneDrive</translation>
@@ -5651,6 +5654,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="71200494435060621">Pridružite se kot <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Pametni pomišljaji</translation>
 <translation id="7123030151043029868">Dovoljen je samodejni prenos več datotek</translation>
+<translation id="7123552243137865079">Sestanki za danes in jutri so prikazani tukaj</translation>
 <translation id="7124712201233930202">Ni skladno s pravilniki vaše organizacije</translation>
 <translation id="7125576351373654452">Prijavite se, da boste imeli v vseh svojih napravah na voljo razširitve in drugo</translation>
 <translation id="7127980134843952133">Zgodovina prenosov</translation>
@@ -6597,6 +6601,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8160775796528709999">Zagotovite podnapise za svoj zvok in video tako, da v nastavitvah omogočite samodejne podnapise</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Nadaljuj brskanje</translation>
+<translation id="8162119658466024976">Naslednji sestanek je na dan <ph name="DAY" /> ob <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Premik zavihka v novo okno}one{Premik zavihka v novo okno}two{Premik zavihkov v novo okno}few{Premik zavihkov v novo okno}other{Premik zavihkov v novo okno}}</translation>
 <translation id="8163152278172770963">Spletnim mestom ni dovoljeno samodejno preklapljanje v način slike v sliki</translation>
 <translation id="8163708146810922598">najstarejši</translation>

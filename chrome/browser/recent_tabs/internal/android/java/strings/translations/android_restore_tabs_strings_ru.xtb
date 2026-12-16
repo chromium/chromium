@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Выбрано</translation>
 <translation id="1356944128023012143">Список синхронизированных устройств и выбранных вкладок с них, которые можно восстановить, закрыт.</translation>
 <translation id="1816430105422765050">Выбрать другие синхронизированные устройства в этом пункте меню.</translation>
+<translation id="2279895109976596821">Выбрать группу вкладок "<ph name="GROUP_TITLE" />"</translation>
 <translation id="2575169127313449202">Вы можете восстановить вкладки с этого устройства.</translation>
 <translation id="3575801299326994724">Посмотреть вкладки, которые будут восстановлены с выбранного устройства.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> вкладка, последнее обновление: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> вкладка, последнее обновление: <ph name="TIME_SINCE_MODIFIED" />}few{<ph name="TABS_COUNT_MANY" /> вкладки, последнее обновление: <ph name="TIME_SINCE_MODIFIED" />}many{<ph name="TABS_COUNT_MANY" /> вкладок, последнее обновление: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> вкладки, последнее обновление: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Не выбрано</translation>
 <translation id="8003146088970081079">Выберите устройство, с которого хотите восстановить вкладки.</translation>
 <translation id="8019269305087157499">Открыть</translation>
+<translation id="8534376667493353823">Уже открыта</translation>
 </translationbundle>

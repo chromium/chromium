@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Sahifani keyinroq yuklash</translation>
 <translation id="1010225406377140704">Yuboruvchidan yangi havola yuborishni soʻrang</translation>
 <translation id="1011206368273183593">Fayllar tayyorlanmoqda</translation>
+<translation id="1014131330798096362">Bu andoza yaroqli email manzili domeniga mos kelmaydi. Foydalanuvchilar hisobga kira olmasligi yoki tizimdan chiqarib yuborilishi mumkin.</translation>
 <translation id="1014509239502131234">Natija bekor qilinmoqda</translation>
 <translation id="1015730422737071372">Qo‘shimcha ma’lumotlarni to‘ldiring</translation>
 <translation id="1016671033299705843">Haydovchilik guvohnomasini xavfsiz kiriting</translation>
@@ -2204,6 +2205,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reallik</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Maʼlumotlar veb-sahifa orqali yuborilmoqda</translation>
 <translation id="4675391562155186035">Kirish kaliti • Chrome profilingiz</translation>
 <translation id="467662567472608290">Bu <ph name="DOMAIN" /> serveri ekanligi tasdiqlanmadi. Uning sertifikati ayni paytda yaroqsiz bo‘lishi mumkin. Balki, server noto‘g‘ri sozlangan yoki kimdir ma’lumotlaringizni o‘g‘rilashga urinayotgan bo‘lishi mumkin.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> maxsus imkoniyatlardan foydalanmoqchi</translation>
@@ -3062,6 +3064,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="6060009363608157444">Yaroqsiz DnsOverHttps rejimi.</translation>
 <translation id="6062405040252994646">Vosita</translation>
 <translation id="6062937464449575061">Narxni kuzatmaslik</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">AI rejimi yordamida bu varaq haqida savollar berish</translation>
 <translation id="6070432475334343308">Bir yoki bir nechta fayl <ph name="CLOUD_PROVIDER" /> omboridagi <ph name="FOLDER_NAME" /> jildiga yuklanmadi</translation>
 <translation id="6071503852498277813">Kontent bukmarklarini tahlil qilish xizmati</translation>
@@ -4468,6 +4471,7 @@ Batafsil axborot:
 <translation id="8406071103346257942">parollarni kiritish uchun ekran qulfidan foydalanishni toʻxtatmoqchi</translation>
 <translation id="8407618705357144341">Microsoft Entra qoʻshilishi:</translation>
 <translation id="8409413588194360210">toʻlov vositalari</translation>
+<translation id="8410622133567216434">Muayyan veb-saytlarda siz tashrif buyurgan sahifalar yuborgan kontent (masalan, fondagi soʻrovlar, shakllarga kiritilgan maʼlumotlar yoki promptlar) tahlil qilinishi uchun Google Cloud yoki uchinchi tomonlarga yuboriladi. Tashkilotingiz siyosatiga muvofiq, maʼlumotlar maxfiy kontent bor-yoʻqligini aniqlash uchun tekshirilishi yoki administrator koʻrib chiqishi uchun saqlab qoʻyilishi mumkin.</translation>
 <translation id="8410956920192583322">Oylik yoki 4 muddatli toʻlov</translation>
 <translation id="8412145213513410671">Ishdan chiqishlar (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Siz kodli iborani ikki marta bir xil kiritishingiz kerak.</translation>

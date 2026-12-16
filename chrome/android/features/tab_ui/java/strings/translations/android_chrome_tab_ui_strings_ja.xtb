@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">カードを閉じます。</translation>
 <translation id="4861953997778766866">共有タブグループは誰でも変更できます</translation>
 <translation id="4871719318659334896">グループを閉じる</translation>
+<translation id="4873349390401707819">検索にタブを追加</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{<ph name="TITLE_OF_GROUP" /> タブグループ（タブの数: <ph name="TABS_COUNT_ONE" />、色: <ph name="COLOR_NAME" />）を復元して開きます。}other{<ph name="TITLE_OF_GROUP" /> タブグループ（タブの数: <ph name="TABS_COUNT_MANY" />、色: <ph name="COLOR_NAME" />）を復元して開きます。}}</translation>
 <translation id="4881695831933465202">開く</translation>
 <translation id="4894777338623123366">タブ画面共有中</translation>

@@ -857,6 +857,7 @@
 <translation id="93760716455950538">ChromeOS Flex を再起動</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google 検索とのタブの共有を停止}other{Google 検索との # 個のタブの共有を停止}}</translation>
 <translation id="945522503751344254">フィードバックを送信</translation>
+<translation id="977913350136942227">Google レンズを閉じる</translation>
 <translation id="983803489796659991">更新サーバーにアプリケーションのハッシュデータがないため、インストールできませんでした。</translation>
 <translation id="989816563149873169">Chrome プロフィールを切り替えるには、<ph name="SHORTCUT" /> を使用します</translation>
 </translationbundle>

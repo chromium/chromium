@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> آپ کے سائن ان کرنے کے طریقے کو یاد رکھتا ہے اور ممکن ہونے پر آپ کو خودکار طور پر سائن ان کرتا ہے۔ آف ہونے پر، آپ سے ہر بار توثیق کرنے کیلئے کہا جائے گا۔</translation>
 <translation id="1008557486741366299">ابھی نہیں</translation>
 <translation id="100881991356161927">سائٹ کا نام</translation>
+<translation id="1009435228598430690">اشتراک کردہ ٹیبز: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{صفحہ غیر اثرپذیر ہے}other{صفحات غیر اثرپذیر ہیں}}</translation>
 <translation id="1011431628606634753">‏‫Google پاس ورڈ مینیجر کے لیے اپنا بازیابی PIN تبدیل کریں</translation>
 <translation id="1015318665228971643">فولڈر کے نام میں ترمیم کریں</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">قلعہ</translation>
 <translation id="1227660082540388410">پاس کی میں ترمیم کریں</translation>
 <translation id="1227993798763400520">کاسٹ کرنے میں ناکام۔ براہ کرم دوبارہ کوشش کریں۔</translation>
+<translation id="123061949293974774">‫<ph name="PRESET_NAME" /> پر واپس سوئچ کریں</translation>
 <translation id="1230961867057865279"><ph name="LANGUAGE" /> میں صفحہ نہیں ہے</translation>
 <translation id="1231489110997683307"><ph name="LANGUAGE" /> میں صفحہ نہیں ہے</translation>
 <translation id="1231572247662419826">سائٹس آپ کے ماؤس ان پٹ کو کیپچر کرنے اور استعمال کرنے کے لیے اجازت طلب کر سکتی ہیں</translation>
@@ -485,6 +487,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> مرموز کردہ ہے۔ اس کے مالک سے غیر مرموز کرنے کو کہیں۔</translation>
 <translation id="151501797353681931">‏Safari سے درآمد کردہ</translation>
 <translation id="1517467582299994451">‏کوڈ کا استعمال کر کے کاسٹ کرنے کے لیے، اپنے Chrome براؤزر کی مطابقت پذیری کی ترتیبات کو آن کریں</translation>
+<translation id="1518936887781519196">ترمیم کردہ · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">سرٹیفیکیٹس کا نظم کریں</translation>
 <translation id="1524903662136734524">‏‫Drive سے شامل کریں</translation>
 <translation id="1526274304859009691">‫<ph name="DEVICE" /> سے اپنی ایکسٹینشنز وغیرہ حاصل کرنے کیلئے سائن ان کریں</translation>
@@ -803,6 +806,7 @@
 <translation id="1869433484041798909">بُک مارک بٹن</translation>
 <translation id="1871098866036088250">‏Chrome براؤزر میں کھولیں</translation>
 <translation id="1871131409931646355">ڈاؤن لوڈ کی مکمل سرگزشت</translation>
+<translation id="1871706713528993521">تلاش کا خانہ اور آپ کے شارٹ کٹس</translation>
 <translation id="1872846000961079826">‏پاس ورڈ کی تبدیلی کے دوران، پاس ورڈ کے صفحات اور متعلقہ معلومات سے مواد Google کو بھیجا جاتا ہے اور اس خصوصیت کے معیار کو بہتر بنانے کے لیے انسانوں کے ذریعے اس کا جائزہ لیا جا سکتا ہے</translation>
 <translation id="1873513359268939357">‏Outlook کیلنڈر</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> کے لیے اجازتوں کو دوبارہ اجازت دیں</translation>
@@ -1541,6 +1545,7 @@
 <translation id="268053382412112343">سر&amp;گزشت</translation>
 <translation id="2683638487103917598">فولڈر ترتیب شدہ ہیں</translation>
 <translation id="2690024944919328218">زبان کے اختیارات دکھائیں</translation>
+<translation id="2691456337999647108">محفوظ کردہ ویڈیو کو کاسٹ نہیں کیا جا سکتا</translation>
 <translation id="2692901429679246677">فیروزی</translation>
 <translation id="2694330288297637442">‏ٹاسک پر کام ہو رہا ہے۔ ‫Gemini سے پوچھیں</translation>
 <translation id="2695943520968279338">ایکسٹینشنز کو دریافت کریں</translation>
@@ -3276,6 +3281,7 @@
 <translation id="4531451811601110068">آپ دوبارہ کوشش کر سکتے ہیں یا اپنے منتظم سے مدد کیلئے رابطہ کر سکتے ہیں</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{‫1 پاس کی}other{‫{COUNT} پاس کیز}}</translation>
 <translation id="4532646538815530781">یہ سائٹ موشن سینسرز کا استعمال کر رہی ہے۔</translation>
+<translation id="4533776209722472459">‫<ph name="PRESET_NAME" /> کو رکھیں</translation>
 <translation id="4533985347672295764">‏CPU وقت</translation>
 <translation id="4535127706710932914">ڈیفالٹ پروفائل</translation>
 <translation id="4538417792467843292">لفظ حذف کریں</translation>
@@ -4038,6 +4044,7 @@
 <translation id="5376169624176189338">پیچھے جانے کیلئے کلک کریں، سرگزشت دیکھنے کیلئے پکڑے رہیں</translation>
 <translation id="5376931455988532197">فائل بہت بڑی ہے</translation>
 <translation id="5379140238605961210">مائیکروفون تک رسائی کو مسدود کرنا جاری رکھیں</translation>
+<translation id="5382844068579584645">آپ کی تھیم کے مطابق، اس صفحے کے لیے نئے ڈیزائن اور کارڈز۔ آپ کے ویجیٹس بالکل نیچے اپنی جگہ پر ہی رہیں گے۔</translation>
 <translation id="5386856927586721327">‏‫<ph name="LENS_ICON" />Google لینز کی مدد سے اپنی اسکرین کے بارے میں معلومات حاصل کریں</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" /> میں ترمیم کریں</translation>
 <translation id="538822246583124912">انٹرپرائز کی پالیسی تبدیل ہو گئی۔ تجربات بٹن میں ٹول بار شامل کر دیا گیا۔ تجربات کو فعال کرنے کی خاطر ڈائیلاگ کھولنے کیلئے بٹن پر کلک کریں۔</translation>
@@ -4718,6 +4725,7 @@
 <translation id="6155141482566063812">پس منظر ٹیب آپ کی اسکرین کا اشتراک کر رہا ہے</translation>
 <translation id="6156323911414505561">بُک مارکس بار دکھائیں</translation>
 <translation id="6156863943908443225">اسکریٹ کیش</translation>
+<translation id="6157917544115107235">‏آپ کو کچھ Google ایپس، جیسے Gmail یا YouTube کے ٹیبز کو ریفریش کرنے کی ضرورت پڑ سکتی ہے۔</translation>
 <translation id="615930144153753547">سائٹس تصاویر دکھا سکتی ہیں</translation>
 <translation id="6160625263637492097">توثیق کیلئے سرٹیفیکیٹس فراہم کریں</translation>
 <translation id="6160887111111841751">محفوظ کردہ معلومات یہاں ظاہر ہوں گی</translation>
@@ -4929,6 +4937,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{کوئی نہیں}=1{<ph name="EXAMPLE_DOMAIN_1" />، <ph name="EXAMPLE_DOMAIN_2" /> اور 1 مزید کے لیے}other{<ph name="EXAMPLE_DOMAIN_1" />،<ph name="EXAMPLE_DOMAIN_2" /> اور {COUNT} مزید کے لیے}}</translation>
 <translation id="6393156038355142111">مضبوط پاس ورڈ تجویز کریں</translation>
 <translation id="6393550101331051049">غیر محفوظ مواد دکھانے کی اجازت ہے</translation>
+<translation id="6394271730634470150">اس اسکرین سے منتخب کریں</translation>
 <translation id="6394634179843537518">فائل شامل کریں</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />سسٹم کی معلومات<ph name="END_LINK1" /> اور <ph name="BEGIN_LINK2" />میٹرکس<ph name="END_LINK2" /> بھیجیں۔</translation>
 <translation id="6397487714290370018">‏‫Chrome میں Gemini Enterprise کے ساتھ براؤزنگ شروع کرنے کے لیے بند کر کے دوبارہ چلائیں</translation>
@@ -5270,6 +5279,7 @@
 <translation id="6756882635793733911">اپنی اسکرین پر کسی بھی چیز کے بارے میں پوچھیں</translation>
 <translation id="6757615605516049275">براہ کرم <ph name="TOKEN_NAME" /> کو غیر مقفل کریں۔</translation>
 <translation id="6760354150216532978">وارننگ: یہ سائٹ آپ کی وہ ترامیم دیکھ سکتی ہے جنہیں آپ کرتے ہیں</translation>
+<translation id="6760445870754327294">آپ کے نئے ٹیب میں کیا نیا ہے</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">آلے پر سائٹ ڈیٹا کی اجازت نہیں ہے</translation>
 <translation id="6762861159308991328">آپ ایپ کی ترتیبات میں لنکس کے کھلنے کا طریقہ تبدیل کر سکتے ہیں</translation>
@@ -5334,6 +5344,7 @@
 <translation id="6815787852028615386">یہ فائل فریب والی ہے اور آپ کے آلے میں غیر متوقع تبدیلیاں کر سکتی ہے</translation>
 <translation id="6816637904848970547">فہرست نیویگیٹ کرنے کے لیے اوپر اور نیچے تیر کے نشان والی کلیدوں کا استعمال کریں۔</translation>
 <translation id="6818198425579322765">ترجمہ کرنے کے لیے صفحے کی زبان</translation>
+<translation id="6819620738406509436">اس ایکسٹینشن کا استعمال شروع کرنے کے لیے، ٹول بار میں ایکسٹینشنز مینیو کھولیں اور اس ایکسٹینشن پر کلک کریں</translation>
 <translation id="6820107710950761542">مزید معلومات کیلئے اپنے منتظم سے رابطہ کریں یا <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> چیک کریں</translation>
 <translation id="6821439254917412979"><ph name="EXTENSION_NAME" /> سے پن ہٹائیں</translation>
 <translation id="6822549133264420850">چھوٹے فوکس کا اسٹائل</translation>
@@ -5737,6 +5748,7 @@
 <translation id="7235873936132740888">آپ کے خاص قسم کے لنکس پر کلک کرنے پر سائٹس مخصوص ٹاسکس کو ہینڈل کر سکتی ہیں، جیسے کہ آپ کے ای میل کلائنٹ میں نیا پیغام تخلیق کرنا یا آپ کے آن لائن کیلنڈر میں نئے ایونٹس شامل کرنا</translation>
 <translation id="7237454422623102448">سسٹم کی ترتیبات</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />، <ph name="EXAMPLE_DOMAIN_2" /> کیلئے</translation>
+<translation id="7239335629631933323">دیگر آلہ کے ٹیبز دیکھنے کے لیے سرگزشت کو مطابقت پذیر بنائیں</translation>
 <translation id="7239401402533584029">تھوڑی اضافی پالش یا تخلیقی تحریک کے ساتھ ویب پر کچھ بھی لکھنے میں آپ کی مدد کرتا ہے</translation>
 <translation id="7241763419756062043">اپنی تلاش اور براؤنگ کا معیار منتخب کریں</translation>
 <translation id="7243092385765551741">پاس کی حذف کریں؟</translation>
@@ -5859,6 +5871,7 @@
 <translation id="7364796246159120393">فائل کا انتخاب کریں</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - پن کردہ</translation>
 <translation id="7366415735885268578">ایک سائٹ شامل کریں</translation>
+<translation id="7368269419268714200">علاقہ منتخب کرنے کے لیے اس اسکرین کا اشتراک کریں</translation>
 <translation id="7368695150573390554">کوئی بھی آف لائن ڈیٹا حذف کر دیا جائے گا</translation>
 <translation id="736877393389250337"><ph name="URL" /> کو <ph name="ALTERNATIVE_BROWSER_NAME" /> میں نہیں کھولا جا سکا۔ براہ کرم اپنے سسٹم کے منتظم سے رابطہ کریں۔</translation>
 <translation id="7368927539449986686">سائٹ کی تلاش میں ترمیم کریں</translation>
@@ -6003,6 +6016,7 @@
 <translation id="7508707215237589321">‫"<ph name="CERT_NAME" />" کو حذف کریں؟</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{ٹیب بند کریں اور گروپ کو حذف کریں؟}=1{ٹیبز کو بند اور گروپ کو حذف کریں؟}other{ٹیبز کو بند کریں اور گروپس کو حذف کریں؟}}</translation>
 <translation id="7509539379068593709">ایپ کو اَن انسٹال کریں</translation>
+<translation id="7511089201454813690">میرا صفحہ اسی طرح رہنے دیں</translation>
 <translation id="7513438205469584978">‏آپ کی <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google سرگرمی<ph name="END_LINK_GOOGLE_ACTIVITY" /> کی بنیاد پر تجاویز</translation>
 <translation id="7514365320538308">ڈاؤن لوڈ کریں</translation>
 <translation id="7515139121338932179">اپنی ونڈو کا اشتراک کرنے کیلئے، اپنے سسٹم کے ونڈو منتخب کنندہ کا استعمال کریں</translation>
@@ -6037,6 +6051,7 @@
 <translation id="7552196109089297786">‏‫Microsoft سے سائن آؤٹ کریں</translation>
 <translation id="7552846755917812628">درج ذیل تجاویز کی کوشش کریں:</translation>
 <translation id="7554791636758816595">نیا ٹیب</translation>
+<translation id="755673540429820145">‫<ph name="PRESET_NAME" /> پری سیٹ آزمائیں</translation>
 <translation id="7561196759112975576">ہمیشہ</translation>
 <translation id="7563576896417108627">‫<ph name="APP_NAME" /> کو حسب ضروت بنائیں اور اسے کنٹرول کریں۔ اپ ڈیٹ دستیاب ہے۔</translation>
 <translation id="756445078718366910">براؤزر ونڈو کھولیں</translation>
@@ -6058,6 +6073,7 @@
 <translation id="7586498138629385861">‏Chrome Apps کھلے ہونے پر Chrome چلتا رہے گا۔</translation>
 <translation id="7587297195142686341">‏‫Gemini آپ کے لیے سائن ان کر سکتا ہے</translation>
 <translation id="7589448773774086276">موجودہ ٹیب کے ساتھ نیا اسپلٹ ویو</translation>
+<translation id="7592220421768782272">کوئی ویجیٹ نہیں</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (خرابی کا کوڈ <ph name="ERROR_CODE" />)۔</translation>
 <translation id="7597816893408026784">‏‫Mac مینیو بار سے کھولیں</translation>
 <translation id="7600054753482800821">سرچ انجنز اور سائٹ کی تلاش کا نظم کریں</translation>
@@ -7173,6 +7189,7 @@
 <translation id="8805140816472474147">مطابقت پذیری کا آغاز کرنے کیلئے مطابقت پذیری کی ترتیبات کی تصدیق کریں۔</translation>
 <translation id="8805255531353778052">بڑی بچتیں</translation>
 <translation id="8805385115381080995">براؤزنگ تیز تر ہے کیونکہ کسی سائٹ کے آپ سے اس بات کی تصدیق کرنے کے لیے کہنے کا امکان کم ہوتا ہے کہ آپ ایک حقیقی شخص ہیں</translation>
+<translation id="8806541647632154365">اس ایکسٹینشن کا استعمال شروع کرنے کے لیے، ٹول بار میں اس کے آئیکن پر کلک کریں یا اسے ایکسٹینشنز مینیو سے منتخب کریں</translation>
 <translation id="8808478386290700967">ویب اسٹور</translation>
 <translation id="8808686172382650546">بلی</translation>
 <translation id="8809147117840417135">ہلکا نیلگوں سبز</translation>
@@ -7435,6 +7452,7 @@
 <translation id="909554839118732438">پوشیدگی ونڈوز بند کریں</translation>
 <translation id="9095819602391364796">‏سائٹس کو اپنے MIDI آلات کو کنٹرول اور دوبارہ پروگرام کرنے کی اجازت نہ دیں</translation>
 <translation id="9096776523567481218">مقامی طور پر انسٹال نہیں</translation>
+<translation id="9097305144250507866">اشتراک کردہ ٹیبز کی زیادہ سے زیادہ تعداد پوری ہو گئی</translation>
 <translation id="9099383880226822604">برساتی جنگل</translation>
 <translation id="9100765901046053179">جدید ترین ترتیبات</translation>
 <translation id="9100928301185810363">بغیر نام کے گروپ پر فوکس کیا گیا - <ph name="GROUP_CONTENTS" /></translation>

@@ -2857,7 +2857,7 @@
 <translation id="5721367770070844253">{count,plural, =1{{website_1}}=2{{website_1}、{website_2}}=3{{website_1}、{website_2} 和另外 1 個}other{{website_1}、{website_2} 和另外 {more_count} 個}}</translation>
 <translation id="5722778418591961221">規劃居家健身計畫，協助我達成目標</translation>
 <translation id="572328651809341494">最近關閉的分頁</translation>
-<translation id="5723873695528696965">控制 MIDI 裝置及重設程式</translation>
+<translation id="5723873695528696965">控制 MIDI 裝置及重設其程式</translation>
 <translation id="5725297205162868298">搜尋捷徑的開頭不得為 @ 字元：「<ph name="SHORTCUT_NAME" />」</translation>
 <translation id="5725797473946373607">下次不要顯示這個對話方塊</translation>
 <translation id="5728246486828755318">可以要求使用進階印表機功能</translation>
