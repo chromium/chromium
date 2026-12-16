@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_ON_STARTUP_SECTION_H_
 
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "components/prefs/pref_change_registrar.h"
 
 class Profile;
 
@@ -16,8 +17,7 @@ namespace settings_search {
 // the page.
 class OnStartupSection : public SettingsSection {
  public:
-  // `registry` must be non-null and outlive this; `profile` must be non-null
-  // and is only used during construction.
+  // `registry` and `profile` must be non-null and outlive this.
   OnStartupSection(SettingsSearchRegistry* registry, Profile* profile);
   OnStartupSection(const OnStartupSection&) = delete;
   OnStartupSection& operator=(const OnStartupSection&) = delete;
@@ -25,6 +25,12 @@ class OnStartupSection : public SettingsSection {
 
  private:
   void RegisterSearchItems(Profile* profile);
+  // "Add a new page" and "Use current pages" are shown only while startup is
+  // configured to open specific pages and the URL list pref is user-modifiable.
+  void UpdateStartupUrlActionItems();
+
+  PrefChangeRegistrar pref_change_registrar_;
+  bool startup_url_actions_shown_ = false;
 };
 
 }  // namespace settings_search
