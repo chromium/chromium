@@ -9,6 +9,7 @@
 #include <iterator>
 #include <vector>
 
+#include "base/check_op.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace zucchini {
@@ -34,7 +35,7 @@ void TestEncodeDecodeImpl(const std::vector<T>& centers,
 
   auto it = buffer.begin();
   for (T expected : values) {
-    T value = T(-1);  // Fill with 1-bits to ensure proper overwrite.
+    T value = static_cast<T>(-1);  // All 1-bits, to catch missed writes.
     auto res = decode_func(it, buffer.end(), &value);
     EXPECT_NE(0, res);
     EXPECT_EQ(expected, value);
@@ -42,10 +43,10 @@ void TestEncodeDecodeImpl(const std::vector<T>& centers,
   }
   EXPECT_EQ(it, buffer.end());
 
-  T value = T(-1);
+  T value = static_cast<T>(-1);
   auto res = decode_func(it, buffer.end(), &value);
   EXPECT_EQ(0, res);
-  EXPECT_EQ(T(-1), value);
+  EXPECT_EQ(static_cast<T>(-1), value);
 }
 
 template <class T>
@@ -104,19 +105,19 @@ TEST(PatchUtilsTest, EncodeDecodeVarUInt64) {
 }
 
 TEST(PatchUtilsTest, EncodeDecodeVarInt64) {
-  std::vector<int64_t> centers = {RADIUS, -1LL - RADIUS};
-  PushPowersOf2AndNegations<int64_t>(3, 62, 0LL, &centers);
+  std::vector<int64_t> centers = {RADIUS, -1 - RADIUS};
+  PushPowersOf2AndNegations<int64_t>(3, 62, 0, &centers);
   centers.push_back(INT64_MIN + RADIUS);
   centers.push_back(INT64_MAX - RADIUS);
   TestEncodeDecodeVarInt<int64_t>(centers);
 }
 
 TEST(PatchUtilsTest, DecodeVarUInt32Malformed) {
-  constexpr uint32_t kUninit = static_cast<uint32_t>(-1LL);
+  constexpr uint32_t kUninit = static_cast<uint32_t>(-1);
 
   // Output variable to ensure that on failure, the output variable is not
   // written to.
-  uint32_t value = uint32_t(-1);
+  uint32_t value = kUninit;
 
   auto TestDecodeVarInt = [&value](const std::vector<uint8_t>& buffer) {
     value = kUninit;
@@ -138,11 +139,11 @@ TEST(PatchUtilsTest, DecodeVarUInt32Malformed) {
   // Following are pathological cases that are not handled for simplicity,
   // hence decoding is expected to be successful.
   EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 16}));
-  EXPECT_EQ(uint32_t(0), value);
+  EXPECT_EQ(0U, value);
   EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 32}));
-  EXPECT_EQ(uint32_t(0), value);
+  EXPECT_EQ(0U, value);
   EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 64}));
-  EXPECT_EQ(uint32_t(0), value);
+  EXPECT_EQ(0U, value);
 }
 
 TEST(PatchUtilsTest, DecodeVarUInt64Malformed) {

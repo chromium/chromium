@@ -4,6 +4,8 @@
 
 #include "components/zucchini/equivalence_map.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <deque>
 #include <tuple>
@@ -13,6 +15,7 @@
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/encoded_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"
 #include "components/zucchini/suffix_array.h"
 
@@ -274,7 +277,7 @@ offset_t OffsetMapper::NaiveExtendedForwardProject(const Equivalence& unit,
   int64_t src_offset64 = unit.src_offset;
   int64_t dst_offset64 = unit.dst_offset;
   uint64_t new_offset64 = std::min<uint64_t>(
-      std::max<int64_t>(0LL, old_offset64 - src_offset64 + dst_offset64),
+      std::max<int64_t>(0, old_offset64 - src_offset64 + dst_offset64),
       new_image_size_ - 1);
   return base::checked_cast<offset_t>(new_offset64);
 }

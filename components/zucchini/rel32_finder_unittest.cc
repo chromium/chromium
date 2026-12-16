@@ -259,8 +259,8 @@ TEST(Rel32FinderX86Test, FindNext) {
     EXPECT_TRUE(rel_finder.FindNext());
     auto rel32 = rel_finder.GetRel32();
 
-    EXPECT_EQ(location.first,
-              size_t(rel_finder.region().begin() - image.begin()));
+    EXPECT_EQ(location.first, base::checked_cast<size_t>(
+                                  rel_finder.region().begin() - image.begin()));
     EXPECT_EQ(location.second, rel32.location);
     UNSAFE_TODO(EXPECT_EQ(image.begin() + (rel32.location + 4),
                           rel_finder.accept_it()));
@@ -424,8 +424,8 @@ TEST(Rel32FinderX64Test, FindNext) {
   for (auto location : expected_locations) {
     EXPECT_TRUE(rel_finder.FindNext());
     auto rel32 = rel_finder.GetRel32();
-    EXPECT_EQ(location.first,
-              size_t(rel_finder.region().begin() - image.begin()));
+    EXPECT_EQ(location.first, base::checked_cast<size_t>(
+                                  rel_finder.region().begin() - image.begin()));
     EXPECT_EQ(location.second, rel32.location);
     UNSAFE_TODO(EXPECT_EQ(image.begin() + (rel32.location + 4),
                           rel_finder.accept_it()));
@@ -436,8 +436,8 @@ TEST(Rel32FinderX64Test, FindNext) {
   for (auto location : expected_locations_rip) {
     EXPECT_TRUE(rel_finder.FindNext());
     auto rel32 = rel_finder.GetRel32();
-    EXPECT_EQ(location.first,
-              size_t(rel_finder.region().begin() - image.begin()));
+    EXPECT_EQ(location.first, base::checked_cast<size_t>(
+                                  rel_finder.region().begin() - image.begin()));
     EXPECT_EQ(location.second, rel32.location);
     UNSAFE_TODO(EXPECT_EQ(image.begin() + (rel32.location + 4),
                           rel_finder.accept_it()));

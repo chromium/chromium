@@ -8,8 +8,10 @@
 #include <stdint.h>
 
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -18,6 +20,7 @@
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/crc32.h"
 #include "components/zucchini/encoded_view.h"
@@ -26,6 +29,7 @@
 #include "components/zucchini/mapped_file.h"
 #include "components/zucchini/patch_writer.h"
 #include "components/zucchini/suffix_array.h"
+#include "components/zucchini/zucchini.h"
 #include "components/zucchini/zucchini_integration.h"
 #include "components/zucchini/zucchini_tools.h"
 
@@ -177,6 +181,6 @@ zucchini::status::Code MainSuffixArray(MainParams params) {
 
   zucchini::ImageIndex image_index(input.region());
   zucchini::EncodedView view_raw(image_index);
-  zucchini::MakeSuffixArray<zucchini::InducedSuffixSort>(view_raw, size_t(256));
+  zucchini::MakeSuffixArray<zucchini::InducedSuffixSort>(view_raw, size_t{256});
   return kStatusSuccess;
 }

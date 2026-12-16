@@ -13,6 +13,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "components/zucchini/address_translator.h"
 #include "components/zucchini/buffer_view.h"
@@ -50,7 +51,7 @@ bool WriteAbs(offset_t offset, T value, MutableBufferView* image) {
 
 AbsoluteAddress::AbsoluteAddress(Bitness bitness, uint64_t image_base)
     : bitness_(bitness), image_base_(image_base), value_(image_base) {
-  CHECK(bitness_ == kBit64 || image_base_ < 0x100000000ULL);
+  CHECK(bitness_ == kBit64 || image_base_ < 0x100000000U);
 }
 
 AbsoluteAddress::AbsoluteAddress(AbsoluteAddress&&) noexcept = default;

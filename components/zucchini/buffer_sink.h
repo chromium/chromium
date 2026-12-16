@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <iterator>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "components/zucchini/buffer_view.h"
@@ -56,7 +57,7 @@ class BufferSink : public MutableBufferView {
                   "value_type should fit in uint8_t");
     DCHECK_NE(begin(), nullptr);
     DCHECK(last >= first);
-    if (Remaining() < size_type(last - first)) {
+    if (Remaining() < static_cast<size_type>(last - first)) {
       return false;
     }
     std::copy(first, last, begin());

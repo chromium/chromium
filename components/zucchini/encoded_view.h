@@ -156,12 +156,12 @@ class EncodedView {
   const ImageIndex& image_index() const { return *image_index_; }
 
   // Range functions.
-  size_type size() const { return size_type(image_index_->size()); }
-  const_iterator begin() const {
-    return const_iterator{this, difference_type(0)};
+  size_type size() const {
+    return static_cast<size_type>(image_index_->size());
   }
+  const_iterator begin() const { return const_iterator{this, 0}; }
   const_iterator end() const {
-    return const_iterator{this, difference_type(size())};
+    return const_iterator{this, static_cast<difference_type>(size())};
   }
 
  private:

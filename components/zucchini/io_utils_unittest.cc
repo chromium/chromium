@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <ostream>
 #include <sstream>
 #include <string>
 
@@ -57,7 +58,7 @@ TEST(IOUtilsTest, AsHex) {
   EXPECT_EQ("...00", extract(oss << AsHex<2>(0x100U)));
   EXPECT_EQ("FF\n", extract(oss << AsHex<2>(0xFFU) << std::endl));
   EXPECT_EQ("132457689BACDEF0",
-            extract(oss << AsHex<16, uint64_t>(0x132457689BACDEF0LLU)));
+            extract(oss << AsHex<16, uint64_t>(0x132457689BACDEF0U)));
   EXPECT_EQ("000000000001", extract(oss << AsHex<12, uint8_t>(1)));
   EXPECT_EQ("00000089", extract(oss << AsHex<8, int32_t>(137)));
   EXPECT_EQ("...FFFFFFFF", extract(oss << AsHex<8, int32_t>(-1)));
@@ -115,24 +116,24 @@ TEST(IOUtilsTest, StrictUInt) {
 
   uint32_t u32 = 0;
   EXPECT_TRUE(iss("1234") >> StrictUInt<uint32_t>(u32));
-  EXPECT_EQ(uint32_t(1234), u32);
+  EXPECT_EQ(1234U, u32);
   EXPECT_TRUE(iss("001234") >> StrictUInt<uint32_t>(u32));
-  EXPECT_EQ(uint32_t(1234), u32);
+  EXPECT_EQ(1234U, u32);
   EXPECT_FALSE(iss("blahblah") >> StrictUInt<uint32_t>(u32));
-  EXPECT_EQ(uint32_t(1234), u32);  // No overwrite on failure.
+  EXPECT_EQ(1234U, u32);  // No overwrite on failure.
   EXPECT_TRUE(iss("137suffix") >> StrictUInt<uint32_t>(u32));
-  EXPECT_EQ(uint32_t(137), u32);
+  EXPECT_EQ(137U, u32);
   EXPECT_FALSE(iss(" 1234") >> StrictUInt<uint32_t>(u32));
   EXPECT_FALSE(iss("-1234") >> StrictUInt<uint32_t>(u32));
 
   uint16_t u16 = 0;
   EXPECT_TRUE(iss("65535") >> StrictUInt<uint16_t>(u16));
-  EXPECT_EQ(uint16_t(65535), u16);
+  EXPECT_EQ(65535U, u16);
   EXPECT_FALSE(iss("65536") >> StrictUInt<uint16_t>(u16));  // Overflow.
 
   uint64_t u64 = 0;
   EXPECT_TRUE(iss("1000000000001") >> StrictUInt<uint64_t>(u64));
-  EXPECT_EQ(uint64_t(1000000000001LL), u64);
+  EXPECT_EQ(1000000000001U, u64);
 
   // uint8_t is stubbed out, so no tests for it.
 }
@@ -145,16 +146,16 @@ TEST(IOUtilsTest, ParseSimpleEquations) {
   EXPECT_TRUE(iss >> StrictUInt<uint32_t>(a) >> EatChar('+') >>
               StrictUInt<uint32_t>(b) >> EatChar('=') >>
               StrictUInt<uint32_t>(c));
-  EXPECT_EQ(uint32_t(123), a);
-  EXPECT_EQ(uint32_t(456), b);
-  EXPECT_EQ(uint32_t(579), c);
+  EXPECT_EQ(123U, a);
+  EXPECT_EQ(456U, b);
+  EXPECT_EQ(579U, c);
   EXPECT_TRUE(iss >> EatChar(','));
   EXPECT_TRUE(iss >> StrictUInt<uint32_t>(a) >> EatChar('-') >>
               StrictUInt<uint32_t>(b) >> EatChar('=') >>
               StrictUInt<uint32_t>(c));
-  EXPECT_EQ(uint32_t(4), a);
-  EXPECT_EQ(uint32_t(3), b);
-  EXPECT_EQ(uint32_t(1), c);
+  EXPECT_EQ(4U, a);
+  EXPECT_EQ(3U, b);
+  EXPECT_EQ(1U, c);
 }
 
 }  // namespace zucchini

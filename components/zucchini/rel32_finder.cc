@@ -4,10 +4,20 @@
 
 #include "components/zucchini/rel32_finder.h"
 
-#include <algorithm>
+#include <stddef.h>
+#include <stdint.h>
 
+#include <algorithm>
+#include <deque>
+
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/numerics/safe_conversions.h"
+#include "components/zucchini/address_translator.h"
+#include "components/zucchini/algorithm.h"
+#include "components/zucchini/arm_utils.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 
@@ -21,7 +31,7 @@ Abs32GapFinder::Abs32GapFinder(ConstBufferView image,
       region_end_(region.end()),
       abs32_end_(abs32_locations.end()),
       abs32_width_(abs32_width) {
-  DCHECK_GT(abs32_width, size_t(0));
+  DCHECK_GT(abs32_width, 0U);
   DCHECK_GE(region.begin(), image.begin());
   DCHECK_LE(region.end(), image.end());
 

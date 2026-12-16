@@ -102,7 +102,7 @@ TEST(Abs32UtilsTest, AbsoluteAddress64) {
   ConstBufferView image64(data64.data(), data64.size());
   MutableBufferView mutable_image64(data64.data(), data64.size());
 
-  AbsoluteAddress addr64(kBit64, 0x0000006400000000ULL);
+  AbsoluteAddress addr64(kBit64, 0x0000006400000000U);
   EXPECT_TRUE(addr64.Read(0x0U, image64));
   EXPECT_EQ(0x00000000U, addr64.ToRva());
   EXPECT_TRUE(addr64.Read(0x8U, image64));
@@ -141,7 +141,7 @@ TEST(Abs32UtilsTest, AbsoluteAddress64) {
 TEST(Abs32UtilsTest, AbsoluteAddress64Overflow) {
   {
     // Counterpart to AbsoluteAddress632verflow test.
-    AbsoluteAddress addr64(kBit64, 0xFFFFFFFFC0000000ULL);
+    AbsoluteAddress addr64(kBit64, 0xFFFFFFFFC0000000U);
     EXPECT_TRUE(addr64.FromRva(0x00000000U));
     EXPECT_TRUE(addr64.FromRva(0x11223344U));
     EXPECT_TRUE(addr64.FromRva(0x3FFFFFFFU));
@@ -174,20 +174,20 @@ TEST(Abs32UtilsTest, AbsoluteAddress64Overflow) {
     EXPECT_EQ(0x3FFFFFFFU, AddrValueToRva(0xFFFFFFFFU, &addr64));
   }
   {
-    AbsoluteAddress addr64(kBit64, 0xC000000000000000ULL);
-    EXPECT_TRUE(addr64.FromRva(0x00000000ULL));
-    EXPECT_TRUE(addr64.FromRva(0x11223344ULL));
-    EXPECT_TRUE(addr64.FromRva(0x3FFFFFFFULL));
-    EXPECT_TRUE(addr64.FromRva(0x40000000ULL));
-    EXPECT_TRUE(addr64.FromRva(0x40000001ULL));
-    EXPECT_FALSE(addr64.FromRva(0x80000000ULL));
-    EXPECT_FALSE(addr64.FromRva(0xFFFFFFFFULL));
+    AbsoluteAddress addr64(kBit64, 0xC000000000000000U);
+    EXPECT_TRUE(addr64.FromRva(0x00000000U));
+    EXPECT_TRUE(addr64.FromRva(0x11223344U));
+    EXPECT_TRUE(addr64.FromRva(0x3FFFFFFFU));
+    EXPECT_TRUE(addr64.FromRva(0x40000000U));
+    EXPECT_TRUE(addr64.FromRva(0x40000001U));
+    EXPECT_FALSE(addr64.FromRva(0x80000000U));
+    EXPECT_FALSE(addr64.FromRva(0xFFFFFFFFU));
 
-    EXPECT_EQ(0x00000000U, AddrValueToRva(0xC000000000000000ULL, &addr64));
-    EXPECT_EQ(kInvalidRva, AddrValueToRva(0xBFFFFFFFFFFFFFFFULL, &addr64));
-    EXPECT_EQ(kInvalidRva, AddrValueToRva(0x0000000000000000ULL, &addr64));
-    EXPECT_EQ(0x3FFFFFFFU, AddrValueToRva(0xC00000003FFFFFFFULL, &addr64));
-    EXPECT_EQ(kInvalidRva, AddrValueToRva(0xFFFFFFFFFFFFFFFFULL, &addr64));
+    EXPECT_EQ(0x00000000U, AddrValueToRva(0xC000000000000000U, &addr64));
+    EXPECT_EQ(kInvalidRva, AddrValueToRva(0xBFFFFFFFFFFFFFFFU, &addr64));
+    EXPECT_EQ(kInvalidRva, AddrValueToRva(0x0000000000000000U, &addr64));
+    EXPECT_EQ(0x3FFFFFFFU, AddrValueToRva(0xC00000003FFFFFFFU, &addr64));
+    EXPECT_EQ(kInvalidRva, AddrValueToRva(0xFFFFFFFFFFFFFFFFU, &addr64));
   }
 }
 

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -19,6 +20,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/element_detection.h"
 #include "components/zucchini/ensemble_matcher.h"
@@ -75,8 +77,8 @@ status::Code ReadReferences(ConstBufferView image,
     targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
     size_t num_targets = targets.size();
 
-    out << "Type " << int(group.type_tag().value())
-        << ": Pool=" << static_cast<uint32_t>(group.pool_tag().value())
+    out << "Type " << int{group.type_tag().value()}
+        << ": Pool=" << uint32_t{group.pool_tag().value()}
         << ", width=" << group.width() << ", #locations=" << num_locations
         << ", #targets=" << num_targets;
     if (num_targets > 0) {

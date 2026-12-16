@@ -108,7 +108,7 @@ typename std::iterator_traits<It>::difference_type DecodeVarUInt(It first,
   uint8_t sh = 0;
   T val = 0;
   for (auto it = first; it != last;) {
-    val |= T(*it & 0x7F) << sh;
+    val |= static_cast<T>(*it & 0x7F) << sh;
     if (*(UNSAFE_TODO(it++)) < 0x80) {
       *value = val;
       return it - first;

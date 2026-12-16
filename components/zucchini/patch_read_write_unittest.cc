@@ -5,11 +5,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"
+#include "components/zucchini/patch_utils.h"
 #include "components/zucchini/patch_writer.h"
 #include "components/zucchini/version_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -291,16 +294,16 @@ TEST(EquivalenceSourceSinkTest, Normal) {
   auto equivalence = equivalence_source.GetNext();
   EXPECT_FALSE(equivalence_source.Done());
   EXPECT_TRUE(equivalence.has_value());
-  EXPECT_EQ(offset_t(3), equivalence->src_offset);
-  EXPECT_EQ(offset_t(7), equivalence->dst_offset);
-  EXPECT_EQ(offset_t(2), equivalence->length);
+  EXPECT_EQ(3U, equivalence->src_offset);
+  EXPECT_EQ(7U, equivalence->dst_offset);
+  EXPECT_EQ(2U, equivalence->length);
 
   equivalence = equivalence_source.GetNext();
   EXPECT_TRUE(equivalence_source.Done());
   EXPECT_TRUE(equivalence.has_value());
-  EXPECT_EQ(offset_t(1), equivalence->src_offset);
-  EXPECT_EQ(offset_t(10), equivalence->dst_offset);
-  EXPECT_EQ(offset_t(1), equivalence->length);
+  EXPECT_EQ(1U, equivalence->src_offset);
+  EXPECT_EQ(10U, equivalence->dst_offset);
+  EXPECT_EQ(1U, equivalence->length);
 
   equivalence = equivalence_source.GetNext();
   EXPECT_FALSE(equivalence.has_value());
@@ -336,7 +339,7 @@ TEST(ExtraDataSourceSinkTest, Normal) {
   auto extra_data = extra_data_source.GetNext(3);
   EXPECT_FALSE(extra_data_source.Done());
   EXPECT_TRUE(extra_data.has_value());
-  EXPECT_EQ(size_t(3), extra_data->size());
+  EXPECT_EQ(3U, extra_data->size());
   EXPECT_THAT(*extra_data, ElementsAre(1, 2, 3));
 
   extra_data = extra_data_source.GetNext(2);
@@ -659,7 +662,7 @@ TEST(EnsemblePatchTest, RawPatch) {
 
   const std::vector<PatchElementReader>& elements =
       ensemble_patch_reader.elements();
-  EXPECT_EQ(size_t(1), elements.size());
+  EXPECT_EQ(1U, elements.size());
 
   EnsemblePatchWriter ensemble_patch_writer(header);
   PatchElementWriter patch_element_writer(elements[0].element_match());

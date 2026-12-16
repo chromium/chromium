@@ -4,6 +4,9 @@
 
 #include "components/zucchini/equivalence_map.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <cstring>
 #include <deque>
 #include <map>
@@ -595,7 +598,7 @@ TEST(EquivalenceMapTest, Build) {
     offset_t coverage = 0;
     for (const auto& candidate : equivalence_map) {
       EXPECT_GE(candidate.eq.dst_offset, current_dst_offset);
-      EXPECT_GT(candidate.eq.length, offset_t(0));
+      EXPECT_GT(candidate.eq.length, 0U);
       EXPECT_LE(candidate.eq.src_offset + candidate.eq.length,
                 old_index.size());
       EXPECT_LE(candidate.eq.dst_offset + candidate.eq.length,

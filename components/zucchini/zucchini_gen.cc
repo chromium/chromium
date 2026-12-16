@@ -12,9 +12,13 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/element_detection.h"
 #include "components/zucchini/encoded_view.h"
@@ -22,6 +26,7 @@
 #include "components/zucchini/equivalence_map.h"
 #include "components/zucchini/heuristic_ensemble_matcher.h"
 #include "components/zucchini/image_index.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/imposed_ensemble_matcher.h"
 #include "components/zucchini/patch_writer.h"
 #include "components/zucchini/suffix_array.h"
@@ -401,7 +406,7 @@ status::Code GenerateBufferCommon(ConstBufferView old_image,
     ImageIndex old_image_index(old_image);
     EncodedView old_view_raw(old_image_index);
     std::vector<offset_t> old_sa_raw =
-        MakeSuffixArray<InducedSuffixSort>(old_view_raw, size_t(256));
+        MakeSuffixArray<InducedSuffixSort>(old_view_raw, size_t{256});
 
     offset_t gap_lo = 0;
     // Add sentinel that points to end of "new" file, to simplify gap iteration.

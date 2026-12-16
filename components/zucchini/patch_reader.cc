@@ -281,7 +281,7 @@ std::optional<offset_t> TargetSource::GetNext() {
   }
   // Caveat: |target| will be a valid offset_t, but it's up to the caller to
   // check whether it's a valid offset for an image.
-  return offset_t(target.ValueOrDie());
+  return target.ValueOrDie();
 }
 
 /******** PatchElementReader ********/

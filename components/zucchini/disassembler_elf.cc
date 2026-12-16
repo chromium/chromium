@@ -5,21 +5,32 @@
 #include "components/zucchini/disassembler_elf.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "components/zucchini/abs32_utils.h"
+#include "components/zucchini/address_translator.h"
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_source.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
+#include "components/zucchini/rel32_finder.h"
+#include "components/zucchini/rel32_utils.h"
 #include "components/zucchini/reloc_elf.h"
 
 namespace zucchini {
@@ -371,7 +382,8 @@ void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
   DCHECK(abs32_locations_.empty());
 
   // Read reloc targets to get preliminary abs32 locations.
-  std::unique_ptr<ReferenceReader> relocs = MakeReadRelocs(0, offset_t(size()));
+  std::unique_ptr<ReferenceReader> relocs =
+      MakeReadRelocs(0, base::checked_cast<offset_t>(size()));
   for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext()) {
     abs32_locations_.push_back(ref->target);
   }

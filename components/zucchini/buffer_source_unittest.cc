@@ -13,6 +13,7 @@
 #include <tuple>
 #include <vector>
 
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -52,11 +53,11 @@ TEST_F(BufferSourceTest, Skip) {
   EXPECT_TRUE(source_.Skip(2));
   EXPECT_EQ(bytes_.size() - 2, source_.Remaining());
   EXPECT_TRUE(source_.Skip(bytes_.size() - 2));  // Skip to end.
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
   EXPECT_FALSE(source_.Skip(1));
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
   EXPECT_FALSE(source_.Skip(4));
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, SkipAcrossEnd) {
@@ -66,11 +67,11 @@ TEST_F(BufferSourceTest, SkipAcrossEnd) {
   EXPECT_TRUE(source_.Skip(5));
   EXPECT_EQ(bytes_.size() - 7, source_.Remaining());
   EXPECT_FALSE(source_.Skip(10));  // Skip past end.
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
   EXPECT_FALSE(source_.Skip(1));
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
   EXPECT_FALSE(source_.Skip(4));
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, CheckNextBytes) {
@@ -82,37 +83,37 @@ TEST_F(BufferSourceTest, CheckNextBytes) {
   EXPECT_FALSE(source_.CheckNextBytes({0x10, 0x00}));
 
   EXPECT_TRUE(source_.Skip(4));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 
   // Goes beyond end by 2 bytes.
   EXPECT_FALSE(source_.CheckNextBytes({0x10, 0x00, 0x00, 0x00}));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, ConsumeBytes) {
   EXPECT_FALSE(source_.ConsumeBytes({0x10, 0x00}));
   EXPECT_EQ(bytes_.size(), source_.Remaining());
   EXPECT_TRUE(source_.ConsumeBytes({0x10, 0x32, 0x54, 0x76}));
-  EXPECT_EQ(size_t(6), source_.Remaining());
+  EXPECT_EQ(6U, source_.Remaining());
   EXPECT_TRUE(source_.ConsumeBytes({0x98, 0xBA, 0xDC, 0xFE}));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 
   // Goes beyond end by 2 bytes.
   EXPECT_FALSE(source_.ConsumeBytes({0x10, 0x00, 0x00, 0x00}));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, CheckNextValue) {
-  EXPECT_TRUE(source_.CheckNextValue(uint32_t(0x76543210)));
-  EXPECT_FALSE(source_.CheckNextValue(uint32_t(0x0)));
-  EXPECT_TRUE(source_.CheckNextValue(uint64_t(0xFEDCBA9876543210)));
-  EXPECT_FALSE(source_.CheckNextValue(uint64_t(0x0)));
+  EXPECT_TRUE(source_.CheckNextValue(uint32_t{0x76543210}));
+  EXPECT_FALSE(source_.CheckNextValue(uint32_t{0x0}));
+  EXPECT_TRUE(source_.CheckNextValue(uint64_t{0xFEDCBA9876543210}));
+  EXPECT_FALSE(source_.CheckNextValue(uint64_t{0x0}));
 
   EXPECT_TRUE(source_.Skip(8));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 
   // Goes beyond end by 2 bytes.
-  EXPECT_FALSE(source_.CheckNextValue(uint32_t(0x1000)));
+  EXPECT_FALSE(source_.CheckNextValue(uint32_t{0x1000}));
 }
 
 // Supported by MSVC, g++, and clang++.
@@ -136,23 +137,23 @@ struct ValueType {
 TEST_F(BufferSourceTest, GetValueIntegral) {
   uint32_t value = 0;
   EXPECT_TRUE(source_.GetValue(&value));
-  EXPECT_EQ(uint32_t(0x76543210), value);
-  EXPECT_EQ(size_t(6), source_.Remaining());
+  EXPECT_EQ(0x76543210U, value);
+  EXPECT_EQ(6U, source_.Remaining());
 
   EXPECT_TRUE(source_.GetValue(&value));
-  EXPECT_EQ(uint32_t(0xFEDCBA98), value);
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(0xFEDCBA98U, value);
+  EXPECT_EQ(2U, source_.Remaining());
 
   EXPECT_FALSE(source_.GetValue(&value));
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, GetValueAggregate) {
   ValueType value = {};
   EXPECT_TRUE(source_.GetValue(&value));
-  EXPECT_EQ(uint32_t(0x76543210), value.a);
-  EXPECT_EQ(uint32_t(0xBA98), value.b);
-  EXPECT_EQ(size_t(4), source_.Remaining());
+  EXPECT_EQ(0x76543210U, value.a);
+  EXPECT_EQ(0xBA98U, value.b);
+  EXPECT_EQ(4U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, GetValueUnaligned) {
@@ -174,54 +175,54 @@ TEST_F(BufferSourceTest, GetRegion) {
   EXPECT_TRUE(region.empty());
 
   EXPECT_TRUE(source_.GetRegion(2, &region));
-  EXPECT_EQ(size_t(2), region.size());
+  EXPECT_EQ(2U, region.size());
   EXPECT_EQ(vec({0x10, 0x32}), vec(region.begin(), region.end()));
-  EXPECT_EQ(size_t(8), source_.Remaining());
+  EXPECT_EQ(8U, source_.Remaining());
 
   EXPECT_FALSE(source_.GetRegion(bytes_.size(), &region));
-  EXPECT_EQ(size_t(8), source_.Remaining());
+  EXPECT_EQ(8U, source_.Remaining());
   // |region| is left untouched.
   EXPECT_EQ(vec({0x10, 0x32}), vec(region.begin(), region.end()));
-  EXPECT_EQ(size_t(2), region.size());
+  EXPECT_EQ(2U, region.size());
 }
 
 TEST_F(BufferSourceTest, GetPointerIntegral) {
   const UnalignedUint32T* ptr = source_.GetPointer<UnalignedUint32T>();
   EXPECT_NE(nullptr, ptr);
-  EXPECT_EQ(uint32_t(0x76543210), ptr->value);
-  EXPECT_EQ(size_t(6), source_.Remaining());
+  EXPECT_EQ(0x76543210U, ptr->value);
+  EXPECT_EQ(6U, source_.Remaining());
 
   ptr = source_.GetPointer<UnalignedUint32T>();
   EXPECT_NE(nullptr, ptr);
-  EXPECT_EQ(uint32_t(0xFEDCBA98), ptr->value);
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(0xFEDCBA98U, ptr->value);
+  EXPECT_EQ(2U, source_.Remaining());
 
   EXPECT_EQ(nullptr, source_.GetPointer<UnalignedUint32T>());
-  EXPECT_EQ(size_t(2), source_.Remaining());
+  EXPECT_EQ(2U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, GetPointerIntegralMisaligned) {
   source_.Skip(1);
-  EXPECT_EQ(size_t(9), source_.Remaining());
+  EXPECT_EQ(9U, source_.Remaining());
   const UnalignedUint32T* ptr = source_.GetPointer<UnalignedUint32T>();
   EXPECT_NE(nullptr, ptr);
-  EXPECT_EQ(uint32_t(0x98765432), ptr->value);
-  EXPECT_EQ(size_t(5), source_.Remaining());
+  EXPECT_EQ(0x98765432U, ptr->value);
+  EXPECT_EQ(5U, source_.Remaining());
 
   source_.Skip(1);
-  EXPECT_EQ(size_t(4), source_.Remaining());
+  EXPECT_EQ(4U, source_.Remaining());
   ptr = source_.GetPointer<UnalignedUint32T>();
   EXPECT_NE(nullptr, ptr);
-  EXPECT_EQ(uint32_t(0x0010FEDC), ptr->value);
-  EXPECT_EQ(size_t(0), source_.Remaining());
+  EXPECT_EQ(0x0010FEDCU, ptr->value);
+  EXPECT_EQ(0U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, GetPointerAggregate) {
   const ValueType* ptr = source_.GetPointer<ValueType>();
   EXPECT_NE(nullptr, ptr);
-  EXPECT_EQ(uint32_t(0x76543210), ptr->a);
-  EXPECT_EQ(uint32_t(0xBA98), ptr->b);
-  EXPECT_EQ(size_t(4), source_.Remaining());
+  EXPECT_EQ(0x76543210U, ptr->a);
+  EXPECT_EQ(0xBA98U, ptr->b);
+  EXPECT_EQ(4U, source_.Remaining());
 }
 
 TEST_F(BufferSourceTest, GetArrayIntegral) {

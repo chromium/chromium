@@ -51,7 +51,7 @@ T InclusiveClamp(T value, T lo, T hi) {
 template <class T>
 constexpr T AlignCeil(T x, T m) {
   static_assert(std::unsigned_integral<T>, "Value type must be unsigned.");
-  return T((x + m - 1) / m) * m;
+  return static_cast<T>((x + m - 1) / m) * m;
 }
 
 // Specialized alignment helpers that returns the increment to |pos| to get the

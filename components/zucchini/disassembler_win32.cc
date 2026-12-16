@@ -5,15 +5,27 @@
 #include "components/zucchini/disassembler_win32.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/abs32_utils.h"
+#include "components/zucchini/address_translator.h"
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/buffer_source.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/rel32_finder.h"
 #include "components/zucchini/rel32_utils.h"
 #include "components/zucchini/reloc_win32.h"
@@ -326,7 +338,8 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
   has_parsed_abs32_ = true;
 
   // Read reloc targets as preliminary abs32 locations.
-  std::unique_ptr<ReferenceReader> relocs = MakeReadRelocs(0, offset_t(size()));
+  std::unique_ptr<ReferenceReader> relocs =
+      MakeReadRelocs(0, base::checked_cast<offset_t>(size()));
   for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext()) {
     abs32_locations_.push_back(ref->target);
   }
