@@ -38,50 +38,71 @@ component("platform") {
     "//ui/views",
   ]
 
-  sources = [
-    "assistive_tech.cc",
+  # Internal accessibility targets plus narrow friend allowlist for
+  # subsystem-specific integrations (automation bindings, inspect factories)
+  # and external accessibility tests/fuzzers.
+  friend = [
+    "//chrome/browser/ui/passwords:browser_tests",
+    "//chrome/browser/ui/views:browser_tests",
+    "//chrome/browser/ui/views/accessibility:browser_tests",
+    "//chrome/browser/ui/views/accessibility:dump_accessibility_events_views_browsertest_base",
+    "//chrome/test/fuzzing:*",
+    "//content/public/browser:browser_sources",
+    "//content/test:*",
+    "//extensions/renderer",
+
+    # Fuchsia's test() template compiles sources in <name>__exec.
+    "//fuchsia_web/webengine:web_engine_browsertests__exec",
+    "//ui/accessibility/*",
+  ]
+
+  public = [
     "assistive_tech.h",
-    "ax_mode_observer.cc",
     "ax_mode_observer.h",
     "ax_node_id_delegate.h",
-    "ax_platform.cc",
     "ax_platform.h",
-    "ax_platform_node.cc",
     "ax_platform_node.h",
-    "ax_platform_node_base.cc",
     "ax_platform_node_base.h",
-    "ax_platform_node_delegate.cc",
     "ax_platform_node_delegate.h",
     "ax_platform_node_id.h",
-    "ax_platform_tree_manager.cc",
     "ax_platform_tree_manager.h",
     "ax_platform_tree_manager_delegate.h",
-    "ax_unique_id.cc",
     "ax_unique_id.h",
+    "compute_attributes.h",
+    "inspect/ax_api_type.h",
+    "inspect/ax_event_recorder.h",
+    "inspect/ax_inspect.h",
+    "inspect/ax_inspect_scenario.h",
+    "inspect/ax_script_instruction.h",
+    "inspect/ax_tree_formatter.h",
+    "inspect/ax_tree_formatter_base.h",
+  ]
+
+  sources = [
+    "assistive_tech.cc",
+    "ax_mode_observer.cc",
+    "ax_platform.cc",
+    "ax_platform_node.cc",
+    "ax_platform_node_base.cc",
+    "ax_platform_node_delegate.cc",
+    "ax_platform_tree_manager.cc",
+    "ax_unique_id.cc",
     "child_iterator.h",
     "child_iterator_base.cc",
     "child_iterator_base.h",
     "compute_attributes.cc",
-    "compute_attributes.h",
     "inspect/ax_api_type.cc",
-    "inspect/ax_api_type.h",
     "inspect/ax_event_recorder.cc",
-    "inspect/ax_event_recorder.h",
     "inspect/ax_inspect.cc",
-    "inspect/ax_inspect.h",
     "inspect/ax_inspect_scenario.cc",
-    "inspect/ax_inspect_scenario.h",
     "inspect/ax_inspect_utils.cc",
     "inspect/ax_inspect_utils.h",
     "inspect/ax_optional.h",
     "inspect/ax_property_node.cc",
     "inspect/ax_property_node.h",
     "inspect/ax_script_instruction.cc",
-    "inspect/ax_script_instruction.h",
     "inspect/ax_tree_formatter.cc",
-    "inspect/ax_tree_formatter.h",
     "inspect/ax_tree_formatter_base.cc",
-    "inspect/ax_tree_formatter_base.h",
     "inspect/ax_tree_indexer.h",
   ]
 
@@ -129,10 +150,8 @@ component("platform") {
   }
 
   if (is_android || is_chromeos) {
-    sources += [
-      "ax_android_constants.cc",
-      "ax_android_constants.h",
-    ]
+    public += [ "ax_android_constants.h" ]
+    sources += [ "ax_android_constants.cc" ]
   }
 
   # BrowserAccessibility was historically used only by AXNodes
@@ -142,27 +161,31 @@ component("platform") {
   # will need to refactor to use a different data structure.
   # So don't build on non-blink ios for now.
   if (!(is_ios && !use_blink)) {
+    public += [
+      "browser_accessibility.h",
+      "browser_accessibility_manager.h",
+      "one_shot_accessibility_tree_search.h",
+    ]
     sources += [
       "browser_accessibility.cc",
-      "browser_accessibility.h",
       "browser_accessibility_manager.cc",
-      "browser_accessibility_manager.h",
       "one_shot_accessibility_tree_search.cc",
-      "one_shot_accessibility_tree_search.h",
     ]
   }
 
   if (is_fuchsia) {
+    public += [
+      "fuchsia/accessibility_bridge_fuchsia_impl.h",
+      "fuchsia/browser_accessibility_fuchsia.h",
+    ]
     sources += [
       "fuchsia/accessibility_bridge_fuchsia.h",
       "fuchsia/accessibility_bridge_fuchsia_impl.cc",
-      "fuchsia/accessibility_bridge_fuchsia_impl.h",
       "fuchsia/accessibility_bridge_fuchsia_registry.cc",
       "fuchsia/accessibility_bridge_fuchsia_registry.h",
       "fuchsia/ax_platform_node_fuchsia.cc",
       "fuchsia/ax_platform_node_fuchsia.h",
       "fuchsia/browser_accessibility_fuchsia.cc",
-      "fuchsia/browser_accessibility_fuchsia.h",
       "fuchsia/browser_accessibility_manager_fuchsia.cc",
       "fuchsia/browser_accessibility_manager_fuchsia.h",
       "fuchsia/semantic_provider.h",
@@ -191,10 +214,17 @@ component("platform") {
     ]
 
     if (is_win) {
-      sources += [
+      public += [
         "ax_fragment_root_delegate_win.h",
-        "ax_fragment_root_win.cc",
         "ax_fragment_root_win.h",
+        "ax_platform_node_win.h",
+        "ax_system_caret_win.h",
+        "browser_accessibility_manager_win.h",
+        "browser_accessibility_win.h",
+        "uia_client_info_source_win.h",
+      ]
+      sources += [
+        "ax_fragment_root_win.cc",
         "ax_platform_node_delegate_utils_win.cc",
         "ax_platform_node_delegate_utils_win.h",
         "ax_platform_node_textchildprovider_win.cc",
@@ -204,17 +234,13 @@ component("platform") {
         "ax_platform_node_textrangeprovider_win.cc",
         "ax_platform_node_textrangeprovider_win.h",
         "ax_platform_node_win.cc",
-        "ax_platform_node_win.h",
         "ax_platform_relation_win.cc",
         "ax_platform_relation_win.h",
         "ax_system_caret_win.cc",
-        "ax_system_caret_win.h",
         "browser_accessibility_com_win.cc",
         "browser_accessibility_com_win.h",
         "browser_accessibility_manager_win.cc",
-        "browser_accessibility_manager_win.h",
         "browser_accessibility_win.cc",
-        "browser_accessibility_win.h",
         "iaccessible2/scoped_co_mem_array.cc",
         "iaccessible2/scoped_co_mem_array.h",
         "inspect/ax_call_statement_invoker_win.cc",
@@ -233,7 +259,6 @@ component("platform") {
         "inspect/ax_tree_formatter_win.h",
         "inspect/ax_tree_indexer_win.h",
         "uia_client_info_source_win.cc",
-        "uia_client_info_source_win.h",
         "uia_registrar_win.cc",
         "uia_registrar_win.h",
       ]
@@ -253,12 +278,15 @@ component("platform") {
     }
 
     if (is_mac) {
+      public += [
+        "ax_platform_node_mac.h",
+        "browser_accessibility_cocoa.h",
+      ]
       sources += [
         "ax_event_intent_mac.h",
         "ax_event_intent_mac.mm",
         "ax_platform_node_cocoa.h",
         "ax_platform_node_cocoa.mm",
-        "ax_platform_node_mac.h",
         "ax_platform_node_mac.mm",
         "ax_private_attributes_mac.h",
         "ax_private_roles_mac.h",
@@ -266,7 +294,6 @@ component("platform") {
         "ax_private_webkit_constants_mac.mm",
         "ax_utils_mac.h",
         "ax_utils_mac.mm",
-        "browser_accessibility_cocoa.h",
         "browser_accessibility_cocoa.mm",
         "browser_accessibility_cocoa_test_helpers.h",
         "browser_accessibility_mac.h",
@@ -318,14 +345,16 @@ component("platform") {
     }
 
     if (use_atk) {
+      public += [
+        "atk_util_auralinux.h",
+        "ax_platform_node_auralinux.h",
+      ]
       sources += [
         "atk_util_auralinux.cc",
-        "atk_util_auralinux.h",
         "atk_util_auralinux_gtk.cc",
         "ax_platform_atk_hyperlink.cc",
         "ax_platform_atk_hyperlink.h",
         "ax_platform_node_auralinux.cc",
-        "ax_platform_node_auralinux.h",
         "browser_accessibility_auralinux.cc",
         "browser_accessibility_auralinux.h",
         "browser_accessibility_manager_auralinux.cc",

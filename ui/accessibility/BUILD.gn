@@ -48,61 +48,68 @@ mojom_component("ax_features_mojo") {
 component("ax_base") {
   defines = [ "AX_BASE_IMPLEMENTATION" ]
 
-  sources = [
-    "accessibility_features.cc",
+  # Only headers listed in `public` may be included outside
+  # //ui/accessibility/*.
+  friend = [ "//ui/accessibility/*" ]
+
+  public = [
     "accessibility_features.h",
-    "accessibility_prefs.cc",
     "accessibility_prefs.h",
-    "accessibility_switches.cc",
     "accessibility_switches.h",
-    "ax_action_data.cc",
     "ax_action_data.h",
-    "ax_action_handler.cc",
     "ax_action_handler.h",
-    "ax_action_handler_base.cc",
     "ax_action_handler_base.h",
-    "ax_action_handler_registry.cc",
     "ax_action_handler_registry.h",
     "ax_action_target.h",
+    "ax_enum_util.h",
+    "ax_error_types.h",
+    "ax_event.h",
+    "ax_event_intent.h",
+    "ax_location_and_scroll_updates.h",
+    "ax_mode.h",
+    "ax_mode_histogram_logger.h",
+    "ax_node_data.h",
+    "ax_node_id_forward.h",
+    "ax_relative_bounds.h",
+    "ax_role_properties.h",
+    "ax_tree_data.h",
+    "ax_tree_id.h",
+    "ax_tree_source.h",
+    "ax_tree_update.h",
+    "ax_tree_update_forward.h",
+    "ax_updates_and_events.h",
+  ]
+
+  sources = [
+    "accessibility_features.cc",
+    "accessibility_prefs.cc",
+    "accessibility_switches.cc",
+    "ax_action_data.cc",
+    "ax_action_handler.cc",
+    "ax_action_handler_base.cc",
+    "ax_action_handler_registry.cc",
     "ax_attributes.cc",
     "ax_attributes.h",
     "ax_base_export.h",
     "ax_bitset.h",
     "ax_enum_util.cc",
-    "ax_enum_util.h",
-    "ax_error_types.h",
     "ax_event.cc",
-    "ax_event.h",
     "ax_event_intent.cc",
-    "ax_event_intent.h",
     "ax_location_and_scroll_updates.cc",
-    "ax_location_and_scroll_updates.h",
     "ax_mode.cc",
-    "ax_mode.h",
     "ax_mode_histogram_logger.cc",
-    "ax_mode_histogram_logger.h",
     "ax_node_data.cc",
-    "ax_node_data.h",
-    "ax_node_id_forward.h",
     "ax_relative_bounds.cc",
-    "ax_relative_bounds.h",
     "ax_role_properties.cc",
-    "ax_role_properties.h",
     "ax_states.cc",
     "ax_states.h",
     "ax_text_attributes.cc",
     "ax_text_attributes.h",
     "ax_tree_checks.h",
     "ax_tree_data.cc",
-    "ax_tree_data.h",
     "ax_tree_id.cc",
-    "ax_tree_id.h",
-    "ax_tree_source.h",
     "ax_tree_update.cc",
-    "ax_tree_update.h",
-    "ax_tree_update_forward.h",
     "ax_updates_and_events.cc",
-    "ax_updates_and_events.h",
   ]
 
   if (!is_chromeos && !is_fuchsia) {
@@ -152,6 +159,10 @@ component("ax_base") {
 #  }
 #}
 
+# Public entry point for full accessibility support. Both
+# `:accessibility_internal` and `//ui/accessibility/platform` declare explicit
+# `public` header allowlists, so depending on `//ui/accessibility` only exposes
+# their public headers (internal headers are enforced private by `gn check`).
 group("accessibility") {
   public_deps = [
     ":accessibility_internal",
@@ -162,51 +173,61 @@ group("accessibility") {
 component("accessibility_internal") {
   defines = [ "AX_IMPLEMENTATION" ]
 
-  sources = [
-    "ax_action_target.h",
-    "ax_active_popup.cc",
+  # External targets must depend on `//ui/accessibility` (or `:ax_base`), not
+  # directly on `:accessibility_internal`.
+  visibility = [ "//ui/accessibility/*" ]
+
+  # Only headers listed in `public` may be included outside
+  # //ui/accessibility/*.
+  friend = [ "//ui/accessibility/*" ]
+
+  public = [
     "ax_active_popup.h",
     "ax_clipping_behavior.h",
+    "ax_coordinate_system.h",
+    "ax_event_generator.h",
+    "ax_node.h",
+    "ax_node_position.h",
+    "ax_offscreen_result.h",
+    "ax_position.h",
+    "ax_range.h",
+    "ax_selection.h",
+    "ax_text_utils.h",
+    "ax_tree.h",
+    "ax_tree_combiner.h",
+    "ax_tree_manager.h",
+    "ax_tree_manager_map.h",
+    "ax_tree_observer.h",
+    "ax_tree_serializer.h",
+    "ax_tree_source_checker.h",
+    "null_ax_action_target.h",
+  ]
+
+  sources = [
+    "ax_active_popup.cc",
     "ax_computed_node_data.cc",
     "ax_computed_node_data.h",
-    "ax_coordinate_system.h",
     "ax_event_generator.cc",
-    "ax_event_generator.h",
     "ax_export.h",
     "ax_hypertext.cc",
     "ax_hypertext.h",
     "ax_node.cc",
-    "ax_node.h",
     "ax_node_position.cc",
-    "ax_node_position.h",
-    "ax_offscreen_result.h",
     "ax_position.cc",
-    "ax_position.h",
     "ax_range.cc",
-    "ax_range.h",
     "ax_selection.cc",
-    "ax_selection.h",
     "ax_table_info.cc",
     "ax_table_info.h",
     "ax_text_utils.cc",
-    "ax_text_utils.h",
     "ax_tree.cc",
-    "ax_tree.h",
     "ax_tree_combiner.cc",
-    "ax_tree_combiner.h",
     "ax_tree_manager.cc",
-    "ax_tree_manager.h",
     "ax_tree_manager_map.cc",
-    "ax_tree_manager_map.h",
     "ax_tree_observer.cc",
-    "ax_tree_observer.h",
     "ax_tree_serializer.cc",
-    "ax_tree_serializer.h",
-    "ax_tree_source_checker.h",
     "ax_tree_update_util.cc",
     "ax_tree_update_util.h",
     "null_ax_action_target.cc",
-    "null_ax_action_target.h",
   ]
 
   configs += [ "//build/config/compiler:wglobal_constructors" ]
@@ -227,10 +248,8 @@ component("accessibility_internal") {
   }
 
   if (use_aura) {
-    sources += [
-      "aura/aura_window_properties.cc",
-      "aura/aura_window_properties.h",
-    ]
+    public += [ "aura/aura_window_properties.h" ]
+    sources += [ "aura/aura_window_properties.cc" ]
 
     public_deps += [ "//ui/aura" ]
   }
