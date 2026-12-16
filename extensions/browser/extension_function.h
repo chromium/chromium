@@ -362,6 +362,16 @@ class ExtensionFunction : public base::RefCountedThreadSafe<
   // Note: Avoid calling set_user_gesture() directly from tests. Use
   // ScopedUserGestureForTests instead.
   void set_user_gesture(bool user_gesture) { user_gesture_ = user_gesture; }
+
+  // Returns whether the renderer reported an active user gesture for this call
+  // (or whether a `ScopedUserGestureForTests` is active).
+  //
+  // WARNING: This value comes directly from the renderer without browser-side
+  // validation, and is not consumed when checked. Do not treat it as a security
+  // boundary against a compromised renderer or assume a single gesture can only
+  // trigger one call.
+  // TODO(crbug.com/40055124): Validate `RequestParams::user_gesture` in
+  // `ExtensionFunctionDispatcher` and update this comment.
   bool user_gesture() const;
 
   void set_histogram_value(
