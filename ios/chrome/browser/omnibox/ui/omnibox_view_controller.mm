@@ -4,10 +4,12 @@
 
 #import "ios/chrome/browser/omnibox/ui/omnibox_view_controller.h"
 
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/omnibox/browser/omnibox_field_trial.h"
 #import "components/omnibox/common/omnibox_features.h"
@@ -29,6 +31,86 @@
 #import "ui/base/l10n/l10n_util_mac.h"
 
 using base::UserMetricsAction;
+
+namespace {
+
+// Resolves a `UITextRange` for `range` in `text_input`, updating
+// `selectedTextRange` and returning nil if offsets are out of bounds.
+UITextRange* ApplySelectionRange(id<OmniboxTextInput> text_input,
+                                 NSRange range) {
+  UITextPosition* start = [text_input
+      positionFromPosition:text_input.beginningOfDocument
+                    offset:base::checked_cast<NSInteger>(range.location)];
+  if (!start) {
+    return nil;
+  }
+  UITextPosition* end = [text_input
+      positionFromPosition:start
+                    offset:base::checked_cast<NSInteger>(range.length)];
+  if (!end) {
+    return nil;
+  }
+  UITextRange* text_range = [text_input textRangeFromPosition:start
+                                                   toPosition:end];
+  text_input.selectedTextRange = text_range;
+  return text_range;
+}
+
+// Commits active IME composition and resolves the selected displayed-text range
+// for a cut operation into `ns_range`. Returns nil without modifying
+// `*ns_range` if there is no non-empty selection in displayed text.
+UITextRange* ResolveSelectedRangeForCut(id<OmniboxTextInput> text_input,
+                                        NSRange* ns_range) {
+  CHECK(ns_range);
+  UITextRange* selected_range = text_input.selectedTextRange;
+  if (!selected_range || selected_range.empty) {
+    return nil;
+  }
+  if (text_input.markedTextRange) {
+    [text_input unmarkText];
+    selected_range = text_input.selectedTextRange;
+    if (!selected_range || selected_range.empty) {
+      return nil;
+    }
+  }
+  UITextPosition* selection_start = selected_range.start;
+  NSInteger raw_location =
+      [text_input offsetFromPosition:text_input.beginningOfDocument
+                          toPosition:selection_start];
+  NSInteger raw_length = [text_input offsetFromPosition:selection_start
+                                             toPosition:selected_range.end];
+  if (raw_location < 0 || raw_length <= 0) {
+    return nil;
+  }
+  NSRange range = NSIntersectionRange(
+      NSMakeRange(base::checked_cast<NSUInteger>(raw_location),
+                  base::checked_cast<NSUInteger>(raw_length)),
+      NSMakeRange(0, [text_input displayedText].length));
+  if (range.length == 0) {
+    return nil;
+  }
+  *ns_range = range;
+  return selected_range;
+}
+
+// Flattens inline autocomplete into user text so replacing `range` does not
+// leave a stale autocomplete length. Returns nil if the clamped `range` is
+// empty or cannot be resolved in `text_input`.
+UITextRange* FlattenAutocompleteTextForCut(id<OmniboxTextInput> text_input,
+                                           NSRange range) {
+  NSString* displayed_text = [text_input displayedText] ?: @"";
+  const NSUInteger displayed_text_length = displayed_text.length;
+  NSRange clamped =
+      NSIntersectionRange(range, NSMakeRange(0, displayed_text_length));
+  if (clamped.length == 0) {
+    return nil;
+  }
+  [text_input setText:[[NSAttributedString alloc] initWithString:displayed_text]
+       userTextLength:displayed_text_length];
+  return ApplySelectionRange(text_input, clamped);
+}
+
+}  // namespace
 
 @interface OmniboxViewController () <OmniboxKeyboardDelegate,
                                      OmniboxTextInputDelegate,
@@ -375,6 +457,46 @@ using base::UserMetricsAction;
 - (void)textInputDidCopy:(id<OmniboxTextInput>)textInput {
   self.omniboxInteractedWhileFocused = YES;
   [self.mutator onCopy];
+}
+
+- (void)textInputDidCut:(id<OmniboxTextInput>)textInput {
+  if ([textInput isPreEditing]) {
+    [self textInputDidCopy:textInput];
+    [textInput exitPreEditState];
+    [textInput setText:[[NSAttributedString alloc] init] userTextLength:0];
+    return;
+  }
+  NSRange selectedNSRange = NSMakeRange(0, 0);
+  UITextRange* selectedRange =
+      ResolveSelectedRangeForCut(textInput, &selectedNSRange);
+  if (!selectedRange || ![self textInput:textInput
+                            shouldChangeTextInRange:selectedNSRange
+                                  replacementString:@""]) {
+    return;
+  }
+  // `shouldChangeTextInRange:` set `processingUserEvent = YES`, which is only
+  // cleared when `replaceRange:withText:` triggers `textInputDidChange:`.
+  // Strip additional text after acceptance (to avoid mutating rejected cuts)
+  // and before `textInputDidCopy:` (to exclude additional text from the copy).
+  if (textInput.text.length > [textInput displayedText].length) {
+    [textInput setAdditionalText:nil];
+    selectedRange = ApplySelectionRange(textInput, selectedNSRange);
+    if (!selectedRange) {
+      self.processingUserEvent = NO;
+      return;
+    }
+  }
+  // Copy before flattening autocomplete or replacing text while the original
+  // selection and autocomplete state are intact.
+  [self textInputDidCopy:textInput];
+  if ([textInput hasAutocompleteText]) {
+    selectedRange = FlattenAutocompleteTextForCut(textInput, selectedNSRange);
+    if (!selectedRange) {
+      self.processingUserEvent = NO;
+      return;
+    }
+  }
+  [textInput replaceRange:selectedRange withText:@""];
 }
 
 - (void)textInputWillPaste:(id<OmniboxTextInput>)textInput {

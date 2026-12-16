@@ -24,6 +24,7 @@
 @protocol OmniboxPopupConsumer;
 @class OmniboxPopupMediator;
 @class OmniboxPopupPresenter;
+class PasteboardService;
 @protocol SceneCommands;
 @class SceneState;
 @protocol SnackbarCommands;
@@ -97,9 +98,10 @@ class Tracker;
 @property(nonatomic, strong) BrowserActionFactory* mostVisitedActionFactory;
 @property(nonatomic, weak) id<CarouselItemConsumer> carouselItemConsumer;
 
-/// Designated initializer.
+/// Designated initializer. `pasteboardService` must be non-null.
 - (instancetype)initWithTracker:(feature_engagement::Tracker*)tracker
             omniboxImageFetcher:(OmniboxImageFetcher*)omniboxImageFetcher
+              pasteboardService:(PasteboardService*)pasteboardService
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

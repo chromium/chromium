@@ -50,6 +50,8 @@ source_set("popup") {
     "//ios/chrome/browser/shared/coordinator/layout_guide",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
@@ -91,6 +93,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/omnibox/ui/popup/carousel",
     "//ios/chrome/browser/omnibox/ui/popup/row:icon_retriever",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:options",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/test:test_support",
@@ -102,4 +106,5 @@ source_set("unit_tests") {
     "//ui/base:types",
     "//url",
   ]
+  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }

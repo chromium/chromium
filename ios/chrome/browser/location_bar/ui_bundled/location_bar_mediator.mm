@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/search_engines/model/search_engines_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -75,19 +76,25 @@
   raw_ptr<TemplateURLService> _templateURLService;
   raw_ptr<PlaceholderService> _placeholderService;
   raw_ptr<WebStateList> _webStateList;
+  // Service used for pasteboard writes; cleared in `-disconnect`.
+  raw_ptr<PasteboardService> _pasteboardService;
 }
 
 - (instancetype)initWithURLLoadingBrowsingAgent:
                     (UrlLoadingBrowserAgent*)URLLoadingBrowserAgent
                           aimEligibilityService:
                               (AimEligibilityService*)aimEligibilityService
+                              pasteboardService:
+                                  (PasteboardService*)pasteboardService
                                     isIncognito:(BOOL)isIncognito {
+  CHECK(pasteboardService);
   self = [super init];
   if (self) {
     _active = YES;
     _searchEngineSupportsSearchByImage = NO;
     _searchEngineSupportsLens = NO;
     _URLLoadingBrowserAgent = URLLoadingBrowserAgent;
+    _pasteboardService = pasteboardService;
     _isIncognito = isIncognito;
     _webStateListObserver = std::make_unique<WebStateListObserverBridge>(self);
     _fullscreenUIElements = [NSHashTable weakObjectsHashTable];
@@ -114,6 +121,7 @@
   _webStateListObserver = nullptr;
   _searchEngineObserver = nullptr;
   _templateURLService = nullptr;
+  _pasteboardService = nullptr;
   self.placeholderService = nullptr;
 
   _fullscreenUIElements = nil;
@@ -282,6 +290,17 @@
 
 - (void)loadQuery:(NSString*)query {
   _URLLoadingBrowserAgent->LoadURLForQuery(query);
+}
+
+- (void)copyURL {
+  if (!_pasteboardService) {
+    return;
+  }
+  web::WebState* webState = [self activeWebState];
+  if (!webState) {
+    return;
+  }
+  _pasteboardService->StoreURL(webState->GetVisibleURL());
 }
 
 #pragma mark - PlaceholderServiceObserving

@@ -36,6 +36,7 @@
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -109,25 +110,27 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
 }
 
 - (void)start {
+  ProfileIOS* profile = self.profile;
   std::unique_ptr<image_fetcher::ImageDataFetcher> imageFetcher =
       std::make_unique<image_fetcher::ImageDataFetcher>(
-          self.profile->GetSharedURLLoaderFactory());
+          profile->GetSharedURLLoaderFactory());
   imageFetcher->SetImageDownloadLimit(kMaxFaviconDownloadBytes);
 
   _omniboxImageFetcher = [[OmniboxImageFetcher alloc]
       initWithFaviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
-                                self.profile)
+                                profile)
                imageFetcher:std::move(imageFetcher)];
 
-  BOOL isIncognito = self.profile->IsOffTheRecord();
+  BOOL isIncognito = profile->IsOffTheRecord();
 
   self.mediator = [[OmniboxPopupMediator alloc]
           initWithTracker:feature_engagement::TrackerFactory::GetForProfile(
-                              self.profile)
-      omniboxImageFetcher:_omniboxImageFetcher];
+                              profile)
+      omniboxImageFetcher:_omniboxImageFetcher
+        pasteboardService:PasteboardServiceFactory::GetForProfile(profile)];
 
   TemplateURLService* templateURLService =
-      ios::TemplateURLServiceFactory::GetForProfile(self.profile);
+      ios::TemplateURLServiceFactory::GetForProfile(profile);
   self.mediator.defaultSearchEngineIsGoogle =
       templateURLService && templateURLService->GetDefaultSearchProvider() &&
       templateURLService->GetDefaultSearchProvider()->GetEngineType(
@@ -145,9 +148,9 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   self.popupViewController.mutator = self.mediator;
   self.popupViewController.incognito = isIncognito;
   favicon::LargeIconService* largeIconService =
-      IOSChromeLargeIconServiceFactory::GetForProfile(self.profile);
+      IOSChromeLargeIconServiceFactory::GetForProfile(profile);
   LargeIconCache* cache =
-      IOSChromeLargeIconCacheFactory::GetForProfile(self.profile);
+      IOSChromeLargeIconCacheFactory::GetForProfile(profile);
   self.popupViewController.largeIconService = largeIconService;
   self.popupViewController.largeIconCache = cache;
   self.popupViewController.carouselMenuProvider = self.mediator;
@@ -157,7 +160,7 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   self.mediator.consumer = self.popupViewController;
   self.mediator.carouselItemConsumer = self.popupViewController;
   self.mediator.allowIncognitoActions =
-      !IsIncognitoModeDisabled(self.profile->GetPrefs());
+      !IsIncognitoModeDisabled(profile->GetPrefs());
 
   _omniboxAutocompleteController.delegate = self.mediator;
 

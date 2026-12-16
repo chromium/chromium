@@ -37,6 +37,8 @@
 
 namespace {
 
+NSString* const kTestOmniboxText = @"omnibox test string";
+
 class OmniboxTextViewIOSTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -419,6 +421,17 @@ TEST_F(OmniboxTextViewIOSTest,
 
   EXPECT_LT([text_view_ singleLineHeight], regular_line_height);
   EXPECT_NSEQ(text_view_.placeholderLabel.font, text_view_.font);
+}
+
+// Tests that `cut:` delegates to `textInputDidCut:`.
+TEST_F(OmniboxTextViewIOSTest, CutDelegatesToTextInputDelegate) {
+  OCMockObject<OmniboxTextInputDelegate>* mock_delegate =
+      OCMProtocolMock(@protocol(OmniboxTextInputDelegate));
+  text_view_.text = kTestOmniboxText;
+  text_view_.omniboxTextInputDelegate = mock_delegate;
+  OCMExpect([mock_delegate textInputDidCut:text_view_]);
+  [text_view_ cut:nil];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 }  // namespace

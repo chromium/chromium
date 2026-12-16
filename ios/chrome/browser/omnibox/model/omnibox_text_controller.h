@@ -19,6 +19,7 @@ class OmniboxClientIOS;
 @protocol OmniboxTextControllerDelegate;
 @protocol OmniboxTextInput;
 @class OmniboxTextFieldIOS;
+class PasteboardService;
 
 /// Controller of the omnibox text.
 @interface OmniboxTextController : NSObject
@@ -39,10 +40,12 @@ class OmniboxClientIOS;
 /// Returns the current selection range.
 @property(nonatomic, assign, readonly) NSRange currentSelection;
 
+/// Initializes the controller. `pasteboardService` must be non-null.
 - (instancetype)initWithOmniboxClient:(OmniboxClientIOS*)omniboxClient
                      omniboxTextModel:(OmniboxTextModel*)omniboxTextModel
                   presentationContext:
                       (OmniboxPresentationContext)presentationContext
+                    pasteboardService:(PasteboardService*)pasteboardService
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

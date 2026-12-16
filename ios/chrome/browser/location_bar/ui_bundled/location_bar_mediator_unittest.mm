@@ -4,9 +4,15 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_mediator.h"
 
-#import <memory>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#import <memory>
+#import <optional>
+#import <utility>
+
+#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/omnibox/common/omnibox_features.h"
@@ -18,13 +24,20 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_consumer.h"
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -56,10 +69,16 @@ class LocationBarMediatorTest : public PlatformTest {
     placeholder_service_ = std::make_unique<PlaceholderService>(
         mock_favicon_loader_.get(), template_url_service_);
 
-    mediator_ =
-        [[LocationBarMediator alloc] initWithURLLoadingBrowsingAgent:nil
-                                               aimEligibilityService:nullptr
-                                                         isIncognito:NO];
+    pasteboard_service_.emplace(
+        /*is_off_the_record=*/false,
+        base::BindRepeating(&LocationBarMediatorTest::RecordPasteboardWrite,
+                            weak_factory_.GetWeakPtr()));
+
+    mediator_ = [[LocationBarMediator alloc]
+        initWithURLLoadingBrowsingAgent:nil
+                  aimEligibilityService:nullptr
+                      pasteboardService:&*pasteboard_service_
+                            isIncognito:NO];
     mediator_.templateURLService = template_url_service_;
     mediator_.placeholderService = placeholder_service_.get();
   }
@@ -81,12 +100,38 @@ class LocationBarMediatorTest : public PlatformTest {
     template_url_service_->SetUserSelectedDefaultSearchProvider(template_url);
   }
 
+  // Inserts an active `FakeWebState` displaying `url` into a test browser and
+  // attaches its `WebStateList` to `mediator_`.
+  void AttachActiveWebStateWithURL(const GURL& url) {
+    browser_.emplace(profile_.get());
+    auto web_state = std::make_unique<web::FakeWebState>();
+    web_state->SetCurrentURL(url);
+    browser_->GetWebStateList()->InsertWebState(
+        std::move(web_state),
+        WebStateList::InsertionParams::AtIndex(0).Activate());
+    mediator_.webStateList = browser_->GetWebStateList();
+  }
+
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
+  std::optional<TestBrowser> browser_;
   raw_ptr<TemplateURLService> template_url_service_;
   std::unique_ptr<testing::NiceMock<MockFaviconLoader>> mock_favicon_loader_;
   std::unique_ptr<PlaceholderService> placeholder_service_;
+  NSArray<NSDictionary<NSString*, id>*>* recorded_pasteboard_items_;
+  std::optional<PasteboardService> pasteboard_service_;
   LocationBarMediator* mediator_;
+
+ private:
+  // Records written pasteboard `items` and runs `completion`.
+  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
+                             PasteboardWriteOptions options,
+                             base::OnceClosure completion) {
+    recorded_pasteboard_items_ = [items copy];
+    std::move(completion).Run();
+  }
+
+  base::WeakPtrFactory<LocationBarMediatorTest> weak_factory_{this};
 };
 
 // Tests that the consumer is updated with the placeholder text immediately
@@ -121,10 +166,11 @@ TEST_F(LocationBarMediatorTest, SetConsumerUpdatesPlaceholderIconImmediately) {
 TEST_F(LocationBarMediatorTest, SetPlaceholderServiceUpdatesConsumer) {
   // Re-create mediator without placeholder service set initially
   [mediator_ disconnect];
-  mediator_ =
-      [[LocationBarMediator alloc] initWithURLLoadingBrowsingAgent:nil
-                                             aimEligibilityService:nullptr
-                                                       isIncognito:NO];
+  mediator_ = [[LocationBarMediator alloc]
+      initWithURLLoadingBrowsingAgent:nil
+                aimEligibilityService:nullptr
+                    pasteboardService:&*pasteboard_service_
+                          isIncognito:NO];
   mediator_.templateURLService = template_url_service_;
 
   id mock_consumer = OCMProtocolMock(@protocol(LocationBarConsumer));
@@ -194,4 +240,34 @@ TEST_F(LocationBarMediatorTest,
       [mock_consumer setPlaceholderType:LocationBarPlaceholderType::kNone]);
   [mediator_ locationUpdated];
   EXPECT_OCMOCK_VERIFY(mock_consumer);
+}
+
+// Tests that `copyURL` writes the active WebState's visible URL to the
+// pasteboard service.
+TEST_F(LocationBarMediatorTest, CopyURLWritesActiveWebStateURL) {
+  AttachActiveWebStateWithURL(GURL("https://example.com/"));
+
+  [mediator_ copyURL];
+
+  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
+  EXPECT_NSEQ([NSURL URLWithString:@"https://example.com/"],
+              recorded_pasteboard_items_[0][UTTypeURL.identifier]);
+}
+
+// Tests that `copyURL` does not write when there is no active WebState.
+TEST_F(LocationBarMediatorTest, CopyURLWithoutActiveWebStateDoesNotWrite) {
+  [mediator_ copyURL];
+
+  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
+}
+
+// Tests that `copyURL` is ignored after `-disconnect`.
+TEST_F(LocationBarMediatorTest, CopyURLIgnoredAfterDisconnect) {
+  AttachActiveWebStateWithURL(GURL("https://example.com/"));
+
+  [mediator_ disconnect];
+  pasteboard_service_.reset();
+  [mediator_ copyURL];
+
+  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
 }

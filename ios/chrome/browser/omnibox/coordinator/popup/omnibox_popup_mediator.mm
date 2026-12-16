@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_mediator.h"
 
+#import "base/check.h"
 #import "base/feature_list.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
@@ -38,6 +39,7 @@
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_consumer.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_presenter.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
@@ -45,7 +47,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_omnibox_consumer.h"
@@ -81,19 +82,24 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
   raw_ptr<TemplateURLService> _templateURLService;
   /// FET reference.
   raw_ptr<feature_engagement::Tracker> _tracker;
+  /// Service used for pasteboard writes.
+  raw_ptr<PasteboardService> _pasteboardService;
 }
 @synthesize consumer = _consumer;
 @synthesize incognito = _incognito;
 @synthesize presenter = _presenter;
 
 - (instancetype)initWithTracker:(feature_engagement::Tracker*)tracker
-            omniboxImageFetcher:(OmniboxImageFetcher*)omniboxImageFetcher {
+            omniboxImageFetcher:(OmniboxImageFetcher*)omniboxImageFetcher
+              pasteboardService:(PasteboardService*)pasteboardService {
+  CHECK(pasteboardService);
   self = [super init];
   if (self) {
     _open = NO;
     _preselectedGroupIndex = 0;
     _tracker = tracker;
     _omniboxImageFetcher = omniboxImageFetcher;
+    _pasteboardService = pasteboardService;
   }
   return self;
 }
@@ -101,6 +107,7 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
 - (void)disconnect {
   self.templateURLService = nullptr;
   self.tracker = nullptr;
+  _pasteboardService = nullptr;
 }
 
 - (void)setOpen:(BOOL)open {
@@ -565,8 +572,7 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
   {  // Copy
     UIAccessibilityCustomActionHandler copyBlock =
         ^BOOL(UIAccessibilityCustomAction*) {
-          StoreURLInPasteboard(copyURL);
-          return YES;
+          return [weakSelf copyCarouselURL:copyURL];
         };
     UIAccessibilityCustomAction* copyAction =
         [[UIAccessibilityCustomAction alloc]
@@ -635,6 +641,16 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
       [OpenNewTabCommand commandWithURLFromChrome:suggestAction.actionURI
                                       inIncognito:self.incognito];
   [self.sceneHandler openURLInNewTab:command];
+}
+
+/// Copies `URL` to the pasteboard. Returns NO if the pasteboard service is no
+/// longer available.
+- (BOOL)copyCarouselURL:(const GURL&)URL {
+  if (!_pasteboardService) {
+    return NO;
+  }
+  _pasteboardService->StoreURL(URL);
+  return YES;
 }
 
 @end

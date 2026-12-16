@@ -13,6 +13,9 @@
 // Loads the given `query`.
 - (void)loadQuery:(NSString*)query;
 
+// Copies the active page URL to the pasteboard.
+- (void)copyURL;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_LOCATION_BAR_UI_BUNDLED_LOCATION_BAR_MUTATOR_H_

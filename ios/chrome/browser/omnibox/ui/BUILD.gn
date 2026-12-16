@@ -123,6 +123,8 @@ source_set("unit_tests") {
     ":resources_unit_tests",
     ":ui",
     "//base/test:test_support",
+    "//components/open_from_clipboard",
+    "//components/open_from_clipboard:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/omnibox/public",
     "//ios/chrome/browser/shared/model/paths",

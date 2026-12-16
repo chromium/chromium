@@ -14,6 +14,7 @@
 
 @class BrowserLayoutState;
 @protocol LocationBarConsumer;
+class PasteboardService;
 class PlaceholderService;
 class TemplateURLService;
 class UrlLoadingBrowserAgent;
@@ -25,10 +26,13 @@ class WebStateList;
 @interface LocationBarMediator
     : NSObject <FullscreenBrowserAgentObserving, LocationBarMutator>
 
+// Initializes the mediator. `pasteboardService` must be non-null.
 - (instancetype)initWithURLLoadingBrowsingAgent:
                     (UrlLoadingBrowserAgent*)URLLoadingBrowserAgent
                           aimEligibilityService:
                               (AimEligibilityService*)aimEligibilityService
+                              pasteboardService:
+                                  (PasteboardService*)pasteboardService
                                     isIncognito:(BOOL)isIncognito
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;

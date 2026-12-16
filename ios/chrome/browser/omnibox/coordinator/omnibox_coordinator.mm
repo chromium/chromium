@@ -45,6 +45,7 @@
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -217,7 +218,8 @@
   _omniboxTextController = [[OmniboxTextController alloc]
       initWithOmniboxClient:_client.get()
            omniboxTextModel:_omniboxTextModel.get()
-        presentationContext:_presentationContext];
+        presentationContext:_presentationContext
+          pasteboardService:PasteboardServiceFactory::GetForProfile(profile)];
   _omniboxTextController.delegate = mediator;
   _omniboxTextController.focusDelegate = self.focusDelegate;
   _omniboxTextController.omniboxAutocompleteController =

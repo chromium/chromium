@@ -49,6 +49,10 @@
 // Reports a copy event.
 - (void)textInputDidCopy:(id<OmniboxTextInput>)textInput;
 
+// Called when the user triggers a cut action. The delegate is responsible for
+// copying and removing the selected text (or clearing pre-edit text).
+- (void)textInputDidCut:(id<OmniboxTextInput>)textInput;
+
 // Reports that the view is about to perform a paste.
 - (void)textInputWillPaste:(id<OmniboxTextInput>)textInput;
 

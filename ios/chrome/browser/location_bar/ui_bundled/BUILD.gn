@@ -101,6 +101,8 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/shared/coordinator/scene/state",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/url",
@@ -289,6 +291,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/coordinator/layout_guide:layout_guide_scene_agent",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:options",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/profile/test:testing_factories",
     "//ios/chrome/browser/shared/model/web_state_list",
@@ -312,5 +316,7 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base",
+    "//url",
   ]
+  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }

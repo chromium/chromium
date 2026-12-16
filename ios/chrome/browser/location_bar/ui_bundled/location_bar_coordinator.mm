@@ -78,6 +78,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -97,7 +98,6 @@
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
@@ -301,9 +301,12 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
       UrlLoadingBrowserAgent::FromBrowser(self.browser);
   AimEligibilityService* aimEligibilityService =
       IOSChromeAimEligibilityServiceFactory::GetForProfile(self.profile);
+  PasteboardService* pasteboardService =
+      PasteboardServiceFactory::GetForProfile(self.profile);
   self.mediator = [[LocationBarMediator alloc]
       initWithURLLoadingBrowsingAgent:URLLoading
                 aimEligibilityService:aimEligibilityService
+                    pasteboardService:pasteboardService
                           isIncognito:isIncognito];
   if (IsLocationBarPerformanceImprovementsEnabled()) {
     self.mediator.active = _active;
@@ -532,12 +535,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   [browserCoordinatorHandler showComposebox];
-}
-
-- (void)locationBarCopyTapped {
-  if (web::WebState* webState = self.webState) {
-    StoreURLInPasteboard(webState->GetVisibleURL());
-  }
 }
 
 - (void)locationBarRequestScribbleTargetFocus {

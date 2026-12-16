@@ -27,6 +27,8 @@
 
 namespace {
 
+NSString* const kTestOmniboxText = @"omnibox test string";
+
 class OmniboxTextFieldIOSTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -172,17 +174,16 @@ TEST_F(OmniboxTextFieldIOSTest, CopyInPreedit) {
 }
 
 TEST_F(OmniboxTextFieldIOSTest, CutInPreedit) {
-  id delegateMock = OCMProtocolMock(@protocol(OmniboxTextInputDelegate));
-  NSString* testString = @"omnibox test string";
-  [textfield_ setText:testString];
-  textfield_.omniboxTextInputDelegate = delegateMock;
+  OCMockObject<OmniboxTextInputDelegate>* mock_delegate =
+      OCMProtocolMock(@protocol(OmniboxTextInputDelegate));
+  textfield_.text = kTestOmniboxText;
+  textfield_.omniboxTextInputDelegate = mock_delegate;
   [textfield_ becomeFirstResponder];
   [textfield_ enterPreEditState];
   EXPECT_TRUE([textfield_ canPerformAction:@selector(cut:) withSender:nil]);
-  [delegateMock textInputDidCopy:textfield_];
+  OCMExpect([mock_delegate textInputDidCut:textfield_]);
   [textfield_ cut:nil];
-  EXPECT_NSEQ(textfield_.text, @"");
-  EXPECT_OCMOCK_VERIFY(delegateMock);
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 // Tests that the accessibility value is the placeholder text when the text

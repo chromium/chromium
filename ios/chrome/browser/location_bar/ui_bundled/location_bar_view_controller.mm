@@ -1104,7 +1104,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
                                               kSymbolActionPointSize)
                identifier:nil
                   handler:^(UIAction* action) {
-                    [weakSelf.delegate locationBarCopyTapped];
+                    [weakSelf.mutator copyURL];
                   }];
       [menuElements addObject:copyAction];
     }
@@ -1329,7 +1329,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 }
 
 - (void)copy:(id)sender {
-  [self.delegate locationBarCopyTapped];
+  [self.mutator copyURL];
 }
 
 - (void)searchCopiedImage:(id)sender {
