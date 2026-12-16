@@ -36,6 +36,7 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/web_contents.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "skia/ext/skia_utils_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -137,6 +138,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
   EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), std::nullopt);
+  EXPECT_EQ(dict.FindBool("isSignedIn"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("browseWidgetsDismissed"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
@@ -147,6 +149,28 @@ TEST_F(NtpLoadTimeDataTest, BrowserPromosEnabledByDefault) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_EQ(dict.FindBool("browserPromosEnabled"), !BUILDFLAG(IS_ANDROID));
+}
+
+TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeDataSetsIsSignedIn) {
+  EXPECT_EQ(
+      ntp::BuildNavigationLoadTimeData(profile(), {}).FindBool("isSignedIn"),
+      false);
+
+  const AccountInfo account = identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  EXPECT_EQ(
+      ntp::BuildNavigationLoadTimeData(profile(), {}).FindBool("isSignedIn"),
+      true);
+
+  // Sign-in paused / "Verify it's you" state should be treated as signed out.
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_EQ(
+      ntp::BuildNavigationLoadTimeData(profile(), {}).FindBool("isSignedIn"),
+      false);
 }
 
 TEST_F(NtpLoadTimeDataTest,

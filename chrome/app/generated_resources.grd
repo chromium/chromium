@@ -8625,6 +8625,11 @@ Keep your key file in a safe place. You will need it to create new versions of y
         History
       </message>
 
+      <!-- NTP Widget Platform Sign-in Prompts -->
+      <message name="IDS_NTP_WIDGET_SIGN_IN_BUTTON" desc="Label for the action button on signed-out New Tab Page widget cards that opens Chrome sign-in.">
+        Sign in
+      </message>
+
       <!-- NTP Widget Platform Preset Chip -->
       <message name="IDS_NTP_PRESET_CHIP_ARIA_LABEL" translateable="false" desc="Accessibility label for a button on the New Tab Page that shows the active layout preset and opens a menu to switch presets. PRESET_NAME is the name of the active preset (for example, Classic).">
         Preset: <ph name="PRESET_NAME">$1<ex>Classic</ex></ph>

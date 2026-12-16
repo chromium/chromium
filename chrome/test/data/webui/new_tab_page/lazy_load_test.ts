@@ -122,6 +122,7 @@ const LAZY_ELEMENTS = [
   'ntp-preset-chip',
   'ntp-tab-groups-module',
   'ntp-voice-search-overlay',
+  'ntp-widget-sign-in-prompt',
   'page-favicon',
   'recording-wave',
   'search-animated-glow',

@@ -155,6 +155,17 @@ std::string GetUserGivenName(Profile* profile) {
   return std::string(account_info.GetGivenName().value_or(""));
 }
 
+bool IsSignedInForWidgets(Profile* profile) {
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager ||
+      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    return false;
+  }
+  return !identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
+      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin));
+}
+
 }  // namespace
 
 void AddDataSources(Profile* profile) {
@@ -639,6 +650,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"widgetsRecentlyClosedOpenHistory",
        IDS_NTP_WIDGET_RECENTLY_CLOSED_OPEN_HISTORY},
 
+      // Widget platform sign-in prompts.
+      {"widgetSignInButton", IDS_NTP_WIDGET_SIGN_IN_BUTTON},
+
       {"mobilePromoDescription", IDS_NTP_MOBILE_PROMO_DESCRIPTION},
       {"mobilePromoHeader", IDS_NTP_MOBILE_PROMO_HEADER},
       {"mobilePromoQrCode", IDS_NTP_MOBILE_PROMO_QR_CODE_LABEL},
@@ -839,10 +853,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("actionChipsEnabled", action_chips::AreActionChipsEligible(profile));
   dict.Set("ntpSmallActionChipsEnabled",
            action_chips::IsScaledActionChipsSmallEnabled());
-  dict.Set(
-      "ntpSmallActionChipsUncappedWidthEnabled",
-      base::FeatureList::IsEnabled(
-          ntp_features::kNtpScaledActionChipsUncappedWidth));
+  dict.Set("ntpSmallActionChipsUncappedWidthEnabled",
+           base::FeatureList::IsEnabled(
+               ntp_features::kNtpScaledActionChipsUncappedWidth));
 
   // User education browser promos.
 #if BUILDFLAG(IS_ANDROID)
@@ -915,6 +928,7 @@ base::DictValue BuildNavigationLoadTimeData(
                                IdentityManagerFactory::GetForProfile(profile)));
   update.Set("widgetPlatformEnabled",
              IsWidgetPlatformEnabled(profile->GetPrefs()));
+  update.Set("isSignedIn", IsSignedInForWidgets(profile));
   update.Set("focusModeEnabled", ntp::IsFocusModeEnabled(profile->GetPrefs()));
   update.Set("browseWidgetsDismissed",
              profile->GetPrefs()->GetBoolean(
