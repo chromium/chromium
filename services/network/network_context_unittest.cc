@@ -287,8 +287,6 @@ constexpr char kMockHost[] = "mock.host";
 constexpr char kTopFrameOriginForFetchRequest[] = "https://abc.com";
 constexpr char kFrameOriginForFetchRequest[] = "https://xyz.com";
 constexpr char kSecFetchStorageAccess[] = "Sec-Fetch-Storage-Access";
-constexpr char kStorageAccessStatusHistogram[] =
-    "API.StorageAccessHeader.StorageAccessStatusOutcome";
 
 #if BUILDFLAG(ENABLE_REPORTING)
 const base::FilePath::CharType kFilename[] =
@@ -15497,16 +15495,11 @@ TEST_F(StorageAccessHeaderNetworkContextTest,
 
   network_context->cookie_manager()->BlockThirdPartyCookies(true);
 
-  base::HistogramTester histogram_tester;
   RunRequestToCompletion(std::move(network_context), std::move(params),
                          std::move(request));
 
   EXPECT_THAT(most_recent_request_headers(),
               ElementsAre(Not(Contains(Key(kSecFetchStorageAccess)))));
-  histogram_tester.ExpectUniqueSample(
-      kStorageAccessStatusHistogram, /*sample=*/
-      net::cookie_util::StorageAccessStatusOutcome::kOmittedSameSite,
-      /*expected_bucket_count=*/1);
 }
 
 TEST_F(StorageAccessHeaderNetworkContextTest,
@@ -15560,17 +15553,11 @@ TEST_F(StorageAccessHeaderNetworkContextTest, RequestHeader_None) {
       CreateContextWithParams(CreateNetworkContextParamsForTesting());
 
   network_context->cookie_manager()->BlockThirdPartyCookies(true);
-  base::HistogramTester histogram_tester;
 
   RunRequestToCompletion(std::move(network_context), std::move(params),
                          std::move(request));
   EXPECT_THAT(most_recent_request_headers(),
               ElementsAre(Contains(Pair(kSecFetchStorageAccess, "none"))));
-  histogram_tester.ExpectUniqueSample(
-      kStorageAccessStatusHistogram,
-      /*sample=*/
-      net::cookie_util::StorageAccessStatusOutcome::kValueNone,
-      /*expected_bucket_count=*/1);
 }
 
 TEST_P(StorageAccessHeaderNetworkContextParameterizedTest,
@@ -15595,7 +15582,6 @@ TEST_P(StorageAccessHeaderNetworkContextParameterizedTest,
       CreateContextWithParams(CreateNetworkContextParamsForTesting());
 
   network_context->cookie_manager()->BlockThirdPartyCookies(true);
-  base::HistogramTester histogram_tester;
 
   SetNonCookieContentSetting(
       ContentSettingsPattern::FromURLToSchemefulSitePattern(request.url),
@@ -15613,19 +15599,9 @@ TEST_P(StorageAccessHeaderNetworkContextParameterizedTest,
                     Pair(kSecFetchStorageAccess, "inactive"),
                     Pair(net::HttpRequestHeaders::kOrigin, "https://c.test"),
                 })));
-    histogram_tester.ExpectUniqueSample(
-        kStorageAccessStatusHistogram,
-        /*sample=*/
-        net::cookie_util::StorageAccessStatusOutcome::kValueInactive,
-        /*expected_bucket_count=*/1);
   } else {
     EXPECT_THAT(most_recent_request_headers(),
                 ElementsAre(Contains(Pair(kSecFetchStorageAccess, "none"))));
-    histogram_tester.ExpectUniqueSample(
-        kStorageAccessStatusHistogram,
-        /*sample=*/
-        net::cookie_util::StorageAccessStatusOutcome::kValueNone,
-        /*expected_bucket_count=*/1);
   }
 }
 
@@ -15652,7 +15628,6 @@ TEST_F(StorageAccessHeaderNetworkContextTest, RequestHeader_Active) {
       CreateContextWithParams(CreateNetworkContextParamsForTesting());
 
   network_context->cookie_manager()->BlockThirdPartyCookies(true);
-  base::HistogramTester histogram_tester;
 
   SetNonCookieContentSetting(
       ContentSettingsPattern::FromURLToSchemefulSitePattern(request.url),
@@ -15666,11 +15641,6 @@ TEST_F(StorageAccessHeaderNetworkContextTest, RequestHeader_Active) {
 
   EXPECT_THAT(most_recent_request_headers(),
               ElementsAre(Contains(Pair(kSecFetchStorageAccess, "active"))));
-  histogram_tester.ExpectUniqueSample(
-      kStorageAccessStatusHistogram,
-      /*sample=*/
-      net::cookie_util::StorageAccessStatusOutcome::kValueActive,
-      /*expected_bucket_count=*/1);
 }
 
 // This test recreates the case of StorageAccessHeaderRetry, with the
@@ -15700,7 +15670,6 @@ TEST_P(StorageAccessHeaderNetworkContextParameterizedTest, RetryAfterInactive) {
 
   EXPECT_TRUE(
       SetCookieHelper(network_context.get(), request.url, "3PCookie", "1"));
-  base::HistogramTester histogram_tester;
 
   mojo::Remote<mojom::URLLoaderFactory> loader_factory;
   mojom::URLLoaderFactoryParamsPtr params =
@@ -15732,27 +15701,10 @@ TEST_P(StorageAccessHeaderNetworkContextParameterizedTest, RetryAfterInactive) {
 
     // Values we expect after the request has been retried
     EXPECT_THAT(cookie_headers(), ElementsAre("None", "3PCookie=1"));
-
-    histogram_tester.ExpectBucketCount(
-        kStorageAccessStatusHistogram,
-        /*sample=*/
-        net::cookie_util::StorageAccessStatusOutcome::kValueInactive,
-        /*expected_count=*/1);
-    histogram_tester.ExpectBucketCount(
-        kStorageAccessStatusHistogram,
-        /*sample=*/
-        net::cookie_util::StorageAccessStatusOutcome::kValueActive,
-        /*expected_count=*/1);
   } else {
     EXPECT_THAT(most_recent_request_headers(),
                 ElementsAre(Contains(Pair(kSecFetchStorageAccess, "none"))));
     EXPECT_THAT(cookie_headers(), ElementsAre("None"));
-
-    histogram_tester.ExpectBucketCount(
-        kStorageAccessStatusHistogram,
-        /*sample=*/
-        net::cookie_util::StorageAccessStatusOutcome::kValueNone,
-        /*expected_count=*/1);
   }
 }
 

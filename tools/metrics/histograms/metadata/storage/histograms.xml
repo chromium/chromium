@@ -117,20 +117,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="API.StorageAccessHeader.StorageAccessStatusOutcome"
-    enum="StorageAccessStatusOutcome" expires_after="2027-01-24">
-  <owner>sledoux@chromium.org</owner>
-  <owner>cfredric@chromium.org</owner>
-  <summary>
-    Records whether an HTTP request contains the `Sec-Fetch-Storage-Access`
-    header. If the request did contain the header, it also logs what value of
-    the header was; if the request did not contain the header, it logs why the
-    header was omitted.
-
-    Recorded whenever an HTTP request is sent.
-  </summary>
-</histogram>
-
 <histogram name="Clipboard.Read" enum="ClipboardFormatRead"
     expires_after="2026-12-27">
   <owner>huangdarwin@chromium.org</owner>

@@ -590,18 +590,6 @@ chromium-metrics-reviews@google.com.
   <int value="14" label="Allowed by FedCM connection"/>
 </enum>
 
-<!-- LINT.IfChange(StorageAccessStatusOutcome) -->
-
-<enum name="StorageAccessStatusOutcome">
-  <int value="0" label="Omitted: feature disabled"/>
-  <int value="1" label="Omitted: same-site request"/>
-  <int value="2" label="Value: none"/>
-  <int value="3" label="Value: inactive"/>
-  <int value="4" label="Value: active"/>
-</enum>
-
-<!-- LINT.ThenChange(//net/cookies/cookie_util.h:StorageAccessStatusOutcome) -->
-
 <!-- LINT.IfChange(StorageBucketPersistedParameter) -->
 
 <enum name="StorageBucketPersistedParameter">

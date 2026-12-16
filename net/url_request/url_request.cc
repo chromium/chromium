@@ -147,23 +147,6 @@ NetLogWithSource CreateNetLogWithSource(
   return NetLogWithSource::Make(net_log, NetLogSourceType::URL_REQUEST);
 }
 
-// TODO(https://crbug.com/366284840): remove this, once the "retry" header is
-// handled in URLLoader.
-net::cookie_util::StorageAccessStatusOutcome
-ConvertSecFetchStorageAccessHeaderValueToOutcome(
-    net::cookie_util::StorageAccessStatus storage_access_status) {
-  using enum net::cookie_util::StorageAccessStatusOutcome;
-  switch (storage_access_status) {
-    case net::cookie_util::StorageAccessStatus::kInactive:
-      return kValueInactive;
-    case net::cookie_util::StorageAccessStatus::kActive:
-      return kValueActive;
-    case net::cookie_util::StorageAccessStatus::kNone:
-      return kValueNone;
-  }
-  NOTREACHED();
-}
-
 }  // namespace
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1445,16 +1428,8 @@ StorageAccessStatusCache URLRequest::CalculateStorageAccessStatus() const {
   // `URLRequest::ReceivedRedirect` to true, which in turn sets the
   // `deferred_redirect_info_` that has to be used when calculating new storage
   // access status.
-  std::optional<net::cookie_util::StorageAccessStatus> storage_access_status =
-      network_delegate()->GetStorageAccessStatus(*this,
-                                                 deferred_redirect_info_);
-  base::UmaHistogramEnumeration(
-      "API.StorageAccessHeader.StorageAccessStatusOutcome",
-      storage_access_status
-          ? ConvertSecFetchStorageAccessHeaderValueToOutcome(
-                storage_access_status.value())
-          : net::cookie_util::StorageAccessStatusOutcome::kOmittedSameSite);
-  return StorageAccessStatusCache(storage_access_status);
+  return StorageAccessStatusCache(network_delegate()->GetStorageAccessStatus(
+      *this, deferred_redirect_info_));
 }
 
 void URLRequest::SetSharedDictionaryGetter(

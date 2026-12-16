@@ -58,28 +58,6 @@ enum class StorageAccessStatus {
   kActive = 2
 };
 
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// The values of this enum correspond to possible reasons a request's
-// StorageAccessStatus may be absent (nullopt), as well as the possible values
-// when it is non-nullopt.
-//
-// LINT.IfChange(StorageAccessStatusOutcome)
-enum class StorageAccessStatusOutcome {
-  // The feature is disabled.
-  // kOmittedFeatureDisabled = 0, // Deprecated (feature is always enabled).
-  // The request is same-site.
-  kOmittedSameSite = 1,
-  // The storage access status is `none`.
-  kValueNone = 2,
-  // The storage access status is `inactive`.
-  kValueInactive = 3,
-  // The storage access status is `active`.
-  kValueActive = 4,
-  kMaxValue = kValueActive
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/storage/enums.xml:StorageAccessStatusOutcome)
-
 // Returns the effective TLD+1 for a given host. This only makes sense for http
 // and https schemes. For other schemes, the host will be returned unchanged
 // (minus any leading period).
