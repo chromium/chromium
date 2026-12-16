@@ -25,7 +25,6 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/permissions/content_setting_permission_context_base.h"
-#include "components/permissions/features.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
@@ -456,12 +455,12 @@ TEST_F(PermissionManagerTest, GetPermissionStatusDefault) {
 #if BUILDFLAG(IS_ANDROID)
   CheckPermissionStatus(PermissionType::PROTECTED_MEDIA_IDENTIFIER,
                         PermissionStatus::GRANTED);
-  CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
-                        PermissionStatus::DENIED);
-#else
+
+  ui::DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+      scoped_display_topology(true);
+#endif
   CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
                         PermissionStatus::ASK);
-#endif
 }
 
 TEST_F(PermissionManagerTest, GetPermissionStatusAfterSet) {
@@ -481,14 +480,12 @@ TEST_F(PermissionManagerTest, GetPermissionStatusAfterSet) {
   CheckPermissionStatus(PermissionType::PROTECTED_MEDIA_IDENTIFIER,
                         PermissionStatus::GRANTED);
 
-  SetPermission(PermissionType::WINDOW_MANAGEMENT, PermissionStatus::GRANTED);
-  CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
-                        PermissionStatus::DENIED);
-#else
+  ui::DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+      scoped_display_topology(true);
+#endif
   SetPermission(PermissionType::WINDOW_MANAGEMENT, PermissionStatus::GRANTED);
   CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
                         PermissionStatus::GRANTED);
-#endif
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -531,37 +528,17 @@ TEST_F(PermissionManagerTest, RemoteClientDataJsonIsUndelegated) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(PermissionManagerTest, AndroidWindowManagementPermissionDenied) {
+  ui::DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+      scoped_display_topology(false);
   SetPermission(PermissionType::WINDOW_MANAGEMENT, PermissionStatus::GRANTED);
 
-  // Feature flag and Display Topology are disabled.
-  CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
-                        PermissionStatus::DENIED);
-
-  ui::DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(true);
-
-  // Display Topology is enabled, but Feature flag is disabled.
-  CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
-                        PermissionStatus::DENIED);
-
-  // Enable kAndroidWindowManagementWebApi flag.
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatureState(
-      permissions::features::kAndroidWindowManagementWebApi, true);
-  ui::DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(false);
-
-  // Feature flag is enabled, but Display Topology is disabled.
   CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
                         PermissionStatus::DENIED);
 }
 
 TEST_F(PermissionManagerTest, AndroidWindowManagementPermission) {
-  // Enable kAndroidWindowManagementWebApi flag.
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatureState(
-      permissions::features::kAndroidWindowManagementWebApi, true);
-
-  // Set display topology availability
-  ui::DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(true);
+  ui::DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+      scoped_display_topology(true);
 
   CheckPermissionStatus(PermissionType::WINDOW_MANAGEMENT,
                         PermissionStatus::ASK);

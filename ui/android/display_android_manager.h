@@ -12,6 +12,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/auto_reset.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/display/screen_base.h"
 #include "ui/gfx/geometry/rect.h"
@@ -24,7 +25,25 @@ class WindowAndroid;
 
 class UI_ANDROID_EXPORT DisplayAndroidManager : public display::ScreenBase {
  public:
+  // Temporarily overrides whether display topology is available and restores
+  // the previous state (including std::nullopt) upon destruction.
+  class [[nodiscard]] UI_ANDROID_EXPORT
+      ScopedSetIsDisplayTopologyAvailableForTesting {
+   public:
+    explicit ScopedSetIsDisplayTopologyAvailableForTesting(bool value);
+    ScopedSetIsDisplayTopologyAvailableForTesting(
+        const ScopedSetIsDisplayTopologyAvailableForTesting&) = delete;
+    ScopedSetIsDisplayTopologyAvailableForTesting& operator=(
+        const ScopedSetIsDisplayTopologyAvailableForTesting&) = delete;
+    ~ScopedSetIsDisplayTopologyAvailableForTesting();
+
+   private:
+    base::AutoReset<std::optional<bool>> resetter_;
+  };
+
   static bool IsDisplayTopologyAvailable();
+  // TODO(crbug.com/446165996): Migrate remaining callers to
+  // ScopedSetIsDisplayTopologyAvailableForTesting and remove this method.
   static void SetIsDisplayTopologyAvailableForTesting(bool value);
 
   DisplayAndroidManager(const DisplayAndroidManager&) = delete;

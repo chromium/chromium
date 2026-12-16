@@ -117,6 +117,7 @@ public class DisplayAndroidManager {
     private static @Nullable DisplayTopologyDelegate sDisplayTopologyDelegateForTesting;
 
     private static boolean sDisableHdrSdkRatioCallback;
+    private static boolean sDisableDisplayTopology;
     private static @Nullable Boolean sIsDisplayTopologyAvailable;
 
     private static final long IS_NULL_DISPLAY_REMOVED_DELAY_MS = 1000;
@@ -157,6 +158,14 @@ public class DisplayAndroidManager {
         sDisableHdrSdkRatioCallback = true;
     }
 
+    /**
+     * Disables usage of the DisplayTopology API. Must be called before DisplayAndroidManager is
+     * initialized.
+     */
+    public static void disableDisplayTopology() {
+        sDisableDisplayTopology = true;
+    }
+
     /** Sets the default display for the given context for testing purposes. */
     public static void setDefaultDisplayForContextForTesting(Display display) {
         sDefaultDisplayForContextForTesting = display;
@@ -184,7 +193,8 @@ public class DisplayAndroidManager {
     public static boolean isDisplayTopologyAvailable() {
         if (sIsDisplayTopologyAvailable == null) {
             sIsDisplayTopologyAvailable =
-                    UiAndroidFeatureList.sAndroidUseDisplayTopology.isEnabled()
+                    !sDisableDisplayTopology
+                            && UiAndroidFeatureList.sAndroidUseDisplayTopology.isEnabled()
                             && isDisplayTopologyAvailable(getDisplayManager());
             ResettersForTesting.register(() -> sIsDisplayTopologyAvailable = null);
         }
@@ -536,6 +546,10 @@ public class DisplayAndroidManager {
 
     public static void resetIsDisplayTopologyAvailableForTesting() {
         sIsDisplayTopologyAvailable = null;
+    }
+
+    public static void resetDisableDisplayTopologyForTesting() {
+        sDisableDisplayTopology = false;
     }
 
     public static void setDisplayTopologyDelegateForTesting(

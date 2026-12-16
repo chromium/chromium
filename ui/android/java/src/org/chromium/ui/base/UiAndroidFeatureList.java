@@ -63,7 +63,7 @@ public class UiAndroidFeatureList {
     public static final CachedFlag sAndroidUseDisplayTopology =
             newCachedFlag(
                     UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY,
-                    /* defaultValue= */ false,
+                    /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
 
     public static final CachedFlag sConnectedDisplayDensityDebugLogs =

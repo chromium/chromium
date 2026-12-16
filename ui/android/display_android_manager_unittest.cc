@@ -84,7 +84,6 @@ class DisplayAndroidManagerTest : public testing::Test {
         display_android_manager_(false) {
     display_android_manager_.SetPrimaryDisplayId(
         env_, kPrimaryDisplayParams.sdk_display_id);
-    display_android_manager_.SetIsDisplayTopologyAvailableForTesting(true);
   }
 
   void AddDisplay(const DisplayParams& display_params) {
@@ -161,6 +160,8 @@ class DisplayAndroidManagerTest : public testing::Test {
 
  private:
   raw_ptr<JNIEnv> env_;
+  DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+      scoped_display_topology_available_{true};
   DisplayAndroidManager display_android_manager_;
 };
 
@@ -271,6 +272,22 @@ TEST_F(DisplayAndroidManagerTest, DisplayTopology) {
   // intersection area should be returned.
   EXPECT_EQ(GetDisplayMatching(gfx::Rect(-600, -300, 700, 600)).id(),
             kSecondExternalDisplayParams.sdk_display_id);
+}
+
+TEST_F(DisplayAndroidManagerTest, ScopedSetIsDisplayTopologyAvailable) {
+  EXPECT_TRUE(DisplayAndroidManager::IsDisplayTopologyAvailable());
+  {
+    DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+        scoped_false(false);
+    EXPECT_FALSE(DisplayAndroidManager::IsDisplayTopologyAvailable());
+    {
+      DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
+          scoped_true(true);
+      EXPECT_TRUE(DisplayAndroidManager::IsDisplayTopologyAvailable());
+    }
+    EXPECT_FALSE(DisplayAndroidManager::IsDisplayTopologyAvailable());
+  }
+  EXPECT_TRUE(DisplayAndroidManager::IsDisplayTopologyAvailable());
 }
 
 }  // namespace ui

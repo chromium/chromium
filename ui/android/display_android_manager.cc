@@ -67,6 +67,13 @@ bool DisplayAndroidManager::IsDisplayTopologyAvailable() {
   return is_display_topology_available.value();
 }
 
+DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting::
+    ScopedSetIsDisplayTopologyAvailableForTesting(bool value)
+    : resetter_(&is_display_topology_available, value) {}
+
+DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting::
+    ~ScopedSetIsDisplayTopologyAvailableForTesting() = default;
+
 void DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(
     bool value) {
   is_display_topology_available = value;

@@ -1326,21 +1326,6 @@
             ]
         }
     ],
-    "AndroidUseDisplayTopology": [
-        {
-            "platforms": [
-                "android_webview"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "AndroidUseDisplayTopology"
-                    ]
-                }
-            ]
-        }
-    ],
     "AndroidVerticalTabs": [
         {
             "platforms": [
@@ -1420,9 +1405,7 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
-                        "AndroidUseCorrectDisplayWorkArea",
-                        "AndroidUseDisplayTopology",
-                        "AndroidWindowManagementWebApi"
+                        "AndroidUseCorrectDisplayWorkArea"
                     ]
                 }
             ]

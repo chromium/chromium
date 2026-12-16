@@ -121,6 +121,8 @@ public final class StartupTasks {
                         });
             }
             DisplayAndroidManager.disableHdrSdrRatioCallback();
+            // TODO(crbug.com/491826747): Enable DisplayTopology after WebView experimentation.
+            DisplayAndroidManager.disableDisplayTopology();
             // The policies are used by browser startup, so we need to register the
             // policy providers before starting the browser process. This only registers
             // java objects and doesn't need the native library.

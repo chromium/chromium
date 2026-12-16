@@ -344,10 +344,6 @@ public final class ProductionSupportedFlagList {
                 UiAndroidFeatures.ANDROID_USE_CORRECT_DISPLAY_WORK_AREA,
                 "Enable accounting system UI for computing the display work area."),
         Flag.baseFeature(
-                UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY,
-                "Enables usage of the display topology API to obtain information about all"
-                        + " displays."),
-        Flag.baseFeature(
                 "AndroidYuvOverlayEvenAlignment",
                 "Enforces 2-pixel even boundary alignment for YUV hardware video overlays in"
                         + " SurfaceControl to prevent odd-coordinate display scaling rejections."),
