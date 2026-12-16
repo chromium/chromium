@@ -398,7 +398,9 @@ user. This is toggled in the chrome://extensions page for the given extension
 (under "Allow access to file URLs"; note that this is the default for unpacked
 extensions). If this setting is enabled, extensions can read all files on disk.
 Additionally, extensions are allowed to read any files that were explicitly
-shared with them, such as through the HTML5 Filesystem API. Additionally,
+shared with them, such as through the HTML5 Filesystem API. A local file that
+the user opens with an extension's MIME type handler is also shared with that
+extension. Additionally,
 extensions (with appropriate API permissions) can read the URLs of tabs and
 history entries, including file:-scheme URLs; however, this should not allow
 access to the _contents_ of the file.

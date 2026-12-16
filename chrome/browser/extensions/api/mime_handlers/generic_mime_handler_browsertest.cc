@@ -5,11 +5,13 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
@@ -54,17 +56,20 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/stream_container.h"
+#include "extensions/browser/permissions/permissions_test_util.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest_handlers/mime_types_handler.h"
+#include "extensions/common/manifest_handlers/permissions_parser.h"
 #include "extensions/common/url_pattern.h"
 #include "extensions/common/url_pattern_set.h"
 #include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
+#include "net/base/filename_util.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
@@ -102,6 +107,14 @@ constexpr char kHeaderProbePdfPath[] = "/header-probe.pdf";
 constexpr char kAuthTokenHeaderName[] = "X-Auth-Token";
 constexpr char kCspHeaderName[] = "Content-Security-Policy";
 constexpr char kBlockedHost[] = "blocked.test";
+constexpr char kReferencingPdfPath[] = "/referencing.pdf";
+constexpr char kReferencedHost[] = "b.test";
+constexpr char kReferencedPath[] = "/echo";
+constexpr char kReferencedFileContent[] = "Referenced";
+// What `fetch()` rejects with when the extension may not read the URL.
+constexpr char kFetchBlockedError[] = "TypeError: Failed to fetch";
+// The stream text handler.js records after reading its stream.
+constexpr char kStreamTextScript[] = "window.streamText";
 
 // A strict policy whose `default-src 'none'` would block the embedder
 // document's inline styles and `fetch()` calls if it applied to that document.
@@ -135,6 +148,56 @@ HandlePdfWithExtraResponseHeaders(
   response->AddCustomHeader(kCspHeaderName, "sandbox");
   response->set_content(pdf_body);
   return response;
+}
+
+// Returns a one-page PDF whose page links to `referenced_url`.
+std::string BuildPdfReferencing(const GURL& referenced_url) {
+  return base::StrCat(
+      {"%PDF-1.4\n"
+       "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+       "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+       "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200]"
+       " /Annots [4 0 R] >> endobj\n"
+       "4 0 obj << /Type /Annot /Subtype /Link /Rect [0 0 200 200]"
+       " /A << /S /URI /URI (",
+       referenced_url.spec(),
+       ") >> >> endobj\n"
+       "trailer << /Root 1 0 R >>\n"
+       "%%EOF\n"});
+}
+
+// Serves at `kReferencingPdfPath` a PDF that links to `referenced_url`.
+std::unique_ptr<net::test_server::HttpResponse> HandleReferencingPdf(
+    const GURL& referenced_url,
+    const net::test_server::HttpRequest& request) {
+  if (request.relative_url != kReferencingPdfPath) {
+    return nullptr;
+  }
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_content_type(kPdfMimeType);
+  response->set_content(BuildPdfReferencing(referenced_url));
+  return response;
+}
+
+// A local PDF and the local file it links to.
+struct LocalReferencingPdf {
+  GURL pdf_url;
+  GURL referenced_url;
+  std::string pdf_body;
+};
+
+// Writes into `dir` a file that holds `kReferencedFileContent` and a PDF that
+// links to it.
+LocalReferencingPdf WriteLocalReferencingPdf(const base::FilePath& dir) {
+  LocalReferencingPdf files;
+  const base::FilePath referenced_path = dir.AppendASCII("referenced.txt");
+  EXPECT_TRUE(base::WriteFile(referenced_path, kReferencedFileContent));
+  files.referenced_url = net::FilePathToFileURL(referenced_path);
+  files.pdf_body = BuildPdfReferencing(files.referenced_url);
+  const base::FilePath pdf_path = dir.AppendASCII("referencing.pdf");
+  EXPECT_TRUE(base::WriteFile(pdf_path, files.pdf_body));
+  files.pdf_url = net::FilePathToFileURL(pdf_path);
+  return files;
 }
 
 }  // namespace
@@ -173,7 +236,12 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
     }
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
         &HandlePdfWithExtraResponseHeaders, test_pdf_bytes_));
-    ASSERT_TRUE(StartEmbeddedTestServer());
+    // The referencing PDF links to a URL that holds the server's port.
+    ASSERT_TRUE(InitializeEmbeddedTestServer());
+    embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+        &HandleReferencingPdf,
+        embedded_test_server()->GetURL(kReferencedHost, kReferencedPath)));
+    EmbeddedTestServerAcceptConnections();
   }
 
   // Returns the highest-precedence candidate for `mime_type`, or an empty
@@ -256,10 +324,21 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
   // intercepts), blocks until handler.js calls `chrome.test.succeed()`, and
   // returns the extension RFH (nullptr on failure). Also verifies the
   // architectural invariant that the extension frame is a cross-origin
-  // iframe of a top-level embedder frame -- the scenario these tests target.
+  // iframe of a top-level embedder frame, the scenario these tests target.
   content::RenderFrameHost* LoadHandlerAndGetExtensionFrame(const GURL& url) {
     EXPECT_TRUE(
         LoadExtension(test_data_dir_.AppendASCII("generic_mime_handler")));
+    return OpenUrlAndGetExtensionFrame(url);
+  }
+
+  content::RenderFrameHost* LoadHandlerAndGetExtensionFrame() {
+    return LoadHandlerAndGetExtensionFrame(
+        embedded_test_server()->GetURL(kTestPdfPath));
+  }
+
+  // Does what LoadHandlerAndGetExtensionFrame(url) does, for a handler
+  // extension that is already loaded.
+  content::RenderFrameHost* OpenUrlAndGetExtensionFrame(const GURL& url) {
     EXPECT_TRUE(OpenTestURL(url, /*open_in_incognito=*/false));
     content::RenderFrameHost* extension_frame = FindMimeHandlerExtensionFrame();
     if (!extension_frame) {
@@ -274,9 +353,39 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
     return extension_frame;
   }
 
-  content::RenderFrameHost* LoadHandlerAndGetExtensionFrame() {
-    return LoadHandlerAndGetExtensionFrame(
-        embedded_test_server()->GetURL(kTestPdfPath));
+  // Writes a PDF handler that runs handler.js into `extension_dir`, with
+  // `extra_manifest_entry` in the manifest: exactly one `"key": value`
+  // member, without a trailing comma.
+  void WritePdfHandlerExtension(TestExtensionDir& extension_dir,
+                                std::string_view extra_manifest_entry) {
+    static constexpr char kManifestStart[] = R"({
+      "name": "PDF handler",
+      "version": "1.0",
+      "manifest_version": 3,
+      )";
+    static constexpr char kManifestEnd[] = R"(,
+      "mime_types_handler": {
+        "application/pdf": {"handler_url": "handler.html"}
+      }
+    })";
+    extension_dir.WriteManifest(
+        base::StrCat({kManifestStart, extra_manifest_entry, kManifestEnd}));
+    const base::FilePath handler_dir =
+        test_data_dir_.AppendASCII(kTestExtensionDir);
+    extension_dir.CopyFileTo(handler_dir.AppendASCII("handler.html"),
+                             FILE_PATH_LITERAL("handler.html"));
+    extension_dir.CopyFileTo(handler_dir.AppendASCII("handler.js"),
+                             FILE_PATH_LITERAL("handler.js"));
+  }
+
+  // Returns the text of `url` fetched from `frame`, or the error `fetch()`
+  // rejects with, as a string.
+  content::EvalJsResult FetchText(content::RenderFrameHost* frame,
+                                  const GURL& url) {
+    return content::EvalJs(
+        frame, content::JsReplace("fetch($1).then(response => response.text())"
+                                  "    .catch(error => String(error))",
+                                  url));
   }
 
   // Loads the test extension, navigates the active tab to `url` (a resource
@@ -767,21 +876,7 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        SplitModeIncognitoChangeLastsForIncognitoSession) {
   const GURL pdf_url = embedded_test_server()->GetURL(kTestPdfPath);
   TestExtensionDir extension_dir;
-  extension_dir.WriteManifest(R"({
-    "name": "Split mode MIME handler",
-    "version": "1.0",
-    "manifest_version": 3,
-    "incognito": "split",
-    "mime_types_handler": {
-      "application/pdf": {"handler_url": "handler.html"}
-    }
-  })");
-  const base::FilePath handler_dir =
-      test_data_dir_.AppendASCII(kTestExtensionDir);
-  extension_dir.CopyFileTo(handler_dir.AppendASCII("handler.html"),
-                           FILE_PATH_LITERAL("handler.html"));
-  extension_dir.CopyFileTo(handler_dir.AppendASCII("handler.js"),
-                           FILE_PATH_LITERAL("handler.js"));
+  WritePdfHandlerExtension(extension_dir, R"("incognito": "split")");
   const Extension* extension =
       LoadExtension(extension_dir.UnpackedPath(), {.allow_in_incognito = true});
   ASSERT_TRUE(extension);
@@ -1223,5 +1318,91 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   EXPECT_EQ(expected_url, extension_frame->GetLastCommittedURL());
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+// A PDF links to content on another host. Its handler's stream holds only the
+// PDF bytes. Like any extension page, the handler needs a host permission to
+// fetch the linked content or the PDF's own URL.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       HandlerNeedsHostPermissionToFetchReferencedContent) {
+  TestExtensionDir extension_dir;
+  WritePdfHandlerExtension(
+      extension_dir,
+      R"("optional_host_permissions": ["http://a.test/*", "http://b.test/*"])");
+  const Extension* extension = LoadExtension(extension_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  const GURL pdf_url =
+      embedded_test_server()->GetURL("a.test", kReferencingPdfPath);
+  const GURL referenced_url =
+      embedded_test_server()->GetURL(kReferencedHost, kReferencedPath);
+  content::RenderFrameHost* extension_frame =
+      OpenUrlAndGetExtensionFrame(pdf_url);
+  ASSERT_TRUE(extension_frame);
+
+  const std::string pdf_body = BuildPdfReferencing(referenced_url);
+  EXPECT_EQ(pdf_body, content::EvalJs(extension_frame, kStreamTextScript));
+  EXPECT_EQ(kFetchBlockedError, FetchText(extension_frame, referenced_url));
+  EXPECT_EQ(kFetchBlockedError, FetchText(extension_frame, pdf_url));
+
+  permissions_test_util::GrantOptionalPermissionsAndWaitForCompletion(
+      profile(), *extension,
+      PermissionsParser::GetOptionalPermissions(extension));
+
+  EXPECT_EQ("Echo", FetchText(extension_frame, referenced_url));
+  EXPECT_EQ(pdf_body, FetchText(extension_frame, pdf_url));
+}
+
+// A local PDF the user opens reaches its handler without "Allow access to file
+// URLs", and the stream holds only that PDF. The user picked the handler for
+// PDFs, so the opened file counts as a file explicitly shared with the
+// extension, see "An extension is able to read file contents from the local
+// machine" in //extensions/docs/security_faq.md.
+// That setting still gates every other local file. Without it, the handler
+// cannot fetch a file the PDF links to or the PDF's own URL, even with the
+// `file:///*` host permission.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       HandlerNeedsFileAccessToFetchReferencedLocalFile) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const LocalReferencingPdf files =
+      WriteLocalReferencingPdf(temp_dir.GetPath());
+
+  TestExtensionDir extension_dir;
+  WritePdfHandlerExtension(extension_dir,
+                           R"("host_permissions": ["file:///*"])");
+  ASSERT_TRUE(LoadExtension(extension_dir.UnpackedPath()));
+  content::RenderFrameHost* extension_frame =
+      OpenUrlAndGetExtensionFrame(files.pdf_url);
+  ASSERT_TRUE(extension_frame);
+  EXPECT_EQ(files.pdf_body,
+            content::EvalJs(extension_frame, kStreamTextScript));
+  EXPECT_EQ(kFetchBlockedError,
+            FetchText(extension_frame, files.referenced_url));
+  EXPECT_EQ(kFetchBlockedError, FetchText(extension_frame, files.pdf_url));
+}
+
+// With "Allow access to file URLs", the handler of a local PDF can fetch the
+// file the PDF links to and the PDF's own URL.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       HandlerWithFileAccessFetchesReferencedLocalFile) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const LocalReferencingPdf files =
+      WriteLocalReferencingPdf(temp_dir.GetPath());
+
+  TestExtensionDir extension_dir;
+  WritePdfHandlerExtension(extension_dir,
+                           R"("host_permissions": ["file:///*"])");
+  ASSERT_TRUE(
+      LoadExtension(extension_dir.UnpackedPath(), {.allow_file_access = true}));
+  content::RenderFrameHost* extension_frame =
+      OpenUrlAndGetExtensionFrame(files.pdf_url);
+  ASSERT_TRUE(extension_frame);
+  EXPECT_EQ(kReferencedFileContent,
+            FetchText(extension_frame, files.referenced_url));
+  EXPECT_EQ(files.pdf_body, FetchText(extension_frame, files.pdf_url));
+}
 
 }  // namespace extensions

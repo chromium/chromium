@@ -39,6 +39,7 @@ chrome.test.runTests([
     window.streamFetchHeaderNames = [...response.headers.keys()];
 
     const buffer = await response.arrayBuffer();
+    window.streamText = new TextDecoder().decode(buffer);
     const header = new Uint8Array(buffer, 0, 5);
     const magic = String.fromCharCode(...header);
     chrome.test.assertEq('%PDF-', magic);
