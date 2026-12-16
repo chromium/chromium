@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.autofill;
 
 import android.app.Activity;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniPtr;
@@ -21,13 +23,14 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.AutofillExpirationDateFixFlowPrompt.AutofillExpirationDateFixFlowPromptDelegate;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 
 /** JNI call glue for AutofillExpirationDateFixFlowPrompt C++ and Java objects. */
 @JNINamespace("autofill")
 @NullMarked
 final class AutofillExpirationDateFixFlowBridge
         implements AutofillExpirationDateFixFlowPromptDelegate {
-    private final JniUniquePtr<NativeCardExpirationDateFixFlowViewAndroid>
+    private @Nullable JniUniquePtr<NativeCardExpirationDateFixFlowViewAndroid>
             mNativeCardExpirationDateFixFlowViewAndroid;
     private final String mTitle;
     private final String mConfirmButtonLabel;
@@ -35,7 +38,8 @@ final class AutofillExpirationDateFixFlowBridge
     private final String mCardLabel;
     private @Nullable AutofillExpirationDateFixFlowPrompt mExpirationDateFixFlowPrompt;
 
-    private AutofillExpirationDateFixFlowBridge(
+    @VisibleForTesting
+    AutofillExpirationDateFixFlowBridge(
             JniUniquePtr<NativeCardExpirationDateFixFlowViewAndroid>
                     nativeCardExpirationDateFixFlowViewAndroid,
             String title,
@@ -67,17 +71,31 @@ final class AutofillExpirationDateFixFlowBridge
 
     @Override
     public void onPromptDismissed() {
-        mNativeCardExpirationDateFixFlowViewAndroid.destroy();
+        if (mNativeCardExpirationDateFixFlowViewAndroid == null) {
+            return;
+        }
+        JniUniquePtr<NativeCardExpirationDateFixFlowViewAndroid> nativePtr =
+                mNativeCardExpirationDateFixFlowViewAndroid;
+        // Clear the native pointer before calling destroy() so any callbacks
+        // triggered during dismissal are ignored.
+        mNativeCardExpirationDateFixFlowViewAndroid = null;
+        nativePtr.destroy();
     }
 
     @Override
     public void onUserAcceptExpirationDate(String month, String year) {
+        if (mNativeCardExpirationDateFixFlowViewAndroid == null) {
+            return;
+        }
         AutofillExpirationDateFixFlowBridgeJni.get()
                 .onUserAccept(mNativeCardExpirationDateFixFlowViewAndroid, month, year);
     }
 
     @Override
     public void onUserDismiss() {
+        if (mNativeCardExpirationDateFixFlowViewAndroid == null) {
+            return;
+        }
         AutofillExpirationDateFixFlowBridgeJni.get()
                 .onUserDismiss(mNativeCardExpirationDateFixFlowViewAndroid);
     }
@@ -88,9 +106,14 @@ final class AutofillExpirationDateFixFlowBridge
 
     /** Shows a prompt for expiration date fix flow. */
     @CalledByNative
-    private void show(WindowAndroid windowAndroid) {
+    @VisibleForTesting
+    void show(WindowAndroid windowAndroid) {
         Activity activity = windowAndroid.getActivity().get();
-        if (activity == null) {
+        ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
+        if (activity == null
+                || activity.isFinishing()
+                || activity.isDestroyed()
+                || modalDialogManager == null) {
             // Clean up the native counterpart. Post the dismissal to allow the native
             // caller to finish execution before we attempt to delete it.
             PostTask.postTask(TaskTraits.UI_DEFAULT, this::onPromptDismissed);
@@ -100,7 +123,7 @@ final class AutofillExpirationDateFixFlowBridge
         mExpirationDateFixFlowPrompt =
                 AutofillExpirationDateFixFlowPrompt.createAsMessageFixFlowPrompt(
                         activity, this, mTitle, mIconId, mCardLabel, mConfirmButtonLabel);
-        mExpirationDateFixFlowPrompt.show(activity, windowAndroid.getModalDialogManager());
+        mExpirationDateFixFlowPrompt.show(activity, modalDialogManager);
     }
 
     /** Dismisses the prompt without returning any user response. */

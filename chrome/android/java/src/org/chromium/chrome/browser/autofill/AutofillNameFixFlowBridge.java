@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.autofill;
 
-import static org.chromium.build.NullUtil.assertNonNull;
-
 import android.app.Activity;
 
 import androidx.annotation.VisibleForTesting;
@@ -25,6 +23,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.AutofillNameFixFlowPrompt.AutofillNameFixFlowPromptDelegate;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 
 /** JNI call glue for AutofillNameFixFlowPrompt C++ and Java objects. */
 @JNINamespace("autofill")
@@ -35,11 +34,12 @@ final class AutofillNameFixFlowBridge implements AutofillNameFixFlowPromptDelega
 
     private @Nullable JniUniquePtr<NativeCardNameFixFlowViewAndroid>
             mNativeCardNameFixFlowViewAndroid;
-    private final @Nullable Activity mActivity;
     private final String mTitle;
     private final String mInferredName;
     private final String mConfirmButtonLabel;
     private final int mIconId;
+    // Prevents show() from creating a prompt once cleanup has been posted.
+    private boolean mDismissalPosted;
     private @Nullable AutofillNameFixFlowPrompt mNameFixFlowPrompt;
 
     @VisibleForTesting
@@ -56,9 +56,8 @@ final class AutofillNameFixFlowBridge implements AutofillNameFixFlowPromptDelega
         mConfirmButtonLabel = confirmButtonLabel;
         mIconId = iconId;
 
-        mActivity = windowAndroid.getActivity().get();
-        if (mActivity == null) {
-            mNameFixFlowPrompt = null;
+        if (windowAndroid.getActivity().get() == null) {
+            mDismissalPosted = true;
             // Clean up the native counterpart. This is posted to allow the native counterpart
             // to fully finish the construction of this glue object before we attempt to delete it.
             PostTask.postTask(TaskTraits.UI_DEFAULT, this::onPromptDismissed);
@@ -113,20 +112,28 @@ final class AutofillNameFixFlowBridge implements AutofillNameFixFlowPromptDelega
 
     /** Shows a prompt for name fix flow. */
     @CalledByNative
-    private void show(WindowAndroid windowAndroid) {
+    @VisibleForTesting
+    void show(WindowAndroid windowAndroid) {
+        if (mDismissalPosted) {
+            // Cleanup of the native counterpart was already posted.
+            return;
+        }
+        Activity activity = windowAndroid.getActivity().get();
+        ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
+        if (activity == null
+                || activity.isFinishing()
+                || activity.isDestroyed()
+                || modalDialogManager == null) {
+            mDismissalPosted = true;
+            // Clean up the native counterpart. Post the dismissal to allow the native
+            // caller to finish execution before we attempt to delete it.
+            PostTask.postTask(TaskTraits.UI_DEFAULT, this::onPromptDismissed);
+            return;
+        }
         mNameFixFlowPrompt =
                 AutofillNameFixFlowPrompt.createAsMessageFixFlowPrompt(
-                        assertNonNull(mActivity),
-                        this,
-                        mInferredName,
-                        mTitle,
-                        mIconId,
-                        mConfirmButtonLabel);
-
-        if (mNameFixFlowPrompt != null) {
-            mNameFixFlowPrompt.show(
-                    windowAndroid.getActivity().get(), windowAndroid.getModalDialogManager());
-        }
+                        activity, this, mInferredName, mTitle, mIconId, mConfirmButtonLabel);
+        mNameFixFlowPrompt.show(activity, modalDialogManager);
     }
 
     /** Dismisses the prompt without returning any user response. */

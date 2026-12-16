@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.autofill;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
@@ -199,7 +197,8 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
     }
 
     public void dismiss(@DialogDismissalCause int dismissalCause) {
-        assumeNonNull(mModalDialogManager);
-        mModalDialogManager.dismissDialog(mDialogModel, dismissalCause);
+        if (mModalDialogManager != null) {
+            mModalDialogManager.dismissDialog(mDialogModel, dismissalCause);
+        }
     }
 }

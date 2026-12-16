@@ -546,10 +546,12 @@ if (is_android) {
 
     sources = [
       "src/org/chromium/chrome/browser/autofill/AutofillDialogControllerTest.java",
+      "src/org/chromium/chrome/browser/autofill/AutofillExpirationDateFixFlowBridgeTest.java",
       "src/org/chromium/chrome/browser/autofill/AutofillFallbackSurfaceLauncherTest.java",
       "src/org/chromium/chrome/browser/autofill/AutofillImageFetcherTest.java",
       "src/org/chromium/chrome/browser/autofill/AutofillImageFetcherUtilsTest.java",
       "src/org/chromium/chrome/browser/autofill/AutofillNameFixFlowBridgeTest.java",
+      "src/org/chromium/chrome/browser/autofill/AutofillSaveCardPromptBaseTest.java",
       "src/org/chromium/chrome/browser/autofill/AutofillUiUtilsTest.java",
       "src/org/chromium/chrome/browser/autofill/CardUnmaskBridgeTest.java",
       "src/org/chromium/chrome/browser/autofill/GoogleWalletLauncherTest.java",
