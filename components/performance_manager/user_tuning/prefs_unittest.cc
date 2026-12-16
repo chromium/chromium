@@ -124,10 +124,25 @@ TEST_F(MemorySaverModePrefMigrationTest, MigrateMultiStateModePref) {
 
 TEST(ForceForegroundPriorityPrefTest, IsEnabledForAllTabs) {
 #if BUILDFLAG(IS_ANDROID)
-  // On Android, local-state desktop prefs are not registered, so checking an
-  // unregistered `PrefService` must return false without crashing.
+  // On Android, `RegisterLocalStatePrefs()` registers Memory Saver prefs, while
+  // desktop-only local-state prefs remain unregistered.
   TestingPrefServiceSimple pref_service;
+  RegisterLocalStatePrefs(pref_service.registry());
+  EXPECT_NE(pref_service.FindPreference(kMemorySaverModeState), nullptr);
+  EXPECT_NE(pref_service.FindPreference(kMemorySaverModeAggressiveness),
+            nullptr);
+  EXPECT_EQ(pref_service.FindPreference(kTabFreezingEnabled), nullptr);
+  EXPECT_EQ(pref_service.FindPreference(kForceForegroundPriorityForAllTabs),
+            nullptr);
+  EXPECT_EQ(pref_service.FindPreference(kBatterySaverModeState), nullptr);
+  EXPECT_EQ(pref_service.FindPreference(kDiscardRingTreatmentEnabled), nullptr);
+  EXPECT_EQ(
+      pref_service.FindPreference(kPerformanceInterventionNotificationEnabled),
+      nullptr);
+
   EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+  EXPECT_EQ(GetCurrentBatterySaverModeState(&pref_service),
+            BatterySaverModeState::kDisabled);
 
   base::test::ScopedFeatureList feature_list(
       features::kForceForegroundPriorityForAllTabs);

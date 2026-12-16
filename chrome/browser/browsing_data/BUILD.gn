@@ -233,10 +233,7 @@ source_set("impl") {
   }
 
   if (!is_android) {
-    deps += [
-      "//chrome/browser/performance_manager/public/user_tuning",
-      "//chrome/browser/user_education",
-    ]
+    deps += [ "//chrome/browser/user_education" ]
   }
 
   if (is_android) {
@@ -310,6 +307,7 @@ source_set("unit_tests") {
     "//components/custom_handlers:test_support",
     "//components/keyed_service/core",
     "//components/media_device_salt",
+    "//components/performance_manager",
     "//components/privacy_sandbox:privacy_sandbox_settings_headers",
     "//components/private_verification_tokens/common:private_verification_tokens_database",
     "//components/reading_list/core:test_support",
@@ -350,7 +348,6 @@ source_set("unit_tests") {
   if (!is_android) {
     sources += [ "chrome_browsing_data_lifetime_manager_unittest.cc" ]
     deps += [
-      "//chrome/browser/performance_manager/public/user_tuning",
       "//chrome/browser/ui/web_applications/test:test_support_ui",
       "//chrome/browser/user_education",
       "//chrome/browser/web_applications:web_applications_test_support",

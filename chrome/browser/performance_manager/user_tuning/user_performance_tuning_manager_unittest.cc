@@ -12,6 +12,7 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/performance_manager/test_support/fake_memory_saver_mode_delegate.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/prefs/testing_pref_service.h"
@@ -58,7 +59,7 @@ class UserPerformanceTuningManagerTest
     memory_saver_mode_delegate_ = fake_memory_saver_mode_delegate.get();
 
     manager_.reset(new UserPerformanceTuningManager(
-        &local_state_, nullptr, std::move(fake_memory_saver_mode_delegate)));
+        &local_state_, std::move(fake_memory_saver_mode_delegate)));
   }
 
   void StartManager() { manager()->Start(); }
@@ -82,6 +83,7 @@ class UserPerformanceTuningManagerTest
   std::unique_ptr<UserPerformanceTuningManager> manager_;
 };
 
+#if !BUILDFLAG(IS_ANDROID)
 class FakeTabFreezingDelegate
     : public UserPerformanceTuningManager::TabFreezingDelegate {
  public:
@@ -94,12 +96,15 @@ class FakeTabFreezingDelegate
  private:
   std::optional<bool> last_state_;
 };
+#endif
 
 class MockUserPerformanceTuningManagerObserver
     : public UserPerformanceTuningManager::Observer {
  public:
   MOCK_METHOD(void, OnMemorySaverModeChanged, (), (override));
+#if !BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(void, OnTabFreezingModeChanged, (), (override));
+#endif
 };
 
 INSTANTIATE_TEST_SUITE_P(
@@ -142,6 +147,7 @@ TEST_P(UserPerformanceTuningManagerTest, MemorySaverChangeObserver) {
   manager()->SetMemorySaverModeEnabled(false);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class UserPerformanceTuningManagerTabFreezingTest : public ::testing::Test {
  protected:
   void SetUp() override {
@@ -156,7 +162,7 @@ class UserPerformanceTuningManagerTabFreezingTest : public ::testing::Test {
     tab_freezing_delegate_ = fake_tab_freezing_delegate.get();
 
     manager_.reset(new UserPerformanceTuningManager(
-        &local_state_, nullptr, std::move(fake_memory_saver_mode_delegate),
+        &local_state_, std::move(fake_memory_saver_mode_delegate),
         std::move(fake_tab_freezing_delegate)));
   }
 
@@ -205,5 +211,6 @@ TEST_F(UserPerformanceTuningManagerTabFreezingTest,
 
   manager()->RemoveObserver(observer.get());
 }
+#endif
 
 }  // namespace performance_manager::user_tuning

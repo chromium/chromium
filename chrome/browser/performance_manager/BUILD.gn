@@ -23,6 +23,8 @@ source_set("performance_manager") {
     "policies/discard_eligibility_policy.h",
     "policies/frame_throttling_policy.h",
     "policies/keep_alive_dse_policy.h",
+    "policies/memory_saver_memory_coordinator_policy.h",
+    "policies/memory_saver_mode_policy.h",
     "policies/page_discarding_helper.h",
     "policies/policy_features.h",
     "policies/termination_target_policy.h",
@@ -41,6 +43,7 @@ source_set("performance_manager") {
     "//chrome/browser:main_extra_parts",
     "//chrome/browser/glic",
     "//chrome/browser/media/webrtc",
+    "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resource_coordinator:mojo_bindings",
     "//chrome/browser/resource_coordinator:mojo_bindings_shared",
@@ -72,8 +75,6 @@ source_set("performance_manager") {
     public += [
       "metrics/metrics_provider_desktop.h",
       "policies/freezing_opt_out_checker.h",
-      "policies/memory_saver_memory_coordinator_policy.h",
-      "policies/memory_saver_mode_policy.h",
       "policies/sustained_memory_pressure_evaluator.h",
       "policies/urgent_page_discarding_policy.h",
       "priority/side_panel_loading_voter.h",
@@ -81,7 +82,6 @@ source_set("performance_manager") {
       "user_tuning/cpu_health_tracker.h",
     ]
     public_deps += [
-      "//chrome/browser/performance_manager/public/user_tuning",
       "//chrome/browser/performance_manager/user_tuning",
       "//components/system_cpu",
     ]
@@ -144,12 +144,15 @@ source_set("impl") {
     "policies/discard_eligibility_policy.cc",
     "policies/frame_throttling_policy.cc",
     "policies/keep_alive_dse_policy.cc",
+    "policies/memory_saver_memory_coordinator_policy.cc",
+    "policies/memory_saver_mode_policy.cc",
     "policies/page_discarding_helper.cc",
     "policies/policy_features.cc",
     "policies/termination_target_policy.cc",
     "policies/transient_keep_alive_policy.cc",
     "user_tuning/profile_discard_opt_out_list_helper.cc",
     "user_tuning/profile_force_foreground_priority_list_helper.cc",
+    "user_tuning/user_performance_tuning_manager.cc",
     "user_tuning/user_tuning_utils.cc",
   ]
 
@@ -208,8 +211,6 @@ source_set("impl") {
     sources += [
       "metrics/metrics_provider_desktop.cc",
       "policies/freezing_opt_out_checker.cc",
-      "policies/memory_saver_memory_coordinator_policy.cc",
-      "policies/memory_saver_mode_policy.cc",
       "policies/sustained_memory_pressure_evaluator.cc",
       "policies/urgent_page_discarding_policy.cc",
       "priority/side_panel_loading_voter.cc",
@@ -217,7 +218,6 @@ source_set("impl") {
       "user_tuning/battery_saver_mode_manager.cc",
       "user_tuning/cpu_health_tracker.cc",
       "user_tuning/performance_detection_manager.cc",
-      "user_tuning/user_performance_tuning_manager.cc",
       "user_tuning/user_performance_tuning_notifier.cc",
     ]
     deps += [
@@ -345,9 +345,11 @@ source_set("unit_tests") {
     "policies/discard_eligibility_policy_unittest.cc",
     "policies/frame_throttling_policy_unittest.cc",
     "policies/keep_alive_dse_policy_unittest.cc",
+    "policies/memory_saver_mode_policy_unittest.cc",
     "policies/termination_target_policy_unittest.cc",
     "user_tuning/profile_discard_opt_out_list_helper_unittest.cc",
     "user_tuning/profile_force_foreground_priority_list_helper_unittest.cc",
+    "user_tuning/user_performance_tuning_manager_unittest.cc",
   ]
 
   deps = [
@@ -390,7 +392,6 @@ source_set("unit_tests") {
       "persistence/site_data/site_data_cache_service_unittest.cc",
       "persistence/site_data/unittest_utils.cc",
       "persistence/site_data/unittest_utils.h",
-      "policies/memory_saver_mode_policy_unittest.cc",
       "policies/page_discarding_helper_unittest.cc",
       "policies/transient_keep_alive_policy_unittest.cc",
       "policies/urgent_page_discarding_policy_unittest.cc",
@@ -399,7 +400,6 @@ source_set("unit_tests") {
       "user_tuning/battery_saver_mode_manager_unittest.cc",
       "user_tuning/cpu_health_tracker_unittest.cc",
       "user_tuning/performance_detection_manager_unittest.cc",
-      "user_tuning/user_performance_tuning_manager_unittest.cc",
       "user_tuning/user_performance_tuning_notifier_unittest.cc",
     ]
   }

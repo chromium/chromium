@@ -27,8 +27,8 @@ bool IsForceForegroundPriorityForAllTabsEnabled(PrefService* pref_service) {
     return true;
   }
 #if !BUILDFLAG(IS_ANDROID)
-  // `ForceForegroundPriorityForAllTabs` is not supported on Android and
-  // `RegisterLocalStatePrefs()` is not called for Android local state.
+  // `ForceForegroundPriorityForAllTabs` is not supported and its pref is not
+  // registered on Android.
   if (pref_service &&
       pref_service->GetBoolean(kForceForegroundPriorityForAllTabs)) {
     return true;
@@ -47,6 +47,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(
       kMemorySaverModeAggressiveness,
       static_cast<int>(MemorySaverModeAggressiveness::kMedium));
+#if !BUILDFLAG(IS_ANDROID)
   registry->RegisterIntegerPref(
       kBatterySaverModeState,
       static_cast<int>(BatterySaverModeState::kEnabledBelowThreshold));
@@ -59,6 +60,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
                              base::Time());
   registry->RegisterListPref(kPerformanceInterventionNotificationAcceptHistory);
   registry->RegisterBooleanPref(kForceForegroundPriorityForAllTabs, false);
+#endif
 }
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
@@ -111,6 +113,9 @@ base::TimeDelta GetCurrentMemorySaverModeTimeBeforeDiscard(
 
 BatterySaverModeState GetCurrentBatterySaverModeState(
     PrefService* pref_service) {
+#if BUILDFLAG(IS_ANDROID)
+  return BatterySaverModeState::kDisabled;
+#else
   int state = pref_service->GetInteger(kBatterySaverModeState);
   if (state < static_cast<int>(BatterySaverModeState::kDisabled) ||
       state > static_cast<int>(BatterySaverModeState::kEnabled)) {
@@ -120,6 +125,7 @@ BatterySaverModeState GetCurrentBatterySaverModeState(
   }
 
   return static_cast<BatterySaverModeState>(state);
+#endif
 }
 
 bool ShouldShowDiscardRingTreatment(PrefService* pref_service) {

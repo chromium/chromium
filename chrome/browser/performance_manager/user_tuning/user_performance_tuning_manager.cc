@@ -18,19 +18,20 @@
 #include "build/build_config.h"
 #include "chrome/browser/performance_manager/policies/memory_saver_mode_policy.h"
 #include "chrome/browser/performance_manager/policies/page_discarding_helper.h"
-#include "chrome/browser/performance_manager/user_tuning/user_performance_tuning_notifier.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-shared.h"
-#include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "components/performance_manager/public/features.h"
-#include "components/performance_manager/public/freezing/freezing.h"
 #include "components/performance_manager/public/metrics/page_resource_monitor.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/frame_rate_throttling.h"
 #include "content/public/browser/web_contents.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/performance_manager/user_tuning/user_performance_tuning_notifier.h"
+#include "components/performance_manager/public/freezing/freezing.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -38,8 +39,10 @@
 #endif
 
 using performance_manager::user_tuning::prefs::kMemorySaverModeState;
-using performance_manager::user_tuning::prefs::kTabFreezingEnabled;
 using performance_manager::user_tuning::prefs::MemorySaverModeState;
+#if !BUILDFLAG(IS_ANDROID)
+using performance_manager::user_tuning::prefs::kTabFreezingEnabled;
+#endif
 
 namespace performance_manager::user_tuning {
 namespace {
@@ -77,6 +80,7 @@ class MemorySaverModeDelegateImpl
   ~MemorySaverModeDelegateImpl() override = default;
 };
 
+#if !BUILDFLAG(IS_ANDROID)
 class TabFreezingDelegateImpl
     : public performance_manager::user_tuning::UserPerformanceTuningManager::
           TabFreezingDelegate {
@@ -87,6 +91,7 @@ class TabFreezingDelegateImpl
 
   ~TabFreezingDelegateImpl() override = default;
 };
+#endif
 
 }  // namespace
 
@@ -164,6 +169,7 @@ void UserPerformanceTuningManager::SetMemorySaverModeEnabled(bool enabled) {
                                              static_cast<int>(state));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 bool UserPerformanceTuningManager::IsTabFreezingActive() const {
   return pref_change_registrar_.prefs()->GetBoolean(kTabFreezingEnabled);
 }
@@ -208,25 +214,29 @@ void UserPerformanceTuningManager::UserPerformanceTuningReceiverImpl::
         GetInstance()->NotifyMemoryThresholdReached();
       }));
 }
+#endif
 
+#if BUILDFLAG(IS_ANDROID)
 UserPerformanceTuningManager::UserPerformanceTuningManager(
     PrefService* local_state,
-    std::unique_ptr<UserPerformanceTuningNotifier> notifier,
+    std::unique_ptr<MemorySaverModeDelegate> memory_saver_mode_delegate)
+#else
+UserPerformanceTuningManager::UserPerformanceTuningManager(
+    PrefService* local_state,
     std::unique_ptr<MemorySaverModeDelegate> memory_saver_mode_delegate,
     std::unique_ptr<TabFreezingDelegate> tab_freezing_delegate)
+#endif
     : memory_saver_mode_delegate_(
           memory_saver_mode_delegate
               ? std::move(memory_saver_mode_delegate)
-              : std::make_unique<MemorySaverModeDelegateImpl>()),
-      tab_freezing_delegate_(
-          tab_freezing_delegate ? std::move(tab_freezing_delegate)
-                                : std::make_unique<TabFreezingDelegateImpl>()) {
+              : std::make_unique<MemorySaverModeDelegateImpl>()) {
+#if !BUILDFLAG(IS_ANDROID)
+  tab_freezing_delegate_ = tab_freezing_delegate
+                               ? std::move(tab_freezing_delegate)
+                               : std::make_unique<TabFreezingDelegateImpl>();
+#endif
   CHECK(!g_user_performance_tuning_manager, base::NotFatalUntil::M163);
   g_user_performance_tuning_manager = this;
-
-  if (notifier) {
-    PerformanceManager::GetGraph()->PassToGraph(std::move(notifier));
-  }
 
   performance_manager::user_tuning::prefs::MigrateMemorySaverModePref(
       local_state);
@@ -251,6 +261,7 @@ void UserPerformanceTuningManager::Start() {
   // Make sure the initial state of the pref is passed on to the policy.
   OnMemorySaverAggressivenessPrefChanged();
 
+#if !BUILDFLAG(IS_ANDROID)
   pref_change_registrar_.Add(
       kTabFreezingEnabled,
       base::BindRepeating(
@@ -258,6 +269,7 @@ void UserPerformanceTuningManager::Start() {
           base::Unretained(this)));
   // Make sure the initial state of the pref is passed on to the policy.
   UpdateTabFreezingState();
+#endif
 }
 
 void UserPerformanceTuningManager::UpdateMemorySaverModeState() {
@@ -285,6 +297,7 @@ void UserPerformanceTuningManager::OnMemorySaverAggressivenessPrefChanged() {
   memory_saver_mode_delegate_->SetMode(mode);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 void UserPerformanceTuningManager::UpdateTabFreezingState() {
   bool enabled =
       pref_change_registrar_.prefs()->GetBoolean(kTabFreezingEnabled);
@@ -309,6 +322,7 @@ void UserPerformanceTuningManager::NotifyMemoryThresholdReached() {
     obs.OnMemoryThresholdReached();
   }
 }
+#endif
 
 void UserPerformanceTuningManager::DiscardPageForTesting(
     content::WebContents* web_contents) {

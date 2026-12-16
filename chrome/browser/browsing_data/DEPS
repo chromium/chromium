@@ -88,7 +88,6 @@ include_rules = [
   "+chrome/browser/payments/browser_binding/browser_bound_key_deleter_service.h",
   "+chrome/browser/payments/browser_binding/browser_bound_key_deleter_service_factory.h",
   "+chrome/browser/payments/browser_binding/mock_browser_bound_key_deleter_service.h",
-  "+chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h",
   "+chrome/browser/permissions/permission_actions_history_factory.h",
   "+chrome/browser/permissions/permission_decision_auto_blocker_factory.h",
   "+chrome/browser/plugins/chrome_plugin_service_filter.h",

@@ -10,13 +10,25 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
+#include "chrome/browser/performance_manager/policies/page_discarding_helper.h"
 #include "chrome/browser/performance_manager/test_support/page_discarding_utils.h"
+#include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/public/decorators/tab_page_decorator.h"
 #include "components/performance_manager/public/features.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/performance_manager/public/user_tuning/tab_revisit_tracker.h"
 #include "components/prefs/testing_pref_service.h"
 #include "content/public/browser/browser_memory_coordinator.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/test/base/testing_profile.h"
+#include "components/performance_manager/graph/frame_node_impl.h"
+#include "components/performance_manager/graph/process_node_impl.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
+#endif
 
 namespace performance_manager::policies {
 
@@ -344,6 +356,51 @@ TEST_F(MemorySaverModeTest, DontDiscardIfAboveMaxNumRevisits) {
   task_env().FastForwardBy(policy()->GetTimeBeforeDiscardForTesting());
   ::testing::Mock::VerifyAndClearExpectations(discarder());
 }
+
+TEST_F(MemorySaverModeTest, NoCrashIfPageDiscardingHelperMissing) {
+  auto page_discarding_helper =
+      graph()->TakeFromGraph(PageDiscardingHelper::GetFromGraph(graph()));
+  EXPECT_FALSE(PageDiscardingHelper::GetFromGraph(graph()));
+
+  page_node()->SetIsVisible(true);
+  policy()->OnMemorySaverModeChanged(true);
+  EXPECT_TRUE(policy()->IsMemorySaverDiscardingEnabled());
+
+  page_node()->SetIsVisible(false);
+  task_env().FastForwardBy(policy()->GetTimeBeforeDiscardForTesting());
+  ::testing::Mock::VerifyAndClearExpectations(discarder());
+
+  graph()->PassToGraph(std::move(page_discarding_helper));
+}
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(MemorySaverModeTest, DontDiscardWebContentsWithoutTabInterface) {
+  page_node()->SetIsVisible(true);
+  policy()->OnMemorySaverModeChanged(true);
+
+  TestingProfile profile;
+  content::RenderViewHostTestEnabler rvh_enabler;
+  std::unique_ptr<content::WebContents> detached_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile, nullptr);
+
+  auto detached_process = CreateNode<performance_manager::ProcessNodeImpl>();
+  auto detached_page = CreateNode<performance_manager::PageNodeImpl>(
+      detached_contents->GetWeakPtr());
+  auto detached_frame =
+      CreateFrameNodeAutoId(detached_process.get(), detached_page.get());
+  testing::MakePageNodeDiscardable(detached_page.get(), task_env());
+  EXPECT_EQ(PageType::kTab, detached_page->GetType());
+
+  EXPECT_CALL(*discarder(), DiscardPageNodeImpl(detached_page.get())).Times(0);
+  task_env().FastForwardBy(policy()->GetTimeBeforeDiscardForTesting());
+  ::testing::Mock::VerifyAndClearExpectations(discarder());
+
+  detached_frame.reset();
+  detached_page.reset();
+  detached_process.reset();
+  detached_contents.reset();
+}
+#endif
 
 namespace {
 

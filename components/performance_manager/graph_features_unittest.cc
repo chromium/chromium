@@ -6,7 +6,6 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/build_config.h"
 #include "components/performance_manager/embedder/performance_manager_lifetime.h"
 #include "components/performance_manager/priority/force_foreground_voter_for_urls.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
@@ -96,9 +95,7 @@ TEST_F(GraphFeaturesTest, StandardConfigurations) {
 TEST_F(GraphFeaturesTest,
        PerformanceManagerLifetimeRegistersForceForegroundVoterForUrls) {
   TestingPrefServiceSimple prefs;
-#if !BUILDFLAG(IS_ANDROID)
   user_tuning::prefs::RegisterLocalStatePrefs(prefs.registry());
-#endif
   {
     PerformanceManagerLifetime performance_manager_lifetime(
         GraphFeatures::WithDefault(), base::DoNothing(), &prefs);
@@ -122,9 +119,7 @@ TEST(GraphFeaturesFeatureFlagTest,
       features::kForceForegroundPriorityForAllTabs);
   content::BrowserTaskEnvironment task_environment;
   TestingPrefServiceSimple prefs;
-#if !BUILDFLAG(IS_ANDROID)
   user_tuning::prefs::RegisterLocalStatePrefs(prefs.registry());
-#endif
   PerformanceManagerLifetime performance_manager_lifetime(
       GraphFeatures::WithDefault(), base::DoNothing(), &prefs);
   EXPECT_EQ(priority::ForceForegroundVoterForUrls::GetFromGraph(

@@ -7,11 +7,15 @@
 #include "base/power_monitor/battery_state_sampler.h"
 #include "base/run_loop.h"
 #include "base/test/power_monitor_test_utils.h"
-#include "chrome/browser/performance_manager/test_support/fake_child_process_tuning_delegate.h"
-#include "chrome/browser/performance_manager/test_support/fake_frame_throttling_delegate.h"
+#include "build/build_config.h"
 #include "chrome/browser/performance_manager/test_support/fake_memory_saver_mode_delegate.h"
 #include "chrome/browser/performance_manager/test_support/fake_power_monitor_source.h"
 #include "components/prefs/pref_service.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/performance_manager/test_support/fake_child_process_tuning_delegate.h"
+#include "chrome/browser/performance_manager/test_support/fake_frame_throttling_delegate.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -23,6 +27,7 @@ namespace performance_manager::user_tuning {
 
 namespace {
 
+#if BUILDFLAG(IS_CHROMEOS)
 class QuitRunLoopOnBSMChangeObserver
     : public BatterySaverModeManager::Observer {
  public:
@@ -37,6 +42,7 @@ class QuitRunLoopOnBSMChangeObserver
  private:
   base::RepeatingClosure quit_closure_;
 };
+#endif
 
 }  //  namespace
 
@@ -47,8 +53,10 @@ TestUserPerformanceTuningManagerEnvironment::
     ~TestUserPerformanceTuningManagerEnvironment() {
   DCHECK(!user_performance_tuning_manager_)
       << "TearDown must be invoked before destruction";
+#if !BUILDFLAG(IS_ANDROID)
   DCHECK(!battery_saver_mode_manager_)
       << "TearDown must be invoked before destruction";
+#endif
   DCHECK(!battery_sampler_) << "TearDown must be invoked before destruction";
 }
 
@@ -97,22 +105,25 @@ void TestUserPerformanceTuningManagerEnvironment::SetUp(
 
   user_performance_tuning_manager_.reset(
       new user_tuning::UserPerformanceTuningManager(
-          local_state, nullptr,
-          std::make_unique<FakeMemorySaverModeDelegate>()));
+          local_state, std::make_unique<FakeMemorySaverModeDelegate>()));
+  user_performance_tuning_manager_->Start();
+#if !BUILDFLAG(IS_ANDROID)
   battery_saver_mode_manager_.reset(new user_tuning::BatterySaverModeManager(
       local_state,
       std::make_unique<FakeFrameThrottlingDelegate>(&throttling_enabled_),
       std::make_unique<FakeChildProcessTuningDelegate>(
           &child_process_tuning_enabled_)));
-  user_performance_tuning_manager_->Start();
   battery_saver_mode_manager_->Start();
+#endif
 }
 
 void TestUserPerformanceTuningManagerEnvironment::TearDown() {
   sampling_source_ = nullptr;
   battery_level_provider_ = nullptr;
   user_performance_tuning_manager_.reset();
+#if !BUILDFLAG(IS_ANDROID)
   battery_saver_mode_manager_.reset();
+#endif
   battery_sampler_.reset();
   power_monitor_source_ = nullptr;
   base::PowerMonitor::GetInstance()->ShutdownForTesting();
@@ -124,6 +135,7 @@ void TestUserPerformanceTuningManagerEnvironment::TearDown() {
 #endif
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // static
 void TestUserPerformanceTuningManagerEnvironment::SetBatterySaverMode(
     PrefService* local_state,
@@ -154,6 +166,7 @@ void TestUserPerformanceTuningManagerEnvironment::SetBatterySaverMode(
       performance_manager::user_tuning::prefs::kBatterySaverModeState,
       static_cast<int>(mode));
 }
+#endif
 
 base::test::TestSamplingEventSource*
 TestUserPerformanceTuningManagerEnvironment::sampling_source() {

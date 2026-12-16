@@ -12,11 +12,15 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "chrome/browser/performance_manager/user_tuning/user_performance_tuning_notifier.h"
+#include "build/build_config.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-shared.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "content/public/browser/web_contents_user_data.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/performance_manager/user_tuning/user_performance_tuning_notifier.h"
+#endif
 
 class ChromeBrowserMainExtraPartsPerformanceManager;
 class PerformanceManagerMetricsProviderTest;
@@ -43,11 +47,13 @@ class UserPerformanceTuningManager {
     virtual ~MemorySaverModeDelegate() = default;
   };
 
+#if !BUILDFLAG(IS_ANDROID)
   class TabFreezingDelegate {
    public:
     virtual void SetFreezingEnabledByUser(bool enabled) = 0;
     virtual ~TabFreezingDelegate() = default;
   };
+#endif
 
   class Observer : public base::CheckedObserver {
    public:
@@ -55,8 +61,10 @@ class UserPerformanceTuningManager {
     // state using `UserPerformanceTuningManager::IsMemorySaverModeActive()`
     virtual void OnMemorySaverModeChanged() {}
 
+#if !BUILDFLAG(IS_ANDROID)
     // Raised when the tab freezing setting is changed.
     virtual void OnTabFreezingModeChanged() {}
+#endif
 
     // Raised when the total memory footprint reaches X%.
     // Can be used by the UI to show a promo
@@ -128,6 +136,7 @@ class UserPerformanceTuningManager {
   // Enables memory saver mode and sets the relevant prefs accordingly.
   void SetMemorySaverModeEnabled(bool enabled);
 
+#if !BUILDFLAG(IS_ANDROID)
   // Returns true if Tab Freezing is currently enabled.
   bool IsTabFreezingActive() const;
 
@@ -141,6 +150,7 @@ class UserPerformanceTuningManager {
 
   // Enables or disables tab freezing and sets the relevant pref accordingly.
   void SetTabFreezingEnabled(bool enabled);
+#endif
 
   // Discards the given WebContents with the same mechanism as one that is
   // discarded through a natural timeout
@@ -150,9 +160,12 @@ class UserPerformanceTuningManager {
   friend class ::ChromeBrowserMainExtraPartsPerformanceManager;
   friend class ::PerformanceManagerMetricsProviderTest;
   friend class UserPerformanceTuningManagerTest;
+#if !BUILDFLAG(IS_ANDROID)
   friend class UserPerformanceTuningManagerTabFreezingTest;
+#endif
   friend class TestUserPerformanceTuningManagerEnvironment;
 
+#if !BUILDFLAG(IS_ANDROID)
   // An implementation of UserPerformanceTuningNotifier::Receiver that
   // forwards the notifications to the UserPerformanceTuningManager on the Main
   // Thread.
@@ -164,13 +177,20 @@ class UserPerformanceTuningManager {
     void NotifyTabCountThresholdReached() override;
     void NotifyMemoryThresholdReached() override;
   };
+#endif
 
+#if BUILDFLAG(IS_ANDROID)
   explicit UserPerformanceTuningManager(
       PrefService* local_state,
-      std::unique_ptr<UserPerformanceTuningNotifier> notifier = nullptr,
+      std::unique_ptr<MemorySaverModeDelegate> memory_saver_mode_delegate =
+          nullptr);
+#else
+  explicit UserPerformanceTuningManager(
+      PrefService* local_state,
       std::unique_ptr<MemorySaverModeDelegate> memory_saver_mode_delegate =
           nullptr,
       std::unique_ptr<TabFreezingDelegate> tab_freezing_delegate = nullptr);
+#endif
 
   void Start();
 
@@ -178,15 +198,19 @@ class UserPerformanceTuningManager {
   void OnMemorySaverModePrefChanged();
   void OnMemorySaverAggressivenessPrefChanged();
 
+#if !BUILDFLAG(IS_ANDROID)
   void UpdateTabFreezingState();
   void OnTabFreezingPrefChanged();
 
   void NotifyTabCountThresholdReached();
   void NotifyMemoryThresholdReached();
+#endif
   void NotifyMemoryMetricsRefreshed();
 
   std::unique_ptr<MemorySaverModeDelegate> memory_saver_mode_delegate_;
+#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<TabFreezingDelegate> tab_freezing_delegate_;
+#endif
 
   PrefChangeRegistrar pref_change_registrar_;
   base::ObserverList<Observer> observers_;

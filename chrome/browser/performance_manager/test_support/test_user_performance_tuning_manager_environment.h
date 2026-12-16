@@ -6,9 +6,13 @@
 #define CHROME_BROWSER_PERFORMANCE_MANAGER_TEST_SUPPORT_TEST_USER_PERFORMANCE_TUNING_MANAGER_ENVIRONMENT_H_
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
+#include "build/build_config.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/performance_manager/test_support/fake_power_monitor_source.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
+#endif
 
 class PrefService;
 
@@ -44,7 +48,9 @@ class TestUserPerformanceTuningManagerEnvironment {
 
   void TearDown();
 
+#if !BUILDFLAG(IS_ANDROID)
   static void SetBatterySaverMode(PrefService* local_state, bool enabled);
+#endif
 
   base::test::TestSamplingEventSource* sampling_source();
   base::test::TestBatteryLevelProvider* battery_level_provider();
@@ -66,11 +72,13 @@ class TestUserPerformanceTuningManagerEnvironment {
   bool tear_down_power_manager_client_ = false;
 #endif
 
-  bool throttling_enabled_ = false;
-  bool child_process_tuning_enabled_ = false;
   std::unique_ptr<UserPerformanceTuningManager>
       user_performance_tuning_manager_;
+#if !BUILDFLAG(IS_ANDROID)
+  bool throttling_enabled_ = false;
+  bool child_process_tuning_enabled_ = false;
   std::unique_ptr<BatterySaverModeManager> battery_saver_mode_manager_;
+#endif
 };
 
 }  // namespace performance_manager::user_tuning

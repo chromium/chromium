@@ -136,12 +136,13 @@ class ChromeBrowserMainExtraPartsPerformanceManager
                       ProfileForceForegroundPriorityListHelper>
       profile_force_foreground_priority_list_helper_;
 
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<performance_manager::user_tuning::BatterySaverModeManager>
-      battery_saver_mode_manager_;
   std::unique_ptr<
       performance_manager::user_tuning::UserPerformanceTuningManager>
       user_performance_tuning_manager_;
+
+#if !BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<performance_manager::user_tuning::BatterySaverModeManager>
+      battery_saver_mode_manager_;
   std::unique_ptr<base::BatteryStateSampler> battery_state_sampler_;
   std::unique_ptr<performance_manager::user_tuning::PerformanceDetectionManager>
       performance_detection_manager_;
