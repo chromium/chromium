@@ -96,4 +96,8 @@ source_set("unit_tests") {
       "//components/prefs:test_support",
     ]
   }
+
+  if (is_android) {
+    sources += [ "signals_aggregator_factory_android_unittest.cc" ]
+  }
 }

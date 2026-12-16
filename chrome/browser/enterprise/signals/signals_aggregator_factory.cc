@@ -5,6 +5,8 @@
 #include "chrome/browser/enterprise/signals/signals_aggregator_factory.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -12,7 +14,6 @@
 #include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/identifiers/profile_id_service_factory.h"
 #include "chrome/browser/enterprise/signals/certificate_signals_collector_delegate_impl.h"
 #include "chrome/browser/enterprise/signals/profile_signals_collector.h"
@@ -32,7 +33,6 @@
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/policy/core/common/cloud/machine_level_user_cloud_policy_manager.h"
-#include "components/policy/core/common/management/management_service.h"
 #include "content/public/browser/browser_context.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -45,10 +45,13 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "components/device_signals/core/browser/android/android_signals_collector.h"
 #include "components/device_signals/core/browser/android/os_security_info_provider.h"
+#include "components/device_signals/core/browser/browser_utils.h"
 #else
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/signals/system_signals_service_host_factory.h"
 #include "components/device_signals/core/browser/desktop/desktop_os_signals_collector.h"
 #include "components/device_signals/core/browser/system_signals_service_host.h"
+#include "components/policy/core/common/management/management_service.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)
@@ -70,6 +73,20 @@
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace enterprise_signals {
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+
+// Returns the enrollment domain from the machine-level policy manager that
+// `connector` currently holds, if any.
+std::optional<std::string> GetDeviceEnrollmentDomain(
+    policy::ChromeBrowserPolicyConnector* connector) {
+  return device_signals::TryGetEnrollmentDomain(
+      connector->machine_level_user_cloud_policy_manager());
+}
+
+}  // namespace
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 std::unique_ptr<device_signals::SettingsClient> CreateSettingsClient() {
@@ -165,6 +182,23 @@ SignalsAggregatorFactory::BuildServiceInstanceForBrowserContext(
       std::make_unique<device_signals::WinSignalsCollector>(service_host));
 #endif  // BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(IS_ANDROID)
+  // Read the device enrollment domain and affiliation IDs through the connector
+  // each time signals are collected, since the machine-level policy manager can
+  // be created after this service is built.
+  // The connector is owned by the browser process, which outlives all
+  // profile-keyed services, so binding it unretained is safe.
+  auto* browser_policy_connector =
+      g_browser_process->browser_policy_connector();
+  collectors.push_back(
+      std::make_unique<device_signals::AndroidSignalsCollector>(
+          base::BindRepeating(
+              &policy::ChromeBrowserPolicyConnector::device_affiliation_ids,
+              base::Unretained(browser_policy_connector)),
+          base::BindRepeating(&GetDeviceEnrollmentDomain,
+                              base::Unretained(browser_policy_connector)),
+          std::make_unique<device_signals::OsSecurityInfoProvider>()));
+#else
   auto* management_service =
       policy::ManagementServiceFactory::GetForProfile(profile);
 
@@ -187,21 +221,6 @@ SignalsAggregatorFactory::BuildServiceInstanceForBrowserContext(
 #endif
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // Read the device affiliation IDs through the connector each time signals
-  // are collected. `browser_policy_manager` is captured only once, above, and
-  // stays null if the machine-level policy manager is created after this
-  // service is built.
-  // The connector is owned by the browser process, which outlives all
-  // profile-keyed services, so binding it unretained is safe.
-  collectors.push_back(
-      std::make_unique<device_signals::AndroidSignalsCollector>(
-          base::BindRepeating(
-              &policy::ChromeBrowserPolicyConnector::device_affiliation_ids,
-              base::Unretained(g_browser_process->browser_policy_connector())),
-          browser_policy_manager,
-          std::make_unique<device_signals::OsSecurityInfoProvider>()));
-#else
   collectors.push_back(
       std::make_unique<device_signals::DesktopOsSignalsCollector>(
           browser_policy_manager));

@@ -28,7 +28,6 @@
 #include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/device_signals/core/common/common_types.h"
 #include "components/device_signals/core/common/signals_constants.h"
-#include "components/policy/core/common/cloud/cloud_policy_manager.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
@@ -66,7 +65,7 @@ void LogSafetyNetMetrics(HasHarmfulAppsResultStatus result,
 
 AndroidSignalsCollector::AndroidSignalsCollector(
     DeviceAffiliationIdsCallback device_affiliation_ids_callback,
-    policy::CloudPolicyManager* device_cloud_policy_manager,
+    DeviceEnrollmentDomainCallback device_enrollment_domain_callback,
     std::unique_ptr<OsSecurityInfoProvider> os_security_info_provider)
     : BaseSignalsCollector({
           {SignalName::kOsSignals,
@@ -78,9 +77,11 @@ AndroidSignalsCollector::AndroidSignalsCollector(
       }),
       device_affiliation_ids_callback_(
           std::move(device_affiliation_ids_callback)),
-      device_cloud_policy_manager_(device_cloud_policy_manager),
+      device_enrollment_domain_callback_(
+          std::move(device_enrollment_domain_callback)),
       os_security_info_provider_(std::move(os_security_info_provider)) {
   CHECK(device_affiliation_ids_callback_);
+  CHECK(device_enrollment_domain_callback_);
   CHECK(os_security_info_provider_);
 }
 
@@ -114,7 +115,7 @@ void AndroidSignalsCollector::GetOsSignals(
   signal_response.device_manufacturer =
       base::android::android_info::manufacturer();
   signal_response.device_enrollment_domain =
-      device_signals::TryGetEnrollmentDomain(device_cloud_policy_manager_);
+      device_enrollment_domain_callback_.Run();
   signal_response.device_affiliation_ids =
       base::ToVector(device_affiliation_ids_callback_.Run());
   signal_response.security_patch_ms =

@@ -6,6 +6,7 @@
 #define COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_ANDROID_ANDROID_SIGNALS_COLLECTOR_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/containers/flat_set.h"
@@ -13,10 +14,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/device_signals/core/browser/base_signals_collector.h"
-
-namespace policy {
-class CloudPolicyManager;
-}  // namespace policy
 
 namespace safe_browsing {
 
@@ -34,14 +31,19 @@ class AndroidSignalsCollector : public BaseSignalsCollector {
  public:
   // Returns the affiliation IDs of the organization managing the browser (e.g.
   // via `ChromeBrowserPolicyConnector`, which `//components` cannot include).
-  // Run on every collection rather than reading `device_cloud_policy_manager`,
-  // since on Android that manager itself can be created after this collector.
+  // Run on every collection, since on Android the machine-level policy manager
+  // can be created after this collector.
   using DeviceAffiliationIdsCallback =
       base::RepeatingCallback<base::flat_set<std::string>()>;
 
+  // Returns the enrollment domain of the organization managing the browser, if
+  // any. Run on every collection, like `DeviceAffiliationIdsCallback`.
+  using DeviceEnrollmentDomainCallback =
+      base::RepeatingCallback<std::optional<std::string>()>;
+
   AndroidSignalsCollector(
       DeviceAffiliationIdsCallback device_affiliation_ids_callback,
-      policy::CloudPolicyManager* device_cloud_policy_manager,
+      DeviceEnrollmentDomainCallback device_enrollment_domain_callback,
       std::unique_ptr<OsSecurityInfoProvider> os_security_info_provider);
 
   ~AndroidSignalsCollector() override;
@@ -75,7 +77,7 @@ class AndroidSignalsCollector : public BaseSignalsCollector {
       int status_code);
 
   const DeviceAffiliationIdsCallback device_affiliation_ids_callback_;
-  const raw_ptr<policy::CloudPolicyManager> device_cloud_policy_manager_;
+  const DeviceEnrollmentDomainCallback device_enrollment_domain_callback_;
   const std::unique_ptr<OsSecurityInfoProvider> os_security_info_provider_;
   base::WeakPtrFactory<AndroidSignalsCollector> weak_factory_{this};
 };

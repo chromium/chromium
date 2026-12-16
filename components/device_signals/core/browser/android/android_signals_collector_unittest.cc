@@ -4,6 +4,7 @@
 
 #include "components/device_signals/core/browser/android/android_signals_collector.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -24,6 +25,7 @@
 #include "components/device_signals/core/browser/signals_types.h"
 #include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/policy/core/common/cloud/cloud_policy_manager.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_manager.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
@@ -41,7 +43,9 @@ using testing::ElementsAre;
 using testing::ElementsAreArray;
 using testing::IsEmpty;
 using testing::NiceMock;
+using testing::Optional;
 using testing::Return;
+using testing::StrEq;
 using testing::StrictMock;
 
 namespace {
@@ -79,9 +83,12 @@ class AndroidSignalsCollectorTest : public GenericOsSignalsCollectorTestBase {
     auto mock_os_security_info_provider =
         std::make_unique<NiceMock<MockOsSecurityInfoProvider>>();
     mock_os_security_info_provider_ = mock_os_security_info_provider.get();
+    device_cloud_policy_manager_ = mock_browser_cloud_policy_manager_.get();
     signal_collector_ = std::make_unique<AndroidSignalsCollector>(
         base::BindLambdaForTesting([this] { return device_affiliation_ids_; }),
-        mock_browser_cloud_policy_manager_.get(),
+        base::BindLambdaForTesting([this] {
+          return TryGetEnrollmentDomain(device_cloud_policy_manager_);
+        }),
         std::move(mock_os_security_info_provider));
 
     SetDeviceSecure(true);
@@ -193,6 +200,9 @@ class AndroidSignalsCollectorTest : public GenericOsSignalsCollectorTestBase {
   raw_ptr<NiceMock<MockOsSecurityInfoProvider>> mock_os_security_info_provider_;
   SettingValue expected_screen_lock_secured_ = SettingValue::UNKNOWN;
   base::flat_set<std::string> device_affiliation_ids_;
+  // Read by the enrollment domain callback on every collection. Null when the
+  // machine-level policy manager doesn't exist (yet).
+  raw_ptr<policy::CloudPolicyManager> device_cloud_policy_manager_;
   bool expected_verify_app_result_;
   HasHarmfulAppsResultStatus expected_harmful_app_result_;
   int expected_harmful_app_count_;
@@ -394,6 +404,37 @@ TEST_F(AndroidSignalsCollectorTest,
   ASSERT_TRUE(second_response.os_signals_response);
   EXPECT_THAT(second_response.os_signals_response->device_affiliation_ids,
               IsEmpty());
+}
+
+// Tests that the device enrollment domain is read on every collection, so that
+// it is reported once the machine-level policy manager exists, even if that
+// manager was created after the collector.
+TEST_F(AndroidSignalsCollectorTest,
+       GetOsSignals_DeviceEnrollmentDomainReadOnEveryCollection) {
+  SetFakeBrowserPolicyData();
+  SignalsAggregationRequest empty_request;
+
+  device_cloud_policy_manager_ = nullptr;
+  SignalsAggregationResponse first_response;
+  base::RunLoop first_run_loop;
+  signal_collector_->GetSignal(SignalName::kOsSignals, UserPermission::kGranted,
+                               empty_request, first_response,
+                               first_run_loop.QuitClosure());
+  first_run_loop.Run();
+  ASSERT_TRUE(first_response.os_signals_response);
+  EXPECT_EQ(first_response.os_signals_response->device_enrollment_domain,
+            std::nullopt);
+
+  device_cloud_policy_manager_ = mock_browser_cloud_policy_manager_.get();
+  SignalsAggregationResponse second_response;
+  base::RunLoop second_run_loop;
+  signal_collector_->GetSignal(SignalName::kOsSignals, UserPermission::kGranted,
+                               empty_request, second_response,
+                               second_run_loop.QuitClosure());
+  second_run_loop.Run();
+  ASSERT_TRUE(second_response.os_signals_response);
+  EXPECT_THAT(second_response.os_signals_response->device_enrollment_domain,
+              Optional(StrEq(kFakeBrowserEnrollmentDomain)));
 }
 
 // Tests that an unsupported signal is marked as unsupported.
