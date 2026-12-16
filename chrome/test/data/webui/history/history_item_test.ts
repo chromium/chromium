@@ -225,13 +225,9 @@ suite('<history-item> android test', function() {
     document.body.appendChild(item);
     await microtasksFinished();
     const titleRect = rectOf(item, '.website-title');
-    const iconRect = rectOf(item, '.website-icon');
-    const actorIconRect = rectOf(item, '#title-and-domain #actor-icon');
     assertPx(titleRect.left, rectOf(item, '#domain').left);
-    assertTrue(actorIconRect.right <= titleRect.left);
-    assertPx(
-        (iconRect.top + iconRect.bottom) / 2,
-        (actorIconRect.top + actorIconRect.bottom) / 2);
+    assertTrue(
+        rectOf(item, '#title-and-domain #actor-icon').right <= titleRect.left);
   });
 
   function corners(item: HistoryItemElement, selector: string): string {

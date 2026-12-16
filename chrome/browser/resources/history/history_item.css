@@ -378,11 +378,6 @@
   justify-content: center;
   padding: 2px;
   position: absolute;
-<if expr="is_android">
-  /* Center vertically on the 36px favicon tile, which overflows the 20px
-   * .website-link row. */
-  top: calc((var(--favicon-size) - var(--actor-icon-size)) / 2);
-</if>
   z-index: 1;
 }
 
