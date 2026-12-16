@@ -19,11 +19,12 @@ void TriggersDataSource::Register() {
 }
 
 void TriggersDataSource::EmitTrigger(
-    const tracing::BackgroundTracingRule* triggered_rule) {
-  Trace([triggered_rule](TraceContext ctx) {
+    const tracing::BackgroundTracingRule* triggered_rule,
+    std::optional<base::TimeTicks> timestamp) {
+  Trace([triggered_rule, timestamp](TraceContext ctx) {
     auto packet = ctx.NewTracePacket();
-    packet->set_timestamp(
-        TRACE_TIME_TICKS_NOW().since_origin().InNanoseconds());
+    base::TimeTicks trigger_time = timestamp.value_or(TRACE_TIME_TICKS_NOW());
+    packet->set_timestamp(trigger_time.since_origin().InNanoseconds());
     packet->set_timestamp_clock_id(base::tracing::kTraceClockId);
     auto* trigger = packet->set_chrome_trigger();
     trigger->set_trigger_name(triggered_rule->rule_name());

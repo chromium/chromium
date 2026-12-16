@@ -5,11 +5,14 @@
 #ifndef SERVICES_TRACING_PUBLIC_CPP_BACKGROUND_TRACING_TRACING_SCENARIO_H_
 #define SERVICES_TRACING_PUBLIC_CPP_BACKGROUND_TRACING_TRACING_SCENARIO_H_
 
+#include <vector>
+
 #include "base/cancelable_callback.h"
 #include "base/component_export.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/token.h"
 #include "base/trace_event/trace_config.h"
 #include "base/unguessable_token.h"
@@ -75,7 +78,8 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) NestedTracingScenario
    public:
     // Called when a start rule is triggered and |scenario| becomes kActive.
     virtual void OnNestedScenarioStart(
-        NestedTracingScenario* active_scenario) = 0;
+        NestedTracingScenario* active_scenario,
+        const BackgroundTracingRule* triggered_rule) = 0;
     // Called when a stop rule is triggered and |scenario| becomes kStopping.
     // Disable() is expected to be called shortly after.
     virtual void OnNestedScenarioStop(NestedTracingScenario* idle_scenario) = 0;
@@ -248,7 +252,9 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) TracingScenario
   // NestedTracingScenario::Delegate:
   // When called, the base scenario stop rules are uninstalled and other
   // nested scenarios are disabled.
-  void OnNestedScenarioStart(NestedTracingScenario* scenario) override;
+  void OnNestedScenarioStart(
+      NestedTracingScenario* scenario,
+      const BackgroundTracingRule* triggered_rule) override;
   // When called, the base scenario remains active and becomes the leaf; stop
   // rules are installed again and all nested scenarios are enabled.
   void OnNestedScenarioStop(NestedTracingScenario* scenario) override;
@@ -265,6 +271,11 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) TracingScenario
 
   base::WeakPtr<TracingScenario> GetWeakPtr();
   void SetState(State new_state);
+
+  struct PendingTrigger {
+    raw_ptr<const BackgroundTracingRule> rule;
+    base::TimeTicks timestamp;
+  };
 
   const std::string description_;
   const bool privacy_filtering_enabled_;
@@ -283,6 +294,7 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) TracingScenario
   TracingSession tracing_session_;
   base::Token session_id_;
   base::UnguessableToken session_unguessable_name_;
+  std::vector<PendingTrigger> pending_start_triggers_;
   raw_ptr<const BackgroundTracingRule> triggered_rule_;
 
   // NOTE: Weak pointers must be invalidated before all other member variables.

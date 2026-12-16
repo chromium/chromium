@@ -174,7 +174,6 @@ bool NestedTracingScenario::OnStartTrigger(
   if (current_state() != State::kEnabled) {
     return false;
   }
-  TriggersDataSource::EmitTrigger(triggered_rule);
   base::UmaHistogramSparse("Tracing.Background.Scenario.Trigger.Start",
                            TriggerNameHash(triggered_rule));
   for (auto& rule : start_rules_) {
@@ -188,7 +187,7 @@ bool NestedTracingScenario::OnStartTrigger(
     rule->Install(base::BindRepeating(&NestedTracingScenario::OnUploadTrigger,
                                       base::Unretained(this)));
   }
-  scenario_delegate_->OnNestedScenarioStart(this);
+  scenario_delegate_->OnNestedScenarioStart(this, triggered_rule);
   SetState(State::kActive);
   return true;
 }
@@ -408,8 +407,10 @@ void TracingScenario::SetupTracingSession() {
 }
 
 void TracingScenario::OnNestedScenarioStart(
-    NestedTracingScenario* active_scenario) {
+    NestedTracingScenario* active_scenario,
+    const BackgroundTracingRule* triggered_rule) {
   CHECK_EQ(active_scenario_, nullptr);
+  const base::TimeTicks trigger_time = TRACE_TIME_TICKS_NOW();
   active_scenario_ = active_scenario;
   // Other nested scenarios are disabled.
   for (auto& scenario : nested_scenarios_) {
@@ -421,6 +422,14 @@ void TracingScenario::OnNestedScenarioStart(
   // If in `kSetup`, the tracing session is started.
   if (current_state() == State::kSetup) {
     OnStartTrigger(nullptr);
+  }
+  if (current_state() == State::kRecording) {
+    TriggersDataSource::EmitTrigger(triggered_rule, trigger_time);
+  } else {
+    pending_start_triggers_.push_back(PendingTrigger{
+        .rule = triggered_rule,
+        .timestamp = trigger_time,
+    });
   }
 }
 
@@ -544,6 +553,15 @@ bool TracingScenario::OnStartTrigger(
 
   SetState(State::kStarting);
 
+  if (triggered_rule) {
+    // Defer emitting the start trigger until OnTracingStart() so the trigger
+    // packet is not dropped when tracing starts asynchronously.
+    pending_start_triggers_.push_back(PendingTrigger{
+        .rule = triggered_rule,
+        .timestamp = TRACE_TIME_TICKS_NOW(),
+    });
+  }
+
   const perfetto::BackendType backend_type = GetBackendType();
 
   if (request_startup_tracing_ &&
@@ -579,14 +597,11 @@ bool TracingScenario::OnStartTrigger(
   if (start_blocking) {
     // Perfetto's in-process backend does not support
     // SetupStartupTracingBlocking(). For early startup triggers, start
-    // synchronously so the start trigger packet and immediate startup slices
-    // are not dropped while Setup()/Start() finish.
+    // synchronously so immediate startup slices are not dropped while
+    // Setup()/Start() finish.
     tracing_session_->StartBlocking();
   } else {
     tracing_session_->Start();
-  }
-  if (triggered_rule) {
-    TriggersDataSource::EmitTrigger(triggered_rule);
   }
   return true;
 }
@@ -698,6 +713,10 @@ void TracingScenario::OnTracingError(perfetto::TracingError error) {
 void TracingScenario::OnTracingStart() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   SetState(State::kRecording);
+  for (const auto& trigger : pending_start_triggers_) {
+    TriggersDataSource::EmitTrigger(trigger.rule, trigger.timestamp);
+  }
+  pending_start_triggers_.clear();
   scenario_delegate_->OnScenarioRecording(this);
 }
 
@@ -797,6 +816,9 @@ void TracingScenario::SetState(State new_state) {
       CHECK_EQ(NestedTracingScenario::State::kDisabled,
                scenario->current_state());
     }
+  }
+  if (new_state == State::kDisabled || new_state == State::kStopping) {
+    pending_start_triggers_.clear();
   }
   current_state_ = new_state;
 }

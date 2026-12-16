@@ -840,8 +840,7 @@ TEST_F(IOSTracingControllerFieldTracingTest,
   instance.InitializeFieldTracingAndEmitStartupTrigger();
   // Emit immediately after InitializeFieldTracingAndEmitStartupTrigger()
   // without waiting for the async OnTraceStarted callback, verifying
-  // StartBlocking() activated track_event and org.chromium.triggers
-  // synchronously.
+  // StartBlocking() activated track_event synchronously.
   {
     TRACE_EVENT("startup", "StartupFieldTraceTestEvent");
   }
@@ -908,6 +907,107 @@ TEST_F(IOSTracingControllerFieldTracingTest,
   // Other field scenarios should still be registered and activatable later.
   ASSERT_TRUE(base::trace_event::EmitNamedTrigger("later_foreground_trigger"));
   EXPECT_TRUE(instance.HasActiveScenario());
+}
+
+// Tests that a non-startup field tracing scenario (which starts Perfetto
+// asynchronously) still emits its start trigger packet once OnTracingStart()
+// runs.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       FieldTracingAsyncStartTriggerEmitsTriggerPacket) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("MidSession");
+  scenario->add_start_rules()->set_manual_trigger_name("mid_session_start");
+  scenario->add_upload_rules()->set_manual_trigger_name("mid_session_upload");
+
+  auto* trace_config = scenario->mutable_trace_config();
+  trace_config->add_buffers()->set_size_kb(1024);
+  trace_config->add_data_sources()->mutable_config()->set_name(
+      "org.chromium.triggers");
+
+  SetUpFieldTracing(config);
+
+  auto& instance = IOSTracingController::GetInstance();
+  TestBackgroundTracingObserver observer;
+  instance.AddEnabledStateObserverForTesting(&observer);
+  base::ScopedClosureRunner remove_observer(base::BindOnce(
+      &tracing::BackgroundTracingManager::RemoveEnabledStateObserverForTesting,
+      base::Unretained(&instance), base::Unretained(&observer)));
+
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("mid_session_start"));
+  observer.WaitForTraceStarted();
+
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("mid_session_upload"));
+  observer.WaitForTraceReceived();
+
+  ASSERT_FALSE(observer.received_trace().empty());
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(
+      ttp.ParseTrace(std::vector<char>(observer.received_trace().begin(),
+                                       observer.received_trace().end()))
+          .ok());
+  auto trigger_result = ttp.ExecuteQuery(
+      "SELECT count(*) FROM args WHERE key = 'chrome_trigger.name' "
+      "AND string_value = 'org.chromium.background_tracing.mid_session_start'");
+  ASSERT_TRUE(trigger_result.ok()) << trigger_result.error();
+  ASSERT_EQ(trigger_result.result().size(), 2u);
+  int trigger_count = 0;
+  ASSERT_TRUE(base::StringToInt(trigger_result.result()[1][0], &trigger_count));
+  EXPECT_EQ(trigger_count, 1);
+}
+
+// Tests that a nested scenario starting a kSetup parent scenario asynchronously
+// emits its start trigger packet once OnTracingStart() runs.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       FieldTracingNestedScenarioAsyncStartEmitsTriggerPacket) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("ParentWithNested");
+  scenario->add_setup_rules()->set_manual_trigger_name("nested_parent_setup");
+  scenario->add_upload_rules()->set_manual_trigger_name("nested_parent_upload");
+
+  auto* nested = scenario->add_nested_scenarios();
+  nested->set_scenario_name("NestedChild");
+  nested->add_start_rules()->set_manual_trigger_name("nested_child_start");
+
+  auto* trace_config = scenario->mutable_trace_config();
+  trace_config->add_buffers()->set_size_kb(1024);
+  trace_config->add_data_sources()->mutable_config()->set_name(
+      "org.chromium.triggers");
+
+  SetUpFieldTracing(config);
+
+  auto& instance = IOSTracingController::GetInstance();
+  TestBackgroundTracingObserver observer;
+  instance.AddEnabledStateObserverForTesting(&observer);
+  base::ScopedClosureRunner remove_observer(base::BindOnce(
+      &tracing::BackgroundTracingManager::RemoveEnabledStateObserverForTesting,
+      base::Unretained(&instance), base::Unretained(&observer)));
+
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("nested_parent_setup"));
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("nested_child_start"));
+  observer.WaitForTraceStarted();
+
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("nested_parent_upload"));
+  observer.WaitForTraceReceived();
+
+  ASSERT_FALSE(observer.received_trace().empty());
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(
+      ttp.ParseTrace(std::vector<char>(observer.received_trace().begin(),
+                                       observer.received_trace().end()))
+          .ok());
+  auto trigger_result = ttp.ExecuteQuery(
+      "SELECT count(*) FROM args WHERE key = 'chrome_trigger.name' "
+      "AND string_value = "
+      "'org.chromium.background_tracing.nested_child_start'");
+  ASSERT_TRUE(trigger_result.ok()) << trigger_result.error();
+  ASSERT_EQ(trigger_result.result().size(), 2u);
+  int trigger_count = 0;
+  ASSERT_TRUE(base::StringToInt(trigger_result.result()[1][0], &trigger_count));
+  EXPECT_EQ(trigger_count, 1);
 }
 
 // Tests that StartObservingIncognitoSession() blocks prior sessions if

@@ -102,7 +102,8 @@ class TestNestedTracingScenarioDelegate
 
   MOCK_METHOD(void,
               OnNestedScenarioStart,
-              (NestedTracingScenario * scenario),
+              (NestedTracingScenario * scenario,
+               const BackgroundTracingRule* triggered_rule),
               (override));
   MOCK_METHOD(void,
               OnNestedScenarioStop,
@@ -939,7 +940,7 @@ TEST_F(NestedTracingScenarioTest, Disabled) {
   NestedTracingScenarioForTesting tracing_scenario(
       ParseNestedScenarioConfigFromText(kDefaultNestedConfig), &delegate);
 
-  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario)).Times(0);
+  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario, _)).Times(0);
 
   EXPECT_FALSE(base::trace_event::EmitNamedTrigger("start_trigger"));
 
@@ -960,7 +961,7 @@ TEST_F(NestedTracingScenarioTest, StartStop) {
   tracing_scenario.Enable();
   EXPECT_EQ(NestedTracingScenario::State::kEnabled,
             tracing_scenario.current_state());
-  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario)).Times(1);
+  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario, _)).Times(1);
   EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
 
   EXPECT_CALL(delegate, OnNestedScenarioStop(&tracing_scenario)).Times(1);
@@ -977,7 +978,7 @@ TEST_F(NestedTracingScenarioTest, Upload) {
       ParseNestedScenarioConfigFromText(kDefaultNestedConfig), &delegate);
 
   tracing_scenario.Enable();
-  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario)).Times(1);
+  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario, _)).Times(1);
   EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
 
   EXPECT_CALL(delegate, OnNestedScenarioUpload(&tracing_scenario, _)).Times(1);
@@ -992,7 +993,7 @@ TEST_F(NestedTracingScenarioTest, StopUpload) {
       ParseNestedScenarioConfigFromText(kDefaultNestedConfig), &delegate);
 
   tracing_scenario.Enable();
-  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario)).Times(1);
+  EXPECT_CALL(delegate, OnNestedScenarioStart(&tracing_scenario, _)).Times(1);
   EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
 
   base::RunLoop run_loop;
