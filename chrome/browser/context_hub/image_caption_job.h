@@ -13,7 +13,6 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_entry.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-forward.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -65,11 +64,8 @@ class ImageCaptionJob : public on_device_model::mojom::StreamingResponder {
 
  private:
   void OnGetConfig(std::optional<mojo_base::ProtoWrapper> config_wrapper);
-  void OnCanCreateSession(
-      std::optional<optimization_guide::mojom::ModelUnavailableReason>
-          unavailable_reason,
-      std::optional<optimization_guide::mojom::ModelNotSupportedDetailedReason>
-          detailed_reason);
+  void OnModelClientReady(
+      base::WeakPtr<optimization_guide::ModelClient> client);
   void OnImageFetched(const gfx::Image& image,
                       const image_fetcher::RequestMetadata& metadata);
   void GenerateCaption(SkBitmap bitmap);

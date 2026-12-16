@@ -661,14 +661,10 @@ TEST_F(ManifestBrokerStateTest, EnsureInitializationBypassesBestEffortFence) {
       fake_.state().GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest),
       OnDeviceModelEligibilityReason::kUnknown);
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client()
-      .GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({}, can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<0>(), std::nullopt);
-  EXPECT_EQ(can_create_future.Get<1>(), std::nullopt);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   can_create_future.GetCallback());
+  EXPECT_FALSE(can_create_future.Get());
   EXPECT_EQ(
       fake_.state().GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest),
       OnDeviceModelEligibilityReason::kSuccess);
@@ -830,17 +826,14 @@ TEST_F(ManifestBrokerStateTest,
   EXPECT_TRUE(fake_.component_state().WaitForRegistration(
       {"model_A_key", base::Version("1.0.0.0")}));
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client()
-      .GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({}, can_create_future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   can_create_future.GetCallback());
   base::RunLoop().RunUntilIdle();
   EXPECT_FALSE(can_create_future.IsReady());
 
   fake_.component_state().RunPendingRegistrations();
-  EXPECT_EQ(can_create_future.Get<0>(), std::nullopt);
+  EXPECT_FALSE(can_create_future.Get());
 }
 
 TEST_F(ManifestBrokerStateTest, ManifestUpdatedBeforeInitCompletes) {
@@ -852,12 +845,9 @@ TEST_F(ManifestBrokerStateTest, ManifestUpdatedBeforeInitCompletes) {
   EXPECT_TRUE(fake_.component_state().WaitForRegistration(
       {"model_A_key", base::Version("1.0.0.0")}));
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client()
-      .GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({}, can_create_future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   can_create_future.GetCallback());
   base::RunLoop().RunUntilIdle();
   EXPECT_FALSE(can_create_future.IsReady());
 
@@ -866,28 +856,27 @@ TEST_F(ManifestBrokerStateTest, ManifestUpdatedBeforeInitCompletes) {
   fake_.local_state().SetBoolean(
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
       false);
-  EXPECT_EQ(can_create_future.Get<0>(),
+  ASSERT_TRUE(can_create_future.Get());
+  EXPECT_EQ(can_create_future.Get()->reason,
             mojom::ModelUnavailableReason::kNotSupported);
 
   // Letting pending registrations complete and re-enabling the user setting
   // triggers another manifest update after init is already complete; subsequent
-  // `BrokerInit::Complete()` calls are no-ops and the subscriber reflects the
-  // reloaded manifest (`kPendingAssets` since the opt-out uninstalled the
-  // model).
+  // `BrokerInit::Complete()` calls are no-ops and `CheckAvailability()`
+  // reflects the reloaded manifest (`kPendingAssets` since the opt-out
+  // uninstalled the model).
   fake_.component_state().SetDeferRegistrationCallbacks(false);
   fake_.component_state().RunPendingRegistrations();
   fake_.local_state().SetBoolean(
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled, true);
   task_environment_.RunUntilIdle();
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      reenabled_future;
-  fake_.client()
-      .GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({}, reenabled_future.GetCallback());
-  EXPECT_EQ(reenabled_future.Get<0>(),
-            mojom::ModelUnavailableReason::kPendingAssets);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> reenabled_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   reenabled_future.GetCallback());
+  EXPECT_EQ(reenabled_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
 }
 
 TEST_F(ManifestBrokerStateTest,
@@ -915,16 +904,15 @@ TEST_F(ManifestBrokerStateTest,
   base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
   client.GetConfig(mojom::OnDeviceFeature::kTest, config_future.GetCallback());
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  client.GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({on_device_model::CapabilityFlags::kImageInput},
-                        can_create_future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest,
+                           {on_device_model::CapabilityFlags::kImageInput},
+                           can_create_future.GetCallback());
 
   EXPECT_TRUE(config_future.Get().has_value());
-  EXPECT_EQ(can_create_future.Get<0>(),
-            mojom::ModelUnavailableReason::kPendingUsage);
+  EXPECT_EQ(can_create_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
 }
 
 TEST_F(ManifestBrokerStateTest,
@@ -948,14 +936,13 @@ TEST_F(ManifestBrokerStateTest,
   task_environment_.RunUntilIdle();
 
   ModelBrokerClient& client = fake_.client();
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  client.GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({on_device_model::CapabilityFlags::kImageInput},
-                        can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<0>(),
-            mojom::ModelUnavailableReason::kPendingUsage);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest,
+                           {on_device_model::CapabilityFlags::kImageInput},
+                           can_create_future.GetCallback());
+  EXPECT_EQ(can_create_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
 }
 
 TEST_F(ManifestBrokerStateTest, GetModelsBeforeManifestLoaded) {

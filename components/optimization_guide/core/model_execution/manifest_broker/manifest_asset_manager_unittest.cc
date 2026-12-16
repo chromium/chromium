@@ -44,6 +44,7 @@
 #include "components/optimization_guide/core/model_execution/usage_tracker.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
@@ -58,11 +59,8 @@
 namespace optimization_guide {
 namespace {
 
-using UnavailableReason = std::optional<mojom::ModelUnavailableReason>;
-using DetailedReason = std::optional<mojom::ModelNotSupportedDetailedReason>;
-using CanCreateSessionFuture = base::test::TestFuture<
-    std::optional<mojom::ModelUnavailableReason>,
-    std::optional<mojom::ModelNotSupportedDetailedReason>>;
+using CheckAvailabilityFuture =
+    base::test::TestFuture<mojom::ModelUnavailableInfoPtr>;
 
 // Helper to build a manifest for testing.
 // Each asset added to this manifest will be associated with
@@ -560,10 +558,12 @@ TEST_F(ManifestAssetManagerTest, SimulatesAssetReady) {
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
 
-  CanCreateSessionFuture future;
-  subscriber.CanCreateSession({}, future.GetCallback());
-  EXPECT_EQ(future.Get<UnavailableReason>(),
-            mojom::ModelUnavailableReason::kPendingAssets);
+  CheckAvailabilityFuture future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
 
   base::HistogramTester histogram_tester;
   MakeAssetInstallable(asset);
@@ -1555,9 +1555,10 @@ TEST_F(ManifestAssetManagerTest, AssetAvailableAfterManifestUpdate) {
   UpdateManifest(DummyManifest().Add(asset));
 
   // The client should remain available and able to create sessions immediately.
-  CanCreateSessionFuture can_create_future;
-  subscriber.CanCreateSession({}, can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<UnavailableReason>(), std::nullopt);
+  CheckAvailabilityFuture can_create_future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          can_create_future.GetCallback());
+  EXPECT_FALSE(can_create_future.Get());
 }
 
 TEST_F(ManifestAssetManagerTest,
@@ -1593,8 +1594,9 @@ TEST_F(ManifestAssetManagerTest,
 
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
-  CanCreateSessionFuture future;
-  subscriber.CanCreateSession({}, future.GetCallback());
+  CheckAvailabilityFuture future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          future.GetCallback());
 
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
   EXPECT_TRUE(
@@ -1611,7 +1613,7 @@ TEST_F(ManifestAssetManagerTest,
   // does not emit a transient kNotDownloaded before OnAssetReady delivers the
   // install path.
   component_state_.RunPendingRegistrations(asset.public_key);
-  EXPECT_EQ(future.Get<UnavailableReason>(), std::nullopt);
+  EXPECT_FALSE(future.Get());
 
   base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
   subscriber.WaitForClient(client_future.GetCallback());
@@ -1840,8 +1842,9 @@ TEST_F(ManifestAssetManagerTest, DeferPendingAssetsUntilRegistered) {
 
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
-  CanCreateSessionFuture future;
-  subscriber.CanCreateSession({}, future.GetCallback());
+  CheckAvailabilityFuture future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          future.GetCallback());
 
   // Wait for disk-space evaluation, registration request, and manifest solution
   // config loading. Still registering `asset`, so the factory has not yet been
@@ -1858,11 +1861,12 @@ TEST_F(ManifestAssetManagerTest, DeferPendingAssetsUntilRegistered) {
   EXPECT_FALSE(future.IsReady());
 
   // Complete registration (not yet installed on disk): the factory is notified
-  // that the asset is not downloaded, resolving CanCreateSession with
+  // that the asset is not downloaded, resolving CheckAvailability with
   // kPendingAssets.
   component_state_.RunPendingRegistrations(asset.public_key);
-  EXPECT_EQ(future.Get<UnavailableReason>(),
-            mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
 
   // Simulate download completion: the model client becomes ready.
   MakeAssetInstallable(asset);
@@ -1900,11 +1904,13 @@ TEST_F(ManifestAssetManagerTest,
   // BrokerAssetState::kNotInstalled).
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
-  CanCreateSessionFuture can_create_future;
-  subscriber.CanCreateSession({}, can_create_future.GetCallback());
+  CheckAvailabilityFuture can_create_future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          can_create_future.GetCallback());
   component_state_.RunPendingRegistrations();
-  EXPECT_EQ(can_create_future.Get<UnavailableReason>(),
-            mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_EQ(can_create_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
   {
     auto assets = get_broker_assets();
     ASSERT_EQ(assets.size(), 1u);
@@ -3591,11 +3597,13 @@ TEST_F(ManifestAssetManagerTest,
                 mojom::OnDeviceFeature::kCompose),
             OnDeviceModelEligibilityReason::kModelToBeInstalled);
   {
-    CanCreateSessionFuture can_create_future;
-    subscriber.CanCreateSession({}, can_create_future.GetCallback());
-    EXPECT_EQ(can_create_future.Get<UnavailableReason>(),
-              mojom::ModelUnavailableReason::kPendingAssets);
-    EXPECT_EQ(can_create_future.Get<DetailedReason>(), std::nullopt);
+    CheckAvailabilityFuture availability_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose,
+                                            {},
+                                            availability_future.GetCallback());
+    EXPECT_EQ(availability_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
   }
 
   // 3. Immediate user-blocking requests within the per-component failure
@@ -3863,12 +3871,14 @@ TEST_F(ManifestAssetManagerTest,
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
   {
-    CanCreateSessionFuture can_create_future;
-    subscriber.CanCreateSession({}, can_create_future.GetCallback());
-    EXPECT_EQ(can_create_future.Get<UnavailableReason>(),
-              mojom::ModelUnavailableReason::kTransientError);
-    EXPECT_EQ(can_create_future.Get<DetailedReason>(),
-              mojom::ModelNotSupportedDetailedReason::kMeteredNetwork);
+    CheckAvailabilityFuture availability_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose,
+                                            {},
+                                            availability_future.GetCallback());
+    EXPECT_EQ(availability_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kTransientError,
+                  mojom::ModelNotSupportedDetailedReason::kMeteredNetwork));
   }
   EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
                 mojom::OnDeviceFeature::kCompose),
@@ -3891,10 +3901,12 @@ TEST_F(ManifestAssetManagerTest,
                 mojom::OnDeviceFeature::kCompose),
             OnDeviceModelEligibilityReason::kModelToBeInstalled);
   {
-    CanCreateSessionFuture pending_future;
-    subscriber.CanCreateSession({}, pending_future.GetCallback());
-    EXPECT_EQ(pending_future.Get<UnavailableReason>(),
-              mojom::ModelUnavailableReason::kPendingAssets);
+    CheckAvailabilityFuture pending_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose,
+                                            {}, pending_future.GetCallback());
+    EXPECT_EQ(pending_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
   }
 
   MakeAssetInstallable(asset);
@@ -3910,9 +3922,10 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
                 mojom::OnDeviceFeature::kCompose),
             OnDeviceModelEligibilityReason::kSuccess);
-  CanCreateSessionFuture ready_future;
-  subscriber.CanCreateSession({}, ready_future.GetCallback());
-  EXPECT_EQ(ready_future.Get<UnavailableReason>(), std::nullopt);
+  CheckAvailabilityFuture ready_future;
+  model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kCompose, {},
+                                          ready_future.GetCallback());
+  EXPECT_FALSE(ready_future.Get());
 }
 
 TEST_F(ManifestAssetManagerTest,
@@ -4048,13 +4061,13 @@ TEST_F(ManifestAssetManagerTest,
             OnDeviceModelEligibilityReason::kMeteredNetwork);
 
   {
-    CanCreateSessionFuture prompt_future;
-    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kPromptApi)
-        .CanCreateSession({}, prompt_future.GetCallback());
-    EXPECT_EQ(prompt_future.Get<UnavailableReason>(),
-              mojom::ModelUnavailableReason::kTransientError);
-    EXPECT_EQ(prompt_future.Get<DetailedReason>(),
-              mojom::ModelNotSupportedDetailedReason::kMeteredNetwork);
+    CheckAvailabilityFuture prompt_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kPromptApi,
+                                            {}, prompt_future.GetCallback());
+    EXPECT_EQ(prompt_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kTransientError,
+                  mojom::ModelNotSupportedDetailedReason::kMeteredNetwork));
   }
 
   // Explicitly requesting uninstall while metered still reports
@@ -4085,18 +4098,20 @@ TEST_F(ManifestAssetManagerTest,
             OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed);
   EXPECT_FALSE(component_state_.IsRegistered(unused_only_asset.public_key));
 
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    CanCreateSessionFuture prompt_future;
-    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kPromptApi)
-        .CanCreateSession({}, prompt_future.GetCallback());
-    CanCreateSessionFuture test_future;
-    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kTest)
-        .CanCreateSession({}, test_future.GetCallback());
-    return prompt_future.Get<UnavailableReason>() ==
-               mojom::ModelUnavailableReason::kPendingUsage &&
-           test_future.Get<UnavailableReason>() ==
-               mojom::ModelUnavailableReason::kPendingUsage;
-  }));
+  {
+    CheckAvailabilityFuture prompt_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kPromptApi,
+                                            {}, prompt_future.GetCallback());
+    EXPECT_EQ(prompt_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+    CheckAvailabilityFuture test_future;
+    model_broker_client_->CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                            test_future.GetCallback());
+    EXPECT_EQ(test_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  }
 }
 
 TEST_F(ManifestAssetManagerTest,

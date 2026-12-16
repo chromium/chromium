@@ -36,6 +36,7 @@
 #include "components/optimization_guide/proto/features/compose.pb.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -486,25 +487,25 @@ TEST_F(ManifestSolutionFactoryTest, PropagatesModelCapabilities) {
   // Verify that a supported capability succeeds.
   on_device_model::Capabilities required_caps;
   required_caps.Put(on_device_model::CapabilityFlags::kImageInput);
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      future;
-  subscriber.CanCreateSession(required_caps, future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  fake_.client().CheckAvailability("case_A", required_caps,
+                                   future.GetCallback());
 
-  auto [reason, detailed_reason] = future.Take();
-  // No unavailable reason because capability is supported.
-  EXPECT_FALSE(reason.has_value());
+  // No unavailable info because capability is supported.
+  EXPECT_FALSE(future.Get());
 
   // Verify that an unsupported capability (e.g., Audio) fails.
   on_device_model::Capabilities audio_caps;
   audio_caps.Put(on_device_model::CapabilityFlags::kAudioInput);
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      audio_future;
-  subscriber.CanCreateSession(audio_caps, audio_future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> audio_future;
+  fake_.client().CheckAvailability("case_A", audio_caps,
+                                   audio_future.GetCallback());
 
-  auto [audio_reason, audio_detailed_reason] = audio_future.Take();
-  EXPECT_EQ(audio_reason, mojom::ModelUnavailableReason::kNotSupported);
+  EXPECT_EQ(audio_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported,
+                mojom::ModelNotSupportedDetailedReason::
+                    kModelAdaptationNotAvailable));
 }
 
 TEST_F(ManifestSolutionFactoryTest, IdleTimeoutOverride) {
@@ -810,16 +811,14 @@ TEST_F(ManifestSolutionFactoryTest, QuarantineBlocksServeAndDownload) {
   fake_.client().RequestAssetsFor("test");
   task_environment_.RunUntilIdle();
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client().GetSubscriber("test").CanCreateSession(
-      {}, can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<0>(),
-            mojom::ModelUnavailableReason::kNotSupported);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+  fake_.client().CheckAvailability("test", {},
+                                   availability_future.GetCallback());
   EXPECT_EQ(
-      can_create_future.Get<1>(),
-      mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+      availability_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kNotSupported,
+          mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled));
   EXPECT_FALSE(fake_.component_state().IsRegistered("model_A_key"));
 }
 
@@ -850,17 +849,14 @@ TEST_F(ManifestSolutionFactoryTest,
     task_environment_.RunUntilIdle();
     task_environment_.FastForwardBy(base::Seconds(2));
 
-    base::test::TestFuture<
-        std::optional<mojom::ModelUnavailableReason>,
-        std::optional<mojom::ModelNotSupportedDetailedReason>>
-        can_create_future;
-    fake_.client().GetSubscriber("test").CanCreateSession(
-        {}, can_create_future.GetCallback());
-    EXPECT_EQ(can_create_future.Get<0>(),
-              mojom::ModelUnavailableReason::kNotSupported);
-    EXPECT_EQ(
-        can_create_future.Get<1>(),
-        mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+    base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+    fake_.client().CheckAvailability("test", {},
+                                     availability_future.GetCallback());
+    EXPECT_EQ(availability_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kNotSupported,
+                  mojom::ModelNotSupportedDetailedReason::
+                      kFeatureExecutionNotEnabled));
     EXPECT_FALSE(fake_.component_state().WasUninstallRequested("model_A_key"));
     EXPECT_TRUE(fake_.component_state().IsInstalled(
         {"model_A_key", base::Version("1.0.0.0")}));
@@ -908,17 +904,14 @@ TEST_F(ManifestSolutionFactoryTest,
   task_environment_.FastForwardBy(base::Seconds(2));
 
   {
-    base::test::TestFuture<
-        std::optional<mojom::ModelUnavailableReason>,
-        std::optional<mojom::ModelNotSupportedDetailedReason>>
-        can_create_future;
-    fake_.client().GetSubscriber("test").CanCreateSession(
-        {}, can_create_future.GetCallback());
-    EXPECT_EQ(can_create_future.Get<0>(),
-              mojom::ModelUnavailableReason::kNotSupported);
-    EXPECT_EQ(
-        can_create_future.Get<1>(),
-        mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+    base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+    fake_.client().CheckAvailability("test", {},
+                                     availability_future.GetCallback());
+    EXPECT_EQ(availability_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kNotSupported,
+                  mojom::ModelNotSupportedDetailedReason::
+                      kFeatureExecutionNotEnabled));
   }
   EXPECT_FALSE(fake_.component_state().WasUninstallRequested("model_A_key"));
   EXPECT_TRUE(fake_.component_state().IsInstalled(
@@ -973,16 +966,14 @@ TEST_F(ManifestSolutionFactoryTest,
   EXPECT_FALSE(fake_.component_state().IsInstalled(
       {"model_A_key", base::Version("1.0.0.0")}));
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client().GetSubscriber("test").CanCreateSession(
-      {}, can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<0>(),
-            mojom::ModelUnavailableReason::kNotSupported);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+  fake_.client().CheckAvailability("test", {},
+                                   availability_future.GetCallback());
   EXPECT_EQ(
-      can_create_future.Get<1>(),
-      mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+      availability_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kNotSupported,
+          mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled));
 }
 
 TEST_F(ManifestSolutionFactoryTest,
@@ -1018,16 +1009,14 @@ TEST_F(ManifestSolutionFactoryTest,
   EXPECT_FALSE(fake_.component_state().IsInstalled(
       {"model_A_key", base::Version("1.0.0.0")}));
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  fake_.client().GetSubscriber("test").CanCreateSession(
-      {}, can_create_future.GetCallback());
-  EXPECT_EQ(can_create_future.Get<0>(),
-            mojom::ModelUnavailableReason::kNotSupported);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+  fake_.client().CheckAvailability("test", {},
+                                   availability_future.GetCallback());
   EXPECT_EQ(
-      can_create_future.Get<1>(),
-      mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+      availability_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kNotSupported,
+          mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled));
 }
 
 TEST_F(ManifestSolutionFactoryTest, MeteredNetworkEligibilityReasonPrecedence) {

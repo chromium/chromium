@@ -12,7 +12,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/extend.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -242,22 +241,6 @@ void ModelSubscriberImpl::GetClientIfAvailable(ClientCallback callback) {
   RunAll(FlushModelClientCallbacks());
 }
 
-void ModelSubscriberImpl::CanCreateSession(
-    const on_device_model::Capabilities& capabilities,
-    CanCreateSessionCallback callback) {
-  TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::CanCreateSession",
-              perfetto::Flow::FromPointer(this));
-  if (!features::IsOnDeviceExecutionEnabled()) {
-    std::move(callback).Run(
-        mojom::ModelUnavailableReason::kNotSupported,
-        mojom::ModelNotSupportedDetailedReason::kFeatureNotEnabled);
-    return;
-  }
-
-  can_create_session_callbacks_.emplace_back(capabilities, std::move(callback));
-  RunAll(FlushCanCreateSessionCallbacks());
-}
-
 void ModelSubscriberImpl::Unavailable(mojom::ModelUnavailableInfoPtr info) {
   CHECK(info);
   TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::Unavailable",
@@ -265,7 +248,7 @@ void ModelSubscriberImpl::Unavailable(mojom::ModelUnavailableInfoPtr info) {
   unavailable_info_ = std::move(info);
   client_.reset();
   draining_clients_.clear();
-  RunAll(FlushAllCallbacks());
+  RunAll(FlushModelClientCallbacks());
 }
 
 void ModelSubscriberImpl::Available(
@@ -285,11 +268,10 @@ void ModelSubscriberImpl::Available(
     }
   }
   client_ = std::make_unique<ModelClient>(
-      std::move(remote), std::move(config),
-      capabilities_.value_or(on_device_model::Capabilities()),
+      std::move(remote), std::move(config), capabilities_,
       base::BindOnce(&ModelSubscriberImpl::OnClientDisconnected,
                      base::Unretained(this)));
-  RunAll(FlushAllCallbacks());
+  RunAll(FlushModelClientCallbacks());
 }
 
 void ModelSubscriberImpl::OnClientDisconnected() {
@@ -311,7 +293,6 @@ void ModelSubscriberImpl::CapabilitiesUpdated(
   TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::CapabilitiesUpdated",
               perfetto::Flow::FromPointer(this));
   capabilities_ = capabilities;
-  RunAll(FlushCanCreateSessionCallbacks());
 }
 
 std::vector<base::OnceClosure>
@@ -350,47 +331,6 @@ ModelSubscriberImpl::FlushModelClientCallbacks() {
   return closures;
 }
 
-std::vector<base::OnceClosure>
-ModelSubscriberImpl::FlushCanCreateSessionCallbacks() {
-  std::vector<base::OnceClosure> closures;
-  // Wait until `CapabilitiesUpdated()` has reported device capabilities and
-  // either `Available()` or `Unavailable()` has reported the solution state.
-  const bool is_solution_state_known =
-      client_ != nullptr || static_cast<bool>(unavailable_info_);
-  if (!capabilities_.has_value() || !is_solution_state_known) {
-    return closures;
-  }
-
-  for (auto& [capability, callback] :
-       std::exchange(can_create_session_callbacks_, {})) {
-    std::optional<mojom::ModelUnavailableReason> unavailable_reason =
-        unavailable_info_ ? std::optional(unavailable_info_->reason)
-                          : std::nullopt;
-    std::optional<mojom::ModelNotSupportedDetailedReason> detailed_reason =
-        (unavailable_reason == mojom::ModelUnavailableReason::kNotSupported ||
-         unavailable_reason == mojom::ModelUnavailableReason::kTransientError)
-            ? unavailable_info_->detailed_reason
-            : std::nullopt;
-
-    if ((client_ && !client_->capabilities().HasAll(capability)) ||
-        !capabilities_.value().HasAll(capability)) {
-      unavailable_reason = mojom::ModelUnavailableReason::kNotSupported;
-      detailed_reason =
-          mojom::ModelNotSupportedDetailedReason::kModelAdaptationNotAvailable;
-    }
-
-    closures.push_back(base::BindOnce(std::move(callback), unavailable_reason,
-                                      detailed_reason));
-  }
-  return closures;
-}
-
-std::vector<base::OnceClosure> ModelSubscriberImpl::FlushAllCallbacks() {
-  std::vector<base::OnceClosure> closures = FlushModelClientCallbacks();
-  base::Extend(closures, FlushCanCreateSessionCallbacks());
-  return closures;
-}
-
 ModelSubscriber::ModelSubscriber(
     mojo::PendingReceiver<mojom::ModelSubscriber> pending)
     : receiver_(this, std::move(pending)) {
@@ -404,7 +344,6 @@ void ModelSubscriber::OnDisconnect() {
   // Disconnects only occur if `BindModelBroker()` rejected the initial
   // connection (e.g. on-device execution is disabled or stubbed out) or if
   // `ModelBrokerImpl` is destroyed during browser shutdown.
-  capabilities_.emplace();
   Unavailable(mojom::ModelUnavailableInfo::New(
       mojom::ModelUnavailableReason::kNotSupported,
       /*detailed_reason=*/std::nullopt));

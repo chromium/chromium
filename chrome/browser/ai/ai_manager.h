@@ -266,10 +266,6 @@ class AIManager : public base::SupportsUserData::Data,
       blink::mojom::AILanguageModelCreateOptionsPtr options,
       base::WeakPtr<optimization_guide::ModelClient> model_client);
 
-  // Return the default and max sampling params for the LanguageModel API.
-  blink::mojom::AILanguageModelParamsPtr GetLanguageModelParams(
-      optimization_guide::ModelClient* model_client);
-
   // content::RenderWidgetHostObserver:
   void RenderWidgetHostVisibilityChanged(content::RenderWidgetHost* widget_host,
                                          bool became_visible) override;
@@ -278,9 +274,7 @@ class AIManager : public base::SupportsUserData::Data,
 
   void FinishCanCreateSession(
       CanCreateLanguageModelCallback callback,
-      std::optional<optimization_guide::mojom::ModelUnavailableReason> reason,
-      std::optional<optimization_guide::mojom::ModelNotSupportedDetailedReason>
-          detailed_reason);
+      optimization_guide::mojom::ModelUnavailableInfoPtr unavailable_info);
 
   void FinishCanCreateSessionWithConfig(
       on_device_model::Capabilities capabilities,

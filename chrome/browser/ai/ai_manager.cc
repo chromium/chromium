@@ -55,7 +55,7 @@
 #include "components/optimization_guide/proto/common_types.pb.h"
 #include "components/optimization_guide/proto/feature_configs.pb.h"
 #include "components/optimization_guide/proto/features/prompt_api.pb.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
@@ -204,14 +204,13 @@ ConvertModelNotSupportedReasonToModelAvailabilityCheckResult(
 
 blink::mojom::ModelAvailabilityCheckResult
 ConvertModelEligibilityReasonToModelAvailabilityCheckResult(
-    std::optional<optimization_guide::mojom::ModelUnavailableReason> reason,
-    std::optional<optimization_guide::mojom::ModelNotSupportedDetailedReason>
-        detailed_reason) {
-  if (!reason.has_value()) {
+    const optimization_guide::mojom::ModelUnavailableInfoPtr&
+        unavailable_info) {
+  if (!unavailable_info) {
     return blink::mojom::ModelAvailabilityCheckResult::kAvailable;
   }
 
-  switch (reason.value()) {
+  switch (unavailable_info->reason) {
     case optimization_guide::mojom::ModelUnavailableReason::kUnknown:
       return blink::mojom::ModelAvailabilityCheckResult::kUnavailableUnknown;
     case optimization_guide::mojom::ModelUnavailableReason::kPendingAssets:
@@ -221,7 +220,7 @@ ConvertModelEligibilityReasonToModelAvailabilityCheckResult(
     case optimization_guide::mojom::ModelUnavailableReason::kNotSupported:
     case optimization_guide::mojom::ModelUnavailableReason::kTransientError:
       return ConvertModelNotSupportedReasonToModelAvailabilityCheckResult(
-          detailed_reason);
+          unavailable_info->detailed_reason);
   }
 
   NOTREACHED();
@@ -863,6 +862,48 @@ std::vector<AIManager::DecisionModelBackend> GetEnabledDecisionModelBackends() {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+// Returns the default and max sampling params for the LanguageModel API.
+blink::mojom::AILanguageModelParamsPtr GetLanguageModelParamsFromClient(
+    base::WeakPtr<optimization_guide::ModelClient> model_client) {
+  if (!model_client) {
+    return nullptr;
+  }
+  auto sampling_params_config = model_client->GetSamplingParamsConfig();
+  if (!sampling_params_config.has_value()) {
+    return nullptr;
+  }
+
+  auto model_info = blink::mojom::AILanguageModelParams::New(
+      blink::mojom::AILanguageModelSamplingParams::New(),
+      blink::mojom::AILanguageModelSamplingParams::New());
+
+  model_info->default_sampling_params->top_k =
+      sampling_params_config->default_top_k;
+  model_info->default_sampling_params->temperature =
+      sampling_params_config->default_temperature;
+
+  model_info->max_sampling_params->top_k =
+      on_device_model::features::GetOnDeviceModelMaxTopK();
+  model_info->max_sampling_params->temperature = kDefaultMaxTemperature;
+
+  auto metadata = model_client->GetFeatureMetadata();
+  if (metadata.has_value()) {
+    auto parsed_metadata = AILanguageModel::ParseMetadata(metadata.value());
+    if (parsed_metadata.has_max_sampling_params()) {
+      auto max_sampling_params = parsed_metadata.max_sampling_params();
+      if (max_sampling_params.has_top_k()) {
+        model_info->max_sampling_params->top_k = max_sampling_params.top_k();
+      }
+      if (max_sampling_params.has_temperature()) {
+        model_info->max_sampling_params->temperature =
+            max_sampling_params.temperature();
+      }
+    }
+  }
+
+  return model_info;
+}
+
 }  // namespace
 
 AIManager::AIManager(content::BrowserContext* browser_context,
@@ -1070,7 +1111,7 @@ void AIManager::CreateLanguageModelInternal(
   }
 
   blink::mojom::AILanguageModelParamsPtr language_model_params =
-      GetLanguageModelParams(model_client.get());
+      GetLanguageModelParamsFromClient(model_client);
   blink::mojom::AILanguageModelSamplingParamsPtr sampling_params =
       std::move(options->sampling_params);
   auto params = on_device_model::mojom::SessionParams::New();
@@ -1486,47 +1527,6 @@ void AIManager::CreateProofreader(
       ::optimization_guide::SessionConfigParams{}, std::move(callback));
 }
 
-blink::mojom::AILanguageModelParamsPtr AIManager::GetLanguageModelParams(
-    optimization_guide::ModelClient* model_client) {
-  if (!model_client) {
-    return nullptr;
-  }
-  auto sampling_params_config = model_client->GetSamplingParamsConfig();
-  if (!sampling_params_config.has_value()) {
-    return nullptr;
-  }
-
-  auto model_info = blink::mojom::AILanguageModelParams::New(
-      blink::mojom::AILanguageModelSamplingParams::New(),
-      blink::mojom::AILanguageModelSamplingParams::New());
-
-  model_info->default_sampling_params->top_k =
-      sampling_params_config->default_top_k;
-  model_info->default_sampling_params->temperature =
-      sampling_params_config->default_temperature;
-
-  model_info->max_sampling_params->top_k =
-      on_device_model::features::GetOnDeviceModelMaxTopK();
-  model_info->max_sampling_params->temperature = kDefaultMaxTemperature;
-
-  auto metadata = model_client->GetFeatureMetadata();
-  if (metadata.has_value()) {
-    auto parsed_metadata = AILanguageModel::ParseMetadata(metadata.value());
-    if (parsed_metadata.has_max_sampling_params()) {
-      auto max_sampling_params = parsed_metadata.max_sampling_params();
-      if (max_sampling_params.has_top_k()) {
-        model_info->max_sampling_params->top_k = max_sampling_params.top_k();
-      }
-      if (max_sampling_params.has_temperature()) {
-        model_info->max_sampling_params->temperature =
-            max_sampling_params.temperature();
-      }
-    }
-  }
-
-  return model_info;
-}
-
 // This is the method to get the info for AILanguageModel.
 void AIManager::GetLanguageModelParams(
     GetLanguageModelParamsCallback callback) {
@@ -1535,9 +1535,10 @@ void AIManager::GetLanguageModelParams(
     return;
   }
 
-  auto& subscriber = model_broker_client_->GetSubscriber(
-      optimization_guide::mojom::OnDeviceFeature::kPromptApi);
-  std::move(callback).Run(GetLanguageModelParams(subscriber.client()));
+  model_broker_client_
+      ->GetSubscriber(optimization_guide::mojom::OnDeviceFeature::kPromptApi)
+      .GetClientIfAvailable(base::BindOnce(&GetLanguageModelParamsFromClient)
+                                .Then(std::move(callback)));
 }
 
 void AIManager::CanCreateWriter(blink::mojom::AIWriterCreateOptionsPtr options,
@@ -1750,11 +1751,10 @@ void AIManager::CanCreateSession(
     return;
   }
 
-  model_broker_client_->GetSubscriber(capability)
-      .CanCreateSession(
-          capabilities,
-          base::BindOnce(&AIManager::FinishCanCreateSession,
-                         weak_factory_.GetWeakPtr(), std::move(callback)));
+  model_broker_client_->CheckAvailability(
+      capability, capabilities,
+      base::BindOnce(&AIManager::FinishCanCreateSession,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void AIManager::CanCreateSession(const std::string& use_case_string,
@@ -1766,11 +1766,10 @@ void AIManager::CanCreateSession(const std::string& use_case_string,
     return;
   }
 
-  model_broker_client_->GetSubscriber(use_case_string)
-      .CanCreateSession(
-          capabilities,
-          base::BindOnce(&AIManager::FinishCanCreateSession,
-                         weak_factory_.GetWeakPtr(), std::move(callback)));
+  model_broker_client_->CheckAvailability(
+      use_case_string, capabilities,
+      base::BindOnce(&AIManager::FinishCanCreateSession,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void AIManager::FinishCanCreateSessionWithConfig(
@@ -1784,8 +1783,8 @@ void AIManager::FinishCanCreateSessionWithConfig(
                                 kUnavailableConfigNotAvailableForFeature);
     return;
   }
-  model_broker_client_->GetSubscriber(*use_case).CanCreateSession(
-      capabilities,
+  model_broker_client_->CheckAvailability(
+      *use_case, capabilities,
       base::BindOnce(&AIManager::FinishCanCreateSession,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }
@@ -1820,12 +1819,10 @@ void AIManager::CanCreateSessionWithConfig(
 
 void AIManager::FinishCanCreateSession(
     CanCreateLanguageModelCallback callback,
-    std::optional<optimization_guide::mojom::ModelUnavailableReason> reason,
-    std::optional<optimization_guide::mojom::ModelNotSupportedDetailedReason>
-        detailed_reason) {
+    optimization_guide::mojom::ModelUnavailableInfoPtr unavailable_info) {
   std::move(callback).Run(
       ConvertModelEligibilityReasonToModelAvailabilityCheckResult(
-          reason, detailed_reason));
+          unavailable_info));
 }
 
 // Owns an `OnDeviceSession` in `AIContextBoundObjectSet` during initial token

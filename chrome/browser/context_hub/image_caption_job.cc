@@ -150,21 +150,18 @@ void ImageCaptionJob::Start() {
 void ImageCaptionJob::OnGetConfig(
     std::optional<mojo_base::ProtoWrapper> config_wrapper) {
   use_case_ = ResolvePromptApiUseCase(config_wrapper);
-  // Intentionally check `CanCreateSession()` without calling
+  // Intentionally check `GetClientIfAvailable()` without calling
   // `RequestAssetsFor()` so saving an image never triggers a multi-gigabyte
   // background model download when the model is not already installed.
-  model_broker_client_->GetSubscriber(use_case_).CanCreateSession(
-      {on_device_model::CapabilityFlags::kImageInput},
-      base::BindOnce(&ImageCaptionJob::OnCanCreateSession,
+  model_broker_client_->GetSubscriber(use_case_).GetClientIfAvailable(
+      base::BindOnce(&ImageCaptionJob::OnModelClientReady,
                      weak_factory_.GetWeakPtr()));
 }
 
-void ImageCaptionJob::OnCanCreateSession(
-    std::optional<optimization_guide::mojom::ModelUnavailableReason>
-        unavailable_reason,
-    std::optional<optimization_guide::mojom::ModelNotSupportedDetailedReason>
-        detailed_reason) {
-  if (unavailable_reason.has_value()) {
+void ImageCaptionJob::OnModelClientReady(
+    base::WeakPtr<optimization_guide::ModelClient> client) {
+  if (!client || !client->capabilities().Has(
+                     on_device_model::CapabilityFlags::kImageInput)) {
     Finish(/*caption=*/"");
     return;
   }

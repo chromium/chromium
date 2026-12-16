@@ -148,9 +148,6 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   using CreateSessionResult = std::unique_ptr<OnDeviceSession>;
   using CreateSessionCallback = base::OnceCallback<void(CreateSessionResult)>;
   using ClientCallback = base::OnceCallback<void(base::WeakPtr<ModelClient>)>;
-  using CanCreateSessionCallback = base::OnceCallback<void(
-      std::optional<mojom::ModelUnavailableReason>,
-      std::optional<mojom::ModelNotSupportedDetailedReason>)>;
 
   // Get info about whether the model is / will be available. Null when a
   // solution is available or availability has not been reported yet.
@@ -181,11 +178,6 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   // waiting for asset downloads or usage).
   void GetClientIfAvailable(ClientCallback callback);
 
-  // Check whether a session can be created with the given capabilities, and
-  // return the reason if not.
-  void CanCreateSession(const on_device_model::Capabilities& capabilities,
-                        CanCreateSessionCallback callback);
-
  protected:
   // mojom::ModelSubscriber
   void Unavailable(mojom::ModelUnavailableInfoPtr info) override;
@@ -198,13 +190,6 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   // the stack.
   [[nodiscard]] std::vector<base::OnceClosure> FlushModelClientCallbacks();
 
-  // Collect ready `CanCreateSession()` callbacks to run once `this` is no
-  // longer needed on the stack.
-  [[nodiscard]] std::vector<base::OnceClosure> FlushCanCreateSessionCallbacks();
-
-  // Collect all ready callbacks from both queues.
-  [[nodiscard]] std::vector<base::OnceClosure> FlushAllCallbacks();
-
   enum class WaitPolicy {
     kWaitThroughTransientError,
     kFailOnTransientError,
@@ -216,10 +201,7 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
 
   std::vector<std::pair<ClientCallback, WaitPolicy>> callbacks_;
   mojom::ModelUnavailableInfoPtr unavailable_info_;
-  std::vector<
-      std::pair<on_device_model::Capabilities, CanCreateSessionCallback>>
-      can_create_session_callbacks_;
-  std::optional<on_device_model::Capabilities> capabilities_;
+  on_device_model::Capabilities capabilities_;
   std::unique_ptr<ModelClient> client_;
   base::flat_set<std::unique_ptr<ModelClient>, base::UniquePtrComparator>
       draining_clients_;

@@ -8,7 +8,6 @@
 
 #include <memory>
 #include <optional>
-#include <tuple>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -325,17 +324,15 @@ TEST_F(ModelBrokerAndroidTest, EnterprisePolicyDisallowsModel) {
   InstallTestFeatureConfig();
   ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
 
-  base::test::TestFuture<std::optional<mojom::ModelUnavailableReason>,
-                         std::optional<mojom::ModelNotSupportedDetailedReason>>
-      can_create_future;
-  client.GetSubscriber(mojom::OnDeviceFeature::kTest)
-      .CanCreateSession({}, can_create_future.GetCallback());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> can_create_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           can_create_future.GetCallback());
 
   base::test::TestFuture<ModelBrokerClient::CreateSessionResult> future;
   client.CreateSession(mojom::OnDeviceFeature::kTest, SessionConfigParams{},
                        future.GetCallback());
   EXPECT_EQ(can_create_future.Get(),
-            std::make_tuple(
+            mojom::ModelUnavailableInfo::New(
                 mojom::ModelUnavailableReason::kNotSupported,
                 mojom::ModelNotSupportedDetailedReason::kFeatureNotEnabled));
   EXPECT_EQ(future.Get(), nullptr);

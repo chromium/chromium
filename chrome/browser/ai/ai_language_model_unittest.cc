@@ -2135,6 +2135,35 @@ TEST_F(AILanguageModelTest,
                   params->default_sampling_params->temperature);
 }
 
+// Test that GetLanguageModelParams resolves asynchronously when the model is
+// already installed and availability was checked without creating a session.
+TEST_F(AILanguageModelTest,
+       GetLanguageModelParamsReturnsValidParamsAfterAvailabilityCheck) {
+  EnsureModelIsReady();
+  // Recreate AIManager with no cached ModelSubscriber while keeping the
+  // preinstalled model in the broker.
+  ai_manager_ =
+      std::make_unique<AIManager>(main_rfh()->GetBrowserContext(), main_rfh());
+
+  base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult>
+      availability_future;
+  GetAIManagerInterface()->CanCreateLanguageModel(
+      blink::mojom::AILanguageModelCreateOptions::New(),
+      availability_future.GetCallback());
+  EXPECT_EQ(availability_future.Get(),
+            blink::mojom::ModelAvailabilityCheckResult::kAvailable);
+
+  base::test::TestFuture<blink::mojom::AILanguageModelParamsPtr> params_future;
+  ai_manager_->GetLanguageModelParams(params_future.GetCallback());
+  const blink::mojom::AILanguageModelParamsPtr& params = params_future.Get();
+
+  ASSERT_TRUE(!params.is_null());
+  ASSERT_TRUE(!params->default_sampling_params.is_null());
+  EXPECT_EQ(kTestDefaultTopK, params->default_sampling_params->top_k);
+  EXPECT_FLOAT_EQ(kTestDefaultTemperature,
+                  params->default_sampling_params->temperature);
+}
+
 // Test class for `Tool Use` functionality.
 class AILanguageModelOpenLoopToolTest : public AILanguageModelTest {
  public:
@@ -3308,7 +3337,7 @@ TEST_F(AILanguageModelOpenLoopToolTest,
        CanCreateLanguageModelRejectsInvalidTools) {
   // Include an unsupported input language so valid tools stop at
   // `CheckAndFixLanguages()` with `kUnavailableUnsupportedLanguage` instead of
-  // reaching `ModelSubscriberImpl::CanCreateSession()`.
+  // reaching `ModelBrokerClient::CheckAvailability()`.
   // `PerformanceClassifier::GetPossibleOnDeviceCapabilities()` does not yet
   // report `CapabilityFlags::kToolUse` (see crbug.com/422803232), so the broker
   // currently reports `kUnavailableModelAdaptationNotAvailable` even for valid
