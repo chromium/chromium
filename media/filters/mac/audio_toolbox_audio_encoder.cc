@@ -24,6 +24,7 @@ namespace {
 
 struct InputData {
   raw_ptr<const AudioBus> bus = nullptr;
+  raw_ptr<AudioBus> staging_bus = nullptr;
   bool flushing = false;
 };
 
@@ -50,8 +51,14 @@ OSStatus ProvideInputCallback(AudioConverterRef decoder,
   }
 
   DCHECK_EQ(input_data->bus->frames(), kAacFramesPerBuffer);
+  DCHECK(input_data->staging_bus);
 
-  const AudioBus* bus = input_data->bus;
+  // AudioConverter may retain pointers into `buffer_list` across calls to
+  // AudioConverterFillComplexBuffer() until this callback is invoked again.
+  // Copy into the encoder-owned `staging_bus` so the FIFO bus can be released
+  // safely after AudioConverterFillComplexBuffer() returns.
+  AudioBus* bus = input_data->staging_bus;
+  input_data->bus->CopyTo(bus);
   buffer_list->mNumberBuffers = bus->channels();
 
   // SAFETY: According to the answer in
@@ -67,10 +74,7 @@ OSStatus ProvideInputCallback(AudioConverterRef decoder,
   for (int i = 0; i < bus->channels(); ++i) {
     buffer_span[i].mNumberChannels = 1;
     buffer_span[i].mDataByteSize = bus->frames() * sizeof(float);
-
-    // A non-const version of channel(i) exists, but the compiler doesn't select
-    // it for some reason.
-    buffer_span[i].mData = const_cast<float*>(bus->channel(i).data());
+    buffer_span[i].mData = bus->channel(i).data();
   }
 
   // nFramesPerPacket is 1 for the input stream.
@@ -223,6 +227,7 @@ void AudioToolboxAudioEncoder::Initialize(const Options& options,
   // `fifo_` will rebuffer frames to have kAacFramesPerBuffer, and remix to the
   // right number of channels if needed. `fifo_` should not resample any data.
   fifo_ = std::make_unique<ConvertingAudioFifo>(fifo_params, fifo_params);
+  staging_input_bus_ = AudioBus::Create(fifo_params);
 
   timestamp_helper_ = std::make_unique<AudioTimestampHelper>(sample_rate_);
   output_cb_ = output_cb;
@@ -389,6 +394,7 @@ void AudioToolboxAudioEncoder::DoEncode(const AudioBus* input_bus) {
 
   InputData input_data;
   input_data.bus = input_bus;
+  input_data.staging_bus = staging_input_bus_.get();
   input_data.flushing = is_flushing;
 
   do {
@@ -400,9 +406,10 @@ void AudioToolboxAudioEncoder::DoEncode(const AudioBus* input_bus) {
     output_buffer_list.mBuffers[0].mData = temp_output_buf_.data();
     output_buffer_list.mBuffers[0].mDataByteSize = max_packet_size_;
 
-    // Encodes |num_packets| into |packet_buffer| by calling the
-    // ProvideInputCallback to fill an AudioBufferList that points into
-    // |input_bus|. See media::AudioConverter for a similar mechanism.
+    // Encodes |num_packets| into |packet_buffer| by calling
+    // ProvideInputCallback to copy |input_bus| into |staging_input_bus_| and
+    // fill an AudioBufferList that points into it. See media::AudioConverter
+    // for a similar mechanism.
     UInt32 num_packets = 1;
     AudioStreamPacketDescription packet_description = {};
     auto result = AudioConverterFillComplexBuffer(

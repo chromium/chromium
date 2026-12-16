@@ -73,6 +73,13 @@ class MEDIA_EXPORT AudioToolboxAudioEncoder : public AudioEncoder {
 
   // Ensures the data sent to Encode() matches the encoder's input format.
   std::unique_ptr<ConvertingAudioFifo> fifo_;
+
+  // Staging buffer for audio provided to `encoder_` via
+  // `ProvideInputCallback()`. AudioConverter may retain pointers into the
+  // provided buffers across `AudioConverterFillComplexBuffer()` calls until the
+  // callback is invoked again, so this buffer keeps the input alive and
+  // unmodified after the FIFO releases its output bus.
+  std::unique_ptr<AudioBus> staging_input_bus_;
 };
 
 }  // namespace media
