@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.autofill.settings.AutofillAndPasswordsFragmen
 import org.chromium.chrome.browser.autofill.settings.AutofillAndPasswordsFragment.AutofillSettingsReferrer;
 import org.chromium.chrome.browser.autofill.settings.options.AutofillOptionsFragment;
 import org.chromium.chrome.browser.autofill.settings.options.AutofillOptionsReferrer;
+import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.browsing_data.ClearBrowsingDataFragment;
 import org.chromium.chrome.browser.commerce.PriceNotificationSettingsFragment;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchSettingsFragment;
@@ -981,6 +982,33 @@ public class SettingsFragmentRegistryTest {
         IdentityManager identityManager = mock(IdentityManager.class);
         when(identityManager.hasPrimaryAccount()).thenReturn(signedIn);
         IdentityServicesProvider.setIdentityManagerForTesting(identityManager);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.SETTINGS_IN_TAB, ChromeFeatureList.BOOKMARKS_BAR_NTP})
+    public void testResolveShowsBookmarkBarWhenEligible() {
+        BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(/* enabled= */ true);
+
+        SettingsFragmentRegistry.Resolution resolution = resolve("chrome://settings/bookmarkBar");
+        assertNull(resolution.redirectUrl);
+        assertEquals(BookmarkBarSettingsFragment.class, resolution.fragmentClass);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.SETTINGS_IN_TAB, ChromeFeatureList.BOOKMARKS_BAR_NTP})
+    public void testResolveRedirectsBookmarkBarWhenDeviceIneligible() {
+        BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(/* enabled= */ false);
+
+        assertRedirects("chrome://settings/bookmarkBar", "chrome://settings/appearance");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
+    @DisableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
+    public void testResolveRedirectsBookmarkBarWhenFeatureDisabled() {
+        BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(/* enabled= */ true);
+
+        assertRedirects("chrome://settings/bookmarkBar", "chrome://settings/appearance");
     }
 
     @Test

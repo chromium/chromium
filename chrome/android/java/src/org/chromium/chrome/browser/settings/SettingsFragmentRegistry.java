@@ -363,7 +363,9 @@ public class SettingsFragmentRegistry {
 
         // Appearance
         registerMapping("/appearance", AppearanceSettingsFragment.class);
-        registerMapping("/bookmarkBar", BookmarkBarSettingsFragment.class);
+        registerMapping("/bookmarkBar", BookmarkBarSettingsFragment.class)
+                .availableWhen(SettingsFragmentRegistry::isBookmarkBarSubpageEligible)
+                .fallback("/appearance");
         registerMapping("/theme", ThemeSettingsFragment.class);
         registerMapping("/toolbar", AdaptiveToolbarSettingsFragment.class)
                 // The toolbar shortcut's "Edit shortcut" menu passes a snapshot of the toolbar's UI
@@ -805,8 +807,18 @@ public class SettingsFragmentRegistry {
         return identityManager != null && identityManager.hasPrimaryAccount();
     }
 
+    /** Returns whether the device is eligible for the bookmark bar subpage. */
+    private static boolean isBookmarkBarSubpageEligible(Profile profile) {
+        return AppearanceSettingsFragment.shouldShowBookmarkBarSubpage(
+                getActivityOrApplicationContext());
+    }
+
     /** Returns whether the device is eligible for the vertical tabs setting page. */
     private static boolean isVerticalTabsEligible(Profile profile) {
+        return VerticalTabUtils.isVerticalTabsEligible(getActivityOrApplicationContext());
+    }
+
+    private static Context getActivityOrApplicationContext() {
         // Use an Activity context when available because getApplicationContext() does not have
         // ChromeBaseAppCompatActivity's smallestScreenWidthDp override, so it loses its tablet
         // screen width qualifiers (-sw600dp) in portrait multi-window mode and after theme changes.
@@ -814,7 +826,7 @@ public class SettingsFragmentRegistry {
         if (context == null) {
             context = ContextUtils.getApplicationContext();
         }
-        return VerticalTabUtils.isVerticalTabsEligible(context);
+        return context;
     }
 
     /** Returns the settings URL for a registered path, defaulting to the settings root. */

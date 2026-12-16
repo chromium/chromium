@@ -4,17 +4,25 @@
 
 package org.chromium.chrome.browser.appearance.settings;
 
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.appearance.settings.BookmarkBarSettingsFragment.PREF_BOOKMARK_BAR;
 
+import androidx.lifecycle.Lifecycle.State;
 import androidx.preference.Preference;
 import androidx.test.annotation.UiThreadTest;
+import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.junit.AfterClass;
@@ -33,6 +41,8 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
@@ -40,11 +50,18 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarSettingChangeOrigin;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.MainSettings;
+import org.chromium.chrome.browser.settings.SettingsHostFragment;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.sync.settings.GoogleServicesSettings;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.browser_ui.settings.BlankUiTestActivitySettingsTestRule;
+import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
@@ -66,9 +83,14 @@ public class BookmarkBarSettingsFragmentTest {
     public final BlankUiTestActivitySettingsTestRule mSettingsTestRule =
             new BlankUiTestActivitySettingsTestRule();
 
+    @Rule
+    public final ChromeTabbedActivityTestRule mActivityTestRule =
+            new ChromeTabbedActivityTestRule();
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+    @Mock private SettingsNavigation mSettingsNavigation;
     @Mock private Tracker mTracker;
     @Mock private UserPrefs.Natives mUserPrefsJni;
 
@@ -127,6 +149,92 @@ public class BookmarkBarSettingsFragmentTest {
         launchSettings();
         assertRadioButtonGroupExists(PREF_BOOKMARK_BAR);
         verify(mTracker).notifyEvent(EventConstants.SETTINGS_APPEARANCE_OPENED);
+    }
+
+    @Test
+    @SmallTest
+    public void testIneligibleDevice_FinishesWithoutShowingPreferences() {
+        BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(false);
+        SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
+        // launchSettings() cannot be used here because launchPreference() waits for a non-null
+        // PreferenceScreen, which the ineligible fragment intentionally skips creating.
+        mSettingsTestRule.launchActivity(null);
+        CriteriaHelper.pollUiThread(
+                () ->
+                        mSettingsTestRule
+                                .getActivity()
+                                .getLifecycle()
+                                .getCurrentState()
+                                .isAtLeast(State.RESUMED));
+        BookmarkBarSettingsFragment fragment =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            BookmarkBarSettingsFragment f = new BookmarkBarSettingsFragment();
+                            f.setProfile(mProfile);
+                            mSettingsTestRule
+                                    .getActivity()
+                                    .getSupportFragmentManager()
+                                    .beginTransaction()
+                                    .replace(android.R.id.content, f)
+                                    .commitNow();
+                            return f;
+                        });
+        Assert.assertNull(fragment.getPreferenceScreen());
+        verify(mTracker, never()).notifyEvent(EventConstants.SETTINGS_APPEARANCE_OPENED);
+        verify(mSettingsNavigation)
+                .finishCurrentSettings(
+                        fragment, AppearanceSettingsFragment.class, /* parentArgs= */ null);
+    }
+
+    @Test
+    @MediumTest
+    @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
+    @EnableFeatures({ChromeFeatureList.SETTINGS_IN_TAB, ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV})
+    public void testIneligibleDevice_TabHostedFinishesOnRecreate() {
+        UserPrefsJni.setInstanceForTesting(null);
+        TrackerFactory.setTrackerForTests(null);
+        BookmarkBarUtils.setSettingObserverCacheForTesting(null);
+        BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
+        try {
+            mActivityTestRule.startMainActivityOnBlankPage();
+            mActivityTestRule.loadUrl("chrome-native://settings/bookmarkBar");
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        var hostFragment =
+                                SettingsHostFragment.get(mActivityTestRule.getActivity());
+                        Criteria.checkThat(hostFragment, notNullValue());
+                        var mainFragment = hostFragment.getMainFragment();
+                        Criteria.checkThat(
+                                mainFragment, instanceOf(BookmarkBarSettingsFragment.class));
+                        Criteria.checkThat(mainFragment.isResumed(), is(true));
+                    });
+
+            BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(false);
+            mActivityTestRule.recreateActivity();
+
+            // During activity recreation, BookmarkBarSettingsFragment.onStart() runs before
+            // SettingsPageFragmentDelegateImpl re-binds SettingsInTabNavigationDelegate to the
+            // restored host, so finishCurrentSettings() falls back to main settings (which shows
+            // GoogleServicesSettings in two-column mode, or removes the detail fragment in
+            // single-column mode where getMainFragment() can be MainSettings or null if onStart()
+            // ran before SlidingPaneLayout's first layout pass).
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        var hostFragment =
+                                SettingsHostFragment.get(mActivityTestRule.getActivity());
+                        Criteria.checkThat(hostFragment, notNullValue());
+                        Criteria.checkThat(hostFragment.isResumed(), is(true));
+                        Criteria.checkThat(hostFragment.getActiveFragment(), notNullValue());
+                        Criteria.checkThat(
+                                hostFragment.getMainFragment(),
+                                anyOf(
+                                        nullValue(),
+                                        instanceOf(GoogleServicesSettings.class),
+                                        instanceOf(MainSettings.class)));
+                    });
+        } finally {
+            BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(null);
+        }
     }
 
     @Test

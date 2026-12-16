@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.appearance.settings;
 
-import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.VisibleForTesting;
@@ -23,6 +22,7 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.browser_ui.settings.CustomDividerFragment;
@@ -50,10 +50,12 @@ public class BookmarkBarSettingsFragment extends ChromeBaseSettingsFragment
 
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
-        assert shouldShowBookmarkPref(getContext())
-                : "Bookmark bar subpage should not be visible without flag enabled on certain"
-                        + " devices";
         mPageTitle.set(getString(R.string.bookmark_bar_settings_title));
+        if (!AppearanceSettingsFragment.shouldShowBookmarkBarSubpage(getContext())) {
+            // Activity/fragment restoration can recreate this fragment after device or flag
+            // eligibility changes; onStart() finishes the page instead of asserting.
+            return;
+        }
         SettingsUtils.addPreferencesFromResource(this, R.xml.bookmark_bar_preferences);
 
         mUseProfileUserPrefs = BookmarkBarUtils.shouldUseProfileUserPrefs();
@@ -73,6 +75,12 @@ public class BookmarkBarSettingsFragment extends ChromeBaseSettingsFragment
     @Override
     public void onStart() {
         super.onStart();
+        if (!AppearanceSettingsFragment.shouldShowBookmarkBarSubpage(requireContext())) {
+            SettingsNavigationFactory.createSettingsNavigation()
+                    .finishCurrentSettings(
+                            this, AppearanceSettingsFragment.class, /* parentArgs= */ null);
+            return;
+        }
         updateBookmarkBarPref();
 
         TrackerFactory.getTrackerForProfile(getProfile())
@@ -183,11 +191,6 @@ public class BookmarkBarSettingsFragment extends ChromeBaseSettingsFragment
     @Override
     public @AnimationType int getAnimationType() {
         return AnimationType.PROPERTY;
-    }
-
-    private static boolean shouldShowBookmarkPref(Context context) {
-        return AppearanceSettingsFragment.shouldShowBookmarkPref(context)
-                && AppearanceSettingsFragment.shouldShowSubpage();
     }
 
     public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =

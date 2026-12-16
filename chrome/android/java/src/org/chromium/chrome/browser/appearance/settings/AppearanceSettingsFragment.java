@@ -513,6 +513,10 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         return ChromeFeatureList.sBookmarksBarNTP.isEnabled();
     }
 
+    public static boolean shouldShowBookmarkBarSubpage(Context context) {
+        return shouldShowBookmarkPref(context) && shouldShowSubpage();
+    }
+
     public static void shouldShowToolbarShortcutPrefAsync(
             Context context, Profile profile, Callback<Boolean> callback) {
         // LINT.IfChange(InitPrefToolbarShortcut)
