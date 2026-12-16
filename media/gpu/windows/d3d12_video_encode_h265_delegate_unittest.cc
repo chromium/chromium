@@ -1541,4 +1541,32 @@ TEST_F(D3D12VideoEncodeH265DelegateTest, RateControlUsesFrameTimestamps) {
   EXPECT_LT(qp_at_1fps, qp_at_30fps);
 }
 
+TEST_F(D3D12VideoEncodeH265DelegateTest, EncodeAtL1T3UsesSoftwareRateControl) {
+  EnableFeature(kD3D12VideoEncodeAcceleratorL1T3);
+
+  VideoEncodeAccelerator::Config config = GetDefaultH265Config();
+  config.spatial_layers = {{
+      .width = config.input_visible_size.width(),
+      .height = config.input_visible_size.height(),
+      .bitrate_bps = config.bitrate.target_bps(),
+      .framerate = config.framerate,
+      .num_of_temporal_layers = 3,
+  }};
+  std::vector<base::TimeDelta> timestamps;
+  for (int i = 0; i < 8; ++i) {
+    timestamps.push_back(i * base::Seconds(1) / config.framerate);
+  }
+
+  // The software rate controller picks the QP of every frame of every layer,
+  // and the hardware encoder runs in CQP mode.
+  std::vector<int> qps =
+      InitializeAndEncodeFrames(config, /*frame_size=*/512, timestamps);
+  ASSERT_EQ(qps.size(), timestamps.size());
+  EXPECT_TRUE(encoder_delegate_->ReportsAverageQp());
+  for (int qp : qps) {
+    EXPECT_GE(qp, static_cast<int>(kH265MinQuantizer));
+    EXPECT_LE(qp, static_cast<int>(kH265MaxQuantizer));
+  }
+}
+
 }  // namespace media

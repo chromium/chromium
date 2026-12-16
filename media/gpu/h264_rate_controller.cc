@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <ranges>
@@ -21,6 +22,26 @@ constexpr size_t kBaseLayerIndex = 0;
 
 // Maximum FPS used in the tradeoff calculation between FPS and maximum QP.
 constexpr float kFpsMax = 60;
+
+// Maximum delta QP between the base layer and an enhancement layer in per
+// layer mode.
+constexpr int kMaxDeltaQP = 6;
+
+// Lowest value of the maximum QP of an inter frame. The lowest maximum QP value
+// is chosen arbitrarily.
+constexpr uint32_t kMaxQPLowestValue = 28u;
+
+// Weight of the latest frame in the average delta QP between an enhancement
+// layer and the base layer.
+constexpr float kAverageDeltaQPWeight = 0.25f;
+
+// With three temporal layers, every fourth frame is a base layer frame. The
+// base layer QP steps and the frame size targets of the lower layers take the
+// upper layers into account with three temporal layers only.
+constexpr size_t kThreeTemporalLayers = 3;
+constexpr uint32_t kFramesPerBaseLayerFrameWithThreeLayers = 4;
+static_assert(kThreeTemporalLayers <=
+              h264_rate_control_util::kMaxNumTemporalLayers);
 
 // Base layer share of the data rate of the whole stream, indexed by the number
 // of temporal layers minus one. It is used in fixed delta QP mode only. The
@@ -437,6 +458,12 @@ void H264RateController::EstimateInterFrameQP(size_t temporal_id,
   size_t frame_size_target = GetTargetBytesForInterFrame(
       temporal_id, max_rate_bytes_per_sec, buffer_size, buffer_level_current,
       frame_timestamp);
+  const bool three_layers_per_layer_mode =
+      !fixed_delta_qp_ && num_temporal_layers_ == kThreeTemporalLayers;
+  if (three_layers_per_layer_mode) {
+    frame_size_target = LimitTargetByUpperLayerBuffers(
+        temporal_id, frame_size_target, frame_timestamp);
+  }
   curr_layer.update_last_frame_size_target(frame_size_target);
 
   uint32_t curr_qp = GetInterFrameShortTermQP(temporal_id, frame_size_target);
@@ -458,6 +485,23 @@ void H264RateController::EstimateInterFrameQP(size_t temporal_id,
 
   curr_layer.update_pred_p_frame_size(curr_layer.EstimateShortTermFrameSize(
       curr_layer.curr_frame_qp(), curr_layer.last_frame_qp()));
+
+  if (three_layers_per_layer_mode && temporal_id > kBaseLayerIndex) {
+    // Unless an HRD buffer overflows, ClipInterFrameQP() keeps the QP of an
+    // enhancement layer frame between the base layer QP and the larger of the
+    // base layer QP + kMaxDeltaQP and kMaxQPLowestValue. Average the delta QP
+    // relative to that range, scaled to kMaxDeltaQP.
+    const int base_layer_qp = static_cast<int>(base_layer.curr_frame_qp());
+    const int max_delta_qp = std::max(
+        kMaxDeltaQP, static_cast<int>(kMaxQPLowestValue) - base_layer_qp);
+    const int delta_qp =
+        std::clamp(static_cast<int>(curr_layer.curr_frame_qp()) - base_layer_qp,
+                   0, max_delta_qp);
+    average_delta_qp_[temporal_id] =
+        (1 - kAverageDeltaQPWeight) * average_delta_qp_[temporal_id] +
+        kAverageDeltaQPWeight * static_cast<float>(kMaxDeltaQP * delta_qp) /
+            static_cast<float>(max_delta_qp);
+  }
 }
 
 void H264RateController::FinishIntraFrame(size_t access_unit_bytes,
@@ -468,6 +512,8 @@ void H264RateController::FinishIntraFrame(size_t access_unit_bytes,
   FinishLayerPreviousFrameTimestamp(kBaseLayerIndex, frame_timestamp);
 
   last_idr_timestamp_ = frame_timestamp;
+
+  ResetAverageDeltaQp();
 
   if (0 == frame_number_) {
     // To minimize risks of HRD violation on first P frames, first frame QP is
@@ -621,6 +667,11 @@ size_t H264RateController::GetTargetBytesForInterFrame(
     size_t buffer_size,
     int buffer_level_current,
     base::TimeDelta frame_timestamp) const {
+  // A layer with a tiny bitrate truncates to an empty rate, which would zero
+  // out the buffer duration denominator below. Keep at least one byte per
+  // second.
+  max_rate_bytes_per_sec = std::max(max_rate_bytes_per_sec, 1u);
+
   // The long-term frame size is calculated based on short-term stats and
   // long-term QP parameters.
   size_t frame_size_long_term =
@@ -650,6 +701,10 @@ size_t H264RateController::GetTargetBytesForInterFrame(
 
   size_t frame_size_budget =
       static_cast<size_t>(curr_layer_bitrate / 8 / frame_rate);
+  // A layer with a tiny bitrate truncates to an empty budget, which would
+  // zero out the deviation denominator below and degenerate the frame size
+  // target. Keep at least one byte.
+  frame_size_budget = std::max(frame_size_budget, size_t{1});
 
   float frame_size_deviation =
       static_cast<float>(fabs(static_cast<int>(frame_size_long_term) -
@@ -743,6 +798,42 @@ size_t H264RateController::GetTargetBytesForInterFrame(
   return static_cast<size_t>(frame_size_target);
 }
 
+size_t H264RateController::LimitTargetByUpperLayerBuffers(
+    size_t temporal_id,
+    size_t frame_size_target,
+    base::TimeDelta frame_timestamp) const {
+  // The HRD buffer of an upper layer also holds the frames of the lower layers.
+  // The upper layer keeps its buffer within bounds by itself while its QP can
+  // follow the buffer, but its QP stays within a range above the base layer
+  // QP. As the average delta QP of the upper layer rises from half of that
+  // range to all of it, move the target of the lower layer frame to the target
+  // from the upper layer buffer, so that the lower layers yield bitrate to the
+  // upper layer smoothly instead of through the QP coupling alone.
+  constexpr float kHalfMaxDeltaQP = kMaxDeltaQP / 2.0f;
+  for (size_t tl = temporal_id + 1; tl < num_temporal_layers_; ++tl) {
+    const H264RateController::Layer& upper_layer = *temporal_layers_[tl];
+    const size_t upper_layer_target = GetTargetBytesForInterFrame(
+        temporal_id, upper_layer.average_bitrate() / 8,
+        upper_layer.buffer_size(),
+        static_cast<int>(upper_layer.GetBufferBytesAtTime(frame_timestamp)),
+        frame_timestamp);
+    if (upper_layer_target >= frame_size_target) {
+      continue;
+    }
+    const float weight =
+        std::clamp((average_delta_qp_[tl] - kHalfMaxDeltaQP) / kHalfMaxDeltaQP,
+                   0.0f, 1.0f);
+    frame_size_target = static_cast<size_t>(
+        frame_size_target -
+        weight * static_cast<float>(frame_size_target - upper_layer_target));
+  }
+  return frame_size_target;
+}
+
+void H264RateController::ResetAverageDeltaQp() {
+  average_delta_qp_.fill(0.0f);
+}
+
 uint32_t H264RateController::GetInterFrameShortTermQP(
     size_t temporal_id,
     size_t frame_size_target) {
@@ -793,23 +884,48 @@ uint32_t H264RateController::ClipInterFrameQP(uint32_t curr_qp,
                                               base::TimeDelta frame_timestamp) {
   // Decrease the minimum QP limit by 1 when the frame rate falls below 3 fps.
   constexpr float kMinQPFrameRateThreshold = 3.0f;
-  // Maximum Delta QP between consecutive layers.
-  constexpr int kMaxDeltaQP = 6;
 
   uint32_t min_qp = h264_rate_control_util::kQPMin,
            max_qp = h264_rate_control_util::kQPMax;
 
   if (temporal_id == kBaseLayerIndex) {
-    if (temporal_layers_[kBaseLayerIndex]->last_frame_qp() > 0) {
-      min_qp = temporal_layers_[kBaseLayerIndex]->last_frame_qp() -
-               (temporal_layers_[kBaseLayerIndex]->GetFrameRateMean() <
-                        kMinQPFrameRateThreshold
-                    ? 2
-                    : 1);
-      max_qp = std::max(temporal_layers_[kBaseLayerIndex]->last_frame_qp() + 3,
-                        (temporal_layers_[kBaseLayerIndex]->min_qp() +
-                         temporal_layers_[kBaseLayerIndex]->max_qp()) /
-                            2);
+    const H264RateController::Layer& base_layer =
+        *temporal_layers_[kBaseLayerIndex];
+    if (base_layer.last_frame_qp() > 0) {
+      // With three temporal layers only every fourth frame is a base layer
+      // frame, and the enhancement layer QPs follow the base layer QP. Take the
+      // frame rate and the QP steps per frame of the whole stream, so that the
+      // QP of the stream moves as fast as with one temporal layer.
+      const uint32_t frames_per_base_layer_frame =
+          num_temporal_layers_ == kThreeTemporalLayers
+              ? kFramesPerBaseLayerFrameWithThreeLayers
+              : 1u;
+      float frame_rate = base_layer.GetFrameRateMean();
+      if (frames_per_base_layer_frame > 1) {
+        frame_rate =
+            std::min(frame_rate * frames_per_base_layer_frame, target_fps_);
+      }
+      uint32_t qp_step_down = frame_rate < kMinQPFrameRateThreshold ? 2 : 1;
+      uint32_t qp_step_up = 3;
+      if (frames_per_base_layer_frame > 1) {
+        bool enhancement_layers_at_min_qp = true;
+        const uint32_t enhancement_min_qp =
+            base_layer.curr_frame_qp() +
+            static_cast<uint32_t>(fixed_delta_qp_.value_or(0));
+        for (size_t tl = kBaseLayerIndex + 1; tl < num_temporal_layers_; ++tl) {
+          if (temporal_layers_[tl]->curr_frame_qp() > enhancement_min_qp) {
+            enhancement_layers_at_min_qp = false;
+          }
+        }
+        if (enhancement_layers_at_min_qp) {
+          qp_step_down *= frames_per_base_layer_frame;
+        }
+        qp_step_up *= frames_per_base_layer_frame;
+      }
+      qp_step_down = std::min(qp_step_down, base_layer.last_frame_qp());
+      min_qp = base_layer.last_frame_qp() - qp_step_down;
+      max_qp = std::max(base_layer.last_frame_qp() + qp_step_up,
+                        (base_layer.min_qp() + base_layer.max_qp()) / 2);
     }
   } else {
     min_qp = temporal_layers_[kBaseLayerIndex]->curr_frame_qp();
@@ -891,9 +1007,7 @@ uint32_t H264RateController::ClipInterFrameQP(uint32_t curr_qp,
   }
 
   // Min QP may have been raised. Need to make sure max_qp >= min_qp. Also,
-  // avoid too low maximum QP value. The lowest maximum QP value is chosen
-  // arbitrarily.
-  constexpr uint32_t kMaxQPLowestValue = 28u;
+  // avoid too low maximum QP value.
   max_qp = std::clamp(max_qp, min_qp, h264_rate_control_util::kQPMax);
   max_qp =
       std::clamp(max_qp, kMaxQPLowestValue, h264_rate_control_util::kQPMax);

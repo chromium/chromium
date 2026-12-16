@@ -440,6 +440,16 @@ class MEDIA_GPU_EXPORT H264RateController {
   //    frame_size_error is obtained from the stats of the difference between
   //    the predicted and the actual frame size.
   //
+  //    With three temporal layers in per layer mode, the HRD buffer of every
+  //    upper layer also holds the frame. The target is then moved toward the
+  //    target computed from the HRD buffer of each upper layer, if smaller:
+  //        frame_size_target -= weight *
+  //            (frame_size_target - upper_layer_frame_size_target)
+  //        weight = clamp((average_delta_qp - 3) / 3, 0, 1)
+  //    average_delta_qp is the moving average of the QP of the upper layer
+  //    above the base layer QP, relative to the range that step 5 allows and
+  //    scaled to 6.
+  //
   // 4. Calculate the current QP from the target frame size and the short-term
   //   stats
   //   The short-term frame size estimator component calculates the QP based on
@@ -456,6 +466,10 @@ class MEDIA_GPU_EXPORT H264RateController {
   //     qp_min = last_base_layer_qp - 2 if FPS < 3
   //     qp_max = max(last_base_layer_qp + 3,
   //                  (base_layer_qp_min + base_layer_qp_max) / 2)
+  //     With three temporal layers, where every fourth frame is a base layer
+  //     frame, FPS is the frame rate of the whole stream, and the steps of
+  //     qp_max, and of qp_min while every enhancement layer is at the base
+  //     layer QP, are multiplied by 4.
   //   - enhancement layers
   //     qp_min = last_base_layer_qp
   //     qp_max = last_base_layer_qp + 6
@@ -557,6 +571,16 @@ class MEDIA_GPU_EXPORT H264RateController {
                                      int buffer_level_current,
                                      base::TimeDelta frame_timestamp) const;
 
+  // Returns `frame_size_target` moved toward the targets from the HRD buffers
+  // of the upper temporal layers, which also hold the frame. Used with three
+  // temporal layers in per layer mode.
+  size_t LimitTargetByUpperLayerBuffers(size_t temporal_id,
+                                        size_t frame_size_target,
+                                        base::TimeDelta frame_timestamp) const;
+
+  // Resets the per-layer delta QP averages (see `average_delta_qp_`).
+  void ResetAverageDeltaQp();
+
   // Estimates the QP for the current frame based on the target frame size.
   uint32_t GetInterFrameShortTermQP(size_t temporal_id,
                                     size_t frame_size_target);
@@ -596,6 +620,14 @@ class MEDIA_GPU_EXPORT H264RateController {
   // base layer is unused.
   std::array<bool, h264_rate_control_util::kMaxNumTemporalLayers>
       limit_lower_layers_qp_ = {};
+
+  // With three temporal layers in per layer mode, the exponential moving
+  // average of the delta QP between each enhancement layer and the base layer,
+  // over the frames of that layer. The delta QP is taken relative to the range
+  // that ClipInterFrameQP() allows, scaled to 6. The entry of the base layer is
+  // unused.
+  std::array<float, h264_rate_control_util::kMaxNumTemporalLayers>
+      average_delta_qp_ = {};
 
   // Number of temporal layers.
   const size_t num_temporal_layers_;

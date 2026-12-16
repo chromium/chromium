@@ -76,7 +76,8 @@ class MEDIA_GPU_EXPORT D3D12SoftwareRateController {
   ~D3D12SoftwareRateController();
 
   // Applies a new bitrate and frame rate. Returns false if they cannot be
-  // used.
+  // used. With three temporal layers, an allocation with the whole bitrate on
+  // the base layer is split like the default allocation.
   bool UpdateRateControl(const VideoBitrateAllocation& bitrate_allocation,
                          uint32_t framerate);
 

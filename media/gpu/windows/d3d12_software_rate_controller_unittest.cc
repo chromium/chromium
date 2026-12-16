@@ -4,7 +4,9 @@
 
 #include "media/gpu/windows/d3d12_software_rate_controller.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -19,6 +21,9 @@ namespace {
 
 constexpr base::TimeDelta kFrameDuration = base::Seconds(1) / 30;
 
+// Temporal layer of each frame in the L1T3 pattern.
+constexpr auto kL1T3LayerPattern = std::to_array<size_t>({0, 2, 1, 2});
+
 VideoEncodeAccelerator::Config GetConfig(uint32_t bitrate_bps) {
   VideoEncodeAccelerator::Config config;
   config.input_visible_size = gfx::Size(1280, 720);
@@ -31,6 +36,22 @@ VideoEncodeAccelerator::Config GetConfig(uint32_t bitrate_bps) {
 VideoBitrateAllocation GetAllocation(uint32_t bitrate_bps) {
   VideoBitrateAllocation allocation(Bitrate::Mode::kConstant);
   allocation.SetBitrate(0, 0, bitrate_bps);
+  return allocation;
+}
+
+// Gives the three temporal layers of L1T3 50%, 20% and 30% of `bitrate_bps`,
+// as in the default allocation for L1T3. With variable bitrate the peak is 1.5
+// times the target.
+VideoBitrateAllocation GetL1T3Allocation(
+    uint32_t bitrate_bps,
+    Bitrate::Mode mode = Bitrate::Mode::kConstant) {
+  VideoBitrateAllocation allocation(mode);
+  allocation.SetBitrate(0, 0, bitrate_bps / 2);
+  allocation.SetBitrate(0, 1, bitrate_bps / 5);
+  allocation.SetBitrate(0, 2, bitrate_bps * 3 / 10);
+  if (mode == Bitrate::Mode::kVariable) {
+    EXPECT_TRUE(allocation.SetPeakBps(bitrate_bps / 2 * 3));
+  }
   return allocation;
 }
 
@@ -62,6 +83,97 @@ uint32_t EncodeFrames(D3D12SoftwareRateController& rate_controller,
   return qp;
 }
 
+struct SubStreamTestParams {
+  VideoEncodeAccelerator::Config::ContentType content_type =
+      VideoEncodeAccelerator::Config::ContentType::kCamera;
+  Bitrate::Mode bitrate_mode = Bitrate::Mode::kConstant;
+  uint32_t bitrate = 4000000u;
+  // The H.264 QP range by default.
+  uint32_t min_qp = 16;
+  uint32_t max_qp = 51;
+  // Frame size of each layer relative to a P frame predicted from the previous
+  // frame.
+  std::array<double, 3> layer_size_factors;
+};
+
+// Encodes 20 seconds of L1T3 with a model encoder, and checks that the
+// sub-stream that holds each temporal layer and all the lower layers stays
+// within the HRD buffer and the bitrate of that layer.
+void EncodeThreeTemporalLayersAndCheckSubStreams(
+    const SubStreamTestParams& params) {
+  const VideoBitrateAllocation allocation =
+      GetL1T3Allocation(params.bitrate, params.bitrate_mode);
+  VideoEncodeAccelerator::Config config = GetConfig(params.bitrate);
+  config.content_type = params.content_type;
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      config, allocation, /*num_temporal_layers=*/3, params.min_qp,
+      params.max_qp);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+
+  constexpr double kInterFrameBytes = 12000;
+  constexpr double kIntraFrameFactor = 6.0;
+
+  // HRD model of the sub-stream that holds each layer and all the lower
+  // layers.
+  struct SubStream {
+    double bytes_per_second = 0;
+    double buffer_size = 0;
+    double buffer_level = 0;
+    double total_bytes = 0;
+  };
+  std::array<SubStream, 3> sub_streams;
+  uint32_t sum_bitrate = 0;
+  for (size_t i = 0; i < sub_streams.size(); ++i) {
+    sum_bitrate += allocation.GetBitrateBps(0, i);
+    sub_streams[i].bytes_per_second = sum_bitrate / 8.0;
+    sub_streams[i].buffer_size =
+        GetSoftwareRateControllerHRDBufferSize(sum_bitrate);
+  }
+
+  constexpr int kWarmUpFrames = 60;
+  constexpr int kFrameCount = 600;
+  for (int i = 0; i < kFrameCount; ++i) {
+    const bool is_keyframe = i == 0;
+    const size_t layer = kL1T3LayerPattern[i % kL1T3LayerPattern.size()];
+    const uint32_t qp =
+        rate_controller.ComputeQp(i * kFrameDuration, is_keyframe, layer);
+    EXPECT_GE(qp, params.min_qp);
+    EXPECT_LE(qp, params.max_qp);
+    const size_t frame_size = static_cast<size_t>(
+        kInterFrameBytes *
+        (is_keyframe ? kIntraFrameFactor : params.layer_size_factors[layer]) *
+        std::pow(2.0, (26.0 - qp) / 6.0));
+    rate_controller.FinishFrame(frame_size, is_keyframe, layer);
+
+    for (size_t tl = 0; tl < sub_streams.size(); ++tl) {
+      SubStream& sub_stream = sub_streams[tl];
+      sub_stream.buffer_level = std::max(
+          0.0, sub_stream.buffer_level -
+                   sub_stream.bytes_per_second * kFrameDuration.InSecondsF());
+      if (tl < layer) {
+        continue;
+      }
+      sub_stream.buffer_level += frame_size;
+      if (i >= kWarmUpFrames) {
+        sub_stream.total_bytes += frame_size;
+        EXPECT_LE(sub_stream.buffer_level, sub_stream.buffer_size)
+            << "frame " << i << " sub-stream " << tl;
+      }
+    }
+  }
+
+  const double duration_seconds =
+      (kFrameCount - kWarmUpFrames) * kFrameDuration.InSecondsF();
+  for (size_t tl = 0; tl < sub_streams.size(); ++tl) {
+    EXPECT_NEAR(sub_streams[tl].total_bytes / duration_seconds,
+                sub_streams[tl].bytes_per_second,
+                0.1 * sub_streams[tl].bytes_per_second)
+        << "sub-stream " << tl;
+  }
+}
+
 }  // namespace
 
 TEST(D3D12SoftwareRateControllerTest, HRDBufferSize) {
@@ -84,8 +196,10 @@ TEST(D3D12SoftwareRateControllerTest, IsSupported) {
       Bitrate::Mode::kExternal, /*num_temporal_layers=*/1));
   EXPECT_TRUE(D3D12SoftwareRateController::IsSupported(
       Bitrate::Mode::kConstant, /*num_temporal_layers=*/2));
-  EXPECT_FALSE(D3D12SoftwareRateController::IsSupported(
+  EXPECT_TRUE(D3D12SoftwareRateController::IsSupported(
       Bitrate::Mode::kConstant, /*num_temporal_layers=*/3));
+  EXPECT_TRUE(D3D12SoftwareRateController::IsSupported(
+      Bitrate::Mode::kVariable, /*num_temporal_layers=*/3));
   EXPECT_FALSE(D3D12SoftwareRateController::IsSupported(
       Bitrate::Mode::kConstant,
       h264_rate_control_util::kMaxNumTemporalLayers + 1));
@@ -257,6 +371,183 @@ TEST(D3D12SoftwareRateControllerTest, ExtremeTimestampsDoNotCrash) {
     EXPECT_LE(qp, 35u);
     rate_controller->FinishFrame(10000, /*is_keyframe=*/false,
                                  /*temporal_idx=*/0);
+  }
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersKeepEachSubStreamWithinItsHRDBufferAtHighMotion) {
+  // Coded with the same QP, TL0 and TL1 take about 74% of the data, more than
+  // the 70% of their sub-stream, so each layer needs its own QP.
+  EncodeThreeTemporalLayersAndCheckSubStreams(
+      {.layer_size_factors = {3.6, 2.0, 1.0}});
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersKeepEachSubStreamWithinItsHRDBufferAtMidMotion) {
+  // Within its budget, TL2 takes a higher QP than TL0.
+  EncodeThreeTemporalLayersAndCheckSubStreams(
+      {.layer_size_factors = {2.4, 1.6, 1.0}});
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersKeepEachSubStreamWithinItsHRDBufferForDisplay) {
+  // The encoder caps the QP of display content at 35.
+  EncodeThreeTemporalLayersAndCheckSubStreams(
+      {.content_type = VideoEncodeAccelerator::Config::ContentType::kDisplay,
+       .max_qp = 35,
+       .layer_size_factors = {2.4, 1.6, 1.0}});
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersKeepEachSubStreamWithinItsHRDBufferWithVbr) {
+  EncodeThreeTemporalLayersAndCheckSubStreams(
+      {.bitrate_mode = Bitrate::Mode::kVariable,
+       .layer_size_factors = {2.4, 1.6, 1.0}});
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersKeepEachSubStreamWithinItsHRDBufferInH265QpRange) {
+  // At 1 Mbps the enhancement layer QPs come close to the H.265 maximum QP of
+  // 42.
+  EncodeThreeTemporalLayersAndCheckSubStreams(
+      {.bitrate = 1000000u,
+       .min_qp = 10,
+       .max_qp = 42,
+       .layer_size_factors = {2.4, 1.6, 1.0}});
+}
+
+TEST(D3D12SoftwareRateControllerTest, ThreeTemporalLayersAtOneFps) {
+  constexpr uint32_t kBitrate = 1000000u;
+  VideoEncodeAccelerator::Config config = GetConfig(kBitrate);
+  config.framerate = 1;
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      config, GetL1T3Allocation(kBitrate), /*num_temporal_layers=*/3,
+      /*min_qp=*/16, /*max_qp=*/51);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+  for (int i = 0; i < 30; ++i) {
+    const bool is_keyframe = i == 0;
+    const size_t layer = kL1T3LayerPattern[i % kL1T3LayerPattern.size()];
+    const uint32_t qp =
+        rate_controller.ComputeQp(base::Seconds(i), is_keyframe, layer);
+    EXPECT_GE(qp, 16u);
+    EXPECT_LE(qp, 51u);
+    rate_controller.FinishFrame(50000, is_keyframe, layer);
+  }
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersNeedBitrateForEveryLayer) {
+  constexpr uint32_t kBitrate = 1000000u;
+  VideoBitrateAllocation allocation = GetL1T3Allocation(kBitrate);
+  allocation.SetBitrate(0, 1, 0u);
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      GetConfig(kBitrate), allocation, /*num_temporal_layers=*/3,
+      /*min_qp=*/16, /*max_qp=*/51);
+  ASSERT_FALSE(rate_controller_or_error.has_value());
+  EXPECT_EQ(rate_controller_or_error.error().code(),
+            EncoderStatus::Codes::kEncoderUnsupportedConfig);
+
+  rate_controller_or_error = D3D12SoftwareRateController::Create(
+      GetConfig(kBitrate), GetL1T3Allocation(kBitrate),
+      /*num_temporal_layers=*/3, /*min_qp=*/16, /*max_qp=*/51);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+  // A total of a few bps cannot give every layer a bitrate.
+  EXPECT_FALSE(rate_controller.UpdateRateControl(GetAllocation(4u), 30));
+  EXPECT_TRUE(
+      rate_controller.UpdateRateControl(GetL1T3Allocation(kBitrate), 30));
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersSplitAllocationWithoutBitrateForEveryLayer) {
+  constexpr uint32_t kBitrate = 4000000u;
+  constexpr uint32_t kLoweredBitrate = 1000000u;
+  std::array<std::unique_ptr<D3D12SoftwareRateController>, 2> rate_controllers;
+  for (auto& rate_controller : rate_controllers) {
+    auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+        GetConfig(kBitrate), GetL1T3Allocation(kBitrate),
+        /*num_temporal_layers=*/3, /*min_qp=*/16, /*max_qp=*/51);
+    ASSERT_TRUE(rate_controller_or_error.has_value());
+    rate_controller = std::move(rate_controller_or_error).value();
+  }
+
+  int frame_index = 0;
+  auto encode_frames = [&](int num_frames) {
+    uint32_t base_layer_qp = 0;
+    for (const int end = frame_index + num_frames; frame_index < end;
+         ++frame_index) {
+      const bool is_keyframe = frame_index == 0;
+      const size_t layer =
+          kL1T3LayerPattern[frame_index % kL1T3LayerPattern.size()];
+      std::array<uint32_t, 2> qps;
+      for (size_t i = 0; i < rate_controllers.size(); ++i) {
+        qps[i] = rate_controllers[i]->ComputeQp(frame_index * kFrameDuration,
+                                                is_keyframe, layer);
+        rate_controllers[i]->FinishFrame(
+            static_cast<size_t>(12000 * std::pow(2.0, (26.0 - qps[i]) / 6.0)),
+            is_keyframe, layer);
+      }
+      EXPECT_EQ(qps[0], qps[1]) << "frame " << frame_index;
+      if (layer == 0) {
+        base_layer_qp = qps[0];
+      }
+    }
+    return base_layer_qp;
+  };
+
+  const uint32_t qp = encode_frames(120);
+  EXPECT_TRUE(rate_controllers[0]->UpdateRateControl(
+      GetAllocation(kLoweredBitrate), 30));
+  EXPECT_TRUE(rate_controllers[1]->UpdateRateControl(
+      GetL1T3Allocation(kLoweredBitrate), 30));
+  EXPECT_GT(encode_frames(120), qp);
+}
+
+TEST(D3D12SoftwareRateControllerTest,
+     ThreeTemporalLayersRejectDeliberatelyZeroedLayer) {
+  constexpr uint32_t kBitrate = 1000000u;
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      GetConfig(kBitrate), GetL1T3Allocation(kBitrate),
+      /*num_temporal_layers=*/3, /*min_qp=*/16, /*max_qp=*/51);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+  // The base and the top layer carry bitrate; the middle layer is deliberately
+  // dropped.
+  VideoBitrateAllocation allocation = GetL1T3Allocation(kBitrate);
+  allocation.SetBitrate(0, 1, 0u);
+  EXPECT_FALSE(rate_controller.UpdateRateControl(allocation, 30));
+  // A scalar-default allocation is still split.
+  EXPECT_TRUE(rate_controller.UpdateRateControl(GetAllocation(kBitrate), 30));
+}
+
+TEST(D3D12SoftwareRateControllerTest, TwoTemporalLayersUseBaseLayerQp) {
+  // L1T2 uses fixed delta QP mode with a delta of 0.
+  constexpr uint32_t kBitrate = 1000000u;
+  VideoBitrateAllocation allocation(Bitrate::Mode::kConstant);
+  allocation.SetBitrate(0, 0, kBitrate * 7 / 10);
+  allocation.SetBitrate(0, 1, kBitrate * 3 / 10);
+  auto rate_controller_or_error = D3D12SoftwareRateController::Create(
+      GetConfig(kBitrate), allocation, /*num_temporal_layers=*/2,
+      /*min_qp=*/16, /*max_qp=*/51);
+  ASSERT_TRUE(rate_controller_or_error.has_value());
+  D3D12SoftwareRateController& rate_controller =
+      *rate_controller_or_error.value();
+  uint32_t base_layer_qp = 0;
+  for (int i = 0; i < 120; ++i) {
+    const bool is_keyframe = i == 0;
+    const size_t layer = i % 2;
+    const uint32_t qp =
+        rate_controller.ComputeQp(i * kFrameDuration, is_keyframe, layer);
+    if (layer == 0) {
+      base_layer_qp = qp;
+    } else {
+      EXPECT_EQ(qp, base_layer_qp) << "frame " << i;
+    }
+    rate_controller.FinishFrame(layer == 0 ? 5000 : 3000, is_keyframe, layer);
   }
 }
 

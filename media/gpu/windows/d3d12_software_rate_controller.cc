@@ -13,19 +13,36 @@
 #include "base/numerics/safe_conversions.h"
 #include "media/base/encoder_status.h"
 #include "media/base/video_bitrate_allocation.h"
+#include "media/gpu/gpu_video_encode_accelerator_helpers.h"
+#include "media/gpu/h264_rate_control_util.h"
 #include "media/video/video_encode_accelerator.h"
 
 namespace media {
 
 namespace {
 
+// L1T1, L1T2 and L1T3.
+constexpr size_t kMaxSupportedTemporalLayers = 3;
+static_assert(kMaxSupportedTemporalLayers <=
+              h264_rate_control_util::kMaxNumTemporalLayers);
+
+// TODO(crbug.com/40275246): L1T1 and L1T2 keep the settings of the legacy
+// delegate code, which assigned `false` to the `std::optional<int>`
+// `fixed_delta_qp` (implicitly engaging fixed-delta-QP mode with delta 0) and
+// gave each layer half the frame rate of the layer below. Evaluate switching
+// L1T2 to the settings of L1T3 in a separate CL since it changes L1T2 behavior.
+bool UsesLegacySettings(size_t num_temporal_layers) {
+  return num_temporal_layers <= 2;
+}
+
 void UpdateLayerSettings(H264RateControllerSettings& settings,
                          const VideoBitrateAllocation& bitrate_allocation,
                          uint32_t framerate) {
   const float peak_target_ratio =
       1.0f * bitrate_allocation.GetPeakBps() / bitrate_allocation.GetSumBps();
+  const size_t num_layers = settings.layer_settings.size();
   uint32_t sum_bitrate = 0;
-  for (size_t i = 0; i < settings.layer_settings.size(); ++i) {
+  for (size_t i = 0; i < num_layers; ++i) {
     H264RateControllerLayerSettings& layer = settings.layer_settings[i];
     sum_bitrate += bitrate_allocation.GetBitrateBps(0, i);
     layer.avg_bitrate = sum_bitrate;
@@ -33,9 +50,43 @@ void UpdateLayerSettings(H264RateControllerSettings& settings,
         bitrate_allocation.GetMode() == Bitrate::Mode::kConstant
             ? sum_bitrate
             : base::saturated_cast<uint32_t>(sum_bitrate * peak_target_ratio);
-    layer.frame_rate = framerate / static_cast<float>(1u << i);
+    // Like the bitrate, the frame rate of a layer includes the frames of all
+    // the lower layers, so the top layer runs at `framerate`. The legacy
+    // settings run the base layer at `framerate` instead.
+    const size_t frame_rate_divisor_log2 =
+        UsesLegacySettings(num_layers) ? i : num_layers - 1 - i;
+    layer.frame_rate =
+        framerate / static_cast<float>(1u << frame_rate_divisor_log2);
     layer.hrd_buffer_size = GetSoftwareRateControllerHRDBufferSize(sum_bitrate);
   }
+}
+
+// In per layer mode, the rate controller derives the frame size budget of each
+// temporal layer from the bitrate of that layer alone, so every layer needs a
+// bitrate.
+bool HasBitrateForEveryLayer(const VideoBitrateAllocation& bitrate_allocation,
+                             size_t num_temporal_layers) {
+  for (size_t i = 0; i < num_temporal_layers; ++i) {
+    if (bitrate_allocation.GetBitrateBps(0, i) == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether the whole bitrate is on the base layer, as in an allocation that a
+// caller builds from a scalar bitrate.
+bool IsScalarDefaultShape(const VideoBitrateAllocation& bitrate_allocation,
+                          size_t num_temporal_layers) {
+  if (bitrate_allocation.GetBitrateBps(0, 0) == 0) {
+    return false;
+  }
+  for (size_t i = 1; i < num_temporal_layers; ++i) {
+    if (bitrate_allocation.GetBitrateBps(0, i) != 0) {
+      return false;
+    }
+  }
+  return true;
 }
 
 }  // namespace
@@ -106,10 +157,10 @@ base::TimeDelta RateControllerTimestampMapper::Map(
 // static
 bool D3D12SoftwareRateController::IsSupported(Bitrate::Mode bitrate_mode,
                                               size_t num_temporal_layers) {
-  // TODO(crbug.com/40275246): Support three temporal layers.
   return (bitrate_mode == Bitrate::Mode::kConstant ||
           bitrate_mode == Bitrate::Mode::kVariable) &&
-         num_temporal_layers > 0 && num_temporal_layers <= 2;
+         num_temporal_layers > 0 &&
+         num_temporal_layers <= kMaxSupportedTemporalLayers;
 }
 
 // static
@@ -139,11 +190,18 @@ D3D12SoftwareRateController::Create(
   // Foundation and VAAPI by leaving `gop_max_duration` unbounded so the rate
   // controller does not narrow its correction window mid-GOP.
   settings.gop_max_duration = base::TimeDelta::Max();
-  // TODO(crbug.com/40275246): `fixed_delta_qp` is `std::optional<int>`, and the
-  // legacy delegate code assigned `false` (implicitly engaging fixed-delta-QP
-  // mode with delta 0). Evaluate switching to `std::nullopt` in a separate CL
-  // since it changes L1T2 behavior.
-  settings.fixed_delta_qp = 0;
+  // Fixed delta QP mode only keeps the whole stream within its HRD buffer. L1T3
+  // uses the per layer mode, which also keeps the sub-streams of the lower
+  // temporal layers within their own HRD buffers.
+  if (UsesLegacySettings(num_temporal_layers)) {
+    settings.fixed_delta_qp = 0;
+  }
+  if (!settings.fixed_delta_qp &&
+      !HasBitrateForEveryLayer(bitrate_allocation, num_temporal_layers)) {
+    return base::unexpected(
+        EncoderStatus(EncoderStatus::Codes::kEncoderUnsupportedConfig,
+                      "Temporal layer bitrate is zero"));
+  }
   settings.ease_hrd_reduction = false;
   settings.num_temporal_layers = num_temporal_layers;
   H264RateControllerLayerSettings layer_settings;
@@ -164,14 +222,35 @@ D3D12SoftwareRateController::~D3D12SoftwareRateController() = default;
 bool D3D12SoftwareRateController::UpdateRateControl(
     const VideoBitrateAllocation& bitrate_allocation,
     uint32_t framerate) {
-  if (!IsSupported(bitrate_allocation.GetMode(),
-                   settings_.layer_settings.size()) ||
+  const size_t num_temporal_layers = settings_.layer_settings.size();
+  if (!IsSupported(bitrate_allocation.GetMode(), num_temporal_layers) ||
       bitrate_allocation.GetSumBps() == 0 || framerate == 0) {
     return false;
   }
+  VideoBitrateAllocation allocation = bitrate_allocation;
+  if (!settings_.fixed_delta_qp &&
+      !HasBitrateForEveryLayer(allocation, num_temporal_layers)) {
+    // Split the total of a scalar-default allocation like the allocation at
+    // initialization rather than drop the update. Any other allocation that
+    // lacks a layer bitrate is rejected, and the previous rate stays.
+    if (!IsScalarDefaultShape(bitrate_allocation, num_temporal_layers)) {
+      return false;
+    }
+    const bool is_vbr = allocation.GetMode() == Bitrate::Mode::kVariable;
+    allocation = AllocateBitrateForDefaultEncodingWithBitrates(
+        {bitrate_allocation.GetSumBps()}, num_temporal_layers, is_vbr);
+    if (is_vbr) {
+      allocation.SetPeakBps(bitrate_allocation.GetPeakBps());
+    }
+    // A total of a few bps still leaves a layer without bitrate, so the split
+    // cannot satisfy the per layer mode; the caller keeps the previous rate.
+    if (!HasBitrateForEveryLayer(allocation, num_temporal_layers)) {
+      return false;
+    }
+  }
 
   settings_.frame_rate_max = framerate;
-  UpdateLayerSettings(settings_, bitrate_allocation, framerate);
+  UpdateLayerSettings(settings_, allocation, framerate);
   for (size_t i = 0; i < settings_.layer_settings.size(); ++i) {
     const H264RateControllerLayerSettings& layer = settings_.layer_settings[i];
     rate_controller_.temporal_layers(i).SetBufferParameters(
@@ -188,8 +267,7 @@ uint32_t D3D12SoftwareRateController::ComputeQp(base::TimeDelta frame_timestamp,
   // arrives far below the configured frame rate, and a synthetic timeline
   // would make the rate controller overestimate the bitrate.
   current_timestamp_ = timestamp_mapper_.Map(
-      frame_timestamp,
-      base::Seconds(1) / settings_.layer_settings[0].frame_rate);
+      frame_timestamp, base::Seconds(1) / settings_.frame_rate_max);
 
   H264RateController::Layer& layer =
       rate_controller_.temporal_layers(temporal_idx);

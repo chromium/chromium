@@ -702,12 +702,29 @@ void D3D12VideoEncodeAccelerator::RequestEncodingParametersChange(
     uint32_t framerate,
     const std::optional<gfx::Size>& size) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(child_sequence_checker_);
+  // Split a scalar bitrate across the temporal layers like the allocation at
+  // initialization: the software rate controllers of the delegates take the
+  // bitrate of each layer.
+  VideoBitrateAllocation allocation;
+  if (bitrate.mode() == Bitrate::Mode::kExternal) {
+    allocation = BitrateToBitrateAllocation(bitrate);
+  } else {
+    const size_t num_temporal_layers =
+        config_.spatial_layers.empty()
+            ? 1
+            : config_.spatial_layers[0].num_of_temporal_layers;
+    allocation = AllocateBitrateForDefaultEncodingWithBitrates(
+        {bitrate.target_bps()}, num_temporal_layers,
+        bitrate.mode() == Bitrate::Mode::kVariable);
+    if (bitrate.mode() == Bitrate::Mode::kVariable) {
+      allocation.SetPeakBps(bitrate.peak_bps());
+    }
+  }
   encoder_task_runner_->PostTask(
       FROM_HERE,
       BindOnce(
           &D3D12VideoEncodeAccelerator::RequestEncodingParametersChangeTask,
-          encoder_weak_this_, BitrateToBitrateAllocation(bitrate), framerate,
-          size));
+          encoder_weak_this_, std::move(allocation), framerate, size));
 }
 
 void D3D12VideoEncodeAccelerator::RequestEncodingParametersChange(

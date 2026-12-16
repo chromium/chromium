@@ -10,6 +10,7 @@
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
 #include "media/base/media_util.h"
+#include "media/base/video_bitrate_allocation.h"
 #include "media/base/win/d3d12_mocks.h"
 #include "media/base/win/d3d12_video_mocks.h"
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
@@ -53,6 +54,10 @@ class MockVideoEncoderDelegate : public D3D12VideoEncodeDelegate {
   MOCK_METHOD(size_t, GetMaxNumOfRefFrames, (), (const, override));
   MOCK_METHOD(size_t, GetMaxNumOfManualRefBuffers, (), (const, override));
   MOCK_METHOD(bool, SupportsRateControlReconfiguration, (), (const, override));
+  MOCK_METHOD(bool,
+              UpdateRateControl,
+              (const VideoBitrateAllocation&, uint32_t),
+              (override));
   MOCK_METHOD((base::expected<EncodeResult, EncoderStatus>),
               Encode,
               (D3D12PictureBuffer,
@@ -674,6 +679,202 @@ TEST_F(D3D12VideoEncodeAcceleratorTest, ForwardsVisibleRectToDelegate) {
 
   ASSERT_EQ(factory_ptr->visible_rects_.size(), 1u);
   EXPECT_EQ(factory_ptr->visible_rects_[0], gfx::Rect(kSupportedSize));
+}
+
+// A scalar bitrate reaches the delegate split across the temporal layers like
+// the default allocation, 50%, 20% and 30% for L1T3, with its mode and peak.
+TEST_F(D3D12VideoEncodeAcceleratorTest,
+       SplitsScalarBitrateAcrossTemporalLayers) {
+  auto* d3d12_video_encode_accelerator =
+      static_cast<D3D12VideoEncodeAccelerator*>(
+          video_encode_accelerator_.get());
+
+  // Supports L1T3 and records the allocation of every UpdateRateControl() call.
+  class RecordAllocationFactory : public MockVideoEncoderDelegateFactory {
+   public:
+    std::vector<VideoBitrateAllocation> allocations_;
+
+    std::unique_ptr<D3D12VideoEncodeDelegate> CreateVideoEncodeDelegate(
+        ID3D12VideoDevice3* video_device,
+        VideoCodecProfile profile) override {
+      auto encoder_delegate =
+          MockVideoEncoderDelegateFactory::CreateVideoEncodeDelegate(
+              video_device, profile);
+      ON_CALL(*static_cast<MockVideoEncoderDelegate*>(encoder_delegate.get()),
+              UpdateRateControl(_, _))
+          .WillByDefault(
+              [this](const VideoBitrateAllocation& allocation, uint32_t) {
+                allocations_.push_back(allocation);
+                return true;
+              });
+      return encoder_delegate;
+    }
+
+    VideoEncodeAccelerator::SupportedProfiles GetSupportedProfiles(
+        ID3D12VideoDevice3* video_device,
+        const std::vector<D3D12_VIDEO_ENCODER_CODEC>& codecs) override {
+      auto profiles = MockVideoEncoderDelegateFactory::GetSupportedProfiles(
+          video_device, codecs);
+      profiles.front().scalability_modes.push_back(SVCScalabilityMode::kL1T3);
+      return profiles;
+    }
+  };
+
+  auto factory = std::make_unique<RecordAllocationFactory>();
+  auto* factory_ptr = factory.get();
+  d3d12_video_encode_accelerator->SetEncoderFactoryForTesting(
+      std::move(factory));
+
+  auto supported_profiles =
+      d3d12_video_encode_accelerator->GetSupportedProfiles();
+  ASSERT_FALSE(supported_profiles.empty());
+  auto config = SupportedProfileToConfig(supported_profiles.front());
+  config.spatial_layers = {{
+      .width = config.input_visible_size.width(),
+      .height = config.input_visible_size.height(),
+      .bitrate_bps = config.bitrate.target_bps(),
+      .framerate = config.framerate,
+      .num_of_temporal_layers = 3,
+  }};
+  ASSERT_TRUE(d3d12_video_encode_accelerator
+                  ->Initialize(config, client_.get(), media_log_->Clone())
+                  .is_ok());
+  WaitForEncoderTasksToComplete();
+
+  d3d12_video_encode_accelerator->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(1000000u), 30, std::nullopt);
+  d3d12_video_encode_accelerator->RequestEncodingParametersChange(
+      Bitrate::VariableBitrate(1000000u, 2000000u), 30, std::nullopt);
+  WaitForEncoderTasksToComplete();
+
+  ASSERT_EQ(factory_ptr->allocations_.size(), 2u);
+  for (const VideoBitrateAllocation& allocation : factory_ptr->allocations_) {
+    EXPECT_EQ(allocation.GetBitrateBps(0, 0), 500000u);
+    EXPECT_EQ(allocation.GetBitrateBps(0, 1), 200000u);
+    EXPECT_EQ(allocation.GetBitrateBps(0, 2), 300000u);
+  }
+  EXPECT_EQ(factory_ptr->allocations_[0].GetMode(), Bitrate::Mode::kConstant);
+  EXPECT_EQ(factory_ptr->allocations_[1].GetMode(), Bitrate::Mode::kVariable);
+  EXPECT_EQ(factory_ptr->allocations_[1].GetPeakBps(), 2000000u);
+}
+
+// A scalar bitrate for L1T1 reaches the delegate unchanged: the whole bitrate
+// on the single layer.
+TEST_F(D3D12VideoEncodeAcceleratorTest, KeepsScalarBitrateForL1T1) {
+  auto* d3d12_video_encode_accelerator =
+      static_cast<D3D12VideoEncodeAccelerator*>(
+          video_encode_accelerator_.get());
+
+  class RecordAllocationFactory : public MockVideoEncoderDelegateFactory {
+   public:
+    std::vector<VideoBitrateAllocation> allocations_;
+
+    std::unique_ptr<D3D12VideoEncodeDelegate> CreateVideoEncodeDelegate(
+        ID3D12VideoDevice3* video_device,
+        VideoCodecProfile profile) override {
+      auto encoder_delegate =
+          MockVideoEncoderDelegateFactory::CreateVideoEncodeDelegate(
+              video_device, profile);
+      ON_CALL(*static_cast<MockVideoEncoderDelegate*>(encoder_delegate.get()),
+              UpdateRateControl(_, _))
+          .WillByDefault(
+              [this](const VideoBitrateAllocation& allocation, uint32_t) {
+                allocations_.push_back(allocation);
+                return true;
+              });
+      return encoder_delegate;
+    }
+  };
+
+  auto factory = std::make_unique<RecordAllocationFactory>();
+  auto* factory_ptr = factory.get();
+  d3d12_video_encode_accelerator->SetEncoderFactoryForTesting(
+      std::move(factory));
+
+  auto supported_profiles =
+      d3d12_video_encode_accelerator->GetSupportedProfiles();
+  ASSERT_FALSE(supported_profiles.empty());
+  auto config = SupportedProfileToConfig(supported_profiles.front());
+  ASSERT_TRUE(d3d12_video_encode_accelerator
+                  ->Initialize(config, client_.get(), media_log_->Clone())
+                  .is_ok());
+  WaitForEncoderTasksToComplete();
+
+  d3d12_video_encode_accelerator->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(1000000u), 30, std::nullopt);
+  WaitForEncoderTasksToComplete();
+
+  ASSERT_EQ(factory_ptr->allocations_.size(), 1u);
+  EXPECT_EQ(factory_ptr->allocations_[0].GetBitrateBps(0, 0), 1000000u);
+  EXPECT_EQ(factory_ptr->allocations_[0].GetMode(), Bitrate::Mode::kConstant);
+}
+
+// A scalar bitrate for L1T2 reaches the delegate split 60% / 40%, like the
+// default allocation.
+TEST_F(D3D12VideoEncodeAcceleratorTest, SplitsScalarBitrateForL1T2) {
+  auto* d3d12_video_encode_accelerator =
+      static_cast<D3D12VideoEncodeAccelerator*>(
+          video_encode_accelerator_.get());
+
+  class RecordAllocationFactory : public MockVideoEncoderDelegateFactory {
+   public:
+    std::vector<VideoBitrateAllocation> allocations_;
+
+    std::unique_ptr<D3D12VideoEncodeDelegate> CreateVideoEncodeDelegate(
+        ID3D12VideoDevice3* video_device,
+        VideoCodecProfile profile) override {
+      auto encoder_delegate =
+          MockVideoEncoderDelegateFactory::CreateVideoEncodeDelegate(
+              video_device, profile);
+      ON_CALL(*static_cast<MockVideoEncoderDelegate*>(encoder_delegate.get()),
+              UpdateRateControl(_, _))
+          .WillByDefault(
+              [this](const VideoBitrateAllocation& allocation, uint32_t) {
+                allocations_.push_back(allocation);
+                return true;
+              });
+      return encoder_delegate;
+    }
+
+    VideoEncodeAccelerator::SupportedProfiles GetSupportedProfiles(
+        ID3D12VideoDevice3* video_device,
+        const std::vector<D3D12_VIDEO_ENCODER_CODEC>& codecs) override {
+      auto profiles = MockVideoEncoderDelegateFactory::GetSupportedProfiles(
+          video_device, codecs);
+      profiles.front().scalability_modes.push_back(SVCScalabilityMode::kL1T2);
+      return profiles;
+    }
+  };
+
+  auto factory = std::make_unique<RecordAllocationFactory>();
+  auto* factory_ptr = factory.get();
+  d3d12_video_encode_accelerator->SetEncoderFactoryForTesting(
+      std::move(factory));
+
+  auto supported_profiles =
+      d3d12_video_encode_accelerator->GetSupportedProfiles();
+  ASSERT_FALSE(supported_profiles.empty());
+  auto config = SupportedProfileToConfig(supported_profiles.front());
+  config.spatial_layers = {{
+      .width = config.input_visible_size.width(),
+      .height = config.input_visible_size.height(),
+      .bitrate_bps = config.bitrate.target_bps(),
+      .framerate = config.framerate,
+      .num_of_temporal_layers = 2,
+  }};
+  ASSERT_TRUE(d3d12_video_encode_accelerator
+                  ->Initialize(config, client_.get(), media_log_->Clone())
+                  .is_ok());
+  WaitForEncoderTasksToComplete();
+
+  d3d12_video_encode_accelerator->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(1000000u), 30, std::nullopt);
+  WaitForEncoderTasksToComplete();
+
+  ASSERT_EQ(factory_ptr->allocations_.size(), 1u);
+  EXPECT_EQ(factory_ptr->allocations_[0].GetBitrateBps(0, 0), 600000u);
+  EXPECT_EQ(factory_ptr->allocations_[0].GetBitrateBps(0, 1), 400000u);
+  EXPECT_EQ(factory_ptr->allocations_[0].GetMode(), Bitrate::Mode::kConstant);
 }
 
 // The upload layout must be computed in bytes: a 10-bit plane holds two bytes
