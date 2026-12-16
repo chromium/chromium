@@ -80,6 +80,7 @@ source_set("unit_tests") {
     "//components/image_fetcher/core",
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/authentication/ui_bundled/signin:constants",
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
     "//ios/chrome/browser/drive/model:drive_list",
@@ -110,6 +111,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
   ]
 }
 
