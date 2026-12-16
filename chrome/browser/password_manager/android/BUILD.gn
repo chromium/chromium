@@ -146,7 +146,6 @@ android_library("java") {
     "//components/signin/public/android:java",
     "//components/strings:components_strings_grd",
     "//components/sync/android:sync_java",
-    "//components/sync/protocol:protocol_java",
     "//components/user_prefs/android:java",
     "//content/public/android:content_java",
     "//third_party/android_deps:protobuf_lite_runtime_java",

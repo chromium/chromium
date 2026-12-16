@@ -142,7 +142,6 @@ robolectric_library("junit") {
     "//components/favicon/android:java",
     "//components/image_fetcher:java",
     "//components/ukm/android:java",
-    "//components/url_formatter/android:url_formatter_java",
     "//content/public/android:content_java",
     "//content/public/common:common_java",
     "//third_party/androidx:androidx_annotation_annotation_java",

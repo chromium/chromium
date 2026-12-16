@@ -94,7 +94,6 @@ robolectric_library("junit") {
     "//base/test:test_support_java",
     "//cc:cc_java",
     "//components/url_formatter/android:url_formatter_java",
-    "//content/public/android:content_java",
     "//third_party/androidx:androidx_appcompat_appcompat_java",
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/androidx:androidx_test_core_java",

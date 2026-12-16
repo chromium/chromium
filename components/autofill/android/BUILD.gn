@@ -355,7 +355,6 @@ android_library("payments_autofill_java") {
     "java/src/org/chromium/components/autofill/payments/TouchToFillDisplayOptions.java",
   ]
   deps = [
-    "//components/autofill/core/browser/data_model/payments:mojo_bindings_java",
     "//third_party/android_deps:guava_android_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",

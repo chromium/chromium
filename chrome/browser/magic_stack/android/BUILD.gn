@@ -91,7 +91,6 @@ robolectric_library("junit") {
     ":java_resources",
     "//base:base_java",
     "//base:base_java_test_support",
-    "//base:base_java_test_support_uncommon",
     "//base:base_junit_test_support",
     "//base:base_shared_preferences_java",
     "//chrome/android:chrome_java",
@@ -102,7 +101,6 @@ robolectric_library("junit") {
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/segmentation_platform:client_util_java",
-    "//chrome/browser/segmentation_platform:factory_java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
     "//chrome/browser/util:java",
@@ -120,7 +118,6 @@ robolectric_library("junit") {
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/androidx:androidx_fragment_fragment_java",
-    "//third_party/androidx:androidx_lifecycle_lifecycle_common_java",
     "//third_party/androidx:androidx_preference_preference_java",
     "//third_party/androidx:androidx_recyclerview_recyclerview_java",
     "//third_party/androidx:androidx_test_core_java",
@@ -130,6 +127,5 @@ robolectric_library("junit") {
     "//ui/android:ui_java_test_support",
     "//ui/android:ui_no_recycler_view_java",
     "//ui/android:ui_recycler_view_java",
-    "//url:gurl_java",
   ]
 }

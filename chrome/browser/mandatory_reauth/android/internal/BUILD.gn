@@ -61,7 +61,6 @@ robolectric_library("junit") {
     "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//chrome/browser/mandatory_reauth/android:java",
-    "//chrome/test/android:chrome_java_unit_test_support",
     "//components/autofill/android:main_autofill_java",
     "//components/browser_ui/bottomsheet/android:java",
     "//third_party/androidx:androidx_test_espresso_espresso_core_java",

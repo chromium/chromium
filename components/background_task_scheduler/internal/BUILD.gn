@@ -24,7 +24,6 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//build/android:build_java",
-      "//components/background_task_scheduler:background_task_scheduler_task_ids_java",
       "//components/background_task_scheduler:public_java",
       "//content/public/android:content_main_dex_java",
       "//third_party/androidx:androidx_annotation_annotation_java",

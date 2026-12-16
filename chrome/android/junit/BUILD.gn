@@ -965,10 +965,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/fullscreen/ImmersiveModeMetricsUnitTest.java",
     ]
 
-    deps = [
-      ":chrome_junit_tests_helper",
-      "//ui/android:ui_android_features_java",
-    ]
+    deps = [ ":chrome_junit_tests_helper" ]
   }
 
   robolectric_library(
@@ -1419,7 +1416,6 @@ if (is_android) {
       "//chrome/browser/actor/android:java",
       "//chrome/browser/tabpersistence:java",
       "//components/split_tabs:split_tabs_java",
-      "//components/tabs/public/android:java",
       "//components/visited_url_ranking/public:public_java",
     ]
   }
@@ -1572,7 +1568,6 @@ if (is_android) {
     deps = [
       ":chrome_junit_tests_helper",
       "//base:base_junit_test_support",
-      "//base:holder_java",
       "//chrome/android:chrome_java",
       "//chrome/browser/actor/android:java",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android:java",
@@ -1897,9 +1892,6 @@ if (is_android) {
       "src/org/chromium/chrome/browser/screenshotprovider/ScreenshotInvocationStateUnitTest.java",
       "src/org/chromium/chrome/browser/screenshotprovider/ScreenshotUriProviderUnitTest.java",
     ]
-    deps = [
-      ":chrome_junit_tests_helper",
-      "//base:holder_java",
-    ]
+    deps = [ ":chrome_junit_tests_helper" ]
   }
 }

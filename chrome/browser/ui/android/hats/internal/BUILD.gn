@@ -95,9 +95,7 @@ android_library("controller_java") {
     "//base:base_java",
     "//chrome/browser/android/lifecycle:java",
     "//chrome/browser/profiles/android:java",
-    "//content/public/android:content_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
-    "//ui/android:ui_java",
   ]
 }
 

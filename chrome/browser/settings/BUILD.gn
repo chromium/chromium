@@ -8,7 +8,6 @@ import("//third_party/jni_zero/jni_zero.gni")
 
 android_library_factory("factory_java") {
   deps = [
-    ":settings_in_tab_java",
     "//base:tasks_java",
     "//chrome/browser/flags:java",
     "//components/browser_ui/settings/android:java",

@@ -30,7 +30,6 @@ android_library("java") {
     "//components/embedder_support/android:web_contents_delegate_java",
     "//content/public/android:content_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
-    "//ui/android:ui_java",
   ]
 }
 
@@ -44,7 +43,6 @@ android_library("factory_java") {
     ":java",
     "internal:internal_java",
     "//base:resetters_java",
-    "//content/public/android:content_java",
     "//ui/android:ui_java",
   ]
 }

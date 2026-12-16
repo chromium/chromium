@@ -61,7 +61,6 @@ android_library("java") {
     "//content/public/android:content_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",
-    "//ui/base/mojom:mojom_java",
     "//url:gurl_java",
   ]
 }
@@ -109,7 +108,6 @@ robolectric_library("junit") {
     "//chrome/browser/tab_group_sync:factory_java",
     "//chrome/browser/tab_group_sync:features_java",
     "//chrome/browser/tabmodel:java",
-    "//chrome/test/android:chrome_java_unit_test_support",
     "//components/browser_ui/bottomsheet/android:java",
     "//components/feature_engagement/public:public_java",
     "//components/saved_tab_groups/public:java",
@@ -120,7 +118,6 @@ robolectric_library("junit") {
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
-    "//ui/android:ui_java",
     "//url:gurl_java",
     "//url:gurl_junit_test_support",
   ]

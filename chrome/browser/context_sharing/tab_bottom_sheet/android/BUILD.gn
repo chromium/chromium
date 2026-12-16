@@ -126,7 +126,6 @@ android_library("java") {
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/jni_zero:jni_zero_java",
-    "//third_party/metrics_proto:metrics_proto_java",
     "//ui/android:ui_java",
     "//url:gurl_java",
   ]
@@ -162,7 +161,6 @@ robolectric_library("junit") {
     "//chrome/browser/android/lifecycle:java",
     "//chrome/browser/context_sharing/tab_bottom_sheet/public/android:java",
     "//chrome/browser/flags:java",
-    "//chrome/browser/glic:metrics_java",
     "//chrome/browser/glic:public_java",
     "//chrome/browser/keyboard_accessory/android/java",
     "//chrome/browser/ui/android/layouts:java",

@@ -140,7 +140,6 @@ robolectric_library("junit") {
     "//components/payments/content/android/ui:payments_java_test_support",
     "//components/signin/public/android:java",
     "//components/signin/public/android:signin_java_test_support",
-    "//content/public/android:content_java",
     "//third_party/androidx:androidx_test_core_java",
     "//third_party/androidx:androidx_test_espresso_espresso_core_java",
     "//third_party/hamcrest:hamcrest_core_java",

@@ -29,6 +29,5 @@ android_library("java") {
     "//chrome/browser/tabmodel:java",
     "//content/public/android:content_full_java",
     "//third_party/android_deps:kotlin_stdlib_java",
-    "//ui/android:ui_java",
   ]
 }

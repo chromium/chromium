@@ -151,7 +151,6 @@ android_library("service_impl_java") {
   ]
   deps = [
     ":feature_list_java",
-    ":service_java",
     "//base:base_java",
     "//build/android:build_java",
     "//components/payments/mojom:mojom_java",
@@ -246,7 +245,6 @@ android_library("full_java") {
     "//ui/android:ui_no_recycler_view_java",
     "//url:gurl_java",
     "//url/mojom:url_mojom_gurl_java",
-    "//url/mojom:url_mojom_origin_java",
   ]
   srcjar_deps = [
     ":jni_headers",

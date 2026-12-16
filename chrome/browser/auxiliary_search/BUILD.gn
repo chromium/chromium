@@ -267,7 +267,6 @@ robolectric_library("junit") {
     "//base:callback_java",
     "//base:service_loader_java",
     "//base:time_utils_java",
-    "//base:tristate_java",
     "//chrome/browser/android/lifecycle:java",
     "//chrome/browser/auxiliary_search/proto:proto_java",
     "//chrome/browser/flags:java",
