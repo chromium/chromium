@@ -2379,6 +2379,33 @@ base::expected<OperandDescriptor, std::string> ValidatePool2dAndInferOutput(
           input_height, input_width, window_height, window_width,
           attributes.padding, attributes.strides, attributes.dilations, label));
 
+  // Pooling excludes padded elements from the reduction, so every output
+  // window must overlap at least one real input element
+  // (https://github.com/webmachinelearning/webnn/issues/986).
+  //
+  // Dilations must not exceed the input size; otherwise consecutive window
+  // taps can step over the entire input and sample zero real elements.
+  if (attributes.dilations.height > input_height ||
+      attributes.dilations.width > input_width) {
+    return base::unexpected(ErrorWithLabel(
+        label, "Dilations should not be larger than the input size."));
+  }
+
+  // Padding on each side must be smaller than the effective (dilated) window
+  // size; otherwise boundary windows lie entirely in padding.
+  const uint64_t effective_window_height =
+      uint64_t{window_height - 1} * attributes.dilations.height + 1;
+  const uint64_t effective_window_width =
+      uint64_t{window_width - 1} * attributes.dilations.width + 1;
+  if (attributes.padding.beginning.height >= effective_window_height ||
+      attributes.padding.ending.height >= effective_window_height ||
+      attributes.padding.beginning.width >= effective_window_width ||
+      attributes.padding.ending.width >= effective_window_width) {
+    return base::unexpected(ErrorWithLabel(
+        label,
+        "Padding should be smaller than the effective window dimensions."));
+  }
+
   const uint32_t floor_output_height =
       base::ClampFloor<uint32_t>(output_sizes.height);
   const uint32_t ceil_output_height =
@@ -2431,6 +2458,21 @@ base::expected<OperandDescriptor, std::string> ValidatePool2dAndInferOutput(
         break;
     }
   }
+
+  // The last pooling window must start before the end of the real input so
+  // that ceil rounding or explicit outputSizes cannot produce trailing
+  // pure-padding windows
+  // (https://github.com/webmachinelearning/webnn/issues/986).
+  CHECK_GT(output_height, 0u);
+  CHECK_GT(output_width, 0u);
+  if (uint64_t{output_height - 1} * attributes.strides.height >=
+          uint64_t{input_height} + attributes.padding.beginning.height ||
+      uint64_t{output_width - 1} * attributes.strides.width >=
+          uint64_t{input_width} + attributes.padding.beginning.width) {
+    return base::unexpected(ErrorWithLabel(
+        label, "The last pooling window must overlap the input tensor."));
+  }
+
   // The layout option specifies the layout format of the output tensor.
   std::vector<uint32_t> output_shape;
   switch (attributes.layout) {

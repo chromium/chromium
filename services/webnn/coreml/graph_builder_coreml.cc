@@ -5046,24 +5046,15 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForPool2d(
     return NewNotSupportedError("Unsupported dilations.");
   }
 
-  // TODO(crbug.com/591863283): Core ML / libBNNS does not support pooling
-  // padding larger than or equal to the window dimensions. When wrapped in NHWC
-  // layout transposes, top or bottom padding larger than the window height
-  // triggers an out-of-bounds read in libBNNS during dispatch, and padding >=
-  // window dimensions produces incorrect outputs (e.g., NaN for averagePool2d
-  // and -inf for maxPool2d). Remove this check if the WebNN spec restricts
-  // pool2d padding in backend-agnostic validation.
-  if (operation.padding->beginning->height >=
-          operation.window_dimensions->height ||
-      operation.padding->ending->height >=
-          operation.window_dimensions->height ||
-      operation.padding->beginning->width >=
-          operation.window_dimensions->width ||
-      operation.padding->ending->width >= operation.window_dimensions->width) {
-    return NewNotSupportedError(
-        "Unsupported padding for pooling, padding must be smaller than window "
-        "dimensions.");
-  }
+  // Guaranteed by `ValidatePool2dAndInferOutput()` (with dilations == 1).
+  CHECK_LT(operation.padding->beginning->height,
+           operation.window_dimensions->height);
+  CHECK_LT(operation.padding->ending->height,
+           operation.window_dimensions->height);
+  CHECK_LT(operation.padding->beginning->width,
+           operation.window_dimensions->width);
+  CHECK_LT(operation.padding->ending->width,
+           operation.window_dimensions->width);
 
   static constexpr char kParamKernelSizes[] = "kernel_sizes";
   static constexpr char kParamStrides[] = "strides";
@@ -5106,27 +5097,15 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForPool2d(
       is_ceil = true;
 
       // https://apple.github.io/coremltools/source/coremltools.converters.mil.mil.ops.defs.html#coremltools.converters.mil.mil.ops.defs.iOS15.pool.avg_pool
-      // CoreML makes D_out[i] = D_out[i] - 1 when below conditions are met.
-      bool height_mismatch =
-          (output_height - 1) * operation.strides->height >=
-              input_height + operation.padding->beginning->height &&
-          (operation.padding->beginning->height +
-               operation.padding->ending->height >
-           0);
-
-      bool width_mismatch =
-          (output_width - 1) * operation.strides->width >=
-              input_width + operation.padding->beginning->width &&
-          (operation.padding->beginning->width +
-               operation.padding->ending->width >
-           0);
-      // TODO: crbug.com/501476566: Support ceil roundingType when output shape
-      // mismatches.
-      if (height_mismatch || width_mismatch) {
-        return NewNotSupportedError(
-            "Unsupported ceil roundingType for pooling, CoreML would drop the "
-            "last window resulting in a shape mismatch.");
-      }
+      // CoreML drops the last window (`D_out[i] - 1`) when
+      // `(output - 1) * stride >= input + beginning_padding`, which is
+      // disallowed by `ValidatePool2dAndInferOutput()`.
+      CHECK_GT(output_height, 0);
+      CHECK_GT(output_width, 0);
+      CHECK_LT((output_height - 1) * operation.strides->height,
+               input_height + operation.padding->beginning->height);
+      CHECK_LT((output_width - 1) * operation.strides->width,
+               input_width + operation.padding->beginning->width);
 
       // TODO: crbug.com/334914466: Core ML requires padding to be symmetric if
       // `ceil_mode` is true.
