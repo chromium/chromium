@@ -1,12 +1,15 @@
 caption: Fetch keepalive duration on Shutdown
-default: 0
+default: null
 desc: |-
-  Controls the duration (in seconds) allowed for keepalive requests on browser shutdown.
+  Controls the duration (in seconds) allowed for keepalive requests (https://fetch.spec.whatwg.org/#request-keepalive-flag) on browser shutdown.
 
-        When specified, browser shutdown can be blocked up to the specified seconds,
-        to process keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) requests.
+  If this policy is set to 0, browser shutdown is not delayed for this profile's keepalive requests.
 
-        The default value (0) means this feature is disabled.
+  If this policy is set to a value from 1 to 5, browser shutdown can be delayed up to that many seconds after the profile's last window closes to finish in-flight keepalive requests.
+
+  If this policy is left unset, the browser's default shutdown behavior applies (which may keep the browser process alive for up to 30 seconds after the last window closes to finish in-flight keepalive requests). Administrators who need the browser process to exit immediately should explicitly set this policy to 0.
+
+  Because this is a per-profile policy, when multiple profiles are open each profile's value applies to its own requests, and the browser process remains alive until all profiles' active holds complete or expire.
 example_value: 1
 features:
   dynamic_refresh: true
