@@ -1,0 +1,6 @@
+Tests that resuming from a debugger pause does not run pending cross-origin microtasks while the paused script is still on the stack.
+[
+    [0] : after-debugger
+    [1] : iframe-microtask
+]
+

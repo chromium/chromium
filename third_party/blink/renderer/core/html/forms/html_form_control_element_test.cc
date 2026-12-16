@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/page/validation_message_client.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
@@ -126,7 +127,8 @@ TEST_F(HTMLFormControlElementTest, UpdateValidationMessageSkippedIfPrinting) {
   Page::OrdinaryPages().insert(&GetPage());
 
   auto* input = To<HTMLInputElement>(GetElementById("input"));
-  ScopedPagePauser pauser;  // print() pauses the page.
+  // print() pauses the page.
+  ScopedPagePauser pauser(GetPage().GetAgentGroupScheduler().Isolate());
   input->reportValidity();
   EXPECT_FALSE(validation_message_client->IsValidationMessageVisible(*input));
 }

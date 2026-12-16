@@ -477,7 +477,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
   // Paused nested rendering before an outer BeginMainFrame (kPendingFrame) must
   // be ignored and leave the pending frame and widget render state untouched.
   {
-    ScopedPagePauser pauser;
+    ScopedPagePauser pauser(window.GetIsolate());
     ASSERT_TRUE(window.IsContextPaused());
     widget.BeginMainFrame(nested_args);
     EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
@@ -500,7 +500,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
   // Paused nested rendering while already in kRenderingFrame must neither
   // overwrite outer frame metadata nor transition out of kRenderingFrame.
   {
-    ScopedPagePauser pauser;
+    ScopedPagePauser pauser(window.GetIsolate());
     ASSERT_TRUE(window.IsContextPaused());
     EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
     widget.BeginMainFrame(nested_args);

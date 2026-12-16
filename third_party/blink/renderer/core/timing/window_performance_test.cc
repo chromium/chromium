@@ -2384,7 +2384,7 @@ class NestedRenderingModalEventListener final : public NativeEventListener {
                             AtomicString("background-color: blue;"));
       LocalDOMWindow* window = target_->GetDocument().domWindow();
       DOMWindowPerformance::performance(*window)->WillShowModalDialog();
-      ScopedPagePauser pauser;
+      ScopedPagePauser pauser(window->GetIsolate());
       EXPECT_TRUE(window->IsContextPaused());
       viz::BeginFrameArgs args;
       args.frame_time = base::TimeTicks::Now();

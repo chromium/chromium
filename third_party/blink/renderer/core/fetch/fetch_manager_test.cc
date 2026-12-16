@@ -1819,7 +1819,7 @@ TEST_F(FetchManagerIntegrityTest,
   ScriptPromise<Response> promise = StartIntegrityFetch(
       scope, String(), /*signal=*/nullptr, V8RequestRedirect::Enum::kManual);
   ASSERT_TRUE(frame_client->last_loader());
-  std::optional<ScopedPagePauser> pauser(std::in_place);
+  std::optional<ScopedPagePauser> pauser(std::in_place, scope.GetIsolate());
   EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
       KURL(kRedirectUrl), CreateRedirectResponse(kEmptyBodySha256Base64)));
   // Flush pending unfrozen tasks so any eager settlement would have run; no
@@ -1847,7 +1847,7 @@ TEST_F(FetchManagerIntegrityTest,
       StartIntegrityFetch(scope, kMatchingIntegrity, /*signal=*/nullptr,
                           V8RequestRedirect::Enum::kManual);
   ASSERT_TRUE(frame_client->last_loader());
-  std::optional<ScopedPagePauser> pauser(std::in_place);
+  std::optional<ScopedPagePauser> pauser(std::in_place, scope.GetIsolate());
   EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
       KURL(kRedirectUrl), CreateRedirectResponse()));
 
@@ -1869,7 +1869,7 @@ TEST_F(FetchManagerIntegrityTest,
   ScriptPromise<Response> promise = StartIntegrityFetch(
       scope, String(), controller->signal(), V8RequestRedirect::Enum::kManual);
   ASSERT_TRUE(frame_client->last_loader());
-  std::optional<ScopedPagePauser> pauser(std::in_place);
+  std::optional<ScopedPagePauser> pauser(std::in_place, scope.GetIsolate());
   EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
       KURL(kRedirectUrl), CreateRedirectResponse(kEmptyBodySha256Base64)));
 

@@ -1358,33 +1358,43 @@ bool MainThreadSchedulerImpl::PolicyNeedsUpdateForTesting() {
 void MainThreadSchedulerImpl::PerformMicrotaskCheckpoint() {
   TRACE_EVENT("toplevel", "BlinkScheduler_PerformMicrotaskCheckpoint");
 
-  // This will fallback to execute the microtask checkpoint for the
-  // default EventLoop for the isolate.
-  if (isolate())
-    EventLoop::PerformIsolateGlobalMicrotasksCheckpoint(isolate());
+  // Re-run a pass if a microtask entered and exited a scripted deferral scope
+  // (e.g., `Promise.resolve().then(() => window.print())`), so microtasks
+  // queued onto the isolate-global queue or earlier-visited Agents during the
+  // pause are not left stranded.
+  do {
+    EventLoop::ClearDeferredMicrotaskCheckpointPending();
 
-  // Perform a microtask checkpoint for each AgentSchedulingGroup. This
-  // really should only be the ones that are not frozen but AgentSchedulingGroup
-  // does not have that concept yet.
-  // TODO(dtapuska): Move this to EndAgentGroupSchedulerScope so that we only
-  // run the microtask checkpoint for a given AgentGroupScheduler.
-  //
-  // This code is performance sensitive so we do not wish to allocate
-  // memory, use an inline vector of 10. 10 is an appropriate size as typically
-  // we only see a few AgentGroupSchedulers (this will change in the future).
-  // We use an inline HeapVector here because cloning to a HeapHashSet was
-  // causing floating garbage even with ClearCollectionScope. See
-  // crbug.com/1376394.
-  HeapVector<Member<AgentGroupSchedulerImpl>, 10> schedulers;
-  for (AgentGroupSchedulerImpl* scheduler :
-       *main_thread_only().agent_group_schedulers) {
-    schedulers.push_back(scheduler);
-  }
-  for (AgentGroupSchedulerImpl* agent_group_scheduler : schedulers) {
-    DCHECK(main_thread_only().agent_group_schedulers->Contains(
-        agent_group_scheduler));
-    agent_group_scheduler->PerformMicrotaskCheckpoint();
-  }
+    // This will fallback to execute the microtask checkpoint for the
+    // default EventLoop for the isolate.
+    if (isolate()) {
+      EventLoop::PerformIsolateGlobalMicrotasksCheckpoint(isolate());
+    }
+
+    // Perform a microtask checkpoint for each AgentSchedulingGroup. This
+    // really should only be the ones that are not frozen but
+    // AgentSchedulingGroup does not have that concept yet.
+    // TODO(dtapuska): Move this to EndAgentGroupSchedulerScope so that we only
+    // run the microtask checkpoint for a given AgentGroupScheduler.
+    //
+    // This code is performance sensitive so we do not wish to allocate
+    // memory, use an inline vector of 10. 10 is an appropriate size as
+    // typically we only see a few AgentGroupSchedulers (this will change in
+    // the future). We use an inline HeapVector here because cloning to a
+    // HeapHashSet was causing floating garbage even with ClearCollectionScope.
+    // See crbug.com/1376394.
+    HeapVector<Member<AgentGroupSchedulerImpl>, 10> schedulers;
+    for (AgentGroupSchedulerImpl* scheduler :
+         *main_thread_only().agent_group_schedulers) {
+      schedulers.push_back(scheduler);
+    }
+    for (AgentGroupSchedulerImpl* agent_group_scheduler : schedulers) {
+      DCHECK(main_thread_only().agent_group_schedulers->Contains(
+          agent_group_scheduler));
+      agent_group_scheduler->PerformMicrotaskCheckpoint();
+    }
+  } while (EventLoop::HasDeferredMicrotaskCheckpointPending() &&
+           !EventLoop::IsMainThreadMicrotaskCheckpointDeferred());
 }
 
 // static
@@ -2730,8 +2740,14 @@ void MainThreadSchedulerImpl::OnTaskCompleted(
     base::LazyNow* lazy_now) {
   TRACE_EVENT("renderer.scheduler", "BlinkScheduler_OnTaskCompleted");
 
-  // Microtasks may detach the task queue and invalidate |queue|.
-  PerformMicrotaskCheckpoint();
+  // Defer microtask checkpoints while an EventLoop::ScopedDeferMicrotasks is
+  // active (e.g., scripted window.print() or a DevTools pause nested run loop),
+  // so cross-Agent microtasks cannot run while the outer script is still on the
+  // call stack.
+  if (!EventLoop::IsMainThreadMicrotaskCheckpointDeferred()) {
+    // Microtasks may detach the task queue and invalidate |queue|.
+    PerformMicrotaskCheckpoint();
+  }
 
   task_timing->RecordTaskEnd(lazy_now);
 

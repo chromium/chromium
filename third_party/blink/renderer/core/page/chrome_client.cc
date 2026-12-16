@@ -99,7 +99,7 @@ static bool OpenJavaScriptDialog(LocalFrame* frame,
   // Suspend pages in case the client method runs a new event loop that would
   // otherwise cause the load to continue while we're in the middle of
   // executing JavaScript.
-  ScopedPagePauser pauser;
+  ScopedPagePauser pauser(frame->DomWindow()->GetIsolate());
   probe::WillRunJavaScriptDialog(frame);
   bool result = delegate();
   probe::DidRunJavaScriptDialog(frame);
@@ -280,7 +280,7 @@ bool ChromeClient::Print(LocalFrame* frame) {
   // otherwise cause the load to continue while we're in the middle of
   // executing JavaScript.
   // TODO(crbug.com/956832): Remove this when it is safe to do so.
-  ScopedPagePauser pauser;
+  ScopedPagePauser pauser(frame->DomWindow()->GetIsolate());
 
   PrintDelegate(frame);
   return true;

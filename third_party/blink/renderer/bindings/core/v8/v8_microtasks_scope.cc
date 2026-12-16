@@ -4,28 +4,39 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 
-#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 
 namespace blink {
 
-// static
-template <>
-v8::MicrotasksScope::Type
-V8MicrotasksScope<MicrotasksScopeMode::kDoNotRunMicrotasks>::EffectiveMode(
-    ExecutionContext*) {
-  return MicrotasksScopeMode::kDoNotRunMicrotasks;
+V8RunMicrotasksScope::V8RunMicrotasksScope(ExecutionContext* execution_context)
+    : V8RunMicrotasksScope(execution_context, execution_context->GetAgent()) {}
+
+V8RunMicrotasksScope::V8RunMicrotasksScope(ExecutionContext* execution_context,
+                                           Agent* agent)
+    : deferred_agent_(agent->event_loop()->ShouldDeferMicrotaskCheckpoints()
+                          ? agent
+                          : nullptr),
+      scope_(execution_context->GetIsolate(),
+             agent->event_loop()->microtask_queue(),
+             deferred_agent_ ? v8::MicrotasksScope::kDoNotRunMicrotasks
+                             : v8::MicrotasksScope::kRunMicrotasks) {
+  if (deferred_agent_) [[unlikely]] {
+    deferred_agent_->event_loop()->IncrementDeferredMicrotasksScopeDepth();
+  }
+}
+
+void V8RunMicrotasksScope::DecrementDeferredDepth() {
+  deferred_agent_->event_loop()->DecrementDeferredMicrotasksScopeDepth();
 }
 
 // static
-template <>
-v8::MicrotasksScope::Type
-V8MicrotasksScope<MicrotasksScopeMode::kRunMicrotasks>::EffectiveMode(
-    ExecutionContext* execution_context) {
-  return ToEventLoop(execution_context).AreMicrotasksPaused()
-             ? MicrotasksScopeMode::kDoNotRunMicrotasks
-             : MicrotasksScopeMode::kRunMicrotasks;
+int V8RunMicrotasksScope::GetCurrentDepth(ExecutionContext* execution_context) {
+  scheduler::EventLoop& event_loop =
+      *execution_context->GetAgent()->event_loop();
+  return event_loop.microtask_queue()->GetMicrotasksScopeDepth() +
+         event_loop.DeferredMicrotasksScopeDepth();
 }
 
 }  // namespace blink

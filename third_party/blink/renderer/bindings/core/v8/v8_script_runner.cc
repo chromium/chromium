@@ -82,7 +82,6 @@
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/loader/fetch/cached_metadata.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/cached_metadata_handler.h"
-#include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
@@ -352,13 +351,6 @@ void AddFunctionWorldAnnotations(perfetto::EventContext& ctx,
     return;
   }
   AddWorldAnnotations(ctx, script_state->World());
-}
-
-int GetMicrotasksScopeDepth(v8::Isolate* isolate,
-                            v8::MicrotaskQueue* microtask_queue) {
-  if (microtask_queue)
-    return microtask_queue->GetMicrotasksScopeDepth();
-  return v8::MicrotasksScope::GetCurrentDepth(isolate);
 }
 
 void DelayedProduceCodeCacheTask(ScriptState* script_state,
@@ -778,8 +770,7 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::RunCompiledScript(
     return v8::MaybeLocal<v8::Value>();
   }
 
-  v8::MicrotaskQueue* microtask_queue = ToMicrotaskQueue(context);
-  if (GetMicrotasksScopeDepth(isolate, microtask_queue) > kMaxRecursionDepth) {
+  if (V8RunMicrotasksScope::GetCurrentDepth(context) > kMaxRecursionDepth) {
     return ThrowStackOverflowExceptionIfNeeded(context);
   }
 
@@ -1053,8 +1044,7 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallAsConstructor(
     return v8::MaybeLocal<v8::Value>();
   }
 
-  v8::MicrotaskQueue* microtask_queue = ToMicrotaskQueue(context);
-  int depth = GetMicrotasksScopeDepth(isolate, microtask_queue);
+  int depth = V8RunMicrotasksScope::GetCurrentDepth(context);
   if (depth >= kMaxRecursionDepth) {
     return ThrowStackOverflowExceptionIfNeeded(context);
   }
@@ -1118,8 +1108,7 @@ v8::MaybeLocal<v8::Value> V8ScriptRunner::CallFunction(
     return v8::MaybeLocal<v8::Value>();
   }
 
-  v8::MicrotaskQueue* microtask_queue = ToMicrotaskQueue(context);
-  int depth = GetMicrotasksScopeDepth(isolate, microtask_queue);
+  int depth = V8RunMicrotasksScope::GetCurrentDepth(context);
   if (depth >= kMaxRecursionDepth) {
     return ThrowStackOverflowExceptionIfNeeded(context);
   }

@@ -20,14 +20,19 @@
 
 #include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 
+#include "base/feature_list.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-isolate.h"
 
 namespace blink {
+
+BASE_FEATURE(kDeferMicrotasksInScopedPagePauserWithScript,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -35,7 +40,26 @@ unsigned g_suspension_count = 0;
 
 }  // namespace
 
-ScopedPagePauser::ScopedPagePauser(Page* primary_page) {
+ScopedPagePauser::ScopedMicrotaskDeferral::ScopedMicrotaskDeferral(
+    v8::Isolate* isolate) {
+  if (isolate && isolate->InContext() &&
+      base::FeatureList::IsEnabled(
+          kDeferMicrotasksInScopedPagePauserWithScript)) {
+    deferral_.emplace();
+  }
+}
+
+ScopedPagePauser::ScopedMicrotaskDeferral::~ScopedMicrotaskDeferral() = default;
+
+ScopedPagePauser::ScopedPagePauser(v8::Isolate* isolate, Page* primary_page)
+    : isolate_(isolate),
+      // Defer microtask checkpoints if entered while JavaScript is on the stack
+      // (e.g., scripted window.print(), alert(), or a DevTools breakpoint
+      // pause) to prevent microtasks from running during nested event loops.
+      // Initialized before `g_suspension_count` so a nested pauser entered from
+      // script still defers even if an outer pauser was created without JS on
+      // the stack.
+      microtask_deferral_(isolate) {
   if (++g_suspension_count > 1) {
     return;
   }
@@ -48,13 +72,19 @@ ScopedPagePauser::ScopedPagePauser(Page* primary_page) {
                       : nullptr;
 }
 
-ScopedPagePauser::ScopedPagePauser() : ScopedPagePauser(nullptr) {}
-
 ScopedPagePauser::~ScopedPagePauser() {
   if (--g_suspension_count > 0) {
     return;
   }
 
+  // Unpausing synchronously undefers NavigationBodyLoader, which can trigger
+  // parsing and microtask checkpoints. Stack-allocated pausers entered from JS
+  // are already covered by `microtask_deferral_`, but a heap-allocated pauser
+  // (e.g., WebDevToolsAgentImpl) may be constructed without JS on the stack and
+  // later destroyed while JS is active, so also defer across unpausing.
+  // Deferral is depth-counted, so nesting when `microtask_deferral_` is already
+  // active is harmless.
+  ScopedMicrotaskDeferral unpause_deferral(isolate_);
   SetPaused(nullptr, false);
 }
 

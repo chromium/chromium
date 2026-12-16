@@ -1021,7 +1021,7 @@ TEST_F(ClipboardTest, PasteEventReadPausedAfterCallRejected) {
             // Simulate alert(): the page's pausable task queues, including
             // TaskType::kClipboard, are frozen while the user copies new data.
             {
-              ScopedPagePauser pauser;
+              ScopedPagePauser pauser(script_state->GetIsolate());
               system_clipboard->WritePlainText("SecretExploitString");
               system_clipboard->CommitWrite();
               EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -1088,7 +1088,7 @@ TEST_F(ClipboardTest, PasteEventReadTextPausedAfterCallRejected) {
             // Simulate alert(): the page's pausable task queues, including
             // TaskType::kClipboard, are frozen while the user copies new data.
             {
-              ScopedPagePauser pauser;
+              ScopedPagePauser pauser(script_state->GetIsolate());
               system_clipboard->WritePlainText("SecretExploitString");
               system_clipboard->CommitWrite();
               EXPECT_TRUE(base::test::RunUntil([&]() {

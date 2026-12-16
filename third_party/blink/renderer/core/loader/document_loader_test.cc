@@ -414,7 +414,7 @@ class DocumentLoaderSimTest : public SimTest {
     // Operations like print preview or a devtools debugger breakpoint
     // instantiate a `ScopedPagePauser` to prevent loading and other work from
     // making forward progress inside a nested loop.
-    ScopedPagePauser pauser;
+    ScopedPagePauser pauser(frame->DomWindow()->GetIsolate());
 
     if (main_resource_for_reenter_) {
       main_resource_for_reenter_->Write("<div id='reentered'></div>");

@@ -174,6 +174,7 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/keyboard_codes.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
+#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/testing/font_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -7325,7 +7326,7 @@ TEST_F(WebViewTest, CreatedDuringPagePause) {
   }
 
   {
-    ScopedPagePauser pauser;
+    ScopedPagePauser pauser(/*isolate=*/nullptr);
     WebViewImpl* web_view = web_view_helper_.Initialize();
     EXPECT_TRUE(web_view->GetPage()->Paused());
   }
@@ -7452,11 +7453,13 @@ TEST_F(WebViewTest, NestedPagePauses) {
   EXPECT_FALSE(web_view->GetPage()->Paused());
 
   {
-    ScopedPagePauser pauser;
+    v8::Isolate* isolate =
+        web_view->GetPage()->GetAgentGroupScheduler().Isolate();
+    ScopedPagePauser pauser(isolate);
     EXPECT_TRUE(web_view->GetPage()->Paused());
 
     {
-      ScopedPagePauser pauser2;
+      ScopedPagePauser pauser2(isolate);
       EXPECT_TRUE(web_view->GetPage()->Paused());
     }
 
@@ -7514,7 +7517,7 @@ TEST_F(WebViewTest, ClosingPageIsPaused) {
   EXPECT_TRUE(main_frame->GetPage());
 
   {
-    ScopedPagePauser pauser;
+    ScopedPagePauser pauser(script_state->GetIsolate());
     EXPECT_TRUE(page->Paused());
   }
 }

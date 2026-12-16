@@ -154,8 +154,11 @@ void OomInterventionImpl::Check(MemoryUsage usage) {
 
     if (renderer_pause_enabled_) {
       // The ScopedPagePauser is destroyed when the intervention is declined and
-      // mojo strong binding is disconnected.
-      pauser_ = std::make_unique<ScopedPagePauser>();
+      // mojo strong binding is disconnected. OOM intervention runs from a
+      // non-script timer callback and disconnects on a Mojo task (never
+      // directly from JS); if it overlaps an existing scripted pause, that
+      // outer pauser already defers microtasks.
+      pauser_ = std::make_unique<ScopedPagePauser>(/*isolate=*/nullptr);
     }
 
     host_->OnHighMemoryUsage();

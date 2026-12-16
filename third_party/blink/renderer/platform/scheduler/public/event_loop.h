@@ -7,13 +7,16 @@
 
 #include <memory>
 
+#include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/deque.h"
+#include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "v8/include/v8-cpp-heap-external.h"
 #include "v8/include/v8-forward.h"
 #include "v8/include/v8-isolate.h"
@@ -25,6 +28,8 @@ namespace blink {
 class Agent;
 
 namespace scheduler {
+
+class MainThreadSchedulerImpl;
 
 // Represents an event loop. The instance is held by ExecutionContexts.
 // https://html.spec.whatwg.org/C#event-loop
@@ -117,25 +122,86 @@ class PLATFORM_EXPORT EventLoop final {
     base::WeakPtr<EventLoop> loop_;
   };
 
+  // Defers microtask checkpoints across all main-thread EventLoops for the
+  // lifetime of this scope without modifying per-EventLoop
+  // AreMicrotasksPaused() state. Main-thread only.
+  class PLATFORM_EXPORT ScopedDeferMicrotasks final {
+    DISALLOW_NEW();
+
+   public:
+    ScopedDeferMicrotasks();
+    ScopedDeferMicrotasks(const ScopedDeferMicrotasks&) = delete;
+    ScopedDeferMicrotasks& operator=(const ScopedDeferMicrotasks&) = delete;
+    ~ScopedDeferMicrotasks();
+  };
+
+  // Returns true if any ScopedDeferMicrotasks is active on the main thread.
+  // Main-thread only.
+  static bool IsMainThreadMicrotaskCheckpointDeferred() {
+    DCHECK(IsMainThread());
+    return main_thread_microtask_deferral_depth_ > 0;
+  }
+
   // Suppresses microtask execution for the lifetime of the returned handle.
   // Pending microtasks would be executed as soon as all issued handles go
   // out of scope.
   [[nodiscard]] std::unique_ptr<PauseMicrotasksHandle> PauseMicrotasks();
   bool AreMicrotasksPaused() const { return !!microtasks_pause_count_; }
 
+  // Returns true if microtask checkpoints should be deferred, either because
+  // this EventLoop is explicitly paused, an active V8RunMicrotasksScope on
+  // this EventLoop was downgraded to kDoNotRunMicrotasks, or a main-thread
+  // ScopedDeferMicrotasks is active.
+  bool ShouldDeferMicrotaskCheckpoints() const {
+    return AreMicrotasksPaused() || deferred_microtasks_scope_depth_ > 0 ||
+           (is_main_thread_ && IsMainThreadMicrotaskCheckpointDeferred());
+  }
+
+  // Tracks active V8RunMicrotasksScope instances on this EventLoop that were
+  // downgraded to kDoNotRunMicrotasks due to deferred checkpoints (which V8
+  // does not count in v8::MicrotaskQueue::GetMicrotasksScopeDepth()).
+  int DeferredMicrotasksScopeDepth() const {
+    return deferred_microtasks_scope_depth_;
+  }
+  void IncrementDeferredMicrotasksScopeDepth() {
+    ++deferred_microtasks_scope_depth_;
+  }
+  void DecrementDeferredMicrotasksScopeDepth();
+
  private:
   friend blink::Agent;
+  friend class MainThreadSchedulerImpl;
 
   EventLoop(Delegate* delegate,
             v8::Isolate* isolate,
             v8::MicrotaskQueue* microtask_queue);
 
+  // Tracks whether a main-thread ScopedDeferMicrotasks scope ended since the
+  // start of the last MainThreadSchedulerImpl::PerformMicrotaskCheckpoint()
+  // pass, so a scripted pause entered inside a microtask re-drains queues that
+  // were already visited earlier in that pass. Main-thread only.
+  static bool HasDeferredMicrotaskCheckpointPending() {
+    DCHECK(IsMainThread());
+    return main_thread_deferred_checkpoint_pending_;
+  }
+  static void ClearDeferredMicrotaskCheckpointPending() {
+    DCHECK(IsMainThread());
+    main_thread_deferred_checkpoint_pending_ = false;
+  }
+
   static void RunPendingMicrotask(v8::Local<v8::Data> data);
   static void RunEndOfCheckpointTasks(v8::Isolate* isolat, void* data);
 
+  // Main-thread only. Worker EventLoops never read these because
+  // `is_main_thread_` short-circuits ShouldDeferMicrotaskCheckpoints().
+  static int main_thread_microtask_deferral_depth_;
+  static bool main_thread_deferred_checkpoint_pending_;
+
   WeakPersistent<Delegate> delegate_;
   const raw_ptr<v8::Isolate> isolate_;
+  const bool is_main_thread_;
   int microtasks_pause_count_ = 0;
+  int deferred_microtasks_scope_depth_ = 0;
   uint64_t microtask_discard_count_ = 0;
   Deque<base::OnceClosure> pending_microtasks_;
   Vector<base::OnceClosure> end_of_checkpoint_tasks_;

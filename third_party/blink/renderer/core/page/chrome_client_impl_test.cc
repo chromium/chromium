@@ -153,7 +153,7 @@ class CreateWindowTest : public testing::Test {
 };
 
 TEST_F(CreateWindowTest, CreateWindowFromPausedPage) {
-  ScopedPagePauser pauser;
+  ScopedPagePauser pauser(task_environment_.isolate());
   LocalFrame* frame = To<WebLocalFrameImpl>(main_frame_.get())->GetFrame();
   FrameLoadRequest request(frame->DomWindow(), ResourceRequest());
   request.SetNavigationPolicy(kNavigationPolicyNewForegroundTab);

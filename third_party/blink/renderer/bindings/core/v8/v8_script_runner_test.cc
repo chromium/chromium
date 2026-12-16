@@ -38,6 +38,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/script_cached_metadata_handler.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/cached_metadata_handler.h"
 #include "third_party/blink/renderer/platform/loader/fetch/webui_bundled_cached_metadata_handler.h"
+#include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -1120,6 +1121,36 @@ TEST_F(V8ScriptRunnerTest, ScriptForbiddenScopeCheckedBeforeRecursionLimit) {
   EXPECT_EQ(get_int("callCount"), 0);
   EXPECT_EQ(get_int("errorGetterCount"), 1);
   EXPECT_FALSE(get_bool("ranInForbiddenScope"));
+}
+
+TEST_F(V8ScriptRunnerTest, RecursionLimitEnforcedWhileMicrotasksDeferred) {
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  v8::Local<v8::Context> context = scope.GetContext();
+  ExecutionContext* execution_context =
+      ExecutionContext::From(scope.GetScriptState());
+
+  v8::Local<v8::Function> nop =
+      v8::Function::New(context,
+                        [](const v8::FunctionCallbackInfo<v8::Value>&) {})
+          .ToLocalChecked();
+
+  scheduler::EventLoop::ScopedDeferMicrotasks defer_microtasks;
+  v8::Local<v8::Value> overflow_exception;
+  RunAtMicrotaskDepth(execution_context, 44, [&]() {
+    v8::TryCatch try_catch(isolate);
+    EXPECT_TRUE(V8ScriptRunner::CallFunction(nop, execution_context,
+                                             context->Global(), 0, nullptr,
+                                             isolate)
+                    .IsEmpty());
+    ASSERT_TRUE(try_catch.HasCaught());
+    overflow_exception = try_catch.Exception();
+  });
+  ASSERT_FALSE(overflow_exception.IsEmpty());
+  EXPECT_EQ(
+      ToCoreString(isolate,
+                   overflow_exception->ToString(context).ToLocalChecked()),
+      "RangeError: Maximum call stack size exceeded.");
 }
 
 TEST_F(V8ScriptRunnerTest,

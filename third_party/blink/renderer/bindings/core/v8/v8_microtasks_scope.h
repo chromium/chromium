@@ -14,36 +14,65 @@
 
 namespace blink {
 
+class Agent;
 class ExecutionContext;
 
-using MicrotasksScopeMode = v8::MicrotasksScope::Type;
-
-template <MicrotasksScopeMode kMode>
-class V8MicrotasksScope {
+class V8DoNotRunMicrotasksScope final {
   CPPGC_STACK_ALLOCATED();
 
  public:
-  explicit V8MicrotasksScope(ScriptState* script_state)
-      : V8MicrotasksScope(ExecutionContext::From(script_state)) {}
+  explicit V8DoNotRunMicrotasksScope(ScriptState* script_state)
+      : V8DoNotRunMicrotasksScope(ExecutionContext::From(script_state)) {}
 
-  explicit V8MicrotasksScope(ExecutionContext* execution_context)
+  explicit V8DoNotRunMicrotasksScope(ExecutionContext* execution_context)
       : scope_(execution_context->GetIsolate(),
                ToMicrotaskQueue(execution_context),
-               EffectiveMode(execution_context)) {}
+               v8::MicrotasksScope::kDoNotRunMicrotasks) {}
 
-  V8MicrotasksScope(const V8MicrotasksScope&) = delete;
-  V8MicrotasksScope& operator=(const V8MicrotasksScope&) = delete;
+  V8DoNotRunMicrotasksScope(const V8DoNotRunMicrotasksScope&) = delete;
+  V8DoNotRunMicrotasksScope& operator=(const V8DoNotRunMicrotasksScope&) =
+      delete;
 
  private:
-  CORE_EXPORT static v8::MicrotasksScope::Type EffectiveMode(
-      ExecutionContext* execution_context);
   v8::MicrotasksScope scope_;
 };
 
-using V8DoNotRunMicrotasksScope =
-    V8MicrotasksScope<MicrotasksScopeMode::kDoNotRunMicrotasks>;
-using V8RunMicrotasksScope =
-    V8MicrotasksScope<MicrotasksScopeMode::kRunMicrotasks>;
+class CORE_EXPORT V8RunMicrotasksScope final {
+  CPPGC_STACK_ALLOCATED();
+
+ public:
+  explicit V8RunMicrotasksScope(ScriptState* script_state)
+      : V8RunMicrotasksScope(ExecutionContext::From(script_state)) {}
+
+  explicit V8RunMicrotasksScope(ExecutionContext* execution_context);
+  ~V8RunMicrotasksScope() {
+    if (deferred_agent_) [[unlikely]] {
+      DecrementDeferredDepth();
+    }
+  }
+
+  V8RunMicrotasksScope(const V8RunMicrotasksScope&) = delete;
+  V8RunMicrotasksScope& operator=(const V8RunMicrotasksScope&) = delete;
+
+  // Returns the effective microtasks scope depth for `execution_context`'s
+  // EventLoop, including active V8RunMicrotasksScope instances that were
+  // downgraded to kDoNotRunMicrotasks due to deferred checkpoints (which V8
+  // does not count in v8::MicrotaskQueue::GetMicrotasksScopeDepth()). Blink
+  // callers querying recursion/call depth must use this rather than V8's depth
+  // API directly.
+  static int GetCurrentDepth(ExecutionContext* execution_context);
+
+ private:
+  V8RunMicrotasksScope(ExecutionContext* execution_context, Agent* agent);
+  void DecrementDeferredDepth();
+
+  // Non-null only when this scope was downgraded to kDoNotRunMicrotasks due to
+  // deferred checkpoints. Stored on the scope so destruction decrements the
+  // same EventLoop even if the context's Agent changes (e.g.
+  // LocalDOMWindow::ResetWindowAgent()).
+  Agent* const deferred_agent_;
+  v8::MicrotasksScope scope_;
+};
 
 }  // namespace blink
 

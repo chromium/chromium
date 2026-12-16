@@ -7,12 +7,14 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/renderer/platform/bindings/cpp_heap_external_tag.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
+#include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "v8/include/v8-cpp-heap-external.h"
 #include "v8/include/v8.h"
 
@@ -45,6 +47,7 @@ EventLoop::EventLoop(Delegate* delegate,
                      v8::MicrotaskQueue* microtask_queue)
     : delegate_(delegate),
       isolate_(isolate),
+      is_main_thread_(IsMainThread()),
       microtask_queue_(microtask_queue) {
   DCHECK(isolate_);
   DCHECK(delegate);
@@ -110,8 +113,32 @@ void EventLoop::RunEndOfMicrotaskCheckpointTasks() {
   }
 }
 
+// static
+int EventLoop::main_thread_microtask_deferral_depth_ = 0;
+// static
+bool EventLoop::main_thread_deferred_checkpoint_pending_ = false;
+
+EventLoop::ScopedDeferMicrotasks::ScopedDeferMicrotasks() {
+  DCHECK(IsMainThread());
+  ++main_thread_microtask_deferral_depth_;
+}
+
+EventLoop::ScopedDeferMicrotasks::~ScopedDeferMicrotasks() {
+  DCHECK(IsMainThread());
+  CHECK_GT(main_thread_microtask_deferral_depth_, 0);
+  if (--main_thread_microtask_deferral_depth_ == 0) {
+    main_thread_deferred_checkpoint_pending_ = true;
+  }
+}
+
+void EventLoop::DecrementDeferredMicrotasksScopeDepth() {
+  CHECK_GT(deferred_microtasks_scope_depth_, 0);
+  --deferred_microtasks_scope_depth_;
+}
+
 void EventLoop::PerformMicrotaskCheckpoint() {
-  if (AreMicrotasksPaused() || ScriptForbiddenScope::IsScriptForbidden()) {
+  if (ShouldDeferMicrotaskCheckpoints() ||
+      ScriptForbiddenScope::IsScriptForbidden()) {
     return;
   }
 
@@ -120,6 +147,9 @@ void EventLoop::PerformMicrotaskCheckpoint() {
 
 // static
 void EventLoop::PerformIsolateGlobalMicrotasksCheckpoint(v8::Isolate* isolate) {
+  if (IsMainThread() && IsMainThreadMicrotaskCheckpointDeferred()) {
+    return;
+  }
   v8::MicrotasksScope::PerformCheckpoint(isolate);
 }
 

@@ -91,11 +91,13 @@
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/page_animator.h"
+#include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -261,6 +263,17 @@ class ClientMessageLoopAdapter : public MainThreadDebugger::ClientMessageLoop {
     CHECK(!input_events_disabler_);
     input_events_disabler_ =
         std::make_unique<ScopedInputEventsDisabler>(*frame);
+
+    // Acquire a stack-local microtask deferral scope before
+    // `NotifyPopupOpeningObservers()` (which can run author scripts and detach
+    // `frame`) and spanning `message_loop_->Run()`. `DoQuitNormalPause()`
+    // destroys `page_pauser_` inside a nested task before that task exits, so
+    // keeping a deferral scope on the stack ensures the end-of-task microtask
+    // checkpoint does not drain pending microtasks while the paused JS frame
+    // is still on the call stack.
+    ScopedPagePauser::ScopedMicrotaskDeferral microtask_deferral(
+        frame->GetFrame()->GetPage()->GetAgentGroupScheduler().Isolate());
+
     // NotifyPopupOpeningObservers() can run author scripts which can
     // synchronously create a new WebViewImpl (e.g. via window.open()),
     // mutating AllInstances() and invalidating the iterator. Snapshot first.
