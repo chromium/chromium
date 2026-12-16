@@ -354,6 +354,42 @@ const availableTests = [
     await chrome.accessibilityPrivate.enableLiveCaption(true);
     chrome.test.notifyPass();
   },
+
+  async function testUpdateHoverTextBubble() {
+    const update = chrome.accessibilityPrivate.updateHoverTextBubble;
+    chrome.test.notifyPass();
+    update({
+      text: 'Hello Hover Text',
+      anchorRect: {left: 100, top: 120, width: 160, height: 40},
+      visible: true,
+    });
+    chrome.accessibilityPrivate.setFocusRings(
+        [{
+          rects: [{left: 100, top: 120, width: 160, height: 40}],
+          type: chrome.accessibilityPrivate.FocusType.SOLID,
+          color: '#ff0000',
+        }],
+        chrome.accessibilityPrivate.AssistiveTechnologyType.HOVER_TEXT);
+    await chrome.test.sendMessage('Shown');
+    update({
+      text: '',
+      anchorRect: {left: 100, top: 120, width: 160, height: 40},
+      visible: true,
+    });
+    await chrome.test.sendMessage('Empty text');
+    update({
+      text: 'Shown again',
+      anchorRect: {left: 100, top: 120, width: 160, height: 40},
+      visible: true,
+    });
+    await chrome.test.sendMessage('Shown again');
+    update({
+      text: '',
+      visible: false,
+    });
+    await chrome.test.sendMessage('Hidden');
+    chrome.test.succeed();
+  },
 ];
 
 chrome.test.getConfig((config) => {

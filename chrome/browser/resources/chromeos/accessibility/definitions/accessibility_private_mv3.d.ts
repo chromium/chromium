@@ -43,6 +43,12 @@ declare global {
         height: number;
       }
 
+      export enum HoverTextPointerType {
+        MOUSE = 'mouse',
+        TOUCH_PRESS = 'touchPress',
+        TOUCH_RELEASE = 'touchRelease',
+      }
+
       export interface ScreenPoint {
         x: number;
         y: number;
@@ -204,6 +210,7 @@ declare global {
         AUTO_CLICK = 'autoClick',
         MAGNIFIER = 'magnifier',
         DICTATION = 'dictation',
+        HOVER_TEXT = 'hoverText',
       }
 
       export interface FocusRingInfo {
@@ -379,6 +386,17 @@ declare global {
         confidence: number;
       }
 
+      export interface HoverTextBubbleProps {
+        text: string;
+        anchorRect?: ScreenRect;
+        visible: boolean;
+      }
+
+      export interface HoverTextKeyEvent {
+        isActive: boolean;
+        stopSpeech: boolean;
+      }
+
       export function getDisplayNameForLocale(
           localeCodeToTranslate: string, displayLocaleCode: string): string;
 
@@ -494,6 +512,8 @@ declare global {
       export function enableSpokenFeedbackMv3KeyHandling(sessionId: number):
           void;
 
+      export function updateHoverTextBubble(props: HoverTextBubbleProps): void;
+
       export const onIntroduceChromeVox: ChromeEvent<() => void>;
 
       export const onChromeVoxFocusChanged:
@@ -548,6 +568,12 @@ declare global {
       export const onKeyDown: ChromeEvent<(event: KeyboardEvent) => void>;
 
       export const onKeyUp: ChromeEvent<(event: KeyboardEvent) => void>;
+
+      export const onHoverTextPointUpdated: ChromeEvent<
+          (point: ScreenPoint, pointerType: HoverTextPointerType) => void>;
+
+      export const onHoverTextKeyEvent:
+          ChromeEvent<(keyEvent: HoverTextKeyEvent) => void>;
     }
   }
 }

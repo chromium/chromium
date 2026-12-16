@@ -1186,6 +1186,136 @@ void AccessibilityManager::MagnifierBoundsChanged(
   }
 }
 
+void AccessibilityManager::UpdateHoverTextBubble(const std::u16string& text,
+                                                 const gfx::Rect& anchor_rect,
+                                                 bool visible) {
+  if (!profile_ || !::features::IsAccessibilityHoverTextEnabled() ||
+      !profile_->GetPrefs()->GetBoolean(
+          prefs::kAccessibilityHoverTextEnabled)) {
+    return;
+  }
+  HoverTextBubbleProps ash_props;
+  ash_props.text = text;
+  ash_props.anchor_rect = anchor_rect;
+  ash_props.visible = visible && !text.empty();
+  PrefService* prefs = profile_->GetPrefs();
+  ash_props.font_scale =
+      prefs->GetDouble(prefs::kAccessibilityHoverTextFontScale);
+  const int style_index =
+      prefs->GetInteger(prefs::kAccessibilityHoverTextFontStyle);
+  if (style_index == static_cast<int>(HoverTextFontStyle::kSerif)) {
+    ash_props.font_style = HoverTextFontStyle::kSerif;
+  } else if (style_index == static_cast<int>(HoverTextFontStyle::kMonospace)) {
+    ash_props.font_style = HoverTextFontStyle::kMonospace;
+  } else {
+    ash_props.font_style = HoverTextFontStyle::kSystemSans;
+  }
+  last_hover_text_bubble_props_ = ash_props;
+  if (auto* controller = AccessibilityController::Get()) {
+    controller->UpdateHoverTextBubble(ash_props);
+  }
+}
+
+void AccessibilityManager::OnHoverTextEnabledChanged() {
+  if (!profile_->GetPrefs()->GetBoolean(
+          prefs::kAccessibilityHoverTextEnabled)) {
+    ResetHoverTextState();
+  }
+}
+
+void AccessibilityManager::OnHoverTextStylePrefChanged() {
+  if (!last_hover_text_bubble_props_.visible) {
+    return;
+  }
+  UpdateHoverTextBubble(last_hover_text_bubble_props_.text,
+                        last_hover_text_bubble_props_.anchor_rect,
+                        /*visible=*/true);
+}
+
+void AccessibilityManager::ResetHoverTextState() {
+  last_hover_text_bubble_props_ = HoverTextBubbleProps();
+  if (auto* controller = AccessibilityController::Get()) {
+    controller->UpdateHoverTextBubble(last_hover_text_bubble_props_);
+  }
+  RemoveFocusRings(ax::mojom::AssistiveTechnologyType::kHoverText);
+}
+
+void AccessibilityManager::OnHoverTextPointUpdated(
+    const gfx::Point& point_in_screen,
+    HoverTextPointerType pointer_type) {
+  if (!profile_ || !::features::IsAccessibilityHoverTextEnabled()) {
+    return;
+  }
+
+  extensions::EventRouter* event_router =
+      extensions::EventRouter::Get(profile_);
+  if (!event_router) {
+    return;
+  }
+
+  extensions::api::accessibility_private::ScreenPoint screen_point;
+  screen_point.x = point_in_screen.x();
+  screen_point.y = point_in_screen.y();
+
+  extensions::api::accessibility_private::HoverTextPointerType api_pointer_type;
+  switch (pointer_type) {
+    case HoverTextPointerType::kMouse:
+      api_pointer_type =
+          extensions::api::accessibility_private::HoverTextPointerType::kMouse;
+      break;
+    case HoverTextPointerType::kTouchPress:
+      api_pointer_type = extensions::api::accessibility_private::
+          HoverTextPointerType::kTouchPress;
+      break;
+    case HoverTextPointerType::kTouchRelease:
+      api_pointer_type = extensions::api::accessibility_private::
+          HoverTextPointerType::kTouchRelease;
+      break;
+  }
+
+  auto event_args = base::MakeRefCounted<extensions::EventArgs>(
+      extensions::api::accessibility_private::OnHoverTextPointUpdated::Create(
+          screen_point, api_pointer_type));
+
+  auto event = std::make_unique<extensions::Event>(
+      extensions::events::ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_POINT_UPDATED,
+      extensions::api::accessibility_private::OnHoverTextPointUpdated::
+          kEventName,
+      std::move(event_args));
+
+  event_router->DispatchEventWithLazyListener(
+      extension_misc::kAccessibilityCommonExtensionId, std::move(event));
+}
+
+void AccessibilityManager::OnHoverTextKeyEvent(bool is_active,
+                                               bool stop_speech) {
+  if (!profile_ || !::features::IsAccessibilityHoverTextEnabled()) {
+    return;
+  }
+
+  extensions::EventRouter* event_router =
+      extensions::EventRouter::Get(profile_);
+  if (!event_router) {
+    return;
+  }
+
+  extensions::api::accessibility_private::HoverTextKeyEvent key_event;
+  key_event.is_active = is_active;
+  key_event.stop_speech = stop_speech;
+
+  auto event_args = base::MakeRefCounted<extensions::EventArgs>(
+      extensions::api::accessibility_private::OnHoverTextKeyEvent::Create(
+          key_event));
+
+  auto event = std::make_unique<extensions::Event>(
+      extensions::events::ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_KEY_EVENT,
+      extensions::api::accessibility_private::OnHoverTextKeyEvent::kEventName,
+      std::move(event_args));
+
+  event_router->DispatchEventWithLazyListener(
+      extension_misc::kAccessibilityCommonExtensionId, std::move(event));
+}
+
 void AccessibilityManager::EnableVirtualKeyboard(bool enabled) {
   if (!profile_)
     return;
@@ -1740,6 +1870,7 @@ void AccessibilityManager::SetProfile(Profile* profile,
 
   pref_change_registrar_.reset();
   local_state_pref_change_registrar_.reset();
+  ResetHoverTextState();
 
   // All features supported by accessibility common which don't need
   // separate pref change handlers.
@@ -1840,6 +1971,22 @@ void AccessibilityManager::SetProfile(Profile* profile,
         prefs::kAccessibilityFaceGazeEnabled,
         base::BindRepeating(&AccessibilityManager::OnFaceGazeChanged,
                             base::Unretained(this)));
+    if (::features::IsAccessibilityHoverTextEnabled()) {
+      pref_change_registrar_->Add(
+          prefs::kAccessibilityHoverTextEnabled,
+          base::BindRepeating(&AccessibilityManager::OnHoverTextEnabledChanged,
+                              base::Unretained(this)));
+      pref_change_registrar_->Add(
+          prefs::kAccessibilityHoverTextFontScale,
+          base::BindRepeating(
+              &AccessibilityManager::OnHoverTextStylePrefChanged,
+              base::Unretained(this)));
+      pref_change_registrar_->Add(
+          prefs::kAccessibilityHoverTextFontStyle,
+          base::BindRepeating(
+              &AccessibilityManager::OnHoverTextStylePrefChanged,
+              base::Unretained(this)));
+    }
 
     local_state_pref_change_registrar_ =
         std::make_unique<PrefChangeRegistrar>();
@@ -2108,6 +2255,14 @@ void AccessibilityManager::OnSessionStateChanged() {
     // Enter into the lock screen.
     CHECK(!locked_);
     locked_ = true;
+    ResetHoverTextState();
+    if (profile_ && ::features::IsAccessibilityHoverTextEnabled() &&
+        profile_->GetPrefs()->GetBoolean(
+            prefs::kAccessibilityHoverTextEnabled)) {
+      // Also notify the extension to stop any active Hover Text TTS speech on
+      // screen lock without touching other TTS consumers (e.g. ChromeVox).
+      OnHoverTextKeyEvent(/*is_active=*/false, /*stop_speech=*/true);
+    }
     PlayEarcon(Sound::kLock, PlaySoundOption::kOnlyIfSpokenFeedbackEnabled);
   } else if (locked_) {
     // Exit from the lock screen.
@@ -2406,6 +2561,7 @@ void AccessibilityManager::PostUnloadAccessibilityCommon() {
   // extension actually unloads. This may be used by all features which make
   // use of the Accessibility Common extension.
   RemoveFocusRings(ax::mojom::AssistiveTechnologyType::kAutoClick);
+  ResetHoverTextState();
   RemoveFocusRings(ax::mojom::AssistiveTechnologyType::kMagnifier);
 }
 
@@ -2512,7 +2668,9 @@ void AccessibilityManager::SetFocusRing(
 }
 
 void AccessibilityManager::HideFocusRing(std::string focus_ring_id) {
-  AccessibilityFocusRingController::Get()->HideFocusRing(focus_ring_id);
+  if (auto* controller = AccessibilityFocusRingController::Get()) {
+    controller->HideFocusRing(focus_ring_id);
+  }
 }
 
 void AccessibilityManager::SetHighlights(

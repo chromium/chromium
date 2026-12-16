@@ -68,6 +68,12 @@
         }
       },
       {
+        "id": "HoverTextPointerType",
+        "type": "string",
+        "enum": ["mouse", "touchPress", "touchRelease"],
+        "description": "Source and state of the pointer update."
+      },
+      {
         "id": "ScreenPoint",
         "type": "object",
         "description": "Point in global screen coordinates.",
@@ -244,7 +250,7 @@
         "id": "AssistiveTechnologyType",
         "type": "string",
         "description": "The assistive technology type of this extension.",
-        "enum": ["chromeVox", "selectToSpeak", "switchAccess", "autoClick", "magnifier", "dictation"]
+        "enum": ["chromeVox", "selectToSpeak", "switchAccess", "autoClick", "magnifier", "dictation", "hoverText"]
       },
       {
         "id": "FocusRingInfo",
@@ -534,6 +540,41 @@
           "confidence": {
             "type": "number",
             "description": "The confidence value."
+          }
+        }
+      },
+      {
+        "id": "HoverTextBubbleProps",
+        "type": "object",
+        "description": "Properties for updating the Hover Text bubble UI.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text to display inside the Hover Text bubble."
+          },
+          "anchorRect": {
+            "$ref": "ScreenRect",
+            "optional": true,
+            "description": "Screen bounds of the hovered or focused target node in DIPs."
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Whether the Hover Text bubble should be visible."
+          }
+        }
+      },
+      {
+        "id": "HoverTextKeyEvent",
+        "type": "object",
+        "description": "Key state payload for Hover Text activation state and speech interruption.",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether Hover Text is active, either because the Search key is currently held or the shelf tray button is toggled on."
+          },
+          "stopSpeech": {
+            "type": "boolean",
+            "description": "Whether Ctrl or Search was pressed, or Hover Text was deactivated, to immediately silence active TTS speech."
           }
         }
       }
@@ -1263,6 +1304,18 @@
             "description": "The session ID of the ChromeVox instance."
           }
         ]
+      },
+      {
+        "name": "updateHoverTextBubble",
+        "type": "function",
+        "description": "Shows, updates, or hides the native Ash Hover Text tooltip bubble.",
+        "parameters": [
+          {
+            "name": "props",
+            "$ref": "HoverTextBubbleProps",
+            "description": "Properties controlling the Hover Text bubble state and appearance."
+          }
+        ]
       }
     ],
     "events": [
@@ -1525,6 +1578,35 @@
           {
             "name": "event",
             "$ref": "KeyboardEvent"
+          }
+        ]
+      },
+      {
+        "name": "onHoverTextPointUpdated",
+        "type": "function",
+        "description": "Fired when the mouse pointer or touch point updates while Hover Text is enabled.",
+        "parameters": [
+          {
+            "name": "point",
+            "$ref": "ScreenPoint",
+            "description": "Current pointer or touch location in screen DIPs."
+          },
+          {
+            "name": "pointerType",
+            "$ref": "HoverTextPointerType",
+            "description": "Type of the pointer interaction."
+          }
+        ]
+      },
+      {
+        "name": "onHoverTextKeyEvent",
+        "type": "function",
+        "description": "Fired when the Hover Text activation state changes (via Search key hold or shelf tray toggle) or Ctrl or Search is pressed to stop speech.",
+        "parameters": [
+          {
+            "name": "keyEvent",
+            "$ref": "HoverTextKeyEvent",
+            "description": "Key state payload for Hover Text activation state and speech interruption."
           }
         ]
       }

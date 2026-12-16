@@ -54,6 +54,15 @@ chrome.accessibilityPrivate.KeyboardEvent;
 chrome.accessibilityPrivate.ScreenRect;
 
 /**
+ * @enum {string}
+ */
+chrome.accessibilityPrivate.HoverTextPointerType = {
+  MOUSE: 'mouse',
+  TOUCH_PRESS: 'touchPress',
+  TOUCH_RELEASE: 'touchRelease',
+};
+
+/**
  * Point in global screen coordinates.
  * @typedef {{
  *   x: number,
@@ -269,6 +278,7 @@ chrome.accessibilityPrivate.AssistiveTechnologyType = {
   AUTO_CLICK: 'autoClick',
   MAGNIFIER: 'magnifier',
   DICTATION: 'dictation',
+  HOVER_TEXT: 'hoverText',
 };
 
 /**
@@ -497,6 +507,25 @@ chrome.accessibilityPrivate.FacialGesture = {
  * }}
  */
 chrome.accessibilityPrivate.GestureInfo;
+
+/**
+ * Properties for updating the Hover Text bubble UI.
+ * @typedef {{
+ *   text: string,
+ *   anchorRect: (!chrome.accessibilityPrivate.ScreenRect|undefined),
+ *   visible: boolean
+ * }}
+ */
+chrome.accessibilityPrivate.HoverTextBubbleProps;
+
+/**
+ * Key state payload for Hover Text activation state and speech interruption.
+ * @typedef {{
+ *   isActive: boolean,
+ *   stopSpeech: boolean
+ * }}
+ */
+chrome.accessibilityPrivate.HoverTextKeyEvent;
 
 /**
  * Property to indicate whether event source should default to touch.
@@ -877,6 +906,13 @@ chrome.accessibilityPrivate.enableSpokenFeedbackMv3KeyHandling = function(sessio
 chrome.accessibilityPrivate.processPendingSpokenFeedbackEvent = function(id, propagate, sessionId) {};
 
 /**
+ * Shows, updates, or hides the native Ash Hover Text tooltip bubble.
+ * @param {!chrome.accessibilityPrivate.HoverTextBubbleProps} props Properties
+ *     controlling the Hover Text bubble state and appearance.
+ */
+chrome.accessibilityPrivate.updateHoverTextBubble = function(props) {};
+
+/**
  * Fired whenever ChromeVox should output introduction.
  * @type {!ChromeEvent}
  */
@@ -1030,3 +1066,17 @@ chrome.accessibilityPrivate.onKeyDown;
  * @type {!ChromeEvent}
  */
 chrome.accessibilityPrivate.onKeyUp;
+
+/**
+ * Fired when the mouse pointer or touch point updates while Hover Text is
+ * enabled.
+ * @type {!ChromeEvent}
+ */
+chrome.accessibilityPrivate.onHoverTextPointUpdated;
+
+/**
+ * Fired when the Hover Text activation state changes (via Search key hold or
+ * shelf tray toggle) or Ctrl or Search is pressed to stop speech.
+ * @type {!ChromeEvent}
+ */
+chrome.accessibilityPrivate.onHoverTextKeyEvent;

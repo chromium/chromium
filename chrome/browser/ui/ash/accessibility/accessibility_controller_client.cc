@@ -202,10 +202,11 @@ void AccessibilityControllerClient::SendFaceGazeDisableDialogResultToSettings(
 void AccessibilityControllerClient::OnHoverTextPointUpdated(
     const gfx::Point& point_in_screen,
     ash::HoverTextPointerType pointer_type) {
-  // TODO(b/568813139): Wire to AccessibilityManager.
+  AccessibilityManager::Get()->OnHoverTextPointUpdated(point_in_screen,
+                                                       pointer_type);
 }
 
 void AccessibilityControllerClient::OnHoverTextKeyEvent(bool is_active,
                                                         bool stop_speech) {
-  // TODO(b/568813139): Wire to AccessibilityManager.
+  AccessibilityManager::Get()->OnHoverTextKeyEvent(is_active, stop_speech);
 }

@@ -5,6 +5,7 @@
 module ax.mojom;
 
 // The types of the features which are implemented by the accessibility service.
+// Next version: 2
 [Stable, Extensible]
 enum AssistiveTechnologyType {
   [Default] kUnknown = 0,
@@ -14,4 +15,5 @@ enum AssistiveTechnologyType {
   kAutoClick,
   kMagnifier,
   kDictation,
+  [MinVersion=1] kHoverText,
 };

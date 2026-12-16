@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+#include "ash/public/cpp/accessibility_controller_enums.h"
+#include "ash/system/accessibility/hover_text_bubble_controller.h"
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
@@ -57,6 +59,7 @@ struct FocusedNodeDetails;
 }  // namespace content
 
 namespace gfx {
+class Point;
 class Rect;
 }  // namespace gfx
 
@@ -485,6 +488,23 @@ class AccessibilityManager
   void SendMouseEventToSelectToSpeak(ui::EventType type,
                                      const gfx::PointF& position);
 
+  // Updates the Hover Text bubble in Ash with the given `text`, `anchor_rect`,
+  // and `visible` state, populating font scale and font style from profile
+  // prefs.
+  void UpdateHoverTextBubble(const std::u16string& text,
+                             const gfx::Rect& anchor_rect,
+                             bool visible);
+
+  // Dispatches pointer or touch exploration coordinate updates to the Hover
+  // Text module in `AccessibilityCommon`.
+  void OnHoverTextPointUpdated(const gfx::Point& point_in_screen,
+                               HoverTextPointerType pointer_type);
+
+  // Dispatches Hover Text activation state changes (via Search key hold or
+  // tray toggle) and speech-stop signals to the Hover Text module in
+  // `AccessibilityCommon`.
+  void OnHoverTextKeyEvent(bool is_active, bool stop_speech);
+
   // Called when Shimless RMA launches to enable accessibility features.
   void OnShimlessRmaLaunched();
 
@@ -606,6 +626,9 @@ class AccessibilityManager
   void OnFocusHighlightChanged();
   void OnSelectToSpeakChanged();
   void OnAccessibilityCommonChanged(const std::string& pref_name);
+  void OnHoverTextEnabledChanged();
+  void OnHoverTextStylePrefChanged();
+  void ResetHoverTextState();
   void OnSwitchAccessChanged();
   void OnReducedAnimationsChanged() const;
   void OnFocusChangedInPage(const content::FocusedNodeDetails& details);
@@ -835,6 +858,8 @@ class AccessibilityManager
 
   base::FilePath dlc_path_for_test_;
 
+  HoverTextBubbleProps last_hover_text_bubble_props_;
+
   base::CallbackListSubscription focus_changed_subscription_;
 
   base::WeakPtrFactory<AccessibilityManager> weak_ptr_factory_{this};
@@ -844,6 +869,7 @@ class AccessibilityManager
   friend class AccessibilityManagerDlcTest;
   friend class AccessibilityManagerNoOnDeviceSpeechRecognitionTest;
   friend class AccessibilityManagerTest;
+  friend class AccessibilityPrivateApiTest;
   friend class DictationTest;
   friend class SwitchAccessTest;
 };

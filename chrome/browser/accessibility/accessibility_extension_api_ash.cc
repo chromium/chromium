@@ -59,6 +59,7 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/ozone/layout/keyboard_layout_engine.h"
 #include "ui/events/ozone/layout/keyboard_layout_engine_manager.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/wm/core/coordinate_conversion.h"
 
@@ -784,6 +785,13 @@ AccessibilityPrivateSetFocusRingsFunction::Run() {
         kDictation:
       at_type = ax::mojom::AssistiveTechnologyType::kDictation;
       break;
+    case extensions::api::accessibility_private::AssistiveTechnologyType::
+        kHoverText:
+      if (!::features::IsAccessibilityHoverTextEnabled()) {
+        return RespondNow(NoArguments());
+      }
+      at_type = ax::mojom::AssistiveTechnologyType::kHoverText;
+      break;
   }
 
   for (const accessibility_private::FocusRingInfo& focus_ring_info :
@@ -1227,6 +1235,30 @@ AccessibilityPrivateUpdateFaceGazeBubbleFunction::Run() {
   bool is_warning = params->is_warning.value_or(false);
   ash::AccessibilityController::Get()->UpdateFaceGazeBubble(
       base::UTF8ToUTF16(params->text), is_warning);
+  return RespondNow(NoArguments());
+}
+
+ExtensionFunction::ResponseAction
+AccessibilityPrivateUpdateHoverTextBubbleFunction::Run() {
+  std::optional<accessibility_private::UpdateHoverTextBubble::Params> params(
+      accessibility_private::UpdateHoverTextBubble::Params::Create(args()));
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  if (!::features::IsAccessibilityHoverTextEnabled()) {
+    return RespondNow(NoArguments());
+  }
+
+  gfx::Rect anchor_rect;
+  if (params->props.anchor_rect) {
+    anchor_rect = gfx::Rect(
+        params->props.anchor_rect->left, params->props.anchor_rect->top,
+        params->props.anchor_rect->width, params->props.anchor_rect->height);
+  }
+
+  if (auto* manager = ash::AccessibilityManager::Get()) {
+    manager->UpdateHoverTextBubble(base::UTF8ToUTF16(params->props.text),
+                                   anchor_rect, params->props.visible);
+  }
   return RespondNow(NoArguments());
 }
 

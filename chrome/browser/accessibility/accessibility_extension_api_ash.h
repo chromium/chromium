@@ -439,6 +439,15 @@ class AccessibilityPrivateUpdateFaceGazeBubbleFunction
                              ACCESSIBILITY_PRIVATE_UPDATEFACEGAZEBUBBLE)
 };
 
+// API function that shows, updates, or hides the Hover Text tooltip bubble.
+class AccessibilityPrivateUpdateHoverTextBubbleFunction
+    : public ExtensionFunction {
+  ~AccessibilityPrivateUpdateHoverTextBubbleFunction() override = default;
+  ResponseAction Run() override;
+  DECLARE_EXTENSION_FUNCTION("accessibilityPrivate.updateHoverTextBubble",
+                             ACCESSIBILITY_PRIVATE_UPDATEHOVERTEXTBUBBLE)
+};
+
 // API function that updates properties of the Select-to-speak panel.
 class AccessibilityPrivateUpdateSelectToSpeakPanelFunction
     : public ExtensionFunction {
