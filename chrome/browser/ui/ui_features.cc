@@ -432,6 +432,24 @@ BASE_FEATURE_PARAM(bool,
 
 #if !BUILDFLAG(IS_ANDROID)
 
+namespace {
+
+// Controls to the right of the location bar share the single
+// `WebUIToolbarWebView` with left-of-location-bar controls, and
+// `ToolbarView::Init()` inserts that WebView before the Views
+// `LocationBarView`. The umbrella `kWebUIToolbar` feature therefore must not
+// enable right-of-location-bar controls unless the location bar itself is also
+// WebUI, or they would render to the left of the Views location bar. Individual
+// per-control feature flags remain honored for targeted tests.
+bool IsWebUIRightOfLocationBarControlEnabled(const base::Feature& feature) {
+  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
+         ((base::FeatureList::IsEnabled(features::kWebUIToolbar) &&
+           IsWebUILocationBarEnabled()) ||
+          base::FeatureList::IsEnabled(feature));
+}
+
+}  // namespace
+
 BASE_FEATURE(kWebUIAvatarButton, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kWebUIMediaButton, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kWebUIGlicButton, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -449,15 +467,12 @@ bool IsWebUIHomeButtonEnabled() {
 }
 
 bool IsWebUIBatterySaverButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIBatterySaverButton));
+  return IsWebUIRightOfLocationBarControlEnabled(
+      features::kWebUIBatterySaverButton);
 }
 
 bool IsWebUIAppMenuButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIAppMenuButton));
+  return IsWebUIRightOfLocationBarControlEnabled(features::kWebUIAppMenuButton);
 }
 
 bool IsWebUIBackForwardButtonEnabled() {
@@ -467,15 +482,13 @@ bool IsWebUIBackForwardButtonEnabled() {
 }
 
 bool IsWebUIPinnedToolbarActionsEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIPinnedToolbarActions));
+  return IsWebUIRightOfLocationBarControlEnabled(
+      features::kWebUIPinnedToolbarActions);
 }
 
 bool IsWebUIExtensionsContainerEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIExtensionsContainer));
+  return IsWebUIRightOfLocationBarControlEnabled(
+      features::kWebUIExtensionsContainer);
 }
 
 bool IsWebUISplitTabsButtonEnabled() {
@@ -485,28 +498,20 @@ bool IsWebUISplitTabsButtonEnabled() {
 }
 
 bool IsWebUIAvatarButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIAvatarButton));
+  return IsWebUIRightOfLocationBarControlEnabled(features::kWebUIAvatarButton);
 }
 
 bool IsWebUIMediaButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIMediaButton));
+  return IsWebUIRightOfLocationBarControlEnabled(features::kWebUIMediaButton);
 }
 
 bool IsWebUIGlicButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(features::kWebUIGlicButton));
+  return IsWebUIRightOfLocationBarControlEnabled(features::kWebUIGlicButton);
 }
 
 bool IsWebUIPerformanceInterventionButtonEnabled() {
-  return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
-         (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
-          base::FeatureList::IsEnabled(
-              features::kWebUIPerformanceInterventionButton));
+  return IsWebUIRightOfLocationBarControlEnabled(
+      features::kWebUIPerformanceInterventionButton);
 }
 
 bool IsWebUILocationBarEnabled() {

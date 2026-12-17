@@ -26,11 +26,13 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toolbar_controller_util.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
+#include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
@@ -1121,6 +1123,99 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsWebUILocationBarTest,
   EXPECT_FALSE(features::IsWebUILocationBarEnabled());
   EXPECT_TRUE(GetToolbar(browser())->location_bar_view());
   EXPECT_TRUE(GetAgentButtons(browser()));
+}
+
+class ToolbarViewAgentsWebUIToolbarTest : public InProcessBrowserTest {
+ public:
+  ToolbarViewAgentsWebUIToolbarTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents, features::kInitialWebUI, features::kWebUIToolbar},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// When `features::kWebUIToolbar` is enabled while `IsWebUILocationBarEnabled()`
+// is false (e.g. under `features::kAgents`), right-of-omnibox controls must not
+// be enabled in the single `WebUIToolbarWebView` (which sits before the Views
+// `LocationBarView`), so Extensions and other right-side controls remain to the
+// right of the omnibox.
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsWebUIToolbarTest,
+                       KeepsRightOfOmniboxControlsRightOfViewsLocationBar) {
+  EXPECT_TRUE(features::IsWebUIToolbarEnabled());
+  EXPECT_TRUE(features::IsWebUIBackForwardButtonEnabled());
+  EXPECT_TRUE(features::IsWebUIReloadButtonEnabled());
+  EXPECT_TRUE(features::IsWebUIHomeButtonEnabled());
+  EXPECT_TRUE(features::IsWebUISplitTabsButtonEnabled());
+
+  EXPECT_FALSE(features::IsWebUILocationBarEnabled());
+  EXPECT_FALSE(features::IsWebUIToolbarFullyEnabled());
+  EXPECT_FALSE(features::IsWebUIExtensionsContainerEnabled());
+  EXPECT_FALSE(features::IsWebUIPinnedToolbarActionsEnabled());
+  EXPECT_FALSE(features::IsWebUIBatterySaverButtonEnabled());
+  EXPECT_FALSE(features::IsWebUIPerformanceInterventionButtonEnabled());
+  EXPECT_FALSE(features::IsWebUIMediaButtonEnabled());
+  EXPECT_FALSE(features::IsWebUIGlicButtonEnabled());
+  EXPECT_FALSE(features::IsWebUIAvatarButtonEnabled());
+  EXPECT_FALSE(features::IsWebUIAppMenuButtonEnabled());
+
+  ToolbarView* toolbar = GetToolbar(browser());
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser()));
+
+  WebUIToolbarWebView* toolbar_webview =
+      toolbar->GetWebUIToolbarViewForTesting();
+  LocationBarView* location_bar = toolbar->location_bar_view();
+  ExtensionsToolbarDesktop* extensions_container =
+      toolbar->extensions_container_for_testing();
+  agents::AgentToolbarButtonsContainer* agent_buttons =
+      GetAgentButtons(browser());
+  AvatarToolbarButton* avatar = toolbar->avatar_toolbar_button();
+  OverflowButton* overflow = toolbar->overflow_button();
+  views::View* app_menu = toolbar->GetViewByID(VIEW_ID_APP_MENU);
+
+  ASSERT_TRUE(toolbar_webview);
+  ASSERT_TRUE(location_bar);
+  ASSERT_TRUE(extensions_container);
+  ASSERT_TRUE(agent_buttons);
+  ASSERT_TRUE(avatar);
+  ASSERT_TRUE(overflow);
+  ASSERT_TRUE(app_menu);
+
+  const std::optional<size_t> webview_index =
+      toolbar->GetIndexOf(toolbar_webview);
+  const std::optional<size_t> location_bar_index =
+      toolbar->GetIndexOf(location_bar);
+  const std::optional<size_t> extensions_index =
+      toolbar->GetIndexOf(extensions_container);
+  const std::optional<size_t> agent_buttons_index =
+      toolbar->GetIndexOf(agent_buttons);
+  const std::optional<size_t> avatar_index = toolbar->GetIndexOf(avatar);
+  const std::optional<size_t> overflow_index = toolbar->GetIndexOf(overflow);
+  const std::optional<size_t> app_menu_index = toolbar->GetIndexOf(app_menu);
+
+  ASSERT_TRUE(webview_index.has_value());
+  ASSERT_TRUE(location_bar_index.has_value());
+  ASSERT_TRUE(extensions_index.has_value());
+  ASSERT_TRUE(agent_buttons_index.has_value());
+  ASSERT_TRUE(avatar_index.has_value());
+  ASSERT_TRUE(overflow_index.has_value());
+  ASSERT_TRUE(app_menu_index.has_value());
+
+  EXPECT_LT(*webview_index, *location_bar_index);
+  EXPECT_LT(*location_bar_index, *extensions_index);
+  EXPECT_LT(*location_bar_index, *agent_buttons_index);
+  EXPECT_LT(*extensions_index, *avatar_index);
+  EXPECT_LT(*avatar_index, *overflow_index);
+  EXPECT_LT(*overflow_index, *app_menu_index);
+
+  EXPECT_LE(toolbar_webview->bounds().right(), location_bar->x());
+  EXPECT_LE(location_bar->bounds().right(), app_menu->x());
+  if (avatar->GetVisible()) {
+    EXPECT_LE(location_bar->bounds().right(), avatar->x());
+  }
 }
 
 class ToolbarViewAgentsGlicLocationTest
