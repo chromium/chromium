@@ -113,6 +113,7 @@
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
+#include "ui/gfx/range/range.h"
 #include "v8/include/v8.h"
 
 #if defined(PDF_ENABLE_XFA)
@@ -641,6 +642,54 @@ void FormatStringForOS(std::u16string* text) {
 // Returns whether `ch` ends a line of text.
 bool IsLineBreak(uint32_t ch) {
   return ch == '\r' || ch == '\n';
+}
+
+// Consecutive characters of a page, without line breaks.
+struct LineChars {
+  // The index of the first character on the page.
+  int start = 0;
+  std::vector<uint32_t> chars;
+};
+
+// Returns the character at `char_index`, which must not be a line break, and
+// up to `max_context` characters on each side of it that are on its line.
+LineChars GetLineCharsAround(PDFiumPage& page,
+                             int char_index,
+                             int max_context) {
+  int start = char_index;
+  while (start > 0 && char_index - start < max_context &&
+         !IsLineBreak(page.GetCharUnicode(start - 1))) {
+    --start;
+  }
+  const int char_count = page.GetCharCount();
+  int end = char_index + 1;
+  while (end < char_count && end - char_index <= max_context &&
+         !IsLineBreak(page.GetCharUnicode(end))) {
+    ++end;
+  }
+
+  LineChars line{.start = start};
+  line.chars.reserve(end - start);
+  for (int i = start; i < end; ++i) {
+    line.chars.push_back(page.GetCharUnicode(i));
+  }
+  return line;
+}
+
+// Returns the indices on `page` of the grapheme cluster that the character at
+// `char_index` is in. A line break is a cluster of its own.
+gfx::Range GetGraphemeClusterOnPage(PDFiumPage& page, int char_index) {
+  if (IsLineBreak(page.GetCharUnicode(char_index))) {
+    return gfx::Range(char_index, char_index + 1);
+  }
+
+  // This runs for every mouse move while selecting, so do not look at the
+  // whole line. This is long enough for the clusters that occur in text.
+  constexpr int kMaxContext = 32;
+  const LineChars line = GetLineCharsAround(page, char_index, kMaxContext);
+  const gfx::Range cluster =
+      GetGraphemeClusterAt(line.chars, char_index - line.start);
+  return gfx::Range(line.start + cluster.start(), line.start + cluster.end());
 }
 
 // Returns true if `ch` is a character to break on.
@@ -2133,22 +2182,31 @@ PDFiumEngine::PointData PDFiumEngine::GetPointData(const gfx::PointF& point) {
 int PDFiumEngine::GetCharIndexBasedOnPointData(const PointData& point_data) {
   CHECK(PageIndexInBounds(point_data.page_index));
 
-  bool point_is_left_of_char =
-      point_data.pdf_point.x() <
-      point_data.char_bounds.AsGfxRectF().CenterPoint().x();
-  PDFiumRange current_char(pages_[point_data.page_index].get(),
-                           point_data.char_index,
-                           /*char_count=*/1);
-  // Treat unknown direction as LTR.
-  if (base::i18n::GetStringDirection(current_char.GetText()) ==
-      base::i18n::RIGHT_TO_LEFT) {
-    point_is_left_of_char = !point_is_left_of_char;
+  // A selection starts and ends between grapheme clusters, so that a letter
+  // and its combining marks are selected together. The marks are drawn in the
+  // letter's place, so use the bounds of all of them.
+  PDFiumPage* page = pages_[point_data.page_index].get();
+  const gfx::Range cluster =
+      GetGraphemeClusterOnPage(*page, point_data.char_index);
+  const int cluster_start = base::checked_cast<int>(cluster.start());
+  const int cluster_end = base::checked_cast<int>(cluster.end());
+  PdfRect cluster_bounds = point_data.char_bounds;
+  for (int i = cluster_start; i < cluster_end; ++i) {
+    if (i != point_data.char_index) {
+      cluster_bounds.Union(page->GetCharLooseBounds(i));
+    }
   }
 
-  if (point_is_left_of_char) {
-    return point_data.char_index;
+  bool point_is_left_of_cluster =
+      point_data.pdf_point.x() < cluster_bounds.AsGfxRectF().CenterPoint().x();
+  PDFiumRange cluster_range(page, cluster_start, cluster_end - cluster_start);
+  // Treat unknown direction as LTR.
+  if (base::i18n::GetStringDirection(cluster_range.GetText()) ==
+      base::i18n::RIGHT_TO_LEFT) {
+    point_is_left_of_cluster = !point_is_left_of_cluster;
   }
-  return point_data.char_index + 1;
+
+  return point_is_left_of_cluster ? cluster_start : cluster_end;
 }
 
 bool PDFiumEngine::OnMouseDown(const blink::WebMouseEvent& event) {
@@ -2178,9 +2236,7 @@ PDFiumEngine::WordSegment PDFiumEngine::GetWordSegment(int page_index,
             .is_word = !IsWordBoundary(page->GetCharUnicode(char_index))};
   }
 
-  const int char_count = page->GetCharCount();
-  CHECK_GE(char_index, 0);
-  CHECK_LT(char_index, char_count);
+  CHECK(page->IsCharIndexInBounds(char_index));
 
   // A line break is not part of a word, and no word goes across one.
   if (IsLineBreak(page->GetCharUnicode(char_index))) {
@@ -2188,24 +2244,12 @@ PDFiumEngine::WordSegment PDFiumEngine::GetWordSegment(int page_index,
   }
 
   // Let ICU find the word in the character's line.
-  int line_start = char_index;
-  while (line_start > 0 && !IsLineBreak(page->GetCharUnicode(line_start - 1))) {
-    --line_start;
-  }
-  int line_end = char_index + 1;
-  while (line_end < char_count &&
-         !IsLineBreak(page->GetCharUnicode(line_end))) {
-    ++line_end;
-  }
-  std::vector<uint32_t> line;
-  line.reserve(line_end - line_start);
-  for (int i = line_start; i < line_end; ++i) {
-    line.push_back(page->GetCharUnicode(i));
-  }
-
-  const TextSegment segment = GetWordSegmentAt(line, char_index - line_start);
+  const LineChars line = GetLineCharsAround(
+      *page, char_index, /*max_context=*/std::numeric_limits<int>::max());
+  const TextSegment segment =
+      GetWordSegmentAt(line.chars, char_index - line.start);
   return {.range = PDFiumRange(
-              page, line_start + base::checked_cast<int>(segment.range.start()),
+              page, line.start + base::checked_cast<int>(segment.range.start()),
               base::checked_cast<int>(segment.range.length())),
           .is_word = segment.is_word};
 }

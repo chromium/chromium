@@ -1,0 +1,127 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /Count 1
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Contents 4 0 R
+  /MediaBox [0 0 612 792]
+  /Resources <<
+    /Font <<
+      /F1 5 0 R
+      /F2 7 0 R
+    >>
+  >>
+>>
+endobj
+4 0 obj <<
+  /Length 94
+>>
+stream
+BT
+/F1 24 Tf
+50 700 Td
+[(cafe) 256 (`) 77 (s ok)] TJ
+/F2 24 Tf
+0 -50 Td
+[(m`) 333 (vls)] TJ
+ET
+endstream
+endobj
+% The /ToUnicode map makes the grave accent, 0x60 in WinAnsiEncoding, a
+% combining one. The offsets in the text above move it over the right half
+% of the "e".
+5 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
+  /ToUnicode 6 0 R
+>>
+endobj
+6 0 obj <<
+  /Length 254
+>>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /CombiningGrave def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+1 beginbfchar
+<60> <0300>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+% This font is for right-to-left text: the /ToUnicode map makes the Latin
+% letters Hebrew ones, and the grave accent a combining holam. The text above is
+% in visual order. The offset in it puts the holam over the left part of the
+% "v", which is the vav.
+7 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
+  /ToUnicode 8 0 R
+>>
+endobj
+8 0 obj <<
+  /Length 294
+>>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /Hebrew def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+5 beginbfchar
+<60> <05B9>
+<6C> <05DC>
+<6D> <05DD>
+<73> <05E9>
+<76> <05D5>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000131 00000 n 
+0000000299 00000 n 
+0000000606 00000 n 
+0000000730 00000 n 
+0000001294 00000 n 
+0000001418 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 9
+>>
+startxref
+1765
+%%EOF

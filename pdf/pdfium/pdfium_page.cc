@@ -1129,6 +1129,14 @@ gfx::RectF PDFiumPage::GetCharBounds(int char_index) {
   return PageRectToPixelRect(char_box->AsGfxRectF());
 }
 
+PdfRect PDFiumPage::GetCharLooseBounds(int char_index) {
+  PdfRect bounds;
+  FPDF_BOOL rv = FPDFText_GetLooseCharBox(GetTextPage(), char_index,
+                                          &FsRectFFromPdfRect(bounds));
+  CHECK(rv);
+  return bounds;
+}
+
 gfx::RectF PDFiumPage::GetCroppedRect() {
   FPDF_PAGE page = GetPage();
   std::optional<PdfRect> maybe_cropped_bounds = GetPageBoundingBox(page);
@@ -1491,9 +1499,7 @@ PDFiumPage::Area PDFiumPage::GetCharInfo(const gfx::PointF& point,
   *char_index = FPDFText_GetCharIndexAtPos(GetTextPage(), point.x(), point.y(),
                                            kTolerance, kTolerance);
   if (*char_index >= 0) {
-    FPDF_BOOL rv = FPDFText_GetLooseCharBox(GetTextPage(), *char_index,
-                                            &FsRectFFromPdfRect(*char_bounds));
-    CHECK(rv);
+    *char_bounds = GetCharLooseBounds(*char_index);
   }
 
   FPDF_LINK link = FPDFLink_GetLinkAtPoint(GetPage(), point.x(), point.y());

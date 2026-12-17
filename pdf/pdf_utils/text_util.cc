@@ -23,15 +23,13 @@
 
 namespace chrome_pdf {
 
-bool IsWordBoundary(uint32_t ch) {
-  // Deal with ASCII characters.
-  if (base::IsAsciiAlpha(ch) || base::IsAsciiDigit(ch) || ch == '_') {
-    return false;
-  }
-  return ch < 128 || ch == kZeroWidthSpace;
-}
+namespace {
 
-TextSegment GetWordSegmentAt(base::span<const uint32_t> chars, size_t index) {
+// Returns the segment of `chars` that the character at `index` is in, if ICU
+// splits them by `break_type`.
+TextSegment GetSegmentAt(base::span<const uint32_t> chars,
+                         size_t index,
+                         base::i18n::BreakIterator::BreakType break_type) {
   CHECK_LT(index, chars.size());
 
   // `offsets[i]` is where `chars[i]` starts in `text`. A code point above
@@ -52,7 +50,7 @@ TextSegment GetWordSegmentAt(base::span<const uint32_t> chars, size_t index) {
   }
   offsets.push_back(text.size());
 
-  base::i18n::BreakIterator iter(text, base::i18n::BreakIterator::BREAK_WORD);
+  base::i18n::BreakIterator iter(text, break_type);
   if (iter.Init()) {
     while (iter.Advance()) {
       if (iter.pos() <= offsets[index]) {
@@ -70,6 +68,26 @@ TextSegment GetWordSegmentAt(base::span<const uint32_t> chars, size_t index) {
 
   // Without a segment from ICU, the character is a segment of its own.
   return {.range = gfx::Range(index, index + 1), .is_word = false};
+}
+
+}  // namespace
+
+bool IsWordBoundary(uint32_t ch) {
+  // Deal with ASCII characters.
+  if (base::IsAsciiAlpha(ch) || base::IsAsciiDigit(ch) || ch == '_') {
+    return false;
+  }
+  return ch < 128 || ch == kZeroWidthSpace;
+}
+
+TextSegment GetWordSegmentAt(base::span<const uint32_t> chars, size_t index) {
+  return GetSegmentAt(chars, index, base::i18n::BreakIterator::BREAK_WORD);
+}
+
+gfx::Range GetGraphemeClusterAt(base::span<const uint32_t> chars,
+                                size_t index) {
+  return GetSegmentAt(chars, index, base::i18n::BreakIterator::BREAK_CHARACTER)
+      .range;
 }
 
 std::vector<unsigned char> ToUTF16BEBlob(const std::u16string& u16str) {

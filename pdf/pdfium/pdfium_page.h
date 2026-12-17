@@ -125,6 +125,11 @@ class PDFiumPage {
   // Get the bounds of a character in page pixels.
   gfx::RectF GetCharBounds(int char_index);
 
+  // Get the loose bounds of a character in points. Unlike the bounds above,
+  // they do not depend on the shape of the character's glyph. `char_index` must
+  // be the index of a character on this page, and the page must be available.
+  PdfRect GetCharLooseBounds(int char_index);
+
   // Get the bounds of the page with the crop box applied, in page pixels.
   gfx::RectF GetCroppedRect();
 

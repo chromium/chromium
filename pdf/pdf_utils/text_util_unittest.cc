@@ -150,4 +150,42 @@ TEST(TextUtilTest, GetWordSegmentAtJapanese) {
 }
 #endif  // !(BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID))
 
+TEST(TextUtilTest, GetGraphemeClusterAt) {
+  // Characters that are clusters of their own.
+  EXPECT_EQ(gfx::Range(0, 1), GetGraphemeClusterAt(ToChars(u"jam"), 0));
+  EXPECT_EQ(gfx::Range(2, 3), GetGraphemeClusterAt(ToChars(u"jam"), 2));
+  EXPECT_EQ(gfx::Range(2, 3), GetGraphemeClusterAt(ToChars(u"naïve"), 2));
+
+  // A letter with one and with two combining marks.
+  const std::vector<uint32_t> latin = ToChars(u"ae\u0301o\u0302\u0301u");
+  EXPECT_EQ(gfx::Range(0, 1), GetGraphemeClusterAt(latin, 0));
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(latin, 1));
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(latin, 2));
+  EXPECT_EQ(gfx::Range(3, 6), GetGraphemeClusterAt(latin, 3));
+  EXPECT_EQ(gfx::Range(3, 6), GetGraphemeClusterAt(latin, 4));
+  EXPECT_EQ(gfx::Range(3, 6), GetGraphemeClusterAt(latin, 5));
+  EXPECT_EQ(gfx::Range(6, 7), GetGraphemeClusterAt(latin, 6));
+
+  // A Thai word whose first letter has a vowel sign.
+  const std::vector<uint32_t> thai = ToChars(u"\u0E09\u0E31\u0E19");
+  EXPECT_EQ(gfx::Range(0, 2), GetGraphemeClusterAt(thai, 0));
+  EXPECT_EQ(gfx::Range(0, 2), GetGraphemeClusterAt(thai, 1));
+  EXPECT_EQ(gfx::Range(2, 3), GetGraphemeClusterAt(thai, 2));
+}
+
+TEST(TextUtilTest, GetGraphemeClusterAtNonBmp) {
+  // A thumbs up with a skin tone, as code points.
+  const std::vector<uint32_t> code_points = {'a', 0x1F44D, 0x1F3FD, 'b'};
+  EXPECT_EQ(gfx::Range(0, 1), GetGraphemeClusterAt(code_points, 0));
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(code_points, 1));
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(code_points, 2));
+  EXPECT_EQ(gfx::Range(3, 4), GetGraphemeClusterAt(code_points, 3));
+
+  // The thumbs up as two surrogates that are characters of their own.
+  const std::vector<uint32_t> surrogates = {'a', 0xD83D, 0xDC4D, 'b'};
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(surrogates, 1));
+  EXPECT_EQ(gfx::Range(1, 3), GetGraphemeClusterAt(surrogates, 2));
+  EXPECT_EQ(gfx::Range(3, 4), GetGraphemeClusterAt(surrogates, 3));
+}
+
 }  // namespace chrome_pdf

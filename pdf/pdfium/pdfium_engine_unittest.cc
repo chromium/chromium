@@ -1566,6 +1566,61 @@ TEST_P(PDFiumEngineSelectionTest, SelectTextBackwards) {
             engine->GetSelectedText());
 }
 
+// A selection does not start or end between a letter and its combining mark.
+TEST_P(PDFiumEngineSelectionTest, SelectTextWithCombiningMark) {
+  // The text is "cafe\u0300s ok": an "e" and a combining grave accent, which
+  // is drawn above the right half of the "e".
+  ASSERT_TRUE(CreateEngine(FILE_PATH_LITERAL("combining_mark.pdf")));
+
+  constexpr gfx::PointF kLeftHalfOfF(107, 115);
+  constexpr gfx::PointF kLeftHalfOfE(118, 115);
+  constexpr gfx::PointF kRightHalfOfE(129, 115);
+  constexpr gfx::PointF kLeftHalfOfS(136, 115);
+
+  EXPECT_EQ("f", DoForwardBackwardSelections(kLeftHalfOfF, kLeftHalfOfE));
+  EXPECT_EQ("fe\u0300",
+            DoForwardBackwardSelections(kLeftHalfOfF, kRightHalfOfE));
+  EXPECT_EQ("e\u0300",
+            DoForwardBackwardSelections(kLeftHalfOfE, kRightHalfOfE));
+  EXPECT_EQ("e\u0300", DoForwardBackwardSelections(kLeftHalfOfE, kLeftHalfOfS));
+  EXPECT_EQ("", DoForwardBackwardSelections(kRightHalfOfE, kLeftHalfOfS));
+
+  // This is on the accent itself: in its left half, but in the right half of
+  // the "e" and the accent together.
+  constexpr gfx::PointF kLeftHalfOfAccent(127, 105);
+  EXPECT_EQ("fe\u0300",
+            DoForwardBackwardSelections(kLeftHalfOfF, kLeftHalfOfAccent));
+  EXPECT_EQ("", DoForwardBackwardSelections(kLeftHalfOfAccent, kLeftHalfOfS));
+}
+
+TEST_P(PDFiumEngineSelectionTest, SelectTextWithCombiningMarkRtl) {
+  // The second line is "\u05E9\u05DC\u05D5\u05B9\u05DD", from right to left:
+  // the letters shin, lamed, vav and mem, with a combining holam that is drawn
+  // above the left part of the vav. The holam on its own has no direction.
+  ASSERT_TRUE(CreateEngine(FILE_PATH_LITERAL("combining_mark.pdf")));
+
+  constexpr gfx::PointF kLeftHalfOfShin(125, 182);
+  constexpr gfx::PointF kRightHalfOfVav(111, 182);
+  constexpr gfx::PointF kLeftHalfOfVav(102, 182);
+  constexpr gfx::PointF kRightHalfOfMem(92, 182);
+
+  EXPECT_EQ("\u05DC",
+            DoForwardBackwardSelections(kLeftHalfOfShin, kRightHalfOfVav));
+  EXPECT_EQ("\u05DC\u05D5\u05B9",
+            DoForwardBackwardSelections(kLeftHalfOfShin, kLeftHalfOfVav));
+  EXPECT_EQ("\u05D5\u05B9",
+            DoForwardBackwardSelections(kRightHalfOfVav, kLeftHalfOfVav));
+  EXPECT_EQ("", DoForwardBackwardSelections(kLeftHalfOfVav, kRightHalfOfMem));
+
+  // This is on the holam itself: in its right half, but in the left half of the
+  // vav and the holam together.
+  constexpr gfx::PointF kRightHalfOfHolam(105, 172);
+  EXPECT_EQ("\u05DC\u05D5\u05B9",
+            DoForwardBackwardSelections(kLeftHalfOfShin, kRightHalfOfHolam));
+  EXPECT_EQ("",
+            DoForwardBackwardSelections(kRightHalfOfHolam, kRightHalfOfMem));
+}
+
 TEST_P(PDFiumEngineSelectionTest, SelectionBoundingBoxIncludesAllLines) {
   NiceMock<MockTestClient> mock_client(/*use_skia_renderer=*/GetParam());
   std::unique_ptr<PDFiumEngine> engine =

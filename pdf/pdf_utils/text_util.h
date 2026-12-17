@@ -43,6 +43,11 @@ struct TextSegment {
 // code point or a UTF-16 code unit. `index` must be less than its size.
 TextSegment GetWordSegmentAt(base::span<const uint32_t> chars, size_t index);
 
+// Returns the indices of the grapheme cluster that the character at `index` is
+// in: what a reader takes for one character, such as a letter with its
+// combining marks. The parameters are the same as for GetWordSegmentAt().
+gfx::Range GetGraphemeClusterAt(base::span<const uint32_t> chars, size_t index);
+
 // Convert a UTF-16 string to a blob for use in FPDFPageObjMark_SetBlobParam().
 // That function takes unsigned char. Also for that purpose this function adds
 // a BOM to the beginning.
