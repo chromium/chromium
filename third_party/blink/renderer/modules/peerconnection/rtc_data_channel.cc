@@ -657,7 +657,6 @@ void RTCDataChannel::ContextDestroyed() {
   stopped_ = true;
   state_ = webrtc::DataChannelInterface::kClosed;
   feature_handle_for_scheduler_.reset();
-  CancelPendingMessages();
 }
 
 // ActiveScriptWrappable
@@ -825,6 +824,12 @@ void RTCDataChannel::OnMessage(webrtc::DataBuffer buffer) {
 }
 
 void RTCDataChannel::Dispose() {
+  // A channel created in an already-destroyed ExecutionContext never receives
+  // ContextDestroyed() and is not kept alive by HasPendingActivity(), so it can
+  // be collected with reads still in flight. Cancel them here so that no
+  // watcher notification can run on the dead (but not yet finalized) loaders.
+  CancelPendingMessages();
+
   if (stopped_)
     return;
 
