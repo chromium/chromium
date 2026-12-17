@@ -517,6 +517,9 @@ void GlicInvokeHandler::Invoke() {
   if (options_.fre_override != mojom::FreOverride::kUnspecified) {
     show_options.fre_override = options_.fre_override;
   }
+  show_options.defer_native_fre_until_ready =
+      fre_selection == NativeFreSelectionOutcome::kWebSignedOut ||
+      fre_selection == NativeFreSelectionOutcome::kWebSignInError;
 
   if (!options_.tab_sharing.tabs_to_pin.empty()) {
     CHECK(options_.tab_sharing.pin_trigger != GlicPinTrigger::kUnknown);

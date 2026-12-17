@@ -77,6 +77,7 @@ class GlicSidePanelUi
   // GlicUiEmbedder:
   Host::EmbedderDelegate* GetHostEmbedderDelegate() override;
   void Show(const ShowOptions& options) override;
+  void ShowNativeFre() override;
   void Close(const CloseOptions& options) override;
   void Focus() override;
   bool HasFocus() override;

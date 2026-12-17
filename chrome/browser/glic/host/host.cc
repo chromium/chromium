@@ -704,6 +704,21 @@ bool Host::TryCoalescePendingPanelOpenTurnId(
   return true;
 }
 
+std::optional<std::string> Host::GetPendingPanelOpenTurnId(
+    mojom::InvocationSource invocation_source) const {
+  if (GetPrimaryWebClient() || invocation_source_ != invocation_source ||
+      !pending_panel_open_options_ ||
+      !pending_panel_open_options_->conversation_info) {
+    return std::nullopt;
+  }
+  const std::optional<std::string>& pending_turn_id =
+      pending_panel_open_options_->conversation_info->turn_id;
+  if (!pending_turn_id || pending_turn_id->empty()) {
+    return std::nullopt;
+  }
+  return pending_turn_id;
+}
+
 content::RenderProcessHost* Host::GetWebClientRenderProcessHost() const {
   auto* guest_frame = GetGuestMainFrame();
   if (guest_frame) {

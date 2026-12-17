@@ -39,6 +39,8 @@ Host::EmbedderDelegate* GlicFloatingUi::GetHostEmbedderDelegate() {
 
 void GlicFloatingUi::Show(const ShowOptions& options) {}
 
+void GlicFloatingUi::ShowNativeFre() {}
+
 bool GlicFloatingUi::IsShowing() const {
   return false;
 }

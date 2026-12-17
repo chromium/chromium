@@ -146,6 +146,9 @@ public class GlicBottomSheetContent extends TabBottomSheetContent {
                         : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         webUi.setDescendantFocusability(
                 hidden ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        if (hidden) {
+            GlicUiUtils.clearContainerFocus(webUi.findFocus());
+        }
     }
 
     @Override

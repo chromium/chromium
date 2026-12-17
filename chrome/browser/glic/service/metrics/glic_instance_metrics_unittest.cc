@@ -5487,6 +5487,156 @@ TEST_F(GlicInstanceMetricsFreAttemptTest,
             static_cast<int64_t>(kInvocationId));
 }
 
+TEST_F(
+    GlicInstanceMetricsFreAttemptTest,
+    DeferredNativeFreShown_RecordsImpressionsAndSuppressesPreReadyLatencies) {
+  ShowOptions initial_show = ShowOptions::ForSidePanel(mock_tab_);
+  metrics_.SetActiveInvocationId(kInvocationId);
+  metrics_.OnWillShow(initial_show, /*has_conversation_id=*/false);
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton, initial_show);
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  metrics_.OnClientLoadError({.reason = ClientLoadErrorReason::kSignIn});
+  task_environment_.FastForwardBy(base::Milliseconds(400));
+
+  metrics_.OnDeferredNativeFreShown();
+
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            1);
+  EXPECT_EQ(
+      user_action_tester_.GetActionCount("Glic.Onboarding.OptInImpression"), 1);
+  auto impressions = capture_.GetEvents("FreImpression");
+  ASSERT_EQ(impressions.size(), 1u);
+  EXPECT_EQ(GetIntMetric(*impressions[0], "ElapsedMs"), 0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  metrics_.OnClientReady();
+  const base::TimeTicks now = base::TimeTicks::Now();
+  metrics_.OnGuestMilestoneMarkObserved(
+      GlicInstanceMetrics::GuestMilestone::kActionable, now);
+  metrics_.OnGuestMilestoneFrameSubmitted(
+      GlicInstanceMetrics::GuestMilestone::kActionable);
+  metrics_.OnGuestMilestoneMarkObserved(
+      GlicInstanceMetrics::GuestMilestone::kSubmittable, now);
+  metrics_.OnGuestMilestoneFrameSubmitted(
+      GlicInstanceMetrics::GuestMilestone::kSubmittable);
+  metrics_.OnClose();
+
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.PanelPresentationTime.SidePanel", 0);
+  histogram_tester_.ExpectTotalCount("Glic.Instance.TimeToActionable.SidePanel",
+                                     0);
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.TimeToSubmittable.SidePanel", 0);
+  auto decisions = capture_.GetEvents("FreDecision");
+  ASSERT_EQ(decisions.size(), 1u);
+  EXPECT_EQ(GetIntMetric(*decisions[0], "Decision"), kFrePanelClosedWireValue);
+  EXPECT_EQ(GetIntMetric(*decisions[0], "ImpressionRecorded"), 1);
+  EXPECT_EQ(GetIntMetric(*decisions[0], "ElapsedMs"), 250);
+}
+
+TEST_F(GlicInstanceMetricsFreAttemptTest,
+       DeferredNativeFreShown_PreservesWaitAcrossErrorAndResetsOnClose) {
+  ShowOptions initial_show = ShowOptions::ForSidePanel(mock_tab_);
+  metrics_.OnWillShow(initial_show, /*has_conversation_id=*/false);
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton, initial_show);
+  metrics_.OnDeferredNativeFreShown();
+
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  metrics_.OnClose();
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.TimeToDismissWhileLoading.SidePanel", 0);
+
+  // Closing resets Native FRE wait so a reopen triggers once idempotently.
+  ShowOptions reopen_show = ShowOptions::ForSidePanel(mock_tab_);
+  reopen_show.invocation_source = mojom::InvocationSource::kReshowInactive;
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnOpen(reopen_show.invocation_source, reopen_show);
+  metrics_.OnDeferredNativeFreShown();
+  metrics_.OnDeferredNativeFreShown();
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            2);
+
+  // An error from the background sign-in web page must not cancel Native FRE
+  // wait before accept.
+  metrics_.OnClientLoadError(
+      {.reason = ClientLoadErrorReason::kGuestLoadFailed});
+  metrics_.OnOptinImpression();
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.UnexpectedWebFre"), 1);
+  EXPECT_EQ(
+      user_action_tester_.GetActionCount("Glic.Onboarding.OptInImpression"), 2);
+
+  metrics_.OnGuestReset();
+  metrics_.OnNativeFreAccepted();
+  task_environment_.FastForwardBy(base::Milliseconds(350));
+  metrics_.OnGuestMilestoneFrameSubmitted(
+      GlicInstanceMetrics::GuestMilestone::kActionable);
+
+  histogram_tester_.ExpectUniqueSample("Glic.Fre.AcceptToChatActionable", 350,
+                                       1);
+  histogram_tester_.ExpectTotalCount("Glic.Instance.TimeToActionable.SidePanel",
+                                     0);
+}
+
+TEST_F(
+    GlicInstanceMetricsFreAttemptTest,
+    DeferredNativeFrePromotedWhileInactive_SuppressesInactiveLatenciesAndPreservesAcceptToActionable) {
+  ShowOptions initial_show = ShowOptions::ForSidePanel(mock_tab_);
+  metrics_.SetActiveInvocationId(kInvocationId);
+  metrics_.OnWillShow(initial_show, /*has_conversation_id=*/false);
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton, initial_show);
+
+  metrics_.OnVisibilityChanged(false);
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  metrics_.OnClientLoadError({.reason = ClientLoadErrorReason::kSignIn});
+  task_environment_.FastForwardBy(base::Milliseconds(400));
+
+  metrics_.OnDeferredNativeFrePromotedWhileInactive();
+
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            0);
+  EXPECT_EQ(
+      user_action_tester_.GetActionCount("Glic.Onboarding.OptInImpression"), 0);
+  EXPECT_TRUE(capture_.GetEvents("FreImpression").empty());
+
+  EXPECT_TRUE(metrics_.IsWaitingForGuestMilestone(
+      GlicInstanceMetrics::GuestMilestone::kActionable));
+  metrics_.OnClientReady();
+  const base::TimeTicks now = base::TimeTicks::Now();
+  metrics_.OnGuestMilestoneMarkObserved(
+      GlicInstanceMetrics::GuestMilestone::kActionable, now);
+  metrics_.OnGuestMilestoneFrameSubmitted(
+      GlicInstanceMetrics::GuestMilestone::kActionable);
+  metrics_.OnGuestMilestoneMarkObserved(
+      GlicInstanceMetrics::GuestMilestone::kSubmittable, now);
+  metrics_.OnGuestMilestoneFrameSubmitted(
+      GlicInstanceMetrics::GuestMilestone::kSubmittable);
+
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.PanelPresentationTime.Inactive.SidePanel", 0);
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.TimeToActionable.Inactive.SidePanel", 0);
+  histogram_tester_.ExpectTotalCount(
+      "Glic.Instance.TimeToSubmittable.Inactive.SidePanel", 0);
+
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnDeferredNativeFreShown();
+
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            1);
+  EXPECT_EQ(
+      user_action_tester_.GetActionCount("Glic.Onboarding.OptInImpression"), 1);
+  auto impressions = capture_.GetEvents("FreImpression");
+  ASSERT_EQ(impressions.size(), 1u);
+  EXPECT_EQ(GetIntMetric(*impressions[0], "ElapsedMs"), 0);
+
+  metrics_.OnNativeFreAccepted();
+  histogram_tester_.ExpectUniqueSample("Glic.Fre.AcceptToChatActionable", 0, 1);
+}
+
 TEST_F(GlicInstanceMetricsFreAttemptTest, InstanceDestroyedWhilePending) {
   {
     GlicInstanceMetrics metrics(&profile_metrics_service_, &profile_);
@@ -5978,6 +6128,31 @@ TEST_F(GlicInstanceMetricsTest,
   metrics_.OnOptinImpression();
 
   EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.UnexpectedWebFre"), 0);
+}
+
+TEST_F(GlicInstanceMetricsTest,
+       NativeFre_OnWillShowPreservesStateOnlyForInactiveReshow) {
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton,
+                  MakeNativeFreShowOptions());
+  ASSERT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            1);
+
+  ShowOptions reshow_options = ShowOptions::ForSidePanel(mock_tab_);
+  reshow_options.is_reshow_from_inactive = true;
+  metrics_.OnWillShow(reshow_options, /*has_conversation_id=*/false);
+  metrics_.OnOptinImpression();
+  metrics_.OnDeferredNativeFreShown();
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.UnexpectedWebFre"), 1);
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            1);
+
+  ShowOptions non_reshow_options = ShowOptions::ForSidePanel(mock_tab_);
+  metrics_.OnWillShow(non_reshow_options, /*has_conversation_id=*/false);
+  metrics_.OnOptinImpression();
+  metrics_.OnDeferredNativeFreShown();
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.UnexpectedWebFre"), 1);
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.NativeFreTriggered"),
+            2);
 }
 
 TEST_F(GlicInstanceMetricsTest, RecordNativeFreSelectionOutcome) {

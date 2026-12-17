@@ -79,6 +79,9 @@ class GlicUiEmbedder {
   // active embedder.
   virtual void Show(const ShowOptions& options) = 0;
 
+  // Transitions an already-open embedder to display the native FRE UI.
+  virtual void ShowNativeFre() = 0;
+
   // Returns true if the embedder is strictly visible.
   virtual bool IsShowing() const = 0;
 

@@ -159,6 +159,12 @@ void GlicSidePanelUi::Show(const ShowOptions& options) {
       options, glic_side_panel_coordinator->SupportsPeek()));
 }
 
+void GlicSidePanelUi::ShowNativeFre() {
+  if (co_browse_views_) {
+    co_browse_views_->PrepareForShow(/*show_native_fre=*/true);
+  }
+}
+
 void GlicSidePanelUi::Close(const CloseOptions& options) {
   auto* glic_side_panel_coordinator = GetGlicSidePanelCoordinator();
   if (!glic_side_panel_coordinator) {

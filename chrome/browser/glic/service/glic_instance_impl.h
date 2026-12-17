@@ -38,6 +38,7 @@
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_window_invocation_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_helper.h"
+#include "chrome/browser/glic/service/glic_native_fre_controller.h"
 #include "chrome/browser/glic/service/glic_offscreen_rendering_controller.h"
 #include "chrome/browser/glic/service/glic_ui_embedder.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
@@ -101,6 +102,7 @@ class GlicInstanceImpl : public GlicInstance,
                          public GlicSharingManagerProvider,
                          public GlicUiEmbedder::Delegate,
                          public GlicActorTaskManager::Delegate,
+                         public GlicNativeFreController::Delegate,
                          public GlicOffscreenRenderingController::Delegate {
  public:
   class InstanceCoordinatorDelegate {
@@ -582,6 +584,17 @@ class GlicInstanceImpl : public GlicInstance,
   void SetAwaitingResponse(bool awaiting_response);
   void UpdateAwaitingResponseTimeoutTimer();
   void OnExperimentalTriggeringSessionChanged(bool active);
+
+  // GlicNativeFreController::Delegate:
+  bool HasPrimaryWebClient() const override;
+  void PromoteActiveEmbedderToNativeFre(
+      mojom::InvocationSource invocation_source,
+      std::optional<std::string> prompt_suggestion) override;
+  void UpdateInactivePendingFreOverride(
+      mojom::InvocationSource invocation_source,
+      std::optional<std::string> prompt_suggestion,
+      mojom::FreOverride fre_override) override;
+
   // GlicOffscreenRenderingController::Delegate:
   bool IsAwaitingResponse() const override;
   content::WebContents* GetOffscreenRenderingContents() const override;
@@ -692,6 +705,8 @@ class GlicInstanceImpl : public GlicInstance,
     bool is_active = false;
   };
   base::flat_map<WebHostId, WebTabEntry> web_tabs_;
+
+  GlicNativeFreController native_fre_controller_;
 
   GlicOffscreenRenderingController offscreen_rendering_controller_{*this};
 

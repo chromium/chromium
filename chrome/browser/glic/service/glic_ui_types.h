@@ -112,6 +112,9 @@ struct ShowOptions {
   mojom::InvocationSource invocation_source =
       mojom::InvocationSource::kUnsupported;
   mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified;
+  bool defer_native_fre_until_ready = false;
+  // TODO(b/587079823): Replace with InvocationSource::kReshowInactive.
+  bool is_reshow_from_inactive = false;
   bool propagate_to_group = true;
 
   // Container for options that are different between side panel and floaty.

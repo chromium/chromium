@@ -178,6 +178,7 @@ void GlicCoBrowseViews::ClearContainerFocus() {
 void GlicCoBrowseViews::PrepareForShow(bool show_native_fre) {
   if (is_bottom_sheet_ && show_native_fre) {
     showing_native_fre_ = true;
+    ClearContainerFocus();
   }
   UpdateJavaNativeFre();
 }

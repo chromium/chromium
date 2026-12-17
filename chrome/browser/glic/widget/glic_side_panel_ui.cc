@@ -235,6 +235,8 @@ void GlicSidePanelUi::Show(const ShowOptions& options) {
       options, glic_side_panel_coordinator->SupportsPeek()));
 }
 
+void GlicSidePanelUi::ShowNativeFre() {}
+
 void GlicSidePanelUi::Close(const CloseOptions& options) {
   CloseSelectionOverlay();
   auto* glic_side_panel_coordinator = GetGlicSidePanelCoordinator();

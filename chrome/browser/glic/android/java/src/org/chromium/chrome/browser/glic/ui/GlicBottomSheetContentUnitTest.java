@@ -18,6 +18,7 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.context_sharing.R.id.expanded_content_group;
 import static org.chromium.chrome.browser.context_sharing.R.id.web_ui_container;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.view.View;
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -64,6 +66,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.GlowSpec;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables;
+import org.chromium.ui.base.TestActivity;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -480,6 +483,46 @@ public class GlicBottomSheetContentUnitTest {
         assertEquals(0, getBottomMargin(contentContainer));
 
         content.destroy();
+    }
+
+    @Test
+    public void testNativeFre_MountClearsFocusedWebUiDescendantWithoutRefocus() {
+        Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        FrameLayout expandedGroup = new FrameLayout(activity);
+        GlicBottomSheetContent content = createContent(expandedGroup, () -> {});
+        View sibling = mountWithFocusableSibling(activity, content.getContentView());
+
+        ViewGroup rootView = (ViewGroup) content.getContentView().getRootView();
+        int initialRootFocusability = rootView.getDescendantFocusability();
+        ViewGroup webUi = expandedGroup.findViewById(web_ui_container);
+        View webUiChild = createFocusableView(activity);
+        webUi.addView(webUiChild);
+        assertTrue(webUiChild.requestFocus());
+
+        content.mountNativeFre(mCustomTabLauncher, () -> {});
+
+        assertFalse(webUiChild.isFocused());
+        assertFalse(webUi.hasFocus());
+        assertFalse(sibling.isFocused());
+        assertEquals(initialRootFocusability, rootView.getDescendantFocusability());
+        content.destroy();
+    }
+
+    private static View createFocusableView(Activity activity) {
+        View view = new View(activity);
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        return view;
+    }
+
+    private static View mountWithFocusableSibling(Activity activity, View target) {
+        FrameLayout root = new FrameLayout(activity);
+        View sibling = createFocusableView(activity);
+        root.addView(sibling);
+        root.addView(target);
+        activity.setContentView(root);
+        return sibling;
     }
 
     private static int getBottomMargin(View view) {

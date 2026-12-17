@@ -320,6 +320,11 @@ class GlicInstanceMetrics {
   // Updates metrics state when the user accepts the WebUI FRE.
   void OnWebFreAccepted();
 
+  // Marks deferred Native FRE shown on Android.
+  void OnDeferredNativeFreShown();
+  // Clears pre-ready load timings on inactive Native FRE promotion.
+  void OnDeferredNativeFrePromotedWhileInactive();
+
   // Guest readiness milestones for `Glic.Instance.TimeToActionable` and
   // `Glic.Instance.TimeToSubmittable`, reported by `GlicGuestContentsManager`.
   enum class GuestMilestone : size_t {
@@ -690,6 +695,7 @@ class GlicInstanceMetrics {
   bool is_opt_in_pending_ = false;
   bool opt_in_impression_recorded_for_current_open_ = false;
   NativeFreState native_fre_state_ = NativeFreState::kNone;
+  bool native_fre_triggered_ = false;
   base::TimeTicks fre_accept_to_actionable_start_time_;
   // Whether the current guest document has reported the opt-in impression.
   // The web client reports it once per load, so it outlives a close and

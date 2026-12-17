@@ -39,6 +39,8 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_helper.h"
+#include "chrome/browser/glic/service/glic_native_fre_controller.h"
+#include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/fake_web_contents_manager.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
@@ -817,6 +819,22 @@ TEST_F(GlicInstanceImplTestBase, IsBlankAndUncommittedReflectsClientData) {
   EXPECT_TRUE(instance->IsBlankAndUncommitted());
 }
 
+TEST_F(GlicInstanceImplTestBase, AcceptNativeFreReloadsIfNeeded) {
+  auto instance = std::make_unique<GlicInstanceImpl>(
+      profile_, InstanceId("test-instance"), coordinator_->GetWeakPtr(),
+      /*contextual_cueing_service=*/nullptr);
+  instance->host().Awaken();
+  ASSERT_TRUE(instance->host().contents_manager());
+  static_cast<FakeWebContentsManager*>(instance->host().contents_manager())
+      ->set_should_reload_on_show(true);
+  ASSERT_TRUE(instance->host().contents_manager()->ShouldReloadOnShow());
+
+  instance->AcceptNativeFre();
+
+  ASSERT_TRUE(instance->host().contents_manager());
+  EXPECT_FALSE(instance->host().contents_manager()->ShouldReloadOnShow());
+}
+
 class RecordingPanelWillOpenWebClient
     : public mojom::WebClientInterceptorForTesting {
  public:
@@ -960,6 +978,105 @@ TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
   ASSERT_TRUE(opening_data);
   ASSERT_TRUE(opening_data->conversation_info);
   EXPECT_EQ(opening_data->conversation_info->turn_id, "");
+}
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       UpdateInactivePendingFreOverridePreservesMatchingTurnId) {
+  auto instance = CreateAwakeHiddenInstance();
+  Host& host = instance->host();
+  constexpr auto kSource =
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout;
+
+  ASSERT_TRUE(instance->MaybeInitializeHiddenClient(
+      kSource, mojom::FreOverride::kUnspecified, "turn-1"));
+
+  auto* delegate =
+      static_cast<GlicNativeFreController::Delegate*>(instance.get());
+  delegate->UpdateInactivePendingFreOverride(kSource, std::nullopt,
+                                             mojom::FreOverride::kNativeFre);
+  // UpdateInactivePendingFreOverride() closes the panel via PanelWasClosed(),
+  // so GetPendingPanelOpenTurnId() must still read the pending turn ID while
+  // panel_open_ is false.
+  EXPECT_EQ(host.GetPendingPanelOpenTurnId(kSource), "turn-1");
+
+  // A subsequent update while still closed preserves the pending turn ID.
+  delegate->UpdateInactivePendingFreOverride(kSource, std::nullopt,
+                                             mojom::FreOverride::kNativeFre);
+
+  auto connected = ConnectAndInitializeWebClient(host);
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  EXPECT_EQ(opening_data->fre_override, mojom::FreOverride::kNativeFre);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, "turn-1");
+  EXPECT_EQ(host.GetPendingPanelOpenTurnId(kSource), std::nullopt);
+}
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       UpdateInactivePendingFreOverrideDropsMismatchedAndEmptyTurnId) {
+  auto instance = CreateAwakeHiddenInstance();
+  Host& host = instance->host();
+  constexpr auto kSource =
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout;
+
+  EXPECT_EQ(host.GetPendingPanelOpenTurnId(kSource), std::nullopt);
+
+  Host::PanelWillOpenOptions empty_turn_options;
+  empty_turn_options.conversation_info->turn_id = "";
+  host.PanelWillOpen(kSource, std::move(empty_turn_options));
+  EXPECT_EQ(host.GetPendingPanelOpenTurnId(kSource), std::nullopt);
+
+  ASSERT_TRUE(instance->MaybeInitializeHiddenClient(
+      kSource, mojom::FreOverride::kUnspecified, "turn-1"));
+
+  static_cast<GlicNativeFreController::Delegate*>(instance.get())
+      ->UpdateInactivePendingFreOverride(mojom::InvocationSource::kOsButton,
+                                         std::nullopt,
+                                         mojom::FreOverride::kNativeFre);
+
+  auto connected = ConnectAndInitializeWebClient(host);
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  EXPECT_EQ(opening_data->invocation_source,
+            mojom::InvocationSource::kOsButton);
+  EXPECT_EQ(opening_data->fre_override, mojom::FreOverride::kNativeFre);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, std::nullopt);
+}
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       PromoteActiveEmbedderToNativeFrePreservesMatchingTurnId) {
+  auto instance = std::make_unique<GlicInstanceImpl>(
+      profile_, InstanceId("test-instance"), coordinator_->GetWeakPtr(),
+      /*contextual_cueing_service=*/nullptr);
+  tabs::MockTabInterface tab;
+  content::WebContents* contents =
+      web_contents_factory_->CreateWebContents(profile_);
+  GlicInstanceHelper helper(&tab);
+  ON_CALL(tab, IsActivated()).WillByDefault(testing::Return(true));
+  ON_CALL(tab, GetContents()).WillByDefault(testing::Return(contents));
+  ON_CALL(tab, GetProfile()).WillByDefault(testing::Return(profile_));
+
+  constexpr auto kSource =
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout;
+  ShowOptions show_options = ShowOptions::ForSidePanel(tab);
+  show_options.invocation_source = kSource;
+  show_options.turn_id = "turn-1";
+  ASSERT_TRUE(
+      instance->ShowWithResult(std::move(show_options)).turn_id_delivered);
+
+  static_cast<GlicNativeFreController::Delegate*>(instance.get())
+      ->PromoteActiveEmbedderToNativeFre(kSource, std::nullopt);
+
+  auto connected = ConnectAndInitializeWebClient(instance->host());
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  EXPECT_EQ(opening_data->fre_override, mojom::FreOverride::kNativeFre);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, "turn-1");
 }
 }  // namespace
 }  // namespace glic

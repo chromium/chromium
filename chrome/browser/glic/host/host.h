@@ -446,6 +446,11 @@ class Host : public GlicSharingManagerProvider {
       mojom::InvocationSource invocation_source,
       const std::string& turn_id);
 
+  // Returns the non-empty turn ID from a pending unsent PanelWillOpen for
+  // `invocation_source` when no primary web client is attached.
+  std::optional<std::string> GetPendingPanelOpenTurnId(
+      mojom::InvocationSource invocation_source) const;
+
   // Returns the RenderProcessHost for the WebClient, or nullptr if none.
   content::RenderProcessHost* GetWebClientRenderProcessHost() const;
 

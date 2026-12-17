@@ -1323,8 +1323,10 @@ void GlicInstanceMetrics::UpdateNativeFreStateForShow(
       }
     }
   } else if (options.invocation_source !=
-             mojom::InvocationSource::kReshowInactive) {
+                 mojom::InvocationSource::kReshowInactive &&
+             !options.is_reshow_from_inactive) {
     native_fre_state_ = NativeFreState::kNone;
+    native_fre_triggered_ = false;
   }
 }
 
@@ -1416,6 +1418,7 @@ void GlicInstanceMetrics::OnOpen(glic::mojom::InvocationSource source,
           std::move(fre_tracker);
     }
     if (native_fre_state_ == NativeFreState::kWaitingForAccept) {
+      native_fre_triggered_ = true;
       base::RecordAction(
           base::UserMetricsAction("Glic.Fre.NativeFreTriggered"));
       if (base::FeatureList::IsEnabled(features::kGlicOptInImpressionMetrics) &&
@@ -1537,7 +1540,9 @@ void GlicInstanceMetrics::SetActiveInvocationId(
 }
 
 void GlicInstanceMetrics::OnClientLoadError(const ClientLoadError& error) {
-  CancelNativeFreWait();
+  if (native_fre_state_ != NativeFreState::kWaitingForAccept) {
+    CancelNativeFreWait();
+  }
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
   metrics::structured::events::v2::glic::ClientLoadError event;
   event.SetReason(ToStructuredClientLoadErrorReason(error.reason));
@@ -1798,7 +1803,33 @@ void GlicInstanceMetrics::OnWebFreAccepted() {
 
 void GlicInstanceMetrics::CancelNativeFreWait() {
   native_fre_state_ = NativeFreState::kNone;
+  native_fre_triggered_ = false;
   fre_accept_to_actionable_start_time_ = base::TimeTicks();
+}
+
+void GlicInstanceMetrics::OnDeferredNativeFrePromotedWhileInactive() {
+  invocation_load_state_ = {};
+  MilestoneSlot(GuestMilestone::kSubmittable).invocation_state = {};
+  MilestoneSlot(GuestMilestone::kActionable).invocation_state = {};
+}
+
+void GlicInstanceMetrics::OnDeferredNativeFreShown() {
+  if (GlicEnabling::HasConsentedForProfile(profile_) || native_fre_triggered_) {
+    return;
+  }
+  native_fre_state_ = NativeFreState::kWaitingForAccept;
+  native_fre_triggered_ = true;
+  OnDeferredNativeFrePromotedWhileInactive();
+  MilestoneSlot(GuestMilestone::kActionable).guest_state.recorded = true;
+  if (fre_attempt_.has_value() && !fre_attempt_->impression_recorded) {
+    fre_attempt_->start_time = base::TimeTicks::Now();
+  }
+  base::RecordAction(base::UserMetricsAction("Glic.Fre.NativeFreTriggered"));
+  if (base::FeatureList::IsEnabled(features::kGlicOptInImpressionMetrics) &&
+      !opt_in_impression_recorded_for_current_open_) {
+    RecordOptInImpression();
+  }
+  RecordFreImpression();
 }
 
 void GlicInstanceMetrics::OnGuestMilestoneMarkObserved(

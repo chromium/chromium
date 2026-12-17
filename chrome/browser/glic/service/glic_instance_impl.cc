@@ -387,7 +387,11 @@ GlicInstanceImpl::GlicInstanceImpl(
               contextual_cueing_service)),
       last_activation_timestamp_(base::Time::Now()),
       last_deactivation_timestamp_(base::TimeTicks::Now()),
-      panel_state_(ComputePanelState()) {
+      panel_state_(ComputePanelState()),
+      native_fre_controller_(*profile_,
+                             service_->enabling(),
+                             instance_metrics_,
+                             *this) {
   VLOG(1) << "Glic [InstanceImpl] Constructor, id=" << id_.value();
   base::trace_event::EmitNamedTrigger("glic-instance-created");
   TRACE_EVENT_INSTANT("glic", "GlicInstanceImpl::GlicInstanceImpl",
@@ -438,6 +442,7 @@ GlicInstanceImpl::~GlicInstanceImpl() {
   tab_group_binding_.reset();
   offscreen_rendering_controller_.Stop();
   experimental_triggering_session_subscription_ = {};
+  native_fre_controller_.Reset();
   web_tabs_.clear();
   will_be_destroyed_callbacks_.Notify(this);
   // Destroying the web contents may result in calls back here, so do it first.
@@ -627,6 +632,9 @@ GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
           std::get_if<SidePanelShowOptions>(&options.embedder_options);
       side_panel_options) {
     if (ShouldShowInactiveSidePanel(*side_panel_options)) {
+      if (side_panel_options->tab->IsActivated()) {
+        native_fre_controller_.OnShowInactiveSidePanel(options);
+      }
       ShowInactiveSidePanelEmbedderFor(*side_panel_options);
       return {};
     }
@@ -635,6 +643,9 @@ GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
   EmbedderKey new_key = GetEmbedderKey(options);
 
   if (IsActiveEmbedder(new_key) && !options.reinitialize_if_already_active) {
+    if (native_fre_controller_.OnShowAlreadyActive(options)) {
+      return {};
+    }
     bool turn_id_delivered = false;
     // The panel is already up, so there is nothing to re-show. Unless this
     // is an automatic reshow (such as OnBrowserActivated() when focusing a
@@ -662,6 +673,8 @@ GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
     return {.turn_id_delivered = turn_id_delivered};
   }
 
+  const bool arm_waiting = native_fre_controller_.ResolveForShow(options);
+
   instance_metrics().OnWillShow(options, conversation_id().has_value());
 
   if (!IsActiveEmbedder(new_key)) {
@@ -684,6 +697,8 @@ GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
     return {};
   }
 
+  native_fre_controller_.OnShowingActive(options, arm_waiting);
+
   const bool turn_id_delivered = MaybeShowHostUi(
       *embedder_to_show, options.invocation_source, options.prompt_suggestion,
       options.fre_override, options.turn_id);
@@ -699,6 +714,8 @@ GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
     if (coordinator_delegate_) {
       coordinator_delegate_->OnInvoked(options.invocation_source);
     }
+  } else {
+    native_fre_controller_.OnReshownActive();
   }
 
   // MaybeShowHostUi() or OnInvoked() may also deactivate or destroy the
@@ -764,11 +781,13 @@ void GlicInstanceImpl::Attach(tabs::TabHandle tab) {
 
 void GlicInstanceImpl::AcceptNativeFre() {
   daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
+  native_fre_controller_.OnNativeFreAccepted();
   instance_metrics_.OnNativeFreAccepted();
   // Before CompleteOnboarding(), so the FRE attempt is still unconsented and
   // ends as kAccepted rather than kAcceptedElsewhere on the next close.
   instance_metrics_.OnOnboardingCompleted();
   service_->provider_spec().GetFreStore().CompleteOnboarding(profile_);
+  host_.ReloadIfNeeded();
 }
 
 void GlicInstanceImpl::Close(EmbedderKey key, const CloseOptions& options) {
@@ -794,6 +813,7 @@ void GlicInstanceImpl::CloseInternal(EmbedderKey key,
 }
 
 void GlicInstanceImpl::OnEmbedderClosed(EmbedderKey key) {
+  native_fre_controller_.OnEmbedderClosed(IsActiveEmbedder(key));
   if (auto* entry = GetEmbedderEntry(key)) {
     entry->had_focus_on_tab_deactivation = false;
   }
@@ -844,6 +864,7 @@ void GlicInstanceImpl::CloseInstanceAndShutdown() {
   // Subscribers may end an experimental triggering session synchronously;
   // nothing about this instance's removal should be re-evaluated mid-teardown.
   experimental_triggering_session_subscription_ = {};
+  native_fre_controller_.Reset();
   web_tabs_.clear();
   will_be_destroyed_callbacks_.Notify(this);
 
@@ -2099,8 +2120,10 @@ bool GlicInstanceImpl::MaybeInitializeHiddenClient(
   }
 
   host_.ReloadIfNeeded();
-  return NotifyPanelWillOpen(invocation_source, std::nullopt, fre_override,
-                             std::move(turn_id));
+  return NotifyPanelWillOpen(
+      invocation_source, std::nullopt,
+      native_fre_controller_.ResolveFreOverride(fre_override),
+      std::move(turn_id));
 }
 
 void GlicInstanceImpl::OnUserLeftPanel(BrowserWindowInterface& window,
@@ -2449,6 +2472,7 @@ void GlicInstanceImpl::Hibernate() {
 }
 
 void GlicInstanceImpl::Shutdown() {
+  native_fre_controller_.Reset();
   // `will_be_destroyed_callbacks_` is a OnceCallbackList, so subscribers fire
   // at most once across Shutdown() and CloseInstanceAndShutdown(), and always
   // before the host WebContents are torn down.
@@ -2548,8 +2572,38 @@ void GlicInstanceImpl::OnWebClientCleared() {
   instance_metrics_.OnWebClientCleared();
   observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
   NotifyPanelWillOpen(mojom::InvocationSource::kDefaultValue, std::nullopt,
-                      mojom::FreOverride::kUnspecified,
+                      native_fre_controller_.ResolveFreOverride(
+                          mojom::FreOverride::kUnspecified),
                       /*turn_id=*/std::nullopt);
+}
+
+bool GlicInstanceImpl::HasPrimaryWebClient() const {
+  return host_.GetPrimaryWebClient() != nullptr;
+}
+
+void GlicInstanceImpl::PromoteActiveEmbedderToNativeFre(
+    mojom::InvocationSource invocation_source,
+    std::optional<std::string> prompt_suggestion) {
+  GlicUiEmbedder* embedder = GetActiveEmbedder();
+  CHECK(embedder);
+  base::WeakPtr<GlicInstanceImpl> weak_self = GetWeakPtr();
+  MaybeShowHostUi(*embedder, invocation_source, std::move(prompt_suggestion),
+                  mojom::FreOverride::kNativeFre,
+                  host_.GetPendingPanelOpenTurnId(invocation_source));
+  if (auto* active = weak_self ? GetActiveEmbedder() : nullptr) {
+    active->ShowNativeFre();
+  }
+}
+
+void GlicInstanceImpl::UpdateInactivePendingFreOverride(
+    mojom::InvocationSource invocation_source,
+    std::optional<std::string> prompt_suggestion,
+    mojom::FreOverride fre_override) {
+  CHECK(!HasActiveEmbedder());
+  NotifyPanelWillOpen(invocation_source, std::move(prompt_suggestion),
+                      fre_override,
+                      host_.GetPendingPanelOpenTurnId(invocation_source));
+  host_.PanelWasClosed();
 }
 
 void GlicInstanceImpl::CloseAllEmbedders(const CloseOptions& options) {

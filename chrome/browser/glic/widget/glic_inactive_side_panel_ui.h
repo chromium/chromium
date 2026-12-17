@@ -37,6 +37,7 @@ class GlicInactiveSidePanelUi : public GlicUiEmbedder,
   // GlicUiEmbedder:
   Host::EmbedderDelegate* GetHostEmbedderDelegate() override;
   void Show(const ShowOptions& options) override;
+  void ShowNativeFre() override;
   bool IsShowing() const override;
   bool IsShowingOrBackgrounded() const override;
   void Close(const CloseOptions& options) override;

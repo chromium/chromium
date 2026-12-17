@@ -691,6 +691,8 @@ source_set("impl") {
     "service/glic_invoke_preparation.h",
     "service/glic_invoke_task.cc",
     "service/glic_invoke_task.h",
+    "service/glic_native_fre_controller.cc",
+    "service/glic_native_fre_controller.h",
     "service/glic_offscreen_rendering_controller.cc",
     "service/glic_offscreen_rendering_controller.h",
     "service/glic_onboarding_status.cc",
@@ -1333,6 +1335,7 @@ source_set("unit_tests") {
       "common/glic_tab_observer_android_unittest.cc",
       "experimental_triggering/glic_background_opt_in_notifier_android_unittest.cc",
       "public/glic_enabling_native_fre_unittest.cc",
+      "service/glic_native_fre_controller_unittest.cc",
       "widget/glic_media_permission_helper_android_unittest.cc",
       "widget/glic_side_panel_ui_android_unittest.cc",
     ]

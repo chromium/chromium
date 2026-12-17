@@ -379,6 +379,8 @@ void GlicFloatingUi::Show(const ShowOptions& options) {
       scoped_modal_dialog_delegate_);
 }
 
+void GlicFloatingUi::ShowNativeFre() {}
+
 void GlicFloatingUi::Close(const CloseOptions& options) {
   instance_metrics_->OnFloatyClosed();
   scoped_modal_dialog_delegate_.Reset();
