@@ -26,7 +26,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "chrome/browser/apps/app_service/app_icon/app_icon_factory.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -34,14 +33,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
-#include "chrome/browser/ui/page_action/page_action_icon_type.h"
-#include "chrome/browser/ui/url_identity.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
-#include "chrome/browser/ui/views/controls/site_icon_text_and_origin_view.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
-#include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
-#include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "chrome/browser/ui/views/web_apps/progress_delay.h"
 #include "chrome/browser/ui/views/web_apps/web_app_icon_name_and_origin_view.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_intro_view.h"
@@ -72,9 +64,7 @@
 #include "components/webapps/common/constants.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_user_data.h"
 #include "skia/ext/image_operations.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/class_property.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -240,9 +230,8 @@ gfx::ImageSkia CreateResizedIconImage(const UnorderedSizeToBitmap& bitmaps,
 
 // Creates a scoped highlight on the corresponding page action icon, if any.
 // Returns nullopt if not found.
-std::optional<std::variant<views::Button::ScopedAnchorHighlight,
-                           page_actions::ScopedPageActionActivity>>
-NewPageActionHighlight(content::WebContents& web_contents) {
+std::optional<page_actions::ScopedPageActionActivity> NewPageActionHighlight(
+    content::WebContents& web_contents) {
   tabs::TabInterface* tab =
       tabs::TabInterface::MaybeGetFromContents(&web_contents);
   if (!tab) {

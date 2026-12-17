@@ -51,7 +51,6 @@
 #include "third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom.h"
 #include "ui/views/controls/progress_bar.h"
 #include "ui/views/interaction/element_tracker_views.h"
-#include "ui/views/test/dialog_test.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/window/dialog_delegate.h"

@@ -26,9 +26,6 @@ specific_include_rules = {
     "+chrome/browser/apps/app_service/app_service_proxy_ash.h",
     "+chrome/browser/apps/app_service/app_service_proxy_factory.h",
   ],
-  "web_app_install_flow_dialog_delegate\\.cc": [
-    "+chrome/browser/apps/app_service/app_icon/app_icon_factory.h",
-  ],
   "web_app_integration_test_driver\\.cc": [
     "+chrome/browser/apps/app_service/app_icon_source.h",
     "+chrome/browser/apps/app_service/app_registry_cache_waiter.h",

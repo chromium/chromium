@@ -49,7 +49,6 @@
 namespace {
 
 CreateShortcutConfirmationView* g_dialog_for_testing = nullptr;
-const char* g_title_to_use_for_app = nullptr;
 
 bool ShowRadioButtons() {
   // This UI is only for prototyping and is not intended for shipping.
@@ -134,9 +133,7 @@ CreateShortcutConfirmationView::CreateShortcutConfirmationView(
                        views::Builder<views::Textfield>()
                            .CopyAddressTo(&title_tf_)
                            .SetText(web_app::NormalizeSuggestedAppTitle(
-                               g_title_to_use_for_app != nullptr
-                                   ? base::ASCIIToUTF16(g_title_to_use_for_app)
-                                   : web_app_info_->title.value()))
+                               web_app_info_->title.value()))
                            .SetAccessibleName(l10n_util::GetStringUTF16(
                                IDS_BOOKMARK_APP_AX_BUBBLE_NAME_LABEL))
                            .SetController(this));
@@ -315,10 +312,6 @@ void ShowCreateShortcutDialog(
       g_dialog_for_testing->Accept();
     }
   }
-}
-
-void SetOverrideTitleForTesting(const char* title_to_use) {
-  g_title_to_use_for_app = title_to_use;
 }
 
 }  // namespace web_app

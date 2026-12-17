@@ -130,8 +130,6 @@ void ShowWebAppFileLaunchDialog(const std::vector<base::FilePath>& file_paths,
                                 Profile* profile,
                                 const webapps::AppId& app_id,
                                 WebAppLaunchAcceptanceCallback close_callback);
-// Sets an override title for the Create Shortcut confirmation view.
-void SetOverrideTitleForTesting(const char* title_to_use);
 
 enum class InstallDialogTestResponse {
   kNone,

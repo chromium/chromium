@@ -20,7 +20,6 @@
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shell_integration.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -40,11 +39,8 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_screenshot_fetcher.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/grit/browser_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/webapps/browser/banners/app_banner_manager.h"
-#include "components/webapps/browser/banners/web_app_banner_data.h"
-#include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_data.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/installable/ml_install_operation_tracker.h"
@@ -56,9 +52,7 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
-#include "ui/base/resource/resource_bundle.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/web_applications/os_integration/mac/icon_utils.h"
@@ -307,9 +301,6 @@ void CreateWebAppFromCurrentWebContents(BrowserWindowInterface* browser,
     return;
   }
 
-  std::optional<webapps::WebAppBannerData> data =
-      app_banner_manager->GetCurrentWebAppBannerData();
-
   webapps::WebappInstallSource install_source =
       webapps::InstallableMetrics::GetInstallSource(
           web_contents,
@@ -382,9 +373,6 @@ bool CreateWebAppFromManifest(content::WebContents* web_contents,
              webapps::InstallResultCode::kWebAppProviderNotReady);
     return false;
   }
-
-  std::optional<webapps::WebAppBannerData> data =
-      app_banner_manager->GetCurrentWebAppBannerData();
 
   std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker =
       promoter->RegisterCurrentInstallForWebContents(install_source);

@@ -9,7 +9,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <variant>
 
 #include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
@@ -24,7 +23,6 @@
 #include "components/webapps/common/web_app_id.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
-#include "ui/views/controls/button/button.h"
 
 class PrefService;
 
@@ -194,8 +192,7 @@ class WebAppInstallFlowDialogDelegate : public WebAppModalDialogDelegate {
   std::u16string text_field_contents_;
   bool received_user_response_ = false;
 
-  const std::optional<std::variant<views::Button::ScopedAnchorHighlight,
-                                   page_actions::ScopedPageActionActivity>>
+  const std::optional<page_actions::ScopedPageActionActivity>
       page_action_highlight_;
 
   std::unique_ptr<ProgressDelay> progress_delay_;
