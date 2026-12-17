@@ -50,7 +50,10 @@ bool IsAudioOrVideoMimeType(std::string_view mime_type) {
   constexpr auto kCaseInsensitive = base::CompareCase::INSENSITIVE_ASCII;
   if (base::StartsWith(mime_type, "audio/", kCaseInsensitive) ||
       base::StartsWith(mime_type, "video/", kCaseInsensitive)) {
-    return true;
+    // Never-sniffed substring/suffix rules (e.g. `audio/yaml`,
+    // `video/protobuf`, `audio/grpc+proto`) take precedence over the blanket
+    // `audio/*` and `video/*` prefix safelisting.
+    return GetCanonicalMimeType(mime_type) != MimeType::kNeverSniffed;
   }
 
   // Special-casing "application/ogg" here is a minor departure from the spec

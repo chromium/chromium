@@ -2099,4 +2099,43 @@ TEST(CrossOriginReadBlockingTest,
   EXPECT_FALSE(headerless_response->headers);
 }
 
+TEST(CrossOriginReadBlockingTest, NeverSniffedOverridesAudioVideoSafelist) {
+  static constexpr struct {
+    const char* content_type;
+    ResponseAnalyzer::Decision expected_decision;
+  } kTestCases[] = {
+      {"audio/yaml", ResponseAnalyzer::Decision::kBlock},
+      {"VIDEO/YAML", ResponseAnalyzer::Decision::kBlock},
+      {"audio/x-yaml; charset=utf-8", ResponseAnalyzer::Decision::kBlock},
+      {"video/protobuf", ResponseAnalyzer::Decision::kBlock},
+      {"audio/x-protobuf", ResponseAnalyzer::Decision::kBlock},
+      {"audio/grpc+proto", ResponseAnalyzer::Decision::kBlock},
+      {"video/connect+proto", ResponseAnalyzer::Decision::kBlock},
+      {"video/vnd.oasis.opendocument.text", ResponseAnalyzer::Decision::kBlock},
+      {"audio/mpeg", ResponseAnalyzer::Decision::kAllow},
+      {"video/mp4", ResponseAnalyzer::Decision::kAllow},
+      {"audio/foo+xml", ResponseAnalyzer::Decision::kAllow},
+      {"video/foo+xml", ResponseAnalyzer::Decision::kAllow},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.content_type);
+    PerFactoryState per_factory_state;
+    auto analyzer = ResponseAnalyzer::Create(&per_factory_state);
+
+    auto response = CreateResponse(
+        "HTTP/1.1 200 OK\n"
+        "Content-Type: " +
+        std::string(test_case.content_type) + "\n");
+
+    ResponseAnalyzer::Decision decision =
+        analyzer->Init(GURL("https://target.test/resource"),
+                       url::Origin::Create(GURL("https://initiator.test")),
+                       mojom::RequestMode::kNoCors,
+                       mojom::RequestDestination::kScript, *response);
+
+    EXPECT_EQ(test_case.expected_decision, decision);
+  }
+}
+
 }  // namespace network::orb
