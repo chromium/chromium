@@ -79,7 +79,6 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gl/angle_platform_impl.h"
 #include "ui/gl/egl_util.h"
-#include "ui/gl/gl_utils.h"
 #include "ui/gl/gl_version_info.h"
 
 #if BUILDFLAG(USE_STATIC_ANGLE)
@@ -409,31 +408,18 @@ WebGLRenderingContextWebGPUBaseDebugMessageCallback(GLenum source,
 }
 
 void InitializeGLDebugLogging(const WebGLWebGPUDriver& driver,
-                              bool log_non_errors,
                               GLDEBUGPROC callback,
                               const void* user_param) {
   GLFN(driver, glEnable)(GL_DEBUG_OUTPUT);
   GLFN(driver, glEnable)(GL_DEBUG_OUTPUT_SYNCHRONOUS);
 
+  // KHR_debug enables non-error messages by default. Disable all messages first
+  // and enable only GL API errors so the callback only fires on errors.
+  GLFN(driver, glDebugMessageControlKHR)(GL_DONT_CARE, GL_DONT_CARE,
+                                         GL_DONT_CARE, 0, nullptr, GL_FALSE);
   GLFN(driver, glDebugMessageControlKHR)(GL_DEBUG_SOURCE_API,
                                          GL_DEBUG_TYPE_ERROR, GL_DONT_CARE, 0,
                                          nullptr, GL_TRUE);
-
-  if (log_non_errors) {
-    // Enable logging of medium and high severity messages
-    GLFN(driver, glDebugMessageControlKHR)(GL_DONT_CARE, GL_DONT_CARE,
-                                           GL_DEBUG_SEVERITY_HIGH, 0, nullptr,
-                                           GL_TRUE);
-    GLFN(driver, glDebugMessageControlKHR)(GL_DONT_CARE, GL_DONT_CARE,
-                                           GL_DEBUG_SEVERITY_MEDIUM, 0, nullptr,
-                                           GL_TRUE);
-    GLFN(driver, glDebugMessageControlKHR)(GL_DONT_CARE, GL_DONT_CARE,
-                                           GL_DEBUG_SEVERITY_LOW, 0, nullptr,
-                                           GL_FALSE);
-    GLFN(driver, glDebugMessageControlKHR)(GL_DONT_CARE, GL_DONT_CARE,
-                                           GL_DEBUG_SEVERITY_NOTIFICATION, 0,
-                                           nullptr, GL_FALSE);
-  }
 
   GLFN(driver, glDebugMessageCallbackKHR)(callback, user_param);
 }
@@ -5905,6 +5891,9 @@ void WebGLRenderingContextWebGPUBase::OnDebugMessage(GLenum source,
                                                      GLenum severity,
                                                      GLsizei length,
                                                      const GLchar* message) {
+  DCHECK_EQ(source, GLenum{GL_DEBUG_SOURCE_API});
+  DCHECK_EQ(type, GLenum{GL_DEBUG_TYPE_ERROR});
+
   // SAFETY: GLDebugMessageCallback provides a pointer and length that are
   // guaranteed to be valid for the duration of the callback.
   base::span<const char> message_span =
@@ -5912,16 +5901,9 @@ void WebGLRenderingContextWebGPUBase::OnDebugMessage(GLenum source,
   String message_str =
       String::FromUtf8WithLatin1Fallback(base::as_byte_span(message_span));
 
-  if (type == GL_DEBUG_TYPE_ERROR && source == GL_DEBUG_SOURCE_API) {
-    had_error_callback_ = true;
-    PrintGLErrorToConsole(
-        blink::Format("WebGL: {}: {}", GetErrorString(id), message_str));
-  } else {
-    PrintWarningToConsole(blink::Format(
-        "WebGL: ({}, {}, {}, {}): {}", gl::GetDebugSourceString(source),
-        gl::GetDebugTypeString(type), gl::GetDebugSeverityString(severity), id,
-        message_str));
-  }
+  had_error_callback_ = true;
+  PrintGLErrorToConsole(
+      blink::Format("WebGL: {}: {}", GetErrorString(id), message_str));
 }
 
 void WebGLRenderingContextWebGPUBase::EnsureDefaultFramebuffer() {
@@ -6108,12 +6090,8 @@ bool WebGLRenderingContextWebGPUBase::InitializeContext(String* error_msg) {
   GLFN(driver_, glRequestExtensionANGLE)("GL_OES_EGL_image");
   UpdateDynamicBindings();
 
-  // Just log all GL debug messages.
-  // TODO(413078308): Forward debug messages to the JS console and use the
-  // callback for determining when GL calls generate errors without having to
-  // check glGetError
   InitializeGLDebugLogging(
-      driver_, true, WebGLRenderingContextWebGPUBaseDebugMessageCallback, this);
+      driver_, WebGLRenderingContextWebGPUBaseDebugMessageCallback, this);
 
   // Initialize the GLES2 interface used for WebGL objects that just proxies to
   // the gl::DriverGL.
