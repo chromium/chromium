@@ -391,17 +391,25 @@ public class NestedTabReorderUtils {
     }
 
     /**
+     * Returns the {@link TabGroupId} for a child tab card, or null if the model is null, a tab
+     * group header, or ungrouped.
+     */
+    public static @Nullable TabGroupId getChildTabGroupId(@Nullable PropertyModel model) {
+        if (model == null || TabProperties.isTabGroupHeader(model)) {
+            return null;
+        }
+        return TabGroupId.fromOptionalToken(model.get(TabProperties.TAB_GROUP_ID));
+    }
+
+    /**
      * Determines whether the given item model represents a child tab that is the only tab in its
      * group.
      */
     public static boolean isSolitaryChild(
             @Nullable TabModel tabModel, @Nullable PropertyModel model) {
-        if (tabModel == null || model == null || TabProperties.isTabGroupHeader(model)) {
-            return false;
-        }
-        Token groupId = getTabGroupId(model);
-        return groupId != null
-                && tabModel.getTabCountForGroup(TabGroupId.fromRawToken(groupId)) == 1;
+        if (tabModel == null) return false;
+        TabGroupId groupId = getChildTabGroupId(model);
+        return groupId != null && tabModel.getTabCountForGroup(groupId) == 1;
     }
 
     // =============================================================================================

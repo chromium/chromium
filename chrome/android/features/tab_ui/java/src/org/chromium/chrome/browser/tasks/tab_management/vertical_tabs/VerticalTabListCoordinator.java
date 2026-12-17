@@ -1276,7 +1276,8 @@ public class VerticalTabListCoordinator {
                         activity,
                         modelList,
                         tabModelSelector.getCurrentTabModelSupplier().asNonNull(),
-                        mUndoBarThrottle);
+                        mUndoBarThrottle,
+                        mDataProvider);
 
         // Handles long-presses for tab item/group context menus. Long-presses for empty space
         // context menus are handled by the gesture detector.

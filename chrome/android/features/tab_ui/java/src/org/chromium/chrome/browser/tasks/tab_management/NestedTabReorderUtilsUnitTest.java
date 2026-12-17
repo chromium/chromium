@@ -618,6 +618,33 @@ public class NestedTabReorderUtilsUnitTest {
     }
 
     @Test
+    public void testGetChildTabGroupId() {
+        assertNull(NestedTabReorderUtils.getChildTabGroupId(/* model= */ null));
+
+        PropertyModel headerModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
+                        .with(TabProperties.TAB_ID, TAB_ID_1)
+                        .build();
+        assertNull(NestedTabReorderUtils.getChildTabGroupId(headerModel));
+
+        PropertyModel childModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
+                        .with(TabProperties.TAB_ID, TAB_ID_1)
+                        .build();
+        assertEquals(
+                TabGroupId.fromRawToken(GROUP_ID),
+                NestedTabReorderUtils.getChildTabGroupId(childModel));
+
+        PropertyModel standaloneModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_ID, TAB_ID_1)
+                        .build();
+        assertNull(NestedTabReorderUtils.getChildTabGroupId(standaloneModel));
+    }
+
+    @Test
     public void testIsSolitaryChild() {
         assertFalse(NestedTabReorderUtils.isSolitaryChild(null, null));
         assertFalse(NestedTabReorderUtils.isSolitaryChild(mTabModel, null));

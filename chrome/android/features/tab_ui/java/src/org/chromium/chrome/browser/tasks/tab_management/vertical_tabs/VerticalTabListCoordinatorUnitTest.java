@@ -645,6 +645,22 @@ public class VerticalTabListCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testDragSurfaces_MainAndPinnedShareDataProvider() {
+        createCoordinator();
+        VerticalTabListItemTouchHelperCallback mainCallback =
+                mCoordinator.getMainTouchHelperCallbackForTesting();
+        VerticalTabListItemTouchHelperCallback pinnedCallback =
+                mCoordinator.getPinnedTouchHelperCallbackForTesting();
+        assertNotNull(mainCallback);
+        assertNotNull(pinnedCallback);
+        assertNotNull(mainCallback.getDataProviderForTesting());
+        assertSame(
+                mainCallback.getDataProviderForTesting(),
+                pinnedCallback.getDataProviderForTesting());
+    }
+
+    @Test
     public void testDragSurfaces_NoPinnedTabs_StillRegistersBothSurfaces() {
         when(mTabModel.getPinnedTabsCount()).thenReturn(0);
         createCoordinator();
