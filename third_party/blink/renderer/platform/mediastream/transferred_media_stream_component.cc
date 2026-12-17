@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/mediastream/transferred_media_stream_component.h"
 
+#include <cstdint>
 #include <utility>
 
 #include "base/check_op.h"
@@ -85,7 +86,7 @@ String TransferredMediaStreamComponent::Id() const {
   return data_.id;
 }
 
-int TransferredMediaStreamComponent::UniqueId() const {
+uint64_t TransferredMediaStreamComponent::UniqueId() const {
   if (component_) {
     return component_->UniqueId();
   }

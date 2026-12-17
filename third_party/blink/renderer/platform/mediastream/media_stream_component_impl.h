@@ -32,6 +32,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_MEDIA_STREAM_COMPONENT_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_MEDIA_STREAM_COMPONENT_IMPL_H_
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 
@@ -59,9 +60,13 @@ class PLATFORM_EXPORT MediaStreamComponentImpl final
   USING_PRE_FINALIZER(MediaStreamComponentImpl, Dispose);
 
  private:
-  static int GenerateUniqueId();
+  static uint64_t GenerateUniqueId();
 
  public:
+  // Overrides the next unique ID returned by `GenerateUniqueId()` and returns
+  // the previous next ID value. Callers should restore the previous value.
+  static uint64_t SetNextUniqueIdForTesting(uint64_t next_id);
+
   MediaStreamComponentImpl(const String& id,
                            MediaStreamSource*,
                            std::unique_ptr<MediaStreamTrackPlatform>);
@@ -78,7 +83,7 @@ class PLATFORM_EXPORT MediaStreamComponentImpl final
   MediaStreamSource* Source() const override { return source_.Get(); }
 
   String Id() const override { return id_; }
-  int UniqueId() const override { return unique_id_; }
+  uint64_t UniqueId() const override { return unique_id_; }
   MediaStreamSource::StreamType GetSourceType() const override {
     return Source()->GetType();
   }
@@ -124,7 +129,7 @@ class PLATFORM_EXPORT MediaStreamComponentImpl final
   Member<MediaStreamSource> source_;
 
   const String id_;
-  const int unique_id_;
+  const uint64_t unique_id_;
   bool enabled_ = true;
   WebMediaStreamTrack::ContentHintType content_hint_ =
       WebMediaStreamTrack::ContentHintType::kNone;

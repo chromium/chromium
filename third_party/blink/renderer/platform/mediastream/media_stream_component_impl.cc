@@ -31,6 +31,9 @@
 
 #include "third_party/blink/renderer/platform/mediastream/media_stream_component_impl.h"
 
+#include <atomic>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -52,7 +55,7 @@ namespace blink {
 
 namespace {
 
-static int g_unique_media_stream_component_id = 0;
+constinit std::atomic<uint64_t> g_unique_media_stream_component_id{1};
 
 void CheckSourceAndTrackSameType(
     const MediaStreamSource* source,
@@ -74,8 +77,18 @@ void CheckSourceAndTrackSameType(
 }  // namespace
 
 // static
-int MediaStreamComponentImpl::GenerateUniqueId() {
-  return ++g_unique_media_stream_component_id;
+uint64_t MediaStreamComponentImpl::GenerateUniqueId() {
+  const uint64_t id = g_unique_media_stream_component_id.fetch_add(
+      1, std::memory_order_relaxed);
+  CHECK_NE(id, uint64_t{0});
+  CHECK_NE(id, std::numeric_limits<uint64_t>::max());
+  return id;
+}
+
+// static
+uint64_t MediaStreamComponentImpl::SetNextUniqueIdForTesting(uint64_t next_id) {
+  return g_unique_media_stream_component_id.exchange(next_id,
+                                                     std::memory_order_relaxed);
 }
 
 MediaStreamComponentImpl::MediaStreamComponentImpl(
