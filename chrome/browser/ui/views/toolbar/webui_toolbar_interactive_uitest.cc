@@ -29,6 +29,7 @@
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -109,6 +110,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -134,6 +136,7 @@
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -142,6 +145,10 @@
 #include "ui/display/screen.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/switches.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
@@ -4235,20 +4242,64 @@ class WebUIToolbarFullyEnabledInteractiveUiTest
     command_line->AppendSwitch(switches::kForcePrefersReducedMotion);
   }
 
-  // Waits until the overflow button location is available, clicks it, and spins
-  // until the menu is created.
+  // Waits until the overflow button location is available and up to date with
+  // the DOM, clicks it, and spins until the menu is created.
   [[nodiscard]] OverflowMenu* OpenOverflowMenu(
       BrowserWindowInterface* browser_instance = nullptr) {
     BrowserWindowInterface* target_browser =
         browser_instance ? browser_instance : browser();
-    ui::TrackedElement* overflow_element = WaitForTrackedElementVisible(
-        kToolbarOverflowButtonElementId, target_browser);
-    if (!overflow_element) {
+    content::WebContents* web_contents = GetWebUIWebContents(target_browser);
+    gfx::Point screen_point;
+    // Wait until the tracked element is visible and its screen bounds match the
+    // overflow button's current DOM bounds, since a preceding layout change can
+    // shift an already-visible overflow button before TrackedElementManager
+    // delivers the post-layout update.
+    if (!base::test::RunUntil([&]() -> bool {
+          if (!GetTrackedElement(kToolbarOverflowButtonElementId,
+                                 target_browser)) {
+            return false;
+          }
+          const content::EvalJsResult result = content::EvalJs(
+              web_contents,
+              "(() => {"
+              "  const el = document.querySelector('toolbar-app')"
+              "      ?.shadowRoot?.querySelector('#overflow');"
+              "  if (!el) return [];"
+              "  const r = el.getBoundingClientRect();"
+              "  return [r.x, r.y, r.width, r.height];"
+              "})()");
+          if (!result.is_ok()) {
+            return false;
+          }
+          const base::ListValue& bounds = result.ExtractList();
+          if (bounds.size() != 4) {
+            return false;
+          }
+          gfx::Rect expected_bounds = gfx::ToRoundedRect(
+              gfx::RectF(static_cast<float>(bounds[0].GetDouble()),
+                         static_cast<float>(bounds[1].GetDouble()),
+                         static_cast<float>(bounds[2].GetDouble()),
+                         static_cast<float>(bounds[3].GetDouble())));
+          if (expected_bounds.IsEmpty()) {
+            return false;
+          }
+          expected_bounds.Offset(
+              web_contents->GetContainerBounds().OffsetFromOrigin());
+          // Re-fetch after `content::EvalJs()` since its nested run loop can
+          // process Mojo visibility IPCs that destroy `TrackedElementWebUI`.
+          ui::TrackedElement* overflow_element = GetTrackedElement(
+              kToolbarOverflowButtonElementId, target_browser);
+          if (!overflow_element ||
+              overflow_element->GetScreenBounds() != expected_bounds) {
+            return false;
+          }
+          screen_point = overflow_element->GetScreenBounds().CenterPoint();
+          return true;
+        })) {
       return nullptr;
     }
 
     // Click on overflow button.
-    gfx::Point screen_point = overflow_element->GetScreenBounds().CenterPoint();
     if (!ui_test_utils::SendMouseMoveSync(screen_point) ||
         !ui_test_utils::SendMouseEventsSync(
             ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP)) {
@@ -5840,6 +5891,12 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
   gfx::Rect window_bounds = browser()->GetWindow()->GetBounds();
   ASSERT_EQ(SetSpacerWidth(window_bounds.width()), true);
   ASSERT_TRUE(WaitForExtensionsState(pinned_extension_hidden));
+  // Wait for `ElementTracker` to also report the overflowed button as hidden
+  // before triggering the popup. Otherwise `PopOutAction()` can see the stale
+  // pre-overflow anchor and anchor the popup to a `TrackedElement` that is
+  // destroyed when the post-layout hide update arrives.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !container->GetExtensionAnchor(pinned_id); }));
 
   // Activate the browser window before showing popups, so that its activation
   // doesn't close them.
@@ -5890,5 +5947,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return ExtensionPopup::last_popup_for_testing() == nullptr; }));
     ASSERT_TRUE(WaitForExtensionsState(pinned_extension_hidden));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !container->GetExtensionAnchor(test_case.extension_with_poup_id);
+    }));
   }
 }

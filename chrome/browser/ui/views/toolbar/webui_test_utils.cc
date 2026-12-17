@@ -48,6 +48,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/drop_data.h"
@@ -60,6 +61,7 @@
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -205,6 +207,20 @@ void WaitUntilInitialWebUIPaintAndFlushMetricsForTesting(
   webui_toolbar->SetDidFirstNonEmptyPaintCallbackForTesting(
       run_loop.QuitClosure());
   run_loop.Run();
+
+  // Wait for the initial post-layout TrackedElement report so tests that
+  // immediately anchor bubbles to the WebUI location bar do not race with
+  // TrackedElementManager's IntersectionObserver delivery.
+  views::WebView* web_view = webui_toolbar->GetWebViewForTesting();
+  content::WebContents* web_contents =
+      web_view ? web_view->web_contents() : nullptr;
+  if (WebUILocationBar* location_bar = webui_toolbar->GetLocationBar();
+      location_bar && webui_toolbar->IsDrawn() &&
+      !webui_toolbar->bounds().IsEmpty() && web_contents &&
+      web_contents->GetVisibility() == content::Visibility::VISIBLE) {
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return location_bar->GetAnchorOrNull() != nullptr; }));
+  }
 
   content::FetchHistogramsFromChildProcesses();
   metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();

@@ -51,7 +51,9 @@ class Widget;
 }  // namespace views
 
 // Waits until the initial WebUI component has performed its first non-empty
-// paint.
+// paint. If the WebUI location bar exists and the toolbar is drawn, has
+// non-empty bounds, and its `WebContents` is visible, also waits until the
+// location bar anchor is reported (`EXPECT` failure on timeout).
 void WaitUntilInitialWebUIPaintAndFlushMetricsForTesting(
     BrowserWindowInterface* browser);
 
