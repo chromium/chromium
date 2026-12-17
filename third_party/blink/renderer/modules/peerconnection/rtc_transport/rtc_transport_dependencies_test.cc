@@ -10,14 +10,9 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
-#include "base/synchronization/waitable_event.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/bind.h"
-#include "base/threading/thread.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -27,20 +22,25 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
-#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_test_helpers.h"
 #include "third_party/blink/renderer/platform/p2p/port_allocator.h"
 #include "third_party/blink/renderer/platform/p2p/socket_dispatcher.h"
-#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
-#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/webrtc/p2p/base/port_allocator.h"
 
 namespace blink {
+
 namespace {
 
 using network::mojom::blink::P2PNetworkNotificationClient;
 using network::mojom::blink::P2PSocketManager;
+using NetworkState = RtcTransportDependencies::NetworkState;
 
+// A P2PSocketManager that lives on the thread of the test, which can tell when
+// it is connected and whether network notifications were requested from it.
 class FakeP2PSocketManager : public P2PSocketManager {
  public:
   void SetOnBindClosure(base::OnceClosure on_bind_closure) {
@@ -93,56 +93,45 @@ class FakeP2PSocketManager : public P2PSocketManager {
   mojo::Remote<P2PNetworkNotificationClient> notification_client_;
 };
 
-void FlushMainThread() {
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostNonNestableTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
-void FlushNetworkThread() {
-  base::WaitableEvent flushed;
-  PostCrossThreadTask(*RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-                      CrossThreadBindOnce(&base::WaitableEvent::Signal,
-                                          CrossThreadUnretained(&flushed)));
-  flushed.Wait();
+// Must be called on the network thread.
+std::unique_ptr<webrtc::PortAllocatorSession> InitializeAndCreateSession(
+    P2PPortAllocator& port_allocator) {
+  port_allocator.Initialize();
+  return port_allocator.CreateSession("test", /*component=*/1, "ice_ufrag",
+                                      "ice_password");
 }
 
 }  // namespace
 
 class RtcTransportDependenciesTest : public ::testing::Test {
+ protected:
+  // The network thread outlives the test. Let it finish what the test started
+  // while the test environment still exists.
+  void TearDown() override { FlushRtcTransportNetworkThread(); }
+
  private:
   test::TaskEnvironment task_environment_;
 };
 
 TEST_F(RtcTransportDependenciesTest, InitializationAndDestruction) {
   V8TestingScope scope;
-  base::RunLoop run_loop;
-  RtcTransportDependencies::GetInitialized(
-      *scope.GetExecutionContext(),
-      base::BindLambdaForTesting([&](RtcTransportDependencies* deps) {
-        EXPECT_TRUE(deps);
+  scoped_refptr<NetworkState> network_state =
+      RtcTransportDependencies::From(*scope.GetExecutionContext())
+          .GetNetworkState();
 
-        std::unique_ptr<P2PPortAllocator> port_allocator =
-            deps->CreatePortAllocator();
-
-        PostCrossThreadTask(
-            *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-            CrossThreadBindOnce(
-                [](std::unique_ptr<P2PPortAllocator> port_allocator,
-                   CrossThreadOnceClosure loop_quit_closure) {
-                  // Get the RtcTransportDependencies's members bound to the
-                  // network thread by creating a port allocator session.
-                  port_allocator->Initialize();
-                  port_allocator->CreateSession("test", /*component=*/1,
-                                                "ice_ufrag", "ice_password");
-                  std::move(loop_quit_closure).Run();
-                },
-                std::move(port_allocator),
-                CrossThreadOnceClosure(run_loop.QuitClosure())));
-      }));
-  run_loop.Run();
+  RunOnRtcTransportNetworkThread([&] {
+    std::unique_ptr<P2PPortAllocator> port_allocator =
+        network_state->CreatePortAllocator();
+    // Creating a session makes the port allocator use the network manager and
+    // the socket factory.
+    std::unique_ptr<webrtc::PortAllocatorSession> session =
+        InitializeAndCreateSession(*port_allocator);
+    EXPECT_TRUE(session);
+  });
 }
+
+// In the following tests the context of a frame goes away at different points
+// of the initialization that is done for it on the network thread.
 
 // Regression test for crbug.com/594348782.
 TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeNetworkThreadInit) {
@@ -155,8 +144,9 @@ TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeNetworkThreadInit) {
       blink::BindRepeating(&FakeP2PSocketManager::Bind,
                            blink::Unretained(&fake_socket_manager))));
 
-  // Keep P2PSocketDispatcher alive across frame detachment and ensure its
-  // P2PSocketManager remote is connected before the context is destroyed.
+  // Keep the P2PSocketDispatcher alive across the detachment of the frame, and
+  // make sure that it is connected to the P2PSocketManager before the context
+  // is destroyed.
   base::RunLoop bind_loop;
   fake_socket_manager.SetOnBindClosure(bind_loop.QuitClosure());
   scoped_refptr<P2PSocketDispatcher> dispatcher =
@@ -164,93 +154,141 @@ TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeNetworkThreadInit) {
   dispatcher->GetP2PSocketManager();
   bind_loop.Run();
 
-  // Hold the network thread so the context can be destroyed before
-  // RtcTransportDependencies's network-thread initialization task runs.
-  base::WaitableEvent network_thread_blocked;
-  base::WaitableEvent allow_network_thread_to_proceed;
-  PostCrossThreadTask(
-      *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-      CrossThreadBindOnce(
-          [](base::WaitableEvent* blocked, base::WaitableEvent* proceed) {
-            blocked->Signal();
-            proceed->Wait();
-          },
-          CrossThreadUnretained(&network_thread_blocked),
-          CrossThreadUnretained(&allow_network_thread_to_proceed)));
-  network_thread_blocked.Wait();
-
-  bool did_call_callback = false;
-  RtcTransportDependencies::GetInitialized(
-      *scope->GetExecutionContext(),
-      base::BindLambdaForTesting(
-          [&](RtcTransportDependencies*) { did_call_callback = true; }));
-
-  // Detach the frame and destroy its task runners before the network thread
-  // initializes IpcNetworkManager.
-  broker.SetBinderForTesting(P2PSocketManager::Name_, base::NullCallback());
-  scope.reset();
-
-  allow_network_thread_to_proceed.Signal();
-  // Drain the initialization task and any DeleteSoon cleanup posted by it.
-  FlushNetworkThread();
-  FlushNetworkThread();
-
-  // Let any main-thread tasks posted by P2PSocketDispatcher run.
-  FlushMainThread();
-  FlushNetworkThread();
+  {
+    // Hold the network thread, so that the frame is detached before the
+    // NetworkState is initialized there.
+    ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+    RtcTransportDependencies::From(*scope->GetExecutionContext());
+    broker.SetBinderForTesting(P2PSocketManager::Name_, base::NullCallback());
+    scope.reset();
+  }
+  // Let the tasks run that the initialization posted to this thread, if any.
+  test::RunPendingTasks();
+  FlushRtcTransportNetworkThread();
   fake_socket_manager.FlushForTesting();
 
-  EXPECT_FALSE(did_call_callback);
   EXPECT_FALSE(fake_socket_manager.DidStartNetworkNotifications());
-
-  dispatcher = nullptr;
-  ThreadState::Current()->CollectAllGarbageForTesting();
-  FlushMainThread();
 }
 
 // Regression test for crbug.com/594348782.
-TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeOnInitialized) {
+TEST_F(RtcTransportDependenciesTest, ContextDestroyedAfterNetworkThreadInit) {
   V8TestingScope scope;
+  scoped_refptr<NetworkState> network_state =
+      RtcTransportDependencies::From(*scope.GetExecutionContext())
+          .GetNetworkState();
+  // Wait for the network thread to initialize the NetworkState.
+  FlushRtcTransportNetworkThread();
 
-  bool did_call_callback = false;
-  RtcTransportDependencies::GetInitialized(
-      *scope.GetExecutionContext(),
-      base::BindLambdaForTesting(
-          [&](RtcTransportDependencies*) { did_call_callback = true; }));
-
-  // Wait for the network thread to create IpcNetworkManager and post
-  // OnInitialized back to the main thread before running the main thread loop.
-  FlushNetworkThread();
-
-  // Destroy the context before OnInitialized executes.
   scope.GetExecutionContext()->NotifyContextDestroyed();
-  FlushMainThread();
-  FlushNetworkThread();
+  test::RunPendingTasks();
+  FlushRtcTransportNetworkThread();
 
-  EXPECT_FALSE(did_call_callback);
+  // The NetworkState stays usable for whoever still holds on to it.
+  RunOnRtcTransportNetworkThread([&] {
+    std::unique_ptr<P2PPortAllocator> port_allocator =
+        network_state->CreatePortAllocator();
+    EXPECT_TRUE(InitializeAndCreateSession(*port_allocator));
+  });
 }
 
 // Regression test for crbug.com/594348782.
-TEST_F(RtcTransportDependenciesTest, FrameDetachedBeforeOnInitialized) {
+TEST_F(RtcTransportDependenciesTest, FrameDetachedAfterNetworkThreadInit) {
   std::optional<V8TestingScope> scope(std::in_place);
+  scoped_refptr<NetworkState> network_state =
+      RtcTransportDependencies::From(*scope->GetExecutionContext())
+          .GetNetworkState();
+  // Wait for the network thread to initialize the NetworkState.
+  FlushRtcTransportNetworkThread();
 
-  bool did_call_callback = false;
-  RtcTransportDependencies::GetInitialized(
-      *scope->GetExecutionContext(),
-      base::BindLambdaForTesting(
-          [&](RtcTransportDependencies*) { did_call_callback = true; }));
-
-  // Wait for the network thread to post OnInitialized to the frame's
-  // networking task runner.
-  FlushNetworkThread();
-
-  // Detach the frame so the queued OnInitialized task is dropped on the main
-  // thread without running.
+  // Detaches the frame, which also stops its task runners.
   scope.reset();
-  FlushMainThread();
-  FlushNetworkThread();
+  test::RunPendingTasks();
+  FlushRtcTransportNetworkThread();
 
-  EXPECT_FALSE(did_call_callback);
+  // The NetworkState stays usable for whoever still holds on to it.
+  RunOnRtcTransportNetworkThread([&] {
+    std::unique_ptr<P2PPortAllocator> port_allocator =
+        network_state->CreatePortAllocator();
+    EXPECT_TRUE(InitializeAndCreateSession(*port_allocator));
+  });
+}
+
+// In the following tests a worker is terminated, which destroys its context
+// and then its Oilpan heap, while work for it is still queued on the network
+// thread or objects created for it are still in use there. Nothing on the
+// network thread may touch the worker's heap after that.
+
+TEST_F(RtcTransportDependenciesTest, WorkerTerminatedBeforeInitialization) {
+  RtcTransportTestWorker worker;
+  ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+
+  worker.RunOnWorkerThread([](ExecutionContext& context) {
+    RtcTransportDependencies::From(context);
+  });
+  worker.TerminateAndWait();
+
+  // Runs NetworkState::Initialize().
+  blocked_network_thread.UnblockAndFlush();
+}
+
+TEST_F(RtcTransportDependenciesTest, WorkerTerminatedAfterInitialization) {
+  RtcTransportTestWorker worker;
+  worker.RunOnWorkerThread([](ExecutionContext& context) {
+    RtcTransportDependencies::From(context);
+  });
+  FlushRtcTransportNetworkThread();
+
+  ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+  worker.TerminateAndWait();
+
+  // Runs NetworkState::ContextDestroyed() and deletes the NetworkState.
+  blocked_network_thread.UnblockAndFlush();
+}
+
+TEST_F(RtcTransportDependenciesTest, PortAllocatorOutlivesWorker) {
+  RtcTransportTestWorker worker;
+  scoped_refptr<NetworkState> network_state;
+  worker.RunOnWorkerThread([&](ExecutionContext& context) {
+    network_state = RtcTransportDependencies::From(context).GetNetworkState();
+  });
+
+  std::unique_ptr<P2PPortAllocator> port_allocator;
+  std::unique_ptr<webrtc::PortAllocatorSession> session;
+  RunOnRtcTransportNetworkThread([&] {
+    port_allocator = network_state->CreatePortAllocator();
+    session = InitializeAndCreateSession(*port_allocator);
+    session->StartGettingPorts();
+    // From here on only `port_allocator` keeps the NetworkState alive.
+    network_state.reset();
+  });
+
+  worker.TerminateAndWait();
+  FlushRtcTransportNetworkThread();
+
+  // The session and the port allocator still use the socket factory and the
+  // network manager of the NetworkState.
+  RunOnRtcTransportNetworkThread([&] {
+    session.reset();
+    port_allocator.reset();
+  });
+}
+
+TEST_F(RtcTransportDependenciesTest, PortAllocatorCreatedAfterWorker) {
+  RtcTransportTestWorker worker;
+  scoped_refptr<NetworkState> network_state;
+  worker.RunOnWorkerThread([&](ExecutionContext& context) {
+    network_state = RtcTransportDependencies::From(context).GetNetworkState();
+  });
+  worker.TerminateAndWait();
+  FlushRtcTransportNetworkThread();
+
+  RunOnRtcTransportNetworkThread([&] {
+    std::unique_ptr<P2PPortAllocator> port_allocator =
+        network_state->CreatePortAllocator();
+    std::unique_ptr<webrtc::PortAllocatorSession> session =
+        InitializeAndCreateSession(*port_allocator);
+    session->StartGettingPorts();
+  });
 }
 
 }  // namespace blink

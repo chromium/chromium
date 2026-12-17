@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -20,6 +21,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_string_stringsequence.h"
+#include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_dtls_parameters.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_ice_candidate_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_ice_server.h"
@@ -30,14 +32,21 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_transport_wire_protocol.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/frame.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/wait_for_event.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
+#include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_received_packet.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_ice_candidate.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_ice_event.h"
+#include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_test_helpers.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -45,6 +54,10 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/candidate.h"
@@ -104,6 +117,15 @@ AllowSharedBufferSource* MakeArrayBufferSource(const Vector<uint8_t>& data) {
 
 class MockAsyncDatagramConnection : public AsyncDatagramConnection {
  public:
+  ~MockAsyncDatagramConnection() override {
+    if (destroyed_) {
+      *destroyed_ = true;
+    }
+  }
+
+  // `*destroyed` is set to true when this object is destroyed.
+  void set_destroyed_flag(bool* destroyed) { destroyed_ = destroyed; }
+
   MOCK_METHOD(void,
               AddRemoteCandidate,
               (const webrtc::Candidate& candidate),
@@ -122,12 +144,19 @@ class MockAsyncDatagramConnection : public AsyncDatagramConnection {
               SendPackets,
               (std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads),
               (override));
-  MOCK_METHOD(void, Terminate, (), (override));
+
+ private:
+  raw_ptr<bool> destroyed_ = nullptr;
 };
 
 class RtcTransportTest : public PageTestBase {
  public:
   void SetUp() override { PageTestBase::SetUp(gfx::Size()); }
+
+  void TearDown() override {
+    mock_connection_ = nullptr;
+    PageTestBase::TearDown();
+  }
 
   void CreateInitializedTransport() {
     CreateInitializedTransport(CreateRtcTransportConfig());
@@ -145,8 +174,9 @@ class RtcTransportTest : public PageTestBase {
     EXPECT_FALSE(exception_state.HadException());
   }
 
-  void OnInitialized(std::unique_ptr<AsyncDatagramConnection> connection) {
-    transport_->OnInitialized(std::move(connection));
+  void DestroyContext() {
+    mock_connection_ = nullptr;
+    GetDocument().GetExecutionContext()->NotifyContextDestroyed();
   }
 
  protected:
@@ -154,9 +184,15 @@ class RtcTransportTest : public PageTestBase {
   Persistent<RtcTransport> transport_;
 };
 
-TEST_F(RtcTransportTest, TerminateOnDestruction) {
+TEST_F(RtcTransportTest, ConnectionDestroyedWhenTransportIsCollected) {
   CreateInitializedTransport();
-  EXPECT_CALL(*mock_connection_, Terminate()).Times(1);
+  bool connection_destroyed = false;
+  mock_connection_->set_destroyed_flag(&connection_destroyed);
+
+  mock_connection_ = nullptr;
+  transport_ = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(connection_destroyed);
 }
 
 TEST_F(RtcTransportTest, AddRemoteCandidate) {
@@ -178,58 +214,6 @@ TEST_F(RtcTransportTest, AddRemoteCandidate) {
       });
 
   transport_->addRemoteCandidate(init, ASSERT_NO_EXCEPTION);
-}
-
-TEST_F(RtcTransportTest, AddRemoteCandidateBeforeInitialization) {
-  auto* context = GetDocument().GetExecutionContext();
-  DummyExceptionStateForTesting exception_state;
-  transport_ = RtcTransport::CreateForTests(context, CreateRtcTransportConfig(),
-                                            exception_state);
-  ASSERT_FALSE(exception_state.HadException());
-
-  auto* init = RtcTransportICECandidateInit::Create();
-  init->setType(V8RTCIceCandidateType(V8RTCIceCandidateType::Enum::kHost));
-  init->setAddress("1.2.3.4");
-  init->setPort(1234);
-  init->setUsernameFragment("username");
-  init->setPassword("password");
-  transport_->addRemoteCandidate(init, exception_state);
-  ASSERT_FALSE(exception_state.HadException());
-
-  auto mock_connection =
-      std::make_unique<testing::NiceMock<MockAsyncDatagramConnection>>();
-  mock_connection_ = mock_connection.get();
-
-  EXPECT_CALL(*mock_connection_, AddRemoteCandidate(testing::_))
-      .WillOnce([](const webrtc::Candidate& candidate) {
-        EXPECT_EQ(candidate.protocol(), "udp");
-        EXPECT_EQ(candidate.address().ToString(), "1.2.3.4:1234");
-        EXPECT_EQ(candidate.username(), "username");
-        EXPECT_EQ(candidate.password(), "password");
-        EXPECT_EQ(candidate.type(), webrtc::IceCandidateType::kHost);
-      });
-  OnInitialized(std::move(mock_connection));
-}
-
-TEST_F(RtcTransportTest, AddInvalidRemoteCandidateBeforeInitialization) {
-  auto* context = GetDocument().GetExecutionContext();
-  DummyExceptionStateForTesting exception_state;
-  transport_ = RtcTransport::CreateForTests(context, CreateRtcTransportConfig(),
-                                            exception_state);
-  ASSERT_FALSE(exception_state.HadException());
-
-  auto* init = RtcTransportICECandidateInit::Create();
-  init->setType(V8RTCIceCandidateType(V8RTCIceCandidateType::Enum::kHost));
-  init->setAddress("invalidAddress");
-  init->setPort(1234);
-  init->setUsernameFragment("username");
-  init->setPassword("password");
-
-  transport_->addRemoteCandidate(init, exception_state);
-  EXPECT_TRUE(exception_state.HadException());
-  EXPECT_EQ(exception_state.Code(),
-            static_cast<int>(DOMExceptionCode::kSyntaxError));
-  EXPECT_EQ("Invalid address", exception_state.Message());
 }
 
 TEST_F(RtcTransportTest, SendPackets) {
@@ -301,22 +285,6 @@ TEST_F(RtcTransportTest, Writable) {
   EXPECT_TRUE(tester.Value().V8Value()->IsTrue());
 }
 
-TEST_F(RtcTransportTest, WritableUninitialized) {
-  V8TestingScope scope;
-  ScriptState* script_state = scope.GetScriptState();
-  auto* context = scope.GetExecutionContext();
-  DummyExceptionStateForTesting exception_state;
-
-  auto* unitialized_transport = RtcTransport::CreateForTests(
-      context, CreateRtcTransportConfig(), exception_state);
-
-  ScriptPromiseTester tester(script_state,
-                             unitialized_transport->writable(script_state));
-  tester.WaitUntilSettled();
-  EXPECT_TRUE(tester.IsFulfilled());
-  EXPECT_FALSE(tester.Value().V8Value()->IsTrue());
-}
-
 TEST_F(RtcTransportTest, OnWritableChange) {
   CreateInitializedTransport();
 
@@ -338,7 +306,7 @@ TEST_F(RtcTransportTest, NoCrashReceivingPacketsAfterContextDestroyed) {
   CreateInitializedTransport();
   Vector<uint8_t> data;
 
-  GetDocument().GetExecutionContext()->NotifyContextDestroyed();
+  DestroyContext();
 
   transport_->OnPacketReceivedOnMainThread(data, webrtc::Timestamp::Millis(0));
 }
@@ -346,9 +314,63 @@ TEST_F(RtcTransportTest, NoCrashReceivingPacketsAfterContextDestroyed) {
 TEST_F(RtcTransportTest, NoCrashReceivingCandidateAfterContextDestroyed) {
   CreateInitializedTransport();
 
-  GetDocument().GetExecutionContext()->NotifyContextDestroyed();
+  DestroyContext();
 
   transport_->OnCandidateGatheredOnMainThread(webrtc::Candidate());
+}
+
+TEST_F(RtcTransportTest, CreateInDestroyedContextThrows) {
+  DestroyContext();
+
+  DummyExceptionStateForTesting exception_state;
+  RtcTransport* transport =
+      RtcTransport::Create(GetDocument().GetExecutionContext(),
+                           CreateRtcTransportConfig(), exception_state);
+  EXPECT_EQ(transport, nullptr);
+  EXPECT_TRUE(exception_state.HadException());
+  EXPECT_EQ(exception_state.Code(),
+            ToExceptionCode(DOMExceptionCode::kInvalidStateError));
+}
+
+TEST_F(RtcTransportTest, ConnectionDestroyedWhenContextIsDestroyed) {
+  CreateInitializedTransport();
+  bool connection_destroyed = false;
+  mock_connection_->set_destroyed_flag(&connection_destroyed);
+
+  // The transport itself stays alive.
+  DestroyContext();
+  EXPECT_TRUE(connection_destroyed);
+}
+
+TEST_F(RtcTransportTest, CallsAfterContextDestroyedDoNotCrash) {
+  CreateInitializedTransport();
+  DestroyContext();
+
+  auto* init = RtcTransportICECandidateInit::Create();
+  init->setType(V8RTCIceCandidateType(V8RTCIceCandidateType::Enum::kHost));
+  init->setAddress("1.2.3.4");
+  init->setPort(1234);
+  init->setUsernameFragment("username");
+  init->setPassword("password");
+  transport_->addRemoteCandidate(init, ASSERT_NO_EXCEPTION);
+
+  auto* packet = RtcSendPacketParameters::Create();
+  Vector<uint8_t> data;
+  data.Append("packet", 6);
+  packet->setData(MakeArrayBufferSource(data));
+  HeapVector<Member<RtcSendPacketParameters>> packets;
+  packets.push_back(packet);
+  transport_->sendPackets(packets);
+
+  transport_->setRemoteDtlsParameters(CreateRtcDtlsParameters());
+  transport_->OnWritableChangeOnMainThread();
+
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  ScriptPromiseTester tester(script_state, transport_->writable(script_state));
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsFulfilled());
+  EXPECT_FALSE(tester.Value().V8Value()->IsTrue());
 }
 
 class RtcTransportParseStunServersTest : public PageTestBase {
@@ -533,6 +555,8 @@ TEST_F(RtcTransportTest, DefaultWireProtocolIsDtlsSrtp) {
             V8RtcTransportWireProtocol::Enum::kDtlsSrtp);
 }
 
+// Tests with the real threading: calls on the RtcTransport are forwarded to a
+// (mock) webrtc::DatagramConnection on the network thread.
 class RtcTransportMultithreadedTest : public PageTestBase {
  public:
   void SetUp() override {
@@ -541,11 +565,21 @@ class RtcTransportMultithreadedTest : public PageTestBase {
         testing::NiceMock<webrtc::MockDatagramConnection>>();
   }
 
-  RtcTransport* CreateTransport(ExceptionState& exception_state) {
+  void TearDown() override {
+    PageTestBase::TearDown();
+    // Destroying the page posted the teardown of the connection to the network
+    // thread. Let that happen before the mock is verified and destroyed.
+    FlushRtcTransportNetworkThread();
+  }
+
+  RtcTransport* CreateTransport(ExecutionContext* context) {
     return RtcTransport::CreateForTests(
-        GetDocument().GetExecutionContext(), CreateRtcTransportConfig(),
-        exception_state,
+        context, CreateRtcTransportConfig(), ASSERT_NO_EXCEPTION,
         /*async_datagram_connection=*/nullptr, mock_sync_connection_);
+  }
+
+  RtcTransport* CreateTransport() {
+    return CreateTransport(GetDocument().GetExecutionContext());
   }
 
  protected:
@@ -553,9 +587,7 @@ class RtcTransportMultithreadedTest : public PageTestBase {
 };
 
 TEST_F(RtcTransportMultithreadedTest, SetRemoteDtlsParameters) {
-  DummyExceptionStateForTesting exception_state;
-  RtcTransport* transport = CreateTransport(exception_state);
-  ASSERT_FALSE(exception_state.HadException());
+  RtcTransport* transport = CreateTransport();
 
   base::RunLoop run_loop;
   EXPECT_CALL(*mock_sync_connection_, SetRemoteDtlsParameters(_, _, _, _))
@@ -566,9 +598,7 @@ TEST_F(RtcTransportMultithreadedTest, SetRemoteDtlsParameters) {
 }
 
 TEST_F(RtcTransportMultithreadedTest, SendPackets) {
-  DummyExceptionStateForTesting exception_state;
-  RtcTransport* transport = CreateTransport(exception_state);
-  ASSERT_FALSE(exception_state.HadException());
+  RtcTransport* transport = CreateTransport();
 
   const size_t kPacketCount = 3;
 
@@ -595,6 +625,127 @@ TEST_F(RtcTransportMultithreadedTest, SendPackets) {
   }
   transport->sendPackets(packets);
   run_loop.Run();
+}
+
+TEST_F(RtcTransportMultithreadedTest, Writable) {
+  RtcTransport* transport = CreateTransport();
+  EXPECT_CALL(*mock_sync_connection_, Writable())
+      .WillOnce(testing::Return(true));
+
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  ScriptPromiseTester tester(script_state, transport->writable(script_state));
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsFulfilled());
+  EXPECT_TRUE(tester.Value().V8Value()->IsTrue());
+}
+
+TEST_F(RtcTransportMultithreadedTest, ConnectionTerminatedOnNetworkThread) {
+  CreateTransport();
+  EXPECT_CALL(*mock_sync_connection_, Terminate);
+
+  GetDocument().GetExecutionContext()->NotifyContextDestroyed();
+  FlushRtcTransportNetworkThread();
+}
+
+// writable() can be called with the script state of another context than the
+// one that the transport belongs to, e.g. from the parent of an iframe. That
+// promise must settle even if the context of the transport is destroyed while
+// the network thread is working on the answer.
+TEST_F(RtcTransportMultithreadedTest,
+       WritableFromOtherContextSettlesAfterTransportContextIsDestroyed) {
+  // A frame with a real scheduler, unlike the one of a DummyPageHolder: once
+  // it is detached, tasks posted to its task runners are dropped.
+  frame_test_helpers::WebViewHelper transport_web_view;
+  Persistent<RtcTransport> transport = CreateTransport(To<LocalDOMWindow>(
+      transport_web_view.Initialize()->GetPage()->MainFrame()->DomWindow()));
+  EXPECT_CALL(*mock_sync_connection_, Writable())
+      .WillOnce(testing::Return(true));
+
+  V8TestingScope caller_scope;
+  ScriptState* caller_script_state = caller_scope.GetScriptState();
+  std::optional<ScriptPromiseTester> tester;
+  {
+    ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+    tester.emplace(caller_script_state,
+                   transport->writable(caller_script_state));
+    // Detaches the frame of the transport.
+    transport_web_view.Reset();
+    // The task queues of a detached frame are shut down, and drop the tasks
+    // that are posted to them, once they are empty at the end of a task.
+    test::RunPendingTasks();
+  }
+
+  tester->WaitUntilSettled();
+  EXPECT_TRUE(tester->IsFulfilled());
+  EXPECT_TRUE(tester->Value().V8Value()->IsTrue());
+}
+
+// Tests with an RtcTransport in a worker, using the real network thread and
+// the real WebRTC objects. Terminating the worker destroys its context and
+// then its Oilpan heap, no matter what the network thread is doing for the
+// worker at that time. The network thread is shared by all contexts in the
+// process and must not touch the worker's heap afterwards.
+class RtcTransportWorkerTest : public testing::Test {
+ protected:
+  void TearDown() override { FlushRtcTransportNetworkThread(); }
+
+  // Must be called on the thread of `context`.
+  static RtcTransport* CreateTransport(ExecutionContext& context) {
+    auto* config = RtcTransportConfig::Create();
+    config->setIceServers({});
+    config->setIceControlling(true);
+    RtcTransport* transport =
+        RtcTransport::Create(&context, config, ASSERT_NO_EXCEPTION);
+    EXPECT_TRUE(transport);
+    return transport;
+  }
+
+ private:
+  test::TaskEnvironment task_environment_;
+};
+
+TEST_F(RtcTransportWorkerTest, TerminatedBeforeNetworkThreadRuns) {
+  RtcTransportTestWorker worker;
+  ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+
+  worker.RunOnWorkerThread(
+      [](ExecutionContext& context) { CreateTransport(context); });
+  worker.TerminateAndWait();
+
+  // Initializes the NetworkState and creates the connection, both for a
+  // context that no longer exists, and then tears them down again.
+  blocked_network_thread.UnblockAndFlush();
+}
+
+TEST_F(RtcTransportWorkerTest, TerminatedWithEstablishedConnection) {
+  RtcTransportTestWorker worker;
+  worker.RunOnWorkerThread(
+      [](ExecutionContext& context) { CreateTransport(context); });
+  FlushRtcTransportNetworkThread();
+
+  ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+  worker.TerminateAndWait();
+
+  // Tears down the connection and the NetworkState.
+  blocked_network_thread.UnblockAndFlush();
+}
+
+TEST_F(RtcTransportWorkerTest, TerminatedWithPendingWritable) {
+  RtcTransportTestWorker worker;
+  ScopedBlockedRtcTransportNetworkThread blocked_network_thread;
+
+  worker.RunOnWorkerThread([](ExecutionContext& context) {
+    ScriptState* script_state = To<WorkerOrWorkletGlobalScope>(context)
+                                    .ScriptController()
+                                    ->GetScriptState();
+    ScriptState::Scope scope(script_state);
+    CreateTransport(context)->writable(script_state);
+  });
+  worker.TerminateAndWait();
+
+  // Answers writable() for a promise resolver that no longer exists.
+  blocked_network_thread.UnblockAndFlush();
 }
 
 }  // namespace blink

@@ -8,10 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
-#include <vector>
 
-#include "base/memory/scoped_refptr.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/types/pass_key.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
@@ -27,8 +24,6 @@
 #include "third_party/blink/renderer/modules/event_target_modules.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_received_packet.h"
-#include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_dependencies.h"
-#include "third_party/blink/renderer/platform/allow_discouraged_type.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
@@ -43,8 +38,6 @@
 #include "third_party/webrtc/api/datagram_connection.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/api/units/timestamp.h"
-#include "third_party/webrtc/p2p/base/port.h"
-#include "third_party/webrtc/p2p/base/port_allocator.h"
 #include "third_party/webrtc/rtc_base/buffer.h"
 #include "third_party/webrtc/rtc_base/rtc_certificate.h"
 
@@ -52,6 +45,9 @@ namespace blink {
 
 // Async adapter of webrtc::DatagramConnection to allow mocking out threading in
 // unittests.
+//
+// Created, used and destroyed on the thread of the RtcTransport that owns it.
+// Destroying it terminates the underlying connection.
 class AsyncDatagramConnection {
  public:
   virtual ~AsyncDatagramConnection() = default;
@@ -66,8 +62,6 @@ class AsyncDatagramConnection {
 
   virtual void SendPackets(
       std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads) = 0;
-
-  virtual void Terminate() = 0;
 };
 
 class MODULES_EXPORT RtcTransport final
@@ -94,7 +88,7 @@ class MODULES_EXPORT RtcTransport final
   ~RtcTransport() override;
 
   // ExecutionContextLifecycleObserver implementation
-  void ContextDestroyed() final {}
+  void ContextDestroyed() final;
 
   // EventTarget
   const AtomicString& InterfaceName() const override {
@@ -133,41 +127,16 @@ class MODULES_EXPORT RtcTransport final
   void Trace(Visitor* visitor) const override;
 
  private:
-  friend class RtcTransportTest;
-
-  struct StunAndTurnServers {
-    webrtc::ServerAddresses stun_servers;
-    std::vector<webrtc::RelayServerConfig> turn_servers
-        ALLOW_DISCOURAGED_TYPE("Interacting with webrtc library APIs");
-  };
-  static std::unique_ptr<StunAndTurnServers> ParseStunServers(
-      const RtcTransportConfig* config,
-      ExceptionState& exception_state);
-  void ContinueInitialization(
-      bool ice_controlling,
-      std::unique_ptr<StunAndTurnServers> stun_and_turn_servers,
-      webrtc::scoped_refptr<webrtc::DatagramConnection>
-          injected_datagram_connection,
-      webrtc::DatagramConnection::WireProtocol wire_protocol,
-      RtcTransportDependencies* dependencies);
-  void OnInitialized(std::unique_ptr<AsyncDatagramConnection>);
-
   // Pre-finalizer
   void Dispose();
 
-  bool initialized_ = false;
+  // Null once the context has been destroyed.
   std::unique_ptr<AsyncDatagramConnection> async_datagram_connection_;
 
-  scoped_refptr<base::SequencedTaskRunner> task_runner_;
   HeapVector<Member<RtcReceivedPacket>> received_packets_;
   webrtc::scoped_refptr<webrtc::RTCCertificate> certificate_;
   String fingerprintDigestAlgorithm_;
   webrtc::Buffer digest_;
-
-  // State related to calls which happen before initialization is complete.
-  Vector<webrtc::Candidate> pending_remote_candidates_;
-  HeapVector<Member<RtcSendPacketParameters>> pending_send_packets_calls_;
-  Member<RtcDtlsParameters> pending_dtls_parameters_;
 };
 
 }  // namespace blink

@@ -16,6 +16,7 @@
 #include "base/check.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
@@ -42,6 +43,7 @@
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_dependencies.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_ice_candidate.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_transport/rtc_transport_ice_event.h"
+#include "third_party/blink/renderer/platform/allow_discouraged_type.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
@@ -54,6 +56,7 @@
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/sequence_bound.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/candidate.h"
@@ -65,6 +68,8 @@
 #include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/api/transport/enums.h"
 #include "third_party/webrtc/api/units/timestamp.h"
+#include "third_party/webrtc/p2p/base/port.h"
+#include "third_party/webrtc/p2p/base/port_allocator.h"
 #include "third_party/webrtc/p2p/base/transport_description.h"
 #include "third_party/webrtc/pc/ice_server_parsing.h"
 #include "third_party/webrtc/rtc_base/buffer.h"
@@ -151,186 +156,15 @@ webrtc::IceCandidateType WebrtcIceCandidateTypeFromIdl(
   }
 }
 
-class AsyncDatagramConnectionImpl : public AsyncDatagramConnection {
- public:
-  AsyncDatagramConnectionImpl(
-      webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection,
-      scoped_refptr<base::SequencedTaskRunner> js_thread_task_runner)
-      : datagram_connection_(datagram_connection),
-        js_thread_task_runner_(js_thread_task_runner) {}
-
-  ~AsyncDatagramConnectionImpl() override = default;
-
-  void AddRemoteCandidate(const webrtc::Candidate& candidate) override {
-    PostCrossThreadTask(
-        *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(
-            [](webrtc::scoped_refptr<webrtc::DatagramConnection>
-                   datagram_connection,
-               const webrtc::Candidate& candidate) {
-              // Set IceParameters to add passwords to any peer reflexive
-              // candidates we have already received.
-              datagram_connection->SetRemoteIceParameters(webrtc::IceParameters(
-                  candidate.username(), candidate.password(),
-                  /*ice_renomination=*/true));
-              datagram_connection->AddRemoteCandidate(candidate);
-            },
-            datagram_connection_, candidate));
-  }
-
-  void Writable(ScriptPromiseResolver<IDLBoolean>* resolver) override {
-    CHECK(js_thread_task_runner_->RunsTasksInCurrentSequence());
-    PostCrossThreadTask(
-        *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(
-            [](webrtc::scoped_refptr<webrtc::DatagramConnection>
-                   datagram_connection,
-               CrossThreadHandle<ScriptPromiseResolver<IDLBoolean>> resolver,
-               scoped_refptr<base::SequencedTaskRunner> js_thread_task_runner) {
-              bool writable = datagram_connection->Writable();
-
-              PostCrossThreadTask(
-                  *js_thread_task_runner, FROM_HERE,
-                  CrossThreadBindOnce(
-                      [](ScriptPromiseResolver<IDLBoolean>* resolver,
-                         bool writable) { resolver->Resolve(writable); },
-                      MakeUnwrappingCrossThreadHandle(resolver), writable));
-            },
-            datagram_connection_, MakeCrossThreadHandle(resolver),
-            js_thread_task_runner_));
-  }
-
-  void SetRemoteDtlsParameters(
-      String digestAlgorithm,
-      Vector<uint8_t> fingerprint,
-      webrtc::DatagramConnection::SSLRole ssl_role) override {
-    PostCrossThreadTask(
-        *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(
-            [](webrtc::scoped_refptr<webrtc::DatagramConnection>
-                   datagram_connection,
-               std::string digestAlgorithm, Vector<uint8_t> fingerprint,
-               webrtc::DatagramConnection::SSLRole ssl_role) {
-              datagram_connection->SetRemoteDtlsParameters(
-                  digestAlgorithm, fingerprint.data(), fingerprint.size(),
-                  ssl_role);
-            },
-            datagram_connection_, digestAlgorithm.Utf8(),
-            std::move(fingerprint), ssl_role));
-  }
-
-  void SendPackets(
-      std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads) override {
-    PostCrossThreadTask(
-        *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(
-            [](webrtc::scoped_refptr<webrtc::DatagramConnection>
-                   datagram_connection,
-               std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads) {
-              std::vector<PacketSendParameters> send_params;
-              send_params.reserve(packet_payloads->size());
-              for (const Vector<uint8_t>& payload : *packet_payloads) {
-                send_params.push_back(PacketSendParameters{.payload = payload});
-              }
-              datagram_connection->SendPackets(send_params);
-            },
-            datagram_connection_, std::move(packet_payloads)));
-  }
-
-  void Terminate() override {
-    // Post the webrtc objects to the network thread for destruction there.
-    PostCrossThreadTask(*RtcTransportDependencies::NetworkTaskRunner(),
-                        FROM_HERE,
-                        CrossThreadBindOnce(
-                            [](webrtc::scoped_refptr<webrtc::DatagramConnection>
-                                   datagram_connection) {
-                              datagram_connection->Terminate([] {});
-                            },
-                            std::move(datagram_connection_)));
-  }
-
-  webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection_;
-  scoped_refptr<base::SequencedTaskRunner> js_thread_task_runner_;
+struct StunAndTurnServers {
+  webrtc::ServerAddresses stun_servers;
+  std::vector<webrtc::RelayServerConfig> turn_servers
+      ALLOW_DISCOURAGED_TYPE("Interacting with webrtc library APIs");
 };
 
-webrtc::DatagramConnection::WireProtocol ToWebrtcWireProtocol(
-    V8RtcTransportWireProtocol wire_protocol) {
-  switch (wire_protocol.AsEnum()) {
-    case V8RtcTransportWireProtocol::Enum::kDtls:
-      return webrtc::DatagramConnection::WireProtocol::kDtls;
-    case V8RtcTransportWireProtocol::Enum::kDtlsSrtp:
-      return webrtc::DatagramConnection::WireProtocol::kDtlsSrtp;
-    case V8RtcTransportWireProtocol::Enum::kDtlsWithFeedback:
-      return webrtc::DatagramConnection::WireProtocol::kDtlsWithFeedback;
-  }
-}
-
-}  // namespace
-
-// static
-RtcTransport* RtcTransport::Create(ExecutionContext* context,
-                                   const RtcTransportConfig* config,
-                                   ExceptionState& exception_state) {
-  auto* transport = MakeGarbageCollected<RtcTransport>(PassKey(), context);
-
-  std::unique_ptr<StunAndTurnServers> stun_and_turn_servers =
-      ParseStunServers(config, exception_state);
-  if (exception_state.HadException()) {
-    return nullptr;
-  }
-  if (!config->hasIceControlling()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
-                                      "Missing iceControlling");
-    return nullptr;
-  }
-  if (!config->hasWireProtocol()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
-                                      "Missing wireProtocol");
-    return nullptr;
-  }
-
-  RtcTransportDependencies::GetInitialized(
-      *context,
-      BindOnce(&RtcTransport::ContinueInitialization, WrapPersistent(transport),
-               config->iceControlling(), std::move(stun_and_turn_servers),
-               /*injected_datagram_connection=*/nullptr,
-               ToWebrtcWireProtocol(config->wireProtocol())));
-  return transport;
-}
-
-// static
-RtcTransport* RtcTransport::CreateForTests(
-    ExecutionContext* context,
+std::unique_ptr<StunAndTurnServers> ParseStunServers(
     const RtcTransportConfig* config,
-    ExceptionState& exception_state,
-    std::unique_ptr<AsyncDatagramConnection> async_datagram_connection,
-    webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection) {
-  auto* transport = MakeGarbageCollected<RtcTransport>(PassKey(), context);
-
-  std::unique_ptr<StunAndTurnServers> stun_and_turn_servers =
-      ParseStunServers(config, exception_state);
-  if (exception_state.HadException()) {
-    return nullptr;
-  }
-
-  if (async_datagram_connection) {
-    transport->OnInitialized(std::move(async_datagram_connection));
-  }
-  if (datagram_connection) {
-    RtcTransportDependencies::GetInitialized(
-        *context,
-        BindOnce(&RtcTransport::ContinueInitialization,
-                 WrapPersistent(transport), config->iceControlling(),
-                 std::move(stun_and_turn_servers), datagram_connection,
-                 ToWebrtcWireProtocol(config->wireProtocol())));
-  }
-  return transport;
-}
-
-// static
-std::unique_ptr<RtcTransport::StunAndTurnServers>
-RtcTransport::ParseStunServers(const RtcTransportConfig* config,
-                               ExceptionState& exception_state) {
+    ExceptionState& exception_state) {
   auto stun_and_turn_servers = std::make_unique<StunAndTurnServers>();
   if (!config->hasIceServers()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
@@ -381,9 +215,264 @@ RtcTransport::ParseStunServers(const RtcTransportConfig* config,
   return stun_and_turn_servers;
 }
 
+// The network-thread half of an RtcTransport. It creates the
+// webrtc::DatagramConnection and is the only object that calls into it, since
+// WebRTC expects all of that to happen on the network thread.
+//
+// Owned by AsyncDatagramConnectionImpl through a SequenceBound, so it is
+// constructed, called and destroyed by tasks that run on
+// RtcTransportDependencies::NetworkTaskRunner() in the order they were posted.
+// This is the same split as IceTransportProxy/IceTransportHost in ../adapters/.
+class DatagramConnectionHost {
+ public:
+  DatagramConnectionHost(
+      scoped_refptr<RtcTransportDependencies::NetworkState> network_state,
+      std::unique_ptr<StunAndTurnServers> stun_and_turn_servers,
+      bool ice_controlling,
+      const webrtc::Environment& env,
+      webrtc::scoped_refptr<webrtc::RTCCertificate> certificate,
+      std::unique_ptr<webrtc::DatagramConnection::Observer> observer,
+      webrtc::DatagramConnection::WireProtocol wire_protocol)
+      : datagram_connection_(CreateConnection(*network_state,
+                                              *stun_and_turn_servers,
+                                              ice_controlling,
+                                              env,
+                                              std::move(certificate),
+                                              std::move(observer),
+                                              wire_protocol)) {}
+
+  // For tests that provide their own webrtc::DatagramConnection.
+  explicit DatagramConnectionHost(
+      webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection)
+      : datagram_connection_(std::move(datagram_connection)) {}
+
+  DatagramConnectionHost(const DatagramConnectionHost&) = delete;
+  DatagramConnectionHost& operator=(const DatagramConnectionHost&) = delete;
+
+  ~DatagramConnectionHost() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    datagram_connection_->Terminate([] {});
+  }
+
+  void AddRemoteCandidate(const webrtc::Candidate& candidate) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    // Set IceParameters to add passwords to any peer reflexive candidates we
+    // have already received.
+    datagram_connection_->SetRemoteIceParameters(
+        webrtc::IceParameters(candidate.username(), candidate.password(),
+                              /*ice_renomination=*/true));
+    datagram_connection_->AddRemoteCandidate(candidate);
+  }
+
+  void Writable(CrossThreadOnceFunction<void(bool)> callback) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    std::move(callback).Run(datagram_connection_->Writable());
+  }
+
+  void SetRemoteDtlsParameters(const std::string& digest_algorithm,
+                               const Vector<uint8_t>& fingerprint,
+                               webrtc::DatagramConnection::SSLRole ssl_role) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    datagram_connection_->SetRemoteDtlsParameters(
+        digest_algorithm, fingerprint.data(), fingerprint.size(), ssl_role);
+  }
+
+  void SendPackets(std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    std::vector<PacketSendParameters> send_params;
+    send_params.reserve(packet_payloads->size());
+    for (const Vector<uint8_t>& payload : *packet_payloads) {
+      send_params.push_back(PacketSendParameters{.payload = payload});
+    }
+    datagram_connection_->SendPackets(send_params);
+  }
+
+ private:
+  static webrtc::scoped_refptr<webrtc::DatagramConnection> CreateConnection(
+      RtcTransportDependencies::NetworkState& network_state,
+      const StunAndTurnServers& stun_and_turn_servers,
+      bool ice_controlling,
+      const webrtc::Environment& env,
+      webrtc::scoped_refptr<webrtc::RTCCertificate> certificate,
+      std::unique_ptr<webrtc::DatagramConnection::Observer> observer,
+      webrtc::DatagramConnection::WireProtocol wire_protocol) {
+    // The port allocator keeps `network_state` alive for as long as the
+    // connection needs it.
+    std::unique_ptr<P2PPortAllocator> port_allocator =
+        network_state.CreatePortAllocator();
+    port_allocator->SetConfiguration(stun_and_turn_servers.stun_servers,
+                                     stun_and_turn_servers.turn_servers, 0,
+                                     webrtc::PortPrunePolicy::NO_PRUNE);
+    port_allocator->Initialize();
+
+    return webrtc::CreateDatagramConnection(
+        env, std::move(port_allocator), /*transport_name=*/"RtcTransport",
+        ice_controlling, std::move(certificate), std::move(observer),
+        wire_protocol);
+  }
+
+  const webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection_;
+
+  SEQUENCE_CHECKER(sequence_checker_);
+};
+
+// Runs on the network thread. `resolver` belongs to the thread of the context
+// it was created in, so it is resolved by a task posted to
+// `resolver_task_runner`.
+void PostWritableResult(
+    scoped_refptr<base::SequencedTaskRunner> resolver_task_runner,
+    CrossThreadHandle<ScriptPromiseResolver<IDLBoolean>> resolver,
+    bool writable) {
+  PostCrossThreadTask(
+      *resolver_task_runner, FROM_HERE,
+      CrossThreadBindOnce([](ScriptPromiseResolver<IDLBoolean>* resolver,
+                             bool writable) { resolver->Resolve(writable); },
+                          MakeUnwrappingCrossThreadHandle(std::move(resolver)),
+                          writable));
+}
+
+// Forwards calls made on the thread of the RtcTransport to its
+// DatagramConnectionHost on the network thread.
+class AsyncDatagramConnectionImpl : public AsyncDatagramConnection {
+ public:
+  explicit AsyncDatagramConnectionImpl(
+      SequenceBound<DatagramConnectionHost> host)
+      : host_(std::move(host)) {}
+
+  // Destroying `host_` posts the destruction of the DatagramConnectionHost,
+  // which terminates the connection, to the network thread.
+  ~AsyncDatagramConnectionImpl() override = default;
+
+  void AddRemoteCandidate(const webrtc::Candidate& candidate) override {
+    host_.AsyncCall(&DatagramConnectionHost::AddRemoteCandidate)
+        .WithArgs(candidate);
+  }
+
+  void Writable(ScriptPromiseResolver<IDLBoolean>* resolver) override {
+    ExecutionContext* resolver_context = resolver->GetExecutionContext();
+    if (!resolver_context || resolver_context->IsContextDestroyed()) {
+      // Nothing can observe the promise.
+      return;
+    }
+    // Reply on a task runner of the context that the resolver belongs to. In a
+    // cross-realm call that is not the context of the RtcTransport, and it can
+    // still be alive when the latter has been destroyed.
+    host_.AsyncCall(&DatagramConnectionHost::Writable)
+        .WithArgs(CrossThreadBindOnce(
+            &PostWritableResult,
+            resolver_context->GetTaskRunner(TaskType::kNetworking),
+            MakeCrossThreadHandle(resolver)));
+  }
+
+  void SetRemoteDtlsParameters(
+      String digestAlgorithm,
+      Vector<uint8_t> fingerprint,
+      webrtc::DatagramConnection::SSLRole ssl_role) override {
+    host_.AsyncCall(&DatagramConnectionHost::SetRemoteDtlsParameters)
+        .WithArgs(digestAlgorithm.Utf8(), std::move(fingerprint), ssl_role);
+  }
+
+  void SendPackets(
+      std::unique_ptr<Vector<Vector<uint8_t>>> packet_payloads) override {
+    host_.AsyncCall(&DatagramConnectionHost::SendPackets)
+        .WithArgs(std::move(packet_payloads));
+  }
+
+ private:
+  SequenceBound<DatagramConnectionHost> host_;
+};
+
+webrtc::DatagramConnection::WireProtocol ToWebrtcWireProtocol(
+    V8RtcTransportWireProtocol wire_protocol) {
+  switch (wire_protocol.AsEnum()) {
+    case V8RtcTransportWireProtocol::Enum::kDtls:
+      return webrtc::DatagramConnection::WireProtocol::kDtls;
+    case V8RtcTransportWireProtocol::Enum::kDtlsSrtp:
+      return webrtc::DatagramConnection::WireProtocol::kDtlsSrtp;
+    case V8RtcTransportWireProtocol::Enum::kDtlsWithFeedback:
+      return webrtc::DatagramConnection::WireProtocol::kDtlsWithFeedback;
+  }
+}
+
+}  // namespace
+
+// static
+RtcTransport* RtcTransport::Create(ExecutionContext* context,
+                                   const RtcTransportConfig* config,
+                                   ExceptionState& exception_state) {
+  if (context->IsContextDestroyed()) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kInvalidStateError,
+        "RtcTransport may not be created in a destroyed context.");
+    return nullptr;
+  }
+
+  std::unique_ptr<StunAndTurnServers> stun_and_turn_servers =
+      ParseStunServers(config, exception_state);
+  if (exception_state.HadException()) {
+    return nullptr;
+  }
+  if (!config->hasIceControlling()) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                      "Missing iceControlling");
+    return nullptr;
+  }
+  if (!config->hasWireProtocol()) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                      "Missing wireProtocol");
+    return nullptr;
+  }
+
+  auto* transport = MakeGarbageCollected<RtcTransport>(PassKey(), context);
+  RtcTransportDependencies& dependencies =
+      RtcTransportDependencies::From(*context);
+  std::unique_ptr<webrtc::DatagramConnection::Observer> observer =
+      std::make_unique<DatagramConnectionObserver>(
+          context->GetTaskRunner(TaskType::kNetworking),
+          MakeCrossThreadWeakHandle(transport));
+  // Calls made on the transport from here on are posted to the network thread
+  // behind the construction of the host, so there is no need to wait for it.
+  transport->async_datagram_connection_ =
+      std::make_unique<AsyncDatagramConnectionImpl>(
+          SequenceBound<DatagramConnectionHost>(
+              RtcTransportDependencies::NetworkTaskRunner(),
+              dependencies.GetNetworkState(), std::move(stun_and_turn_servers),
+              config->iceControlling(), dependencies.Environment(),
+              transport->certificate_, std::move(observer),
+              ToWebrtcWireProtocol(config->wireProtocol())));
+  return transport;
+}
+
+// static
+RtcTransport* RtcTransport::CreateForTests(
+    ExecutionContext* context,
+    const RtcTransportConfig* config,
+    ExceptionState& exception_state,
+    std::unique_ptr<AsyncDatagramConnection> async_datagram_connection,
+    webrtc::scoped_refptr<webrtc::DatagramConnection> datagram_connection) {
+  DCHECK(!(async_datagram_connection && datagram_connection));
+  std::unique_ptr<StunAndTurnServers> stun_and_turn_servers =
+      ParseStunServers(config, exception_state);
+  if (exception_state.HadException()) {
+    return nullptr;
+  }
+
+  auto* transport = MakeGarbageCollected<RtcTransport>(PassKey(), context);
+  if (async_datagram_connection) {
+    transport->async_datagram_connection_ =
+        std::move(async_datagram_connection);
+  } else if (datagram_connection) {
+    transport->async_datagram_connection_ =
+        std::make_unique<AsyncDatagramConnectionImpl>(
+            SequenceBound<DatagramConnectionHost>(
+                RtcTransportDependencies::NetworkTaskRunner(),
+                std::move(datagram_connection)));
+  }
+  return transport;
+}
+
 RtcTransport::RtcTransport(PassKey, ExecutionContext* context)
     : ExecutionContextLifecycleObserver(context),
-      task_runner_(context->GetTaskRunner(TaskType::kNetworking)),
       digest_(webrtc::Buffer::CreateWithCapacity(kMaxDigestSize)) {
   // Should this be done async? cf
   // RTCCertificateGenerator::GenerateCertificateAsync.
@@ -397,86 +486,19 @@ RtcTransport::RtcTransport(PassKey, ExecutionContext* context)
   certificate_->GetSSLCertificate().ComputeDigest(digestAlgorithm, digest_);
 }
 
-void RtcTransport::ContinueInitialization(
-    bool ice_controlling,
-    std::unique_ptr<StunAndTurnServers> stun_and_turn_servers,
-    webrtc::scoped_refptr<webrtc::DatagramConnection>
-        injected_datagram_connection,
-    webrtc::DatagramConnection::WireProtocol wire_protocol,
-    RtcTransportDependencies* dependencies) {
-  std::unique_ptr<P2PPortAllocator> port_allocator =
-      dependencies->CreatePortAllocator();
-  port_allocator->SetConfiguration(stun_and_turn_servers->stun_servers,
-                                   stun_and_turn_servers->turn_servers, 0,
-                                   webrtc::PortPrunePolicy::NO_PRUNE);
-
-  auto observer = std::make_unique<DatagramConnectionObserver>(
-      task_runner_, MakeCrossThreadWeakHandle(this));
-  PostCrossThreadTask(
-      *RtcTransportDependencies::NetworkTaskRunner(), FROM_HERE,
-      CrossThreadBindOnce(
-          [](CrossThreadHandle<RtcTransport> transport,
-             scoped_refptr<base::SequencedTaskRunner> task_runner,
-             std::unique_ptr<P2PPortAllocator> port_allocator,
-             bool ice_controlling, const webrtc::Environment& env,
-             webrtc::scoped_refptr<webrtc::RTCCertificate> certificate,
-             std::unique_ptr<webrtc::DatagramConnection::Observer> observer,
-             webrtc::scoped_refptr<webrtc::DatagramConnection>
-                 injected_datagram_connection,
-             webrtc::DatagramConnection::WireProtocol wire_protocol) {
-            port_allocator->Initialize();
-
-            webrtc::scoped_refptr<webrtc::DatagramConnection>
-                datagram_connection =
-                    injected_datagram_connection
-                        ? injected_datagram_connection
-                        : webrtc::CreateDatagramConnection(
-                              env, std::move(port_allocator),
-                              /*name=*/"RtcTransport", ice_controlling,
-                              std::move(certificate), std::move(observer),
-                              wire_protocol);
-
-            auto async_datagram_connection =
-                std::make_unique<AsyncDatagramConnectionImpl>(
-                    std::move(datagram_connection), task_runner);
-            PostCrossThreadTask(
-                *task_runner, FROM_HERE,
-                CrossThreadBindOnce(&RtcTransport::OnInitialized,
-                                    MakeUnwrappingCrossThreadHandle(transport),
-                                    std::move(async_datagram_connection)));
-          },
-          MakeCrossThreadHandle(this), task_runner_, std::move(port_allocator),
-          ice_controlling, dependencies->Environment(), certificate_,
-          std::move(observer), std::move(injected_datagram_connection),
-          wire_protocol));
-}
-
-void RtcTransport::OnInitialized(
-    std::unique_ptr<AsyncDatagramConnection> async_datagram_connection) {
-  DCHECK(!initialized_);
-  initialized_ = true;
-  async_datagram_connection_ = std::move(async_datagram_connection);
-
-  if (pending_dtls_parameters_) {
-    // Apply pending DTLS parameters
-    setRemoteDtlsParameters(pending_dtls_parameters_.Release());
-  }
-
-  for (const auto& candidate : pending_remote_candidates_) {
-    async_datagram_connection_->AddRemoteCandidate(candidate);
-  }
-  pending_remote_candidates_.clear();
-
-  if (!pending_send_packets_calls_.empty()) {
-    sendPackets(pending_send_packets_calls_);
-    pending_send_packets_calls_.clear();
-  }
-}
-
 RtcTransport::~RtcTransport() = default;
+
+void RtcTransport::ContextDestroyed() {
+  Dispose();
+  received_packets_.clear();
+}
 
 void RtcTransport::OnCandidateGatheredOnMainThread(
     webrtc::Candidate candidate) {
+  ExecutionContext* context = GetExecutionContext();
+  if (!context || context->IsContextDestroyed()) {
+    return;
+  }
   DispatchEvent(*MakeGarbageCollected<RtcTransportIceEvent>(
       MakeGarbageCollected<RtcTransportIceCandidate>(
           String::FromUtf8(candidate.username()),
@@ -489,7 +511,7 @@ void RtcTransport::OnPacketReceivedOnMainThread(
     Vector<uint8_t> data,
     webrtc::Timestamp receive_time) {
   ExecutionContext* context = GetExecutionContext();
-  if (!context) {
+  if (!context || context->IsContextDestroyed()) {
     // Context has gone away - eg page has been closed. Just bail.
     return;
   }
@@ -517,8 +539,7 @@ void RtcTransport::addRemoteCandidate(RtcTransportICECandidateInit* init,
   candidate.set_password(init->password().Utf8());
   candidate.set_type(WebrtcIceCandidateTypeFromIdl(init->type()));
 
-  if (!initialized_) {
-    pending_remote_candidates_.push_back(candidate);
+  if (!async_datagram_connection_) {
     return;
   }
 
@@ -533,8 +554,7 @@ HeapVector<Member<RtcReceivedPacket>> RtcTransport::getReceivedPackets() {
 
 void RtcTransport::sendPackets(
     HeapVector<Member<RtcSendPacketParameters>> packets) {
-  if (!initialized_) {
-    pending_send_packets_calls_.append_range(packets);
+  if (!async_datagram_connection_) {
     return;
   }
   auto packet_payloads = std::make_unique<Vector<Vector<uint8_t>>>();
@@ -549,9 +569,7 @@ void RtcTransport::sendPackets(
 }
 
 void RtcTransport::setRemoteDtlsParameters(RtcDtlsParameters* parameters) {
-  if (!initialized_) {
-    // Store parameters for later application.
-    pending_dtls_parameters_ = parameters;
+  if (!async_datagram_connection_) {
     return;
   }
 
@@ -567,7 +585,7 @@ ScriptPromise<IDLBoolean> RtcTransport::writable(ScriptState* script_state) {
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<IDLBoolean>>(script_state);
 
-  if (initialized_) {
+  if (async_datagram_connection_) {
     async_datagram_connection_->Writable(resolver);
   } else {
     resolver->Resolve(false);
@@ -577,6 +595,10 @@ ScriptPromise<IDLBoolean> RtcTransport::writable(ScriptState* script_state) {
 }
 
 void RtcTransport::OnWritableChangeOnMainThread() {
+  ExecutionContext* context = GetExecutionContext();
+  if (!context || context->IsContextDestroyed()) {
+    return;
+  }
   DispatchEvent(*Event::Create(event_type_names::kWritablechange));
 }
 
@@ -585,14 +607,11 @@ void RtcTransport::Trace(Visitor* visitor) const {
   EventTarget::Trace(visitor);
   ExecutionContextLifecycleObserver::Trace(visitor);
   visitor->Trace(received_packets_);
-  visitor->Trace(pending_send_packets_calls_);
-  visitor->Trace(pending_dtls_parameters_);
 }
 
 void RtcTransport::Dispose() {
-  if (initialized_) {
-    async_datagram_connection_->Terminate();
-  }
+  // Tears the connection down on the network thread.
+  async_datagram_connection_.reset();
 }
 
 }  // namespace blink
