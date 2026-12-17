@@ -433,7 +433,7 @@ class MEDIA_EXPORT WASAPIAudioInputStream
 
   bool simulate_error_for_testing_ = false;
 
-  bool use_device_sample_format_;
+  bool use_device_sample_format_ = true;
 
   AudioClientStartCallback audio_client_start_callback_for_testing_;
 

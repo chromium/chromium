@@ -24,7 +24,6 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
-#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -71,10 +70,6 @@ using Error = AudioInputStream::AudioInputCallback::Error;
 namespace {
 
 constexpr uint32_t KSAUDIO_SPEAKER_UNSUPPORTED = 0;
-
-// Feature flag for enabling usage of the device/engine sample format.
-BASE_FEATURE(kWasapiInputUseDeviceSampleFormat,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Max allowed absolute difference between a QPC-based timestamp and a default
 // base::TimeTicks::Now() timestamp before switching to fake audio timestamps.
@@ -732,9 +727,6 @@ WASAPIAudioInputStream::WASAPIAudioInputStream(
   // Create the event which will be set in Stop() when capturing shall stop.
   stop_capture_event_.Set(CreateEvent(NULL, FALSE, FALSE, NULL));
   DCHECK(stop_capture_event_.is_valid());
-
-  use_device_sample_format_ =
-      base::FeatureList::IsEnabled(kWasapiInputUseDeviceSampleFormat);
 }
 
 WASAPIAudioInputStream::~WASAPIAudioInputStream() {
@@ -1921,10 +1913,9 @@ bool WASAPIAudioInputStream::DesiredFormatIsSupported(HRESULT* hr) {
     // (KSDATAFORMAT_SUBTYPE_IEEE_FLOAT).
     if (CoreAudioUtil::WaveFormatWrapper(closest_match.get()).IsPcm() &&
         input_format->wBitsPerSample != closest_match->wBitsPerSample) {
-      // Enabling kWasapiInputUseDeviceSampleFormat allows us to query the Audio
-      // Engine for its MixFormat. The MixFormat should in theory always be
-      // supported and have the same bit depth, so we should not hit this
-      // pathway.
+      // Using the device sample format allows us to query the Audio Engine for
+      // its MixFormat. The MixFormat should in theory always be supported and
+      // have the same bit depth, so we should not hit this pathway.
       CHECK(!use_device_sample_format_);
       input_format->wBitsPerSample = closest_match->wBitsPerSample;
     }
