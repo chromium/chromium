@@ -4,14 +4,19 @@
 
 #include "chrome/browser/glic/service/glic_invoke_task.h"
 
+#include <memory>
+#include <optional>
 #include <set>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/actor/ui/states/tab_indicator_state.h"
 #include "chrome/browser/actor/ui/test_support/mock_actor_ui_tab_controller.h"
@@ -37,8 +42,12 @@ class MockTask : public GlicInvokeTask {
         type_(type) {}
   ~MockTask() override = default;
 
-  std::optional<GlicTaskType> GetType() const override { return type_; }
+  void set_should_run(bool should_run) { should_run_ = should_run; }
+  void Complete() { std::move(done_callback_).Run(); }
 
+  // GlicInvokeTask:
+  std::optional<GlicTaskType> GetType() const override { return type_; }
+  bool ShouldRun() const override { return should_run_; }
   void Start(base::OnceClosure done_callback) override {
     std::move(on_start_).Run();
     if (complete_sync_) {
@@ -48,12 +57,11 @@ class MockTask : public GlicInvokeTask {
     }
   }
 
-  void Complete() { std::move(done_callback_).Run(); }
-
  private:
   base::OnceClosure on_start_;
   bool complete_sync_;
   std::optional<GlicTaskType> type_;
+  bool should_run_ = true;
   base::OnceClosure done_callback_;
 };
 
@@ -295,6 +303,68 @@ TEST(GlicInvokeTaskTest, SequentialTaskGroupLastActiveTaskType) {
   EXPECT_CALL(done_cb, Run()).Times(1);
   task2_ptr->Complete();
   EXPECT_EQ(seq.GetLastActiveTaskType(), GlicTaskType::kWaitForClientReady);
+}
+
+TEST(GlicInvokeTaskTest,
+     SequentialTaskGroupSkipsSuppressedTasksWithoutTelemetry) {
+  base::MockCallback<base::OnceClosure> skipped_start_cb;
+  EXPECT_CALL(skipped_start_cb, Run()).Times(0);
+
+  auto task1 = std::make_unique<MockTask>(base::DoNothing(),
+                                          /*complete_sync=*/false,
+                                          GlicTaskType::kWaitForClientReady);
+  auto task2 = std::make_unique<MockTask>(skipped_start_cb.Get(),
+                                          /*complete_sync=*/true,
+                                          GlicTaskType::kSendToClient);
+  task2->set_should_run(false);
+  MockTask* task1_ptr = task1.get();
+
+  std::vector<std::optional<GlicTaskType>> recorded_types;
+  std::vector<std::unique_ptr<GlicInvokeTask>> tasks;
+  tasks.push_back(std::move(task1));
+  tasks.push_back(std::move(task2));
+  SequentialTaskGroup seq(
+      std::move(tasks),
+      base::BindRepeating([](std::vector<std::optional<GlicTaskType>>* out,
+                             std::optional<GlicTaskType> type,
+                             base::TimeDelta) { out->push_back(type); },
+                          base::Unretained(&recorded_types)));
+
+  base::MockCallback<base::OnceClosure> done_cb;
+  seq.Start(done_cb.Get());
+  EXPECT_EQ(seq.GetLastActiveTaskType(), GlicTaskType::kWaitForClientReady);
+
+  EXPECT_CALL(done_cb, Run()).Times(1);
+  task1_ptr->Complete();
+  EXPECT_EQ(seq.GetLastActiveTaskType(), GlicTaskType::kWaitForClientReady);
+  EXPECT_THAT(recorded_types,
+              testing::ElementsAre(GlicTaskType::kWaitForClientReady));
+}
+
+TEST(GlicInvokeTaskTest, SequentialTaskGroupAllTasksSuppressed) {
+  base::MockCallback<base::OnceClosure> skipped_start_cb;
+  EXPECT_CALL(skipped_start_cb, Run()).Times(0);
+
+  auto task = std::make_unique<MockTask>(skipped_start_cb.Get(),
+                                         /*complete_sync=*/true,
+                                         GlicTaskType::kSendToClient);
+  task->set_should_run(false);
+
+  std::vector<std::optional<GlicTaskType>> recorded_types;
+  std::vector<std::unique_ptr<GlicInvokeTask>> tasks;
+  tasks.push_back(std::move(task));
+  SequentialTaskGroup seq(
+      std::move(tasks),
+      base::BindRepeating([](std::vector<std::optional<GlicTaskType>>* out,
+                             std::optional<GlicTaskType> type,
+                             base::TimeDelta) { out->push_back(type); },
+                          base::Unretained(&recorded_types)));
+
+  base::MockCallback<base::OnceClosure> done_cb;
+  EXPECT_CALL(done_cb, Run()).Times(1);
+  seq.Start(done_cb.Get());
+  EXPECT_EQ(seq.GetLastActiveTaskType(), std::nullopt);
+  EXPECT_TRUE(recorded_types.empty());
 }
 
 TEST(

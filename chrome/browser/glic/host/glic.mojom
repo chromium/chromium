@@ -1919,6 +1919,16 @@ union InvocationPayload {
 };
 
 // @generate glic_api
+// Request sent from the browser to the web client (via `WebClient.Invoke`) to
+// navigate to a specific turn in the currently open conversation.
+struct NavigateToTurnRequest {
+  // Opaque client-defined identifier of the turn to navigate to. The browser
+  // does not parse this value; it only stores and forwards it back to the web
+  // client.
+  string turn_id;
+};
+
+// @generate glic_api
 // Options for invoking Glic.
 struct InvokeOptions {
   // Source that triggered this invocation.
@@ -1957,8 +1967,11 @@ struct InvokeOptions {
   // union that matches Target::actuation_target in glic_invoke_options.h.
   // The ID of the ActorSurface (which can be a tab or a headless surface), to
   // actuate on, if actuation_target == kTargetSurface.
-  [MinVersion=1]
   int32? actuation_tab_id;
+
+  // Request to navigate to a specific turn in the currently open conversation
+  // (for example, when a linkout targets an already-open conversation).
+  NavigateToTurnRequest? navigate_to_turn;
 };
 
 // @generate glic_api

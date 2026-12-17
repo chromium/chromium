@@ -272,9 +272,9 @@ class GlicInstanceCoordinatorImpl
   // if no such instance exists.
   GlicInstanceImpl* GetInstanceImplForConversationId(
       const std::string& conversation_id) const;
+  // Returns the instance for `conversation_id`, creating it if needed.
   GlicInstanceImpl* GetOrCreateInstanceImplForConversationId(
-      const std::string& conversation_id,
-      const std::optional<std::string>& turn_id);
+      const std::string& conversation_id);
   GlicInstanceImpl* GetOrCreateGlicInstanceImplForTab(tabs::TabInterface* tab);
   GlicInstanceImpl* GetOrCreateInstanceImplForFloaty();
   GlicInstanceImpl* CreateGlicInstance(

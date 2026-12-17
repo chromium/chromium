@@ -82,6 +82,7 @@ export import InvocationPayload = generated.InvocationPayload;
 export import InvokeOptions = generated.InvokeOptions;
 export import Journal = generated.Journal;
 export import MetaTag = generated.MetaTag;
+export import NavigateToTurnRequest = generated.NavigateToTurnRequest;
 export import NavigationConfirmationRequest =
     generated.NavigationConfirmationRequest;
 export import OnResponseStoppedDetails = generated.OnResponseStoppedDetails;

@@ -1511,6 +1511,15 @@ export declare interface CaptureRegionPayload {
   captureRegionHandoff: boolean;
 }
 
+// Request sent from the browser to the web client (via `WebClient.Invoke`) to
+// navigate to a specific turn in the currently open conversation.
+export declare interface NavigateToTurnRequest {
+  // Opaque client-defined identifier of the turn to navigate to. The browser
+  // does not parse this value; it only stores and forwards it back to the web
+  // client.
+  turnId: string;
+}
+
 // Options for invoking Glic.
 export declare interface InvokeOptions {
   // Source that triggered this invocation.
@@ -1539,6 +1548,9 @@ export declare interface InvokeOptions {
   // The ID of the ActorSurface (which can be a tab or a headless surface), to
   // actuate on, if actuation_target == kTargetSurface.
   actuationTabId?: string;
+  // Request to navigate to a specific turn in the currently open conversation
+  // (for example, when a linkout targets an already-open conversation).
+  navigateToTurn?: NavigateToTurnRequest;
 }
 
 // Details for metrics recording purposes.

@@ -96,7 +96,9 @@ class GlicActorChatLinkoutFromHistoryBrowserTest
   }
 
   // Closes the only Glic instance so the next linkout opens a closed panel and
-  // delivers a fresh notifyPanelWillOpen(). Use with ASSERT_NO_FATAL_FAILURE().
+  // delivers a fresh notifyPanelWillOpen(). Opening the conversation while the
+  // panel is already open on the same tab is covered by
+  // GlicInvokeConversationTurnBrowserTest. Use with ASSERT_NO_FATAL_FAILURE().
   void CloseOnlyGlicInstance() {
     GlicInstanceImpl* instance = GetOnlyGlicInstance();
     ASSERT_TRUE(instance);

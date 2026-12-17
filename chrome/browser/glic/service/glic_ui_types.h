@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_GLIC_SERVICE_GLIC_UI_TYPES_H_
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_UI_TYPES_H_
 
+#include <optional>
+#include <string>
 #include <variant>
 
 #include "base/check.h"
@@ -100,6 +102,13 @@ struct ShowOptions {
   bool focus_on_show = false;
   bool reinitialize_if_already_active = false;
   std::optional<std::string> prompt_suggestion;
+  // Optional turn ID to deliver for this show without storing it on the
+  // instance's persistent ConversationInfo. Included in
+  // PanelOpeningData.conversation_info when opening or moving the panel (or
+  // coalesced into a pending unsent PanelWillOpen that already carries a turn
+  // ID). When the panel is already open on the target surface, the caller
+  // delivers it via InvokeOptions::navigate_to_turn instead.
+  std::optional<std::string> turn_id;
   mojom::InvocationSource invocation_source =
       mojom::InvocationSource::kUnsupported;
   mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified;

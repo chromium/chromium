@@ -37,6 +37,7 @@ struct GlicInvokeHandlerTestCase {
   std::optional<ZssConfig> zss_config;
   bool has_additional_context = false;
   bool has_empty_additional_context = false;
+  std::optional<ConversationId> conversation_id;
 };
 
 class GlicInvokeHandlerTest
@@ -57,6 +58,9 @@ TEST_P(GlicInvokeHandlerTest, RequiresClientInvoke) {
   options.target.actuation_target = param.actuation_target;
   options.skill_id = param.skill_id;
   options.zss_config = param.zss_config;
+  if (param.conversation_id.has_value()) {
+    options.target.conversation = *param.conversation_id;
+  }
   if (param.has_additional_context || param.has_empty_additional_context) {
     mojom::AdditionalContextPtr context;
     if (param.has_additional_context) {
@@ -127,7 +131,18 @@ INSTANTIATE_TEST_SUITE_P(
                                   .has_additional_context = true},
         GlicInvokeHandlerTestCase{.test_name = "WithEmptyAdditionalContext",
                                   .expected_result = false,
-                                  .has_empty_additional_context = true}),
+                                  .has_empty_additional_context = true},
+        GlicInvokeHandlerTestCase{
+            .test_name = "WithConversationTurnId",
+            .expected_result = false,
+            .conversation_id = ConversationId("conv-1", "turn-1")},
+        GlicInvokeHandlerTestCase{
+            .test_name = "WithEmptyConversationTurnId",
+            .expected_result = false,
+            .conversation_id = ConversationId("conv-1", "")},
+        GlicInvokeHandlerTestCase{.test_name = "WithConversationIdNoTurnId",
+                                  .expected_result = false,
+                                  .conversation_id = ConversationId("conv-1")}),
     [](const testing::TestParamInfo<GlicInvokeHandlerTest::ParamType>& info) {
       return info.param.test_name;
     });

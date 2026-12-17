@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -211,22 +212,32 @@ class GlicInstanceImpl : public GlicInstance,
   base::TimeDelta GetTimeSinceLastPromptSubmission() const override;
   bool IsEligibleForHibernation() const;
   void Hibernate();
+  // Outcome returned by `ShowWithResult()`.
+  struct ShowResult {
+    // True when a non-empty `ShowOptions::turn_id` was included in a
+    // `PanelWillOpen` notification (or coalesced into a pending unsent one)
+    // during this show.
+    bool turn_id_delivered = false;
+  };
+
   void Shutdown();
   void CloseInstanceAndShutdown();
   void UnbindTabGroup();
   std::optional<tab_groups::TabGroupId> GetTabGroup() const;
   void BindTabGroup(tab_groups::TabGroupId group_id);
-  void ShowForTabGroup(tab_groups::TabGroupId group_id,
-                       std::optional<ShowOptions> options);
+  ShowResult ShowForTabGroup(tab_groups::TabGroupId group_id,
+                             std::optional<ShowOptions> options);
   void OnTabGroupingChanged(tabs::TabInterface* tab, bool is_added);
   void BindTabWithoutShowing(tabs::TabInterface* tab,
                              GlicPinTrigger pin_trigger,
                              bool pin_on_bind);
   void SuppressShowOnNextTabAddedToTask(bool suppress);
-  // Initializes the instance for a hidden client. No-op if the instance already
-  // has webui contents.
-  void MaybeInitializeHiddenClient(mojom::InvocationSource invocation_source,
-                                   mojom::FreOverride fre_override);
+  // Initializes the instance for a hidden client and sends `PanelWillOpen`
+  // (waking the host if hibernated). Returns whether a non-empty `turn_id` was
+  // included in `PanelWillOpen`.
+  bool MaybeInitializeHiddenClient(mojom::InvocationSource invocation_source,
+                                   mojom::FreOverride fre_override,
+                                   std::optional<std::string> turn_id);
 
   // GlicInstance implementation.
   bool IsShowing() const override;
@@ -250,6 +261,7 @@ class GlicInstanceImpl : public GlicInstance,
   // This method will either show an embedder or create an inactive embedder and
   // bind a tab to conversation.
   void Show(ShowOptions options) override;
+  ShowResult ShowWithResult(ShowOptions options);
 
   // Called when a new tab is created from a source tab that is bound to this
   // instance. This attempts to daisy chain the new tab to the same instance.
@@ -505,11 +517,11 @@ class GlicInstanceImpl : public GlicInstance,
   void CloseInternal(EmbedderKey key,
                      EmbedderEntry& entry,
                      const CloseOptions& options = {});
-  void MaybeShowHostUi(
-      GlicUiEmbedder& embedder,
-      mojom::InvocationSource source,
-      std::optional<std::string> prompt_suggestion,
-      mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified);
+  bool MaybeShowHostUi(GlicUiEmbedder& embedder,
+                       mojom::InvocationSource source,
+                       std::optional<std::string> prompt_suggestion,
+                       mojom::FreOverride fre_override,
+                       std::optional<std::string> turn_id);
   void OnBoundTabDestroyed(tabs::TabInterface* tab);
   void OnBoundTabActivated(tabs::TabInterface* tab);
   void OnBoundTabWillDeactivate(tabs::TabInterface* tab);
@@ -551,10 +563,10 @@ class GlicInstanceImpl : public GlicInstance,
   // For any pinned tab not already bound to a conversation bind it to this one.
   void OnTabPinningStatusEvent(tabs::TabInterface* tab,
                                GlicPinningStatusEvent event);
-  void NotifyPanelWillOpen(
-      mojom::InvocationSource invocation_source,
-      std::optional<std::string> prompt_suggestion,
-      mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified);
+  bool NotifyPanelWillOpen(mojom::InvocationSource invocation_source,
+                           std::optional<std::string> prompt_suggestion,
+                           mojom::FreOverride fre_override,
+                           std::optional<std::string> turn_id);
 
   void MaybeShowShortcutSnoozePromo();
   void MaybeShowCriticalActionFeaturePromo();

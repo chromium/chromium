@@ -7,6 +7,7 @@
 
 #include <deque>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -435,6 +436,15 @@ class Host : public GlicSharingManagerProvider {
   // product or context eligibility checks.
   void NotifyDataTransferActionsBlocked(
       mojom::DataTransferActionsBlockedNoticePtr notice);
+
+  // If a pending unsent PanelWillOpen from the same `invocation_source`
+  // already carries a non-empty turn ID (i.e. the panel is open while the web
+  // client is still cold-loading), replaces it with `turn_id` and returns
+  // true. Otherwise returns false so the caller can deliver `turn_id` via
+  // InvokeOptions::navigate_to_turn instead.
+  bool TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource invocation_source,
+      const std::string& turn_id);
 
   // Returns the RenderProcessHost for the WebClient, or nullptr if none.
   content::RenderProcessHost* GetWebClientRenderProcessHost() const;

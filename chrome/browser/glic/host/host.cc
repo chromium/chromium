@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <string>
 
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -678,6 +679,29 @@ void Host::NotifyDataTransferActionsBlocked(
   if (auto* client = GetPrimaryWebClient()) {
     client->NotifyDataTransferActionsBlocked(std::move(notice));
   }
+}
+
+bool Host::TryCoalescePendingPanelOpenTurnId(
+    mojom::InvocationSource invocation_source,
+    const std::string& turn_id) {
+  // Only coalesce when the pending unsent PanelWillOpen came from the same
+  // invocation source and already carries a non-empty turn_id, replacing the
+  // superseded turn in place. Otherwise let the caller deliver `turn_id` via
+  // InvokeOptions::navigate_to_turn, since the web client gates
+  // PanelOpeningData.conversationInfo.turnId on invocationSource for backwards
+  // compatibility with older Chrome versions.
+  if (turn_id.empty() || !panel_open_ || GetPrimaryWebClient() ||
+      invocation_source_ != invocation_source || !pending_panel_open_options_ ||
+      !pending_panel_open_options_->conversation_info) {
+    return false;
+  }
+  const auto& pending_turn_id =
+      pending_panel_open_options_->conversation_info->turn_id;
+  if (!pending_turn_id || pending_turn_id->empty()) {
+    return false;
+  }
+  pending_panel_open_options_->conversation_info->turn_id = turn_id;
+  return true;
 }
 
 content::RenderProcessHost* Host::GetWebClientRenderProcessHost() const {

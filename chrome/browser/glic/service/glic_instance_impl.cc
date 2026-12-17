@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <string>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -599,6 +600,11 @@ bool GlicInstanceImpl::ShouldShowInactiveSidePanel(
 }
 
 void GlicInstanceImpl::Show(ShowOptions options) {
+  ShowWithResult(std::move(options));
+}
+
+GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowWithResult(
+    ShowOptions options) {
   VLOG(1) << "Glic [InstanceImpl] Show, id=" << id_.value();
 
   TRACE_EVENT("glic", "GlicInstanceImpl::Show",
@@ -607,12 +613,11 @@ void GlicInstanceImpl::Show(ShowOptions options) {
   instance_metrics().MaybeSetInitialInvocationSource(options.invocation_source);
 
   if (tab_group_binding_ && options.propagate_to_group) {
-    ShowForTabGroup(tab_group_binding_->id, options);
-    return;
+    return ShowForTabGroup(tab_group_binding_->id, options);
   }
 
   if (is_in_show_) {
-    return;
+    return {};
   }
   base::AutoReset<bool> in_show_reset(&is_in_show_, true);
 
@@ -623,13 +628,14 @@ void GlicInstanceImpl::Show(ShowOptions options) {
       side_panel_options) {
     if (ShouldShowInactiveSidePanel(*side_panel_options)) {
       ShowInactiveSidePanelEmbedderFor(*side_panel_options);
-      return;
+      return {};
     }
   }
 
   EmbedderKey new_key = GetEmbedderKey(options);
 
   if (IsActiveEmbedder(new_key) && !options.reinitialize_if_already_active) {
+    bool turn_id_delivered = false;
     // The panel is already up, so there is nothing to re-show. Unless this
     // is an automatic reshow (such as OnBrowserActivated() when focusing a
     // window whose panel is already open), the page still gets told: a show
@@ -638,6 +644,10 @@ void GlicInstanceImpl::Show(ShowOptions options) {
     // the stale failure. This is a no-op for a page whose client is up.
     if (options.invocation_source != mojom::InvocationSource::kReshowInactive) {
       host_.ReloadIfNeeded();
+      if (options.turn_id && !options.turn_id->empty()) {
+        turn_id_delivered = host_.TryCoalescePendingPanelOpenTurnId(
+            options.invocation_source, *options.turn_id);
+      }
     } else if (options.focus_on_show) {
       // An automatic reshow that asks for focus (returning to a tab whose
       // panel held focus) still gets it when the embedder was activated
@@ -649,7 +659,7 @@ void GlicInstanceImpl::Show(ShowOptions options) {
         active_embedder->Focus();
       }
     }
-    return;
+    return {.turn_id_delivered = turn_id_delivered};
   }
 
   instance_metrics().OnWillShow(options, conversation_id().has_value());
@@ -671,11 +681,12 @@ void GlicInstanceImpl::Show(ShowOptions options) {
   // synchronous notifications that may deactivate or destroy the embedder.
   GlicUiEmbedder* embedder_to_show = GetActiveEmbedderForKey(new_key);
   if (!embedder_to_show) {
-    return;
+    return {};
   }
 
-  MaybeShowHostUi(*embedder_to_show, options.invocation_source,
-                  options.prompt_suggestion, options.fre_override);
+  const bool turn_id_delivered = MaybeShowHostUi(
+      *embedder_to_show, options.invocation_source, options.prompt_suggestion,
+      options.fre_override, options.turn_id);
 
   if (instance_metrics().MarkShownAndCheckIfFirstTime(new_key)) {
     instance_metrics().OnOpen(options.invocation_source, options);
@@ -694,7 +705,7 @@ void GlicInstanceImpl::Show(ShowOptions options) {
   // embedder, so re-fetch before calling Show().
   embedder_to_show = GetActiveEmbedderForKey(new_key);
   if (!embedder_to_show) {
-    return;
+    return {.turn_id_delivered = turn_id_delivered};
   }
 
   embedder_to_show->Show(options);
@@ -706,6 +717,7 @@ void GlicInstanceImpl::Show(ShowOptions options) {
       active_embedder->Focus();
     }
   }
+  return {.turn_id_delivered = turn_id_delivered};
 }
 
 void GlicInstanceImpl::Detach(tabs::TabInterface& tab) {
@@ -1738,21 +1750,23 @@ void GlicInstanceImpl::UpdateFloatingPanelCanAttach() {
   host().FloatingPanelCanAttachChanged(embedders_.size() > 1);
 }
 
-void GlicInstanceImpl::MaybeShowHostUi(
+bool GlicInstanceImpl::MaybeShowHostUi(
     GlicUiEmbedder& embedder,
     mojom::InvocationSource invocation_source,
     std::optional<std::string> prompt_suggestion,
-    mojom::FreOverride fre_override) {
+    mojom::FreOverride fre_override,
+    std::optional<std::string> turn_id) {
   Host::EmbedderDelegate* delegate = embedder.GetHostEmbedderDelegate();
   if (!delegate) {
-    return;
+    return false;
   }
   VLOG(2) << "Glic [InstanceImpl] MaybeShowHostUi, id=" << id_.value();
 
   host_.SetDelegate(delegate);
   host_.ReloadIfNeeded();
 
-  NotifyPanelWillOpen(invocation_source, prompt_suggestion, fre_override);
+  return NotifyPanelWillOpen(invocation_source, std::move(prompt_suggestion),
+                             fre_override, std::move(turn_id));
 }
 
 void GlicInstanceImpl::OnBoundTabDestroyed(tabs::TabInterface* tab) {
@@ -1990,29 +2004,31 @@ GlicInstanceImpl::EmbedderEntry& GlicInstanceImpl::BindTab(
   return new_entry;
 }
 
-void GlicInstanceImpl::ShowForTabGroup(tab_groups::TabGroupId group_id,
-                                       std::optional<ShowOptions> options) {
+GlicInstanceImpl::ShowResult GlicInstanceImpl::ShowForTabGroup(
+    tab_groups::TabGroupId group_id,
+    std::optional<ShowOptions> options) {
   BindTabGroup(group_id);
 
   BrowserWindowInterface* window = FindBrowserWithTabGroup(profile_, group_id);
   if (!window) {
-    return;
+    return {};
   }
   TabListInterface* tab_list = TabListInterface::From(window);
   if (!tab_list) {
-    return;
+    return {};
   }
 
   std::vector<raw_ptr<tabs::TabInterface>> group_tabs =
       GetTabsInTabGroup(window, group_id);
   if (group_tabs.empty()) {
-    return;
+    return {};
   }
 
   const SidePanelShowOptions* side_panel_options =
       options ? std::get_if<SidePanelShowOptions>(&options->embedder_options)
               : nullptr;
 
+  ShowResult result;
   for (tabs::TabInterface* tab : group_tabs) {
     ShowOptions new_opts = options.value_or(
         ShowOptions::ForSidePanel(*tab, GlicPinTrigger::kTabGroupIntegration,
@@ -2029,9 +2045,12 @@ void GlicInstanceImpl::ShowForTabGroup(tab_groups::TabGroupId group_id,
     new_opts.propagate_to_group = false;
     if (tab != tab_list->GetActiveTab()) {
       new_opts.invocation_source = mojom::InvocationSource::kUnsupported;
+      new_opts.turn_id = std::nullopt;
     }
-    Show(new_opts);
+    result.turn_id_delivered |=
+        ShowWithResult(std::move(new_opts)).turn_id_delivered;
   }
+  return result;
 }
 
 void GlicInstanceImpl::OnTabGroupingChanged(tabs::TabInterface* tab,
@@ -2070,16 +2089,18 @@ void GlicInstanceImpl::SuppressShowOnNextTabAddedToTask(bool suppress) {
   suppress_show_on_tab_added_to_task_ = suppress;
 }
 
-void GlicInstanceImpl::MaybeInitializeHiddenClient(
+bool GlicInstanceImpl::MaybeInitializeHiddenClient(
     mojom::InvocationSource invocation_source,
-    mojom::FreOverride fre_override) {
+    mojom::FreOverride fre_override,
+    std::optional<std::string> turn_id) {
   if (IsHibernated()) {
     host_.SetDelegate(&empty_embedder_delegate_);
     EnsureHostAwake();
   }
 
   host_.ReloadIfNeeded();
-  NotifyPanelWillOpen(invocation_source, std::nullopt, fre_override);
+  return NotifyPanelWillOpen(invocation_source, std::nullopt, fre_override,
+                             std::move(turn_id));
 }
 
 void GlicInstanceImpl::OnUserLeftPanel(BrowserWindowInterface& window,
@@ -2490,16 +2511,22 @@ void GlicInstanceImpl::OnTabPinningStatusEvent(tabs::TabInterface* tab,
   }
 }
 
-void GlicInstanceImpl::NotifyPanelWillOpen(
+bool GlicInstanceImpl::NotifyPanelWillOpen(
     mojom::InvocationSource invocation_source,
     std::optional<std::string> prompt_suggestion,
-    mojom::FreOverride fre_override) {
+    mojom::FreOverride fre_override,
+    std::optional<std::string> turn_id) {
   if (invocation_source == mojom::InvocationSource::kConversationSwitch &&
       !conversation_id().has_value()) {
     has_input_submitted_in_current_web_client_ = false;
   }
   Host::PanelWillOpenOptions options;
   options.conversation_info = GetConversationInfo();
+  bool turn_id_delivered = false;
+  if (turn_id && !turn_id->empty() && options.conversation_info) {
+    options.conversation_info->turn_id = std::move(turn_id);
+    turn_id_delivered = true;
+  }
   if (coordinator_delegate_) {
     options.recently_active_conversations =
         coordinator_delegate_->GetRecentlyActiveConversations(
@@ -2512,6 +2539,7 @@ void GlicInstanceImpl::NotifyPanelWillOpen(
   if (base::FeatureList::IsEnabled(features::kGlicClearTurnIdOnPanelWillOpen)) {
     conversation_info_->turn_id = std::nullopt;
   }
+  return turn_id_delivered;
 }
 
 void GlicInstanceImpl::OnWebClientCleared() {
@@ -2519,7 +2547,9 @@ void GlicInstanceImpl::OnWebClientCleared() {
   has_input_submitted_in_current_web_client_ = false;
   instance_metrics_.OnWebClientCleared();
   observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
-  NotifyPanelWillOpen(mojom::InvocationSource::kDefaultValue, std::nullopt);
+  NotifyPanelWillOpen(mojom::InvocationSource::kDefaultValue, std::nullopt,
+                      mojom::FreOverride::kUnspecified,
+                      /*turn_id=*/std::nullopt);
 }
 
 void GlicInstanceImpl::CloseAllEmbedders(const CloseOptions& options) {

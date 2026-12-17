@@ -6,6 +6,8 @@
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_INVOKE_TASK_H_
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -72,6 +74,10 @@ class GlicInvokeTask {
   // Called when the sequence of tasks completes (successfully or not).
   // This is where tasks should do cleanup.
   virtual void OnSequenceCompleted(bool success) {}
+  // Returns whether this task should execute when reached in a
+  // `SequentialTaskGroup`. Returning false skips the task without recording
+  // task-phase telemetry or updating `GetLastActiveTaskType()`.
+  virtual bool ShouldRun() const;
   virtual std::optional<GlicTaskType> GetType() const;
 };
 
@@ -107,6 +113,7 @@ class SequentialTaskGroup : public GlicInvokeTask {
       telemetry_cb_;
   base::TimeTicks current_task_start_time_;
   size_t next_task_index_ = 0;
+  std::optional<size_t> last_active_task_index_;
   base::OnceClosure done_callback_;
   base::WeakPtrFactory<SequentialTaskGroup> weak_ptr_factory_{this};
 };
@@ -164,6 +171,12 @@ class SetTabPendingActuationTask : public GlicInvokeTask {
   tabs::TabHandle tab_handle_;
 };
 
+// Outcome of `ShowInstanceTask`.
+struct ShowInstanceResult {
+  bool panel_opened = false;
+  bool turn_id_delivered = false;
+};
+
 // Task that shows the Glic instance.
 class ShowInstanceTask : public GlicInvokeTask {
  public:
@@ -172,7 +185,7 @@ class ShowInstanceTask : public GlicInvokeTask {
   ShowInstanceTask(GlicInstanceImpl& instance,
                    ShowOptions options,
                    bool activate_surface,
-                   base::OnceCallback<void(bool)> on_shown,
+                   base::OnceCallback<void(ShowInstanceResult)> on_shown,
                    base::OnceCallback<void(GlicInvokeError)> error_callback);
   ~ShowInstanceTask() override;
   void Start(base::OnceClosure done_callback) override;
@@ -183,7 +196,7 @@ class ShowInstanceTask : public GlicInvokeTask {
   const base::raw_ref<GlicInstanceImpl> instance_;
   std::optional<ShowOptions> options_;
   const bool activate_surface_;
-  base::OnceCallback<void(bool)> on_shown_;
+  base::OnceCallback<void(ShowInstanceResult)> on_shown_;
   base::OnceCallback<void(GlicInvokeError)> error_callback_;
   base::WeakPtrFactory<ShowInstanceTask> weak_ptr_factory_{this};
 };
@@ -206,9 +219,14 @@ class MaybeInitializeHiddenClientTask : public GlicInvokeTask {
  public:
   std::optional<GlicTaskType> GetType() const override;
 
+  // Initializes the hidden client when the instance has no active embedder.
+  // `on_turn_id_delivered` may be null; if non-null, it is invoked
+  // synchronously when a non-empty `turn_id` is delivered via `PanelWillOpen`.
   MaybeInitializeHiddenClientTask(GlicInstanceImpl* instance,
                                   mojom::InvocationSource invocation_source,
-                                  mojom::FreOverride fre_override);
+                                  mojom::FreOverride fre_override,
+                                  std::optional<std::string> turn_id,
+                                  base::OnceClosure on_turn_id_delivered);
   ~MaybeInitializeHiddenClientTask() override;
   void Start(base::OnceClosure done_callback) override;
   void OnSequenceCompleted(bool success) override;
@@ -217,6 +235,8 @@ class MaybeInitializeHiddenClientTask : public GlicInvokeTask {
   raw_ptr<GlicInstanceImpl> instance_;
   mojom::InvocationSource invocation_source_;
   mojom::FreOverride fre_override_;
+  std::optional<std::string> turn_id_;
+  base::OnceClosure on_turn_id_delivered_;
   bool forced_shown_ = false;
 };
 
@@ -353,13 +373,25 @@ class WaitForFreCompletionTask : public GlicInvokeTask {
 // Task that sends the invocation to the client.
 class SendToClientTask : public GlicInvokeTask {
  public:
-  std::optional<GlicTaskType> GetType() const override;
+  // Callback run at Start() to finalize the InvokeOptionsPtr right before
+  // sending to the host; may be null.
+  using PrepareOptionsCallback =
+      base::OnceCallback<mojom::InvokeOptionsPtr(mojom::InvokeOptionsPtr)>;
 
+  // `should_run` and `prepare_options` may be null. If `should_run` is
+  // non-null and returns false when the task is reached, `SequentialTaskGroup`
+  // skips this task without recording `kSendToClient` telemetry.
   SendToClientTask(
       GlicInstanceImpl* instance,
       mojom::InvokeOptionsPtr mojo_options,
-      std::optional<InvokeWithAutoSubmitPasskey> auto_submit_passkey);
+      std::optional<InvokeWithAutoSubmitPasskey> auto_submit_passkey,
+      base::RepeatingCallback<bool()> should_run,
+      PrepareOptionsCallback prepare_options);
   ~SendToClientTask() override;
+
+  // GlicInvokeTask:
+  std::optional<GlicTaskType> GetType() const override;
+  bool ShouldRun() const override;
   void Start(base::OnceClosure done_callback) override;
 
  private:
@@ -368,6 +400,8 @@ class SendToClientTask : public GlicInvokeTask {
   raw_ptr<GlicInstanceImpl> instance_;
   mojom::InvokeOptionsPtr mojo_options_;
   std::optional<InvokeWithAutoSubmitPasskey> auto_submit_passkey_;
+  base::RepeatingCallback<bool()> should_run_;
+  PrepareOptionsCallback prepare_options_;
   base::OnceClosure done_callback_;
   base::WeakPtrFactory<SendToClientTask> weak_ptr_factory_{this};
 };

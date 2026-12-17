@@ -6,15 +6,19 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/utils.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -22,6 +26,7 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
@@ -49,10 +54,12 @@
 #include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_helper_metrics.h"
 #include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
+#include "chrome/browser/glic/test_support/test_result.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -4670,5 +4677,778 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
   EXPECT_TRUE(instance->HasActiveEmbedder());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+// Tests delivering the conversation turn to the web client when a conversation
+// is invoked with a ConversationId target. Uses the default state of
+// kGlicClearTurnIdOnPanelWillOpen; see the parameterized subclass below.
+class GlicInvokeConversationTurnBrowserTest : public GlicInvokeBrowserTest {
+ public:
+  GlicInvokeConversationTurnBrowserTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
+  }
+
+ protected:
+  [[nodiscard]] bool InvokeAndWaitForSuccess(Target target,
+                                             mojom::InvocationSource source) {
+    base::test::TestFuture<void> success_future;
+    GlicInvokeOptions options(std::move(target), source);
+    options.on_success = success_future.GetCallback();
+    coordinator().Invoke(std::move(options));
+    return success_future.Wait();
+  }
+
+  // Returns the number of notifyPanelWillOpen() entries in the test client's
+  // invocation log.
+  [[nodiscard]] static TestResult<int> GetPanelWillOpenCount(
+      GlicInstanceImpl* instance) {
+    return GetTestClientPanelWillOpenCount(
+        instance->host().GetGuestMainFrame());
+  }
+
+  // Returns the number of invoke() entries in the test client's invocation
+  // log.
+  [[nodiscard]] static TestResult<int> GetInvokeCount(
+      GlicInstanceImpl* instance) {
+    return GetTestClientInvokeCount(instance->host().GetGuestMainFrame());
+  }
+
+  // Waits until the test client has logged at least `min_count`
+  // notifyPanelWillOpen() calls, and returns the panel opening data of the
+  // latest one.
+  [[nodiscard]] static TestResult<base::DictValue> WaitForPanelOpeningData(
+      GlicInstanceImpl* instance,
+      int min_count) {
+    TestResult<int> last_count = base::unexpected("Never polled.");
+    if (!base::test::RunUntil([&]() {
+          last_count = GetPanelWillOpenCount(instance);
+          return last_count.has_value() && *last_count >= min_count;
+        })) {
+      if (!last_count.has_value()) {
+        return base::unexpected(base::StringPrintf(
+            "Timed out waiting for %d notifyPanelWillOpen() entries; last "
+            "error: %s",
+            min_count, last_count.error().c_str()));
+      }
+      return base::unexpected(
+          base::StringPrintf("Timed out waiting for %d notifyPanelWillOpen() "
+                             "entries, got %d.",
+                             min_count, *last_count));
+    }
+    return GetTestClientLatestPanelOpeningData(
+        instance->host().GetGuestMainFrame());
+  }
+
+  // Waits until the test client has logged at least `min_count` invoke()
+  // calls, and returns the InvokeOptions of the latest one.
+  [[nodiscard]] static TestResult<base::DictValue> WaitForInvokeOptions(
+      GlicInstanceImpl* instance,
+      int min_count) {
+    TestResult<int> last_count = base::unexpected("Never polled.");
+    if (!base::test::RunUntil([&]() {
+          last_count = GetInvokeCount(instance);
+          return last_count.has_value() && *last_count >= min_count;
+        })) {
+      if (!last_count.has_value()) {
+        return base::unexpected(base::StringPrintf(
+            "Timed out waiting for %d invoke() entries; last error: %s",
+            min_count, last_count.error().c_str()));
+      }
+      return base::unexpected(
+          base::StringPrintf("Timed out waiting for %d invoke() "
+                             "entries, got %d.",
+                             min_count, *last_count));
+    }
+    return GetTestClientLatestInvokeOptions(
+        instance->host().GetGuestMainFrame());
+  }
+
+  static std::optional<std::string> GetConversationId(
+      const base::DictValue& opening_data) {
+    std::optional<std::string_view> id =
+        opening_data.FindStrByDottedPath("conversationInfo.conversationId");
+    return id ? std::make_optional(std::string(*id)) : std::nullopt;
+  }
+
+  static std::optional<std::string> GetPanelOpenTurnId(
+      const base::DictValue& opening_data) {
+    std::optional<std::string_view> id =
+        opening_data.FindStrByDottedPath("conversationInfo.turnId");
+    return id ? std::make_optional(std::string(*id)) : std::nullopt;
+  }
+
+  static std::optional<std::string> GetInvokeTurnId(
+      const base::DictValue& invoke_options) {
+    std::optional<std::string_view> id =
+        invoke_options.FindStrByDottedPath("navigateToTurn.turnId");
+    return id ? std::make_optional(std::string(*id)) : std::nullopt;
+  }
+
+  // Re-invoking an already-open panel must not re-show the embedder, which
+  // would record an "opened while already open" error.
+  static void ExpectNoOpenedWhileAlreadyOpenErrors(
+      const GlicHistogramTester& histogram_tester) {
+    histogram_tester.ExpectBucketCount(
+        "Glic.Instance.Metrics.Error",
+        GlicInstanceMetricsError::kSidePanelOpenedWhileAlreadyOpen, 0);
+    histogram_tester.ExpectBucketCount(
+        "Glic.Instance.Metrics.Error",
+        GlicInstanceMetricsError::kFloatyOpenedWhileAlreadyOpen, 0);
+  }
+};
+
+// Runs the tests with kGlicClearTurnIdOnPanelWillOpen both enabled and
+// disabled.
+class GlicInvokeConversationTurnClearTurnIdBrowserTest
+    : public GlicInvokeConversationTurnBrowserTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  GlicInvokeConversationTurnClearTurnIdBrowserTest() {
+    feature_list_.InitWithFeatureState(
+        features::kGlicClearTurnIdOnPanelWillOpen, GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(
+    GlicInvokeConversationTurnClearTurnIdBrowserTest,
+    ReinvokeAlreadyOpenSidePanel_DeliversTurnViaInvokeWithoutReopening) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  // 1. Initial open at ("conv-1", "turn-1"): PanelWillOpen receives the turn
+  // for initial load, no duplicate invoke() is sent, and persistent
+  // conversation_info_->turn_id is not mutated.
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_TRUE(instance->IsShowing());
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_1,
+                       WaitForPanelOpeningData(instance, 1));
+  EXPECT_EQ(GetConversationId(open_1), "conv-1");
+  EXPECT_EQ(GetPanelOpenTurnId(open_1), "turn-1");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+  ASSERT_TRUE(instance->GetConversationInfo());
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+
+  ASSERT_OK_AND_ASSIGN(const int panel_open_count_after_open_1,
+                       GetPanelWillOpenCount(instance));
+  const int client_ready_after_open = histogram_tester.GetBucketCount(
+      "Glic.Instance.EventCounts", GlicInstanceEvent::kClientReady);
+
+  // 2. Panel already open on same conversation: invoke with a different turn
+  // ("turn-2") delivers it via invoke({navigateToTurn: {turnId}}) without
+  // re-sending PanelWillOpen or double-counting kClientReady.
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue invoke_1,
+                       WaitForInvokeOptions(instance, 1));
+  EXPECT_EQ(GetInvokeTurnId(invoke_1), "turn-2");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(panel_open_count_after_open_1));
+  EXPECT_TRUE(instance->host().IsPrimaryClientOpen());
+  EXPECT_EQ(histogram_tester.GetBucketCount("Glic.Instance.EventCounts",
+                                            GlicInstanceEvent::kClientReady),
+            client_ready_after_open);
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+
+  // 3. Repeat invoke on the exact same turn ("turn-2") while still open
+  // delivers "turn-2" again via invoke().
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue invoke_2,
+                       WaitForInvokeOptions(instance, 2));
+  EXPECT_EQ(GetInvokeTurnId(invoke_2), "turn-2");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(2));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(panel_open_count_after_open_1));
+
+  // 4. Subsequent invoke without a turn_id on an already-open panel is a
+  // no-op (no PanelWillOpen and no client->Invoke). Verify with a fence
+  // invoke.
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-fence")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue fence,
+                       WaitForInvokeOptions(instance, 3));
+  EXPECT_EQ(GetInvokeTurnId(fence), "turn-fence");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(3));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(panel_open_count_after_open_1));
+  EXPECT_EQ(histogram_tester.GetBucketCount("Glic.Instance.EventCounts",
+                                            GlicInstanceEvent::kClientReady),
+            client_ready_after_open);
+  ExpectNoOpenedWhileAlreadyOpenErrors(histogram_tester);
+}
+
+// ConversationId / turn_id delivery behaves consistently regardless of
+// InvocationSource.
+IN_PROC_BROWSER_TEST_P(
+    GlicInvokeConversationTurnClearTurnIdBrowserTest,
+    ReinvokeAlreadyOpenSidePanel_ConsistentAcrossInvocationSources) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_TRUE(instance->IsShowing());
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+  ASSERT_OK_AND_ASSIGN(const int panel_open_count_after_open,
+                       GetPanelWillOpenCount(instance));
+  const int client_ready_after_open = histogram_tester.GetBucketCount(
+      "Glic.Instance.EventCounts", GlicInstanceEvent::kClientReady);
+
+  // Another source with a turn_id delivers the turn via invoke() without
+  // re-sending PanelWillOpen.
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-3")),
+      mojom::InvocationSource::kHistoryPageChatLinkout));
+  ASSERT_OK_AND_ASSIGN(base::DictValue invoke_1,
+                       WaitForInvokeOptions(instance, 1));
+  EXPECT_EQ(GetInvokeTurnId(invoke_1), "turn-3");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(panel_open_count_after_open));
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+
+  // Conversation-level invokes (nullopt or empty turn_id) are no-ops on an
+  // already-open panel. Verify with a fence invoke.
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1")),
+      mojom::InvocationSource::kHistoryPageChatLinkout));
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "")),
+      mojom::InvocationSource::kOsButton));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-fence")),
+      mojom::InvocationSource::kOsButton));
+  ASSERT_OK_AND_ASSIGN(base::DictValue fence,
+                       WaitForInvokeOptions(instance, 2));
+  EXPECT_EQ(GetInvokeTurnId(fence), "turn-fence");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(2));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(panel_open_count_after_open));
+  EXPECT_EQ(histogram_tester.GetBucketCount("Glic.Instance.EventCounts",
+                                            GlicInstanceEvent::kClientReady),
+            client_ready_after_open);
+
+  ExpectNoOpenedWhileAlreadyOpenErrors(histogram_tester);
+}
+
+// Reopening a closed panel delivers the requested turn via PanelWillOpen each
+// time without sending a duplicate invoke(), and a reopen without a turn does
+// not replay a previous turn, even when kGlicClearTurnIdOnPanelWillOpen is
+// disabled.
+IN_PROC_BROWSER_TEST_P(GlicInvokeConversationTurnClearTurnIdBrowserTest,
+                       ReopenClosedPanel_SameTurnRepeatedThenNoTurnClears) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_1,
+                       WaitForPanelOpeningData(instance, 1));
+  EXPECT_EQ(GetPanelOpenTurnId(open_1), "turn-1");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+
+  // Close and reopen at the same turn: "turn-1" is delivered via PanelWillOpen.
+  PreventDeletionOnClose(instance, "conv-1");
+  ASSERT_OK_AND_ASSIGN(int open_count_before_reopen,
+                       GetPanelWillOpenCount(instance));
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue open_2,
+      WaitForPanelOpeningData(instance, open_count_before_reopen + 1));
+  EXPECT_EQ(GetPanelOpenTurnId(open_2), "turn-1");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+
+  // Close and reopen without a turn: no stale "turn-1" is replayed and no
+  // client->Invoke() is sent.
+  ASSERT_OK_AND_ASSIGN(open_count_before_reopen,
+                       GetPanelWillOpenCount(instance));
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue open_3,
+      WaitForPanelOpeningData(instance, open_count_before_reopen + 1));
+  EXPECT_EQ(GetConversationId(open_3), "conv-1");
+  EXPECT_EQ(GetPanelOpenTurnId(open_3), std::nullopt);
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(GlicInvokeConversationTurnClearTurnIdBrowserTest,
+                       ReinvokeAlreadyOpenFloatingPanel_DeliversUpdatedTurnId) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-float", "turn-a")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_1,
+                       WaitForPanelOpeningData(instance, 1));
+  EXPECT_EQ(GetPanelOpenTurnId(open_1), "turn-a");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+
+  instance->Detach(*tab);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return instance->IsDetached(); }));
+  ASSERT_TRUE(instance->IsActiveEmbedder(FloatingEmbedderKey{}));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+
+  // Re-invoking the already-active floating panel with a new turn delivers
+  // "turn-b" via invoke({navigateToTurn: {turnId}}) without re-sending
+  // PanelWillOpen and keeps the panel detached.
+  ASSERT_OK_AND_ASSIGN(const int open_count_before_floating_reinvoke,
+                       GetPanelWillOpenCount(instance));
+  Target floating_target = instance->GetInvokeTarget(Target::Surface());
+  floating_target.conversation = glic::ConversationId("conv-float", "turn-b");
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      std::move(floating_target),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_TRUE(instance->IsDetached());
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue invoke_1,
+                       WaitForInvokeOptions(instance, 1));
+  EXPECT_EQ(GetInvokeTurnId(invoke_1), "turn-b");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(open_count_before_floating_reinvoke));
+
+  ExpectNoOpenedWhileAlreadyOpenErrors(histogram_tester);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicInvokeConversationTurnClearTurnIdBrowserTest,
+                         ::testing::Bool(),
+                         [](const ::testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ClearTurnIdOnOpenEnabled"
+                                             : "ClearTurnIdOnOpenDisabled";
+                         });
+
+// An invocation carrying both a turn_id and client invoke options (e.g.
+// prompts) delivers both in a single ordered invoke() when the panel is already
+// open, and avoids duplicating navigateToTurn on invoke() when the panel was
+// closed and already delivered the turn via PanelWillOpen.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeConversationTurnBrowserTest,
+    InvokeWithTurnIdAndPrompts_CombinesWhenOpenAndDeduplicatesWhenClosed) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  // Open panel at ("conv-1", "turn-1").
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  ASSERT_OK_AND_ASSIGN(const int open_count_after_open,
+                       GetPanelWillOpenCount(instance));
+
+  // Re-invoke while already open with both a new turn_id and prompts: both are
+  // sent together in one invoke() call.
+  base::test::TestFuture<void> open_invoke_future;
+  GlicInvokeOptions open_options(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
+  open_options.prompts = {"Explain this turn"};
+  open_options.on_success = open_invoke_future.GetCallback();
+  coordinator().Invoke(std::move(open_options));
+  ASSERT_TRUE(open_invoke_future.Wait());
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue combined_invoke,
+                       WaitForInvokeOptions(instance, 1));
+  EXPECT_EQ(GetInvokeTurnId(combined_invoke), "turn-2");
+  const base::ListValue* prompts = combined_invoke.FindList("prompts");
+  ASSERT_NE(prompts, nullptr);
+  ASSERT_EQ(prompts->size(), 1u);
+  EXPECT_EQ((*prompts)[0].GetIfStr(), "Explain this turn");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(open_count_after_open));
+
+  // Open a different (closed) conversation with both a turn_id and prompts:
+  // PanelWillOpen delivers the turn_id, and invoke() carries prompts without
+  // duplicating navigateToTurn.
+  base::test::TestFuture<void> closed_invoke_future;
+  GlicInvokeOptions closed_options(
+      glic::Target(*tab, glic::ConversationId("conv-2", "turn-3")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
+  closed_options.prompts = {"Summarize"};
+  closed_options.on_success = closed_invoke_future.GetCallback();
+  coordinator().Invoke(std::move(closed_options));
+  ASSERT_TRUE(closed_invoke_future.Wait());
+
+  GlicInstanceImpl* instance_2 = GetInstanceForTab(tab);
+  ASSERT_NE(instance_2, nullptr);
+  EXPECT_NE(instance_2, instance);
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_2,
+                       WaitForPanelOpeningData(instance_2, 1));
+  EXPECT_EQ(GetConversationId(open_2), "conv-2");
+  EXPECT_EQ(GetPanelOpenTurnId(open_2), "turn-3");
+  ASSERT_OK_AND_ASSIGN(base::DictValue closed_invoke,
+                       WaitForInvokeOptions(instance_2, 1));
+  EXPECT_EQ(GetInvokeTurnId(closed_invoke), std::nullopt);
+  const base::ListValue* closed_prompts = closed_invoke.FindList("prompts");
+  ASSERT_NE(closed_prompts, nullptr);
+  ASSERT_EQ(closed_prompts->size(), 1u);
+  EXPECT_EQ((*closed_prompts)[0].GetIfStr(), "Summarize");
+  EXPECT_THAT(GetInvokeCount(instance_2), base::test::ValueIs(1));
+}
+
+// A conversation open in tab A's side panel and then invoked with a turn from
+// tab B moves to tab B and delivers the turn via PanelWillOpen only.
+IN_PROC_BROWSER_TEST_F(GlicInvokeConversationTurnBrowserTest,
+                       InvokeOpenConversationFromOtherTab_DeliversTurnId) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab_a = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab_a, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab_a);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_TRUE(instance->IsShowing());
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  ASSERT_OK_AND_ASSIGN(const int open_count_after_open,
+                       GetPanelWillOpenCount(instance));
+
+  tabs::TabInterface* tab_b = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab_b, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_EQ(GetInstanceForTab(tab_b), instance);
+  EXPECT_TRUE(instance->IsShowing());
+
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue open_b,
+      WaitForPanelOpeningData(instance, open_count_after_open + 1));
+  EXPECT_EQ(GetConversationId(open_b), "conv-1");
+  EXPECT_EQ(GetPanelOpenTurnId(open_b), "turn-2");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+
+  ExpectNoOpenedWhileAlreadyOpenErrors(histogram_tester);
+}
+
+// While one conversation is open on a tab, invoking another conversation with
+// a turn switches the tab to the other conversation's instance and delivers
+// that turn via PanelWillOpen only.
+IN_PROC_BROWSER_TEST_F(GlicInvokeConversationTurnBrowserTest,
+                       SwitchConversationWhileOpen_DeliversNewTurn) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance_1 = GetInstanceForTab(tab);
+  ASSERT_NE(instance_1, nullptr);
+  ASSERT_OK(WaitForPanelOpeningData(instance_1, 1));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-2", "turn-99")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance_2 = GetInstanceForTab(tab);
+  ASSERT_NE(instance_2, nullptr);
+  EXPECT_NE(instance_2, instance_1);
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_conv_2,
+                       WaitForPanelOpeningData(instance_2, 1));
+  EXPECT_EQ(GetConversationId(open_conv_2), "conv-2");
+  EXPECT_EQ(GetPanelOpenTurnId(open_conv_2), "turn-99");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance_2));
+  EXPECT_THAT(GetInvokeCount(instance_2), base::test::ValueIs(0));
+}
+
+// Invoking a conversation with a turn_id on an inactive background tab
+// initializes the hidden client via MaybeInitializeHiddenClient() and delivers
+// the turn_id in PanelWillOpen without mutating persistent ConversationInfo or
+// sending a duplicate invoke().
+IN_PROC_BROWSER_TEST_F(GlicInvokeConversationTurnBrowserTest,
+                       InvokeOnBackgroundTab_DeliversTurnIdToHiddenClient) {
+  tabs::TabInterface* bg_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_NE(bg_tab, nullptr);
+  tabs::TabInterface* fg_tab = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_NE(fg_tab, bg_tab);
+  ASSERT_FALSE(bg_tab->IsActivated());
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*bg_tab, glic::ConversationId("conv-bg", "turn-bg")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+
+  GlicInstanceImpl* instance = GetInstanceForTab(bg_tab);
+  ASSERT_NE(instance, nullptr);
+  EXPECT_FALSE(instance->HasActiveEmbedder());
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_bg,
+                       WaitForPanelOpeningData(instance, 1));
+  EXPECT_EQ(GetConversationId(open_bg), "conv-bg");
+  EXPECT_EQ(GetPanelOpenTurnId(open_bg), "turn-bg");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+  ASSERT_TRUE(instance->GetConversationInfo());
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+}
+
+// In live mode with LiveModeBehavior::kFail, re-invoking with a turn_id is
+// rejected without sending PanelWillOpen/Invoke and without leaking the
+// rejected turn_id onto persistent ConversationInfo.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeConversationTurnBrowserTest,
+    ReinvokeAlreadyOpenInLiveMode_FailRejectsWithoutLeakingTurnId) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  ASSERT_OK(WaitForActiveEmbedderToMatchTab(instance, tab));
+  ASSERT_OK(EnterLiveMode(instance));
+
+  ASSERT_OK_AND_ASSIGN(const int open_count_before,
+                       GetPanelWillOpenCount(instance));
+
+  base::test::TestFuture<GlicInvokeError> error_future;
+  Target target(*tab, glic::ConversationId("conv-1", "turn-2"));
+  target.live_mode_behavior = LiveModeBehavior::kFail;
+  GlicInvokeOptions options(
+      std::move(target),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kLiveModeActive);
+
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(open_count_before));
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+  ASSERT_TRUE(instance->GetConversationInfo());
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+
+  // Leave live mode, close, and reopen without a turn: "turn-2" must not leak.
+  instance->OnInteractionModeChange(mojom::WebClientMode::kText);
+  ASSERT_FALSE(instance->IsLiveMode());
+  PreventDeletionOnClose(instance, "conv-1");
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue reopened,
+      WaitForPanelOpeningData(instance, open_count_before + 1));
+  EXPECT_EQ(GetConversationId(reopened), "conv-1");
+  EXPECT_EQ(GetPanelOpenTurnId(reopened), std::nullopt);
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(0));
+}
+
+// In live mode with default LiveModeBehavior::kProceedInLiveMode, re-invoking
+// with a turn_id leaves the panel on its current surface, delivers the turn
+// via invoke({navigateToTurn: {turnId}}) without re-sending PanelWillOpen, and
+// does not leave a stale turn_id on persistent ConversationInfo.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeConversationTurnBrowserTest,
+    ReinvokeAlreadyOpenInLiveMode_ProceedDeliversTurnViaInvokeWithoutPanelWillOpen) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  ASSERT_OK(WaitForActiveEmbedderToMatchTab(instance, tab));
+  ASSERT_OK(EnterLiveMode(instance));
+
+  ASSERT_OK_AND_ASSIGN(const int open_count_before,
+                       GetPanelWillOpenCount(instance));
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+  EXPECT_TRUE(instance->IsActiveEmbedder(SidePanelEmbedderKey(tab)));
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue invoke_1,
+                       WaitForInvokeOptions(instance, 1));
+  EXPECT_EQ(GetInvokeTurnId(invoke_1), "turn-2");
+  EXPECT_THAT(GetInvokeCount(instance), base::test::ValueIs(1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(open_count_before));
+  ASSERT_TRUE(instance->GetConversationInfo());
+  EXPECT_EQ(instance->GetConversationInfo()->turn_id, std::nullopt);
+}
+
+class GlicInvokeConversationTurnActuationBrowserTest
+    : public GlicInvokeConversationTurnBrowserTest {
+ public:
+  GlicInvokeConversationTurnActuationBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {features::kGlicActor, features::kGlicActorPolicyControlExemption}, {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Re-invoking an already-open panel with a new turn_id while an actuation
+// invocation and actor task are actively running delivers the turn via
+// invoke({navigateToTurn: {turnId}}) without re-sending PanelWillOpen, without
+// cancelling the ongoing task, and without superseding the in-progress
+// actuation GlicInvokeHandler even when `supersede_if_in_progress` is true.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeConversationTurnActuationBrowserTest,
+    ReinvokeAlreadyOpenSidePanelWhileActuating_DeliversTurnAndKeepsTask) {
+  GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_NE(instance, nullptr);
+  ASSERT_OK(WaitForPanelOpeningData(instance, 1));
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance));
+  ASSERT_OK(WaitForGlicClient(instance));
+
+  // Start an actuation invocation that stays in-progress in
+  // WaitForActuationTask while the actor task runs.
+  base::test::TestFuture<void> actuation_success_future;
+  base::test::TestFuture<GlicInvokeError> actuation_error_future;
+  GlicInvokeOptions actuation_options(
+      glic::Target(*tab, glic::ConversationId("conv-1")),
+      mojom::InvocationSource::kOsButton);
+  actuation_options.feature_mode = mojom::FeatureMode::kActuation;
+  actuation_options.on_success = actuation_success_future.GetCallback();
+  actuation_options.on_error = actuation_error_future.GetCallback();
+  coordinator().Invoke(std::move(actuation_options));
+  ASSERT_OK(WaitForInvokeOptions(instance, 1));
+
+  ASSERT_OK_AND_ASSIGN(actor::TaskId task_id, CreateActorTask(instance));
+  ASSERT_TRUE(instance->IsActuating());
+
+  ASSERT_OK_AND_ASSIGN(const int open_count_before_reinvoke,
+                       GetPanelWillOpenCount(instance));
+  ASSERT_OK_AND_ASSIGN(const int invoke_count_before_reinvoke,
+                       GetInvokeCount(instance));
+  base::test::TestFuture<void> turn_nav_success_future;
+  GlicInvokeOptions turn_nav_options(
+      glic::Target(*tab, glic::ConversationId("conv-1", "turn-2")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
+  turn_nav_options.supersede_if_in_progress = true;
+  turn_nav_options.on_success = turn_nav_success_future.GetCallback();
+  coordinator().Invoke(std::move(turn_nav_options));
+  ASSERT_TRUE(turn_nav_success_future.Wait());
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+  EXPECT_TRUE(instance->IsActuating());
+  EXPECT_FALSE(actuation_error_future.IsReady());
+  EXPECT_FALSE(actuation_success_future.IsReady());
+
+  ASSERT_OK_AND_ASSIGN(
+      base::DictValue turn_invoke,
+      WaitForInvokeOptions(instance, invoke_count_before_reinvoke + 1));
+  EXPECT_EQ(GetInvokeTurnId(turn_invoke), "turn-2");
+  EXPECT_THAT(GetInvokeCount(instance),
+              base::test::ValueIs(invoke_count_before_reinvoke + 1));
+  EXPECT_THAT(GetPanelWillOpenCount(instance),
+              base::test::ValueIs(open_count_before_reinvoke));
+  EXPECT_TRUE(instance->IsActuating());
+  EXPECT_FALSE(actuation_error_future.IsReady());
+  ExpectNoOpenedWhileAlreadyOpenErrors(histogram_tester);
+
+  instance->GetActorTaskManager()->GetClientSessionForTesting()->StopActorTask(
+      static_cast<int32_t>(task_id), mojom::ActorTaskStopReason::kTaskComplete);
+  EXPECT_FALSE(instance->IsActuating());
+  EXPECT_TRUE(actuation_success_future.Wait());
+  EXPECT_FALSE(actuation_error_future.IsReady());
+}
+
+// Invoking a different conversation from another tab (e.g., chrome://history)
+// while an actor task is running in the first conversation opens the requested
+// conversation at its turn via PanelWillOpen without disrupting the ongoing
+// task.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeConversationTurnActuationBrowserTest,
+    SwitchConversationOnOtherTabWhileActuating_KeepsOriginalTaskRunning) {
+  tabs::TabInterface* tab_a = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab_a, glic::ConversationId("conv-1", "turn-1")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance_1 = GetInstanceForTab(tab_a);
+  ASSERT_NE(instance_1, nullptr);
+  base::WeakPtr<GlicInstanceImpl> weak_instance_1 = instance_1->GetWeakPtr();
+  ASSERT_OK(WaitForPanelOpeningData(instance_1, 1));
+  ASSERT_OK(WaitForGlicClient(instance_1));
+
+  ASSERT_OK_AND_ASSIGN(actor::TaskId task_id, CreateActorTask(instance_1));
+  ASSERT_TRUE(instance_1->IsActuating());
+
+  tabs::TabInterface* tab_b = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_TRUE(InvokeAndWaitForSuccess(
+      glic::Target(*tab_b, glic::ConversationId("conv-2", "turn-99")),
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout));
+  GlicInstanceImpl* instance_2 = GetInstanceForTab(tab_b);
+  ASSERT_NE(instance_2, nullptr);
+  EXPECT_NE(instance_2, instance_1);
+
+  ASSERT_OK_AND_ASSIGN(base::DictValue open_conv_2,
+                       WaitForPanelOpeningData(instance_2, 1));
+  EXPECT_EQ(GetConversationId(open_conv_2), "conv-2");
+  EXPECT_EQ(GetPanelOpenTurnId(open_conv_2), "turn-99");
+  ASSERT_OK(WaitForPanelWillOpenComplete(instance_2));
+  EXPECT_THAT(GetInvokeCount(instance_2), base::test::ValueIs(0));
+
+  ASSERT_TRUE(weak_instance_1);
+  EXPECT_TRUE(weak_instance_1->IsActuating());
+
+  weak_instance_1->GetActorTaskManager()
+      ->GetClientSessionForTesting()
+      ->StopActorTask(static_cast<int32_t>(task_id),
+                      mojom::ActorTaskStopReason::kTaskComplete);
+  EXPECT_FALSE(weak_instance_1->IsActuating());
+}
 
 }  // namespace glic

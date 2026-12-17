@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -15,6 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -24,6 +26,7 @@
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/common/glic_instance_observer.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/host/glic.mojom-test-utils.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
@@ -51,6 +54,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -773,7 +777,7 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
 
   instance->MaybeInitializeHiddenClient(
       mojom::InvocationSource::kConversationSwitch,
-      mojom::FreOverride::kUnspecified);
+      mojom::FreOverride::kUnspecified, /*turn_id=*/std::nullopt);
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 }
 
@@ -811,6 +815,151 @@ TEST_F(GlicInstanceImplTestBase, IsBlankAndUncommittedReflectsClientData) {
   auto cleared_info = mojom::ConversationInfo::New();
   instance->RegisterConversation(std::move(cleared_info), base::DoNothing());
   EXPECT_TRUE(instance->IsBlankAndUncommitted());
+}
+
+class RecordingPanelWillOpenWebClient
+    : public mojom::WebClientInterceptorForTesting {
+ public:
+  mojo::PendingRemote<mojom::WebClient> BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  mojom::PanelOpeningDataPtr WaitForPanelWillOpen() {
+    return panel_opening_data_future_.Take();
+  }
+
+  // mojom::WebClientInterceptorForTesting:
+  mojom::WebClient* GetForwardingInterface() override { NOTREACHED(); }
+  void CheckResponsive(CheckResponsiveCallback callback) override {
+    std::move(callback).Run();
+  }
+  void NotifyPanelWillOpen(mojom::PanelOpeningDataPtr panel_opening_data,
+                           NotifyPanelWillOpenCallback callback) override {
+    panel_opening_data_future_.SetValue(std::move(panel_opening_data));
+    std::move(callback).Run(mojom::OpenPanelInfo::New());
+  }
+  void NotifyPanelWasClosed(NotifyPanelWasClosedCallback callback) override {
+    std::move(callback).Run();
+  }
+  void NotifyPanelStateChange(mojom::PanelStatePtr) override {}
+  void NotifyPanelActiveChange(bool) override {}
+  void NotifyPanelCanAttachChange(bool) override {}
+  void NotifyBrowserIsOpenChanged(bool) override {}
+  void NotifyInstanceActivationChanged(bool) override {}
+  void NotifyFocusedTabChanged(mojom::FocusedTabDataPtr) override {}
+  void NotifyPinnedTabsChanged(std::vector<mojom::TabDataPtr>) override {}
+  void NotifyActOnWebCapabilityChanged(bool) override {}
+  void NotifyActuationLocalityChanged(
+      mojom::ActuationLocalityStatePtr) override {}
+
+ private:
+  mojo::Receiver<mojom::WebClient> receiver_{this};
+  base::test::TestFuture<mojom::PanelOpeningDataPtr> panel_opening_data_future_;
+};
+
+class HostTryCoalescePendingPanelOpenTurnIdTest
+    : public GlicInstanceHibernationEligibilityTest {
+ protected:
+  struct ConnectedWebClient {
+    mojo::Remote<mojom::WebClientHandler> handler_remote;
+    RecordingPanelWillOpenWebClient web_client;
+  };
+
+  static std::unique_ptr<ConnectedWebClient> ConnectAndInitializeWebClient(
+      Host& host) {
+    auto connected = std::make_unique<ConnectedWebClient>();
+    host.GetGuestContentsManagerForTesting()->BindWebClient(
+        connected->handler_remote.BindNewPipeAndPassReceiver());
+    base::test::TestFuture<mojom::WebClientInitialStatePtr> created_future;
+    connected->handler_remote->WebClientCreated(
+        connected->web_client.BindNewPipeAndPassRemote(),
+        created_future.GetCallback());
+    EXPECT_TRUE(created_future.Wait());
+    connected->handler_remote->WebClientInitialized();
+    connected->handler_remote.FlushForTesting();
+    return connected;
+  }
+};
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       CoalescesMatchingSourceAndRejectsMismatchedOrConnected) {
+  auto instance = CreateAwakeHiddenInstance();
+  Host& host = instance->host();
+
+  ASSERT_TRUE(instance->MaybeInitializeHiddenClient(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      mojom::FreOverride::kUnspecified, "turn-1"));
+  ASSERT_FALSE(host.IsWebClientConnected());
+
+  // Mismatched invocation source must not coalesce.
+  EXPECT_FALSE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kOsButton, "turn-wrong-source"));
+  // Empty turn_id must not coalesce.
+  EXPECT_FALSE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout, ""));
+
+  // Matching invocation source replaces the pending turn_id in place.
+  EXPECT_TRUE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      "turn-2"));
+
+  auto connected = ConnectAndInitializeWebClient(host);
+  ASSERT_TRUE(host.IsWebClientConnected());
+
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  EXPECT_EQ(opening_data->invocation_source,
+            mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, "turn-2");
+
+  // Once the web client is connected, coalescing must return false.
+  EXPECT_FALSE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      "turn-3"));
+}
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       ReturnsFalseWhenPendingOpenHasNoTurnId) {
+  auto instance = CreateAwakeHiddenInstance();
+  Host& host = instance->host();
+
+  ASSERT_FALSE(instance->MaybeInitializeHiddenClient(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      mojom::FreOverride::kUnspecified, /*turn_id=*/std::nullopt));
+  EXPECT_FALSE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      "turn-2"));
+
+  auto connected = ConnectAndInitializeWebClient(host);
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, std::nullopt);
+}
+
+TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
+       ReturnsFalseWhenPendingOpenHasEmptyTurnId) {
+  auto instance = CreateAwakeHiddenInstance();
+  Host& host = instance->host();
+
+  Host::PanelWillOpenOptions options;
+  options.conversation_info->turn_id = "";
+  host.PanelWillOpen(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      std::move(options));
+  EXPECT_FALSE(host.TryCoalescePendingPanelOpenTurnId(
+      mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout,
+      "turn-2"));
+
+  auto connected = ConnectAndInitializeWebClient(host);
+  mojom::PanelOpeningDataPtr opening_data =
+      connected->web_client.WaitForPanelWillOpen();
+  ASSERT_TRUE(opening_data);
+  ASSERT_TRUE(opening_data->conversation_info);
+  EXPECT_EQ(opening_data->conversation_info->turn_id, "");
 }
 }  // namespace
 }  // namespace glic

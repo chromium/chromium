@@ -26,6 +26,14 @@ class AccountCapabilitiesTestMutator;
 class BrowserWindowInterface;
 class Profile;
 
+namespace base {
+class DictValue;
+}  // namespace base
+
+namespace content {
+class RenderFrameHost;
+}  // namespace content
+
 namespace glic {
 
 namespace prefs {
@@ -238,6 +246,30 @@ void ReauthAccount(Profile* profile);
 bool IsSidePanelEnabled();
 
 BrowserWindowInterface* CreateBrowserWindow(Profile* profile);
+
+// Helpers for the glic test client (chrome/test/data/webui/glic/test_client/),
+// which adds an entry to its #invocationLog element for each
+// notifyPanelWillOpen() and invoke() event. The log is newest-first.
+// `guest_frame` is the main frame of the glic guest that runs the test client;
+// it may be nullptr, in which case an error TestResult is returned.
+
+// Returns the number of notifyPanelWillOpen() entries in the invocation log.
+[[nodiscard]] TestResult<int> GetTestClientPanelWillOpenCount(
+    content::RenderFrameHost* guest_frame);
+
+// Returns the PanelOpeningData of the most recent notifyPanelWillOpen() entry
+// in the invocation log, or an error if there is none.
+[[nodiscard]] TestResult<base::DictValue> GetTestClientLatestPanelOpeningData(
+    content::RenderFrameHost* guest_frame);
+
+// Returns the number of invoke() entries in the invocation log.
+[[nodiscard]] TestResult<int> GetTestClientInvokeCount(
+    content::RenderFrameHost* guest_frame);
+
+// Returns the InvokeOptions of the most recent invoke() entry in the
+// invocation log, or an error if there is none.
+[[nodiscard]] TestResult<base::DictValue> GetTestClientLatestInvokeOptions(
+    content::RenderFrameHost* guest_frame);
 
 // The active WebContents inside GlicView (guest or overlay).
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kGlicHostElementId);

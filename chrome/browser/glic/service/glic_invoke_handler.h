@@ -34,6 +34,7 @@ class GlicInstanceImpl;
 
 class SequentialTaskGroup;
 enum class GlicTaskType;
+struct ShowInstanceResult;
 
 // Formats best-effort internal diagnostic context for invocation error
 // callbacks (carries no stability guarantee).
@@ -57,10 +58,13 @@ class GlicInvokeHandler {
 
   using ResolvedTarget = std::variant<TabSurface, Floating>;
 
-  // Returns whether the invocation described by `options` will send an invoke
-  // message to the web client, as opposed to only showing the UI. Two
-  // invocations that both require a client invoke cannot run simultaneously on
-  // the same instance.
+  // Returns whether the invocation described by `options` carries client
+  // payload/prompt/actuation options that mutually exclude concurrent client
+  // invocations on the same instance. Note that a turn-navigation-only
+  // invocation (`ConversationId::turn_id` with no other client options)
+  // returns false here: when the panel is already open it still sends
+  // `InvokeOptions::navigate_to_turn`, without blocking or superseding an
+  // in-progress client invoke (such as an active actuation).
   static bool RequiresClientInvoke(const GlicInvokeOptions& options,
                                    bool has_auto_submit_passkey);
 
@@ -149,7 +153,11 @@ class GlicInvokeHandler {
                        tabs::TabInterface::DetachReason reason);
   void OnConversationInfoChanged(const mojom::ConversationInfo& info);
   void OnActuatingChanged(bool actuating);
-  void OnShowInstanceCompleted(bool panel_opened);
+  void OnShowInstanceCompleted(ShowInstanceResult result);
+  void OnHiddenClientTurnIdDelivered();
+  bool ShouldSendClientInvoke() const;
+  mojom::InvokeOptionsPtr PrepareClientInvokeOptions(
+      mojom::InvokeOptionsPtr mojo_options);
   bool WasPanelOpened() const;
   // The coordinator cancels `this` before destroying the instance.
   const base::raw_ref<GlicInstanceImpl> instance_;
@@ -163,6 +171,7 @@ class GlicInvokeHandler {
 
   bool should_wait_for_load_ = false;
   bool panel_opened_by_show_ = false;
+  bool turn_id_delivered_via_panel_open_ = false;
   std::optional<ClientLoadState> client_load_state_at_start_;
   base::CallbackListSubscription tab_destruction_subscription_;
   base::CallbackListSubscription conversation_subscription_;

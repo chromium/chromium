@@ -4,8 +4,16 @@
 
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
 #include "base/task/current_thread.h"
+#include "base/types/expected.h"
+#include "base/values.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
@@ -28,6 +36,7 @@
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -386,6 +395,98 @@ BrowserWindowInterface* CreateBrowserWindow(Profile* profile) {
   BrowserWindowInterface* window = future.Get();
   CHECK(window);
   return window;
+}
+
+namespace {
+
+TestResult<int> GetTestClientLogEntryCount(
+    content::RenderFrameHost* guest_frame,
+    std::string_view prefix) {
+  if (!guest_frame) {
+    return base::unexpected("No glic guest frame.");
+  }
+  content::EvalJsResult result =
+      content::EvalJs(guest_frame, content::JsReplace(R"js(
+        (() => {
+          const log = document.getElementById('invocationLog');
+          if (!log) {
+            return -1;
+          }
+          return Array.from(log.children)
+              .filter(e => e.textContent.startsWith($1))
+              .length;
+        })()
+      )js",
+                                                      prefix));
+  if (!result.is_ok()) {
+    return base::unexpected(result.ExtractError());
+  }
+  std::optional<int> count = std::move(result).TakeValue().GetIfInt();
+  if (!count.has_value() || *count < 0) {
+    return base::unexpected("No invocation log in the glic test client.");
+  }
+  return *count;
+}
+
+TestResult<base::DictValue> GetTestClientLatestLogEntryDict(
+    content::RenderFrameHost* guest_frame,
+    std::string_view prefix) {
+  if (!guest_frame) {
+    return base::unexpected("No glic guest frame.");
+  }
+  // The log is newest-first, so the first matching entry is the latest one.
+  content::EvalJsResult result =
+      content::EvalJs(guest_frame, content::JsReplace(R"js(
+        (() => {
+          const prefix = $1;
+          const log = document.getElementById('invocationLog');
+          const entry = log && Array.from(log.children)
+              .find(e => e.textContent.startsWith(prefix));
+          if (!entry || !entry.textContent.endsWith(')')) {
+            return '';
+          }
+          return entry.textContent.slice(prefix.length, -1);
+        })()
+      )js",
+                                                      prefix));
+  if (!result.is_ok()) {
+    return base::unexpected(result.ExtractError());
+  }
+  base::Value value = std::move(result).TakeValue();
+  std::optional<std::string_view> json = value.GetIfStr();
+  if (!json || json->empty()) {
+    return base::unexpected(
+        base::StrCat({"No ", prefix, ") entry in the invocation log."}));
+  }
+  std::optional<base::DictValue> dict =
+      base::JSONReader::ReadDict(*json, base::JSON_PARSE_RFC);
+  if (!dict.has_value()) {
+    return base::unexpected(
+        base::StrCat({"Invalid ", prefix, ") entry: ", *json}));
+  }
+  return std::move(*dict);
+}
+
+}  // namespace
+
+TestResult<int> GetTestClientPanelWillOpenCount(
+    content::RenderFrameHost* guest_frame) {
+  return GetTestClientLogEntryCount(guest_frame, "notifyPanelWillOpen(");
+}
+
+TestResult<base::DictValue> GetTestClientLatestPanelOpeningData(
+    content::RenderFrameHost* guest_frame) {
+  return GetTestClientLatestLogEntryDict(guest_frame, "notifyPanelWillOpen(");
+}
+
+TestResult<int> GetTestClientInvokeCount(
+    content::RenderFrameHost* guest_frame) {
+  return GetTestClientLogEntryCount(guest_frame, "invoke(");
+}
+
+TestResult<base::DictValue> GetTestClientLatestInvokeOptions(
+    content::RenderFrameHost* guest_frame) {
+  return GetTestClientLatestLogEntryDict(guest_frame, "invoke(");
 }
 
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kGlicHostElementId);

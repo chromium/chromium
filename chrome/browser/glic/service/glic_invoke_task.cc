@@ -5,11 +5,13 @@
 #include "chrome/browser/glic/service/glic_invoke_task.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
@@ -125,19 +127,22 @@ void SequentialTaskGroup::NotifySequenceCompleted(bool success) {
 }
 
 std::optional<GlicTaskType> SequentialTaskGroup::GetLastActiveTaskType() const {
-  if (next_task_index_ == 0 || tasks_.empty()) {
+  if (!last_active_task_index_.has_value()) {
     return std::nullopt;
   }
-  // Retrieve the task that is currently executing or just stopped.
-  size_t idx = next_task_index_ - 1;
-  return tasks_[idx]->GetType();
+  return tasks_[*last_active_task_index_]->GetType();
 }
 
 void SequentialTaskGroup::RunNextTask() {
-  if (next_task_index_ > 0 && telemetry_cb_) {
+  if (last_active_task_index_.has_value() && telemetry_cb_) {
     base::TimeDelta duration =
         base::TimeTicks::Now() - current_task_start_time_;
-    telemetry_cb_.Run(tasks_[next_task_index_ - 1]->GetType(), duration);
+    telemetry_cb_.Run(tasks_[*last_active_task_index_]->GetType(), duration);
+  }
+
+  while (next_task_index_ < tasks_.size() &&
+         !tasks_[next_task_index_]->ShouldRun()) {
+    ++next_task_index_;
   }
 
   if (next_task_index_ >= tasks_.size()) {
@@ -145,9 +150,9 @@ void SequentialTaskGroup::RunNextTask() {
     return;
   }
   current_task_start_time_ = base::TimeTicks::Now();
-  auto& task = tasks_[next_task_index_++];
-  task->Start(base::BindOnce(&SequentialTaskGroup::RunNextTask,
-                             weak_ptr_factory_.GetWeakPtr()));
+  last_active_task_index_ = next_task_index_++;
+  tasks_[*last_active_task_index_]->Start(base::BindOnce(
+      &SequentialTaskGroup::RunNextTask, weak_ptr_factory_.GetWeakPtr()));
 }
 
 ParallelTaskGroup::ParallelTaskGroup() = default;
@@ -220,7 +225,7 @@ ShowInstanceTask::ShowInstanceTask(
     GlicInstanceImpl& instance,
     ShowOptions options,
     bool activate_surface,
-    base::OnceCallback<void(bool)> on_shown,
+    base::OnceCallback<void(ShowInstanceResult)> on_shown,
     base::OnceCallback<void(GlicInvokeError)> error_callback)
     : instance_(instance),
       options_(std::move(options)),
@@ -280,14 +285,18 @@ void ShowInstanceTask::Start(base::OnceClosure done_callback) {
     }
   }
   auto on_shown = std::move(on_shown_);
+  GlicInstanceImpl::ShowResult show_result;
   if (auto options = std::exchange(options_, std::nullopt)) {
-    // Move `options_` and `on_shown_` out before `Show()`, as `Show()` can
-    // synchronously close the embedder and cancel/destroy the owning
-    // `GlicInvokeHandler` (and `this`).
-    weak_instance->Show(std::move(*options));
+    // Move `options_` and `on_shown_` out before `ShowWithResult()`, as
+    // `ShowWithResult()` can synchronously close the embedder and
+    // cancel/destroy the owning `GlicInvokeHandler` (and `this`).
+    show_result = weak_instance->ShowWithResult(std::move(*options));
   }
   if (on_shown) {
-    std::move(on_shown).Run(weak_instance && weak_instance->IsShowing());
+    std::move(on_shown).Run(ShowInstanceResult{
+        .panel_opened = weak_instance && weak_instance->IsShowing(),
+        .turn_id_delivered = show_result.turn_id_delivered,
+    });
   }
   std::move(done_callback).Run();
 }
@@ -310,17 +319,26 @@ void SetupHiddenPanelTask::Start(base::OnceClosure done_callback) {
 MaybeInitializeHiddenClientTask::MaybeInitializeHiddenClientTask(
     GlicInstanceImpl* instance,
     mojom::InvocationSource invocation_source,
-    mojom::FreOverride fre_override)
+    mojom::FreOverride fre_override,
+    std::optional<std::string> turn_id,
+    base::OnceClosure on_turn_id_delivered)
     : instance_(instance),
       invocation_source_(invocation_source),
-      fre_override_(fre_override) {}
+      fre_override_(fre_override),
+      turn_id_(std::move(turn_id)),
+      on_turn_id_delivered_(std::move(on_turn_id_delivered)) {}
 
 MaybeInitializeHiddenClientTask::~MaybeInitializeHiddenClientTask() = default;
 
 // This task has no effect if the instance is not hidden.
 void MaybeInitializeHiddenClientTask::Start(base::OnceClosure done_callback) {
   if (!instance_->HasActiveEmbedder()) {
-    instance_->MaybeInitializeHiddenClient(invocation_source_, fre_override_);
+    auto on_turn_id_delivered = std::move(on_turn_id_delivered_);
+    const bool turn_id_delivered = instance_->MaybeInitializeHiddenClient(
+        invocation_source_, fre_override_, std::move(turn_id_));
+    if (turn_id_delivered && on_turn_id_delivered) {
+      std::move(on_turn_id_delivered).Run();
+    }
     instance_->host().SetWebContentsVisibilityOverride(
         content::Visibility::VISIBLE);
     forced_shown_ = true;
@@ -512,23 +530,37 @@ void WaitForFreCompletionTask::OnProfileReadyStateChanged() {
 SendToClientTask::SendToClientTask(
     GlicInstanceImpl* instance,
     mojom::InvokeOptionsPtr mojo_options,
-    std::optional<InvokeWithAutoSubmitPasskey> auto_submit_passkey)
+    std::optional<InvokeWithAutoSubmitPasskey> auto_submit_passkey,
+    base::RepeatingCallback<bool()> should_run,
+    PrepareOptionsCallback prepare_options)
     : instance_(instance),
       mojo_options_(std::move(mojo_options)),
-      auto_submit_passkey_(std::move(auto_submit_passkey)) {}
+      auto_submit_passkey_(std::move(auto_submit_passkey)),
+      should_run_(std::move(should_run)),
+      prepare_options_(std::move(prepare_options)) {}
 
 SendToClientTask::~SendToClientTask() = default;
 
+bool SendToClientTask::ShouldRun() const {
+  return !should_run_ || should_run_.Run();
+}
+
 void SendToClientTask::Start(base::OnceClosure done_callback) {
+  mojom::InvokeOptionsPtr options = std::move(mojo_options_);
+  if (prepare_options_) {
+    options = std::move(prepare_options_).Run(std::move(options));
+  }
+  CHECK(options);
+
   done_callback_ = std::move(done_callback);
 
   if (auto_submit_passkey_) {
     instance_->host().InvokeWithAutoSubmit(
-        *auto_submit_passkey_, std::move(mojo_options_),
+        *auto_submit_passkey_, std::move(options),
         base::BindOnce(&SendToClientTask::OnAck,
                        weak_ptr_factory_.GetWeakPtr()));
   } else {
-    instance_->host().Invoke(std::move(mojo_options_),
+    instance_->host().Invoke(std::move(options),
                              base::BindOnce(&SendToClientTask::OnAck,
                                             weak_ptr_factory_.GetWeakPtr()));
   }
@@ -801,6 +833,10 @@ void PastePolicyTask::OnPastePolicyCheckComplete(
     return;
   }
   std::move(done_callback_).Run();
+}
+
+bool GlicInvokeTask::ShouldRun() const {
+  return true;
 }
 
 std::optional<GlicTaskType> GlicInvokeTask::GetType() const {
