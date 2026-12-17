@@ -191,11 +191,12 @@ enum class AgentIndicatorState {
   kDone = 3,
 };
 
-// Placement style for the per-tab agent indicator badge.
+// Placement style for the per-tab agent indicator.
 enum class AgentTabIndicatorStyle {
   kRightOfTab = 0,
   kLeftOfFavicon = 1,
   kAroundFavicon = 2,
+  kAroundTab = 3,
 };
 }  // namespace tabs
 #endif  // CHROME_BROWSER_UI_TABS_TAB_ENUMS_H_

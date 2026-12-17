@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/tabs/tab_favicon_theming.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/dotted_icon.h"
+#include "chrome/browser/ui/views/tabs/tab/agent_tab_badge_painter.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/grit/components_scaled_resources.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
@@ -128,6 +129,13 @@ void TabIcon::SetData(const tabs::TabData& data, bool can_paint_to_layer) {
   SetNetworkState(data.network_state);
   SetCrashed(data.is_crashed);
   SetDiscarded(data.should_show_discard_status);
+  const tabs::AgentIndicatorState next_agent_state =
+      data.agent_tab_indicator_style ==
+              tabs::AgentTabIndicatorStyle::kAroundFavicon
+          ? data.agent_indicator_state
+          : tabs::AgentIndicatorState::kNone;
+  const bool agent_state_changed = agent_indicator_state_ != next_agent_state;
+  agent_indicator_state_ = next_agent_state;
   has_tab_data_ = true;
 
   UpdateThrobber();
@@ -138,7 +146,7 @@ void TabIcon::SetData(const tabs::TabData& data, bool can_paint_to_layer) {
     // Loading animation transitioning from on to off.
     loading_animation_start_time_ = base::TimeTicks();
     SchedulePaint();
-  } else if (!was_showing_load && showing_load) {
+  } else if ((!was_showing_load && showing_load) || agent_state_changed) {
     // Loading animation transitioning from off to on. The animation painting
     // function will lazily initialize the data.
     SchedulePaint();
@@ -239,6 +247,13 @@ void TabIcon::OnPaint(gfx::Canvas* canvas) {
       std::min(gfx::kFaviconSize, contents_bounds.width()),
       std::min(gfx::kFaviconSize, contents_bounds.height()));
 
+  if (agent_indicator_state_ != tabs::AgentIndicatorState::kNone &&
+      !should_display_crashed_favicon_ && !was_discard_indicator_shown_ &&
+      GetColorProvider()) {
+    PaintAgentBadgeAndIcon(canvas, icon_bounds);
+    return;
+  }
+
   // Don't paint the attention indicator during the loading animation.
   if (!GetShowingLoadingAnimation() && GetShowingAttentionIndicator() &&
       !should_display_crashed_favicon_) {
@@ -265,6 +280,7 @@ views::PaintInfo::ScaleType TabIcon::GetPaintScaleType() const {
 void TabIcon::OnThemeChanged() {
   views::View::OnThemeChanged();
   crashed_icon_ = gfx::ImageSkia();  // Force recomputation if crashed.
+  cached_agent_badge_favicon_ = gfx::ImageSkia();
   UpdateThemedFavicon();
 }
 
@@ -309,6 +325,39 @@ void TabIcon::PaintAttentionIndicatorAndIcon(gfx::Canvas* canvas,
   indicator_flags.setColor(views::GetCascadingAccentColor(this));
   indicator_flags.setAntiAlias(true);
   canvas->DrawCircle(circle_center, kAttentionIndicatorRadius, indicator_flags);
+}
+
+void TabIcon::PaintAgentBadgeAndIcon(gfx::Canvas* canvas,
+                                     const gfx::Rect& icon_bounds) {
+  TRACE_EVENT0("views", "TabIcon::PaintAgentBadgeAndIcon");
+
+  const gfx::PointF center = gfx::RectF(icon_bounds).CenterPoint();
+  const gfx::RectF badge_rect(center.x() - kAgentTabBadgeSize * 0.5f,
+                              center.y() - kAgentTabBadgeSize * 0.5f,
+                              kAgentTabBadgeSize, kAgentTabBadgeSize);
+  PaintAgentTabBadgeWithContent(
+      canvas, GetColorProvider(), badge_rect, agent_indicator_state_,
+      /*mirror_dot_for_rtl=*/base::i18n::IsRTL(),
+      [this](gfx::Canvas* c, const gfx::Rect& content_rect) {
+        if (GetShowingLoadingAnimation()) {
+          PaintLoadingAnimation(c, content_rect);
+          return;
+        }
+        if (cached_agent_badge_favicon_.isNull()) {
+          gfx::ImageSkia icon = GetIconToPaint();
+          const gfx::Size target_size(kAgentTabBadgeIconSize,
+                                      kAgentTabBadgeIconSize);
+          if (!icon.isNull() && icon.size() != target_size) {
+            icon = gfx::ImageSkiaOperations::CreateResizedImage(
+                icon, skia::ImageOperations::RESIZE_BEST, target_size);
+          }
+          cached_agent_badge_favicon_ = std::move(icon);
+        }
+        if (!cached_agent_badge_favicon_.isNull()) {
+          c->DrawImageInt(cached_agent_badge_favicon_, content_rect.x(),
+                          content_rect.y());
+        }
+      });
 }
 
 void TabIcon::PaintDiscardRingAndIcon(gfx::Canvas* canvas,
@@ -469,6 +518,7 @@ void TabIcon::SetIcon(const ui::ImageModel& icon, bool should_themify_favicon) {
 
   favicon_ = icon;
   should_themify_favicon_ = should_themify_favicon;
+  cached_agent_badge_favicon_ = gfx::ImageSkia();
   UpdateThemedFavicon();
 }
 
@@ -592,6 +642,7 @@ void TabIcon::UpdateThrobber() {
 }
 
 void TabIcon::UpdateThemedFavicon() {
+  cached_agent_badge_favicon_ = gfx::ImageSkia();
   if (!GetWidget()) {
     return;
   }

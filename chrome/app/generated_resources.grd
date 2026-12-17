@@ -8068,6 +8068,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_FAVICON" desc="Radio option to show the agent indicator badge styling around the tab favicon." translateable="false">
         Around favicon
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_TAB" desc="Radio option to show the glowing agent activity outline around the tab instead of a badge indicator." translateable="false">
+        Around tab
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

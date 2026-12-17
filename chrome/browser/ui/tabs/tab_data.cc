@@ -26,10 +26,13 @@
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "base/feature_list.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_tab_controller.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/tabs/features.h"
+#include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -94,6 +97,8 @@ AgentTabIndicatorStyle ToAgentTabIndicatorStyle(
       return AgentTabIndicatorStyle::kLeftOfFavicon;
     case agents::prefs::TabIndicatorStyle::kAroundFavicon:
       return AgentTabIndicatorStyle::kAroundFavicon;
+    case agents::prefs::TabIndicatorStyle::kAroundTab:
+      return AgentTabIndicatorStyle::kAroundTab;
   }
 }
 
@@ -104,6 +109,11 @@ PrefService* GetPrefsForTab(tabs::TabInterface* tab_interface) {
       contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
                : nullptr;
   return profile ? profile->GetPrefs() : nullptr;
+}
+
+bool IsAroundTabIndicatorSupported(const PrefService* prefs) {
+  return base::FeatureList::IsEnabled(tabs::kTabStripUnification) ||
+         (prefs && prefs->GetBoolean(prefs::kVerticalTabsEnabled));
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -142,8 +152,14 @@ AgentIndicatorState ComputeAgentIndicatorState(
 AgentTabIndicatorStyle ComputeAgentTabIndicatorStyle(
     tabs::TabInterface* tab_interface) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  return ToAgentTabIndicatorStyle(
-      agents::prefs::GetTabIndicatorStyle(GetPrefsForTab(tab_interface)));
+  PrefService* const prefs = GetPrefsForTab(tab_interface);
+  agents::prefs::TabIndicatorStyle style =
+      agents::prefs::GetTabIndicatorStyle(prefs);
+  if (style == agents::prefs::TabIndicatorStyle::kAroundTab &&
+      !IsAroundTabIndicatorSupported(prefs)) {
+    style = agents::prefs::kDefaultTabIndicatorStyle;
+  }
+  return ToAgentTabIndicatorStyle(style);
 #else
   return AgentTabIndicatorStyle::kRightOfTab;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -309,10 +325,13 @@ TabDataObserver::TabDataObserver(TabInterface* tab_interface)
                                 base::Unretained(this)));
     if (PrefService* prefs = GetPrefsForTab(tab_interface_)) {
       agent_pref_change_registrar_.Init(prefs);
-      agent_pref_change_registrar_.Add(
-          agents::prefs::kAgentsTabIndicatorStyle,
+      auto on_style_changed =
           base::BindRepeating(&TabDataObserver::OnAgentTabIndicatorStyleChanged,
-                              base::Unretained(this)));
+                              base::Unretained(this));
+      agent_pref_change_registrar_.Add(agents::prefs::kAgentsTabIndicatorStyle,
+                                       on_style_changed);
+      agent_pref_change_registrar_.Add(prefs::kVerticalTabsEnabled,
+                                       on_style_changed);
     }
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

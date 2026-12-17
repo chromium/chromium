@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -610,7 +612,8 @@ class TabDataObserverAgentActivityBrowserTest
  public:
   TabDataObserverAgentActivityBrowserTest() {
     if (GetParam()) {
-      scoped_feature_list_.InitAndEnableFeature(features::kAgents);
+      scoped_feature_list_.InitWithFeatures({features::kAgents},
+                                            {tabs::kTabStripUnification});
     } else {
       scoped_feature_list_.InitAndDisableFeature(features::kAgents);
     }
@@ -778,6 +781,34 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
   EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
             TabAlert::kPipPlaying);
+
+  // Under classic horizontal tabs (kTabStripUnification disabled and
+  // kVerticalTabsEnabled false), kAroundTab falls back to kRightOfTab so
+  // classic Tab keeps rendering the right-side agent badge. Enabling vertical
+  // tabs immediately activates kAroundTab and surfaces kPipPlaying instead.
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kAroundTab));
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kRightOfTab);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kAgentWorking);
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled,
+                                                  true);
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kAroundTab);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kPipPlaying);
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled,
+                                                  false);
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kRightOfTab);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kAgentWorking);
 
   browser()->GetProfile()->GetPrefs()->SetInteger(
       agents::prefs::kAgentsTabIndicatorStyle,

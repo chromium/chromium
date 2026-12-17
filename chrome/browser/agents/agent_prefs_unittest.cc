@@ -74,6 +74,9 @@ TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
   prefs_.SetInteger(kAgentsTabIndicatorStyle,
                     static_cast<int>(TabIndicatorStyle::kAroundFavicon));
   EXPECT_EQ(TabIndicatorStyle::kAroundFavicon, GetTabIndicatorStyle(&prefs_));
+  prefs_.SetInteger(kAgentsTabIndicatorStyle,
+                    static_cast<int>(TabIndicatorStyle::kAroundTab));
+  EXPECT_EQ(TabIndicatorStyle::kAroundTab, GetTabIndicatorStyle(&prefs_));
   prefs_.SetInteger(kAgentsTabIndicatorStyle, -1);
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
   prefs_.SetInteger(kAgentsTabIndicatorStyle,

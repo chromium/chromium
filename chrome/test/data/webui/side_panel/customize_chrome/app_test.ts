@@ -37,6 +37,7 @@ function installToolbarHandlerMock() {
     hoverBehavior: AgentHoverBehavior.kOff,
     hoverDelay: {microseconds: 300000n},
     tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+    aroundTabIndicatorSupported: false,
   };
   toolbarHandler.setResultFor(
       'getAgentSettings', Promise.resolve({settings: agentSettings}));

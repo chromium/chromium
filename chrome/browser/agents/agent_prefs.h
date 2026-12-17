@@ -44,7 +44,8 @@ enum class TabIndicatorStyle {
   kRightOfTab = 0,
   kLeftOfFavicon = 1,
   kAroundFavicon = 2,
-  kMaxValue = kAroundFavicon,
+  kAroundTab = 3,
+  kMaxValue = kAroundTab,
 };
 
 // Boolean preference controlling whether agent permission requests are

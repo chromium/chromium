@@ -30,6 +30,7 @@ suite('CustomizeAgentsTest', () => {
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 300000n},
         tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+        aroundTabIndicatorSupported: true,
       },
       isCustomized: boolean = false) {
     handler.setResultFor(
@@ -76,6 +77,7 @@ suite('CustomizeAgentsTest', () => {
           hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
           hoverDelay: {microseconds: 600000n},
           tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
+          aroundTabIndicatorSupported: true,
         },
         /*isCustomized=*/ false);
     await microtasksFinished();
@@ -135,6 +137,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 600000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
+      aroundTabIndicatorSupported: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -180,7 +183,7 @@ suite('CustomizeAgentsTest', () => {
         AgentHoverBehavior.kOff, handler.getArgs('setAgentHoverBehavior')[0]);
     assertTrue(delayRow.hidden);
 
-    // Select Around favicon tab indicator style.
+    // Select Around favicon, then Around tab indicator styles.
     tabIndicatorGroup
         .querySelector<CrRadioButtonElement>(
             'cr-radio-button[name="around-favicon"]')!.click();
@@ -189,6 +192,15 @@ suite('CustomizeAgentsTest', () => {
     assertEquals(
         AgentTabIndicatorStyle.kAroundFavicon,
         handler.getArgs('setAgentTabIndicatorStyle')[0]);
+
+    tabIndicatorGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="around-tab"]')!.click();
+    await microtasksFinished();
+    assertEquals(2, handler.getCallCount('setAgentTabIndicatorStyle'));
+    assertEquals(
+        AgentTabIndicatorStyle.kAroundTab,
+        handler.getArgs('setAgentTabIndicatorStyle')[1]);
 
     // Clicking Reset to default calls resetAgentSettingsToDefault() and not
     // Toolbar's resetToDefault().
@@ -207,6 +219,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 500000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -216,6 +229,8 @@ suite('CustomizeAgentsTest', () => {
     assertEquals('left', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-permanent', hoverGroup.selected);
     assertEquals('right-of-tab', tabIndicatorGroup.selected);
+    assertFalse(!!tabIndicatorGroup.querySelector(
+        'cr-radio-button[name="around-tab"]'));
     assertFalse(delayRow.hidden);
     assertEquals(5, delaySlider.value);
     assertEquals('0.5s', delayValue.textContent.trim());
@@ -239,6 +254,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 800000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kAroundFavicon,
+      aroundTabIndicatorSupported: false,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -252,6 +268,7 @@ suite('CustomizeAgentsTest', () => {
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 200000n},
         tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+        aroundTabIndicatorSupported: false,
       },
     });
     await microtasksFinished();
@@ -288,6 +305,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 400000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
     });
     await microtasksFinished();
 
@@ -308,6 +326,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 900000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -330,6 +349,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 100000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -351,6 +371,7 @@ suite('CustomizeAgentsTest', () => {
       hoverBehavior: AgentHoverBehavior.kOff,
       hoverDelay: {microseconds: 300000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();

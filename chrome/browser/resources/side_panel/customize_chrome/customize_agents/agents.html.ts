@@ -133,6 +133,11 @@ export function getHtml(this: AgentsElement) {
       <cr-radio-button name="around-favicon"
           label="$i18n{agentsTabIndicatorAroundFavicon}">
       </cr-radio-button>
+      ${this.agentAroundTabSupported_ ? html`
+        <cr-radio-button name="around-tab"
+            label="$i18n{agentsTabIndicatorAroundTab}">
+        </cr-radio-button>
+      ` : ''}
     </cr-radio-group>
   </div>
 </div>

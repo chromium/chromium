@@ -8,6 +8,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "components/performance_manager/public/features.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_network_state.h"
@@ -88,6 +89,9 @@ class TabIcon : public views::View, public views::AnimationDelegateViews {
   int GetIncreasedDiscardIndicatorRadiusForTesting() const {
     return increased_discard_indicator_radius_;
   }
+  tabs::AgentIndicatorState GetAgentIndicatorStateForTesting() const {
+    return agent_indicator_state_;
+  }
 
   // Called by the parent view when the width available to draw the tab icon
   // changes, to determine whether to increase the discard indicator radius.
@@ -116,6 +120,11 @@ class TabIcon : public views::View, public views::AnimationDelegateViews {
   void PaintAttentionIndicatorAndIcon(gfx::Canvas* canvas,
                                       const gfx::ImageSkia& icon,
                                       const gfx::Rect& bounds);
+
+  // Paints the rounded-square agent badge around the tab's favicon (or behind
+  // a centered 12x12 loading throbber while loading).
+  void PaintAgentBadgeAndIcon(gfx::Canvas* canvas,
+                              const gfx::Rect& icon_bounds);
 
   // Paints a dimmed and shrunken favicon surrounded by the discard ring
   void PaintDiscardRingAndIcon(gfx::Canvas* canvas,
@@ -225,6 +234,12 @@ class TabIcon : public views::View, public views::AnimationDelegateViews {
 
   // The amount to increase the size of the discard ring by.
   int increased_discard_indicator_radius_ = kIncreasedDiscardIndicatorRadiusDp;
+
+  tabs::AgentIndicatorState agent_indicator_state_ =
+      tabs::AgentIndicatorState::kNone;
+  // Cached 12x12 resized favicon drawn inside the agent badge, invalidated when
+  // the favicon or theme changes.
+  gfx::ImageSkia cached_agent_badge_favicon_;
 
   PrefChangeRegistrar local_state_registrar_;
 };

@@ -111,8 +111,10 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "components/prefs/pref_service.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 class TestWebContentsObserver : public content::WebContentsObserver {
@@ -3746,6 +3748,7 @@ class TabViewAgentActivityTest : public TabViewTest {
   void SetAgentActivityState(TabView* tab, tabs::AgentActivityState state) {
     tabs::TabData data = tab->data();
     data.agent_activity_state = state;
+    data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kAroundTab;
     tab->SetDataForTesting(data);
   }
 
@@ -3928,6 +3931,9 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
 
   const tabs::TabHandle target_handle =
       tab_strip_model()->GetTabAtIndex(1)->GetHandle();
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kAroundTab));
   agents::Agent::Conversation::Task task;
   task.title = u"Task";
   task.permissions.allowed_read_tabs = {target_handle};
@@ -4097,7 +4103,7 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityNewPinnedPillTest,
 }
 
 IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
-                       LeadingAgentIndicatorLayoutAndPriority) {
+                       LeadingAndFaviconAgentIndicatorLayoutAndPriority) {
   AppendTab();
   WaitForContainerAnimations(unpinned_collection_node());
 
@@ -4113,10 +4119,12 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   ASSERT_TRUE(alert_indicator);
 
   // kLeftOfFavicon: renders leading agent badge to the left of the favicon,
-  // shifts favicon and title right, and coexists with kAudioPlaying.
+  // shifts favicon and title right, suppresses the tab outline, and coexists
+  // with kAudioPlaying.
   tabs::TabData data = tab->data();
   data.title = u"Agent Tab";
   data.should_display_favicon = true;
+  data.agent_activity_state = tabs::AgentActivityState::kWorking;
   data.agent_indicator_state = tabs::AgentIndicatorState::kWorking;
   data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kLeftOfFavicon;
   data.alert_state = tabs::TabAlert::kAudioPlaying;
@@ -4126,16 +4134,59 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   EXPECT_TRUE(agent_indicator->GetVisible());
   EXPECT_TRUE(icon->GetVisible());
   EXPECT_TRUE(alert_indicator->GetVisible());
+  EXPECT_FALSE(tab->HasAgentActivityEffect());
+  EXPECT_EQ(tabs::AgentIndicatorState::kNone,
+            icon->GetAgentIndicatorStateForTesting());
   EXPECT_LT(agent_indicator->bounds().right(),
             icon->bounds().x() + icon->GetInsets().left());
   EXPECT_LT(icon->bounds().right(), title->bounds().x());
 
-  // kRightOfTab: leading badge is hidden.
+  // kAroundFavicon: hides leading badge, routes badge styling to TabIcon, and
+  // keeps the tab outline suppressed.
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kAroundFavicon;
+  tab->SetDataForTesting(data);
+  RunScheduledLayouts();
+
+  EXPECT_FALSE(agent_indicator->GetVisible());
+  EXPECT_TRUE(icon->GetVisible());
+  EXPECT_TRUE(alert_indicator->GetVisible());
+  EXPECT_FALSE(tab->HasAgentActivityEffect());
+  EXPECT_EQ(tabs::AgentIndicatorState::kWorking,
+            icon->GetAgentIndicatorStateForTesting());
+
+  // kRightOfTab: neither leading badge, TabIcon badge, nor tab outline is
+  // active.
   data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kRightOfTab;
   tab->SetDataForTesting(data);
   RunScheduledLayouts();
 
   EXPECT_FALSE(agent_indicator->GetVisible());
+  EXPECT_FALSE(tab->HasAgentActivityEffect());
+  EXPECT_EQ(tabs::AgentIndicatorState::kNone,
+            icon->GetAgentIndicatorStateForTesting());
+
+  // kAroundTab: shows the glowing tab outline while suppressing both leading
+  // and favicon badge indicators.
+  {
+    const gfx::AnimationTestApi::PrefersReducedMotionResetter
+        reduced_motion_on =
+            gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+    data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kAroundTab;
+    tab->SetDataForTesting(data);
+    RunScheduledLayouts();
+
+    EXPECT_FALSE(agent_indicator->GetVisible());
+    EXPECT_EQ(tabs::AgentIndicatorState::kNone,
+              icon->GetAgentIndicatorStateForTesting());
+    EXPECT_TRUE(tab->HasAgentActivityEffect());
+
+    // Switching back away from kAroundTab clears the tab outline immediately
+    // under reduced motion.
+    data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kRightOfTab;
+    tab->SetDataForTesting(data);
+    RunScheduledLayouts();
+    EXPECT_FALSE(tab->HasAgentActivityEffect());
+  }
 
   // Pinned tabs under kLeftOfFavicon: favicon takes priority over leading
   // badge.

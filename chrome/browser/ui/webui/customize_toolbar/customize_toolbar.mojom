@@ -97,11 +97,12 @@ enum AgentHoverBehavior {
   kOpenFlyoutPermanent,
 };
 
-// Placement style for the per-tab agent indicator badge.
+// Placement style for the per-tab agent indicator.
 enum AgentTabIndicatorStyle {
   kRightOfTab,
   kLeftOfFavicon,
   kAroundFavicon,
+  kAroundTab,
 };
 
 // Current agent entry-point customization settings for the profile.
@@ -113,6 +114,9 @@ struct AgentSettings {
   // Hover delay duration, clamped to [0ms, 1000ms].
   mojo_base.mojom.TimeDelta hover_delay;
   AgentTabIndicatorStyle tab_indicator_style;
+  // Whether the "Around tab" indicator style is supported in the current tab
+  // strip mode (unified horizontal tab strip or vertical tabs).
+  bool around_tab_indicator_supported;
 };
 
 // Used by the WebUI page to bootstrap bidirectional communication.

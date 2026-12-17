@@ -511,6 +511,24 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
+  // Without vertical tabs or kTabStripUnification, kAroundTab is unsupported:
+  // writes are ignored and a stored kAroundTab pref falls back to kRightOfTab.
+  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundTab);
+  expect_agents_customized(false);
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kRightOfTab,
+            agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
+
+  // Enabling vertical tabs unlocks kAroundTab and persists changes cleanly.
+  profile()->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled, true);
+  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundTab);
+  expect_agents_customized(true);
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kAroundTab,
+            agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
+  profile()->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled, false);
+  expect_agents_customized(false);
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+
   handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kLeftOfFavicon);
   expect_agents_customized(true);
   EXPECT_EQ(agents::prefs::TabIndicatorStyle::kLeftOfFavicon,

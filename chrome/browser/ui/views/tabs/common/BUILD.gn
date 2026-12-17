@@ -265,7 +265,11 @@ source_set("browser_tests") {
   ]
 
   if (enable_extensions_core) {
-    deps += [ "//chrome/browser/agents" ]
+    deps += [
+      "//chrome/browser/agents",
+      "//chrome/browser/agents:prefs",
+      "//components/prefs",
+    ]
   }
 
   if (use_ozone) {

@@ -322,6 +322,8 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_LEFT_OF_FAVICON},
       {"agentsTabIndicatorAroundFavicon",
        IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_FAVICON},
+      {"agentsTabIndicatorAroundTab",
+       IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_TAB},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 

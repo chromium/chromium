@@ -83,12 +83,14 @@ const TAB_INDICATOR_NAME_TO_ENUM: Record<string, AgentTabIndicatorStyle> = {
   'right-of-tab': AgentTabIndicatorStyle.kRightOfTab,
   'left-of-favicon': AgentTabIndicatorStyle.kLeftOfFavicon,
   'around-favicon': AgentTabIndicatorStyle.kAroundFavicon,
+  'around-tab': AgentTabIndicatorStyle.kAroundTab,
 };
 
 const TAB_INDICATOR_ENUM_TO_NAME: Record<AgentTabIndicatorStyle, string> = {
   [AgentTabIndicatorStyle.kRightOfTab]: 'right-of-tab',
   [AgentTabIndicatorStyle.kLeftOfFavicon]: 'left-of-favicon',
   [AgentTabIndicatorStyle.kAroundFavicon]: 'around-favicon',
+  [AgentTabIndicatorStyle.kAroundTab]: 'around-tab',
 };
 
 export interface AgentsElement {
@@ -120,6 +122,7 @@ export class AgentsElement extends AgentsElementBase {
       agentHoverBehavior_: {type: Number},
       agentHoverDelayMs_: {type: Number},
       agentTabIndicatorStyle_: {type: Number},
+      agentAroundTabSupported_: {type: Boolean},
     };
   }
 
@@ -141,6 +144,7 @@ export class AgentsElement extends AgentsElementBase {
   private accessor agentHoverDelayMs_: number = 300;
   private accessor agentTabIndicatorStyle_: AgentTabIndicatorStyle =
       AgentTabIndicatorStyle.kRightOfTab;
+  protected accessor agentAroundTabSupported_: boolean = false;
 
   constructor() {
     super();
@@ -200,6 +204,10 @@ export class AgentsElement extends AgentsElementBase {
   }
 
   protected getAgentTabIndicatorStyleName_(): string {
+    if (!this.agentAroundTabSupported_ &&
+        this.agentTabIndicatorStyle_ === AgentTabIndicatorStyle.kAroundTab) {
+      return TAB_INDICATOR_ENUM_TO_NAME[AgentTabIndicatorStyle.kRightOfTab];
+    }
     return TAB_INDICATOR_ENUM_TO_NAME[this.agentTabIndicatorStyle_];
   }
 
@@ -299,6 +307,7 @@ export class AgentsElement extends AgentsElementBase {
     this.agentSidePanelPosition_ = settings.sidePanelPosition;
     this.agentHoverBehavior_ = settings.hoverBehavior;
     this.agentTabIndicatorStyle_ = settings.tabIndicatorStyle;
+    this.agentAroundTabSupported_ = settings.aroundTabIndicatorSupported;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(
         '#agentHoverDelaySlider');

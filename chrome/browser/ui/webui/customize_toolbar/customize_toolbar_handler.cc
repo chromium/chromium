@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -331,6 +332,8 @@ ToMojoTabIndicatorStyle(agents::prefs::TabIndicatorStyle style) {
       return MojoStyle::kLeftOfFavicon;
     case agents::prefs::TabIndicatorStyle::kAroundFavicon:
       return MojoStyle::kAroundFavicon;
+    case agents::prefs::TabIndicatorStyle::kAroundTab:
+      return MojoStyle::kAroundTab;
   }
   NOTREACHED();
 }
@@ -345,6 +348,8 @@ agents::prefs::TabIndicatorStyle FromMojoTabIndicatorStyle(
       return agents::prefs::TabIndicatorStyle::kLeftOfFavicon;
     case MojoStyle::kAroundFavicon:
       return agents::prefs::TabIndicatorStyle::kAroundFavicon;
+    case MojoStyle::kAroundTab:
+      return agents::prefs::TabIndicatorStyle::kAroundTab;
   }
   NOTREACHED();
 }
@@ -395,6 +400,8 @@ CustomizeToolbarHandler::CustomizeToolbarHandler(
     pref_change_registrar_.Add(agents::prefs::kAgentsHoverDelayMs,
                                on_agent_settings_changed);
     pref_change_registrar_.Add(agents::prefs::kAgentsTabIndicatorStyle,
+                               on_agent_settings_changed);
+    pref_change_registrar_.Add(prefs::kVerticalTabsEnabled,
                                on_agent_settings_changed);
   }
 }
@@ -747,8 +754,14 @@ void CustomizeToolbarHandler::SetAgentTabIndicatorStyle(
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
+  const agents::prefs::TabIndicatorStyle pref_style =
+      FromMojoTabIndicatorStyle(style);
+  if (pref_style == agents::prefs::TabIndicatorStyle::kAroundTab &&
+      !IsAroundTabIndicatorSupported()) {
+    return;
+  }
   prefs()->SetInteger(agents::prefs::kAgentsTabIndicatorStyle,
-                      static_cast<int>(FromMojoTabIndicatorStyle(style)));
+                      static_cast<int>(pref_style));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -785,11 +798,22 @@ bool CustomizeToolbarHandler::IsAgentsEnabled() const {
              web_contents_->GetBrowserContext())) != nullptr;
 }
 
+bool CustomizeToolbarHandler::IsAroundTabIndicatorSupported() const {
+  return base::FeatureList::IsEnabled(tabs::kTabStripUnification) ||
+         prefs()->GetBoolean(prefs::kVerticalTabsEnabled);
+}
+
 bool CustomizeToolbarHandler::IsAgentsCustomized() const {
   if (!IsAgentsEnabled()) {
     return false;
   }
   const PrefService* pref_service = prefs();
+  agents::prefs::TabIndicatorStyle indicator_style =
+      agents::prefs::GetTabIndicatorStyle(pref_service);
+  if (indicator_style == agents::prefs::TabIndicatorStyle::kAroundTab &&
+      !IsAroundTabIndicatorSupported()) {
+    indicator_style = agents::prefs::kDefaultTabIndicatorStyle;
+  }
   return agents::prefs::GetEntryPointPosition(pref_service) !=
              agents::prefs::kDefaultEntryPointPosition ||
          agents::prefs::GetLeftClickAction(pref_service) !=
@@ -800,13 +824,19 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
              agents::prefs::kDefaultHoverBehavior ||
          agents::prefs::GetHoverDelay(pref_service) !=
              base::Milliseconds(agents::prefs::kDefaultHoverDelayMs) ||
-         agents::prefs::GetTabIndicatorStyle(pref_service) !=
-             agents::prefs::kDefaultTabIndicatorStyle;
+         indicator_style != agents::prefs::kDefaultTabIndicatorStyle;
 }
 
 side_panel::customize_chrome::mojom::AgentSettingsPtr
 CustomizeToolbarHandler::BuildAgentSettings() const {
   const PrefService* pref_service = prefs();
+  const bool around_tab_supported = IsAroundTabIndicatorSupported();
+  agents::prefs::TabIndicatorStyle indicator_style =
+      agents::prefs::GetTabIndicatorStyle(pref_service);
+  if (indicator_style == agents::prefs::TabIndicatorStyle::kAroundTab &&
+      !around_tab_supported) {
+    indicator_style = agents::prefs::kDefaultTabIndicatorStyle;
+  }
   return side_panel::customize_chrome::mojom::AgentSettings::New(
       ToMojoEntryPointPosition(
           agents::prefs::GetEntryPointPosition(pref_service)),
@@ -815,8 +845,7 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
           agents::prefs::IsSidePanelRightAligned(pref_service)),
       ToMojoHoverBehavior(agents::prefs::GetHoverBehavior(pref_service)),
       agents::prefs::GetHoverDelay(pref_service),
-      ToMojoTabIndicatorStyle(
-          agents::prefs::GetTabIndicatorStyle(pref_service)));
+      ToMojoTabIndicatorStyle(indicator_style), around_tab_supported);
 }
 
 PrefService* CustomizeToolbarHandler::prefs() const {

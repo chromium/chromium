@@ -1491,7 +1491,11 @@ bool TabView::HasAgentActivityEffect() const {
 }
 
 void TabView::UpdateAgentActivityEffect() {
-  tabs::AgentActivityState effective_state = tab_data_.agent_activity_state;
+  tabs::AgentActivityState effective_state =
+      tab_data_.agent_tab_indicator_style ==
+              tabs::AgentTabIndicatorStyle::kAroundTab
+          ? tab_data_.agent_activity_state
+          : tabs::AgentActivityState::kNone;
   // On active horizontal tabs, the bottom outer glow is clipped at the toolbar
   // edge, so suppress viewing animation until the tab becomes inactive.
   if (orientation_ == TabStripOrientation::kHorizontal && active_ &&
