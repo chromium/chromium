@@ -23,6 +23,7 @@ import './wallpaper_search/wallpaper_search.js';
 
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
+import type {CrPageSelectorElement} from 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
 import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -40,6 +41,7 @@ const SECTION_TO_SELECTOR = {
   [CustomizeChromeSection.kUnspecified]: '',
   [CustomizeChromeSection.kAppearance]: '#appearance',
   [CustomizeChromeSection.kShortcuts]: '#shortcuts',
+  [CustomizeChromeSection.kPresets]: '#presets',
   [CustomizeChromeSection.kModules]: '#modules',
   [CustomizeChromeSection.kFooter]: '#footer',
 };
@@ -128,6 +130,7 @@ export class AppElement extends AppElementBase {
 
   private listenerIds_: number[] = [];
   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
+  private scrollRequestId_: number = 0;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -173,6 +176,7 @@ export class AppElement extends AppElementBase {
   override disconnectedCallback() {
     super.disconnectedCallback();
 
+    this.scrollRequestId_++;
     for (const id of this.listenerIds_) {
       assert(this.apiProxy_.callbackRouter.removeListener(id));
     }
@@ -200,6 +204,7 @@ export class AppElement extends AppElementBase {
   }
 
   private onScrollToSection_(section: CustomizeChromeSection) {
+    this.scrollRequestId_++;
     if (section === CustomizeChromeSection.kWallpaperSearch) {
       this.onWallpaperSearchSelect_();
       return;
@@ -214,29 +219,43 @@ export class AppElement extends AppElementBase {
     }
 
     const selector = SECTION_TO_SELECTOR[section];
+    this.scrollToOverviewSection_(selector, this.scrollRequestId_);
+  }
+
+  private async scrollToOverviewSection_(selector: string, requestId: number) {
+    await this.updateComplete;
+    if (requestId !== this.scrollRequestId_) {
+      return;
+    }
+
     const element = this.shadowRoot.querySelector(selector);
     if (!element) {
       return;
     }
 
-    this.page_ = CustomizeChromePage.OVERVIEW;
+    if (this.page_ !== CustomizeChromePage.OVERVIEW) {
+      this.page_ = CustomizeChromePage.OVERVIEW;
+      await this.updateComplete;
+    }
+
+    const container =
+        this.shadowRoot.querySelector<CrPageSelectorElement>('#container');
+    assert(container);
+    await container.updateComplete;
     element.scrollIntoView({behavior: 'auto'});
   }
 
-
   private onAttachedTabStateUpdated_(newTabPageType: NewTabPageType) {
     this.attachedTabStateReceived_ = true;
-    if (this.newTabPageType_ === newTabPageType) {
-      return;
-    }
+    if (this.newTabPageType_ !== newTabPageType) {
+      this.newTabPageType_ = newTabPageType;
 
-    this.newTabPageType_ = newTabPageType;
-
-    // Since some pages aren't supported in non first party mode,
-    // change the section back to the overview.
-    if (!this.isSourceTabFirstPartyNtp_() &&
-        !this.pageSupportedOnNonFirstPartyNtps()) {
-      this.page_ = CustomizeChromePage.OVERVIEW;
+      // Since some pages aren't supported in non first party mode,
+      // change the section back to the overview.
+      if (!this.isSourceTabFirstPartyNtp_() &&
+          !this.pageSupportedOnNonFirstPartyNtps()) {
+        this.page_ = CustomizeChromePage.OVERVIEW;
+      }
     }
   }
 

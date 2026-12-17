@@ -1721,6 +1721,12 @@ export class AppElement extends AppElementBase {
     this.setCustomizeChromeSidePanelVisible_(this.showCustomize_);
   }
 
+  protected onManagePresetsClick_() {
+    this.customizeButtonsHandler_.setCustomizeChromeSidePanelVisible(
+        /*visible=*/ true, CustomizeChromeSection.kPresets,
+        SidePanelOpenTrigger.kNewTabPage);
+  }
+
   private setCustomizeChromeSidePanelVisible_(visible: boolean) {
     let section: CustomizeChromeSection = CustomizeChromeSection.kUnspecified;
     switch (this.selectedCustomizeDialogPage_) {

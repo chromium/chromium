@@ -43,7 +43,9 @@ struct EnumTraits<side_panel::mojom::CustomizeChromeSection,
            {CustomizeChromeSection::kToolbar,
             side_panel::mojom::CustomizeChromeSection::kToolbar},
            {CustomizeChromeSection::kFooter,
-            side_panel::mojom::CustomizeChromeSection::kFooter}});
+            side_panel::mojom::CustomizeChromeSection::kFooter},
+           {CustomizeChromeSection::kPresets,
+            side_panel::mojom::CustomizeChromeSection::kPresets}});
 
   static constexpr auto kFromMojomMap =
       base::MakeFixedFlatMap<side_panel::mojom::CustomizeChromeSection,

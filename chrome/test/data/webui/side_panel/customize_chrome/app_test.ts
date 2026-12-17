@@ -895,6 +895,99 @@ suite('AppTest', () => {
             !!customizeChromeApp.shadowRoot.querySelector('#presets'));
       }
     });
+
+    test(
+        'scrollToSection kPresets switches from subpage to overview before ' +
+            'scrolling',
+        async () => {
+          callbackRouter.attachedTabStateUpdated(
+              NewTabPageType.kFirstPartyWebUI);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+
+          const presets =
+              customizeChromeApp.shadowRoot.querySelector('#presets');
+          assertTrue(!!presets);
+          let overviewSelectedAtScroll = false;
+          let scrollCount = 0;
+          presets.scrollIntoView = () => {
+            scrollCount++;
+            overviewSelectedAtScroll =
+                customizeChromeApp.$.overviewPage.classList.contains(
+                    'selected');
+          };
+
+          customizeChromeApp.$.appearanceElement.dispatchEvent(
+              new Event('edit-theme-click'));
+          await microtasksFinished();
+          assertFalse(
+              customizeChromeApp.$.overviewPage.classList.contains('selected'));
+
+          callbackRouter.scrollToSection(CustomizeChromeSection.kPresets);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+
+          assertEquals(1, scrollCount);
+          assertTrue(overviewSelectedAtScroll);
+          assertTrue(
+              customizeChromeApp.$.overviewPage.classList.contains('selected'));
+        });
+
+    test(
+        'scrollToSection kPresets waits for render after ' +
+            'attachedTabStateUpdated',
+        async () => {
+          const origScrollIntoView = Element.prototype.scrollIntoView;
+          const scrolledElements: Element[] = [];
+          Element.prototype.scrollIntoView = function(this: Element) {
+            scrolledElements.push(this);
+          };
+          try {
+            assertFalse(
+                !!customizeChromeApp.shadowRoot.querySelector('#presets'));
+            callbackRouter.attachedTabStateUpdated(
+                NewTabPageType.kFirstPartyWebUI);
+            callbackRouter.scrollToSection(CustomizeChromeSection.kPresets);
+            await callbackRouter.$.flushForTesting();
+            await microtasksFinished();
+
+            const presets =
+                customizeChromeApp.shadowRoot.querySelector('#presets');
+            assertTrue(!!presets);
+            assertEquals(1, scrolledElements.length);
+            assertEquals(presets, scrolledElements[0]);
+          } finally {
+            Element.prototype.scrollIntoView = origScrollIntoView;
+          }
+        });
+
+    test(
+        'later scrollToSection supersedes an earlier in-flight scroll',
+        async () => {
+          callbackRouter.attachedTabStateUpdated(
+              NewTabPageType.kFirstPartyWebUI);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+
+          const presets =
+              customizeChromeApp.shadowRoot.querySelector('#presets');
+          const modules =
+              customizeChromeApp.shadowRoot.querySelector('#modules');
+          assertTrue(!!presets);
+          assertTrue(!!modules);
+
+          const scrolledElements: Element[] = [];
+          presets.scrollIntoView = () => scrolledElements.push(presets);
+          modules.scrollIntoView = () => scrolledElements.push(modules);
+
+          callbackRouter.scrollToSection(CustomizeChromeSection.kPresets);
+          callbackRouter.scrollToSection(CustomizeChromeSection.kModules);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+
+          assertEquals(1, scrolledElements.length);
+          assertEquals(modules, scrolledElements[0]);
+        });
   });
 
   suite('AgentsCustomizationDisabled', () => {

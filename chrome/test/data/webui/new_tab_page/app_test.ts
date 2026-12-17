@@ -7149,6 +7149,34 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
+        'preset chip manage-presets-click opens Customize Chrome presets ' +
+            'section',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+          });
+          await recreateApp();
+
+          const presetChip = app.shadowRoot.querySelector('ntp-preset-chip');
+          assertTrue(!!presetChip);
+          presetChip.dispatchEvent(new Event('manage-presets-click'));
+
+          assertEquals(
+              1,
+              customizeButtonsHandler.getCallCount(
+                  'setCustomizeChromeSidePanelVisible'));
+          assertDeepEquals(
+              [
+                true,
+                CustomizeChromeSection.kPresets,
+                SidePanelOpenTrigger.kNewTabPage,
+              ],
+              customizeButtonsHandler.getArgs(
+                  'setCustomizeChromeSidePanelVisible')[0]);
+          assertEquals(0, metrics.count('NewTabPage.CustomizeChromeOpened'));
+        });
+
+    test(
         'focus mode toggle is not rendered when widgetPlatformEnabled is false',
         async () => {
           loadTimeData.overrideValues({

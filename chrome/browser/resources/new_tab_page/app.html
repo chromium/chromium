@@ -36,7 +36,8 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
       ` : ''}
       ${this.lazyRender_ && this.widgetPlatformEnabled_ ? html`
         <ntp-preset-chip id="presetChip"
-            ?show-background-image="${this.showBackgroundImage_}">
+            ?show-background-image="${this.showBackgroundImage_}"
+            @manage-presets-click="${this.onManagePresetsClick_}">
         </ntp-preset-chip>
         <ntp-focus-mode-toggle id="focusModeToggle"
             ?focus-mode="${this.focusModeEnabled_}"

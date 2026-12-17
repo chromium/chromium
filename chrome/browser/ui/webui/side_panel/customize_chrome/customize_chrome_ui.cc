@@ -526,10 +526,6 @@ void CustomizeChromeUI::CreatePageHandler(
       std::move(pending_page_handler), std::move(pending_page),
       NtpCustomBackgroundServiceFactory::GetForProfile(profile_), web_contents_,
       module_id_details_);
-  if (section_.has_value()) {
-    customize_chrome_page_handler_->ScrollToSection(*section_);
-    section_.reset();
-  }
   if (!source_tab_url_.is_empty()) {
     customize_chrome_page_handler_->AttachedTabStateUpdated(source_tab_url_);
   }
@@ -537,6 +533,10 @@ void CustomizeChromeUI::CreatePageHandler(
     customize_chrome_page_handler_->UpdateThemeEditable(
         is_theme_editable_.value());
     is_theme_editable_.reset();
+  }
+  if (section_.has_value()) {
+    customize_chrome_page_handler_->ScrollToSection(*section_);
+    section_.reset();
   }
 }
 

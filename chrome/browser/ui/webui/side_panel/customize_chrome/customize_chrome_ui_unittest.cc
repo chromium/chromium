@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,7 +16,10 @@
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom.h"
+#include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
@@ -27,6 +31,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/network/network_handler_test_helper.h"
@@ -60,6 +65,49 @@ class MockWidgetPlatformPage : public ntp::widget_platform::mojom::Page {
 
  private:
   mojo::Receiver<ntp::widget_platform::mojom::Page> receiver_{this};
+};
+
+class MockCustomizeChromePage : public side_panel::mojom::CustomizeChromePage {
+ public:
+  MockCustomizeChromePage() = default;
+  ~MockCustomizeChromePage() override = default;
+
+  mojo::PendingRemote<side_panel::mojom::CustomizeChromePage>
+  BindAndGetRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  MOCK_METHOD(void,
+              SetModulesSettings,
+              (std::vector<side_panel::mojom::ModuleSettingsPtr>, bool, bool),
+              (override));
+  MOCK_METHOD(void,
+              SetMostVisitedSettings,
+              (const std::vector<ntp_tiles::mojom::TileType>&,
+               bool,
+               bool,
+               const std::vector<ntp_tiles::mojom::TileType>&),
+              (override));
+  MOCK_METHOD(void, SetTheme, (side_panel::mojom::ThemePtr), (override));
+  MOCK_METHOD(void, SetThemeEditable, (bool), (override));
+  MOCK_METHOD(void, ScrollToSection, (CustomizeChromeSection), (override));
+  MOCK_METHOD(void,
+              AttachedTabStateUpdated,
+              (side_panel::mojom::NewTabPageType),
+              (override));
+  MOCK_METHOD(void,
+              NtpManagedByNameUpdated,
+              (const std::string&, const std::string&),
+              (override));
+  MOCK_METHOD(void,
+              SetFooterSettings,
+              (bool, bool, side_panel::mojom::ManagementNoticeStatePtr),
+              (override));
+
+ private:
+  mojo::Receiver<side_panel::mojom::CustomizeChromePage> receiver_{this};
 };
 
 class CustomizeChromeUITest : public ChromeRenderViewHostTestHarness {
@@ -173,6 +221,35 @@ TEST_F(CustomizeChromeUITest,
   customize_chrome_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
   factory.FlushForTesting();
   EXPECT_FALSE(factory.is_connected());
+}
+
+TEST_F(CustomizeChromeUITest,
+       CreatePageHandlerFlushesStateBeforeScrollToSection) {
+  // Queue a scroll before tab state and editability, matching
+  // SidePanelControllerViews::CreateCustomizeChromeView.
+  customize_chrome_ui()->ScrollToSection(CustomizeChromeSection::kPresets);
+  customize_chrome_ui()->AttachedTabStateUpdated(
+      GURL(chrome::kChromeUINewTabPageURL));
+  customize_chrome_ui()->UpdateThemeEditable(true);
+
+  mojo::Remote<side_panel::mojom::CustomizeChromePageHandlerFactory> factory;
+  customize_chrome_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+
+  testing::StrictMock<MockCustomizeChromePage> mock_page;
+  mojo::Remote<side_panel::mojom::CustomizeChromePageHandler> handler;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_page,
+                AttachedTabStateUpdated(
+                    side_panel::mojom::NewTabPageType::kFirstPartyWebUI));
+    EXPECT_CALL(mock_page, SetThemeEditable(true));
+    EXPECT_CALL(mock_page, ScrollToSection(CustomizeChromeSection::kPresets));
+  }
+
+  factory->CreatePageHandler(mock_page.BindAndGetRemote(),
+                             handler.BindNewPipeAndPassReceiver());
+  factory.FlushForTesting();
+  mock_page.FlushForTesting();
 }
 
 }  // namespace
