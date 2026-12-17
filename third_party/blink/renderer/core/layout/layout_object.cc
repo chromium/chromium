@@ -5245,7 +5245,10 @@ void LayoutObject::ImageNotifyFinished(ImageResourceContent* image) {
                  (frame && frame->IsAdFrame());
 
     if (is_ad) {
-      if (Image* img = image->GetImage()) {
+      // Only bitmap images can have HDR headroom; calling
+      // PaintImageForCurrentFrame() on an SVGImage synchronously updates its
+      // lifecycle and can re-enter layout.
+      if (Image* img = image->GetImage(); img && img->IsBitmapImage()) {
         // Headroom is on a log2 scale. 0.5f corresponds to 2^0.5 ~= 1.41x SDR
         // white.
         if (img->PaintImageForCurrentFrame().GetMaximumRenderedHdrHeadroom() >=
