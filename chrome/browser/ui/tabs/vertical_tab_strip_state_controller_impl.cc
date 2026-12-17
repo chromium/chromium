@@ -24,7 +24,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
@@ -271,10 +270,11 @@ void VerticalTabStripStateControllerImpl::OnModeChanged() {
     pref_service_->SetBoolean(prefs::kVerticalTabsEnabledFirstTime, true);
   }
   if (!new_enabled) {
-    if (auto* manager =
-            infobars::BrowserInfoBarManager::From(g_browser_process)) {
-      if (ShouldShowVerticalTabsUndoInfoBar(&browser_window_.get())) {
+    if (Profile* profile = browser_window_->GetProfile()) {
+      if (auto* manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
         manager->Hide(
+            profile->GetOriginalProfile(),
             infobars::InfoBarDelegate::VERTICAL_TABS_UNDO_INFOBAR_DELEGATE);
       }
     }

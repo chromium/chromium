@@ -25,8 +25,7 @@ void EnableVerticalTabsFromAsymmetricalEntryPoint(
     VerticalTabStripEntryPoint entry_point);
 
 // Returns true if `browser` is eligible to display the vertical tabs undo
-// infobar (normal, non-OTR, non-guest window belonging to the triggering
-// profile while displaying vertical tabs).
+// infobar (normal, non-OTR, non-guest window displaying vertical tabs).
 bool ShouldShowVerticalTabsUndoInfoBar(BrowserWindowInterface* browser);
 
 }  // namespace tabs

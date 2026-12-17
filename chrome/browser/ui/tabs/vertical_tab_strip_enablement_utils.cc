@@ -5,8 +5,6 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 
 #include "base/check.h"
-#include "base/memory/weak_ptr.h"
-#include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -18,17 +16,6 @@
 #include "components/prefs/pref_service.h"
 
 namespace tabs {
-
-namespace {
-
-base::WeakPtr<Profile>& ActiveUndoInfoBarProfile() {
-  // TODO(crbug.com/595697697): Remove this workaround once
-  // InfoBarShowParams / BrowserInfoBarManager supports profile filtering.
-  static base::NoDestructor<base::WeakPtr<Profile>> profile;
-  return *profile;
-}
-
-}  // namespace
 
 void EnableVerticalTabsFromAsymmetricalEntryPoint(
     Profile* profile,
@@ -54,15 +41,9 @@ void EnableVerticalTabsFromAsymmetricalEntryPoint(
   if (is_first_time_entry) {
     if (auto* manager =
             infobars::BrowserInfoBarManager::From(g_browser_process)) {
-      // Clear any leftover undo infobar from another profile so this profile's
-      // prompt can be shown.
-      manager->Hide(
+      manager->ShowForProfile(
+          profile,
           infobars::InfoBarDelegate::VERTICAL_TABS_UNDO_INFOBAR_DELEGATE);
-      ActiveUndoInfoBarProfile() = profile->GetWeakPtr();
-      if (!manager->ShowGlobally(
-              infobars::InfoBarDelegate::VERTICAL_TABS_UNDO_INFOBAR_DELEGATE)) {
-        ActiveUndoInfoBarProfile().reset();
-      }
     }
   }
 }
@@ -73,10 +54,6 @@ bool ShouldShowVerticalTabsUndoInfoBar(BrowserWindowInterface* browser) {
   }
   const Profile* const profile = browser->GetProfile();
   if (!profile || profile->IsOffTheRecord() || profile->IsGuestSession()) {
-    return false;
-  }
-  const base::WeakPtr<Profile>& active_profile = ActiveUndoInfoBarProfile();
-  if (!active_profile || profile != active_profile.get()) {
     return false;
   }
   auto* const controller = VerticalTabStripStateController::From(browser);
