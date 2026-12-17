@@ -142,7 +142,11 @@ suite('PrivacyPageIndex', function() {
           !!index.$.viewManager.querySelector('#privacy.active[slot=view]'));
     });
     // </if>
+  });
 
+  // Search tests are placed on a dedicated suite() to reduce the chances of
+  // timeouts on dbg bots, since entering search mode stamps all lazy views.
+  suite('Search', function() {
     // Minimal (non-exhaustive) tests to ensure
     // SearchableViewContainerMixinLit is inherited correctly.
     test('Search', async function() {
