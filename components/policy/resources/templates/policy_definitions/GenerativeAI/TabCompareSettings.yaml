@@ -1,6 +1,9 @@
 caption: Tab Compare settings
 default: 0
+deprecated: true
 desc: |-
+  This policy is deprecated because the Tab Compare feature was removed in M147 and the policy no longer has any effect.
+
   Tab Compare is an AI-powered tool for comparing information across a user's tabs. As an example, the feature can be offered to the user when multiple tabs with products in a similar category are open.
 
   0 = Allow the feature to be used, while allowing Google to use relevant data to improve its AI models. Relevant data may include prompts, inputs, outputs, source materials, and written feedback, depending on the feature. It may also be reviewed by humans to improve AI models. 0 is the default value, except when noted below.
@@ -17,9 +20,6 @@ example_value: 2
 features:
   dynamic_refresh: true
   per_profile: true
-future_on:
-- ios
-- android
 items:
 - caption: Allow Tab Compare and improve AI models.
   name: Allowed
@@ -40,6 +40,6 @@ schema:
   - 2
   type: integer
 supported_on:
-- chrome.*:129-
-- chrome_os:129-
+- chrome.*:129-146
+- chrome_os:129-146
 tags: []
