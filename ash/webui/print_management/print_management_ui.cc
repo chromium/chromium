@@ -10,10 +10,11 @@
 #include "ash/webui/common/trusted_types_util.h"
 #include "ash/webui/grit/ash_print_management_resources.h"
 #include "ash/webui/grit/ash_print_management_resources_map.h"
-#include "ash/webui/print_management/backend/print_management_delegate.h"
 #include "ash/webui/print_management/backend/print_management_handler.h"
 #include "ash/webui/print_management/url_constants.h"
 #include "base/containers/span.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 #include "chromeos/components/print_management/mojom/printing_manager.mojom.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "content/public/browser/web_contents.h"
@@ -125,14 +126,19 @@ void AddPrintManagementStrings(content::WebUIDataSource* html_source) {
 }
 }  // namespace
 
+bool PrintManagementUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  return IsUserBrowserContext(browser_context);
+}
+
 PrintManagementUI::PrintManagementUI(
     content::WebUI* web_ui,
-    BindPrintingMetadataProviderCallback callback,
-    std::unique_ptr<PrintManagementDelegate> delegate)
+    BindPrintingMetadataProviderCallback callback)
     : ui::MojoWebUIController(web_ui),
       bind_pending_receiver_callback_(std::move(callback)),
-      print_management_handler_(
-          std::make_unique<PrintManagementHandler>(std::move(delegate))) {
+      print_management_handler_(std::make_unique<PrintManagementHandler>(
+          BrowserContextHelper::Get()->GetUserByBrowserContext(
+              web_ui->GetWebContents()->GetBrowserContext()))) {
   content::WebUIDataSource* html_source =
       content::WebUIDataSource::CreateAndAdd(
           web_ui->GetWebContents()->GetBrowserContext(),

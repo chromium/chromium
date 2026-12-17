@@ -33,6 +33,11 @@ specific_include_rules = {
     "+chrome/browser/ash/login/users/fake_chrome_user_manager.h",
   ],
 
+  "print_management_handler_browsertest\\.cc": [
+    "+chrome/browser/ash/system_web_apps/system_web_app_manager.h",
+    "+chrome/browser/browser_process.h",
+  ],
+
   ".*_uitest\\.cc": [
     "+chrome/browser/ui/browser_commands.h",
   ],

@@ -4,13 +4,14 @@
 
 #include "ash/webui/print_management/backend/print_management_handler.h"
 
-#include <memory>
 #include <utility>
 
-#include "ash/webui/print_management/backend/print_management_delegate.h"
-#include "base/check.h"
+#include "ash/webui/settings/public/constants/routes.mojom.h"
+#include "base/check_deref.h"
 #include "base/metrics/histogram_functions.h"
+#include "chromeos/ash/experiences/settings_ui/settings_app_manager.h"
 #include "chromeos/components/print_management/mojom/printing_manager.mojom.h"
+#include "components/user_manager/user.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
 namespace ash::printing::printing_manager {
@@ -25,18 +26,16 @@ constexpr char kRecordUserActionMetric[] =
 
 }  // namespace
 
-PrintManagementHandler::PrintManagementHandler(
-    std::unique_ptr<PrintManagementDelegate> delegate)
-    : delegate_(std::move(delegate)) {
-  DCHECK(delegate_);
-}
+PrintManagementHandler::PrintManagementHandler(const user_manager::User* user)
+    : user_(CHECK_DEREF(user)) {}
 
 PrintManagementHandler::~PrintManagementHandler() = default;
 
 void PrintManagementHandler::LaunchPrinterSettings(
     chromeos::printing::printing_manager::mojom::LaunchSource source) {
-  CHECK(delegate_);
-  delegate_->LaunchPrinterSettings();
+  SettingsAppManager::Get()->Open(
+      *user_,
+      {.sub_page = chromeos::settings::mojom::kPrintingDetailsSubpagePath});
 
   // Record launch triggered by pressing button in header or empty state.
   base::UmaHistogramEnumeration(kRecordUserActionMetric, source);

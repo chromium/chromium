@@ -19,6 +19,8 @@ static_library("print_management") {
     "//ash/webui/print_management/backend",
     "//ash/webui/print_management/resources",
     "//ash/webui/web_applications",
+    "//base",
+    "//chromeos/ash/components/browser_context_helper",
     "//chromeos/components/print_management/mojom",
     "//chromeos/resources:strings",
     "//content/public/browser",
