@@ -609,6 +609,14 @@
                     "--enable-field-trials=benchmarking",
                     "--repeat=10"
                 ]
+            },
+            "browser_startup_baseline.crossbench": {
+                "crossbench_name": "browser-startup",
+                "arguments": [
+                    "--extra-browser-args=--initial-webui-features=disabled",
+                    "--enable-field-trials=benchmarking",
+                    "--repeat=10"
+                ]
             }
         }
     },
@@ -667,9 +675,9 @@
         }
     },
     "extra_infos": {
-        "num_stories": 1228,
-        "predicted_min_shard_time": 1907.0,
-        "predicted_min_shard_index": 15,
+        "num_stories": 1229,
+        "predicted_min_shard_time": 1910.0,
+        "predicted_min_shard_index": 12,
         "predicted_max_shard_time": 2190.0,
         "predicted_max_shard_index": 4,
         "shard #0": 1955.0,
@@ -687,7 +695,7 @@
         "shard #12": 1910.0,
         "shard #13": 2001.0,
         "shard #14": 1953.0,
-        "shard #15": 1907.0,
+        "shard #15": 1967.0,
         "shard #16": 2016.0,
         "shard #17": 2090.0
     }

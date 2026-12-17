@@ -625,7 +625,7 @@ def _speedometer_main_all_crossbench(
 def _browser_startup_crossbench(
   estimated_runtime: int = 60, flags: tuple[str, ...] = ()
 ):
-  """Browser startup benchmark for InitialWebUI vs Baseline."""
+  """Browser startup benchmark with InitialWebUI features enabled."""
   # We cannot use --browser-config here because it conflicts with the
   # --browser flag automatically added by the Chromium test runner.
   # `--extra-browser-args` is additive across shard and job args, so passing a
@@ -636,6 +636,21 @@ def _browser_startup_crossbench(
     'browser-startup',
     estimated_runtime=estimated_runtime,
     flags=('--extra-browser-args=--initial-webui-features=enabled', *flags),
+    repeat=10,
+  )
+
+
+@_register('browser_startup_baseline.crossbench')
+def _browser_startup_baseline_crossbench(
+  estimated_runtime: int = 60, flags: tuple[str, ...] = ()
+):
+  """Browser startup baseline benchmark with InitialWebUI features disabled."""
+  # See note in _browser_startup_crossbench.
+  return CrossbenchConfig(
+    'browser_startup_baseline.crossbench',
+    'browser-startup',
+    estimated_runtime=estimated_runtime,
+    flags=('--extra-browser-args=--initial-webui-features=disabled', *flags),
     repeat=10,
   )
 

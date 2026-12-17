@@ -81,18 +81,26 @@
                     "--enable-field-trials=benchmarking",
                     "--repeat=10"
                 ]
+            },
+            "browser_startup_baseline.crossbench": {
+                "crossbench_name": "browser-startup",
+                "arguments": [
+                    "--extra-browser-args=--initial-webui-features=disabled",
+                    "--enable-field-trials=benchmarking",
+                    "--repeat=10"
+                ]
             }
         }
     },
     "extra_infos": {
-        "num_stories": 10,
-        "predicted_min_shard_time": 144.0,
+        "num_stories": 11,
+        "predicted_min_shard_time": 204.0,
         "predicted_min_shard_index": 3,
         "predicted_max_shard_time": 391.0,
         "predicted_max_shard_index": 2,
         "shard #0": 300,
         "shard #1": 240,
         "shard #2": 391.0,
-        "shard #3": 144.0
+        "shard #3": 204.0
     }
 }
