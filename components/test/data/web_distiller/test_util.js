@@ -53,5 +53,8 @@ function TestReporter(runner) {
 mocha.setup({
   ui: 'tdd',
   reporter: TestReporter,
-  enableTimeouts: false,
+  // Mocha defaults to a 2s timeout, which flakes on slower sanitizer bots.
+  // Disable Mocha timeouts so the C++ test launcher enforces its scaled
+  // timeout instead.
+  timeout: '0',
 });

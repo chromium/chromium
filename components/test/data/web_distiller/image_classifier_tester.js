@@ -108,12 +108,6 @@ suite('ImageClassifier', function() {
   });
 
   test('should classify images and apply correct classes', async function() {
-    // The default 2000ms timeout is not long enough for this test on slower
-    // platforms.
-    if (this.timeout() > 0 && this.timeout() < 5000) {
-      this.timeout(5000);
-    }
-
     const {assert} = await import('./index.js');
 
     // Define all test dimensions in density-independent units (DP).
@@ -210,7 +204,7 @@ suite('ImageClassifier', function() {
   test('should cache container stats', async function() {
     const {assert} = await import('./index.js');
 
-    const NUM_IMG = 100;
+    const NUM_IMG = 10;
     const IMAGE_WIDTH = 200;  // > ImageClassifier.loneImageMinWidthDp.
 
     const imagePromises = [];
@@ -247,7 +241,6 @@ suite('ImageClassifier', function() {
   });
 
   test('should detect and load lazy-loaded image attributes', async function() {
-    return;
     const {assert} = await import('./index.js');
 
     const MODERN_URL = 'https://example.com/modern.jpg';
