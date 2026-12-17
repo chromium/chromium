@@ -301,6 +301,9 @@ cq_build_perf_builder(
         # Only the baseline clean and incremental build times matter here.
         "enable_missing_deps_check": False,
         "enable_step_weights": False,
+        # Capture Linux perf profiles on sustained Siso stalls.
+        # TODO(crbug.com/575633282): Remove once the investigation finishes.
+        "linux_perf_mode": "stall",
     },
     # Link locally on 384 vCPUs + NVMe RAID-0 instead of downloading linked
     # binaries back from CAS.
