@@ -11,7 +11,6 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/id_map.h"
-#include "base/memory/safety_checks.h"
 #include "base/no_destructor.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -28,24 +27,14 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
-// TODO(crbug.com/391248369): We can just write
-//
-// using PermissionCallbackJava = base::OnceCallback<
-//   void(PermissionDecision setting,
-//        bool is_final_decision)>;
-//
-// and remove SANITIZED_OBJECT() once https://crbug.com/391248369
-// is fixed.
-class PermissionCallbackWithAMSC
-    : public base::OnceCallback<void(PermissionDecision setting,
-                                     bool is_final_decision)> {
-  SANITIZED_OBJECT();
-};
+using PermissionCallbackJava =
+    base::OnceCallback<void(PermissionDecision setting,
+                            bool is_final_decision)>;
 
-base::IDMap<std::unique_ptr<PermissionCallbackWithAMSC>, int64_t>&
+base::IDMap<std::unique_ptr<PermissionCallbackJava>, int64_t>&
 GetPermissionCallbacks() {
   static base::NoDestructor<
-      base::IDMap<std::unique_ptr<PermissionCallbackWithAMSC>, int64_t>>
+      base::IDMap<std::unique_ptr<PermissionCallbackJava>, int64_t>>
       permission_callbacks;
   return *permission_callbacks;
 }
@@ -128,19 +117,17 @@ void InstalledWebappBridge::DecidePermission(ContentSettingsType type,
   // dialog, but as the dialog is modal, the only other thing the user can do
   // is quit Chrome which will also free the pointer. The callback pointer will
   // be destroyed in RunPermissionCallback.
-  auto callback_with_amsc =
-      std::make_unique<PermissionCallbackWithAMSC>(base::BindOnce(
-          [](PermissionCallback callback, const PromptOptions& prompt_options,
-             PermissionDecision decision, bool is_final_decision) {
-            std::move(callback).Run(permissions::PermissionPromptDecision{
-                .overall_decision = decision,
-                .prompt_options = prompt_options,
-                .is_final = is_final_decision});
-          },
-          std::move(callback), prompt_options));
+  auto callback_java = std::make_unique<PermissionCallbackJava>(base::BindOnce(
+      [](PermissionCallback callback, const PromptOptions& prompt_options,
+         PermissionDecision decision, bool is_final_decision) {
+        std::move(callback).Run(permissions::PermissionPromptDecision{
+            .overall_decision = decision,
+            .prompt_options = prompt_options,
+            .is_final = is_final_decision});
+      },
+      std::move(callback), prompt_options));
 
-  int64_t callback_id =
-      GetPermissionCallbacks().Add(std::move(callback_with_amsc));
+  int64_t callback_id = GetPermissionCallbacks().Add(std::move(callback_java));
 
   Java_InstalledWebappBridge_decidePermission(
       env, static_cast<int>(type), origin_url.spec(), last_committed_url.spec(),
