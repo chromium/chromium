@@ -483,12 +483,76 @@ TEST_F(StorageLoadedDataTest, Reconcile_OutOfOrderActiveTab_Deduplicated) {
   const auto& loaded_tabs = data->GetLoadedTabs();
   ASSERT_EQ(loaded_tabs.size(), 3u);
 
-  // Tab 3 was restored first, followed by remaining canonical tabs (Tab 1, Tab
-  // 2). Neither Tab 1 nor Tab 2 should be dropped, and Tab 3 must not be
-  // duplicated.
-  EXPECT_EQ(loaded_tabs[0].tab_id(), 3);
+  // Tab 3 was restored first, but un-restored canonical tabs before it (Tab 1,
+  // Tab 2) should be merged ahead of Tab 3 to preserve canonical order. Neither
+  // Tab 1 nor Tab 2 should be dropped, and Tab 3 must not be duplicated.
+  EXPECT_EQ(loaded_tabs[0].tab_id(), 1);
+  EXPECT_EQ(loaded_tabs[1].tab_id(), 2);
+  EXPECT_EQ(loaded_tabs[2].tab_id(), 3);
+  EXPECT_EQ(data->GetActiveTabIndex(), 2);
+}
+
+// Tests that a newly-created (non-canonical) divergent tab does not act as a
+// canonical anchor, reordered canonical divergent tabs flush pending
+// un-restored canonical tabs monotonically without re-scanning earlier indices,
+// and trailing un-restored canonical tabs append at the end.
+TEST_F(StorageLoadedDataTest,
+       Reconcile_NewAndReorderedDivergentWithUnrestoredCanonical) {
+  StorageId root_id = StorageId::Create();
+  StorageId unpinned_id = StorageId::Create();
+  StorageId tab1_id = StorageId::Create();
+  StorageId tab2_id = StorageId::Create();
+  StorageId tab3_id = StorageId::Create();
+  StorageId tab4_id = StorageId::Create();
+  StorageId tab5_id = StorageId::Create();
+  StorageId new_tab_id = StorageId::Create();
+
+  auto* tx = db()->CreateTransaction();
+  db()->SaveNode(tx, root_id, "win0", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(tab4_id), /*children=*/{});
+  db()->SaveNodeChildren(tx, root_id, SerializeChildren({unpinned_id}));
+
+  db()->SaveNode(tx, unpinned_id, "win0", false, TabStorageType::kUnpinned, {},
+                 /*children=*/{});
+  // Canonical unpinned children: [Tab1, Tab2, Tab3, Tab4, Tab5].
+  db()->SaveNodeChildren(
+      tx, unpinned_id,
+      SerializeChildren({tab1_id, tab2_id, tab3_id, tab4_id, tab5_id}));
+
+  db()->SaveNode(tx, tab1_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(1), /*children=*/{});
+  db()->SaveNode(tx, tab2_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(2), /*children=*/{});
+  db()->SaveNode(tx, tab3_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(3), /*children=*/{});
+  db()->SaveNode(tx, tab4_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(4), /*children=*/{});
+  db()->SaveNode(tx, tab5_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(5), /*children=*/{});
+  db()->SaveNode(tx, new_tab_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(6), /*children=*/{});
+
+  // Divergent write has a newly-created tab followed by reordered [Tab4, Tab2],
+  // with Tab1, Tab3, and Tab5 un-restored.
+  db()->SaveDivergentNode(tx, unpinned_id, "win0", false,
+                          SerializeChildren({new_tab_id, tab4_id, tab2_id}));
+  ASSERT_TRUE(db()->CloseTransaction(tx));
+
+  auto builder = std::make_unique<StorageLoadedData::Builder>(
+      "win0", false, std::make_unique<TestRestoreEntityTracker>());
+  std::unique_ptr<StorageLoadedData> data =
+      db()->LoadAllNodes("win0", false, std::move(builder));
+
+  ASSERT_NE(data, nullptr);
+  const auto& loaded_tabs = data->GetLoadedTabs();
+  ASSERT_EQ(loaded_tabs.size(), 6u);
+  EXPECT_EQ(loaded_tabs[0].tab_id(), 6);
   EXPECT_EQ(loaded_tabs[1].tab_id(), 1);
-  EXPECT_EQ(loaded_tabs[2].tab_id(), 2);
+  EXPECT_EQ(loaded_tabs[2].tab_id(), 3);
+  EXPECT_EQ(loaded_tabs[3].tab_id(), 4);
+  EXPECT_EQ(loaded_tabs[4].tab_id(), 2);
+  EXPECT_EQ(loaded_tabs[5].tab_id(), 5);
+  EXPECT_EQ(data->GetActiveTabIndex(), 3);
 }
 
 // Tests that an explicitly deleted node mid-restore is excluded from

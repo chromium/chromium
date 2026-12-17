@@ -4,6 +4,7 @@
 
 #include "chrome/browser/tab/storage_loaded_data.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -218,18 +219,49 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
   TabStateStorageDatabase::OpenTransaction* transaction =
       database->CreateTransaction();
   for (auto& [id, divergent_children] : divergent_children_map_) {
-    std::vector<StorageId> reconciled_children = std::move(divergent_children);
+    std::vector<StorageId> reconciled_children;
 
     auto canonical_it = children_map_.find(id);
     if (canonical_it != children_map_.end()) {
-      // Append canonical children that are not in any divergent vector and not
-      // deleted.
-      for (const auto& canonical_child : canonical_it->second) {
-        if (!all_divergent_children.contains(canonical_child) &&
-            !deleted_nodes.contains(canonical_child)) {
-          reconciled_children.push_back(canonical_child);
+      const std::vector<StorageId>& canonical_children = canonical_it->second;
+      absl::flat_hash_map<StorageId, size_t> canonical_index;
+      if (!divergent_children.empty()) {
+        canonical_index.reserve(canonical_children.size());
+        for (size_t i = 0; i < canonical_children.size(); ++i) {
+          canonical_index.emplace(canonical_children[i], i);
         }
       }
+
+      // Merge un-restored canonical children (not in any divergent vector and
+      // not deleted) into the divergent list: before emitting a divergent child
+      // that appears in this parent's canonical list at index `c`, first emit
+      // all pending un-restored canonical children with index < `c`. Divergent
+      // children not in this parent's canonical list (e.g. newly created or
+      // moved in) do not flush pending canonical children.
+      reconciled_children.reserve(divergent_children.size() +
+                                  canonical_children.size());
+      size_t next_canonical_idx = 0;
+      auto emit_pending_before = [&](size_t limit) {
+        while (next_canonical_idx < limit) {
+          const StorageId& canonical_child =
+              canonical_children[next_canonical_idx++];
+          if (!all_divergent_children.contains(canonical_child) &&
+              !deleted_nodes.contains(canonical_child)) {
+            reconciled_children.push_back(canonical_child);
+          }
+        }
+      };
+
+      for (const auto& divergent_child : divergent_children) {
+        if (auto idx_it = canonical_index.find(divergent_child);
+            idx_it != canonical_index.end()) {
+          emit_pending_before(idx_it->second);
+        }
+        reconciled_children.push_back(divergent_child);
+      }
+      emit_pending_before(canonical_children.size());
+    } else {
+      reconciled_children = std::move(divergent_children);
     }
 
     // The reconciled children vector is now canonical. Save it to the database.
