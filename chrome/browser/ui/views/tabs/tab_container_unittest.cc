@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/layout_constants.h"
@@ -38,7 +39,15 @@
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/pointer/touch_ui_controller.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
+#include "ui/display/screen_base.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/favicon_size.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/accessibility/tree/widget_ax_manager_test_api.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/views_test_utils.h"
@@ -183,6 +192,52 @@ class FakeTabContainerController final : public TabContainerController {
   // Set this to true to emulate a tab being animated outside `tab_container_`.
   bool is_animating_outside_container_ = false;
 };
+
+// Reports a deterministic cursor location so mouse-move synthesis does not
+// depend on the host OS pointer position.
+class ScopedCursorScreenPoint : public display::ScreenBase {
+ public:
+  explicit ScopedCursorScreenPoint(const gfx::Point& point)
+      : point_(point),
+        previous_screen_(display::Screen::SetScreenInstance(nullptr)) {
+    ProcessDisplayChanged(previous_screen_->GetPrimaryDisplay(),
+                          /*is_primary=*/true);
+    display::Screen::SetScreenInstance(this);
+  }
+  ScopedCursorScreenPoint(const ScopedCursorScreenPoint&) = delete;
+  ScopedCursorScreenPoint& operator=(const ScopedCursorScreenPoint&) = delete;
+  ~ScopedCursorScreenPoint() override {
+    display::Screen::SetScreenInstance(nullptr);
+    display::Screen::SetScreenInstance(previous_screen_);
+  }
+
+  void set_point(const gfx::Point& point) { point_ = point; }
+
+  // display::ScreenBase:
+  gfx::Point GetCursorScreenPoint() override { return point_; }
+  display::Display GetDisplayNearestWindow(
+      gfx::NativeWindow window) const override {
+    return GetPrimaryDisplay();
+  }
+
+ private:
+  gfx::Point point_;
+  const raw_ptr<display::Screen> previous_screen_;
+};
+
+class HoverForwardingTabSlotController : public FakeTabSlotController {
+ public:
+  using FakeTabSlotController::FakeTabSlotController;
+  ~HoverForwardingTabSlotController() override = default;
+
+  void ShowHover(Tab* tab, TabStyle::ShowHoverStyle style) override {
+    tab->ShowHover(style);
+  }
+
+  void HideHover(Tab* tab, TabStyle::HideHoverStyle style) override {
+    tab->HideHover(style);
+  }
+};
 }  // namespace
 
 class TabContainerTest : public ChromeViewsTestBase {
@@ -202,8 +257,7 @@ class TabContainerTest : public ChromeViewsTestBase {
     tab_strip_controller_ = std::make_unique<FakeBaseTabStripController>();
     tab_container_controller_ = std::make_unique<FakeTabContainerController>(
         *(tab_strip_controller_.get()));
-    tab_slot_controller_ =
-        std::make_unique<FakeTabSlotController>(tab_strip_controller_.get());
+    tab_slot_controller_ = CreateTabSlotController();
 
     std::unique_ptr<FakeTabDragContext> drag_context =
         std::make_unique<FakeTabDragContext>();
@@ -241,6 +295,10 @@ class TabContainerTest : public ChromeViewsTestBase {
   }
 
  protected:
+  virtual std::unique_ptr<FakeTabSlotController> CreateTabSlotController() {
+    return std::make_unique<FakeTabSlotController>(tab_strip_controller_.get());
+  }
+
   Tab* AddTab(int model_index,
               std::optional<tab_groups::TabGroupId> group = std::nullopt,
               TabActive active = TabActive::kInactive,
@@ -2048,4 +2106,76 @@ TEST_F(TabContainerTest, TabAccessibleNameUpdatesOnGroupTitleChange) {
       updated_ax_data.GetString16Attribute(ax::mojom::StringAttribute::kName);
 
   EXPECT_NE(initial_accessible_name, updated_accessible_name);
+}
+
+class TabContainerDeclutterHoverTest : public TabContainerTest {
+ public:
+  TabContainerDeclutterHoverTest() {
+    declutter_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kTabStripDeclutter,
+                              features::kTabStripDeclutterFollowUp},
+        /*disabled_features=*/{});
+  }
+
+ protected:
+  std::unique_ptr<FakeTabSlotController> CreateTabSlotController() override {
+    return std::make_unique<HoverForwardingTabSlotController>(
+        tab_strip_controller_.get());
+  }
+
+ private:
+  ui::TouchUiController::TouchUiScoperForTesting touch_ui_scoper_{false};
+  base::test::ScopedFeatureList declutter_feature_list_;
+};
+
+// Regression test for crbug.com/596355492: when rich animations are disabled,
+// closing a tab in closing mode finishes synchronously without invoking
+// OnBoundsAnimatorDone(). Hover must still refresh after layout so
+// TabStripDeclutter reveals the close button on the next tab under the cursor.
+TEST_F(TabContainerDeclutterHoverTest,
+       ClosingTabWithoutRichAnimationsRefreshesDeclutteredHoverState) {
+  animation_mode_reset_.reset();
+  animation_mode_reset_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  const gfx::Point widget_origin = widget_->GetWindowBoundsInScreen().origin();
+  ScopedCursorScreenPoint cursor(
+      gfx::Point(widget_origin.x() - 10, widget_origin.y() - 10));
+  // Real TabDragContextImpl does not target mouse events when idle; prevent the
+  // sibling FakeTabDragContext from intercepting hit-tests above
+  // tab_container_.
+  drag_context_->SetCanProcessEventsWithinSubtree(false);
+  widget_->Show();
+
+  Tab* tab0 = AddTab(0);
+  Tab* tab1 = AddTab(1);
+  AddTab(2);
+  AddTab(3, std::nullopt, TabActive::kActive);
+
+  // Size 4 tabs within TabStripDeclutter's inactive close-hide width while
+  // keeping them wide enough to show the close button on hover.
+  const int insets_width = tab0->tab_style_views()->GetContentsInsets().width();
+  const int target_tab_width = insets_width + gfx::kFaviconSize + 75;
+  const int tab_overlap = TabStyle::Get()->GetTabOverlap();
+  SetTabContainerWidth(4 * target_tab_width - 3 * tab_overlap);
+  tab_container_->CompleteAnimationAndLayout();
+
+  ASSERT_FALSE(tab0->close_button()->GetVisible());
+  ASSERT_FALSE(tab1->close_button()->GetVisible());
+
+  cursor.set_point(tab0->GetBoundsInScreen().CenterPoint());
+  widget_->SynthesizeMouseMoveEvent();
+  ASSERT_TRUE(tab0->IsHovering());
+  ASSERT_TRUE(tab0->close_button()->GetVisible());
+
+  cursor.set_point(tab0->close_button()->GetBoundsInScreen().CenterPoint());
+  widget_->SynthesizeMouseMoveEvent();
+
+  tab_container_->EnterTabClosingMode(std::nullopt, CloseTabSource::kFromMouse);
+  RemoveTab(0);
+  EXPECT_FALSE(tab_container_->IsAnimating());
+  EXPECT_TRUE(tab_container_->needs_layout());
+
+  views::test::RunScheduledLayout(tab_container_.get());
+  EXPECT_TRUE(tab1->IsHovering());
+  EXPECT_TRUE(tab1->close_button()->GetVisible());
 }

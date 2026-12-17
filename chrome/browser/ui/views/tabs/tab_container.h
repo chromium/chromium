@@ -292,6 +292,11 @@ class TabContainer : public views::View,
 
   void StartRemoveTabAnimation(Tab* tab, int former_model_index);
 
+  // Synthesizes a mouse move event to refresh hover state when the container
+  // is drawn, its widget is visible with mouse events enabled, and no drag
+  // session is active.
+  void MaybeSynthesizeMouseMove();
+
   // Returns the group ID if the closing tab was preceded by a TabGroupHeader,
   // or std::nullopt if it was preceded by another tab or is at the start of
   // the strip without a group.
@@ -466,6 +471,10 @@ class TabContainer : public views::View,
   // Whether the AX indexes and count of the tabs need to be refreshed by the
   // next layout.
   bool accessible_tab_indices_dirty_ = false;
+
+  // Whether hover state should be refreshed at the end of the next layout after
+  // a tab close finishes synchronously without a bounds animation timer.
+  bool hover_state_needs_refresh_ = false;
 
   // Holds the posted AnimateToIdealBounds() call while one is pending, i.e.
   // while !IsCancelled(); see ScheduleAnimateToIdealBounds(). Running the call
