@@ -127,38 +127,38 @@ TabStripComboButton::~TabStripComboButton() {
 }
 
 void TabStripComboButton::UpdateButtonsVisibility() {
-  if (!browser_ || !BrowserActions::From(browser_)) {
+  if (!browser_ || !browser_->GetProfile()) {
     return;
   }
 
-  auto update_button_visibility = [&](actions::ActionItem* action_item,
+  auto update_button_visibility = [&](TabStripFlatEdgeButton* button,
                                       gfx::SlideAnimation& animation,
                                       bool target_visible) {
-    if (!action_item) {
+    if (!button) {
       return;
     }
 
     if (target_visible) {
-      action_item->SetVisible(true);
+      button->SetVisible(true);
       animation.Show();
     } else {
       animation.Hide();
     }
     if (!animation.is_animating() && animation.GetCurrentValue() == 0.0) {
-      action_item->SetVisible(false);
+      button->SetVisible(false);
     }
   };
 
   PrefService* prefs = browser_->GetProfile()->GetPrefs();
   if (start_button_) {
     update_button_visibility(
-        GetStartButtonActionItem(), start_button_animation_,
+        start_button_, start_button_animation_,
         prefs->GetBoolean(prefs::kEverythingMenuPinnedToTabstrip));
   }
 
   const bool is_tab_search_visible =
       IsTabSearchPinned() || show_tab_search_ephemerally_;
-  update_button_visibility(GetEndButtonActionItem(), end_button_animation_,
+  update_button_visibility(end_button_, end_button_animation_,
                            is_tab_search_visible);
 }
 
@@ -240,6 +240,11 @@ TabStripComboButton::CreateFlatEdgeButtonFor(actions::ActionId action_id,
   actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
       action_id, BrowserActions::From(browser_)->root_action_item());
   CHECK(action_item);
+  // Visibility is managed directly on the button views (rather than mutating
+  // `action_item` visibility) because shared ActionItem visibility also
+  // controls whether the action appears in other surfaces such as the
+  // ActionAppMenu (and its search). TabStripFlatEdgeButton skips ActionItem
+  // visibility syncing so these ActionItem updates will not overwrite it.
   action_view_controller_->CreateActionViewRelationship(
       button.get(), action_item->GetAsWeakPtr());
 
@@ -473,11 +478,6 @@ actions::ActionId TabStripComboButton::GetEndButtonActionId() const {
   return kActionTabSearch;
 }
 
-actions::ActionItem* TabStripComboButton::GetStartButtonActionItem() {
-  return actions::ActionManager::Get().FindAction(
-      kActionTabGroupsMenu, BrowserActions::From(browser_)->root_action_item());
-}
-
 actions::ActionItem* TabStripComboButton::GetEndButtonActionItem() {
   return actions::ActionManager::Get().FindAction(
       GetEndButtonActionId(),
@@ -524,9 +524,9 @@ void TabStripComboButton::AnimationEnded(const gfx::Animation* animation) {
   AnimationProgressed(animation);
   if (animation->GetCurrentValue() == 0.0) {
     if (start_button_ && animation == &start_button_animation_) {
-      GetStartButtonActionItem()->SetVisible(false);
-    } else if (animation == &end_button_animation_) {
-      GetEndButtonActionItem()->SetVisible(false);
+      start_button_->SetVisible(false);
+    } else if (end_button_ && animation == &end_button_animation_) {
+      end_button_->SetVisible(false);
     }
   }
 }

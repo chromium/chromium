@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
 
+#include <string>
+#include <utility>
+
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
@@ -18,6 +21,7 @@
 #include "ui/views/actions/action_view_interface.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/background.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button_border.h"
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/view_class_properties.h"
@@ -28,20 +32,26 @@ namespace {
 constexpr int kButtonWithLabelPadding = 5;
 
 class TabStripFlatEdgeButtonActionViewInterface
-    : public views::LabelButtonActionViewInterface {
+    : public views::ButtonActionViewInterface {
  public:
   explicit TabStripFlatEdgeButtonActionViewInterface(
       TabStripFlatEdgeButton* action_view)
-      : views::LabelButtonActionViewInterface(action_view),
+      : views::ButtonActionViewInterface(action_view),
         action_view_(action_view) {}
   ~TabStripFlatEdgeButtonActionViewInterface() override = default;
 
-  // views::LabelButtonActionViewInterface:
+  // views::ButtonActionViewInterface:
   void ActionItemChangedImpl(actions::ActionItem* action_item) override {
-    // Calling ButtonActionViewInterface instead of
-    // LabelButtonActionViewInterface to avoid the text of the button being set
-    // by default. We will set it manually if there is space.
-    ButtonActionViewInterface::ActionItemChangedImpl(action_item);
+    // Sync enabled state and tooltip directly instead of calling
+    // ButtonActionViewInterface::ActionItemChangedImpl(). That keeps shared
+    // ActionItem visibility from overwriting view-local visibility (e.g.
+    // tab-strip pin state in TabStripComboButton), and label text is set
+    // manually below when there is space.
+    action_view_->SetEnabled(action_item->GetEnabled());
+    if (std::u16string tooltip_text(action_item->GetTooltipText());
+        !tooltip_text.empty()) {
+      action_view_->SetTooltipText(std::move(tooltip_text));
+    }
     action_view_->SetLabelText(std::u16string(action_item->GetText()));
 
     if (action_item->GetImage().IsVectorIcon()) {

@@ -11,10 +11,12 @@
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkPath.h"
+#include "ui/actions/actions.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/actions/action_view_controller.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/widget/widget.h"
 
@@ -278,4 +280,46 @@ TEST_F(TabStripFlatEdgeButtonTest,
   button->SetSize(button->GetPreferredSize());
   // Internal top inset remains inside the clickable button shape.
   EXPECT_TRUE(button->HitTestPoint(gfx::Point(default_size / 2, 2)));
+}
+
+TEST_F(TabStripFlatEdgeButtonTest, ActionItemDoesNotOverrideVisibility) {
+  std::unique_ptr<actions::ActionItem> visible_action =
+      actions::ActionItem::Builder()
+          .SetText(u"Initial")
+          .SetTooltipText(u"Initial tooltip")
+          .SetVisible(true)
+          .Build();
+  // Declare controllers before the buttons they manage so controllers outlive
+  // the buttons.
+  views::ActionViewController hidden_button_controller;
+  TabStripFlatEdgeButton hidden_button;
+  hidden_button.SetVisible(false);
+  hidden_button_controller.CreateActionViewRelationship(
+      &hidden_button, visible_action->GetAsWeakPtr());
+
+  // Initial binding and subsequent ActionItem updates must preserve a
+  // pre-hidden button while still syncing enabled state and tooltip.
+  EXPECT_FALSE(hidden_button.GetVisible());
+  visible_action->SetEnabled(false);
+  visible_action->SetTooltipText(u"Updated tooltip");
+  visible_action->SetVisible(false);
+  visible_action->SetVisible(true);
+  EXPECT_FALSE(hidden_button.GetVisible());
+  EXPECT_FALSE(hidden_button.GetEnabled());
+  EXPECT_EQ(hidden_button.GetTooltipText(), u"Updated tooltip");
+
+  // Symmetrically, an initially hidden ActionItem or hiding an ActionItem later
+  // must not hide a visible button.
+  std::unique_ptr<actions::ActionItem> hidden_action =
+      actions::ActionItem::Builder().SetVisible(false).Build();
+  views::ActionViewController visible_button_controller;
+  TabStripFlatEdgeButton visible_button;
+  EXPECT_TRUE(visible_button.GetVisible());
+  visible_button_controller.CreateActionViewRelationship(
+      &visible_button, hidden_action->GetAsWeakPtr());
+  EXPECT_TRUE(visible_button.GetVisible());
+
+  hidden_action->SetVisible(true);
+  hidden_action->SetVisible(false);
+  EXPECT_TRUE(visible_button.GetVisible());
 }

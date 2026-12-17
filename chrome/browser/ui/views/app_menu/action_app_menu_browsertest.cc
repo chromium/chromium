@@ -46,6 +46,7 @@
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/browser_app_menu_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -82,12 +83,15 @@
 #include "ui/base/dragdrop/drop_target_event.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
@@ -1221,6 +1225,56 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
   ASSERT_TRUE(recent_tabs_index.has_value());
   ASSERT_TRUE(downloads_index.has_value());
   EXPECT_EQ(recent_tabs_index.value() + 1, downloads_index.value());
+
+  menu_control->CloseMenu();
+}
+
+class ActionAppMenuTabSearchPinningBrowserTest
+    : public ActionAppMenuWithSearchBrowserTest {
+ public:
+  ActionAppMenuTabSearchPinningBrowserTest()
+      : animation_mode_reset_(gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED)) {}
+  ~ActionAppMenuTabSearchPinningBrowserTest() override = default;
+
+ private:
+  gfx::AnimationTestApi::RenderModeResetter animation_mode_reset_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuTabSearchPinningBrowserTest,
+                       TabSearchRemainsInAppMenuAndSearchWhenUnpinned) {
+  const ui::ElementContext context =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetElementContext();
+  ASSERT_NE(views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+                kTabSearchButtonElementId, context, /*require_visible=*/true),
+            nullptr);
+
+  // Unpin tab search from the tab strip and verify its button hides without
+  // hiding the shared ActionItem or removing it from the app menu.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      prefs::kTabSearchPinnedToTabstrip, false);
+  EXPECT_EQ(views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+                kTabSearchButtonElementId, context, /*require_visible=*/true),
+            nullptr);
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu_control->IsMenuShowing());
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+
+  views::MenuItemView* root = action_menu->root_menu_item_for_testing();
+  ASSERT_TRUE(root);
+  views::MenuItemView* more_tools_item =
+      root->GetMenuItemByID(kActionDeveloperSubmenu);
+  ASSERT_TRUE(more_tools_item);
+  EXPECT_NE(more_tools_item->GetMenuItemByID(kActionTabSearch), nullptr);
+
+  AppMenuSearchBarView* search_bar = action_menu->search_bar_for_testing();
+  ASSERT_TRUE(search_bar);
+  search_bar->SetText(l10n_util::GetStringUTF16(IDS_TAB_SEARCH_MENU));
+  EXPECT_NE(root->GetMenuItemByID(kActionTabSearch), nullptr);
 
   menu_control->CloseMenu();
 }

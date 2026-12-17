@@ -124,7 +124,6 @@ class TabStripComboButton : public views::View,
   bool IsTabSearchPinned();
 
   actions::ActionId GetEndButtonActionId() const;
-  actions::ActionItem* GetStartButtonActionItem();
   actions::ActionItem* GetEndButtonActionItem();
 
   const raw_ptr<BrowserWindowInterface> browser_;

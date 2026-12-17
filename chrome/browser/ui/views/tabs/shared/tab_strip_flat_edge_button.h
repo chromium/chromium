@@ -11,7 +11,8 @@
 #include "ui/views/masked_targeter_delegate.h"
 
 // Button class that can display a flat edge, likely when paired with a sibling
-// button.
+// button. Visibility is intentionally managed directly on the view rather than
+// synced from a bound ActionItem's visible state.
 class TabStripFlatEdgeButton : public views::LabelButton,
                                public views::MaskedTargeterDelegate {
   METADATA_HEADER(TabStripFlatEdgeButton, views::LabelButton)
@@ -29,6 +30,9 @@ class TabStripFlatEdgeButton : public views::LabelButton,
   // views::LabelButton:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
+  // Syncs enabled state, tooltip, label text, and icon from the bound
+  // ActionItem, but intentionally leaves visibility caller-managed so shared
+  // ActionItem visibility changes do not override view-local state.
   std::unique_ptr<views::ActionViewInterface> GetActionViewInterface() override;
   void OnPaintBackground(gfx::Canvas* canvas) override;
   void OnThemeChanged() override;
