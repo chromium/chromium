@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
@@ -26,7 +27,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
-#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/p2p/port_allocator.h"
 #include "third_party/blink/renderer/platform/p2p/socket_dispatcher.h"
@@ -82,6 +82,10 @@ class FakeP2PSocketManager : public P2PSocketManager {
   bool DidStartNetworkNotifications() const {
     return notification_client_.is_bound();
   }
+
+  // Waits until the calls that have been made so far have arrived. They are
+  // sent from another sequence than the one that makes them.
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 
  private:
   base::OnceClosure on_bind_closure_;
@@ -155,8 +159,8 @@ TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeNetworkThreadInit) {
   // P2PSocketManager remote is connected before the context is destroyed.
   base::RunLoop bind_loop;
   fake_socket_manager.SetOnBindClosure(bind_loop.QuitClosure());
-  Persistent<P2PSocketDispatcher> dispatcher =
-      &P2PSocketDispatcher::From(*scope->GetExecutionContext());
+  scoped_refptr<P2PSocketDispatcher> dispatcher =
+      P2PSocketDispatcher::From(*scope->GetExecutionContext());
   dispatcher->GetP2PSocketManager();
   bind_loop.Run();
 
@@ -194,6 +198,7 @@ TEST_F(RtcTransportDependenciesTest, ContextDestroyedBeforeNetworkThreadInit) {
   // Let any main-thread tasks posted by P2PSocketDispatcher run.
   FlushMainThread();
   FlushNetworkThread();
+  fake_socket_manager.FlushForTesting();
 
   EXPECT_FALSE(did_call_callback);
   EXPECT_FALSE(fake_socket_manager.DidStartNetworkNotifications());

@@ -897,7 +897,7 @@ void PeerConnectionDependencyFactory::InitializeSignalingThread(
     )");
   // TODO(crbug.com/40265716): remove batch_udp_packets parameter.
   socket_factory_ = std::make_unique<IpcPacketSocketFactory>(
-      p2p_socket_dispatcher_.Get(), traffic_annotation,
+      p2p_socket_dispatcher_, traffic_annotation,
       /*batch_udp_packets=*/false);
 
   gpu_factories_ = gpu_factories;
@@ -1164,7 +1164,7 @@ void PeerConnectionDependencyFactory::CreateIpcNetworkManagerOnNetworkThread(
   DCHECK(GetNetworkThread());
 
   network_manager_ = std::make_unique<blink::IpcNetworkManager>(
-      p2p_socket_dispatcher_.Get(), std::move(mdns_responder));
+      p2p_socket_dispatcher_, std::move(mdns_responder));
 
   event->Signal();
 }
@@ -1291,7 +1291,6 @@ PeerConnectionDependencyFactory::GetGpuFactories() {
 void PeerConnectionDependencyFactory::Trace(Visitor* visitor) const {
   Supplement<ExecutionContext>::Trace(visitor);
   ExecutionContextLifecycleObserver::Trace(visitor);
-  visitor->Trace(p2p_socket_dispatcher_);
   visitor->Trace(webrtc_video_perf_reporter_);
 }
 

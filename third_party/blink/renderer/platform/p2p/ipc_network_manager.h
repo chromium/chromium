@@ -7,9 +7,9 @@
 
 #include <memory>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
-#include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/p2p/network_list_manager.h"
 #include "third_party/blink/renderer/platform/p2p/network_list_observer.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
@@ -33,9 +33,8 @@ namespace blink {
 class IpcNetworkManager : public webrtc::NetworkManagerBase,
                           public blink::NetworkListObserver {
  public:
-  // Constructor doesn't take ownership of the |network_list_manager|.
   PLATFORM_EXPORT IpcNetworkManager(
-      blink::NetworkListManager* network_list_manager,
+      scoped_refptr<blink::NetworkListManager> network_list_manager,
       std::unique_ptr<webrtc::MdnsResponderInterface> mdns_responder);
   ~IpcNetworkManager() override;
 
@@ -59,11 +58,7 @@ class IpcNetworkManager : public webrtc::NetworkManagerBase,
  private:
   void SendNetworksChangedSignal();
 
-  // 'this' is created on the network thread, whereas the `NetworkListManager`
-  // is owned by the main thread, so it needs to be accessed in a thread-safe
-  // manner. The `NetworkListManager` will be reset once the context is
-  // destroyed, so the strong reference will not cause a leak.
-  CrossThreadPersistent<NetworkListManager> network_list_manager_;
+  scoped_refptr<NetworkListManager> network_list_manager_;
   std::unique_ptr<webrtc::MdnsResponderInterface> mdns_responder_;
   int start_count_ = 0;
   bool network_list_received_ = false;
