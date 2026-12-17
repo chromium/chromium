@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/test/run_until.h"
@@ -15,6 +17,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -23,6 +26,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/test/widget_activation_waiter.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -121,4 +125,34 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserInteractiveTest,
     return !pointer_lock_controller->IsPointerLocked();
   }));
   EXPECT_FALSE(pointer_lock_controller->IsPointerLocked());
+}
+
+// Tests that tab-modal dialogs are only activated while the browser window is
+// active.
+IN_PROC_BROWSER_TEST_F(WebUIBrowserInteractiveTest,
+                       ModalDialogHostFollowsWindowActivation) {
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  web_modal::WebContentsModalDialogHost* dialog_host =
+      window->GetWebContentsModalDialogHostFor(web_contents);
+  ASSERT_TRUE(dialog_host);
+
+  browser()->GetWindow()->Activate();
+  views::test::WaitForWidgetActive(window->widget(), /*active=*/true);
+  EXPECT_TRUE(dialog_host->ShouldActivateDialog());
+
+  views::Widget other_widget;
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.bounds = gfx::Rect(0, 0, 200, 200);
+  other_widget.Init(std::move(params));
+  other_widget.Show();
+  other_widget.Activate();
+  views::test::WaitForWidgetActive(&other_widget, /*active=*/true);
+  views::test::WaitForWidgetActive(window->widget(), /*active=*/false);
+  EXPECT_FALSE(dialog_host->ShouldActivateDialog());
+  other_widget.CloseNow();
 }

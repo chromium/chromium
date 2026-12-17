@@ -5,6 +5,8 @@
 # between two shown browser windows. The bundled mutter activates them through a
 # test workaround (see //third_party/mutter/chromium/meta-test-workarounds.c).
 # TODO(crbug.com/40863331): Enable once the test compositor supports activation.
+-All/ConstrainedWindowViewDesktopWidgetTest.NoFocusInInactiveWindow/*
+-WebUIBrowserInteractiveTest.ModalDialogHostFollowsWindowActivation
 -GlobalBrowserCollectionTest.TestObservationWithSingleProfile
 -GlobalBrowserCollectionTest.TestObservationWithMultipleProfiles
 -OrganizerPanelUiTest.TrayStaysOpenAfterTabSwitchWhileInactive

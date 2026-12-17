@@ -11,7 +11,6 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/ui/browser_window.h"  // nogncheck
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -79,13 +78,19 @@ void BrowserWindowModalDialogDelegate::SetWebContentsBlocked(
 
   tab_strip_model->SetTabBlocked(index, blocked);
 
-  const bool browser_active =
-      GetLastActiveBrowserWindowInterfaceWithAnyProfile() == browser_;
   bool contents_is_active =
       tab_strip_model->GetActiveWebContents() == web_contents;
-  // If the WebContents is foremost (the active tab in the front-most browser)
-  // and is being unblocked, focus it to make sure that input works again.
-  if (!blocked && contents_is_active && browser_active) {
+  // If the WebContents is the active tab in an active window and is being
+  // unblocked, focus it to make sure that input works again.
+  if (blocked || !contents_is_active) {
+    return;
+  }
+  BrowserWindow* const browser_window = BrowserWindow::FromBrowser(browser_);
+  web_modal::WebContentsModalDialogHost* const host =
+      browser_window
+          ? browser_window->GetWebContentsModalDialogHostFor(web_contents)
+          : nullptr;
+  if (host && host->ShouldActivateDialog()) {
     web_contents->Focus();
   }
 }

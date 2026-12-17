@@ -6,7 +6,6 @@
 
 #include "base/feature_list.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
@@ -62,11 +61,10 @@ gfx::Point TabModalDialogHost::GetDialogPosition(const gfx::Size& dialog_size) {
 }
 
 bool TabModalDialogHost::ShouldActivateDialog() const {
-  // The browser Widget may be inactive if showing a bubble so instead check
-  // against the last active browser window when determining whether to
-  // activate the dialog.
-  return GetLastActiveBrowserWindowInterfaceWithAnyProfile() ==
-         browser_view_->browser();
+  // The browser Widget may be inactive if showing a bubble, so check whether
+  // its widget tree is active.
+  const views::Widget* const widget = browser_view_->GetWidget();
+  return widget && widget->IsTreeActive();
 }
 
 bool TabModalDialogHost::ShouldConstrainDialogBoundsByHost() {

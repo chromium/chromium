@@ -5,12 +5,14 @@
 #include "components/constrained_window/constrained_window_views.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -27,6 +29,7 @@
 #include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -34,6 +37,7 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/widget_activation_waiter.h"
@@ -181,6 +185,74 @@ IN_PROC_BROWSER_TEST_P(ConstrainedWindowViewDesktopWidgetTest,
         false, false, ui_controls::kKeyPress));
     destroyed_waiter.Wait();
   }
+}
+
+// Tests that a tab-modal dialog shown and closed while the browser window is
+// inactive neither activates the dialog nor focuses the page, and that closing
+// a dialog in an active window still refocuses the page.
+IN_PROC_BROWSER_TEST_P(ConstrainedWindowViewDesktopWidgetTest,
+                       NoFocusInInactiveWindow) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  content::WebContents* const web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+
+  // Activate another window so `browser()` stays last-active but inactive.
+  views::Widget other_widget;
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.bounds = gfx::Rect(0, 0, 200, 200);
+  other_widget.Init(std::move(params));
+  other_widget.Show();
+  other_widget.Activate();
+  views::test::WaitForWidgetActive(&other_widget, true);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !browser()->IsActive(); }));
+  ASSERT_FALSE(web_contents->GetPrimaryMainFrame()->IsFocused());
+
+  // Simulate a stale active state, e.g. when the window manager refuses an
+  // activation request.
+  ui_test_utils::DeprecatedFakeActivateBrowser(browser());
+  ASSERT_TRUE(browser()->IsActive());
+  web_modal::WebContentsModalDialogHost* const dialog_host =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents)
+          ->delegate()
+          ->GetWebContentsModalDialogHost(web_contents);
+  ASSERT_TRUE(dialog_host);
+  EXPECT_FALSE(dialog_host->ShouldActivateDialog());
+  web_modal::WebContentsModalDialogHost* const window_dialog_host =
+      BrowserWindow::FromBrowser(browser())->GetWebContentsModalDialogHost();
+  ASSERT_TRUE(window_dialog_host);
+  EXPECT_FALSE(window_dialog_host->ShouldActivateDialog());
+
+  ConstrainedWindowTestDialog* const inactive_dialog =
+      ShowModalDialog(web_contents);
+  inactive_dialog->GetWidget()->SetVisibilityChangedAnimationsEnabled(false);
+  EXPECT_FALSE(inactive_dialog->GetWidget()->IsActive());
+  {
+    views::test::WidgetDestroyedWaiter destroyed_waiter(
+        inactive_dialog->GetWidget());
+    inactive_dialog->GetWidget()->Close();
+    destroyed_waiter.Wait();
+  }
+  EXPECT_FALSE(web_contents->GetPrimaryMainFrame()->IsFocused());
+  other_widget.CloseNow();
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  EXPECT_TRUE(dialog_host->ShouldActivateDialog());
+  EXPECT_TRUE(window_dialog_host->ShouldActivateDialog());
+  ConstrainedWindowTestDialog* const active_dialog =
+      ShowModalDialog(web_contents);
+  active_dialog->GetWidget()->SetVisibilityChangedAnimationsEnabled(false);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return active_dialog->HasFocus(); }));
+  {
+    views::test::WidgetDestroyedWaiter destroyed_waiter(
+        active_dialog->GetWidget());
+    active_dialog->GetWidget()->Close();
+    destroyed_waiter.Wait();
+  }
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return web_contents->GetPrimaryMainFrame()->IsFocused(); }));
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
