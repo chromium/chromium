@@ -3065,6 +3065,25 @@ TEST_F(AutocompleteControllerTest,
                       AutocompleteProvider::Type::kBookmark,
                       AutocompleteProvider::Type::kHistoryQuick});
 }
+
+TEST_F(AutocompleteControllerTest,
+       ShouldRunProvider_AndroidRecentlyClosedTabsOnlyInTabSearch) {
+  // The provider exists for every Android omnibox when recent tabs are
+  // enabled, but must not run outside the Tab Search overlay.
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kAndroidTabSearchRecentTabs);
+  auto provider = base::MakeRefCounted<FakeAutocompleteProvider>(
+      AutocompleteProvider::Type::kRecentlyClosedTabs);
+  for (auto page_classification :
+       {metrics::OmniboxEventProto::OTHER, metrics::OmniboxEventProto::NTP,
+        metrics::OmniboxEventProto::
+            SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT}) {
+    SCOPED_TRACE(page_classification);
+    controller_.input_ = AutocompleteInput(u"a", 1u, page_classification,
+                                           TestSchemeClassifier());
+    EXPECT_FALSE(controller_.ShouldRunProvider(provider.get()));
+  }
+}
 #endif
 
 // Android and iOS have different handling for pedals.

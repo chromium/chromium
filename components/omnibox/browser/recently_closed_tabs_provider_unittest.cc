@@ -262,6 +262,17 @@ TEST_F(RecentlyClosedTabsProviderTest, PendingLoadCancelled) {
     provider_->TabRestoreServiceLoaded(&tab_restore_service_);
     EXPECT_THAT(provider_->matches(), IsEmpty());
   }
+#if BUILDFLAG(IS_ANDROID)
+  {
+    SCOPED_TRACE("Restarted outside Tab Search");
+    provider_->Start(CreateInput(u""), /*minimal_changes=*/false);
+    EXPECT_FALSE(provider_->done());
+    provider_->Start(CreateInput(u"", OEP::OTHER), /*minimal_changes=*/false);
+    EXPECT_TRUE(provider_->done());
+    provider_->TabRestoreServiceLoaded(&tab_restore_service_);
+    EXPECT_THAT(provider_->matches(), IsEmpty());
+  }
+#endif
   {
     SCOPED_TRACE("Service destroyed");
     provider_->Start(CreateInput(u""), /*minimal_changes=*/false);

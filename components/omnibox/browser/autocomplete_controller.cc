@@ -1240,6 +1240,14 @@ bool AutocompleteController::ShouldRunProvider(
         return false;
     }
   }
+
+  // On Android, recently closed tabs are only suggested in the Tab Search
+  // overlay, but the provider is shared by every omnibox of the profile. Don't
+  // run it elsewhere; otherwise a load still pending from a Tab Search query
+  // would keep this controller from being done.
+  if (provider->type() == AutocompleteProvider::Type::kRecentlyClosedTabs) {
+    return false;
+  }
 #endif
 
   // Always let the `ContextualSearchProvider` generate the toolbelt match,
