@@ -310,12 +310,11 @@ bool TabStateStorageDatabase::SaveNode(OpenTransaction* transaction,
       "(id, window_tag, is_off_the_record, type, payload, children)"
       "VALUES (?,?,?,?,?,?)";
 
-  // TODO(crbug.com/582866356): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(db->IsSQLValid(kInsertNodeSql));
-
   sql::Statement write_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kInsertNodeSql));
+  if (!write_statement.is_valid()) {
+    return false;
+  }
 
   write_statement.BindBlob(0, StorageIdToBlob(id));
   write_statement.BindString(1, window_tag);
@@ -351,12 +350,11 @@ bool TabStateStorageDatabase::SaveNodePayload(OpenTransaction* transaction,
       "SET payload = ? "
       "WHERE id = ?";
 
-  // TODO(crbug.com/583184058): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(db->IsSQLValid(kUpdatePayloadSql));
-
   sql::Statement write_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kUpdatePayloadSql));
+  if (!write_statement.is_valid()) {
+    return false;
+  }
 
   write_statement.BindBlob(0, std::move(payload));
   write_statement.BindBlob(1, StorageIdToBlob(id));
@@ -378,12 +376,11 @@ bool TabStateStorageDatabase::SaveNodeChildren(OpenTransaction* transaction,
       "SET children = ? "
       "WHERE id = ?";
 
-  // TODO(crbug.com/583088730): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(db->IsSQLValid(kUpdateChildrenSql));
-
   sql::Statement write_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kUpdateChildrenSql));
+  if (!write_statement.is_valid()) {
+    return false;
+  }
 
   write_statement.BindBlob(0, std::move(children));
   write_statement.BindBlob(1, StorageIdToBlob(id));
@@ -407,10 +404,11 @@ bool TabStateStorageDatabase::SaveDivergentNode(OpenTransaction* transaction,
       "(id, window_tag, is_off_the_record, children)"
       "VALUES (?,?,?,?)";
 
-  CHECK(db->IsSQLValid(kInsertDivergentNodeSql), base::NotFatalUntil::M163);
-
   sql::Statement write_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kInsertDivergentNodeSql));
+  if (!write_statement.is_valid()) {
+    return false;
+  }
 
   write_statement.BindBlob(0, StorageIdToBlob(id));
   write_statement.BindString(1, window_tag);
@@ -432,12 +430,11 @@ bool TabStateStorageDatabase::RemoveNode(OpenTransaction* transaction,
       "DELETE FROM nodes "
       "WHERE id = ?";
 
-  // TODO(crbug.com/583092265): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(db->IsSQLValid(kDeleteNodeSql));
-
   sql::Statement write_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kDeleteNodeSql));
+  if (!write_statement.is_valid()) {
+    return false;
+  }
 
   write_statement.BindBlob(0, StorageIdToBlob(id));
   return write_statement.Run();
@@ -523,6 +520,9 @@ std::unique_ptr<StorageLoadedData> TabStateStorageDatabase::LoadAllNodes(
     builder->Reset(base::PassKey<TabStateStorageDatabase>());
     sql::Statement select_statement(
         db->GetCachedStatement(SQL_FROM_HERE, kSelectAllNodesSql));
+    if (!select_statement.is_valid()) {
+      return false;
+    }
     select_statement.BindString(0, window_tag);
     select_statement.BindInt(1, static_cast<int>(is_off_the_record));
     select_statement.BindString(2, window_tag);
@@ -584,6 +584,9 @@ int TabStateStorageDatabase::CountTabsForWindow(std::string_view window_tag,
     tab_count = 0;
     sql::Statement count(
         db->GetCachedStatement(SQL_FROM_HERE, kCountTabsForWindowSql));
+    if (!count.is_valid()) {
+      return false;
+    }
     count.BindString(0, window_tag);
     count.BindInt(1, static_cast<int>(is_off_the_record));
     count.BindInt(2, static_cast<int>(TabStorageType::kTab));
@@ -603,6 +606,9 @@ void TabStateStorageDatabase::ClearAllNodes() {
         static constexpr char kDeleteAllNodesSql[] = "DELETE FROM nodes";
         sql::Statement delete_statement(
             db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllNodesSql));
+        if (!delete_statement.is_valid()) {
+          return false;
+        }
         return delete_statement.Run();
       },
       /*notify_on_recovery=*/false);
@@ -619,6 +625,9 @@ void TabStateStorageDatabase::ClearAllDivergentNodes() {
             "DELETE FROM divergent_nodes";
         sql::Statement delete_divergent_statement(
             db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllDivergentNodesSql));
+        if (!delete_divergent_statement.is_valid()) {
+          return false;
+        }
         return delete_divergent_statement.Run();
       },
       /*notify_on_recovery=*/false);
@@ -631,6 +640,9 @@ void TabStateStorageDatabase::ClearWindow(std::string_view window_tag) {
         "DELETE FROM nodes WHERE window_tag = ?";
     sql::Statement delete_statement(
         db->GetCachedStatement(SQL_FROM_HERE, kDeleteWindowSql));
+    if (!delete_statement.is_valid()) {
+      return false;
+    }
     delete_statement.BindString(0, window_tag);
     return delete_statement.Run();
   });
@@ -649,10 +661,11 @@ bool TabStateStorageDatabase::ClearDivergentNodesForWindow(
   static constexpr char kDeleteDivergentNodesForWindowSql[] =
       "DELETE FROM divergent_nodes WHERE window_tag = ? AND "
       "is_off_the_record = ?";
-  DCHECK(db->IsSQLValid(kDeleteDivergentNodesForWindowSql));
-
   sql::Statement delete_statement(
       db->GetCachedStatement(SQL_FROM_HERE, kDeleteDivergentNodesForWindowSql));
+  if (!delete_statement.is_valid()) {
+    return false;
+  }
   delete_statement.BindString(0, window_tag);
   delete_statement.BindInt(1, static_cast<int>(is_off_the_record));
   return delete_statement.Run();
@@ -666,6 +679,9 @@ void TabStateStorageDatabase::ClearDivergenceWindow(
         "DELETE FROM divergent_nodes WHERE window_tag = ?";
     sql::Statement delete_statement(
         db->GetCachedStatement(SQL_FROM_HERE, kDeleteDivergenceWindowSql));
+    if (!delete_statement.is_valid()) {
+      return false;
+    }
     delete_statement.BindString(0, window_tag);
     return delete_statement.Run();
   });
@@ -689,6 +705,9 @@ bool TabStateStorageDatabase::ClearAllWindowsExcept(
       return false;
     }
     sql::Statement delete_statement(db->GetUniqueStatement(kDeleteSql));
+    if (!delete_statement.is_valid()) {
+      return false;
+    }
     for (size_t i = 0; i < window_tags.size(); i++) {
       delete_statement.BindString(i, window_tags[i]);
     }
@@ -698,6 +717,9 @@ bool TabStateStorageDatabase::ClearAllWindowsExcept(
 
     sql::Statement delete_divergent_statement(
         db->GetUniqueStatement(kDeleteDivergentSql));
+    if (!delete_divergent_statement.is_valid()) {
+      return false;
+    }
     for (size_t i = 0; i < window_tags.size(); i++) {
       delete_divergent_statement.BindString(i, window_tags[i]);
     }
@@ -719,10 +741,12 @@ bool TabStateStorageDatabase::ClearNodesForWindowExcept(
   if (ids.empty()) {
     static constexpr char kDeleteNodesForWindowSql[] =
         "DELETE FROM nodes WHERE window_tag = ? AND is_off_the_record = ?";
-    DCHECK(db->IsSQLValid(kDeleteNodesForWindowSql));
 
     sql::Statement delete_statement(
         db->GetCachedStatement(SQL_FROM_HERE, kDeleteNodesForWindowSql));
+    if (!delete_statement.is_valid()) {
+      return false;
+    }
     delete_statement.BindString(0, window_tag);
     delete_statement.BindBool(1, is_off_the_record);
     return delete_statement.Run();
@@ -735,10 +759,12 @@ bool TabStateStorageDatabase::ClearNodesForWindowExcept(
       base::StrCat({"DELETE FROM nodes WHERE window_tag = ? AND "
                     "is_off_the_record = ? AND id NOT IN (",
                     id_placeholders, ")"});
-  DCHECK(db->IsSQLValid(kDeleteNodesExceptSql));
 
   sql::Statement delete_statement(
       db->GetUniqueStatement(kDeleteNodesExceptSql));
+  if (!delete_statement.is_valid()) {
+    return false;
+  }
   delete_statement.BindString(0, window_tag);
   delete_statement.BindBool(1, is_off_the_record);
 
@@ -790,70 +816,74 @@ std::optional<std::vector<uint8_t>> TabStateStorageDatabase::Open(
 
 #if defined(NDEBUG)
 void TabStateStorageDatabase::PrintAll() {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return;
-  }
-  static constexpr char kSelectAllNodesSql[] =
-      "SELECT id, window_tag, is_off_the_record, type, children FROM nodes";
-  sql::Statement select_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kSelectAllNodesSql));
-
-  int start_int = 0;
-  absl::flat_hash_map<StorageId, int> storage_id_to_int;
-  std::stringstream ss;
-
-  ss << "Nodes Table Dump:\n";
-  while (select_statement.Step()) {
-    StorageId id = StorageIdFromBlob(select_statement.ColumnBlob(0));
-    if (!storage_id_to_int.contains(id)) {
-      start_int++;
-      storage_id_to_int[id] = start_int;
+  db_->RunWithRetry([](sql::Database* db) {
+    static constexpr char kSelectAllNodesSql[] =
+        "SELECT id, window_tag, is_off_the_record, type, children FROM nodes";
+    sql::Statement select_statement(
+        db->GetCachedStatement(SQL_FROM_HERE, kSelectAllNodesSql));
+    if (!select_statement.is_valid()) {
+      return false;
     }
 
-    std::string window_tag = select_statement.ColumnString(1);
-    bool is_off_the_record = select_statement.ColumnInt(2);
-    TabStorageType type =
-        static_cast<TabStorageType>(select_statement.ColumnInt(3));
+    int start_int = 0;
+    absl::flat_hash_map<StorageId, int> storage_id_to_int;
+    std::stringstream ss;
 
-    base::span<const uint8_t> children_unparsed =
-        select_statement.ColumnBlob(4);
-    tabs_pb::Children children;
-    children.ParseFromArray(children_unparsed.data(), children_unparsed.size());
-    std::string children_str;
-
-    if (children.storage_id_size() != 0) {
-      for (int i = 0; i < children.storage_id_size(); i++) {
-        tabs_pb::Token child = children.storage_id().at(i);
-        StorageId child_id = StorageIdFromTokenProto(child);
-
-        if (!storage_id_to_int.contains(child_id)) {
-          start_int++;
-          storage_id_to_int[child_id] = start_int;
-        }
-
-        children_str += base::NumberToString(storage_id_to_int[child_id]);
-        if (i + 1 != children.storage_id_size()) {
-          children_str += ", ";
-        }
+    ss << "Nodes Table Dump:\n";
+    while (select_statement.Step()) {
+      StorageId id = StorageIdFromBlob(select_statement.ColumnBlob(0));
+      if (!storage_id_to_int.contains(id)) {
+        start_int++;
+        storage_id_to_int[id] = start_int;
       }
-      children_str = ", children=" + children_str;
+
+      std::string window_tag = select_statement.ColumnString(1);
+      bool is_off_the_record = select_statement.ColumnInt(2);
+      TabStorageType type =
+          static_cast<TabStorageType>(select_statement.ColumnInt(3));
+
+      base::span<const uint8_t> children_unparsed =
+          select_statement.ColumnBlob(4);
+      tabs_pb::Children children;
+      children.ParseFromArray(children_unparsed.data(),
+                              children_unparsed.size());
+      std::string children_str;
+
+      if (children.storage_id_size() != 0) {
+        for (int i = 0; i < children.storage_id_size(); i++) {
+          tabs_pb::Token child = children.storage_id().at(i);
+          StorageId child_id = StorageIdFromTokenProto(child);
+
+          if (!storage_id_to_int.contains(child_id)) {
+            start_int++;
+            storage_id_to_int[child_id] = start_int;
+          }
+
+          children_str += base::NumberToString(storage_id_to_int[child_id]);
+          if (i + 1 != children.storage_id_size()) {
+            children_str += ", ";
+          }
+        }
+        children_str = ", children=" + children_str;
+      }
+
+      ss << "Node: id=" << storage_id_to_int[id]
+         << ", window_tag=" << window_tag
+         << ", is_off_the_record=" << is_off_the_record
+         << ", type=" << static_cast<int>(type) << children_str << "\n";
+    }
+    if (!select_statement.Succeeded()) {
+      return false;
     }
 
-    ss << "Node: id=" << storage_id_to_int[id] << ", window_tag=" << window_tag
-       << ", is_off_the_record=" << is_off_the_record
-       << ", type=" << static_cast<int>(type) << children_str << "\n";
-  }
-
-  ss << "\nInt to Storage Id Map:\n";
-  for (const auto& [storage_id, temp_int] : storage_id_to_int) {
-    ss << "Entry: storage_id=" << storage_id.ToString()
-       << ", temp_int=" << temp_int << "\n";
-  }
-  VLOG(1) << ss.str();
-  if (!db_->db()) {
-    db_->Open();
-  }
+    ss << "\nInt to Storage Id Map:\n";
+    for (const auto& [storage_id, temp_int] : storage_id_to_int) {
+      ss << "Entry: storage_id=" << storage_id.ToString()
+         << ", temp_int=" << temp_int << "\n";
+    }
+    VLOG(1) << ss.str();
+    return true;
+  });
 }
 #endif
 

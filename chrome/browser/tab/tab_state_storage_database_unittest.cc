@@ -26,6 +26,7 @@
 #include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
+#include "chrome/browser/tab/storage_loading_context.h"
 #include "chrome/browser/tab/tab_storage_type.h"
 #include "sql/database.h"
 #include "sql/meta_table.h"
@@ -645,6 +646,152 @@ TEST_F(
   }
   VerifyDatabaseState(/*expected_node_count=*/1u,
                       /*expected_client_version=*/kTestClientVersion + 99);
+}
+
+TEST_F(TabStateStorageDatabaseTest,
+       RunWithRetry_PrepareFailureOnLockedUncachedStatements_FailsGracefully) {
+  {
+    auto seed_db = CreateAndInitializeDatabase();
+    SaveTabTree(seed_db.get(), "test_window", /*tab_id=*/42);
+    auto* tx = seed_db->CreateTransaction();
+    ASSERT_NE(tx, nullptr);
+    ASSERT_TRUE(seed_db->SaveDivergentNode(
+        tx, StorageId::Create(), "test_window",
+        /*is_off_the_record=*/false, SerializeChildren({})));
+    ASSERT_TRUE(seed_db->CloseTransaction(tx));
+  }
+
+  auto connection = std::make_unique<StorageDatabaseConnection>(
+      DatabasePath(), sql::DatabaseOptions().set_exclusive_locking(false),
+      sql::Database::Tag("TabStateStorage"));
+  StorageDatabaseConnection* conn = connection.get();
+  TabStateStorageDatabase db(std::move(connection),
+                             /*support_off_the_record_data=*/false);
+  ASSERT_TRUE(db.Initialize());
+
+  sql::Database locking_db(sql::DatabaseOptions().set_exclusive_locking(false),
+                           sql::test::kTestTag);
+  ASSERT_TRUE(locking_db.Open(DatabasePath()));
+  ASSERT_TRUE(locking_db.Execute("BEGIN EXCLUSIVE"));
+  ASSERT_NE(conn->db(), nullptr);
+  ASSERT_TRUE(conn->db()->Execute("PRAGMA writable_schema=RESET"));
+  EXPECT_FALSE(conn->db()->IsSQLValid("SELECT 1 FROM nodes"));
+
+  auto loaded = LoadNodes(&db, "test_window");
+  ASSERT_NE(loaded, nullptr);
+  EXPECT_TRUE(loaded->GetLoadedTabs().empty());
+  ASSERT_EQ(loaded->GetLoadingContext().warnings().size(), 1u);
+  EXPECT_EQ(loaded->GetLoadingContext().warnings()[0].status,
+            StorageLoadWarningCode::kDatabaseError);
+
+  EXPECT_EQ(0, db.CountTabsForWindow("test_window",
+                                     /*is_off_the_record=*/false));
+  EXPECT_FALSE(db.ClearAllWindowsExcept({"other_window"}));
+  db.ClearWindow("test_window");
+  db.ClearDivergenceWindow("test_window");
+  db.ClearAllNodes();
+  db.ClearAllDivergentNodes();
+#if defined(NDEBUG)
+  db.PrintAll();
+#endif
+
+  ASSERT_TRUE(locking_db.Execute("COMMIT"));
+  locking_db.Close();
+
+  EXPECT_EQ(1, db.CountTabsForWindow("test_window",
+                                     /*is_off_the_record=*/false));
+  {
+    sql::Database check_db(sql::DatabaseOptions().set_exclusive_locking(false),
+                           sql::test::kTestTag);
+    ASSERT_TRUE(check_db.Open(DatabasePath()));
+    ExpectTableRowCount(check_db, "divergent_nodes", 1u);
+  }
+
+  auto reloaded = LoadNodes(&db, "test_window");
+  ASSERT_NE(reloaded, nullptr);
+  EXPECT_TRUE(reloaded->GetLoadingContext().warnings().empty());
+  EXPECT_EQ(reloaded->GetLoadedTabs().size(), 1u);
+}
+
+TEST_F(TabStateStorageDatabaseTest,
+       ClearAllWindowsExcept_MissingDivergentTable_ReturnsFalseAndRollsBack) {
+  {
+    auto seed_db = CreateAndInitializeDatabase();
+    SaveTabTree(seed_db.get(), "drop_window", /*tab_id=*/11);
+    SaveTabTree(seed_db.get(), "keep_window", /*tab_id=*/12);
+  }
+
+  auto connection = std::make_unique<StorageDatabaseConnection>(
+      DatabasePath(), sql::DatabaseOptions().set_exclusive_locking(false),
+      sql::Database::Tag("TabStateStorage"));
+  TabStateStorageDatabase db(std::move(connection),
+                             /*support_off_the_record_data=*/false);
+  ASSERT_TRUE(db.Initialize());
+
+  sql::Database helper_db(sql::DatabaseOptions().set_exclusive_locking(false),
+                          sql::test::kTestTag);
+  ASSERT_TRUE(helper_db.Open(DatabasePath()));
+  ASSERT_TRUE(helper_db.Execute("DROP TABLE divergent_nodes"));
+  helper_db.Close();
+
+  EXPECT_FALSE(db.ClearAllWindowsExcept({"keep_window"}));
+  EXPECT_EQ(1, db.CountTabsForWindow("drop_window",
+                                     /*is_off_the_record=*/false));
+  EXPECT_EQ(1, db.CountTabsForWindow("keep_window",
+                                     /*is_off_the_record=*/false));
+}
+
+TEST_F(TabStateStorageDatabaseTest,
+       TransactionScopedMethods_PrepareFailureOnLockedDatabase_ReturnFalse) {
+  {
+    auto seed_db = CreateAndInitializeDatabase();
+    SaveTabTree(seed_db.get(), "test_window", /*tab_id=*/42);
+  }
+
+  auto connection = std::make_unique<StorageDatabaseConnection>(
+      DatabasePath(), sql::DatabaseOptions().set_exclusive_locking(false),
+      sql::Database::Tag("TabStateStorage"));
+  StorageDatabaseConnection* conn = connection.get();
+  TabStateStorageDatabase db(std::move(connection),
+                             /*support_off_the_record_data=*/false);
+  ASSERT_TRUE(db.Initialize());
+
+  sql::Database locking_db(sql::DatabaseOptions().set_exclusive_locking(false),
+                           sql::test::kTestTag);
+  ASSERT_TRUE(locking_db.Open(DatabasePath()));
+  ASSERT_TRUE(locking_db.Execute("BEGIN EXCLUSIVE"));
+
+  auto* tx = db.CreateTransaction();
+  ASSERT_NE(tx, nullptr);
+  ASSERT_NE(conn->db(), nullptr);
+  ASSERT_TRUE(conn->db()->Execute("PRAGMA writable_schema=RESET"));
+  EXPECT_FALSE(conn->db()->IsSQLValid("SELECT 1 FROM nodes"));
+
+  const StorageId id = StorageId::Create();
+  EXPECT_FALSE(db.SaveNode(tx, id, "test_window", /*is_off_the_record=*/false,
+                           TabStorageType::kTab, SerializeTabState(1), {}));
+  EXPECT_FALSE(db.SaveNodePayload(tx, id, "test_window",
+                                  /*is_off_the_record=*/false,
+                                  SerializeTabState(2)));
+  EXPECT_FALSE(db.SaveNodeChildren(tx, id, SerializeChildren({})));
+  EXPECT_FALSE(db.SaveDivergentNode(tx, id, "test_window",
+                                    /*is_off_the_record=*/false,
+                                    SerializeChildren({})));
+  EXPECT_FALSE(db.RemoveNode(tx, id));
+  EXPECT_FALSE(db.ClearDivergentNodesForWindow(tx, "test_window",
+                                               /*is_off_the_record=*/false));
+  EXPECT_FALSE(db.ClearNodesForWindowExcept(tx, "test_window",
+                                            /*is_off_the_record=*/false, {}));
+  EXPECT_FALSE(db.ClearNodesForWindowExcept(tx, "test_window",
+                                            /*is_off_the_record=*/false, {id}));
+
+  ASSERT_TRUE(locking_db.Execute("COMMIT"));
+  locking_db.Close();
+
+  tx->MarkFailed();
+  EXPECT_FALSE(db.CloseTransaction(tx));
+  EXPECT_EQ(1, db.CountTabsForWindow("test_window",
+                                     /*is_off_the_record=*/false));
 }
 
 }  // namespace
