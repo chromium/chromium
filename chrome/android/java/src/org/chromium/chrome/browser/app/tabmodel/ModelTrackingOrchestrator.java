@@ -632,13 +632,7 @@ public class ModelTrackingOrchestrator {
     private void onDatabaseRazed() {
         if (mIsDestroyed) return;
         mDatabaseRazed = true;
-        // TODO(crbug.com/581769499): A profile-wide SQLite raze also wipes rows for closed
-        // windows whose shadow migration prefs remain marked caught-up, which can cause a
-        // one-time ShadowTabStoreValidator diff metric on next open or boot a closed
-        // rolled-back window onto an empty DB if authoritative flips back on before reopen.
-        // Likewise, if maybePerformMigrationSwap() already promoted TAB_STATE_STORE and a second
-        // raze skips resaving via mHasResavedAfterRaze, next launch boots onto an empty DB;
-        // reconcile both cases in a follow-up alongside closed-window migration-manager state.
+        mMigrationManager.onTabStateStorageRazed(mIsAuthoritative);
         mRegularSynchronizerManager.resaveIfTracking();
         if (mIncognitoSynchronizerManager != null) {
             mIncognitoSynchronizerManager.resaveIfTracking();

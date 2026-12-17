@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -783,5 +784,236 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 StoreType.LEGACY,
                 ChromeSharedPreferences.getInstance()
                         .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_ShadowPostSwap_RevertsThisWindowToLegacyAndUnknown() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.LEGACY);
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.LEGACY);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.TAB_STATE_STORE);
+
+        mManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+        mManager.onShadowStoreCaughtUp();
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+
+        mManager.onTabStateStorageRazed(/* isAuthoritative= */ false);
+
+        assertEquals(
+                StoreType.LEGACY,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.UNKNOWN, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+        assertFalse(mManager.isShadowStoreCaughtUp());
+        assertTrue(mManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
+
+        // Closed shadow window is also reset to (LEGACY, UNKNOWN).
+        assertEquals(
+                StoreType.LEGACY,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+        assertEquals(
+                StoreType.UNKNOWN, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
+
+        // Next launch in authoritative phase boots from intact Legacy and re-migrates cleanly.
+        PersistentStoreMigrationManagerImpl nextLaunchManager =
+                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.LEGACY, nextLaunchManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getShadowStoreType());
+        assertFalse(nextLaunchManager.isShadowStoreCaughtUp());
+
+        nextLaunchManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+        nextLaunchManager.onShadowStoreCaughtUp();
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_AuthoritativeThisWindow_NeverDemotes() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
+
+        mManager.onTabStateStorageRazed(/* isAuthoritative= */ true);
+
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+        PersistentStoreMigrationManagerImpl nextLaunchManager =
+                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getAuthoritativeStoreType());
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_ClosedAuthoritativeWindow_NeverDemotes() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        String windowTag3 = "window_3";
+        String windowTag4 = "window_4";
+        String currentAuthKey3 = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag3);
+        String shadowKey3 = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag3);
+        String currentAuthKey4 = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag4);
+        String shadowKey4 = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag4);
+
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.LEGACY);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.LEGACY);
+        prefs.writeIntSync(currentAuthKey3, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(shadowKey3, StoreType.UNKNOWN);
+        prefs.writeIntSync(currentAuthKey4, StoreType.TAB_STATE_STORE);
+
+        for (boolean isAuthoritative : new boolean[] {false, true}) {
+            mManager.onTabStateStorageRazed(isAuthoritative);
+
+            assertEquals(
+                    StoreType.TAB_STATE_STORE,
+                    prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+            assertEquals(
+                    StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
+            assertEquals(
+                    StoreType.TAB_STATE_STORE, prefs.readInt(currentAuthKey3, StoreType.INVALID));
+            assertEquals(StoreType.UNKNOWN, prefs.readInt(shadowKey3, StoreType.INVALID));
+            assertEquals(
+                    StoreType.TAB_STATE_STORE, prefs.readInt(currentAuthKey4, StoreType.INVALID));
+            assertFalse(prefs.contains(shadowKey4));
+
+            for (String windowTag : new String[] {WINDOW_TAG_2, windowTag3, windowTag4}) {
+                assertEquals(
+                        StoreType.TAB_STATE_STORE,
+                        new PersistentStoreMigrationManagerImpl(windowTag)
+                                .getAuthoritativeStoreType());
+            }
+        }
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_ClosedNonAuthoritativeWindows_ResetsShadowToUnknown() {
+        String windowTag3 = "window_3";
+        String windowTag4 = "window_4";
+        String currentAuthKey3 = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag3);
+        String shadowKey3 = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag3);
+        String currentAuthKey4 = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag4);
+        String shadowKey4 = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag4);
+
+        for (boolean isAuthoritative : new boolean[] {false, true}) {
+            SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+            prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+            prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
+            prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.LEGACY);
+            prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.TAB_STATE_STORE);
+            prefs.writeIntSync(currentAuthKey3, StoreType.LEGACY);
+            prefs.writeIntSync(shadowKey3, StoreType.LEGACY);
+            prefs.removeKeySync(currentAuthKey4);
+            prefs.writeIntSync(shadowKey4, StoreType.TAB_STATE_STORE);
+
+            mManager.onTabStateStorageRazed(isAuthoritative);
+
+            assertEquals(
+                    StoreType.LEGACY,
+                    prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+            assertEquals(
+                    StoreType.UNKNOWN,
+                    prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
+            assertEquals(StoreType.LEGACY, prefs.readInt(currentAuthKey3, StoreType.INVALID));
+            assertEquals(StoreType.UNKNOWN, prefs.readInt(shadowKey3, StoreType.INVALID));
+            assertFalse(prefs.contains(currentAuthKey4));
+            assertEquals(StoreType.UNKNOWN, prefs.readInt(shadowKey4, StoreType.INVALID));
+
+            for (String windowTag : new String[] {WINDOW_TAG_2, windowTag3, windowTag4}) {
+                PersistentStoreMigrationManagerImpl closedManager =
+                        new PersistentStoreMigrationManagerImpl(windowTag);
+                assertFalse(closedManager.isShadowStoreCaughtUp());
+                assertTrue(closedManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
+                assertEquals(StoreType.LEGACY, closedManager.getAuthoritativeStoreType());
+                assertEquals(StoreType.TAB_STATE_STORE, closedManager.getShadowStoreType());
+            }
+        }
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_ClosedRolledBackWindow_ReconcilesWhenNotAuthoritative() {
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.LEGACY);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.LEGACY);
+
+        mManager.onTabStateStorageRazed(/* isAuthoritative= */ false);
+
+        assertEquals(
+                StoreType.LEGACY,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+        assertEquals(
+                StoreType.UNKNOWN, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
+
+        PersistentStoreMigrationManagerImpl closedManager =
+                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_2);
+        assertFalse(closedManager.isShadowStoreCaughtUp());
+        assertTrue(closedManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
+
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        PersistentStoreMigrationManagerImpl nextLaunchManager =
+                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_2);
+        assertEquals(StoreType.LEGACY, nextLaunchManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getShadowStoreType());
+        assertFalse(nextLaunchManager.isShadowStoreCaughtUp());
+    }
+
+    @Test
+    public void testOnTabStateStorageRazed_IsIdempotentAndDelegatedByDefaultManager() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        String customAuthKey = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey("custom_1");
+        String customShadowKey = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey("custom_1");
+        prefs.writeIntSync(customAuthKey, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(customShadowKey, StoreType.LEGACY);
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.LEGACY);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.TAB_STATE_STORE);
+        prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.LEGACY);
+
+        DefaultPersistentStoreMigrationManager defaultManager =
+                new DefaultPersistentStoreMigrationManager("custom_1");
+        defaultManager.onTabStateStorageRazed(/* isAuthoritative= */ true);
+
+        assertEquals(StoreType.TAB_STATE_STORE, prefs.readInt(customAuthKey, StoreType.INVALID));
+        assertEquals(StoreType.LEGACY, prefs.readInt(customShadowKey, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.UNKNOWN, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
+
+        defaultManager.onTabStateStorageRazed(/* isAuthoritative= */ false);
+        defaultManager.onTabStateStorageRazed(/* isAuthoritative= */ false);
+
+        assertEquals(StoreType.LEGACY, prefs.readInt(customAuthKey, StoreType.INVALID));
+        assertEquals(StoreType.UNKNOWN, prefs.readInt(customShadowKey, StoreType.INVALID));
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                prefs.readInt(CURRENT_AUTHORITATIVE_STORE_KEY_2, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
     }
 }

@@ -148,6 +148,17 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
         getPrefs().writeInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
     }
 
+    @Override
+    public void onTabStateStorageRazed(boolean isAuthoritative) {
+        SharedPreferencesManager prefs = getPrefs();
+        if (!isAuthoritative
+                && prefs.readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
+                        == StoreType.TAB_STATE_STORE) {
+            prefs.writeInt(mCurrentAuthoritativeStoreKey, StoreType.LEGACY);
+        }
+        clearShadowCaughtUpForNonAuthoritativeWindows();
+    }
+
     private boolean maybePerformMigrationSwap(
             @StoreType int currentAuthoritativeStoreType, @StoreType int shadowWrittenStoreType) {
         boolean storageAuthoritative = isStorageAuthoritative();
@@ -186,6 +197,24 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
         Map<String, Integer> authoritativeStores = prefs.readIntsWithPrefix(prefix);
         for (Map.Entry<String, Integer> entry : authoritativeStores.entrySet()) {
             prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+        }
+    }
+
+    private void clearShadowCaughtUpForNonAuthoritativeWindows() {
+        SharedPreferencesManager prefs = getPrefs();
+        String shadowPrefix = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey("");
+        Map<String, Integer> shadowStores =
+                prefs.readIntsWithPrefix(TAB_PERSISTENCE_SHADOW_WRITTEN_STORE);
+        boolean storageAuthoritative = isStorageAuthoritative();
+        for (Map.Entry<String, Integer> entry : shadowStores.entrySet()) {
+            String windowTag = entry.getKey().substring(shadowPrefix.length());
+            String authKey = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag);
+            if (prefs.readInt(authKey, StoreType.INVALID) != StoreType.TAB_STATE_STORE) {
+                prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+            } else if (!storageAuthoritative && entry.getValue() == StoreType.LEGACY) {
+                prefs.writeInt(authKey, StoreType.LEGACY);
+                prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+            }
         }
     }
 

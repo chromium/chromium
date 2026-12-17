@@ -66,6 +66,11 @@ public class DefaultPersistentStoreMigrationManager implements PersistentStoreMi
         getManager().onWindowCleared();
     }
 
+    @Override
+    public void onTabStateStorageRazed(boolean isAuthoritative) {
+        getManager().onTabStateStorageRazed(isAuthoritative);
+    }
+
     /**
      * Instantiates a {@link PersistentStoreMigrationManagerImpl} to handle non-shadow store-related
      * state. Since this state is persisted to the disk and essentially static, there is no major

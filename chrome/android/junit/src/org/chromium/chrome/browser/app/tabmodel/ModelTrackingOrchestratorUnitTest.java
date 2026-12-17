@@ -1759,6 +1759,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager, never()).onTabStateStorageRazed(anyBoolean());
     }
 
     @Test
@@ -1786,6 +1787,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         InOrder inOrder =
                 inOrder(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
         inOrder.verify(mRegularSynchronizer).destroy();
@@ -1806,6 +1808,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, never()).destroy();
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mTabStateStorageService, never()).saveTabData(any());
@@ -1843,6 +1846,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         InOrder inOrder =
                 inOrder(mIncognitoSynchronizer, mSynchronizerFactory, mTabStateStorageService);
         inOrder.verify(mIncognitoSynchronizer).destroy();
@@ -1863,6 +1867,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mIncognitoSynchronizer, never()).destroy();
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mTabStateStorageService, never()).saveTabData(any());
@@ -1913,29 +1918,46 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(false);
+
+        // A second raze in shadow mode still reconciles with isAuthoritative=false without
+        // resaving.
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(false);
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
     }
 
     @Test
-    public void testOnDatabaseRazed_InStartAndModelPending_IsNoOp() {
+    public void testOnDatabaseRazed_InStartAndModelPending_ReconcilesMigrationWithoutResave() {
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
         verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
 
-        // START state: no-op.
+        // START state: reconciles migration state without resaving.
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, never()).destroy();
         verify(mTabStateStorageService, never()).saveTabData(any());
 
-        // MODEL_PENDING state: no-op.
+        // MODEL_PENDING state: reconciles migration state without resaving.
         mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ true);
         clearInvocations(mIncognitoSynchronizer, mSynchronizerFactory, mMigrationManager);
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mIncognitoSynchronizer, never()).destroy();
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mTabStateStorageService, never()).saveTabData(any());
@@ -1965,6 +1987,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, never()).destroy();
         verify(mRegularSynchronizer, never()).saveStructureSnapshot(eq(true), any());
 
@@ -1980,8 +2003,13 @@ public class ModelTrackingOrchestratorUnitTest {
         inOrder.verify(mRegularSynchronizer).flushPendingStructureSnapshot();
 
         // A subsequent raze in TRACKING must not loop since the post-raze resave already ran.
-        clearInvocations(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        clearInvocations(
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mTabStateStorageService,
+                mMigrationManager);
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, never()).destroy();
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mTabStateStorageService, never()).saveTabData(any());
@@ -2008,6 +2036,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, never()).destroy();
         verify(mSynchronizerFactory, never()).build(any(), any());
         assertTrue(mOrchestrator.isSynchronizerPresent(/* incognito= */ false));
@@ -2015,7 +2044,9 @@ public class ModelTrackingOrchestratorUnitTest {
         // Once profile is available again, TRACKING still performs its single best-effort resave.
         when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         when(mRegularTabModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+        clearInvocations(mMigrationManager);
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mRegularSynchronizer, times(1)).destroy();
         verify(mSynchronizerFactory, times(1)).build(any(), eq(mRegularTabStripCollection));
     }
@@ -2044,6 +2075,7 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mMigrationManager, never()).onShadowStoreCaughtUp();
         verify(mMigrationManager, never()).onShadowStoreRazed();
         verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mMigrationManager, never()).onTabStateStorageRazed(anyBoolean());
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
     }
@@ -2066,9 +2098,11 @@ public class ModelTrackingOrchestratorUnitTest {
                 mTabStateStorageService,
                 mRegularSynchronizer,
                 mIncognitoSynchronizer,
-                mSynchronizerFactory);
+                mSynchronizerFactory,
+                mMigrationManager);
 
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mSynchronizerFactory, never()).build(any(), any());
         verify(mTabStateStorageService, never()).saveTabData(any());
         verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
@@ -2089,6 +2123,7 @@ public class ModelTrackingOrchestratorUnitTest {
         clearInvocations(mTabStateStorageService);
 
         mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager).onTabStateStorageRazed(true);
         verify(mTabStateStorageService, never()).saveTabData(ntpTab);
         clearInvocations(mTabStateStorageService);
 

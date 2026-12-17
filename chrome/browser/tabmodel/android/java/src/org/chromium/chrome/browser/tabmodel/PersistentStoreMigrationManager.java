@@ -92,4 +92,24 @@ public interface PersistentStoreMigrationManager {
 
     /** Called upon the permanent destruction of a window's persisted data. */
     void onWindowCleared();
+
+    /**
+     * Reconciles persisted migration state across all windows when the profile-wide tab state
+     * storage database is razed.
+     *
+     * <p>TODO(crbug.com/581769499): Move the cross-window sweep to a profile-lifetime
+     * TabStateStorageService.Observer so DB razes with no live ModelTrackingOrchestrator observers
+     * (e.g., via PersistentStoreCleaner in PHASE_FULL_ROLLBACK) also clear stale shadow prefs.
+     *
+     * @param isAuthoritative Whether TabStateStore is currently the authoritative store for this
+     *     window. When false (TabStateStore is currently shadow and Legacy is live), reverts any
+     *     mid-session {@code maybePerformMigrationSwap()} promotion of this window back to {@link
+     *     StoreType#LEGACY} and clears its shadow marker. Always clears shadow caught-up markers
+     *     ({@link StoreType#UNKNOWN}) for all non-authoritative windows ({@code CurrentAuth !=
+     *     TAB_STATE_STORE}) and reconciles closed rolled-back {@code (TAB_STATE_STORE, LEGACY)}
+     *     windows back to {@code (LEGACY, UNKNOWN)} when storage is not authoritative, while never
+     *     demoting any authoritative {@link StoreType#TAB_STATE_STORE} window (open or closed) back
+     *     to {@link StoreType#LEGACY}.
+     */
+    void onTabStateStorageRazed(boolean isAuthoritative);
 }
