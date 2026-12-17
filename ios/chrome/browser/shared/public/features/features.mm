@@ -609,16 +609,6 @@ bool IsTipsNotificationsAlternativeStringsEnabled() {
   return base::FeatureList::IsEnabled(kIOSTipsNotificationsAlternativeStrings);
 }
 
-BASE_FEATURE(kDisableKeyboardAccessory, base::FEATURE_DISABLED_BY_DEFAULT);
-
-const char kDisableKeyboardAccessoryParam[] = "kDisableKeyboardAccessoryParam";
-const char kDisableKeyboardAccessoryOnlySymbols[] =
-    "kDisableKeyboardAccessoryOnlySymbols";
-const char kDisableKeyboardAccessoryOnlyFeatures[] =
-    "kDisableKeyboardAccessoryOnlyFeatures";
-const char kDisableKeyboardAccessoryCompletely[] =
-    "kDisableKeyboardAccessoryCompletely";
-
 BASE_FEATURE(kEnableFuseboxKeyboardAccessory,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

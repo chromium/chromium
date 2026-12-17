@@ -243,27 +243,6 @@ constexpr FeatureEntry::FeatureVariation
 };
 
 constexpr FeatureEntry::FeatureParam
-    kDisableKeyboardAccessoryOnlySymbolsParam[] = {
-        {kDisableKeyboardAccessoryParam, kDisableKeyboardAccessoryOnlySymbols}};
-
-constexpr FeatureEntry::FeatureParam
-    kDisableKeyboardAccessoryOnlyFeaturesParam[] = {
-        {kDisableKeyboardAccessoryParam,
-         kDisableKeyboardAccessoryOnlyFeatures}};
-
-constexpr FeatureEntry::FeatureParam
-    kDisableKeyboardAccessoryCompletelyParam[] = {
-        {kDisableKeyboardAccessoryParam, kDisableKeyboardAccessoryCompletely}};
-
-constexpr FeatureEntry::FeatureVariation kDisableKeyboardAccessoryVariations[] =
-    {{"A) only show symbols", kDisableKeyboardAccessoryOnlySymbolsParam,
-      nullptr},
-     {"B) only show lens and voice search",
-      kDisableKeyboardAccessoryOnlyFeaturesParam, nullptr},
-     {"C) disable completely", kDisableKeyboardAccessoryCompletelyParam,
-      nullptr}};
-
-constexpr FeatureEntry::FeatureParam
     kEnableFuseboxKeyboardAccessoryOnlySymbolsParam[] = {
         {kEnableFuseboxKeyboardAccessoryParam,
          kEnableFuseboxKeyboardAccessoryOnlySymbols}};
@@ -2268,12 +2247,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kZeroStateSuggestionsCentralizationName,
      flag_descriptions::kZeroStateSuggestionsCentralizationDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kZeroStateSuggestionsCentralization)},
-    {"disable-keyboard-accessory",
-     flag_descriptions::kDisableKeyboardAccessoryName,
-     flag_descriptions::kDisableKeyboardAccessoryDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kDisableKeyboardAccessory,
-                                    kDisableKeyboardAccessoryVariations,
-                                    "DisableKeyboardAccessoryVariations")},
     {"ai-omnibox-ask-placeholder",
      flag_descriptions::kAIOmniboxAskPlaceholderName,
      flag_descriptions::kAIOmniboxAskPlaceholderDescription, flags_ui::kOsIos,

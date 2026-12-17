@@ -639,11 +639,6 @@ inline constexpr char kDisableFeedbackForIneligibleUsersDescription[] =
     "When enabled, feedback is disabled for ineligible users based on "
     "can_submit_feedback capability.";
 
-inline constexpr char kDisableKeyboardAccessoryName[] =
-    "Disable Omnibox Keyboard Accessory";
-inline constexpr char kDisableKeyboardAccessoryDescription[] =
-    "Disables parts or all of omnibox keyboard accessory.";
-
 inline constexpr char kDisableLensCameraName[] =
     "Disable Lens camera experience";
 inline constexpr char kDisableLensCameraDescription[] =

@@ -74,10 +74,6 @@ BASE_DECLARE_FEATURE(kLensOverlayNavigationHistory);
 // Feature flag to add a custom bottom sheet presentation Lens results.
 BASE_DECLARE_FEATURE(kLensOverlayCustomBottomSheet);
 
-// Variations of Composebox.
-extern const char kComposeboxParam[];
-extern const char kComposeboxParamAllOmniboxEntrypoints[];
-
 // Feature flag to enable duplicate NTP cleanup.
 BASE_DECLARE_FEATURE(kRemoveExcessNTPs);
 
@@ -492,15 +488,6 @@ bool ShouldShowEditMenuItemsSynchronously();
 // Feature flag for tips notifications alternative string experiment.
 BASE_DECLARE_FEATURE(kIOSTipsNotificationsAlternativeStrings);
 bool IsTipsNotificationsAlternativeStringsEnabled();
-
-// Enables the DisableKeyboardAccessory feature.
-BASE_DECLARE_FEATURE(kDisableKeyboardAccessory);
-
-// Variations for DisableKeyboardAccessory feature.
-extern const char kDisableKeyboardAccessoryParam[];
-extern const char kDisableKeyboardAccessoryOnlySymbols[];
-extern const char kDisableKeyboardAccessoryOnlyFeatures[];
-extern const char kDisableKeyboardAccessoryCompletely[];
 
 // Enables the keyboard accessory in the Fusebox.
 BASE_DECLARE_FEATURE(kEnableFuseboxKeyboardAccessory);
