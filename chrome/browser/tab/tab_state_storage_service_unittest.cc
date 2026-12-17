@@ -22,6 +22,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/tab/collection_storage_observer.h"
 #include "chrome/browser/tab/node_hash_cache.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
 #include "chrome/browser/tab/storage_package.h"
+#include "chrome/browser/tab/storage_pending_updates.h"
 #include "chrome/browser/tab/storage_restore_orchestrator.h"
 #include "chrome/browser/tab/tab_state_storage_database.h"
 #include "chrome/browser/tab/tab_state_storage_test_util.h"
@@ -1637,6 +1639,151 @@ TEST_F(TabStateStorageServiceTest,
       /*expected_client_version=*/5);
   EXPECT_EQ(1, CountTabsForWindow(match_service, "test_window"));
   match_service.Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithNoOpenBatch_RecordsZeroLostOperations) {
+  base::HistogramTester histogram_tester;
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 0);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithCommittedBatch_RecordsZeroLostOperations) {
+  TabStripCollection collection;
+  base::HistogramTester histogram_tester;
+
+  {
+    TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+    service()->Save(&collection);
+  }
+  FlushOperations();
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 0);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithEmptyOpenBatch_RecordsZeroLostOperations) {
+  base::HistogramTester histogram_tester;
+
+  TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 0);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithOpenBatch_RecordsLostUnitsAndSessionTotal) {
+  TabStripCollection collection1;
+  TabStripCollection collection2;
+  TabStripCollection collection3;
+  TabStripCollection collection4;
+  TabStripCollection collection5;
+  base::HistogramTester histogram_tester;
+
+  TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+  service()->Save(&collection1);
+  service()->SavePayload(&collection2);
+  service()->SaveChildren(&collection3);
+  service()->Save(&collection4);
+  service()->Remove(&collection4);
+  service()->SaveChildren(&collection5);
+  service()->SavePayload(&collection5);
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 5, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveNode, 2);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSavePayload, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveChildren, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kRemoveNode, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 5);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithNestedOpenBatch_RecordsLostOperations) {
+  TabStripCollection collection1;
+  TabStripCollection collection2;
+  base::HistogramTester histogram_tester;
+
+  TabStateStorageService::ScopedBatch batch1 = service()->CreateScopedBatch();
+  service()->Save(&collection1);
+  {
+    TabStateStorageService::ScopedBatch batch2 = service()->CreateScopedBatch();
+    service()->SaveChildren(&collection2);
+  }
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 2, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveNode, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveChildren, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 2);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DestroyWithOpenBatchAndClearBarrier_RecordsAllLostUnits) {
+  TabStripCollection collection1;
+  TabStripCollection collection2;
+  base::HistogramTester histogram_tester;
+
+  TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+  service()->Save(&collection1);
+  service()->ClearNodesForWindowExcept("test_window",
+                                       /*is_off_the_record=*/false,
+                                       {service()->GetStorageId(&collection1)});
+  service()->ClearDivergentNodesForWindow("test_window",
+                                          /*is_off_the_record=*/false);
+  service()->SaveChildren(&collection2);
+
+  DestroyService();
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", 4, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveNode, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kClearNodesForWindowExcept, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kClearDivergentNodesForWindow, 1);
+  histogram_tester.ExpectBucketCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType",
+      UnitType::kSaveChildren, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 4);
 }
 
 }  // namespace

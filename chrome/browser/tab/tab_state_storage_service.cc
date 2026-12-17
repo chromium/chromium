@@ -8,10 +8,12 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/token.h"
 #include "chrome/browser/tab/payload.h"
 #include "chrome/browser/tab/payload_util.h"
@@ -22,6 +24,7 @@
 #include "chrome/browser/tab/restore_entity_tracker.h"
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_package.h"
+#include "chrome/browser/tab/storage_pending_updates.h"
 #include "chrome/browser/tab/tab_group_collection_data.h"
 #include "chrome/browser/tab/tab_state_storage_updater_builder.h"
 #include "chrome/browser/tab/tab_storage_packager.h"
@@ -78,6 +81,18 @@ TabStateStorageService::TabStateStorageService(
 
 TabStateStorageService::~TabStateStorageService() {
   ClearAllUserData();
+  int lost_operations = 0;
+  if (open_batches_) {
+    std::vector<UnitType> pending_units =
+        open_batches_->builder.GetPendingUnitTypes();
+    lost_operations = static_cast<int>(pending_units.size());
+    for (UnitType type : pending_units) {
+      base::UmaHistogramEnumeration(
+          "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", type);
+    }
+  }
+  base::UmaHistogramCounts1000(
+      "Tabs.TabStateStore.OperationsLostOnDestroy.PerSession", lost_operations);
 }
 
 void TabStateStorageService::Shutdown() {

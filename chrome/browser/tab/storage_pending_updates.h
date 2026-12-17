@@ -24,6 +24,7 @@ namespace tabs {
 // Represents the type of a storage update unit.
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(StorageUpdateUnitType)
 enum class UnitType {
   kSaveNode = 0,
   kSavePayload = 1,
@@ -34,6 +35,7 @@ enum class UnitType {
   kClearNodesForWindowExcept = 6,
   kMaxValue = kClearNodesForWindowExcept,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:StorageUpdateUnitType)
 
 class StorageUpdateUnit;
 

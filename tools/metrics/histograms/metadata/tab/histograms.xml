@@ -4149,6 +4149,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Tabs.TabStateStore.OperationsLostOnDestroy.PerSession"
+    units="operations" expires_after="2027-11-01">
+  <owner>mfiaz@google.com</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    [Android] Records the total number of coalesced pending storage operations
+    lost in open ScopedBatches when TabStateStorageService is destroyed.
+    Recorded once per graceful profile teardown upon TabStateStorageService
+    destruction, including 0 when no pending operations are lost. Not recorded
+    on Android backgrounding or OS kills.
+  </summary>
+</histogram>
+
+<histogram name="Tabs.TabStateStore.OperationsLostOnDestroy.UnitType"
+    enum="StorageUpdateUnitType" expires_after="2027-11-01">
+  <owner>mfiaz@google.com</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    [Android] Records the UnitType of each coalesced pending storage operation
+    lost in open ScopedBatches when TabStateStorageService is destroyed.
+    Recorded once per lost operation upon graceful profile teardown when
+    TabStateStorageService is destroyed.
+  </summary>
+</histogram>
+
 <histogram name="Tabs.TabStateStore.PinnedTabCountDelta.Negative" units="tabs"
     expires_after="2027-05-09">
   <owner>mfiaz@google.com</owner>

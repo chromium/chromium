@@ -469,6 +469,20 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/tab/tab_storage_type.h:StorageLoadWarningCode) -->
 
+<!-- LINT.IfChange(StorageUpdateUnitType) -->
+
+<enum name="StorageUpdateUnitType">
+  <int value="0" label="Save node"/>
+  <int value="1" label="Save payload"/>
+  <int value="2" label="Save children"/>
+  <int value="3" label="Remove node"/>
+  <int value="4" label="Save divergent children"/>
+  <int value="5" label="Clear divergent nodes for window"/>
+  <int value="6" label="Clear nodes for window except"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/tab/storage_pending_updates.h:StorageUpdateUnitType) -->
+
 <enum name="TabActivationTypes">
   <int value="0" label="Activate a tab"/>
   <int value="1" label="Activate the context menu of a tab"/>

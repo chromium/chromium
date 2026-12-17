@@ -304,6 +304,7 @@ source_set("impl") {
   deps = [
     ":jni_headers",
     ":tab",
+    "//base",
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles",
     "//chrome/browser/search",
