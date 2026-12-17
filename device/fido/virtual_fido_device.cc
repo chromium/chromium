@@ -350,6 +350,7 @@ bool VirtualFidoDevice::State::InjectRegistration(
   if (FindRegistration(credential_id) != nullptr) {
     return false;
   }
+  registration.creation_order = next_creation_order++;
   if (registration.is_resident) {
     CHECK(registration.user.has_value());
     ResidentRegistrationsKey key{registration.application_parameter,
@@ -400,6 +401,7 @@ bool VirtualFidoDevice::State::InjectResidentKey(
   registration.user = std::move(user);
   registration.backup_eligible = default_backup_eligibility;
   registration.backup_state = default_backup_state;
+  registration.creation_order = next_creation_order++;
 
   resident_registrations[std::move(key)].emplace_back(
       base::ToVector(credential_id), std::move(registration));
@@ -604,6 +606,7 @@ void VirtualFidoDevice::StoreNewKey(
 
   // Store the registration. Because the key handle is the hashed public key we
   // just generated, no way this should already be registered.
+  registration_data.creation_order = mutable_state()->next_creation_order++;
   if (registration_data.is_resident) {
     CHECK(registration_data.user.has_value());
     State::ResidentRegistrationsKey key{registration_data.application_parameter,

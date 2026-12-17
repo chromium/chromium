@@ -1455,29 +1455,6 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
   RegistrationData registration(std::move(private_key), rp_id_hash,
                                 /*counter=*/1);
   if (request.resident_key_required) {
-    // Evict the oldest credential(s) for this (RP ID, user ID) if the maximum
-    // credential count has been reached.
-    auto it = mutable_state()->resident_registrations.find(
-        {rp_id_hash, request.user.id});
-    if (it != mutable_state()->resident_registrations.end()) {
-      std::vector<std::vector<uint8_t>> evicted_ids;
-      while (it->second.size() >=
-             config_.maximum_credential_count_per_rp_and_user) {
-        evicted_ids.push_back(std::move(it->second.front().first));
-        it->second.erase(it->second.begin());
-      }
-      if (it->second.empty()) {
-        mutable_state()->resident_registrations.erase(it);
-      }
-      for (const auto& cred_id : evicted_ids) {
-        mutable_state()->NotifyCredentialDeleted(cred_id);
-      }
-    }
-
-    if (remaining_resident_credentials() == 0) {
-      return CtapDeviceResponseCode::kCtap2ErrKeyStoreFull;
-    }
-
     // Simulate some security keys that return an error if user.displayName is
     // empty.
     if (request.user.display_name && request.user.display_name->empty() &&
@@ -1488,6 +1465,64 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
     // Simulate iPhones returning an error if user.displayName is missing.
     if (!request.user.display_name && config_.reject_missing_display_name) {
       return CtapDeviceResponseCode::kCtap2ErrInvalidCBOR;
+    }
+
+    std::vector<State::CredentialId> evicted_ids;
+    // Evict the oldest credential(s) for this (RP ID, user ID) if the maximum
+    // credential count has been reached.
+    auto it = mutable_state()->resident_registrations.find(
+        {rp_id_hash, request.user.id});
+    if (it != mutable_state()->resident_registrations.end()) {
+      while (it->second.size() >=
+             config_.maximum_credential_count_per_rp_and_user) {
+        evicted_ids.push_back(std::move(it->second.front().first));
+        it->second.erase(it->second.begin());
+      }
+      if (it->second.empty()) {
+        mutable_state()->resident_registrations.erase(it);
+        // Reset `it` after erasure since it is checked below.
+        it = mutable_state()->resident_registrations.end();
+      }
+    }
+
+    // If storage is still full, evict the globally oldest backed-up credential
+    // across all (RP ID, user ID) entries that have more than one credential
+    // stored.
+    if (remaining_resident_credentials() == 0) {
+      std::vector<State::ResidentCredentialEntry>* oldest_entries = nullptr;
+      for (auto& [key, entries] : mutable_state()->resident_registrations) {
+        if (entries.size() > 1 &&
+            (!oldest_entries ||
+             entries.front().second.creation_order <
+                 oldest_entries->front().second.creation_order)) {
+          oldest_entries = &entries;
+        }
+      }
+      if (oldest_entries) {
+        evicted_ids.push_back(std::move(oldest_entries->front().first));
+        oldest_entries->erase(oldest_entries->begin());
+      }
+    }
+
+    // If no backed-up credentials existed to evict, fall back to evicting the
+    // oldest existing credential for this (RP ID, user ID), which is about to
+    // be shadowed by the new credential.
+    if (remaining_resident_credentials() == 0 &&
+        it != mutable_state()->resident_registrations.end()) {
+      CHECK(!it->second.empty());
+      evicted_ids.push_back(std::move(it->second.front().first));
+      it->second.erase(it->second.begin());
+      if (it->second.empty()) {
+        mutable_state()->resident_registrations.erase(it);
+      }
+    }
+
+    for (const auto& cred_id : evicted_ids) {
+      mutable_state()->NotifyCredentialDeleted(cred_id);
+    }
+
+    if (remaining_resident_credentials() == 0) {
+      return CtapDeviceResponseCode::kCtap2ErrKeyStoreFull;
     }
 
     registration.is_resident = true;

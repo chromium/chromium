@@ -150,6 +150,9 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
 
     // If true, generates a new CMTG key on the next operation.
     bool generate_cmtg_key_on_next_operation = false;
+
+    // Monotonic sequence number assigned when this credential is stored.
+    uint64_t creation_order = 0;
   };
 
   using Credential = std::pair<base::span<const uint8_t>, RegistrationData*>;
@@ -300,6 +303,9 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     // CTAP2_ENROLL_FEEDBACK_NO_USER_ACTIVITY response. Will be reset to false
     // upon returning the error.
     bool bio_enrollment_next_sample_timeout = false;
+
+    // Monotonic counter used to assign `RegistrationData::creation_order`.
+    uint64_t next_creation_order = 0;
 
     // allow_list_history contains the allow_list values that have been seen in
     // assertion requests. This is for tests to confirm that the expected
