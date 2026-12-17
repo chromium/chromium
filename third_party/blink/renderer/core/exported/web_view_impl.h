@@ -702,6 +702,10 @@ class CORE_EXPORT WebViewImpl final : public WebView,
   gfx::Size ContentsSize() const;
 
   void UpdateBrowserControlsConstraint(cc::BrowserControlsState constraint);
+
+  // Returns the content viewport size for the current widget size and browser
+  // controls.
+  gfx::Size ContentViewportSize();
   void UpdateICBAndResizeViewport(const gfx::Size& visible_viewport_size);
   void ResizeViewWhileAnchored(cc::BrowserControlsParams params,
                                const gfx::Size& visible_viewport_size);

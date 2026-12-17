@@ -10218,6 +10218,69 @@ TEST_F(WebFrameSwapTest,
             page->GetBrowserControls().BottomHeight());
 }
 
+// The content viewport size of a view whose main frame starts out remote has
+// to leave out browser controls that don't shrink the layout, as it does for a
+// local main frame: the view is not resized again when the main frame becomes
+// local with the same size and controls.
+TEST_F(WebFrameSwapTest,
+       ValidateBrowserControlsLayoutOnRemoteToLocalMainFrameSwap) {
+  WebView()->GetSettings()->SetViewportEnabled(true);
+  WebView()->GetSettings()->SetViewportMetaEnabled(true);
+
+  WebRemoteFrame* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(MainFrame(), remote_frame);
+
+  // The controls are hidden, and the view has the height that it has without
+  // them.
+  constexpr float top_browser_controls_height = 40;
+  WebViewImpl* web_view = To<WebViewImpl>(remote_frame->View());
+  web_view->ResizeWithBrowserControls(gfx::Size(100, 200),
+                                      top_browser_controls_height, 0,
+                                      /*browser_controls_shrink_layout=*/false);
+
+  WebLocalFrame* local_frame =
+      web_view_helper_.CreateProvisional(*remote_frame);
+  frame_test_helpers::LoadHTMLString(
+      local_frame,
+      "<meta name='viewport' content='width=device-width, minimum-scale=1'>",
+      url_test_helpers::ToKURL("http://internal.test/"));
+  UpdateAllLifecyclePhases(web_view);
+
+  LocalFrameView* frame_view = web_view->MainFrameImpl()->GetFrameView();
+  EXPECT_EQ(gfx::SizeF(100, 160),
+            frame_view->SmallViewportSizeForViewportUnits());
+  EXPECT_EQ(gfx::SizeF(100, 200),
+            frame_view->LargeViewportSizeForViewportUnits());
+}
+
+TEST_F(WebFrameSwapTest,
+       ValidateBrowserControlsLayoutOnRemoteToLocalMainFrameSwapKillSwitch) {
+  ScopedRemoteMainFrameContentViewportSizeForTest scoped_feature(false);
+  WebView()->GetSettings()->SetViewportEnabled(true);
+  WebView()->GetSettings()->SetViewportMetaEnabled(true);
+
+  WebRemoteFrame* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(MainFrame(), remote_frame);
+
+  constexpr float top_browser_controls_height = 40;
+  WebViewImpl* web_view = To<WebViewImpl>(remote_frame->View());
+  web_view->ResizeWithBrowserControls(gfx::Size(100, 200),
+                                      top_browser_controls_height, 0,
+                                      /*browser_controls_shrink_layout=*/false);
+
+  WebLocalFrame* local_frame =
+      web_view_helper_.CreateProvisional(*remote_frame);
+  frame_test_helpers::LoadHTMLString(
+      local_frame,
+      "<meta name='viewport' content='width=device-width, minimum-scale=1'>",
+      url_test_helpers::ToKURL("http://internal.test/"));
+  UpdateAllLifecyclePhases(web_view);
+
+  LocalFrameView* frame_view = web_view->MainFrameImpl()->GetFrameView();
+  EXPECT_EQ(gfx::SizeF(100, 200),
+            frame_view->SmallViewportSizeForViewportUnits());
+}
+
 namespace {
 
 class SwapMainFrameWhenTitleChangesWebFrameClient

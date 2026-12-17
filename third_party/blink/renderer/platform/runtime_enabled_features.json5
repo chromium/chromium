@@ -6161,6 +6161,14 @@
       status: "experimental",
     },
     {
+      // Uses ContentViewportSize() instead of the raw widget size when updating
+      // the viewport size for a remote main frame in
+      // WebViewImpl::ResizeWithBrowserControls(). Kill switch for
+      // https://crbug.com/580955592.
+      name: "RemoteMainFrameContentViewportSize",
+      status: "stable",
+    },
+    {
       name: "RemotePlayback",
       public: true,
       status: "stable",
