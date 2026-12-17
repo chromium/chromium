@@ -16,9 +16,9 @@
 //   matches an expected canonical path (rejecting junctions or symlinks
 //   anywhere in the resolved path at open time), and then act on that same
 //   handle without pinning ancestors. Callers that need the parent chain to
-//   stay stable should use `VerifyAndPinConfigDir()` or hold handles to every
-//   ancestor opened with `FILE_LIST_DIRECTORY` while omitting
-//   `FILE_SHARE_DELETE`.
+//   stay stable should use `VerifyAndPinConfigDir()` or
+//   `ReadVerifiedConfigFile()`, or hold handles to every ancestor opened with
+//   `FILE_LIST_DIRECTORY` while omitting `FILE_SHARE_DELETE`.
 // - Every function except `ToExtendedLengthPath()` and `SameFileObject()`
 //   (which do not perform I/O) performs blocking file I/O, asserts this via
 //   `base::ScopedBlockingCall`, and must be called on a sequence that allows
@@ -28,7 +28,9 @@
 
 #include <windows.h>
 
+#include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -60,7 +62,8 @@ struct PinnedDirectoryChain {
   base::FilePath canonical_dir;
 };
 
-// Classifies failures returned by `VerifyAndPinConfigDir()`.
+// Classifies failures returned by `VerifyAndPinConfigDir()` and
+// `ReadVerifiedConfigFile()`.
 enum class ReadConfigFileError {
   // The target file or an ancestor directory does not exist.
   kNotFound,
@@ -216,6 +219,24 @@ bool ApplyNonPropagatingSdToVerifiedPath(
 base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
     const base::FilePath& config_dir,
     const base::FilePath& trusted_root);
+
+// Reads the configuration file at `path` up to `max_size` bytes without
+// following reparse points (omitting `FILE_SHARE_WRITE` so concurrent writers
+// report `kTransientError`). Rejects directories, reparse points, multiply
+// hard-linked files, alternate data streams, and canonical path mismatches.
+// When `trusted_root` is non-empty, it is resolved as a potentially junctioned
+// or volume-mounted root (e.g. `%ProgramData%`) even when
+// `require_trusted_security` is false. When `require_trusted_security` is true,
+// also pins and validates the parent directory chain via
+// `VerifyAndPinConfigDir()` (below `trusted_root` if non-empty, or below the
+// local volume root otherwise) and verifies that the file itself is owned by
+// `LocalSystem`, `Administrators`, or `TrustedInstaller` with a DACL granting
+// non-admins at most read/execute access.
+base::expected<std::string, ReadConfigFileError> ReadVerifiedConfigFile(
+    const base::FilePath& path,
+    size_t max_size,
+    bool require_trusted_security,
+    const base::FilePath& trusted_root = base::FilePath());
 
 }  // namespace remoting
 

@@ -6,7 +6,9 @@
 
 #include <windows.h>
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -37,8 +39,10 @@ constexpr wchar_t kTrustedInstallerSidString[] =
 // ever lands on a named pipe, the server only gets an identification-level
 // token for this (privileged) caller and cannot impersonate it.
 // `SECURITY_SQOS_PRESENT` shares its value with `FILE_FLAG_OPEN_NO_RECALL`,
-// which only prevents recalling offline (remote storage) file data and does not
-// affect the metadata, security descriptor, and delete operations done here.
+// which only prevents recalling offline (remote storage) file data; it does not
+// affect metadata, security descriptor, or delete operations, and
+// `ReadVerifiedConfigFile()` rejects cloud/offline placeholder files as reparse
+// points before reading.
 constexpr DWORD kOpenNoFollowFlags =
     FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS |
     SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
@@ -233,16 +237,31 @@ std::wstring TrimExtendedTrailingSeparators(std::wstring_view ext) {
   return std::wstring(ext);
 }
 
-// Validates that `path` converts to extended-length form and has no empty
-// components, `.` / `..` components, or alternate-data-stream colons (`:`)
-// below its root. Returns the trimmed extended-length string on success.
-std::optional<std::wstring> ValidateExtendedPathComponents(
-    const base::FilePath& path) {
-  const std::optional<base::FilePath> ext = ToExtendedLengthPath(path);
-  if (!ext.has_value()) {
-    return std::nullopt;
+// Converts a validated extended-length path to `GetCanonicalPath()` form
+// (`X:\...`, `\\server\...`, or `\\?\Volume{GUID}\...`).
+base::FilePath ExtendedToCanonicalForm(std::wstring_view ext) {
+  if (base::StartsWith(ext, kExtendedUncPrefix,
+                       base::CompareCase::INSENSITIVE_ASCII)) {
+    return base::FilePath(std::wstring(kUncPrefix) +
+                          std::wstring(ext.substr(kExtendedUncPrefix.size())));
   }
-  std::wstring trimmed = TrimExtendedTrailingSeparators(ext->value());
+  constexpr std::wstring_view kExtendedVolumePrefix = L"\\\\?\\Volume{";
+  if (base::StartsWith(ext, kExtendedVolumePrefix,
+                       base::CompareCase::INSENSITIVE_ASCII)) {
+    return base::FilePath(ext);
+  }
+  if (ext.starts_with(kExtendedPrefix)) {
+    return base::FilePath(ext.substr(kExtendedPrefix.size()));
+  }
+  return base::FilePath(ext);
+}
+
+// Validates that an already extended-length path string (`\\?\...`) has a valid
+// root and no empty components, `.` / `..` components, or alternate-data-stream
+// colons (`:`) below its root. Returns the trimmed extended-length string on
+// success.
+std::optional<std::wstring> ValidateExtendedPathString(std::wstring_view ext) {
+  std::wstring trimmed = TrimExtendedTrailingSeparators(ext);
   const size_t root_len = GetExtendedRootLength(trimmed);
   if (root_len == 0) {
     return std::nullopt;
@@ -268,6 +287,18 @@ std::optional<std::wstring> ValidateExtendedPathComponents(
     start = end + 1;
   }
   return trimmed;
+}
+
+// Validates that `path` converts to extended-length form and has no empty
+// components, `.` / `..` components, or alternate-data-stream colons (`:`)
+// below its root. Returns the trimmed extended-length string on success.
+std::optional<std::wstring> ValidateExtendedPathComponents(
+    const base::FilePath& path) {
+  const std::optional<base::FilePath> ext = ToExtendedLengthPath(path);
+  if (!ext.has_value()) {
+    return std::nullopt;
+  }
+  return ValidateExtendedPathString(ext->value());
 }
 
 // Splits the validated path remainder strictly below an extended root prefix
@@ -390,6 +421,22 @@ ExtractRelativeComponents(std::wstring_view ext_root,
 
   return std::vector<base::FilePath::StringType>(
       cand_components.begin() + root_components.size(), cand_components.end());
+}
+
+// Returns the local volume root (`X:\` or `\\?\Volume{GUID}\`) of `path`, or
+// `std::nullopt` for UNC/network or invalid paths.
+std::optional<base::FilePath> GetLocalVolumeRoot(const base::FilePath& path) {
+  const std::optional<std::wstring> ext = ValidateExtendedPathComponents(path);
+  if (!ext.has_value() ||
+      base::StartsWith(*ext, kExtendedUncPrefix,
+                       base::CompareCase::INSENSITIVE_ASCII)) {
+    return std::nullopt;
+  }
+  const size_t root_len = GetExtendedRootLength(*ext);
+  if (root_len == 0) {
+    return std::nullopt;
+  }
+  return ExtendedToCanonicalForm(std::wstring_view(*ext).substr(0, root_len));
 }
 
 bool IsTransientSharingError(DWORD err) {
@@ -998,6 +1045,194 @@ base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
 
   chain.canonical_dir = std::move(current_path);
   return chain;
+}
+
+base::expected<std::string, ReadConfigFileError> ReadVerifiedConfigFile(
+    const base::FilePath& path,
+    size_t max_size,
+    bool require_trusted_security,
+    const base::FilePath& trusted_root) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  const std::optional<base::FilePath> raw_ext = ToExtendedLengthPath(path);
+  if (!raw_ext.has_value() || raw_ext->value().ends_with(L'\\')) {
+    LOG(ERROR) << "Configuration file path is invalid: " << path.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  const std::optional<std::wstring> validated_ext =
+      ValidateExtendedPathString(raw_ext->value());
+  if (!validated_ext.has_value() ||
+      validated_ext->size() <= GetExtendedRootLength(*validated_ext)) {
+    LOG(ERROR) << "Configuration file path is invalid: " << path.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+
+  std::optional<PinnedDirectoryChain> pinned_chain;
+  base::FilePath expected_file_canonical;
+  base::FilePath open_path(*validated_ext);
+  if (require_trusted_security) {
+    const base::FilePath config_dir = path.DirName();
+    std::optional<base::FilePath> effective_root =
+        !trusted_root.empty() ? std::optional<base::FilePath>(trusted_root)
+                              : GetLocalVolumeRoot(config_dir);
+    if (!effective_root.has_value()) {
+      LOG(ERROR) << "Unable to determine local root for configuration file: "
+                 << path.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+
+    base::expected<PinnedDirectoryChain, ReadConfigFileError> verified_chain =
+        VerifyAndPinConfigDir(config_dir, *effective_root);
+    if (!verified_chain.has_value()) {
+      return base::unexpected(verified_chain.error());
+    }
+    expected_file_canonical =
+        verified_chain->canonical_dir.Append(path.BaseName());
+    const std::optional<base::FilePath> verified_open_path =
+        ToExtendedLengthPath(expected_file_canonical);
+    if (!verified_open_path.has_value()) {
+      LOG(ERROR) << "Verified configuration file path is invalid: "
+                 << expected_file_canonical.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+    open_path = *verified_open_path;
+    pinned_chain = std::move(*verified_chain);
+  } else if (!trusted_root.empty()) {
+    base::expected<ResolvedDirectoryChain, ReadConfigFileError> resolved =
+        ResolveTrustedRootAndComponents(trusted_root, path);
+    if (!resolved.has_value()) {
+      return base::unexpected(resolved.error());
+    }
+    expected_file_canonical = std::move(resolved->canonical_root);
+    for (const auto& component : resolved->components) {
+      expected_file_canonical = expected_file_canonical.Append(component);
+    }
+    const std::optional<base::FilePath> resolved_open_path =
+        ToExtendedLengthPath(expected_file_canonical);
+    if (!resolved_open_path.has_value()) {
+      LOG(ERROR) << "Resolved configuration file path is invalid: "
+                 << expected_file_canonical.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+    open_path = *resolved_open_path;
+  } else {
+    constexpr std::wstring_view kExtendedVolumePrefix = L"\\\\?\\Volume{";
+    if (base::StartsWith(*validated_ext, kExtendedVolumePrefix,
+                         base::CompareCase::INSENSITIVE_ASCII)) {
+      const size_t root_len = GetExtendedRootLength(*validated_ext);
+      const std::wstring ext_volume_root(
+          std::wstring_view(*validated_ext).substr(0, root_len));
+      base::expected<base::FilePath, ReadConfigFileError> canonical_root =
+          OpenTrustedRootAndGetCanonicalPath(ext_volume_root,
+                                             /*log_errors=*/true);
+      if (!canonical_root.has_value()) {
+        return base::unexpected(canonical_root.error());
+      }
+      expected_file_canonical = std::move(*canonical_root);
+      for (const auto& component : SplitValidatedRemainder(
+               std::wstring_view(*validated_ext).substr(root_len))) {
+        expected_file_canonical = expected_file_canonical.Append(component);
+      }
+    } else {
+      expected_file_canonical = ExtendedToCanonicalForm(*validated_ext);
+    }
+  }
+
+  // Omit `FILE_SHARE_WRITE` so an open write handle (including a retained
+  // handle from before DACL hardening or an active in-place writer) fails with
+  // `ERROR_SHARING_VIOLATION` (`kTransientError`) instead of causing a TOCTOU
+  // or torn read, while still allowing concurrent readers and atomic
+  // rename-replace.
+  constexpr DWORD kShareReadDelete = FILE_SHARE_READ | FILE_SHARE_DELETE;
+  const DWORD desired_access = FILE_READ_DATA | FILE_READ_ATTRIBUTES |
+                               (require_trusted_security ? READ_CONTROL : 0u);
+  base::expected<base::win::ScopedHandle, DWORD> opened = OpenEntryNoFollow(
+      open_path, desired_access, kShareReadDelete, PrivilegedRetry::kDisabled);
+  if (!opened.has_value()) {
+    if (opened.error() != ERROR_FILE_NOT_FOUND &&
+        opened.error() != ERROR_PATH_NOT_FOUND) {
+      LOG(ERROR) << "Failed to open configuration file " << path.value() << ": "
+                 << logging::SystemErrorCodeToString(opened.error());
+    }
+    return base::unexpected(MapOpenError(opened.error()));
+  }
+  base::win::ScopedHandle file_handle = std::move(opened).value();
+
+  BY_HANDLE_FILE_INFORMATION info = {};
+  if (!::GetFileInformationByHandle(file_handle.Get(), &info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for " << path.value();
+    return base::unexpected(ReadConfigFileError::kIoError);
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+    LOG(ERROR) << "Configuration file is a reparse point: " << path.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+    LOG(ERROR) << "Configuration path is a directory: " << path.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  if (info.nNumberOfLinks > 1) {
+    LOG(ERROR) << "Configuration file has multiple hard links: "
+               << path.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  if (!IsExpectedCanonicalPath(file_handle.Get(), expected_file_canonical)) {
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+
+  if (require_trusted_security) {
+    // Policy for reading configuration files: trusted owner and at most
+    // non-admin read/execute access (rejecting any non-admin write, append,
+    // delete, or metadata/ACL write rights).
+    constexpr SecurityDescriptorPolicy kConfigFileReadPolicy = {
+        .allow_trusted_installer = true,
+        .allow_inherit_only_creator_owner = false,
+        .allowed_non_admin_mask =
+            FILE_GENERIC_READ | FILE_GENERIC_EXECUTE | SYNCHRONIZE,
+    };
+    std::optional<SecurityDescriptorInspection> inspection =
+        InspectFileSecurityDescriptor(file_handle.Get(), kConfigFileReadPolicy);
+    if (!inspection.has_value() || !inspection->trusted_owner ||
+        !inspection->safe_dacl) {
+      LOG(ERROR) << "Configuration file failed ownership or DACL validation: "
+                 << path.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+  }
+
+  const uint64_t file_size =
+      (uint64_t{info.nFileSizeHigh} << 32) | info.nFileSizeLow;
+  if (file_size > max_size) {
+    LOG(ERROR) << "Configuration file exceeds maximum size (" << max_size
+               << " bytes): " << path.value();
+    return base::unexpected(ReadConfigFileError::kIoError);
+  }
+
+  std::string content;
+  content.reserve(static_cast<size_t>(file_size));
+  std::array<char, 4096> buffer;
+  while (true) {
+    DWORD bytes_read = 0;
+    if (!::ReadFile(file_handle.Get(), buffer.data(),
+                    static_cast<DWORD>(buffer.size()), &bytes_read, nullptr)) {
+      const DWORD err = ::GetLastError();
+      PLOG(ERROR) << "ReadFile failed for " << path.value();
+      return base::unexpected(IsTransientSharingError(err)
+                                  ? ReadConfigFileError::kTransientError
+                                  : ReadConfigFileError::kIoError);
+    }
+    if (bytes_read == 0) {
+      break;
+    }
+    if (bytes_read > max_size - content.size()) {
+      LOG(ERROR) << "Configuration file grew beyond maximum size (" << max_size
+                 << " bytes): " << path.value();
+      return base::unexpected(ReadConfigFileError::kIoError);
+    }
+    content.append(buffer.data(), bytes_read);
+  }
+
+  return content;
 }
 
 }  // namespace remoting

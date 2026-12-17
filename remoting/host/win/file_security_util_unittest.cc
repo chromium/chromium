@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <array>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -970,6 +971,363 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
       VerifyAndPinConfigDir(junction_leaf, temp_dir_.GetPath());
   ASSERT_FALSE(bad_rp.has_value());
   EXPECT_EQ(bad_rp.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_ReadsValidFile) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(file, 1024, /*require_trusted_security=*/false);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "{\"ok\":true}");
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_ReadsEmptyFile) {
+  // Empty file is allowed (used by ConfigFileWatcher before first write).
+  const base::FilePath empty_file = temp_dir_.GetPath().Append(L"empty.json");
+  ASSERT_TRUE(base::WriteFile(empty_file, ""));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(empty_file, 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(result->empty());
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_ReturnsNotFoundForMissingFile) {
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(temp_dir_.GetPath().Append(L"missing.json"), 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kNotFound);
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_RejectsDirectory) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"cfg");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(dir, 1024, /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_RejectsHardLink) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+  const base::FilePath link = temp_dir_.GetPath().Append(L"link.json");
+  ASSERT_TRUE(base::CreateWinHardLink(link, file));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(link, 1024, /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_RejectsAlternateDataStream) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(base::FilePath(file.value() + L"::$DATA"), 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_RejectsTrailingBackslash) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(base::FilePath(file.value() + L"\\"), 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_RejectsUncPathWhenTrustedRequired) {
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(
+          base::FilePath(L"\\\\server\\share\\dir\\host.json"), 1024,
+          /*require_trusted_security=*/true);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_RejectsExtendedUncPathWhenTrustedRequired) {
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(
+          base::FilePath(L"\\\\?\\unc\\server\\share\\dir\\host.json"), 1024,
+          /*require_trusted_security=*/true);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest, ReadVerifiedConfigFile_RejectsUntrustedJunction) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"cfg");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  ASSERT_TRUE(base::WriteFile(dir.Append(L"host.json"), "{\"ok\":true}"));
+
+  const base::FilePath junction = temp_dir_.GetPath().Append(L"junc");
+  ASSERT_TRUE(base::CreateDirectory(junction));
+  std::optional<base::test::FilePathReparsePoint> rp =
+      base::test::FilePathReparsePoint::Create(junction, dir);
+  ASSERT_TRUE(rp.has_value());
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(junction.Append(L"host.json"), 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_AllowsJunctionWhenPassedAsTrustedRoot) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"cfg");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  ASSERT_TRUE(base::WriteFile(dir.Append(L"host.json"), "{\"ok\":true}"));
+
+  const base::FilePath junction = temp_dir_.GetPath().Append(L"junc");
+  ASSERT_TRUE(base::CreateDirectory(junction));
+  std::optional<base::test::FilePathReparsePoint> rp =
+      base::test::FilePathReparsePoint::Create(junction, dir);
+  ASSERT_TRUE(rp.has_value());
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(junction.Append(L"host.json"), 1024,
+                             /*require_trusted_security=*/false, junction);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "{\"ok\":true}");
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_ReadsDriveMountedVolumeGuidPath) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"cfg");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  ASSERT_TRUE(base::WriteFile(dir.Append(L"host.json"), "{\"ok\":true}"));
+
+  const base::FilePath canonical_file =
+      canonical_temp_.Append(L"cfg").Append(L"host.json");
+  if (canonical_file.value().size() <= 3 || canonical_file.value()[1] != L':' ||
+      canonical_file.value()[2] != L'\\') {
+    GTEST_SKIP() << "Requires a drive-letter temp directory.";
+  }
+
+  const std::wstring drive_root = canonical_file.value().substr(0, 3);
+  std::array<wchar_t, MAX_PATH> volume_guid = {};
+  ASSERT_TRUE(::GetVolumeNameForVolumeMountPointW(
+      drive_root.c_str(), volume_guid.data(),
+      static_cast<DWORD>(volume_guid.size())));
+
+  const base::FilePath volume_file(std::wstring(volume_guid.data()) +
+                                   canonical_file.value().substr(3));
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(volume_file, 1024,
+                             /*require_trusted_security=*/false);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "{\"ok\":true}");
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_ReadsMultiChunkFileAtMaxSize) {
+  const std::string large_payload(10 * 1024, 'x');
+  const base::FilePath large_file = temp_dir_.GetPath().Append(L"large.json");
+  ASSERT_TRUE(base::WriteFile(large_file, large_payload));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(large_file, large_payload.size(),
+                             /*require_trusted_security=*/false);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, large_payload);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_RejectsFileExceedingMaxSize) {
+  const std::string large_payload(10 * 1024, 'x');
+  const base::FilePath large_file = temp_dir_.GetPath().Append(L"large.json");
+  ASSERT_TRUE(base::WriteFile(large_file, large_payload));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(large_file, large_payload.size() - 1,
+                             /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kIoError);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_ReturnsTransientErrorWhenLockedExclusively) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+
+  base::win::ScopedHandle exclusive(
+      ::CreateFileW(file.value().c_str(), GENERIC_READ, 0, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+  ASSERT_TRUE(exclusive.is_valid());
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(file, 1024, /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kTransientError);
+}
+
+TEST_F(FileSecurityUtilTest,
+       ReadVerifiedConfigFile_ReturnsTransientErrorWhenOpenForWrite) {
+  const base::FilePath file = temp_dir_.GetPath().Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(file, "{\"ok\":true}"));
+
+  // Open writer (even with full share mode) reports `kTransientError` because
+  // `ReadVerifiedConfigFile()` omits `FILE_SHARE_WRITE`.
+  base::win::ScopedHandle writer(
+      ::CreateFileW(file.value().c_str(), FILE_WRITE_DATA, kShareAll, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+  ASSERT_TRUE(writer.is_valid());
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(file, 1024, /*require_trusted_security=*/false);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kTransientError);
+}
+
+class ReadVerifiedConfigFileTrustedTest : public FileSecurityUtilTest {
+ protected:
+  void SetUp() override {
+    FileSecurityUtilTest::SetUp();
+    if (!GetUntrustedOwnerForTesting().has_value()) {
+      GTEST_SKIP() << "Requires an elevated, non-BA/SY TokenUser.";
+    }
+    const base::FilePath parent = temp_dir_.GetPath().Append(L"Google");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(parent, kHostConfigIntermediateDirSddl));
+    config_dir_ = parent.Append(L"Chrome Remote Desktop");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(config_dir_, kHostConfigDirSddl));
+  }
+
+  static void CreateDirectoryWithSddl(const base::FilePath& path,
+                                      base::wcstring_view sddl) {
+    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
+        SdFromSddl(sddl).ToSelfRelative();
+    ASSERT_TRUE(rel.has_value());
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
+    ASSERT_TRUE(::CreateDirectoryW(path.value().c_str(), &sa));
+  }
+
+  static void CreateFileWithSddl(const base::FilePath& path,
+                                 base::wcstring_view sddl,
+                                 std::string_view content) {
+    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
+        SdFromSddl(sddl).ToSelfRelative();
+    ASSERT_TRUE(rel.has_value());
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
+    base::win::ScopedHandle handle(
+        ::CreateFileW(path.value().c_str(), GENERIC_WRITE, 0, &sa, CREATE_NEW,
+                      FILE_ATTRIBUTE_NORMAL, nullptr));
+    ASSERT_TRUE(handle.is_valid());
+    DWORD written = 0;
+    ASSERT_TRUE(::WriteFile(handle.Get(), content.data(),
+                            static_cast<DWORD>(content.size()), &written,
+                            nullptr));
+    ASSERT_EQ(written, content.size());
+  }
+
+  base::FilePath config_dir_;
+};
+
+TEST_F(ReadVerifiedConfigFileTrustedTest, AcceptsAdminOnlyHostConfigFile) {
+  const base::FilePath host_file = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(host_file, kAdminOnlyProtectedSddl,
+                                             "{\"id\":\"ok\"}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(host_file, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "{\"id\":\"ok\"}");
+}
+
+TEST_F(ReadVerifiedConfigFileTrustedTest, AcceptsUnprivilegedHostConfigFile) {
+  const base::FilePath unpriv_file =
+      config_dir_.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      unpriv_file, kUnprivilegedHostConfigFileSddl, "{\"id\":\"unpriv\"}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(unpriv_file, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "{\"id\":\"unpriv\"}");
+}
+
+TEST_F(ReadVerifiedConfigFileTrustedTest, RejectsUserOwnedFile) {
+  const base::FilePath user_file = config_dir_.Append(L"user_host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      user_file, UserOwnedSddl(L"P", L""), "{\"id\":\"user\"}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(user_file, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(ReadVerifiedConfigFileTrustedTest, RejectsFileWritableByNonAdmins) {
+  const base::FilePath writable_file = config_dir_.Append(L"writable.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      writable_file, L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GW;;;BU)",
+      "{\"id\":\"writable\"}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(writable_file, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(ReadVerifiedConfigFileTrustedTest, RejectsFinalComponentFileSymlink) {
+  const base::FilePath valid_file = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      valid_file, kAdminOnlyProtectedSddl, "{\"id\":\"ok\"}"));
+
+  const base::FilePath file_symlink = config_dir_.Append(L"symlink_host.json");
+  ASSERT_TRUE(::CreateSymbolicLinkW(file_symlink.value().c_str(),
+                                    valid_file.value().c_str(), 0));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(file_symlink, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(ReadVerifiedConfigFileTrustedTest,
+       RejectsAdminOwnedFileUnderUserOwnedParent) {
+  const base::FilePath user_parent = temp_dir_.GetPath().Append(L"UserParent");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(user_parent, UserOwnedSddl(L"P", L"OICI")));
+  const base::FilePath nested_dir =
+      user_parent.Append(L"Chrome Remote Desktop");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(nested_dir, kHostConfigDirSddl));
+  const base::FilePath nested_file = nested_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      nested_file, kAdminOnlyProtectedSddl, "{\"id\":\"nested\"}"));
+
+  base::expected<std::string, ReadConfigFileError> result =
+      ReadVerifiedConfigFile(nested_file, 1024,
+                             /*require_trusted_security=*/true,
+                             temp_dir_.GetPath());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
 }
 
 }  // namespace remoting
