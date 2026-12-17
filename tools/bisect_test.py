@@ -7,6 +7,7 @@ import base64
 import functools
 import io
 import json
+import logging
 import os
 import re
 import subprocess
@@ -122,30 +123,30 @@ class BisectTest(BisectTestCase):
     )
     return (minrev, maxrev)
 
-  @patch('builtins.print')
-  def testBisectConsistentAnswer(self, mock_print):
+  def testBisectConsistentAnswer(self):
 
-    def get_steps():
+    def get_steps(logs):
       steps = []
-      for call in mock_print.call_args_list:
-        if call.args and call.args[0].startswith('You have'):
-          steps.append(int(re.search(r'(\d+) steps', call.args[0])[1]))
+      for message in logs.output:
+        if 'You have' in message:
+          steps.append(int(re.search(r'(\d+) steps', message)[1]))
       return steps
 
-    self.assertEqual(self.bisect(1000, 100, lambda *args: 'g'), (100, 101))
-    self.assertSequenceEqual(get_steps(), range(10, 1, -1))
+    with self.assertLogs() as logs:
+      self.assertEqual(self.bisect(1000, 100, lambda *args: 'g'), (100, 101))
+    self.assertSequenceEqual(get_steps(logs), range(10, 1, -1))
 
-    mock_print.reset_mock()
-    self.assertEqual(self.bisect(100, 1000, lambda *args: 'b'), (100, 101))
-    self.assertSequenceEqual(get_steps(), range(10, 0, -1))
+    with self.assertLogs() as logs:
+      self.assertEqual(self.bisect(100, 1000, lambda *args: 'b'), (100, 101))
+    self.assertSequenceEqual(get_steps(logs), range(10, 0, -1))
 
-    mock_print.reset_mock()
-    self.assertEqual(self.bisect(2000, 200, lambda *args: 'b'), (1999, 2000))
-    self.assertSequenceEqual(get_steps(), range(11, 0, -1))
+    with self.assertLogs() as logs:
+      self.assertEqual(self.bisect(2000, 200, lambda *args: 'b'), (1999, 2000))
+    self.assertSequenceEqual(get_steps(logs), range(11, 0, -1))
 
-    mock_print.reset_mock()
-    self.assertEqual(self.bisect(200, 2000, lambda *args: 'g'), (1999, 2000))
-    self.assertSequenceEqual(get_steps(), range(11, 1, -1))
+    with self.assertLogs() as logs:
+      self.assertEqual(self.bisect(200, 2000, lambda *args: 'g'), (1999, 2000))
+    self.assertSequenceEqual(get_steps(logs), range(11, 1, -1))
 
   @patch('bisect-builds.ArchiveBuild.run_revision', return_value=(0, '', ''))
   def test_bisect_should_retry(self, mock_run_revision):
@@ -212,6 +213,16 @@ class DownloadJobTest(BisectTestCase):
     mock_close.assert_called_once()
     mock_urlretrieve.assert_called_once()
     mock_unlink.assert_called_with('some-file.zip')
+
+  @patch('urllib.request.urlretrieve')
+  def test_wait_for_progress_follows_log_level(self, mock_urlretrieve):
+    root_logger = logging.getLogger()
+    self.addCleanup(root_logger.setLevel, root_logger.level)
+    for level, expected in ((logging.WARNING, True), (logging.ERROR, False)):
+      root_logger.setLevel(level)
+      fetch = bisect_builds.DownloadJob('http://some-file.zip', 123)
+      fetch.start().wait_for()
+      self.assertEqual(fetch.progress_event.is_set(), expected)
 
   @patch('urllib.request.urlretrieve')
   def test_stop_wait_for_should_be_able_to_reenter(self, mock_urlretrieve):
@@ -566,6 +577,20 @@ class ArchiveBuildTest(BisectTestCase):
         bufsize=-1,
         stdout=ANY,
         stderr=ANY,
+      )
+
+  @patch('subprocess.Popen', spec=subprocess.Popen)
+  def test_run_should_log_command_output(self, mock_Popen):
+    mock_Popen.return_value.communicate.return_value = (b'out', b'err')
+    build = self.create_build()
+    # The output is a verbose log, unless the command fails.
+    for returncode, level in ((0, 'INFO'), (1, 'WARNING')):
+      mock_Popen.return_value.returncode = returncode
+      with self.assertLogs(level=level) as logs:
+        build._run('cmd')
+      self.assertIn(
+        f'{level}:root:retcode: {returncode}\nstdout:\nout\nstderr:\nerr',
+        logs.output,
       )
 
 
@@ -937,6 +962,23 @@ class SnapshotBuildTest(BisectTestCase):
       'http://commondatastorage.googleapis.com/chromium-browser-snapshots/'
       '?delimiter=/&prefix=Linux_x64/'
     )
+
+  @patch('sys.stdout', new_callable=io.StringIO)
+  @patch(
+    'bisect-builds.SnapshotBuild._fetch_and_parse',
+    return_value=([1, 2], None),
+  )
+  def test_get_rev_list_hides_progress_when_quiet(
+    self, mock_fetch_and_parse, mock_stdout
+  ):
+    root_logger = logging.getLogger()
+    self.addCleanup(root_logger.setLevel, root_logger.level)
+    options = bisect_builds.ParseCommandLine(
+      ['-a', 'linux64', '-g', '1', '-b', '2', '-q', '--no-local-cache']
+    )
+    build = bisect_builds.create_archive_build(options)
+    build._get_rev_list(1, 2)
+    self.assertEqual(mock_stdout.getvalue(), '')
 
   def test_get_download_url(self):
     options = bisect_builds.ParseCommandLine(
@@ -1412,7 +1454,6 @@ class AndroidSnapshotBuildTest(AndroidBuildTest):
     mock_InstallOnAndroid.assert_called_once_with(self.device, 'Monochrome.apk')
 
   @patch('bisect-builds.UnzipFilenameToDir')
-  @patch('sys.stdout', new_callable=io.StringIO)
   @patch(
     'glob.glob',
     side_effect=[
@@ -1424,39 +1465,40 @@ class AndroidSnapshotBuildTest(AndroidBuildTest):
     ],
   )
   def test_install_revision_with_show_available_apks(
-    self, mock_glob, mock_stdout, mock_unzip
+    self, mock_glob, mock_unzip
   ):
     options = bisect_builds.ParseCommandLine(
       ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk', 'chrome']
     )
     build = bisect_builds.create_archive_build(options)
     self.assertIsInstance(build, bisect_builds.AndroidSnapshotBuild)
-    with self.assertRaises(bisect_builds.BisectException):
-      build._install_revision('chrome.zip', 'temp-dir')
-    self.assertIn("The list of available --apk:", mock_stdout.getvalue())
-    self.assertIn("chrome_beta", mock_stdout.getvalue())
-    self.assertIn("chromium", mock_stdout.getvalue())
+    with self.assertLogs() as logs:
+      with self.assertRaises(bisect_builds.BisectException):
+        build._install_revision('chrome.zip', 'temp-dir')
+    self.assertIn(
+      'WARNING:root:The list of available --apk: {chrome_beta,chromium}',
+      logs.output,
+    )
 
   @patch('bisect-builds.UnzipFilenameToDir')
-  @patch('sys.stdout', new_callable=io.StringIO)
   @patch(
     'glob.glob',
     side_effect=[[], ["temp-dir/full-build-linux/apks/unknown.apks"]],
   )
-  def test_install_revision_with_show_unknown_apks(
-    self, mock_glob, mock_stdout, mock_unzip
-  ):
+  def test_install_revision_with_show_unknown_apks(self, mock_glob, mock_unzip):
     options = bisect_builds.ParseCommandLine(
       ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk', 'chrome']
     )
     build = bisect_builds.create_archive_build(options)
     self.assertIsInstance(build, bisect_builds.AndroidSnapshotBuild)
-    with self.assertRaises(bisect_builds.BisectException):
-      build._install_revision('chrome.zip', 'temp-dir')
+    with self.assertLogs() as logs:
+      with self.assertRaises(bisect_builds.BisectException):
+        build._install_revision('chrome.zip', 'temp-dir')
     self.assertIn(
-      "No supported apk found. But found following", mock_stdout.getvalue()
+      'WARNING:root:No supported apk found. But found following APK(s): '
+      '{unknown.apks}',
+      logs.output,
     )
-    self.assertIn("unknown.apks", mock_stdout.getvalue())
 
 
 class AndroidArm64HighReleaseBuildTest(AndroidBuildTest):
@@ -1820,14 +1862,13 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
     self.assertTrue(build._use_trichrome(min_revision - 1))
     self.assertFalse(build._use_trichrome(min_revision))
 
-  @patch('sys.stdout', new_callable=io.StringIO)
   @patch(
     'glob.glob',
     side_effect=[[], ['temp-dir/TrichromeChromeGoogle6432Canary.minimal.apks']],
   )
   @patch('bisect-builds.UnzipFilenameToDir')
   def test_install_revision_with_show_available_apks(
-    self, mock_UnzipFilenameToDir, mock_glob, mock_stdout
+    self, mock_UnzipFilenameToDir, mock_glob
   ):
     options = bisect_builds.ParseCommandLine(
       [
@@ -1844,10 +1885,12 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
     )
     build = bisect_builds.create_archive_build(options)
     self.assertIsInstance(build, bisect_builds.AndroidOfficialBuild)
-    with self.assertRaises(bisect_builds.BisectException):
-      build._install_revision({'trichrome': 'download.zip'}, 'tmp-dir')
-    self.assertIn("The list of available --apk:", mock_stdout.getvalue())
-    self.assertIn("chrome_canary", mock_stdout.getvalue())
+    with self.assertLogs() as logs:
+      with self.assertRaises(bisect_builds.BisectException):
+        build._install_revision({'trichrome': 'download.zip'}, 'tmp-dir')
+    self.assertIn(
+      'WARNING:root:The list of available --apk: {chrome_canary}', logs.output
+    )
 
   @unittest.skipUnless(
     'NO_MOCK_SERVER' in os.environ, 'The test only valid when NO_MOCK_SERVER'
@@ -1954,7 +1997,6 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
 
   @patch('bisect-builds.UnzipFilenameToDir')
   @patch('bisect-builds.InstallOnAndroid')
-  @patch('sys.stdout', new_callable=io.StringIO)
   @patch(
     'glob.glob',
     side_effect=[
@@ -1963,7 +2005,7 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
     ],
   )
   def test_install_revision_webview_swap_apk_filename(
-    self, mock_glob, mock_stdout, mock_InstallOnAndroid, mock_unzip
+    self, mock_glob, mock_InstallOnAndroid, mock_unzip
   ):
     options = bisect_builds.ParseCommandLine(
       [
@@ -1981,7 +2023,8 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
     build = bisect_builds.create_archive_build(options)
     self.assertIsInstance(build, bisect_builds.AndroidSnapshotBuild)
     self.assertEqual(build.binary_name, 'SystemWebViewGoogle.apk')
-    build._install_revision('webview.zip', 'temp-dir')
+    with self.assertLogs() as logs:
+      build._install_revision('webview.zip', 'temp-dir')
     self.assertEqual(build.binary_name, 'SystemWebView.apk')
     self.assertEqual(mock_glob.call_count, 2)
     mock_glob.assert_any_call('temp-dir/*/apks/SystemWebViewGoogle.apk')
@@ -1989,7 +2032,7 @@ class AndroidArm64HighOfficialBuildTest(AndroidBuildTest):
     mock_InstallOnAndroid.assert_called_once_with(
       self.device, 'temp-dir/full-build-linux/apks/SystemWebView.apk'
     )
-    self.assertIn('Retrying with SystemWebView.apk', mock_stdout.getvalue())
+    self.assertIn('WARNING:root:Retrying with SystemWebView.apk', logs.output)
 
 
 class LinuxReleaseBuildTest(BisectTestCase):
@@ -2534,6 +2577,19 @@ class MethodTest(BisectTestCase):
         r'To bisect for mac64, please choose from '
         r'release(-r), snapshot(-s)',
       )
+
+  def test_ParseCommandLine_log_level(self):
+    root_logger = logging.getLogger()
+    self.addCleanup(root_logger.setLevel, root_logger.level)
+    for flags, level in (
+      ([], logging.WARNING),
+      (['-v'], logging.INFO),
+      (['-vv'], logging.DEBUG),
+      (['-q'], logging.ERROR),
+      (['-qq'], logging.CRITICAL),
+    ):
+      bisect_builds.ParseCommandLine(['-a', 'linux64', '-g', '1', *flags])
+      self.assertEqual(root_logger.level, level)
 
   @patch('bisect-builds._DetectArchive', return_value='linux64')
   def test_ParseCommandLine_DetectArchive(self, mock_detect_archive):

@@ -23,6 +23,7 @@ import functools
 import glob
 import importlib
 import json
+import logging
 import os
 import platform
 import re
@@ -529,9 +530,6 @@ PLATFORM_ARCH_TO_ARCHIVE_MAPPING = {
   ('win', 'arm'): 'win-arm64',
 }
 
-# Set only during initialization.
-is_verbose = False
-
 
 class BisectException(Exception):
   def __str__(self):
@@ -541,10 +539,9 @@ class BisectException(Exception):
 def RunGsutilCommand(args, can_fail=False, ignore_fail=False):
   if not GSUTILS_PATH:
     raise BisectException('gsutils is not found in path.')
-  if is_verbose:
-    print(
-      'Running gsutil command: ' + str([sys.executable, GSUTILS_PATH] + args)
-    )
+  logging.info(
+    'Running gsutil command: %s', [sys.executable, GSUTILS_PATH] + args
+  )
   gsutil = subprocess.Popen(
     [sys.executable, GSUTILS_PATH] + args,
     stdout=subprocess.PIPE,
@@ -558,16 +555,15 @@ def RunGsutilCommand(args, can_fail=False, ignore_fail=False):
     if re.findall(
       r'(status|ServiceException:)[ |=]40[1|3]', stderr
     ) or stderr.startswith(CREDENTIAL_ERROR_MESSAGE):
-      print(
-        (
-          'Follow these steps to configure your credentials and try'
-          ' running the bisect-builds.py again.:\n'
-          '  1. Run "python3 %s config" and follow its instructions.\n'
-          '  2. If you have a @google.com account, use that account.\n'
-          '  3. For the project-id, just enter 0.' % GSUTILS_PATH
-        )
+      logging.error(
+        'Follow these steps to configure your credentials and try'
+        ' running the bisect-builds.py again.:\n'
+        '  1. Run "python3 %s config" and follow its instructions.\n'
+        '  2. If you have a @google.com account, use that account.\n'
+        '  3. For the project-id, just enter 0.',
+        GSUTILS_PATH,
       )
-      print(
+      logging.warning(
         'Warning: You might have an outdated .boto file. If this issue '
         'persists after running `gsutil.py config`, try removing your '
         '.boto, usually located in your home directory.'
@@ -713,15 +709,17 @@ class ArchiveBuild(abc.ABC):
         cache = json.load(cache_file)
         revisions = cache.get(self._rev_list_cache_key, [])
         if revisions:
-          print(
-            'Loaded revisions %s-%s from %s'
-            % (revisions[0], revisions[-1], cache_filename)
+          logging.warning(
+            'Loaded revisions %s-%s from %s',
+            revisions[0],
+            revisions[-1],
+            cache_filename,
           )
         return revisions
     except FileNotFoundError:
       return []
     except (EnvironmentError, ValueError) as e:
-      print('Load revisions cache error:', e)
+      logging.warning('Load revisions cache error: %s', e)
       return []
 
   def _save_rev_list_cache(self, revisions):
@@ -738,19 +736,21 @@ class ArchiveBuild(abc.ABC):
     except FileNotFoundError:
       pass
     except (EnvironmentError, ValueError) as e:
-      print('Load existing revisions cache error:', e)
+      logging.warning('Load existing revisions cache error: %s', e)
       return
     # Update and save cache for current build.
     cache[self._rev_list_cache_key] = revisions
     try:
       with open(cache_filename, 'w') as cache_file:
         json.dump(cache, cache_file)
-      print(
-        'Saved revisions %s-%s to %s'
-        % (revisions[0], revisions[-1], cache_filename)
+      logging.warning(
+        'Saved revisions %s-%s to %s',
+        revisions[0],
+        revisions[-1],
+        cache_filename,
       )
     except EnvironmentError as e:
-      print('Save revisions cache error:', e)
+      logging.warning('Save revisions cache error: %s', e)
       return
 
   def get_rev_list(self):
@@ -848,9 +848,7 @@ class ArchiveBuild(abc.ABC):
     return '%s/*/%s' % (tempdir, self.chromedriver_binary_name)
 
   def _run(self, runcommand, cwd=None, shell=False, print_when_error=True):
-    # is_verbos is a global variable.
-    if is_verbose:
-      print(('Running ' + str(runcommand)))
+    logging.info('Running %s', runcommand)
     subproc = subprocess.Popen(
       runcommand,
       cwd=cwd,
@@ -861,14 +859,19 @@ class ArchiveBuild(abc.ABC):
     )
     (stdout, stderr) = subproc.communicate()
     if print_when_error and subproc.returncode:
-      print('command: ' + str(runcommand))
-    if is_verbose or (print_when_error and subproc.returncode):
-      print(f'retcode: {subproc.returncode}\nstdout:\n')
-      sys.stdout.buffer.write(stdout)
-      sys.stdout.flush()
-      print('stderr:\n')
-      sys.stderr.buffer.write(stderr)
-      sys.stderr.flush()
+      logging.warning('command: %s', runcommand)
+      log_level = logging.WARNING
+    else:
+      log_level = logging.INFO
+    # Avoid decoding the output unless it's going to be logged.
+    if logging.getLogger().isEnabledFor(log_level):
+      logging.log(
+        log_level,
+        'retcode: %s\nstdout:\n%s\nstderr:\n%s',
+        subproc.returncode,
+        stdout.decode(errors='replace'),
+        stderr.decode(errors='replace'),
+      )
     return subproc.returncode, stdout, stderr
 
   @staticmethod
@@ -1005,7 +1008,7 @@ class ReleaseBuild(ArchiveBuild):
       build_numbers[i : i + batch_size]
       for i in range(0, len(build_numbers), batch_size)
     ]
-    print('Checking %d versions' % len(build_numbers))
+    logging.warning('Checking %d versions', len(build_numbers))
     final_list = []
     # List the files that exists with listing_platform_dir and archive_name.
     # Gsutil could fail because some of the path not exists. It's safe to
@@ -1186,9 +1189,11 @@ class SnapshotBuild(ArchiveBuildWithCommitPosition):
       max_rev = None
 
     revisions = []
+    show_progress = logging.getLogger().isEnabledFor(logging.WARNING)
     while True:
-      sys.stdout.write('\rFetching revisions at marker %s' % next_marker)
-      sys.stdout.flush()
+      if show_progress:
+        sys.stdout.write('\rFetching revisions at marker %s' % next_marker)
+        sys.stdout.flush()
       new_revisions, next_marker = self._fetch_and_parse(
         self._get_listing_url(next_marker)
       )
@@ -1197,8 +1202,9 @@ class SnapshotBuild(ArchiveBuildWithCommitPosition):
         break
       if not next_marker:
         break
-    sys.stdout.write('\r')
-    sys.stdout.flush()
+    if show_progress:
+      sys.stdout.write('\r')
+      sys.stdout.flush()
     # We can only ensure the revisions have no gap (due to the alphabetical
     # order) between min_rev and max_rev.
     if start_marker or next_marker:
@@ -1470,14 +1476,16 @@ class AndroidBuildMixin:
       if apk_name in reversed_apk_mapping:
         available_apks.append(reversed_apk_mapping[apk_name])
     if available_apks:
-      print(f"The list of available --apk: {{{','.join(available_apks)}}}")
+      logging.warning(
+        'The list of available --apk: {%s}', ','.join(available_apks)
+      )
     elif all_apks:
-      print(
-        "No supported apk found. But found following APK(s): "
-        f"{{{','.join(all_apks)}}}"
+      logging.warning(
+        'No supported apk found. But found following APK(s): {%s}',
+        ','.join(all_apks),
       )
     else:
-      print("No APK(s) found.")
+      logging.warning("No APK(s) found.")
 
   def _swap_webview_apk_filename(self):
     if self.binary_name == 'SystemWebViewGoogle.apk':
@@ -1521,7 +1529,7 @@ class AndroidBuildMixin:
     if len(apk_path) == 0:
       if self.apk == 'webview':
         self._swap_webview_apk_filename()
-        print(f'Retrying with {self.binary_name}')
+        logging.warning('Retrying with %s', self.binary_name)
         apk_path = glob.glob(self._get_extract_binary_glob(tempdir))
         if len(apk_path) == 0:
           self._show_available_apks(tempdir)
@@ -1534,10 +1542,10 @@ class AndroidBuildMixin:
     try:
       InstallOnAndroid(self.device, apk_path[0])
     except Exception as e:
-      print(f'Failed to install {self.binary_name} due to {e}')
+      logging.warning('Failed to install %s due to %s', self.binary_name, e)
       if self.apk == 'webview':
         self._swap_webview_apk_filename()
-        print(f'Retrying with {self.binary_name}')
+        logging.warning('Retrying with %s', self.binary_name)
         apk_path = glob.glob(self._get_extract_binary_glob(tempdir))
         if len(apk_path) == 0:
           self._show_available_apks(tempdir)
@@ -1710,7 +1718,9 @@ class IOSReleaseBuild(ReleaseBuild):
     super().__init__(options)
     self.signed = options.signed
     if not self.signed:
-      print('WARNING: --signed is recommended for iOS release builds.')
+      logging.warning(
+        'WARNING: --signed is recommended for iOS release builds.'
+      )
     self.device_id = options.device_id
     if not self.device_id:
       raise BisectException('--device-id is required for iOS builds.')
@@ -1791,10 +1801,11 @@ class IOSReleaseBuild(ReleaseBuild):
       ]
     )
     if retcode:
-      print(
-        f'Warning: App launching error, code:{retcode}\n'
-        f'stdout:\n{stdout}\n'
-        f'stderr:\n{stderr}'
+      logging.warning(
+        'Warning: App launching error, code:%s\nstdout:\n%s\nstderr:\n%s',
+        retcode,
+        stdout,
+        stderr,
       )
     return retcode, stdout, stderr
 
@@ -1815,10 +1826,11 @@ class IOSSimulatorReleaseBuild(ReleaseBuild):
       ['xcrun', 'simctl', 'boot', self.device_id]
     )
     if retcode:
-      print(
-        f'Warning: Boot Simulator error, code:{retcode}\n'
-        f'stdout:\n{stdout}\n'
-        f'stderr:\n{stderr}'
+      logging.warning(
+        'Warning: Boot Simulator error, code:%s\nstdout:\n%s\nstderr:\n%s',
+        retcode,
+        stdout,
+        stderr,
       )
 
   def _get_release_bucket(self):
@@ -1870,10 +1882,11 @@ class IOSSimulatorReleaseBuild(ReleaseBuild):
       ['xcrun', 'simctl', 'launch', self.device_id, bundle_identifier, *args]
     )
     if retcode:
-      print(
-        f'Warning: App launching error, code:{retcode}\n'
-        f'stdout:\n{stdout}\n'
-        f'stderr:\n{stderr}'
+      logging.warning(
+        'Warning: App launching error, code:%s\nstdout:\n%s\nstderr:\n%s',
+        retcode,
+        stdout,
+        stderr,
       )
     return retcode, stdout, stderr
 
@@ -1977,7 +1990,9 @@ def EvaluateRevision(archive_build, download, revision, args, evaluate):
         )
         proc.communicate()
       # run_revision
-      print(f'Trying revision {revision!s}: {download!s} in {tempdir!s}')
+      logging.warning(
+        'Trying revision %s: %s in %s', revision, download, tempdir
+      )
       try:
         exit_status, stdout, stderr = archive_build.run_revision(
           download, tempdir, args
@@ -2024,17 +2039,17 @@ def IsGoodASANBuild(rev, exit_status, stdout, stderr):
       if line.find(b'ERROR: AddressSanitizer:') != -1:
         bad_count += 1
     if bad_count > 0:
-      print('Revision %d determined to be bad.' % rev)
+      logging.warning('Revision %d determined to be bad.', rev)
       return 'b'
   return AskIsGoodBuild(rev, exit_status, stdout, stderr)
 
 
 def DidCommandSucceed(rev, exit_status, stdout, stderr):
   if exit_status:
-    print('Bad revision: %s' % rev)
+    logging.warning('Bad revision: %s', rev)
     return 'b'
   else:
-    print('Good revision: %s' % rev)
+    logging.warning('Good revision: %s', rev)
     return 'g'
 
 
@@ -2141,8 +2156,9 @@ class DownloadJob:
     """
     if not self.thread:
       self.start()
-    print('Downloading revision %s...' % str(self.rev))
-    self.progress_event.set()  # Display progress of download.
+    logging.warning('Downloading revision %s...', str(self.rev))
+    if logging.getLogger().isEnabledFor(logging.WARNING):
+      self.progress_event.set()  # Display progress of download.
     try:
       while self.thread.is_alive():
         # The parameter to join is needed to keep the main thread responsive to
@@ -2187,12 +2203,14 @@ def Bisect(
     - If rev 50 is bad, the download of rev 75 is cancelled, and the next test
       is run on rev 25.
   """
-  print('Downloading list of known revisions.', end=' ')
-  print('If the range is large, this can take several minutes...')
+  logging.warning(
+    'Downloading list of known revisions. '
+    'If the range is large, this can take several minutes...'
+  )
   if not archive_build.use_local_cache:
-    print('(use --use-local-cache to cache and re-use the list of revisions)')
-  else:
-    print()
+    logging.warning(
+      '(use --use-local-cache to cache and re-use the list of revisions)'
+    )
   rev_list = archive_build.get_rev_list()
   # Ensure rev_list[0] is good and rev_list[-1] is bad for easier process.
   if archive_build.good_revision > archive_build.bad_revision:
@@ -2218,9 +2236,11 @@ def Bisect(
         archive_build, bad_download, rev_list[-1], try_args, evaluate
       )
       if answer != 'b':
-        print(
-          f'Expecting revision {rev_list[-1]} to be bad but got {answer}. '
-          'Please make sure that the issue can be reproduced for --bad.'
+        logging.error(
+          'Expecting revision %s to be bad but got %s. '
+          'Please make sure that the issue can be reproduced for --bad.',
+          rev_list[-1],
+          answer,
         )
         raise SystemExit
 
@@ -2229,13 +2249,15 @@ def Bisect(
         archive_build, good_download, rev_list[0], try_args, evaluate
       )
       if answer != 'g':
-        print(
-          f'Expecting revision {rev_list[0]} to be good but got {answer}. '
-          'Please make sure the --good is a good revision.'
+        logging.error(
+          'Expecting revision %s to be good but got %s. '
+          'Please make sure the --good is a good revision.',
+          rev_list[0],
+          answer,
         )
         raise SystemExit
     except (KeyboardInterrupt, SystemExit):
-      print('Cleaning up...')
+      logging.warning('Cleaning up...')
       return None, None
     finally:
       if good_rev_fetch:
@@ -2248,16 +2270,19 @@ def Bisect(
     while len(rev_list) > 2:
       # We are retaining the boundary elements in the rev_list, that should not
       # count towards the steps when calculating the number the steps.
-      print(
-        'You have %d revisions with about %d steps left.'
-        % (len(rev_list), ((len(rev_list) - 2).bit_length()))
+      logging.warning(
+        'You have %d revisions with about %d steps left.',
+        len(rev_list),
+        (len(rev_list) - 2).bit_length(),
       )
       change_log_url = ""
       if (len(rev_list) - 2).bit_length() <= STEPS_TO_SHOW_CHANGELOG_URL:
         change_log_url = f"({change_log_url_fn(rev_list[-1], rev_list[0])})"
-      print(
-        'Bisecting range [%s (bad), %s (good)]%s.'
-        % (rev_list[-1], rev_list[0], change_log_url)
+      logging.warning(
+        'Bisecting range [%s (bad), %s (good)]%s.',
+        rev_list[-1],
+        rev_list[0],
+        change_log_url,
       )
       # clean prefetch to keep only the valid fetches
       for key in list(prefetch.keys()):
@@ -2333,7 +2358,7 @@ def GetChromiumRevision(url, default=999999999):
       return int(latest_revision)
     return default
   except Exception:
-    print('Could not determine latest revision. This could be bad...')
+    logging.warning('Could not determine latest revision. This could be bad...')
     return default
 
 
@@ -2347,9 +2372,9 @@ def FetchJsonFromURL(url):
       data = data.lstrip(b")]}',\n")
       return json.loads(data)
     except urllib.request.HTTPError as e:
-      print(f'urlopen {url} HTTPError: {e}')
+      logging.warning('urlopen %s HTTPError: %s', url, e)
     except json.JSONDecodeError as e:
-      print(f'urlopen {url} JSON decode error: {e}')
+      logging.warning('urlopen %s JSON decode error: %s', url, e)
   return None
 
 
@@ -2504,7 +2529,6 @@ def CheckDepotToolsInPath():
 
 
 def SetupEnvironment(options):
-  global is_verbose
   global GSUTILS_PATH
 
   # Release and Official builds bisect requires "gsutil" inorder to
@@ -2526,20 +2550,16 @@ def SetupEnvironment(options):
   if options.archive.startswith('android-'):
     SetupAndroidEnvironment()
 
-  # Set up verbose logging if requested.
-  if options.verbose:
-    is_verbose = True
-
 
 def SetupAndroidEnvironment():
 
   def SetupCatapult():
-    print('Setting up Catapult in %s.' % CATAPULT_DIR)
-    print(
+    logging.warning('Setting up Catapult in %s.', CATAPULT_DIR)
+    logging.warning(
       'Set the environment var CATAPULT_DIR to override Catapult directory.'
     )
     if os.path.exists(CATAPULT_DIR):
-      print('Updating Catapult...\n')
+      logging.warning('Updating Catapult...\n')
       process = subprocess.Popen(
         args=['git', 'pull', '--rebase'], cwd=CATAPULT_DIR
       )
@@ -2550,7 +2570,7 @@ def SetupAndroidEnvironment():
           'Attempt to update Catapult failed.'
         )
     else:
-      print('Downloading Catapult...\n')
+      logging.warning('Downloading Catapult...\n')
       process = subprocess.Popen(
         args=['git', 'clone', CATAPULT_REPO, CATAPULT_DIR]
       )
@@ -2576,19 +2596,17 @@ def SetupAndroidEnvironment():
     'adb_wrapper': 'devil.android.sdk.adb_wrapper',
     'intent': 'devil.android.sdk.intent',
     'version_codes': 'devil.android.sdk.version_codes',
-    'run_tests_helper': 'devil.utils.run_tests_helper',
   }
   # Dynamically import devil modules required for android bisect.
   for i, j in devil_imports.items():
     globals()[i] = importlib.import_module(j)
 
-  print('Done setting up Catapult.\n')
+  logging.warning('Done setting up Catapult.\n')
 
 
 def InitializeAndroidDevice(device_id, apk, chrome_flags):
   """Initializes device and sets chrome flags."""
   devil_env.config.Initialize()
-  run_tests_helper.SetLogLevel(0)
   device = device_utils.DeviceUtils.HealthyDevices(device_arg=device_id)[0]
   if chrome_flags:
     flags = flag_changer.FlagChanger(
@@ -2604,15 +2622,15 @@ def _IsWebViewProvider(apk_helper_instance):
     meta_data_keys = [pair[0] for pair in meta_data]
     return 'com.android.webview.WebViewLibrary' in meta_data_keys
   except Exception as e:
-    print(f'Failed to get APK metadata: {e}')
+    logging.warning('Failed to get APK metadata: %s', e)
     return False
 
 
 def InstallOnAndroid(device, apk_path):
   """Installs the Chromium build on a given device."""
-  print('Installing %s on Android device...' % apk_path)
+  logging.warning('Installing %s on Android device...', apk_path)
   device.Install(apk_path, reinstall=True, allow_downgrade=True)
-  print('Installation succeeded.')
+  logging.warning('Installation succeeded.')
 
   # TODO(crbug.com/479283691): add _GenerateBundleApks() to support the app
   # bundle case.
@@ -2620,13 +2638,15 @@ def InstallOnAndroid(device, apk_path):
     helper = apk_helper.ApkHelper(apk_path)
     if _IsWebViewProvider(helper):
       package_name = helper.GetPackageName()
-      print(
-        f'Detected {apk_path} to be a WebView package. Setting your '
-        f'WebView implementation to {package_name}...'
+      logging.warning(
+        'Detected %s to be a WebView package. Setting your '
+        'WebView implementation to %s...',
+        apk_path,
+        package_name,
       )
       device.SetWebViewImplementation(package_name)
   else:
-    print(
+    logging.warning(
       'Warn: this is an app bundle. Unable to change WebView provider setting.'
     )
 
@@ -2636,7 +2656,7 @@ def LaunchOnAndroid(device, apk):
   if apk == 'webview':
     return
 
-  print('Launching  chrome on android device...')
+  logging.warning('Launching  chrome on android device...')
   device.StartActivity(
     intent.Intent(
       action='android.intent.action.MAIN',
@@ -2646,6 +2666,47 @@ def LaunchOnAndroid(device, apk):
     blocking=True,
     force_stop=True,
   )
+
+
+def AddLoggingArguments(parser):
+  """Adds the same logging flags as devil's logging_common.
+
+  That module can't be used here: this script also has to work when downloaded
+  on its own, without a Catapult checkout.
+  """
+  group = parser.add_mutually_exclusive_group()
+  group.add_argument(
+    '-v',
+    '--verbose',
+    action='count',
+    default=0,
+    help='Log more. Use multiple times for even more logging.',
+  )
+  group.add_argument(
+    '-q',
+    '--quiet',
+    action='count',
+    default=0,
+    help='Log less (suppress output). Use multiple times for even less output.',
+  )
+
+
+def InitializeLogging(opts):
+  """Sets the log level from the flags added by AddLoggingArguments()."""
+  if opts.quiet >= 2:
+    log_level = logging.CRITICAL
+  elif opts.quiet == 1:
+    log_level = logging.ERROR
+  elif opts.verbose == 0:
+    log_level = logging.WARNING
+  elif opts.verbose == 1:
+    log_level = logging.INFO
+  else:
+    log_level = logging.DEBUG
+  # Progress messages are logged as warnings so that they show by default, so
+  # don't prefix messages with their level.
+  logging.basicConfig(format='%(message)s', stream=sys.stdout)
+  logging.getLogger().setLevel(log_level)
 
 
 def _CreateCommandLineParser():
@@ -2778,12 +2839,7 @@ Tip: add "-- --no-first-run" to bypass the first run prompts.
     'enabled. Defaults to "%%p %%a". Note that any extra paths specified '
     'should be absolute.',
   )
-  parser.add_argument(
-    '-v',
-    '--verbose',
-    action='store_true',
-    help='Log more verbose information.',
-  )
+  AddLoggingArguments(parser)
   parser.add_argument(
     '--not-interactive',
     action='store_true',
@@ -2909,17 +2965,20 @@ def ParseCommandLine(args=None):
   """Parses the command line for bisect options."""
   parser = _CreateCommandLineParser()
   opts = parser.parse_args(args)
+  InitializeLogging(opts)
 
   if opts.archive is None:
     archive = _DetectArchive(opts)
     if archive:
-      print('The buildbot archive (-a/--archive) detected as:', archive)
+      logging.warning(
+        'The buildbot archive (-a/--archive) detected as: %s', archive
+      )
       opts.archive = archive
     else:
       parser.error('Error: Missing required parameter: --archive')
 
   if opts.build_type == 'official' and opts.archive == 'android-arm64':
-    print(
+    logging.warning(
       'WARNING: android-arm64 is not supported for official builds (-o). '
       'Please use android-arm64-high instead.'
     )
@@ -2971,7 +3030,7 @@ def ParseCommandLine(args=None):
     parser.error('--signed is only supported for release bisection.')
 
   if opts.build_type == 'official':
-    print(
+    logging.warning(
       'Bisecting on continuous Chrome builds. If you would like '
       'to bisect on release builds, try running with -r option '
       'instead. Previous -o options is currently changed to -r option '
@@ -2991,12 +3050,13 @@ def ParseCommandLine(args=None):
       # Non-channel builds don't, e.g. chrome or chromium. Make this a warning
       # instead of an error since older archives might have non-channel builds.
       if '_' not in opts.apk:
-        print(
+        logging.warning(
           'WARNING: Android release typically only uploads channel builds, '
-          f'so you will often see "Found 0 builds" with --apk={opts.apk}'
+          'so you will often see "Found 0 builds" with --apk=%s'
           '. Switch to using --apk=chrome_stable or one of the other '
           'channels if you see `[Bisect Exception]: Could not found enough'
-          'revisions for Android chrome release channel.\n'
+          'revisions for Android chrome release channel.\n',
+          opts.apk,
         )
 
   if opts.apk and opts.apk == 'webview':
@@ -3085,16 +3145,18 @@ def MaybeSwitchBuildType(opts, good, bad):
   new_opts.bad = str(bad)  # bad could be ChromiumVersion
   rev_list = None
   if opts.use_local_cache:
-    print('Checking available official builds (-o) for %s.' % new_opts.archive)
+    logging.warning(
+      'Checking available official builds (-o) for %s.', new_opts.archive
+    )
     archive_build = create_archive_build(new_opts)
     try:
       rev_list = archive_build.get_rev_list()
     except BisectException as e:
       # We don't have enough builds from official builder, skip suggesting.
-      print("But we don't have more builds from official builder.")
+      logging.warning("But we don't have more builds from official builder.")
       return
     if len(rev_list) <= 2:
-      print("But we don't have more builds from official builder.")
+      logging.warning("But we don't have more builds from official builder.")
       return
   if rev_list:
     print(
@@ -3136,7 +3198,7 @@ def main():
   try:
     SetupEnvironment(opts)
   except BisectException as e:
-    print(e)
+    logging.error(e)
     sys.exit(1)
 
   # Create the AbstractBuild object.

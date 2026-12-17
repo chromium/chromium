@@ -12,6 +12,7 @@ Docs: https://www.chromium.org/developers/bisect-builds-py/
 """
 
 import argparse
+import logging
 import os
 import subprocess
 import sys
@@ -148,12 +149,7 @@ Examples:
     'Chrome extracted. Defaults to "%%p %%a". Note that any extra paths '
     'specified should be absolute.',
   )
-  parser.add_argument(
-    '-v',
-    '--verbose',
-    action='store_true',
-    help='Log more verbose information.',
-  )
+  bisect_builds.AddLoggingArguments(parser)
   parser.add_argument(
     'args',
     nargs='*',
@@ -168,6 +164,7 @@ def ParseCommandLine(args=None):
   """Parses the command line for run-build options."""
   parser = _CreateCommandLineParser()
   opts = parser.parse_args(args)
+  bisect_builds.InitializeLogging(opts)
 
   if not opts.version:
     if opts.args:
@@ -191,8 +188,9 @@ def ParseCommandLine(args=None):
   if opts.archive is None:
     archive = bisect_builds._DetectArchive(opts)
     if archive:
-      if opts.verbose:
-        print('The buildbot archive (-a/--archive) detected as:', archive)
+      logging.info(
+        'The buildbot archive (-a/--archive) detected as: %s', archive
+      )
       opts.archive = archive
     else:
       parser.error('Error: Missing required parameter: --archive')
@@ -227,13 +225,13 @@ def main(args=None):
   try:
     bisect_builds.SetupEnvironment(opts)
   except bisect_builds.BisectException as e:
-    print(e)
+    logging.error(e)
     return 1
 
   try:
     archive_build = bisect_builds.create_archive_build(opts)
   except bisect_builds.BisectException as e:
-    print(e)
+    logging.error(e)
     return 1
 
   target_revision = archive_build.good_revision
@@ -242,15 +240,16 @@ def main(args=None):
     download = download_job.wait_for()
   except urllib.error.HTTPError as e:
     if e.code == 404:
-      print(
-        f'Revision/version {target_revision} was not found at '
-        f'{download_job.urls}.'
+      logging.error(
+        'Revision/version %s was not found at %s.',
+        target_revision,
+        download_job.urls,
       )
       return 1
-    print(f'HTTP error downloading revision {target_revision}: {e}')
+    logging.error('HTTP error downloading revision %s: %s', target_revision, e)
     return 1
   except Exception as e:
-    print(f'Error downloading revision {target_revision}: {e}')
+    logging.error('Error downloading revision %s: %s', target_revision, e)
     return 1
 
   exit_status = 0
@@ -262,8 +261,7 @@ def main(args=None):
       )
       proc.communicate()
 
-    if opts.verbose:
-      print(f'Running revision {target_revision} in {tempdir}')
+    logging.info('Running revision %s in %s', target_revision, tempdir)
 
     try:
       returncode, stdout, stderr = archive_build.run_revision(
