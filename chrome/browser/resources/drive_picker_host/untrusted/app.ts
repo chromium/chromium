@@ -51,6 +51,7 @@ export class DrivePickerHostUntrustedAppElement extends
   private listenerIds_: number[] = [];
   private handshakeTimeoutId_: number|null = null;
   private port_: MessagePort|null = null;
+  private consentIframe_: HTMLIFrameElement|null = null;
   // The browser sizes the dialog for the error screen while this is true.
   // Clearing it to show ConsentKit again must call onHideErrorDialog().
   protected accessor showErrorScreen_: boolean = false;
@@ -80,6 +81,7 @@ export class DrivePickerHostUntrustedAppElement extends
       this.port_.close();
       this.port_ = null;
     }
+    this.consentIframe_ = null;
     this.clearHandshakeTimeout_();
   }
 
@@ -96,6 +98,7 @@ export class DrivePickerHostUntrustedAppElement extends
     if (container) {
       container.replaceChildren();
     }
+    this.consentIframe_ = null;
 
     try {
       const result = await this.drivePickerApiProxy_.showPicker(
@@ -127,8 +130,13 @@ export class DrivePickerHostUntrustedAppElement extends
   private loadConsentKitUrl_(consentKitUrl: string) {
     this.lastConsentKitUrl_ = consentKitUrl;
     const iframe = document.createElement('iframe');
+    // Keep the ConsentKit iframe hidden until it completes its ready handshake
+    // (matching PrivacyPrimitiveClient), avoiding an opaque white flash while
+    // the cross-origin document loads before ConsentKit's styles hydrate.
+    iframe.classList.add('consent-loading');
     iframe.src = consentKitUrl;
     iframe.setAttribute('scrolling', 'no');
+    this.consentIframe_ = iframe;
 
     const container = this.shadowRoot.querySelector('#picker-container');
     if (container) {
@@ -163,6 +171,15 @@ export class DrivePickerHostUntrustedAppElement extends
     }
   }
 
+  private revealConsentIframe_() {
+    if (this.showErrorScreen_ ||
+        !this.consentIframe_?.classList.contains('consent-loading')) {
+      return;
+    }
+    this.consentIframe_.classList.remove('consent-loading');
+    this.consentIframe_.focus();
+  }
+
   private handleConsentKitMessage_ = (event: MessageEvent) => {
     if (event.origin !== CONSENT_KIT_ORIGIN) {
       return;
@@ -175,6 +192,7 @@ export class DrivePickerHostUntrustedAppElement extends
 
     if (data === HANDSHAKE_MESSAGE) {
       this.clearHandshakeTimeout_();
+      this.revealConsentIframe_();
       if (event.ports && event.ports.length > 0) {
         if (this.port_) {
           this.port_.close();
@@ -194,6 +212,7 @@ export class DrivePickerHostUntrustedAppElement extends
     // IframeMessage protobuf directly as a base64url string in event.data!
     if (typeof data === 'string') {
       this.clearHandshakeTimeout_();
+      this.revealConsentIframe_();
       this.decodeAndSendBase64Proto_(data, /*isPrivacyFlowResult=*/ false);
       return;
     }
@@ -203,6 +222,7 @@ export class DrivePickerHostUntrustedAppElement extends
     }
 
     this.clearHandshakeTimeout_();
+    this.revealConsentIframe_();
 
     if (IFRAME_MESSAGE_KEY in data) {
       const base64Message = data[IFRAME_MESSAGE_KEY];

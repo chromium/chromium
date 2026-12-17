@@ -34,6 +34,11 @@ iframe {
   height: 100%;
 }
 
+iframe.consent-loading {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 #error-screen {
   display: flex;
   flex-direction: column;
