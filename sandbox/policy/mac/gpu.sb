@@ -144,32 +144,46 @@
 
 (maybe-allow-metal-shader-cache-access)
 
-; Needed by NSFileManager's URLForDirectory with NSItemReplacementDirectory,
-; used by WebNN.
-(allow file-read*
-  file-write-create
-  file-write-data
-  file-write-owner
-  file-write-unlink
-  (subpath
-    (string-append (param darwin-user-temp-dir) "/TemporaryItems")))
+; Allows file access and sandbox extensions needed by the WebNN Core ML backend
+; (https://crbug.com/344935458, https://crbug.com/597632598).
+(define (allow-webnn-coreml-access)
+  (define temp-dir (param darwin-user-temp-dir))
 
-; If WebNN is configured to compile models in a dedicated process, only allow
-; access to [darwin-user-temp-dir]/webnn_gpu_protected, where it saves compiled
-; model output.
-(if (param-true? webnn-compiler-process)
-  (allow file-read* file-write-unlink
-    (subpath
-      (string-append (param darwin-user-temp-dir) "/webnn_gpu_protected")))
-  ; Needed by MLModel's compileModelAtURL family of functions.
-  (allow file-read* file-write-create file-write-unlink
-    (subpath (param darwin-user-temp-dir))))
+  ; Core ML issues a read sandbox extension so com.apple.appleneuralengine can
+  ; load compiled models and E5 bundles from disk.
+  (define (allow-ane-read-extension dir)
+    (allow file-issue-extension
+      (require-all
+        (extension-class "com.apple.app-sandbox.read")
+        (subpath dir))))
 
-; Needed for WebNN Core ML backend - https://crbug.com/344935458
-(if (and (>= os-version 1400) (param-defined? helper-bundle-id))
-    (let ((helper-bundle-cache-dir
-          (user-homedir-path (string-append "/Library/Caches/"
-                          (param helper-bundle-id) "/com.apple.e5rt.e5bundlecache"))))
-      (allow file-read* file-write*
-        (subpath helper-bundle-cache-dir)
-)))
+  ; Needed by NSFileManager's URLForDirectory with NSItemReplacementDirectory.
+  (allow file-read*
+    file-write-create
+    file-write-data
+    file-write-owner
+    file-write-unlink
+    (subpath (string-append temp-dir "/TemporaryItems")))
+
+  ; Compiled Core ML models. When compiled in a dedicated process, restrict
+  ; access to [darwin-user-temp-dir]/webnn_gpu_protected; otherwise allow
+  ; [darwin-user-temp-dir] for MLModel's compileModelAtURL family of functions.
+  (if (param-true? webnn-compiler-process)
+    (let ((protected-dir (string-append temp-dir "/webnn_gpu_protected")))
+      (allow file-read* file-write-unlink (subpath protected-dir))
+      (allow-ane-read-extension protected-dir))
+    (begin
+      (allow file-read* file-write-create file-write-unlink (subpath temp-dir))
+      (allow-ane-read-extension temp-dir)))
+
+  ; E5 bundle cache used by Core ML on macOS 14+.
+  (when (and (>= os-version 1400) (param-defined? helper-bundle-id))
+    (let ((e5-cache-dir
+           (user-homedir-path
+             (string-append "/Library/Caches/"
+                            (param helper-bundle-id)
+                            "/com.apple.e5rt.e5bundlecache"))))
+      (allow file-read* file-write* (subpath e5-cache-dir))
+      (allow-ane-read-extension e5-cache-dir))))
+
+(allow-webnn-coreml-access)
