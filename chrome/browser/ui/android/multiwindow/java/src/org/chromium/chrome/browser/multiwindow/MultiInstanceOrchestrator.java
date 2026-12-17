@@ -42,6 +42,26 @@ public interface MultiInstanceOrchestrator {
     void onForegroundBrowserProcessInitialized();
 
     /**
+     * Returns whether any unloaded Chrome tabbed task in Android Recents may still hold incognito
+     * tabs. Complements IncognitoTabHostRegistry, which only knows about loaded tasks.
+     *
+     * <p>A tabbed task is unloaded if either:
+     *
+     * <ul>
+     *   <li>It has no live ChromeTabbedActivity, e.g. it was reclaimed in the background or not yet
+     *       restored after a restart.
+     *   <li>Its live ChromeTabbedActivity has not finished restoring tab state, so its
+     *       IncognitoTabHost may not yet report persisted incognito tabs. Such a task counts even
+     *       if it is not yet listed in Recents.
+     * </ul>
+     *
+     * <p>Tasks whose last ChromeTabbedActivity already finished in this process are ignored, even
+     * if they linger in Recents. Returns {@code true} (fails safe) when persisted window state is
+     * unavailable.
+     */
+    boolean mayHaveUnloadedIncognitoTabs();
+
+    /**
      * Creates a new ChromeTabbedActivity instance.
      *
      * @param sourceActivity The activity used to launch the intent.

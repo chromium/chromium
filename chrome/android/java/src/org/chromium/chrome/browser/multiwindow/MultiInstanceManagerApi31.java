@@ -612,12 +612,21 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
             if (taskInfo == null) continue;
             int taskIndex = tasksToDelete.indexOfKey(taskInfo.taskId);
             if (taskIndex >= 0) {
+                // No activity destroy callback records the task, which may linger in Recents.
+                recordTabbedTaskClosed(taskInfo.taskId);
                 appTask.finishAndRemoveTask();
                 appTaskIds.remove(taskInfo.taskId);
                 int instanceId = tasksToDelete.valueAt(taskIndex);
                 ChromeMultiInstancePersistentStore.removeTaskId(instanceId);
             }
         }
+    }
+
+    /** Records a tabbed task finished via {@link AppTask} as closed in the orchestrator. */
+    private static void recordTabbedTaskClosed(int taskId) {
+        MultiInstanceOrchestratorImpl orchestrator =
+                MultiInstanceOrchestratorImpl.getInstanceIfCreated();
+        if (orchestrator != null) orchestrator.onTabbedTaskClosed(taskId);
     }
 
     private void logNewInstanceId(int i, Map<Integer, @Nullable RecentTaskInfo> appTaskInfos) {
@@ -934,17 +943,20 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
                 continue;
             }
             int taskId = ChromeMultiInstancePersistentStore.readTaskId(instanceId);
-            closeWindow(instanceId, source, appTasksById.getOrDefault(taskId, null));
+            closeWindow(instanceId, source, taskId, appTasksById.getOrDefault(taskId, null));
         }
         if (shouldCloseCurrentInstance) {
             int taskId = ChromeMultiInstancePersistentStore.readTaskId(mInstanceId);
-            closeWindow(mInstanceId, source, appTasksById.getOrDefault(taskId, null));
+            closeWindow(mInstanceId, source, taskId, appTasksById.getOrDefault(taskId, null));
         }
         MultiWindowUtils.notifyInstancesClosed(instanceIds, isPermanentClosureSource(source));
     }
 
     private void closeWindow(
-            int instanceId, @CloseWindowAppSource int source, @Nullable AppTask appTask) {
+            int instanceId,
+            @CloseWindowAppSource int source,
+            int taskId,
+            @Nullable AppTask appTask) {
         boolean shouldPermanentlyDelete = shouldPermanentlyDeleteWindow(instanceId, source);
         if (shouldPermanentlyDelete) {
             MultiWindowUtils.removeInstanceInfo(instanceId, source);
@@ -997,6 +1009,10 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
         if (activity != null) {
             activity.finishAndRemoveTask();
         } else if (appTask != null) {
+            // No activity destroy callback records the unloaded task, which may linger in Recents
+            // after its persisted task ID was cleared above.
+            // |appTask| was looked up by |taskId|, so it is a valid task ID here.
+            recordTabbedTaskClosed(taskId);
             appTask.finishAndRemoveTask();
         }
 

@@ -1407,6 +1407,9 @@ public class MultiInstanceManagerApi31UnitTest {
         inOrderVerifier.verify(appTasks.get(2)).finishAndRemoveTask();
         verify(appTasks.get(0), never()).finishAndRemoveTask();
         assertTrue(mCurrentActivity.isFinishing());
+        // Unloaded tasks finished via AppTask are recorded as closed while lingering in Recents.
+        assertTrue(isTabbedTaskClosed(TASK_ID_57));
+        assertTrue(isTabbedTaskClosed(TASK_ID_58));
     }
 
     @Test
@@ -2405,6 +2408,8 @@ public class MultiInstanceManagerApi31UnitTest {
         allocInstanceIndex(2, mActivityTask58);
 
         verify(appTasks.get(0)).finishAndRemoveTask();
+        assertTrue(
+                "Finished LRU task should be recorded as closed.", isTabbedTaskClosed(TASK_ID_56));
         assertEquals(
                 "Task map for LRU activity should be updated.",
                 -1,
@@ -2515,6 +2520,8 @@ public class MultiInstanceManagerApi31UnitTest {
             // old task to the foreground.
             assertNotNull(Shadows.shadowOf(mTabbedActivityTask62).getNextStartedActivity());
             verify(appTasks.get(1)).finishAndRemoveTask();
+            // The task is killed only to reopen the same instance, so it is not recorded closed.
+            assertFalse(isTabbedTaskClosed(TASK_ID_63));
             verify(mActivityManager, never()).moveTaskToFront(TASK_ID_63, 0);
             verify(mRecentlyClosedTracker).onInstanceRestored(1);
             histogramWatcher.assertExpected();
@@ -3395,6 +3402,12 @@ public class MultiInstanceManagerApi31UnitTest {
         ShadowContextImpl shadowContext = Shadow.extract(activity.getBaseContext());
         shadowContext.setSystemService(Context.ACTIVITY_SERVICE, mActivityManager);
         return activity;
+    }
+
+    private static boolean isTabbedTaskClosed(int taskId) {
+        MultiInstanceOrchestratorImpl orchestrator =
+                MultiInstanceOrchestratorImpl.getInstanceIfCreated();
+        return orchestrator != null && orchestrator.isTabbedTaskClosedForTesting(taskId);
     }
 
     private TestMultiInstanceManagerApi31 setupInstanceOmittedFromAppTasks(

@@ -15,6 +15,7 @@ import androidx.annotation.StringRes;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
@@ -54,6 +55,7 @@ import org.chromium.content_public.browser.WebContents;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,12 +64,15 @@ import java.util.function.Supplier;
 /** Implements {@link MultiInstanceOrchestrator} as a singleton. */
 @NullMarked
 /* package */ final class MultiInstanceOrchestratorImpl implements MultiInstanceOrchestrator {
-    private static @Nullable MultiInstanceOrchestrator sInstance;
+    private static @Nullable MultiInstanceOrchestratorImpl sInstance;
     private static @Nullable TabReparentingDelegate sTabReparentingDelegateForTesting;
 
     private final TabReparentingDelegate mTabReparentingDelegate;
     private final Map<Activity, MultiInstanceManager> mActivityMultiInstanceManagerAssignments =
             new HashMap<>();
+    // IDs of tasks whose last ChromeTabbedActivity finished in this process. Such tasks can linger
+    // in Recents after their activity is destroyed.
+    private final Set<Integer> mClosedTabbedTaskIds = new HashSet<>();
     private int mInitializedTabbedActivityCount;
 
     /** Returns the singleton instance for {@link MultiInstanceOrchestrator}. */
@@ -80,6 +85,14 @@ import java.util.function.Supplier;
             sInstance = new MultiInstanceOrchestratorImpl(tabReparentingDelegate);
             ResettersForTesting.register(() -> sInstance = null);
         }
+        return sInstance;
+    }
+
+    /**
+     * Returns the singleton instance if it has been created, without creating it. Lets callers that
+     * run without the orchestrator (e.g. in tests) skip orchestrator bookkeeping.
+     */
+    /* package */ static @Nullable MultiInstanceOrchestratorImpl getInstanceIfCreated() {
         return sInstance;
     }
 
@@ -140,6 +153,18 @@ import java.util.function.Supplier;
             return;
         }
         TabbedStartupCoordinator.onForegroundBrowserProcessInitialized();
+    }
+
+    @Override
+    public boolean mayHaveUnloadedIncognitoTabs() {
+        ThreadUtils.assertOnUiThread();
+        // Share one Recents snapshot to avoid a duplicate ActivityManager IPC sweep.
+        Set<Integer> recentTabbedTaskIds =
+                MultiWindowUtils.getRecentTabbedTaskIds(ContextUtils.getApplicationContext());
+        // Stop tracking closed tasks that have left Recents.
+        mClosedTabbedTaskIds.retainAll(recentTabbedTaskIds);
+        return MultiWindowUtils.mayHaveUnloadedIncognitoTabs(
+                recentTabbedTaskIds, mClosedTabbedTaskIds);
     }
 
     @Override
@@ -818,7 +843,10 @@ import java.util.function.Supplier;
     }
 
     private void onActivityStateChange(Activity activity, @ActivityState int newState) {
-        if (newState == ActivityState.DESTROYED) {
+        if (newState == ActivityState.CREATED && activity instanceof ChromeTabbedActivity) {
+            // A relaunched task (e.g. after a plain finish() left it in Recents) keeps its ID.
+            mClosedTabbedTaskIds.remove(ApplicationStatus.getTaskId(activity));
+        } else if (newState == ActivityState.DESTROYED) {
             MultiInstanceManager removed =
                     mActivityMultiInstanceManagerAssignments.remove(activity);
             if (activity instanceof ChromeTabbedActivity tabbedActivity) {
@@ -829,6 +857,7 @@ import java.util.function.Supplier;
                 }
                 if (tabbedActivity.isFinishing()) {
                     TabbedStartupCoordinator.onWindowClosed(tabbedActivity.getWindowId());
+                    maybeRecordTabbedTaskClosed(tabbedActivity);
                 }
                 // Reset the startup policy reservation only if all initialized tabbed
                 // activities have drained and no in-flight activities are currently
@@ -839,6 +868,40 @@ import java.util.function.Supplier;
                 }
             }
         }
+    }
+
+    /**
+     * Records the task of a finishing {@link ChromeTabbedActivity} as closed if no other live
+     * {@link ChromeTabbedActivity} remains in it. This runs during super.onDestroy(), before
+     * onPostDestroy() checks other Recents tasks for incognito tabs, and covers windows whose
+     * persisted task ID was cleared or deleted before the task left Recents.
+     */
+    private void maybeRecordTabbedTaskClosed(ChromeTabbedActivity closingActivity) {
+        int taskId = ApplicationStatus.getTaskId(closingActivity);
+        // ApplicationStatus has already dropped |closingActivity| from the running activities.
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (activity instanceof ChromeTabbedActivity
+                    && ApplicationStatus.getTaskId(activity) == taskId) {
+                return;
+            }
+        }
+        onTabbedTaskClosed(taskId);
+    }
+
+    /**
+     * Records that the last {@link ChromeTabbedActivity} in a task finished in this process, so
+     * that the task is not mistaken for an unloaded window while it lingers in Recents.
+     *
+     * @param taskId The ID of the closed task.
+     */
+    /* package */ void onTabbedTaskClosed(int taskId) {
+        ThreadUtils.assertOnUiThread();
+        if (taskId == MultiWindowUtils.INVALID_TASK_ID) return;
+        mClosedTabbedTaskIds.add(taskId);
+    }
+
+    /* package */ boolean isTabbedTaskClosedForTesting(int taskId) {
+        return mClosedTabbedTaskIds.contains(taskId);
     }
 
     private @Nullable MultiInstanceManager getMultiInstanceManager(@Nullable Activity activity) {

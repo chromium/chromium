@@ -55,6 +55,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.ChromeTabbedActivity2;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -1783,6 +1784,108 @@ public class MultiWindowUtils implements ActivityStateListener {
             if (activity instanceof ChromeTabbedActivity) numActivities++;
         }
         return numActivities;
+    }
+
+    /**
+     * Returns whether any unloaded Chrome tabbed task in Android Recents may still hold incognito
+     * tabs. See {@link MultiInstanceOrchestrator#mayHaveUnloadedIncognitoTabs()}.
+     *
+     * <p>Fails safe (returns {@code true}) when persisted instance/tab-count state is unavailable,
+     * including all unloaded tasks when {@link #isMultiInstanceApi31Enabled()} is false.
+     *
+     * @param recentTabbedTaskIds IDs of Chrome tabbed tasks in Recents, from {@link
+     *     #getRecentTabbedTaskIds(Context)}.
+     * @param closedTabbedTaskIds IDs of tasks whose last {@link ChromeTabbedActivity} already
+     *     finished in this process, which are excluded even if they linger in Recents.
+     */
+    /* package */ static boolean mayHaveUnloadedIncognitoTabs(
+            Set<Integer> recentTabbedTaskIds, Set<Integer> closedTabbedTaskIds) {
+        SparseBooleanArray loadedTabbedTasks = getTabStateInitializedChromeTabbedTasks();
+        // Make sure to consider running tasks that may not be in Recents.
+        Set<Integer> candidateTaskIds = new HashSet<>(recentTabbedTaskIds);
+        candidateTaskIds.addAll(getRunningTabbedActivityTaskIds());
+        Set<Integer> unloadedTaskIds = new HashSet<>();
+        for (int taskId : candidateTaskIds) {
+            // An unidentifiable task cannot be matched to persisted state, and matching on
+            // INVALID_TASK_ID would hit unrelated instances without a task ID. Fail safe.
+            if (taskId == INVALID_TASK_ID) return true;
+            if (!loadedTabbedTasks.get(taskId) && !closedTabbedTaskIds.contains(taskId)) {
+                unloadedTaskIds.add(taskId);
+            }
+        }
+        if (unloadedTaskIds.isEmpty()) return false;
+        if (!isMultiInstanceApi31Enabled()) return true;
+
+        Set<Integer> mappedTaskIds = new HashSet<>();
+        for (int instanceId : ChromeMultiInstancePersistentStore.readAllInstanceIds()) {
+            int taskId = ChromeMultiInstancePersistentStore.readTaskId(instanceId);
+            if (!unloadedTaskIds.contains(taskId)) continue;
+            // Check every instance mapped to the task; stale data may map more than one.
+            if (mayHaveIncognitoTabs(instanceId)) return true;
+            mappedTaskIds.add(taskId);
+        }
+        unloadedTaskIds.removeAll(mappedTaskIds);
+        // Fail safe for unloaded tasks without persisted instance state.
+        return !unloadedTaskIds.isEmpty();
+    }
+
+    /**
+     * Returns the tasks whose live {@link ChromeTabbedActivity} instances have all finished
+     * restoring tab state. A live activity that is still starting up may not have registered its
+     * IncognitoTabHost or loaded its persisted incognito tabs yet, so its task must still be
+     * treated as unloaded.
+     */
+    private static SparseBooleanArray getTabStateInitializedChromeTabbedTasks() {
+        SparseBooleanArray loadedTasks = new SparseBooleanArray();
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (!(activity instanceof ChromeTabbedActivity tabbedActivity)) continue;
+            // Read the selector off the orchestrator rather than via getTabModelSelector(): when
+            // createTabModels() fails at the window limit, tab models are marked initialized with
+            // a null selector while the activity awaits async destruction.
+            TabModelOrchestrator orchestrator =
+                    tabbedActivity.getTabModelOrchestratorSupplier().get();
+            TabModelSelector selector =
+                    orchestrator != null ? orchestrator.getTabModelSelector() : null;
+            boolean isLoaded =
+                    orchestrator != null
+                            && orchestrator.areTabModelsInitialized()
+                            && selector != null
+                            && selector.isTabStateInitialized();
+            int taskId = ApplicationStatus.getTaskId(tabbedActivity);
+            // A task is loaded only if every live tabbed activity in it is loaded.
+            loadedTasks.put(taskId, isLoaded && loadedTasks.get(taskId, true));
+        }
+        return loadedTasks;
+    }
+
+    /**
+     * Returns whether the instance may hold incognito tabs, based on its persisted state. Fails
+     * safe (returns {@code true}) when no incognito tab count has been persisted.
+     */
+    /* package */ static boolean mayHaveIncognitoTabs(int instanceId) {
+        if (readProfileType(instanceId) == SupportedProfileType.REGULAR) return false;
+        // Tab counts are only persisted once tab state is initialized.
+        return !ChromeMultiInstancePersistentStore.hasIncognitoTabCount(instanceId)
+                || ChromeMultiInstancePersistentStore.readIncognitoTabCount(instanceId) > 0;
+    }
+
+    /**
+     * Returns the IDs of Chrome tabbed tasks in Android Recents, using a single {@link
+     * ActivityManager#getAppTasks()} sweep so the result can be shared across callers.
+     *
+     * <p>Unlike {@link #getAllAppTaskIds(Context)}, the result may contain {@link #INVALID_TASK_ID}
+     * for unidentifiable tasks, so that callers can fail safe on them.
+     */
+    /* package */ static Set<Integer> getRecentTabbedTaskIds(Context context) {
+        Set<Integer> taskIds = new HashSet<>();
+        for (Pair<AppTask, RecentTaskInfo> task :
+                AndroidTaskUtils.getRecentAppTasksMatchingComponentNames(
+                        context,
+                        ChromeTabbedActivity.TABBED_MODE_COMPONENT_NAMES,
+                        /* matchTopAndBaseActivities= */ true)) {
+            taskIds.add(task.second.taskId);
+        }
+        return taskIds;
     }
 
     /* package */ static Set<Integer> getAllAppTaskIds(Context context) {

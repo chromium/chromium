@@ -135,6 +135,12 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
         return instance != null ? instance.getIncognitoTabCount() : 0;
     }
 
+    static boolean hasIncognitoTabCount(int instanceId) {
+        assert sData != null;
+        InstanceData instance = sData.getInstancesMap().get(instanceId);
+        return instance != null && instance.hasIncognitoTabCount();
+    }
+
     static void writeTabCount(int instanceId, int normalTabCount, int incognitoTabCount) {
         if (!hasInstance(instanceId)) return;
         assert sData != null;
@@ -143,6 +149,16 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
                 getInstanceFromProto(instanceId)
                         .setNormalTabCount(normalTabCount)
                         .setIncognitoTabCount(incognitoTabCount));
+    }
+
+    /**
+     * Writes only the normal tab count, leaving any persisted incognito tab count unchanged. For
+     * callers that do not load the instance's incognito tabs.
+     */
+    static void writeNormalTabCount(int instanceId, int normalTabCount) {
+        if (!hasInstance(instanceId)) return;
+        assert sData != null;
+        putInstance(instanceId, getInstanceFromProto(instanceId).setNormalTabCount(normalTabCount));
     }
 
     static int readTabCountForRelaunch(int instanceId) {

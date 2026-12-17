@@ -27,10 +27,13 @@ import static org.chromium.chrome.browser.tabwindow.TabWindowManager.INVALID_WIN
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.AppTask;
+import android.app.ActivityManager.RecentTaskInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+
+import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
 import org.junit.Before;
@@ -101,6 +104,7 @@ import org.chromium.url.JUnitTestGURLs;
 
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
@@ -1848,6 +1852,114 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
         // Verify: Delegate is not notified of window closure.
         verify(mTabbedStartupWindowPolicyDelegate, never()).onWindowClosed(anyInt());
+    }
+
+    @Test
+    public void
+            testOnActivityStateChange_destroyed_finishingLastTabbedActivityInTask_recordsTask() {
+        mTabbedActivity1.setTaskId(5);
+        mTabbedActivity2.setTaskId(6);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity2, ActivityState.CREATED);
+        mTabbedActivity1.finish();
+
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.DESTROYED);
+
+        assertTrue(isTabbedTaskClosed(5));
+        assertFalse(isTabbedTaskClosed(6));
+    }
+
+    @Test
+    public void testOnActivityStateChange_destroyed_nonFinishingTabbedActivity_doesNotRecordTask() {
+        mTabbedActivity1.setTaskId(5);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.CREATED);
+
+        // Destroy without finishing (e.g. configuration change recreation).
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.DESTROYED);
+
+        assertFalse(isTabbedTaskClosed(5));
+    }
+
+    @Test
+    public void testOnActivityStateChange_destroyed_otherTabbedActivityInTask_doesNotRecordTask() {
+        mTabbedActivity1.setTaskId(5);
+        mTabbedActivity2.setTaskId(5);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity2, ActivityState.CREATED);
+        mTabbedActivity1.finish();
+
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.DESTROYED);
+
+        assertFalse(isTabbedTaskClosed(5));
+    }
+
+    @Test
+    public void testOnActivityStateChange_created_clearsClosedTask() {
+        mTabbedActivity1.setTaskId(5);
+        mTabbedActivity2.setTaskId(5);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.CREATED);
+        mTabbedActivity1.finish();
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity1, ActivityState.DESTROYED);
+        assertTrue(isTabbedTaskClosed(5));
+
+        // A new tabbed activity is launched in the lingering task.
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity2, ActivityState.CREATED);
+
+        assertFalse(isTabbedTaskClosed(5));
+    }
+
+    @Test
+    public void testMayHaveUnloadedIncognitoTabs_prunesClosedTasksNotInRecents() {
+        MultiInstanceOrchestratorImpl orchestrator = getOrchestratorImpl();
+        orchestrator.onTabbedTaskClosed(5);
+        orchestrator.onTabbedTaskClosed(6);
+        // Task 6 has already left Recents.
+        setRecentTabbedTasks(5);
+
+        assertFalse(mMultiInstanceOrchestrator.mayHaveUnloadedIncognitoTabs());
+
+        assertTrue(isTabbedTaskClosed(5));
+        assertFalse(isTabbedTaskClosed(6));
+    }
+
+    @Test
+    public void testMayHaveUnloadedIncognitoTabs_excludesClosedTaskLingeringInRecents() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        // A tabbed task with no live activity and no persisted state fails safe as unloaded.
+        setRecentTabbedTasks(42);
+        assertTrue(mMultiInstanceOrchestrator.mayHaveUnloadedIncognitoTabs());
+
+        // Once its last tabbed activity finished in this process, it is no longer unloaded.
+        getOrchestratorImpl().onTabbedTaskClosed(42);
+        assertFalse(mMultiInstanceOrchestrator.mayHaveUnloadedIncognitoTabs());
+    }
+
+    private MultiInstanceOrchestratorImpl getOrchestratorImpl() {
+        return (MultiInstanceOrchestratorImpl) mMultiInstanceOrchestrator;
+    }
+
+    private boolean isTabbedTaskClosed(int taskId) {
+        return getOrchestratorImpl().isTabbedTaskClosedForTesting(taskId);
+    }
+
+    private static void setRecentTabbedTasks(int... taskIds) {
+        Context context = ApplicationProvider.getApplicationContext();
+        List<AppTask> appTasks = new ArrayList<>();
+        for (int taskId : taskIds) {
+            RecentTaskInfo info = new RecentTaskInfo();
+            info.taskId = taskId;
+            info.baseIntent =
+                    new Intent()
+                            .setComponent(
+                                    new ComponentName(
+                                            context, ChromeTabbedActivity.class.getName()));
+            AppTask appTask = mock(AppTask.class);
+            when(appTask.getTaskInfo()).thenReturn(info);
+            appTasks.add(appTask);
+        }
+        ActivityManager activityManager =
+                (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        Shadows.shadowOf(activityManager).setAppTasks(appTasks);
     }
 
     private void doTestOpenUrlInOtherWindowWithIncognitoWindowingEnabled(

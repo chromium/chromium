@@ -33,6 +33,7 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
     private boolean mIsIncognitoWindow;
     private @SupportedProfileType int mSupportedProfileType = SupportedProfileType.UNSET;
     private @Nullable TabModelSelector mTabModelSelector;
+    private @Nullable Boolean mTabModelsInitialized;
     private @Nullable ActivityWindowAndroid mWindowAndroid;
     private @Nullable OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
 
@@ -62,6 +63,11 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
 
     public void setTabModelSelector(@Nullable TabModelSelector tabModelSelector) {
         mTabModelSelector = tabModelSelector;
+    }
+
+    /** Overrides {@link #areTabModelsInitialized()}; {@code null} defers to the real value. */
+    public void setTabModelsInitialized(@Nullable Boolean tabModelsInitialized) {
+        mTabModelsInitialized = tabModelsInitialized;
     }
 
     public void setWindowAndroid(@Nullable ActivityWindowAndroid windowAndroid) {
@@ -100,6 +106,13 @@ public class TestChromeTabbedActivity extends ChromeTabbedActivity {
     @Override
     public @SupportedProfileType int getSupportedProfileType() {
         return mSupportedProfileType;
+    }
+
+    @Override
+    public boolean areTabModelsInitialized() {
+        return mTabModelsInitialized != null
+                ? mTabModelsInitialized
+                : super.areTabModelsInitialized();
     }
 
     @Override

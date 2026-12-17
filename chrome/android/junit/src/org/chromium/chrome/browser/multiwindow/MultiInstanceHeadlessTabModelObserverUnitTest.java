@@ -85,6 +85,8 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
         setupTabCounts(/* normalCount= */ 0, /* incognitoCount= */ 0);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+        ChromeMultiInstancePersistentStore.writeTabCount(
+                WINDOW_ID, /* normalTabCount= */ 1, /* incognitoTabCount= */ 0);
         Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
 
         mObserver.tabRemoved(/* tab= */ null);
@@ -96,10 +98,47 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
     }
 
     @Test
-    public void testDidAddTab() {
-        setupTabCounts(/* normalCount= */ 2, /* incognitoCount= */ 1);
+    public void testNoNormalTabsRemaining_persistedIncognitoTabs_keepsInstance() {
+        setupTabCounts(/* normalCount= */ 0, /* incognitoCount= */ 0);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+        ChromeMultiInstancePersistentStore.writeTabCount(
+                WINDOW_ID, /* normalTabCount= */ 1, /* incognitoTabCount= */ 1);
+        ChromeMultiInstancePersistentStore.writeActiveTabUrl(WINDOW_ID, "https://example.com/");
+        ChromeMultiInstancePersistentStore.writeActiveTabTitle(WINDOW_ID, "Example");
+
+        mObserver.tabRemoved(/* tab= */ null);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        // Headless selectors do not restore incognito tabs, so the window must not be cleared.
+        Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
+        Assert.assertEquals(0, ChromeMultiInstancePersistentStore.readNormalTabCount(WINDOW_ID));
+        Assert.assertEquals(1, ChromeMultiInstancePersistentStore.readIncognitoTabCount(WINDOW_ID));
+        Assert.assertEquals("", ChromeMultiInstancePersistentStore.readActiveTabUrl(WINDOW_ID));
+        Assert.assertEquals("", ChromeMultiInstancePersistentStore.readActiveTabTitle(WINDOW_ID));
+    }
+
+    @Test
+    public void testNoNormalTabsRemaining_noPersistedIncognitoTabCount_keepsInstance() {
+        setupTabCounts(/* normalCount= */ 0, /* incognitoCount= */ 0);
+
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+
+        mObserver.tabRemoved(/* tab= */ null);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        // An unknown incognito tab count fails safe and keeps the window.
+        Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
+        Assert.assertFalse(ChromeMultiInstancePersistentStore.hasIncognitoTabCount(WINDOW_ID));
+    }
+
+    @Test
+    public void testDidAddTab() {
+        setupTabCounts(/* normalCount= */ 2, /* incognitoCount= */ 0);
+
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+        ChromeMultiInstancePersistentStore.writeTabCount(
+                WINDOW_ID, /* normalTabCount= */ 1, /* incognitoTabCount= */ 1);
 
         mObserver.didAddTab(
                 /* tab= */ null,
@@ -109,20 +148,36 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
 
         Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
         Assert.assertEquals(2, ChromeMultiInstancePersistentStore.readNormalTabCount(WINDOW_ID));
+        // Headless selectors do not restore incognito tabs, so the persisted count is kept.
         Assert.assertEquals(1, ChromeMultiInstancePersistentStore.readIncognitoTabCount(WINDOW_ID));
     }
 
     @Test
     public void testOnFinishingTabClosure() {
-        setupTabCounts(/* normalCount= */ 1, /* incognitoCount= */ 1);
+        setupTabCounts(/* normalCount= */ 1, /* incognitoCount= */ 0);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+        ChromeMultiInstancePersistentStore.writeTabCount(
+                WINDOW_ID, /* normalTabCount= */ 2, /* incognitoTabCount= */ 1);
 
         mObserver.onFinishingTabClosure(/* tab= */ null, /* closingSource= */ 0);
 
         Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
         Assert.assertEquals(1, ChromeMultiInstancePersistentStore.readNormalTabCount(WINDOW_ID));
         Assert.assertEquals(1, ChromeMultiInstancePersistentStore.readIncognitoTabCount(WINDOW_ID));
+    }
+
+    @Test
+    public void testTabRemoved_noPersistedIncognitoTabCount_staysUnknown() {
+        setupTabCounts(/* normalCount= */ 1, /* incognitoCount= */ 0);
+
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
+
+        mObserver.tabRemoved(/* tab= */ null);
+
+        Assert.assertEquals(1, ChromeMultiInstancePersistentStore.readNormalTabCount(WINDOW_ID));
+        // An unknown incognito tab count must not become a known count of 0.
+        Assert.assertFalse(ChromeMultiInstancePersistentStore.hasIncognitoTabCount(WINDOW_ID));
     }
 
     @Test
