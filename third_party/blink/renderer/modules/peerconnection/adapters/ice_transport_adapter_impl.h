@@ -10,6 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/peerconnection/adapters/ice_transport_adapter.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/candidate.h"
@@ -24,7 +25,8 @@ namespace blink {
 
 // IceTransportAdapter implementation backed by the WebRTC PortAllocator /
 // P2PTransportChannel.
-class IceTransportAdapterImpl final : public IceTransportAdapter {
+class MODULES_EXPORT IceTransportAdapterImpl final
+    : public IceTransportAdapter {
  public:
   // Create an IceTransportAdapter for an existing |ice_transport_channel|
   // object.
@@ -53,6 +55,14 @@ class IceTransportAdapterImpl final : public IceTransportAdapter {
     return ice_transport_channel_->internal();
   }
   void SetupIceTransportChannel();
+
+  // Reports what the native transport has done before this adapter subscribed
+  // to its state changes.
+  void ReplayMissedStateChanges();
+
+  // Reports the selected candidate pair of the native transport, if it has one.
+  void ReportSelectedCandidatePair();
+
   // Callbacks from P2PTransportChannel.
   void OnGatheringStateChanged(webrtc::IceTransportInternal* transport);
   void OnCandidateGathered(webrtc::IceTransportInternal* transport,

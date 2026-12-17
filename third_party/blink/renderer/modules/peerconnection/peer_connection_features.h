@@ -15,6 +15,7 @@ MODULES_EXPORT BASE_DECLARE_FEATURE(
     kWebRtcImplicitRollbackClearsPendingRemoteDescription);
 MODULES_EXPORT BASE_DECLARE_FEATURE(
     kWebRtcOperationsChainTracksUnsettledPromises);
+MODULES_EXPORT BASE_DECLARE_FEATURE(kWebRtcReplayMissedIceTransportStates);
 MODULES_EXPORT BASE_DECLARE_FEATURE(
     kWebRtcRtpScriptTransformerFrameRestrictions);
 }  // namespace blink

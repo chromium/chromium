@@ -50,6 +50,18 @@ BASE_FEATURE(kWebRtcImplicitRollbackClearsPendingRemoteDescription,
 BASE_FEATURE(kWebRtcOperationsChainTracksUnsettledPromises,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// The adapter of an RTCIceTransport can be initialized after the native
+// transport has started its connectivity checks, or has connected. If enabled,
+// the adapter then reports the states that the transport has passed through,
+// and its selected candidate pair, so that script still sees "checking" before
+// "connected". If disabled, the RTCIceTransport stays "new" until the next
+// state change of the native transport.
+// Kill switch.
+// TODO(crbug.com/443019066): Remove after the new behavior has been stable on
+// the Stable channel for a few milestones without regressions.
+BASE_FEATURE(kWebRtcReplayMissedIceTransportStates,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // This features enables the restriction that frames sent to an
 // RTCRtpScriptTransformer's writable must come from the transformer's readable
 // and must be written in the same order in which they are read. This feature

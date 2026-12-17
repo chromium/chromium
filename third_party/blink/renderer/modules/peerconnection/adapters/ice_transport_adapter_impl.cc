@@ -12,10 +12,12 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "third_party/blink/renderer/modules/peerconnection/adapters/ice_transport_adapter.h"
+#include "third_party/blink/renderer/modules/peerconnection/peer_connection_features.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/candidate.h"
 #include "third_party/webrtc/api/ice_transport_interface.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
+#include "third_party/webrtc/api/transport/enums.h"
 #include "third_party/webrtc/p2p/base/candidate_pair_interface.h"
 #include "third_party/webrtc/p2p/base/ice_transport_internal.h"
 #include "third_party/webrtc/p2p/base/port.h"
@@ -159,6 +161,53 @@ void IceTransportAdapterImpl::SetupIceTransportChannel() {
       delegate_->OnGatheringStateChanged(webrtc::kIceGatheringComplete);
     }
   }
+
+  if (base::FeatureList::IsEnabled(kWebRtcReplayMissedIceTransportStates)) {
+    ReplayMissedStateChanges();
+  }
+}
+
+void IceTransportAdapterImpl::ReplayMissedStateChanges() {
+  // Like its gathering, the native transport may have started its connectivity
+  // checks, or have got further than that, before this adapter was initialized.
+  // Replay the missed transitions so that the web-observable state still
+  // progresses through "checking" and "connected".
+  const webrtc::IceTransportState current_state =
+      ice_transport_channel()->GetIceTransportState();
+  bool has_reached_checking = false;
+  bool has_reached_connected = false;
+  switch (current_state) {
+    case webrtc::IceTransportState::kNew:
+      // Nothing has been missed.
+      return;
+    case webrtc::IceTransportState::kConnected:
+    case webrtc::IceTransportState::kCompleted:
+    // A transport only becomes disconnected after it has been connected.
+    case webrtc::IceTransportState::kDisconnected:
+      has_reached_connected = true;
+      [[fallthrough]];
+    case webrtc::IceTransportState::kChecking:
+    // A transport only fails after it has had connections to check.
+    case webrtc::IceTransportState::kFailed:
+      has_reached_checking = true;
+      break;
+    case webrtc::IceTransportState::kClosed:
+      // It is not known how far the transport got before it was closed.
+      break;
+  }
+
+  // In the order in which the native transport reports them.
+  if (has_reached_checking) {
+    delegate_->OnStateChanged(webrtc::IceTransportState::kChecking);
+    ReportSelectedCandidatePair();
+  }
+  if (has_reached_connected) {
+    delegate_->OnStateChanged(webrtc::IceTransportState::kConnected);
+  }
+  if (current_state != webrtc::IceTransportState::kChecking &&
+      current_state != webrtc::IceTransportState::kConnected) {
+    delegate_->OnStateChanged(current_state);
+  }
 }
 
 void IceTransportAdapterImpl::OnGatheringStateChanged(
@@ -187,10 +236,14 @@ void IceTransportAdapterImpl::OnNetworkRouteChanged(
     LOG(ERROR) << "OnNetworkRouteChanged called, but ICE transport released";
     return;
   }
+  ReportSelectedCandidatePair();
+}
+
+void IceTransportAdapterImpl::ReportSelectedCandidatePair() {
   const std::optional<const webrtc::CandidatePair> selected_pair =
       ice_transport_channel()->GetSelectedCandidatePair();
   if (!selected_pair) {
-    // The selected connection will only be null if the ICE connection has
+    // Either no connection has been selected yet, or the ICE connection has
     // totally failed, at which point we'll get a StateChanged signal. The
     // client will implicitly clear the selected candidate pair when it receives
     // the failed state change, so we don't need to give an explicit callback
