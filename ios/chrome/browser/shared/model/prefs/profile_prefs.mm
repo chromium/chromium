@@ -238,6 +238,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kInteger,
         .name = "ios.bwg.promo_impressions",
     },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "ios.ntp.following_feed_default_sort_type_changed",
+    },
 });
 
 }  // namespace
@@ -351,10 +355,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 
   // Register pref used to show the "Reading mode available" message.
   registry->RegisterBooleanPref(prefs::kIosReaderModeShowAvailability, true);
-
-  // Register pref to determine if the user changed the Following sort type.
-  registry->RegisterBooleanPref(prefs::kDefaultFollowingFeedSortTypeChanged,
-                                false);
 
   // Register pref storing the entry point chosen by the user for the AppBar
   // assistant button.

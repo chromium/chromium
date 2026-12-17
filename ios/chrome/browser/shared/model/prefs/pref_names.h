@@ -591,10 +591,6 @@ inline constexpr char kNTPContentSuggestionsForSupervisedUserEnabled[] =
 inline constexpr char kNTPCustomBackgroundEnabledByPolicy[] =
     "ios.ntp.custom_background_enabled_by_policy";
 
-// Preference that determines if the user changed the Following feed sort type.
-inline constexpr char kDefaultFollowingFeedSortTypeChanged[] =
-    "ios.ntp.following_feed_default_sort_type_changed";
-
 // Boolean that is true when OS Lockdown Mode is enabled for their entire device
 // through native iOS settings.
 inline constexpr char kOSLockdownModeEnabled[] = "ios.os_lockdown_mode_enabled";
