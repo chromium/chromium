@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "puffin/src/include/puffin/common.h"
 #include "puffin/src/puff_data.h"
@@ -38,16 +39,20 @@ class PuffWriterInterface {
 
 class BufferPuffWriter : public PuffWriterInterface {
  public:
-  // Sets the parameters of puff buffer.
-  //
-  // |puff_buf|  IN  The input puffed stream. It is owned by the caller and must
-  //                 be valid during the lifetime of the object.
-  // |puff_size| IN  The size of the puffed stream.
-  BufferPuffWriter(uint8_t* puff_buf, size_t puff_size)
-      : puff_buf_out_(puff_buf), puff_size_(puff_size) {}
+  // Constructs a writer into caller-owned `puff_buf` (which must outlive this
+  // object), capped at `puff_size` bytes or `std::min(puff_size, *max_size)` if
+  // `max_size` is set. If `puff_buf` is null, counts bytes without writing,
+  // ignoring `puff_size` and capping at `*max_size` (or `SIZE_MAX` if unset).
+  BufferPuffWriter(uint8_t* puff_buf,
+                   size_t puff_size,
+                   std::optional<size_t> max_size = std::nullopt);
 
   ~BufferPuffWriter() override = default;
 
+  // Returns false, leaving writer state unchanged, if `pd` is invalid,
+  // exceeds the size cap, makes the pending literal run longer than 65663
+  // bytes, or fails `read_fn`. After a failure, callers can still insert
+  // smaller items or call `Flush()` and `Size()`.
   bool Insert(const PuffData& pd) override;
   bool Flush() override;
   size_t Size() override;
@@ -56,11 +61,14 @@ class BufferPuffWriter : public PuffWriterInterface {
   // Flushes the literals into the output and resets the state.
   bool FlushLiterals();
 
+  // Returns true if `needed` more bytes fit within `max_size_`.
+  bool HasSpace(size_t needed) const;
+
   // The pointer to the puffed stream. This should not be deallocated.
   uint8_t* puff_buf_out_;
 
-  // The size of the puffed buffer.
-  size_t puff_size_;
+  // Maximum output size in bytes.
+  size_t max_size_;
 
   // The offset to the next data in the buffer.
   size_t index_{0};

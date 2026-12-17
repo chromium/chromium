@@ -68,3 +68,4 @@ issue in nonembedded android component_updater.
 - Add missing includes to common.h and stream.h.
 - Changed the chromium base::File invocations to use the span-based API.
 - Free intermediate buffers early in puffdiff.cc during patch generation.
+- Added optional max_size cap and literal-length bounds to BufferPuffWriter.
