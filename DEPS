@@ -371,7 +371,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling freetype
   # and whatever else without interference from each other.
-  'freetype_revision': 'bc3f61f410d19c9acd274f0068c292046fce0cb1',
+  'freetype_revision': '28c9638df3886c45ef9ff59c2d2179d627c0301d',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling HarfBuzz
   # and whatever else without interference from each other.
