@@ -588,7 +588,6 @@ crbug.com/571459477 [ Device ] ReadingListTestCase/testDeleteEntries [ Pass Fail
 # Gardening suppression 2026-11-03
 crbug.com/581352992 [ Device ] KeyboardCommandsTestCase/testKeyboardCommandsRegistered_MultiWindow [ Pass Failure ]
 crbug.com/581352992 [ Device ] KeyboardCommandsTestCase/testWebViewIsFirstResponderUponKeyPress [ Pass Failure ]
-crbug.com/581349540 [ Device ] PageInfoTestCase/testShowTwoAccessiblePermissionsInPageInfo [ Pass Failure ]
 crbug.com/573762988 [ Simulator ] PolicyUIMojoDisabledTestCase/testPolicyPageManagedWithCBCM [ Pass Failure ]
 
 # Gardening suppression 2026-11-04

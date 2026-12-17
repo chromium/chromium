@@ -61,6 +61,10 @@ const GURL kURLExternalWebsite = GURL(kURLExternalWebsiteString);
 // Constant for timeout while waiting for asynchronous sync operations.
 constexpr base::TimeDelta kSyncOperationTimeout = base::Seconds(10);
 
+// Maximum number of iOS system authorization alerts a page can trigger: one
+// per capture device (camera and microphone).
+constexpr NSInteger kMaxSystemPermissionAlerts = 2;
+
 // Matcher infobar modal camera permissions switch.
 id<GREYMatcher> CameraPermissionsSwitch(BOOL isOn) {
   return chrome_test_util::TableViewSwitchCell(
@@ -185,31 +189,64 @@ void AddEntryToHistoryService(GURL url, base::Time timestamp) {
       [MetricsAppInterface releaseHistogramTester]);
 }
 
-// Checks that if the alert for site permissions pops up, and allow it.
+// Waits for the site permissions dialog and allows it. While the app has not
+// yet been authorized by iOS to use the camera or microphone (e.g. on the first
+// test after the app is installed), WebKit shows one system alert per capture
+// device before the site permissions dialog. These alerts can appear after the
+// page has loaded, so they are accepted as they show up while waiting for the
+// dialog.
 - (void)checkAndAllowPermissionAlerts {
-  // Allow system permission if shown.
-  NSError* systemAlertFoundError = nil;
-  [[EarlGrey selectElementWithMatcher:grey_systemAlertViewShown()]
-      assertWithMatcher:grey_nil()
-                  error:&systemAlertFoundError];
-  if (systemAlertFoundError) {
-    NSError* acceptAlertError = nil;
-    [self grey_acceptSystemDialogWithError:&acceptAlertError];
-    GREYAssertNil(acceptAlertError, @"Error accepting system alert.\n%@",
-                  acceptAlertError);
-  }
-  // Allow site permission.
   id<GREYMatcher> dialogMatcher =
       grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier);
-  ConditionBlock condition = ^{
+  // The system alert is checked first: while SpringBoard shows one, the app is
+  // blocked and querying its hierarchy would only wait on EarlGrey
+  // synchronization until the poll times out.
+  __block BOOL dialogFound = NO;
+  __block NSError* lastDialogError = nil;
+  ConditionBlock systemAlertOrDialogShown = ^{
+    if ([EarlGrey WaitForAlertVisibility:YES withTimeout:0.0]) {
+      return YES;
+    }
     NSError* error = nil;
     [[EarlGrey selectElementWithMatcher:dialogMatcher]
         assertWithMatcher:grey_sufficientlyVisible()
                     error:&error];
-    return !error;
+    lastDialogError = error;
+    dialogFound = !error;
+    return dialogFound;
   };
-  GREYAssert(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, condition),
-             @"Permissions dialog was not shown.");
+
+  for (NSInteger acceptedSystemAlerts = 0;
+       acceptedSystemAlerts <= kMaxSystemPermissionAlerts;
+       ++acceptedSystemAlerts) {
+    GREYAssertTrue(
+        WaitUntilConditionOrTimeout(kWaitForUIElementTimeout,
+                                    systemAlertOrDialogShown),
+        @"Neither a system alert nor the permissions dialog was shown after "
+        @"accepting %ld system alert(s). Last dialog error: %@",
+        (long)acceptedSystemAlerts, lastDialogError);
+    if (dialogFound || acceptedSystemAlerts == kMaxSystemPermissionAlerts) {
+      break;
+    }
+    NSError* acceptAlertError = nil;
+    [EarlGrey AcceptSystemDialogWithError:&acceptAlertError];
+    chrome_test_util::GREYAssertErrorNil(acceptAlertError,
+                                         @"Error accepting system alert #%ld.",
+                                         (long)(acceptedSystemAlerts + 1));
+    // Waits for the accepted alert to be dismissed so that it is neither
+    // mistaken for the next alert nor accepted twice.
+    GREYAssertTrue(
+        [EarlGrey WaitForAlertVisibility:NO
+                             withTimeout:kSystemAlertVisibilityTimeout],
+        @"System alert #%ld was not dismissed.",
+        (long)(acceptedSystemAlerts + 1));
+  }
+  GREYAssertTrue(dialogFound,
+                 @"Permissions dialog was not shown after accepting %ld "
+                 @"system alerts. Last dialog error: %@",
+                 (long)kMaxSystemPermissionAlerts, lastDialogError);
+
+  // Allow site permission.
   id<GREYMatcher> legacyAllowButtonMatcher =
       grey_allOf(grey_ancestor(dialogMatcher),
                  grey_accessibilityLabel(l10n_util::GetNSString(
