@@ -17,7 +17,9 @@
 #import "base/memory/weak_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/test_future.h"
+#import "ios/chrome/browser/file_upload_panel/coordinator/file_upload_panel_mediator.h"
 #import "ios/chrome/browser/file_upload_panel/ui/constants.h"
+#import "ios/chrome/browser/file_upload_panel/ui/context_menu_presenter.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -27,6 +29,8 @@
 #import "ios/chrome/browser/web/model/choose_file/choose_file_event.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
 #import "ios/chrome/browser/web/model/choose_file/fake_choose_file_controller.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/fakes/fake_ui_view_controller.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -36,6 +40,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 
@@ -108,6 +113,12 @@ class FileUploadPanelCoordinatorTest : public PlatformTest {
     }
     [mock_camera_picker_ stopMocking];
     mock_camera_picker_ = nil;
+    [mock_document_picker_ stopMocking];
+    mock_document_picker_ = nil;
+    [mock_context_menu_presenter_ stopMocking];
+    mock_context_menu_presenter_ = nil;
+    [mock_context_menu_config_ stopMocking];
+    mock_context_menu_config_ = nil;
     PlatformTest::TearDown();
   }
 
@@ -197,6 +208,9 @@ class FileUploadPanelCoordinatorTest : public PlatformTest {
   id<FileUploadPanelCommands> file_upload_panel_handler_ = nil;
   API_AVAILABLE(ios(18.4)) FileUploadPanelCoordinator* coordinator_ = nil;
   id mock_camera_picker_ = nil;
+  id mock_document_picker_ = nil;
+  id mock_context_menu_presenter_ = nil;
+  id mock_context_menu_config_ = nil;
   base::test::TestFuture<NSArray<NSURL*>*> submit_future_;
 };
 
@@ -255,6 +269,112 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "MultipleFiles" : "SingleFile";
     });
+
+// Parameterized test suite verifying `UIDocumentPickerViewController`
+// initialization arguments for file and directory selection.
+class FileUploadPanelCoordinatorDocumentPickerConfigTest
+    : public FileUploadPanelCoordinatorTest,
+      public testing::WithParamInterface<bool> {};
+
+// Tests that presenting the document picker forwards `acceptedDocumentTypes`
+// and enables `asCopy` for files while disabling it for directories.
+TEST_P(FileUploadPanelCoordinatorDocumentPickerConfigTest,
+       ConfiguresContentTypesAndAsCopy) {
+  if (@available(iOS 18.4, *)) {
+    const bool is_directory = GetParam();
+    mock_document_picker_ =
+        OCMClassMock([UIDocumentPickerViewController class]);
+    OCMStub([mock_document_picker_ alloc]).andReturn(mock_document_picker_);
+    NSArray<UTType*>* expected_types = is_directory
+                                           ? @[ UTTypeFolder, UTTypeInvalid() ]
+                                           : @[ UTTypePlainText ];
+    OCMExpect([mock_document_picker_
+                  initForOpeningContentTypes:expected_types
+                                      asCopy:is_directory ? NO : YES])
+        .andReturn(mock_document_picker_);
+
+    ChooseFileEvent::Builder builder;
+    builder.SetWebState(web_state_);
+    if (is_directory) {
+      builder.SetOnlyAllowDirectory(true);
+    } else {
+      builder.SetAcceptMimeTypes({"text/plain"});
+    }
+    StartCoordinatorWithEvent(builder.Build());
+
+    EXPECT_EQ(mock_document_picker_,
+              base_view_controller_.presentedViewController);
+    EXPECT_OCMOCK_VERIFY(mock_document_picker_);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /* No InstantiationName */,
+    FileUploadPanelCoordinatorDocumentPickerConfigTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "Directory" : "File";
+    });
+
+// Tests that a single-file context menu uses the singular "Choose File" label
+// and invoking that action presents the document picker.
+TEST_F(FileUploadPanelCoordinatorTest, ContextMenuSingleFileAction) {
+  if (@available(iOS 18.4, *)) {
+    mock_context_menu_presenter_ = OCMClassMock([ContextMenuPresenter class]);
+    OCMStub([mock_context_menu_presenter_ alloc])
+        .andReturn(mock_context_menu_presenter_);
+    OCMStub([mock_context_menu_presenter_ initWithRootView:[OCMArg any]])
+        .andReturn(mock_context_menu_presenter_);
+    __block id<UIContextMenuInteractionDelegate> captured_delegate = nil;
+    OCMExpect([mock_context_menu_presenter_
+        setContextMenuInteractionDelegate:[OCMArg checkWithBlock:^BOOL(
+                                                      id delegate) {
+          captured_delegate = delegate;
+          return delegate != nil;
+        }]]);
+
+    ChooseFileEvent event = ChooseFileEvent::Builder()
+                                .SetWebState(web_state_)
+                                .SetAcceptMimeTypes({"image/*"})
+                                .Build();
+    StartCoordinatorWithEvent(std::move(event));
+    ASSERT_TRUE(captured_delegate);
+
+    mock_context_menu_config_ =
+        OCMClassMock([UIContextMenuConfiguration class]);
+    __block UIContextMenuActionProvider action_provider = nil;
+    OCMExpect(
+        [mock_context_menu_config_
+            configurationWithIdentifier:[OCMArg isNil]
+                        previewProvider:[OCMArg isNil]
+                         actionProvider:[OCMArg checkWithBlock:^BOOL(
+                                                    UIContextMenuActionProvider
+                                                        provider) {
+                           action_provider = [provider copy];
+                           return provider != nil;
+                         }]])
+        .andReturn(mock_context_menu_config_);
+    UIContextMenuInteraction* interaction =
+        [[UIContextMenuInteraction alloc] initWithDelegate:captured_delegate];
+    [captured_delegate contextMenuInteraction:interaction
+               configurationForMenuAtLocation:CGPointZero];
+    ASSERT_TRUE(action_provider);
+
+    UIMenu* menu = action_provider(@[]);
+    UIAction* choose_file_action = chrome_test_util::FindActionWithTitle(
+        menu, l10n_util::GetNSString(
+                  IDS_IOS_FILE_UPLOAD_PANEL_CHOOSE_FILE_ACTION_LABEL));
+    ASSERT_TRUE(choose_file_action);
+
+    [choose_file_action performWithSender:nil target:nil];
+    EXPECT_TRUE(PresentedDocumentPicker());
+    histogram_tester_.ExpectUniqueSample(
+        "IOS.FileUploadPanel.ContextMenuActionVariant",
+        FileUploadPanelContextMenuActionVariant::kFilePicker, 1);
+    EXPECT_OCMOCK_VERIFY(mock_context_menu_presenter_);
+    EXPECT_OCMOCK_VERIFY(mock_context_menu_config_);
+  }
+}
 
 // Tests that cancelling the document picker cancels file selection and records
 // the cancellation histogram without file count or security-scoped metrics.
