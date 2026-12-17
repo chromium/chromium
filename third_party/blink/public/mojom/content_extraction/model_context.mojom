@@ -1,0 +1,124 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "third_party/blink/public/mojom/content_extraction/script_tools.mojom";
+import "third_party/blink/public/mojom/tokens/tokens.mojom";
+import "url/mojom/origin.mojom";
+
+// The interfaces between a Document's `blink::ModelContext` and the browser
+// process, for WebMCP tool registration, discovery, and execution. See
+// https://github.com/webmachinelearning/webmcp.
+//
+// These live in the `mojom_core` GN target, rather than alongside the data
+// types in `script_tools.mojom` (`mojom_platform`), so that they can carry
+// types that are only available to Blink core, such as
+// `blink.mojom.CloneableMessage`.
+
+// Interface implemented by `content::ScriptToolDocumentUserData` (1:1 with Document),
+// for the renderer to request actions from the browser related to WebMCP. See
+// https://github.com/webmachinelearning/webmcp.
+interface ModelContextHost {
+  // Binds the receiver for the browser to notify the renderer about changes in
+  // tools.
+  BindModelContext(pending_associated_remote<ModelContext> model_context);
+
+  // Registers a WebMCP script tool hosted in the caller document. The
+  // registration goes to the browser process, so it can alert other relevant
+  // frames in the tree about the new tool. `exposed_origins` are the origins,
+  // besides the caller's own, that the tool is exposed to; see the
+  // documentation in `model_context.idl` for more about this member.
+  RegisterScriptTool(ScriptTool tool, array<url.mojom.Origin> exposed_origins)
+      => ();
+
+  // Unregisters a previously-declared tool. When this is called, `tool_id` is
+  // guaranteed to match an existing tool; if this invariant is not upheld, the
+  // renderer process is killed.
+  UnregisterScriptTool(blink.mojom.ScriptToolToken tool_id);
+
+  // Returns all script tools visible to the caller document, optionally filtered
+  // by `from_origins`. If `from_origins` is empty, it defaults to returning
+  // only tools that are same-origin with the caller document.
+  GetScriptTools(array<url.mojom.Origin> from_origins)
+      => (array<ExposedScriptTool> tools);
+
+  // Executes a ScriptTool hosted in another Document. The tool is located by
+  // its `tool_id`, which is unique and unguessable. `tool_owner_frame_token`
+  // and `expected_target_origin` are still passed so that the browser can
+  // confirm the tool lives where the caller believes it does: the lookup is
+  // scoped to the frame named by `tool_owner_frame_token`, and it is possible
+  // that token points to a remote frame whose frame tree node's host has
+  // changed since tool registration.
+  //
+  // If tool execution fails, `error` is set to a `ExecuteRemoteScriptToolError`
+  // corresponding to the `DOMException` that will be exposed to the caller.
+  ExecuteRemoteScriptTool(blink.mojom.ToolInvocationToken invocation_id,
+                          blink.mojom.ScriptToolToken tool_id,
+                          blink.mojom.FrameToken tool_owner_frame_token,
+                          url.mojom.Origin expected_target_origin,
+                          string input_arguments)
+      => (string? result, ExecuteRemoteScriptToolError? error);
+
+  // Cancels a pending execution of a remote script tool.
+  CancelRemoteScriptTool(blink.mojom.ToolInvocationToken invocation_id);
+
+  // Notifies whether the script tools associated with this Document are ready,
+  // i.e. not being updated by the page.
+  SetScriptToolsReady(bool ready);
+
+  // Requests a single-use continuation token for the tool execution
+  // `invocation_id`, which must be running in the calling document. Returns
+  // null if the calling document is inactive or not in the primary page, or if
+  // there is no pending tool execution for `invocation_id`.
+  RequestContinuationToken(blink.mojom.ToolInvocationToken invocation_id)
+      => (blink.mojom.ContinuationToken? token);
+
+  // Redeems a continuation token in the calling document. Returns
+  // `accepted = true` if the token exists and has not yet been redeemed, and the
+  // calling document is same-origin with the document that minted it and is in
+  // the primary page of the same tab. On acceptance, the
+  // browser sends this reply and *then* invokes `ResumeScriptTool()` on this
+  // document's `ModelContext`. Because `ModelContext` is associated with this
+  // interface, the renderer always receives the reply first.
+  RedeemContinuationToken(blink.mojom.ContinuationToken token)
+      => (bool accepted);
+};
+
+// Interface implemented by `blink::ModelContext` for the browser to notify the
+// renderer about changes in tools.
+interface ModelContext {
+  // Fires the `toolchange` event against the `blink::ModelContext` object.
+  NotifyToolChange();
+
+  // Executes the ScriptTool identified by `tool_id`, hosted in this Document.
+  // This invokes JavaScript and obtains a Promise representing the tool result.
+  // The tool result is always a string for now; but see
+  // https://crbug.com/508306795 which tracks the task of changing this.
+  //
+  // Resolution of the JavaScript Promise results in the callback being called
+  // with the result and a null error_code, while failure passes a null result
+  // and a non-null error_code.
+  ExecuteScriptTool(blink.mojom.ToolInvocationToken invocation_id,
+                    blink.mojom.ScriptToolToken tool_id, string input_arguments)
+      => (string? result, ScriptToolErrorCode? error_code);
+
+  // Invokes the callback registered via `modelContext.resumeTool(token, cb)`
+  // after `token` has been redeemed. Always sent after the
+  // `RedeemContinuationToken(token)` reply. `invocation_id` identifies this
+  // resumed execution step for cancellation and `options.invocation`.
+  //
+  // Resolution of the JavaScript Promise results in the callback being called
+  // with the result and a null error_code, while failure passes a null result
+  // and a non-null error_code.
+  ResumeScriptTool(
+      blink.mojom.ToolInvocationToken invocation_id,
+      blink.mojom.ContinuationToken token,
+      string tool_name,
+      string input_arguments)
+      => (string? result, ScriptToolErrorCode? error_code);
+
+  // Cancels a pending execution of a script tool in this Document.
+  CancelScriptTool(blink.mojom.ToolInvocationToken invocation_id);
+};

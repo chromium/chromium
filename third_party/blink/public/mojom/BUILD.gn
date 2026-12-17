@@ -1163,6 +1163,7 @@ mojom("mojom_core") {
   generate_blink = true
   sources = [
     "array_buffer/array_buffer_contents.mojom",
+    "content_extraction/model_context.mojom",
 
     # We can't move these frame/*.mojom files to public/mojom/frame because
     # they depend in several .mojom files from the mojo_platform target.

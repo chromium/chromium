@@ -20,6 +20,7 @@
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/content_extraction/model_context.mojom.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "url/origin.h"
 

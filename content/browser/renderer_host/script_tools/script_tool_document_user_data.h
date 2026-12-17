@@ -16,6 +16,7 @@
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/content_extraction/model_context.mojom.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "url/origin.h"
 
