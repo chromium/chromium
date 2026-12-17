@@ -295,8 +295,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 // The visibility state of the browser view. Value will be set to `kVisible` on
 // viewDidAppear and to `kNotInViewHierarchy` on viewWillDisappear.
 @property(nonatomic, assign) BrowserViewVisibilityState visibilityState;
-// Whether the controller should broadcast its UI.
-@property(nonatomic, assign, getter=isBroadcasting) BOOL broadcasting;
 // Redeclared readwrite: the toolbars and the content area guide stay out of the
 // vertical sidebar, which is reported as obscured insets.
 @property(nonatomic, assign, readwrite) UIEdgeInsets verticalSidebarInsets;
@@ -491,28 +489,14 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     _browserViewVisibilityStateChangedCallback.Run(_visibilityState,
                                                    previousState);
   }
-  [self updateBroadcastState];
-  self.contentArea.accessibilityElementsHidden = self.contentAreaObstructed;
-  [self updateVerticalSidebarAccessibility];
-}
-
-- (void)setBroadcasting:(BOOL)broadcasting {
-  if (_broadcasting == broadcasting) {
-    return;
-  }
-  _broadcasting = broadcasting;
-
-  if (_broadcasting) {
+  const BOOL wasAppeared =
+      previousState != BrowserViewVisibilityState::kNotInViewHierarchy &&
+      previousState != BrowserViewVisibilityState::kAppearing;
+  if (self.active && !wasAppeared && [self appeared]) {
     [self invalidateFullscreenInsetRange];
   }
-}
-
-- (void)setInNewTabAnimation:(BOOL)inNewTabAnimation {
-  if (_inNewTabAnimation == inNewTabAnimation) {
-    return;
-  }
-  _inNewTabAnimation = inNewTabAnimation;
-  [self updateBroadcastState];
+  self.contentArea.accessibilityElementsHidden = self.contentAreaObstructed;
+  [self updateVerticalSidebarAccessibility];
 }
 
 - (NSArray<HeaderDefinition*>*)headerViews {
@@ -749,7 +733,9 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   }
   _active = active;
 
-  [self updateBroadcastState];
+  if (active && [self appeared]) {
+    [self invalidateFullscreenInsetRange];
+  }
 
   if (active) {
     // Force loading the view in case it was not loaded yet.
@@ -930,7 +916,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   [self.browserContentViewController didMoveToParentViewController:self];
   [super viewDidLoad];
 
-  [self buildToolbarAndTabStrip];
   [self setUpViewLayout:YES];
   [self addConstraintsToToolbar];
 
@@ -1020,7 +1005,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 - (void)viewDidAppear:(BOOL)animated {
   [super viewDidAppear:animated];
   self.visibilityState = BrowserViewVisibilityState::kVisible;
-  [self updateBroadcastState];
   [self updateSecondaryToolbarBottomConstraint];
 
   // If there is no first responder, try to make the webview the first
@@ -1059,7 +1043,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 
 - (void)viewWillDisappear:(BOOL)animated {
   self.visibilityState = BrowserViewVisibilityState::kNotInViewHierarchy;
-  [self updateBroadcastState];
   web::WebState* activeWebState = self.currentWebState;
   if (activeWebState) {
     [self updateWebStateVisibility:NO];
@@ -1259,14 +1242,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
              selector:@selector(voiceSearchWillHide)
                  name:kVoiceSearchWillHideNotification
                object:nil];
-}
-
-// Builds the UI parts of tab strip and the toolbar. Does not matter whether
-// or not profile and browser are valid.
-- (void)buildToolbarAndTabStrip {
-  DCHECK([self isViewLoaded]);
-
-  [self updateBroadcastState];
 }
 
 // The height of the primary toolbar with the top safe area inset included.
@@ -1583,12 +1558,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 }
 
 #pragma mark - Private Methods: UI Configuration, update and Layout
-
-// Starts or stops broadcasting the toolbar UI and main content UI depending on
-// whether the BVC is visible and active.
-- (void)updateBroadcastState {
-  self.broadcasting = self.active && [self appeared];
-}
 
 // Dismisses popups and modal dialogs that are displayed above the BVC when the
 // accessibility escape gesture is performed.
