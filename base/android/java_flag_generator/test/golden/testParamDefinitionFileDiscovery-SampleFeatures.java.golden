@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -32,6 +33,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code bar::kBarParam} */
@@ -40,6 +45,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(FooFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(FooFeature.NAME, NAME, value);
         }
     }
 
@@ -50,6 +59,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt(FooFeature.NAME, NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(FooFeature.NAME, NAME, value);
+        }
     }
 
     /** {@code generated::kGeneratedParam} */
@@ -59,6 +72,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt("GeneratedFeature", NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("GeneratedFeature", NAME, value);
+        }
     }
 
     /** {@code chrome::kOfBazFeature} */
@@ -67,6 +84,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt("BazFeature", NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("BazFeature", NAME, value);
         }
     }
 

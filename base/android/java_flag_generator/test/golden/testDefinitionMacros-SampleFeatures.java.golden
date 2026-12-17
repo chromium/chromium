@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -25,6 +26,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kDerivedName} */
@@ -33,6 +38,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -43,6 +52,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kRuntimeMutableCustomName} */
@@ -51,6 +64,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -61,6 +78,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kDefinedByMacro} */
@@ -69,6 +90,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -79,6 +104,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kDefinedTwice} */
@@ -87,6 +116,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 

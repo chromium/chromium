@@ -15,6 +15,7 @@ _JAVA_CLASS_NAME_RE = re.compile(r'^((?:[a-z_][A-Za-z0-9_]*\.)+)([A-Z]\w*)$')
 _RESERVED_TYPE_NAMES = (
     'Boolean',
     'BuildConfig',
+    'FeatureOverrides',
     'Map',
     'NullMarked',
     'Nullable',

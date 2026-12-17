@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -45,6 +46,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kDisabledByConfig} */
@@ -53,6 +58,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -63,6 +72,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kInTwoStudies} */
@@ -71,6 +84,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -81,6 +98,10 @@ public final class SampleFeatures {
         public static boolean getValue() {
             return getParamValueAsBoolean(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kOfDisabledFeature} */
@@ -89,6 +110,10 @@ public final class SampleFeatures {
 
         public static boolean getValue() {
             return getParamValueAsBoolean(DisabledByConfig.NAME, NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideParam(DisabledByConfig.NAME, NAME, value);
         }
     }
 
@@ -99,6 +124,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kUnknownDefaultValue} */
@@ -107,6 +136,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(EnabledByConfig.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
         }
     }
 
@@ -117,6 +150,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kEmptyInt} */
@@ -125,6 +162,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(EnabledByConfig.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
         }
     }
 
@@ -135,6 +176,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt(InTwoStudies.NAME, NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(InTwoStudies.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kOfNotExposedFeature} */
@@ -143,6 +188,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt("NotExposed", NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("NotExposed", NAME, value);
         }
     }
 
@@ -153,6 +202,10 @@ public final class SampleFeatures {
         public static double getValue() {
             return getParamValueAsDouble(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(double value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kDefaultDouble} */
@@ -161,6 +214,10 @@ public final class SampleFeatures {
 
         public static double getValue() {
             return getParamValueAsDouble(NotInConfig.NAME, NAME);
+        }
+
+        public static void setValueForTesting(double value) {
+            FeatureOverrides.overrideParam(NotInConfig.NAME, NAME, value);
         }
     }
 
@@ -171,6 +228,10 @@ public final class SampleFeatures {
         public static String getValue() {
             return getParamValueAsString(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(String value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kEmptyString} */
@@ -180,6 +241,10 @@ public final class SampleFeatures {
         public static String getValue() {
             return getParamValueAsString(EnabledByConfig.NAME, NAME);
         }
+
+        public static void setValueForTesting(String value) {
+            FeatureOverrides.overrideParam(EnabledByConfig.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kEscapedDefault} */
@@ -188,6 +253,10 @@ public final class SampleFeatures {
 
         public static String getValue() {
             return getParamValueAsString(NotInConfig.NAME, NAME);
+        }
+
+        public static void setValueForTesting(String value) {
+            FeatureOverrides.overrideParam(NotInConfig.NAME, NAME, value);
         }
     }
 

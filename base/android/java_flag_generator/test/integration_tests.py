@@ -544,22 +544,24 @@ of the java_flag_generator() target.
         stderr = self._test_error()
         self.assertEqual(
             f"""\
-{_SOURCE_PATH}:11: error: Nested class "SampleFeatures" would have the same \
+{_SOURCE_PATH}:12: error: Nested class "SampleFeatures" would have the same \
 name as the generated class.
-{_SOURCE_PATH}:12: error: Nested class "String" would shadow a type used by \
+{_SOURCE_PATH}:13: error: Nested class "String" would shadow a type used by \
 the generated class.
-{_SOURCE_PATH}:13: error: Nested class "NullMarked" would shadow a type used \
+{_SOURCE_PATH}:14: error: Nested class "NullMarked" would shadow a type used \
 by the generated class.
-{_SOURCE_PATH}:14: error: Nested class "SampleFeatureMap" would shadow a type \
+{_SOURCE_PATH}:15: error: Nested class "SampleFeatureMap" would shadow a type \
 used by the generated class.
-{_SOURCE_PATH}:15: error: Nested class "Boolean" would shadow a type used by \
+{_SOURCE_PATH}:16: error: Nested class "Boolean" would shadow a type used by \
 the generated class.
-{_SOURCE_PATH}:16: error: Nested class "BuildConfig" would shadow a type used \
+{_SOURCE_PATH}:17: error: Nested class "BuildConfig" would shadow a type used \
 by the generated class.
-{_SOURCE_PATH}:17: error: Nested class "Map" would shadow a type used by the \
+{_SOURCE_PATH}:18: error: Nested class "Map" would shadow a type used by the \
 generated class.
-{_SOURCE_PATH}:18: error: Nested class "Nullable" would shadow a type used by \
+{_SOURCE_PATH}:19: error: Nested class "Nullable" would shadow a type used by \
 the generated class.
+{_SOURCE_PATH}:20: error: Nested class "FeatureOverrides" would shadow a type \
+used by the generated class.
 """,
             stderr,
         )

@@ -7,6 +7,7 @@
 package org.chromium.foo;
 
 import org.chromium.base.BaseFeatureMap;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -28,6 +29,10 @@ public final class SampleFeatures {
 
         public static double getValue() {
             return getParamValueAsDouble("FooFeature", NAME);
+        }
+
+        public static void setValueForTesting(double value) {
+            FeatureOverrides.overrideParam("FooFeature", NAME, value);
         }
     }
 

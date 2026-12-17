@@ -7,6 +7,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -41,6 +42,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabledInChromeFeatureMap(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code chrome::kChromeParam} (ChromeFeatureMap) */
@@ -49,6 +54,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsIntInChromeFeatureMap(ChromeFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(ChromeFeature.NAME, NAME, value);
         }
     }
 
@@ -59,6 +68,10 @@ public final class SampleFeatures {
         public static boolean getValue() {
             return getParamValueAsBooleanInOtherFeatureMap(ChromeFeature.NAME, NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideParam(ChromeFeature.NAME, NAME, value);
+        }
     }
 
     /** {@code other::kOtherParam} (OtherFeatureMap) */
@@ -67,6 +80,10 @@ public final class SampleFeatures {
 
         public static String getValue() {
             return getParamValueAsStringInOtherFeatureMap("OtherFeature", NAME);
+        }
+
+        public static void setValueForTesting(String value) {
+            FeatureOverrides.overrideParam("OtherFeature", NAME, value);
         }
     }
 

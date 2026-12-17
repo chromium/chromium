@@ -34,6 +34,9 @@ def _imports(features_class: models.FeaturesClass) -> str:
     }
     if features_class.default_values_in_tests is not None:
         imports.add('org.chromium.build.BuildConfig')
+    # Used by the setValueForTesting() method of each nested class.
+    if features_class.features or features_class.params:
+        imports.add('org.chromium.base.FeatureOverrides')
     for feature_map in features_class.feature_maps:
         if feature_map.package != features_class.java_class.package:
             imports.add(feature_map.full_name)
@@ -139,6 +142,10 @@ def _feature_nested_class(
         public static boolean isEnabled() {{
             return {method}(NAME);
         }}
+
+        public static void setValueForTesting(boolean value) {{
+            FeatureOverrides.overrideFlag(NAME, value);
+        }}
     }}
 """
 
@@ -154,13 +161,18 @@ def _param_nested_class(
     )
     suffix = f' ({param.feature_map.name})' if len(feature_maps) > 1 else ''
     feature_name = _feature_name_expression(param.feature_name, feature_classes)
+    java_type = param.param_type.java_type
     return f"""\
     /** {{@code {param.definition.qualified_name}}}{suffix} */
     public static final class {param.java_class_name} {{
         public static final String NAME = "{param.param_name}";
 
-        public static {param.param_type.java_type} getValue() {{
+        public static {java_type} getValue() {{
             return {method}({feature_name}, NAME);
+        }}
+
+        public static void setValueForTesting({java_type} value) {{
+            FeatureOverrides.overrideParam({feature_name}, NAME, value);
         }}
     }}
 """

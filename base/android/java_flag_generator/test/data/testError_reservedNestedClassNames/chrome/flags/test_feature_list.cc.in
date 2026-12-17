@@ -7,6 +7,7 @@ BASE_FEATURE(kBoolean, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBuildConfig, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kMap, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kNullable, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kFeatureOverrides, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::Feature* const kFeaturesExposedToJava[] = {
     &kSampleFeatures,
     &kString,
@@ -16,6 +17,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kBuildConfig,
     &kMap,
     &kNullable,
+    &kFeatureOverrides,
 };
 static int64_t JNI_SampleFeatureMap_GetNativeMap(JNIEnv* env) {
   return reinterpret_cast<int64_t>(GetFeatureMap());

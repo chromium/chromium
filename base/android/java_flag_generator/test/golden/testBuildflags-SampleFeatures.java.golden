@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -32,6 +33,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kFormFactorDependent} */
@@ -40,6 +45,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -50,6 +59,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kOtherBuildflag} */
@@ -58,6 +71,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 
@@ -68,6 +85,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kFormFactorParam} */
@@ -76,6 +97,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(FormFactorDependent.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(FormFactorDependent.NAME, NAME, value);
         }
     }
 

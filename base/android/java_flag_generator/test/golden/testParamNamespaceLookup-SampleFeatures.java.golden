@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -28,6 +29,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt("GlobalFeature", NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("GlobalFeature", NAME, value);
+        }
     }
 
     /** {@code params::kOfShadowedFeature} */
@@ -36,6 +41,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt("ParamsShadowedFeature", NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("ParamsShadowedFeature", NAME, value);
         }
     }
 
@@ -46,6 +55,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt("GlobalFeature", NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("GlobalFeature", NAME, value);
+        }
     }
 
     /** {@code params::kOfQualifiedFeature} */
@@ -54,6 +67,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt("InNestedNamespace", NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("InNestedNamespace", NAME, value);
         }
     }
 
@@ -64,6 +81,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt("GlobalShadowedFeature", NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("GlobalShadowedFeature", NAME, value);
+        }
     }
 
     /** {@code real::kAliased} */
@@ -72,6 +93,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt("GlobalFeature", NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("GlobalFeature", NAME, value);
         }
     }
 

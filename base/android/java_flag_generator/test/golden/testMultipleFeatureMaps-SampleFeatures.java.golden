@@ -8,6 +8,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -31,6 +32,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabledInChromeFeatureMap(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code other::kOtherFeature} (OtherFeatureMap) */
@@ -40,6 +45,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabledInOtherFeatureMap(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code more::kMoreFeature} (ChromeFeatureMap) */
@@ -48,6 +57,10 @@ public final class SampleFeatures {
 
         public static boolean isEnabled() {
             return isFeatureEnabledInChromeFeatureMap(NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
         }
     }
 

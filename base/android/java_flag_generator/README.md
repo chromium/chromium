@@ -17,6 +17,10 @@ public static final class FooFeature {
     public static boolean isEnabled() {
         return isFeatureEnabled(NAME);
     }
+
+    public static void setValueForTesting(boolean value) {
+        FeatureOverrides.overrideFlag(NAME, value);
+    }
 }
 ```
 
@@ -40,6 +44,10 @@ public static final class FooParam {
     public static int getValue() {
         return getParamValueAsInt(FooFeature.NAME, NAME);
     }
+
+    public static void setValueForTesting(int value) {
+        FeatureOverrides.overrideParam(FooFeature.NAME, NAME, value);
+    }
 }
 ```
 
@@ -47,8 +55,8 @@ public static final class FooParam {
 (`BASE_FEATURE_PARAM(int, kFooParam, &kFooFeature, "foo_param", 0)`).
 `FooFeature.NAME` is the feature name of the param's feature (`kFooFeature`),
 which is usually referenced through the feature's nested class. The type
-returned by `getValue()` (`boolean`, `int`, `double` or `String`) depends on the
-array listing the param.
+returned by `getValue()` and taken by `setValueForTesting()` (`boolean`, `int`,
+`double` or `String`) depends on the array listing the param.
 
 ## Default values in tests
 

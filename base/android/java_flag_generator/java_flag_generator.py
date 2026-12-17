@@ -6,12 +6,13 @@
 the params in k<Type>ParamsExposedToJava.
 
 For each `&namespace::kFoo` in kFeaturesExposedToJava in a C++ feature list,
-the generated class gets a nested class `Foo` with the feature's NAME and an
-isEnabled() accessor. Similarly, for each `&namespace::kBar` in
-kBooleanParamsExposedToJava, kIntParamsExposedToJava,
+the generated class gets a nested class `Foo` with the feature's NAME, an
+isEnabled() accessor and a setValueForTesting() method. Similarly, for each
+`&namespace::kBar` in kBooleanParamsExposedToJava, kIntParamsExposedToJava,
 kDoubleParamsExposedToJava or kStringParamsExposedToJava, it gets a nested
-class `Bar` with the param's NAME and a getValue() accessor. Feature and param
-names are read from their definitions (see README.md for more details).
+class `Bar` with the param's NAME, a getValue() accessor and a
+setValueForTesting() method. Feature and param names are read from their
+definitions (see README.md for more details).
 
 The generated class also gets maps of the default values in tests of the
 features and params, read from the field trial testing config or from their

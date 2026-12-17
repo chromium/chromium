@@ -6,6 +6,7 @@
 
 package org.chromium.foo;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -44,6 +45,10 @@ public final class SampleFeatures {
         public static boolean isEnabled() {
             return isFeatureEnabled(NAME);
         }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideFlag(NAME, value);
+        }
     }
 
     /** {@code foo::kDerivedName} */
@@ -52,6 +57,10 @@ public final class SampleFeatures {
 
         public static boolean getValue() {
             return getParamValueAsBoolean(ExposedFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(boolean value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
         }
     }
 
@@ -62,6 +71,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt("NotExposedFeatureName", NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam("NotExposedFeatureName", NAME, value);
+        }
     }
 
     /** {@code foo::kCustomName} */
@@ -70,6 +83,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(ExposedFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
         }
     }
 
@@ -80,6 +97,10 @@ public final class SampleFeatures {
         public static int getValue() {
             return getParamValueAsInt(ExposedFeature.NAME, NAME);
         }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kDefinedTwice} */
@@ -88,6 +109,10 @@ public final class SampleFeatures {
 
         public static int getValue() {
             return getParamValueAsInt(ExposedFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(int value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
         }
     }
 
@@ -98,6 +123,10 @@ public final class SampleFeatures {
         public static double getValue() {
             return getParamValueAsDouble(ExposedFeature.NAME, NAME);
         }
+
+        public static void setValueForTesting(double value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
+        }
     }
 
     /** {@code foo::kStringParam} */
@@ -106,6 +135,10 @@ public final class SampleFeatures {
 
         public static String getValue() {
             return getParamValueAsString(ExposedFeature.NAME, NAME);
+        }
+
+        public static void setValueForTesting(String value) {
+            FeatureOverrides.overrideParam(ExposedFeature.NAME, NAME, value);
         }
     }
 
