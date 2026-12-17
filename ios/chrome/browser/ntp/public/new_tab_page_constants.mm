@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_constants.h"
 
 NSString* const kNTPViewIdentifier = @"NTPViewIdentifier";
 

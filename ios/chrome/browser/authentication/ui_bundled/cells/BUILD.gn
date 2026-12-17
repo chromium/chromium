@@ -44,7 +44,6 @@ source_set("cells") {
     "//components/subscription_eligibility:tier_names",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/authentication/ui_bundled/views",
-    "//ios/chrome/browser/ntp/ui_bundled",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",

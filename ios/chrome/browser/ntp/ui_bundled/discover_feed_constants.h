@@ -5,13 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_DISCOVER_FEED_CONSTANTS_H_
 #define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_DISCOVER_FEED_CONSTANTS_H_
 
-#import <CoreGraphics/CoreGraphics.h>
-
-// Default referer used by Discover Feed navigations.
-extern const char kDefaultDiscoverReferrer[];
-
-// The max width of the feed content. Currently hard coded in Mulder.
-// TODO(crbug.com/40693626): Get card width from Mulder.
-extern const CGFloat kDiscoverFeedContentMaxWidth;
+// TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+// ios/chrome/browser/ntp/public/discover_feed_constants.h.
+#import "ios/chrome/browser/ntp/public/discover_feed_constants.h"
 
 #endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_DISCOVER_FEED_CONSTANTS_H_

@@ -2,36 +2,35 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+# TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+# //ios/chrome/browser/ntp/public.
 source_set("ui_bundled") {
   sources = [
     "discover_feed_preview_delegate.h",
     "feed_control_delegate.h",
     "feed_sign_in_promo_delegate.h",
-    "home_start_data_source.h",
-    "new_tab_page_actions_delegate.h",
-    "new_tab_page_content_delegate.h",
-    "new_tab_page_controller_delegate.h",
-    "new_tab_page_delegate.h",
-    "new_tab_page_url_loader_delegate.h",
   ]
-  public_deps = [ ":constants" ]
+  public_deps = [ "//ios/chrome/browser/ntp/public" ]
 }
 
+# TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+# //ios/chrome/browser/ntp/public:logo.
 source_set("logo") {
   sources = [ "logo_animation_controller.h" ]
-  frameworks = [ "UIKit.framework" ]
+  public_deps = [ "//ios/chrome/browser/ntp/public:logo" ]
 }
 
+# TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+# //ios/chrome/browser/ntp/public:constants.
 source_set("constants") {
   sources = [
     "discover_feed_constants.h",
-    "discover_feed_constants.mm",
     "new_tab_page_constants.h",
-    "new_tab_page_constants.mm",
-    "new_tab_page_header_constants.h",
-    "new_tab_page_header_constants.mm",
   ]
-  public_deps = [ "//ios/chrome/browser/discover_feed/model:constants" ]
+  public_deps = [
+    "//ios/chrome/browser/discover_feed/model:constants",
+    "//ios/chrome/browser/ntp/public:constants",
+  ]
 }
 
 source_set("component_factory_protocol") {
@@ -45,7 +44,6 @@ source_set("component_factory") {
   ]
   deps = [
     ":component_factory_protocol",
-    ":constants",
     ":ntp_internal",
     "//components/feature_engagement/public",
     "//components/feature_engagement/public:feature_constants",
@@ -69,6 +67,7 @@ source_set("component_factory") {
     "//ios/chrome/browser/home_customization/model",
     "//ios/chrome/browser/image_fetcher/model",
     "//ios/chrome/browser/ntp/model",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/shared/metrics",
     "//ios/chrome/browser/ntp/shared/metrics:constants",
     "//ios/chrome/browser/regional_capabilities/model",
@@ -95,10 +94,8 @@ source_set("coordinator") {
   ]
   deps = [
     ":component_factory_protocol",
-    ":constants",
     ":ntp_internal",
     ":shortcuts_handler",
-    ":ui_bundled",
     "//base",
     "//components/contextual_search:public",
     "//components/feature_engagement/public",
@@ -165,6 +162,8 @@ source_set("coordinator") {
     "//ios/chrome/browser/ntp/feed_top_section/coordinator",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
+    "//ios/chrome/browser/ntp/public",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/shared/metrics",
@@ -236,6 +235,7 @@ source_set("ntp_internal") {
     "new_tab_page_bottom_sheet_view_controller.h",
     "new_tab_page_bottom_sheet_view_controller.mm",
     "new_tab_page_consumer.h",
+    "new_tab_page_content_delegate.h",
     "new_tab_page_header_commands.h",
     "new_tab_page_header_consumer.h",
     "new_tab_page_header_view.h",
@@ -259,9 +259,7 @@ source_set("ntp_internal") {
     "scroll_delegate_proxy.mm",
   ]
   deps = [
-    ":constants",
     ":shortcuts_handler",
-    ":ui_bundled",
     ":utils",
     "//base",
     "//components/feature_engagement/public",
@@ -319,6 +317,8 @@ source_set("ntp_internal") {
     "//ios/chrome/browser/ntp/model:set_up_list_item_type",
     "//ios/chrome/browser/ntp/model:set_up_list_prefs",
     "//ios/chrome/browser/ntp/model:theme_utils",
+    "//ios/chrome/browser/ntp/public",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
@@ -399,11 +399,9 @@ source_set("unit_tests") {
   ]
   deps = [
     ":component_factory",
-    ":constants",
     ":coordinator",
     ":ntp_internal",
     ":shortcuts_handler",
-    ":ui_bundled",
     ":utils",
     "//base",
     "//base/test:test_support",
@@ -455,6 +453,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/image_fetcher/model",
     "//ios/chrome/browser/metrics/model:activity_reporter",
     "//ios/chrome/browser/ntp/model",
+    "//ios/chrome/browser/ntp/public",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
@@ -531,12 +531,12 @@ source_set("utils") {
     "new_tab_page_utils.mm",
   ]
   deps = [
-    ":constants",
     "//components/lens:lens_url_utils",
     "//components/search_engines",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/public",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
     "//ios/chrome/browser/first_run/public:utils",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/common/ui/colors",

@@ -20,7 +20,7 @@
 #import "ios/chrome/browser/content_notification/model/content_notification_util.h"
 #import "ios/chrome/browser/content_suggestions/set_up_list/public/set_up_list_utils.h"
 #import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_consumer.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_delegate.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_delegate.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_alert_presenter.h"
 #import "ios/chrome/browser/push_notification/model/provisional_push_notification_service.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_client_id.h"

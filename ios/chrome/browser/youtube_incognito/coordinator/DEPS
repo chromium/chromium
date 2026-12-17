@@ -1,7 +1,7 @@
 include_rules = [
   # keep-sorted start
+  "+ios/chrome/browser/ntp/public",
   "+ios/chrome/browser/ntp/ui/incognito",
-  "+ios/chrome/browser/ntp/ui_bundled",
   "+ios/chrome/browser/url_loading/model",
   # keep-sorted end
 ]

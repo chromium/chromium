@@ -77,7 +77,7 @@ source_set("eg_test_support+eg2") {
     "//ios/chrome/browser/authentication/ui_bundled/views:views_constants",
     "//ios/chrome/browser/first_run/public:constants",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
-    "//ios/chrome/browser/ntp/ui_bundled:constants",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/recent_tabs/public:ui_constants",
     "//ios/chrome/browser/settings/google_services/public",
     "//ios/chrome/browser/settings/manage_accounts/public",

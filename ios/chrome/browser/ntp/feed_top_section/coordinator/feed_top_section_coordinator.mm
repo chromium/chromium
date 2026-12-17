@@ -22,7 +22,7 @@
 #import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_mediator.h"
 #import "ios/chrome/browser/ntp/feed_top_section/public/notifications_promo_view_constants.h"
 #import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_view_controller.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_delegate.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_delegate.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_utils.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_alert_coordinator.h"
 #import "ios/chrome/browser/push_notification/model/constants.h"

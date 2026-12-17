@@ -11,8 +11,8 @@
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_coordinator_delegate.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_view_controller.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_view_controller_delegate.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_url_loader_delegate.h"
 #import "ios/chrome/browser/ntp/ui/incognito/incognito_view_util.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_url_loader_delegate.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 
 @interface IncognitoInterstitialCoordinator () <

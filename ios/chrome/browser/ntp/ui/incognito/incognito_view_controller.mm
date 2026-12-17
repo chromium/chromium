@@ -4,9 +4,9 @@
 
 #import "ios/chrome/browser/ntp/ui/incognito/incognito_view_controller.h"
 
+#import "ios/chrome/browser/ntp/public/new_tab_page_constants.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_url_loader_delegate.h"
 #import "ios/chrome/browser/ntp/ui/incognito/incognito_view.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_url_loader_delegate.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
 @interface IncognitoViewController ()

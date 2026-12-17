@@ -18,7 +18,7 @@ source_set("public") {
     "//components/segmentation_platform/public",
     "//ios/chrome/browser/bubble/ui_bundled",
     "//ios/chrome/browser/fullscreen/ui_bundled:ui",
-    "//ios/chrome/browser/ntp/ui_bundled",
+    "//ios/chrome/browser/ntp/public",
     "//ios/chrome/browser/shared/model/utils",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",

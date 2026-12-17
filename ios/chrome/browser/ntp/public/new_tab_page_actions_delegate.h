@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_
+#ifndef IOS_CHROME_BROWSER_NTP_PUBLIC_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_
+#define IOS_CHROME_BROWSER_NTP_PUBLIC_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_
 
 // Delegate for actions to be reported back to the NTP.
 @protocol NewTabPageActionsDelegate
@@ -52,4 +52,4 @@
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_
+#endif  // IOS_CHROME_BROWSER_NTP_PUBLIC_NEW_TAB_PAGE_ACTIONS_DELEGATE_H_

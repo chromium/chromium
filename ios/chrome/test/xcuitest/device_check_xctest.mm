@@ -7,7 +7,7 @@
 
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/content_suggestions/public/ntp_home_constants.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_constants.h"
 #import "ios/testing/system_alert_handler.h"
 
 using base::test::ios::kWaitForPageLoadTimeout;

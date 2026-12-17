@@ -17,7 +17,6 @@ source_set("link_preview") {
     "//components/url_formatter",
     "//ios/chrome/browser/history/model:tab_helper",
     "//ios/chrome/browser/ntp/public:feature_flags",
-    "//ios/chrome/browser/ntp/ui_bundled:constants",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
     "//ios/chrome/browser/shared/model/browser",

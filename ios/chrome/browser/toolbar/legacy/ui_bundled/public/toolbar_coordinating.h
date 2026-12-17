@@ -7,7 +7,7 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_controller_delegate.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_controller_delegate.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/side_swipe_toolbar_interacting.h"
 
 // Defines a class coordinating the interactions with the toolbar.

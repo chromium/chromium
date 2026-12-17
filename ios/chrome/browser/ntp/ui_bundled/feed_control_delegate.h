@@ -5,17 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_CONTROL_DELEGATE_H_
 #define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_CONTROL_DELEGATE_H_
 
-#import "ios/chrome/browser/discover_feed/model/feed_constants.h"
-
-// Delegate for controlling the presented feed.
-@protocol FeedControlDelegate
-
-// Returns the index of the last visible feed card.
-- (NSUInteger)lastVisibleFeedCardIndex;
-
-// Updates the feed header when the default search engine changes.
-- (void)updateFeedForDefaultSearchEngineChanged;
-
-@end
+// TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+// ios/chrome/browser/ntp/public/feed_control_delegate.h.
+#import "ios/chrome/browser/ntp/public/feed_control_delegate.h"
 
 #endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_CONTROL_DELEGATE_H_

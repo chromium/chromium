@@ -5,24 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_SIGN_IN_PROMO_DELEGATE_H_
 #define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_SIGN_IN_PROMO_DELEGATE_H_
 
-// Where the feed sign-in promo comes from.
-typedef NS_ENUM(NSInteger, FeedSignInPromoSource) {
-  // The sign-in command was triggered from the bottom of the feed. A last card
-  // invite the user to sign-in in order to show them more interesting content.
-  FeedSignInCommandSourceBottom,
-  // The sign-in command was triggered from a menu entry, such as "Not
-  // interested in <topic>".
-  // As the user is signed-out, we should first sign the user in to record this
-  // lack of interest.
-  FeedSignInCommandSourceCardMenu,
-};
-
-// Protocol for actions relating to the feed sign-in promo.
-@protocol FeedSignInPromoDelegate
-
-// Shows a sign in UI for this specific source.
-- (void)showSignInUIFromSource:(FeedSignInPromoSource)source;
-
-@end
+// TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+// ios/chrome/browser/ntp/public/feed_sign_in_promo_delegate.h.
+#import "ios/chrome/browser/ntp/public/feed_sign_in_promo_delegate.h"
 
 #endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_SIGN_IN_PROMO_DELEGATE_H_

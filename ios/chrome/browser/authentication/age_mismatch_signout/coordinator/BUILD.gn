@@ -129,7 +129,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/authentication/ui_bundled/signin:constants",
     "//ios/chrome/browser/first_run/public:constants",
     "//ios/chrome/browser/first_run/public:features",
-    "//ios/chrome/browser/ntp/ui_bundled:constants",
+    "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/safari_data_import/public",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/signin/model:fake_system_identity",

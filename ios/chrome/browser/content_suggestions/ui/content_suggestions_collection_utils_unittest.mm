@@ -8,8 +8,8 @@
 
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_header_constants.h"
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_state.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_constants.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "testing/platform_test.h"
