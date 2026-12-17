@@ -100,7 +100,7 @@ BASE_FEATURE(kThreeDSecureTelemetry, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kThreeDSecureTelemetryForIos, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPaymentRequestEnforceLNAWithClientSecurityState,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Used to control whether user-initiated browser reloads on non-error
 // documents reset the once-per-navigation activationless PaymentRequest.show()
