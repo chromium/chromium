@@ -29,6 +29,7 @@
   /* with Glic. */                                                            \
   V(kRecordReplay, kActionSidePanelShowRecordReplay, "RecordReplay")          \
   V(kActorTask, kActionSidePanelShowActorTask, "ActorTask")                   \
+  V(kAgentPane, kActionSidePanelShowAgentPane, "AgentPane")                   \
   /* Contextual Entries */                                                    \
   V(kSideSearch, kActionSidePanelShowSideSearch, "SideSearch")                \
   V(kLens, kActionSidePanelShowLens, "Lens")                                  \

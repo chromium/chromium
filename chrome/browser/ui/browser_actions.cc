@@ -536,6 +536,17 @@ void BrowserActions::InitializeSidePanelActions() {
             kActionSidePanelShowActorTask, bwi, false)
             .Build());
   }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (profile->IsRegularProfile() &&
+      base::FeatureList::IsEnabled(features::kAgents)) {
+    root_action_item_->AddChild(
+        SidePanelAction(
+            SidePanelEntryId::kAgentPane, IDS_AGENTS_SIDE_PANEL_TITLE,
+            IDS_AGENTS_SIDE_PANEL_TITLE, vector_icons::kExtensionFilledIcon,
+            kActionSidePanelShowAgentPane, bwi, false)
+            .Build());
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   root_action_item_->AddChild(
       SidePanelAction(SidePanelEntryId::kAboutThisSite,
                       IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE,

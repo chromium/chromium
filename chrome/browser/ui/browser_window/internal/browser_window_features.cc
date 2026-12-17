@@ -210,6 +210,11 @@
 #include "extensions/buildflags/buildflags.h"
 #include "ui/views/interaction/element_highlighter_views.h"
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/extension_browser_window_helper.h"
 
@@ -1020,6 +1025,18 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
               *browser, browser);
     }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (!webui_browser::IsWebUIBrowserEnabled()) {
+      if (agents::AgentService* agent_service =
+              agents::AgentServiceFactory::GetForProfile(profile)) {
+        agent_side_panel_coordinator_ =
+            GetUserDataFactory()
+                .CreateInstance<agents::AgentSidePanelCoordinator>(
+                    *browser, *browser, *agent_service);
+      }
+    }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
     if (browser_view) {
       if (base::FeatureList::IsEnabled(features::kGlicActorUi)) {
         std::vector<std::pair<views::WebView*, ActorOverlayWebView*>>
@@ -1226,6 +1243,9 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
     actor_ui_window_controller_->TearDown();
   }
   actor_task_side_panel_coordinator_.reset();
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  agent_side_panel_coordinator_.reset();
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   // Owned-by-all members.
   // Must be before user_education_: cancel delayed avatar IPHs first.

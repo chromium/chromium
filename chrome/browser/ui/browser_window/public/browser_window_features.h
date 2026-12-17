@@ -149,6 +149,12 @@ class OverscrollPrefManager;
 class AIPageActionController;
 #endif
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace agents {
+class AgentSidePanelCoordinator;
+}  // namespace agents
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 #if BUILDFLAG(IS_CHROMEOS)
 class TabScrubberTarget;
 
@@ -550,6 +556,11 @@ class BrowserWindowFeatures {
 #if defined(USE_AURA)
   std::unique_ptr<OverscrollPrefManager> overscroll_pref_manager_;
 #endif  // defined(USE_AURA)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  std::unique_ptr<agents::AgentSidePanelCoordinator>
+      agent_side_panel_coordinator_;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   std::unique_ptr<extensions::ExtensionBrowserWindowHelper>

@@ -165,6 +165,9 @@ bool IsSidePanelRightAligned(
     return pref_service.GetBoolean(prefs::kSidePanelHorizontalAlignment);
   }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (entry_key->id() == SidePanelEntryId::kAgentPane) {
+    return agents::prefs::IsSidePanelRightAligned(&pref_service);
+  }
   if (entry_key->id() == SidePanelEntryId::kExtension &&
       entry_key->extension_id().has_value() && profile.IsRegularProfile() &&
       base::FeatureList::IsEnabled(features::kAgents)) {

@@ -53,6 +53,7 @@ chromium-metrics-reviews@google.com.
 <variants name="SidePanelEntry">
   <variant name="AboutThisSite" summary="about this site"/>
   <variant name="ActorTask" summary="actor task"/>
+  <variant name="AgentPane" summary="agent pane"/>
   <variant name="Assistant" summary="assistant"/>
   <variant name="Bookmarks" summary="bookmarks"/>
   <variant name="Companion" summary="companion"/>

@@ -1,0 +1,559 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+
+#include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_pane_host.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_scope.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/text_constants.h"
+#include "ui/views/controls/button/image_button.h"
+#include "ui/views/controls/button/image_button_factory.h"
+#include "ui/views/controls/highlight_path_generator.h"
+#include "ui/views/controls/image_view.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/layout/flex_layout.h"
+#include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/layout/layout_types.h"
+#include "ui/views/style/typography.h"
+#include "ui/views/vector_icons.h"
+#include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
+
+namespace agents {
+
+namespace {
+
+constexpr int kHeaderIconSizeDip = 16;
+constexpr int kHeaderButtonIconSizeDip = 16;
+constexpr int kHeaderButtonMinSizeDip = 28;
+constexpr int kHeaderPaddingHorizontalDip = 12;
+constexpr int kHeaderPaddingVerticalDip = 6;
+constexpr int kHeaderItemSpacingDip = 8;
+
+std::unique_ptr<views::ImageButton> CreateHeaderButton(
+    base::RepeatingClosure callback,
+    const gfx::VectorIcon& icon,
+    int tooltip_id) {
+  auto button = views::CreateVectorImageButtonWithNativeTheme(
+      std::move(callback), icon, kHeaderButtonIconSizeDip,
+      kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled);
+  button->SetImageHorizontalAlignment(views::ImageButton::ALIGN_CENTER);
+  views::InstallCircleHighlightPathGenerator(button.get());
+  button->SetMinimumImageSize(
+      gfx::Size(kHeaderButtonMinSizeDip, kHeaderButtonMinSizeDip));
+  const std::u16string label = l10n_util::GetStringUTF16(tooltip_id);
+  button->SetTooltipText(label);
+  button->SetAccessibleName(label);
+  return button;
+}
+
+}  // namespace
+
+// View hosted inside `SidePanelEntryId::kAgentPane`. Renders a lightweight
+// header (agent icon, agent title, open-in-tab button, close button) above a
+// `views::WebView` displaying the active tab's bound pane `WebContents`.
+class AgentSidePanelView : public views::View {
+  METADATA_HEADER(AgentSidePanelView, views::View)
+
+ public:
+  AgentSidePanelView(Profile* profile,
+                     base::RepeatingClosure on_open_in_tab,
+                     base::RepeatingClosure on_close,
+                     base::OnceClosure on_destroyed)
+      : on_open_in_tab_(std::move(on_open_in_tab)),
+        on_close_(std::move(on_close)),
+        on_destroyed_(std::move(on_destroyed)) {
+    SetLayoutManager(std::make_unique<views::FlexLayout>())
+        ->SetOrientation(views::LayoutOrientation::kVertical);
+
+    auto* header = AddChildView(std::make_unique<views::View>());
+    auto* header_layout =
+        header->SetLayoutManager(std::make_unique<views::FlexLayout>());
+    header_layout->SetOrientation(views::LayoutOrientation::kHorizontal);
+    header_layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+    header_layout->SetInteriorMargin(gfx::Insets::VH(
+        kHeaderPaddingVerticalDip, kHeaderPaddingHorizontalDip));
+    header_layout->SetDefault(
+        views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, kHeaderItemSpacingDip));
+
+    icon_view_ = header->AddChildView(std::make_unique<views::ImageView>());
+    icon_view_->SetImageSize(gfx::Size(kHeaderIconSizeDip, kHeaderIconSizeDip));
+
+    title_label_ = header->AddChildView(std::make_unique<views::Label>(
+        l10n_util::GetStringUTF16(IDS_AGENTS_SIDE_PANEL_TITLE),
+        views::style::CONTEXT_DIALOG_TITLE, views::style::STYLE_HEADLINE_5));
+    title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    title_label_->SetProperty(
+        views::kFlexBehaviorKey,
+        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                 views::MaximumFlexSizeRule::kUnbounded));
+
+    open_in_tab_button_ = header->AddChildView(CreateHeaderButton(
+        base::BindRepeating(&AgentSidePanelView::HandleOpenInTab,
+                            base::Unretained(this)),
+        kOpenInNewIcon, IDS_AGENTS_SIDE_PANEL_OPEN_IN_TAB));
+
+    close_button_ = header->AddChildView(
+        CreateHeaderButton(base::BindRepeating(&AgentSidePanelView::HandleClose,
+                                               base::Unretained(this)),
+                           views::kCloseIcon, IDS_AGENTS_SIDE_PANEL_CLOSE));
+    close_button_->SetProperty(views::kMarginsKey, gfx::Insets());
+
+    web_view_ = AddChildView(std::make_unique<views::WebView>(profile));
+    web_view_->SetProperty(
+        views::kFlexBehaviorKey,
+        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                 views::MaximumFlexSizeRule::kUnbounded)
+            .WithWeight(1));
+  }
+
+  AgentSidePanelView(const AgentSidePanelView&) = delete;
+  AgentSidePanelView& operator=(const AgentSidePanelView&) = delete;
+
+  ~AgentSidePanelView() override {
+    ClearWebContents();
+    if (on_destroyed_) {
+      std::move(on_destroyed_).Run();
+    }
+  }
+
+  void SetWebContents(content::WebContents* web_contents) {
+    if (web_view_->web_contents() != web_contents) {
+      web_view_->SetWebContents(web_contents);
+    }
+  }
+
+  void ClearWebContents() {
+    if (web_view_ && web_view_->web_contents()) {
+      web_view_->SetWebContents(nullptr);
+    }
+  }
+
+  content::WebContents* GetWebContents() const {
+    return web_view_ ? web_view_->web_contents() : nullptr;
+  }
+
+  void UpdateHeader(const ui::ImageModel& icon, const std::u16string& title) {
+    icon_view_->SetImage(icon);
+    title_label_->SetText(
+        title.empty() ? l10n_util::GetStringUTF16(IDS_AGENTS_SIDE_PANEL_TITLE)
+                      : title);
+  }
+
+  void ClearCallbacks() {
+    on_open_in_tab_.Reset();
+    on_close_.Reset();
+    on_destroyed_.Reset();
+  }
+
+ private:
+  void HandleOpenInTab() {
+    if (on_open_in_tab_) {
+      on_open_in_tab_.Run();
+    }
+  }
+
+  void HandleClose() {
+    if (on_close_) {
+      on_close_.Run();
+    }
+  }
+
+  base::RepeatingClosure on_open_in_tab_;
+  base::RepeatingClosure on_close_;
+  base::OnceClosure on_destroyed_;
+
+  raw_ptr<views::ImageView> icon_view_ = nullptr;
+  raw_ptr<views::Label> title_label_ = nullptr;
+  raw_ptr<views::ImageButton> open_in_tab_button_ = nullptr;
+  raw_ptr<views::ImageButton> close_button_ = nullptr;
+  raw_ptr<views::WebView> web_view_ = nullptr;
+};
+
+BEGIN_METADATA(AgentSidePanelView)
+END_METADATA
+
+DEFINE_USER_DATA(AgentSidePanelCoordinator);
+
+// Separate `AgentPaneHost` object owned by `AgentSidePanelCoordinator` so both
+// `AgentPaneHost` and `AgentSidePanelCoordinator` can register in the window's
+// `UnownedUserDataHost` without violating `SingleUnownedUserDataInHierarchy`.
+class AgentSidePanelCoordinator::PaneHost final : public AgentPaneHost {
+ public:
+  PaneHost(ui::UnownedUserDataHost& host,
+           AgentSidePanelCoordinator& coordinator)
+      : AgentPaneHost(host), coordinator_(coordinator) {}
+  PaneHost(const PaneHost&) = delete;
+  PaneHost& operator=(const PaneHost&) = delete;
+  ~PaneHost() override = default;
+
+  // AgentPaneHost:
+  void DetachPaneWebContents(content::WebContents* web_contents) override {
+    coordinator_->DetachPaneWebContents(web_contents);
+  }
+  void SyncSidePanelToActiveTab() override {
+    coordinator_->SyncSidePanelToActiveTab();
+  }
+
+ private:
+  const raw_ref<AgentSidePanelCoordinator> coordinator_;
+};
+
+// static
+AgentSidePanelCoordinator* AgentSidePanelCoordinator::From(
+    BrowserWindowInterface* browser) {
+  return browser ? Get(browser->GetUnownedUserDataHost()) : nullptr;
+}
+
+AgentSidePanelCoordinator::AgentSidePanelCoordinator(
+    BrowserWindowInterface& browser,
+    AgentService& agent_service)
+    : browser_(browser),
+      agent_service_(agent_service),
+      pane_manager_(agent_service.GetPaneManager()),
+      scoped_unowned_user_data_(browser.GetUnownedUserDataHost(), *this),
+      pane_host_(
+          std::make_unique<PaneHost>(browser.GetUnownedUserDataHost(), *this)) {
+  CHECK(pane_manager_);
+
+  auto entry = std::make_unique<SidePanelEntry>(
+      SidePanelEntry::Key(SidePanelEntryId::kAgentPane),
+      base::BindRepeating(&AgentSidePanelCoordinator::CreateSidePanelView,
+                          base::Unretained(this)),
+      /*default_content_width_callback=*/base::NullCallback());
+  entry->set_should_show_ephemerally_in_toolbar(false);
+  entry->set_should_show_header(false);
+  SidePanelEntry* raw_entry = entry.get();
+  if (SidePanelRegistry* registry = SidePanelRegistry::From(&browser_.get())) {
+    if (registry->Register(std::move(entry))) {
+      side_panel_entry_observation_.Observe(raw_entry);
+    }
+  }
+
+  agent_service_observation_.Observe(&agent_service_.get());
+  browser_->GetTabStripModel()->AddObserver(this);
+}
+
+AgentSidePanelCoordinator::~AgentSidePanelCoordinator() {
+  pane_host_.reset();
+  browser_->GetTabStripModel()->RemoveObserver(this);
+  agent_service_observation_.Reset();
+  ClearToolbarActiveAgent();
+  is_hiding_ = false;
+  pending_user_close_pane_id_.reset();
+  displayed_web_contents_ = nullptr;
+  displayed_pane_.reset();
+
+  if (view_) {
+    view_->ClearWebContents();
+    view_->ClearCallbacks();
+    view_ = nullptr;
+  }
+
+  if (side_panel_entry_observation_.IsObserving()) {
+    SidePanelEntry* entry = side_panel_entry_observation_.GetSource();
+    side_panel_entry_observation_.Reset();
+    entry->ClearCachedView();
+  }
+}
+
+content::WebContents*
+AgentSidePanelCoordinator::GetDisplayedWebContentsForTesting() const {
+  return view_ ? view_->GetWebContents() : nullptr;
+}
+
+void AgentSidePanelCoordinator::TriggerOpenInTabForTesting() {
+  OnOpenInTabClicked();
+}
+
+void AgentSidePanelCoordinator::TriggerCloseForTesting() {
+  OnCloseClicked();
+}
+
+void AgentSidePanelCoordinator::DetachPaneWebContents(
+    content::WebContents* web_contents) {
+  if (view_ && view_->GetWebContents() == web_contents) {
+    view_->ClearWebContents();
+  }
+  if (displayed_web_contents_ == web_contents) {
+    if (displayed_pane_.has_value() &&
+        pending_user_close_pane_id_ == displayed_pane_->pane_id) {
+      pending_user_close_pane_id_.reset();
+    }
+    displayed_web_contents_ = nullptr;
+    displayed_pane_.reset();
+    ClearToolbarActiveAgent();
+  }
+}
+
+void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
+  if (browser_->IsDeleteScheduled() ||
+      browser_->GetTabStripModel()->closing_all()) {
+    is_hiding_ = false;
+    pending_user_close_pane_id_.reset();
+    displayed_web_contents_ = nullptr;
+    displayed_pane_.reset();
+    if (view_) {
+      view_->ClearWebContents();
+    }
+    return;
+  }
+
+  SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_.get());
+  if (!side_panel_ui) {
+    return;
+  }
+
+  tabs::TabInterface* active_tab = browser_->GetActiveTabInterface();
+  std::optional<AgentPaneInfo> bound_pane;
+  if (active_tab) {
+    bound_pane = pane_manager_->GetBoundPaneForTab(active_tab->GetHandle());
+  }
+
+  // If a user-initiated animated close is in progress:
+  // - Switching away (to another bound pane or an unbound tab) or replacing the
+  //   active tab's binding must still close the pane the user closed, then sync
+  //   to the current active tab.
+  // - Re-syncing while the same closing pane is still active lets the close
+  //   animation complete rather than resurrecting it.
+  if (pending_user_close_pane_id_.has_value()) {
+    if (bound_pane && bound_pane->pane_id == *pending_user_close_pane_id_) {
+      return;
+    }
+    std::string closing_pane_id = std::move(*pending_user_close_pane_id_);
+    pending_user_close_pane_id_.reset();
+    if (pane_manager_->ClosePaneFromUserAction(closing_pane_id)) {
+      return;
+    }
+  }
+
+  content::WebContents* desired_wc = nullptr;
+  if (bound_pane && bound_pane->mode == AgentPaneMode::kCobrowse &&
+      bound_pane->window_id == browser_->GetSessionID()) {
+    desired_wc = pane_manager_->GetWebContents(bound_pane->pane_id);
+  }
+
+  const SidePanelEntryKey key(SidePanelEntryId::kAgentPane);
+  if (desired_wc) {
+    displayed_pane_ = std::move(bound_pane);
+    displayed_web_contents_ = desired_wc;
+    if (view_) {
+      UpdateHeaderForAgent(displayed_pane_->agent_id);
+      view_->SetWebContents(desired_wc);
+    }
+    if (!side_panel_ui->IsSidePanelEntryShowing(key) || is_hiding_) {
+      side_panel_ui->Show(SidePanelEntryId::kAgentPane,
+                          SidePanelOpenTrigger::kExtension,
+                          /*suppress_animations=*/false);
+    }
+    UpdateToolbarActiveAgent(displayed_pane_->agent_id);
+    return;
+  }
+
+  displayed_pane_.reset();
+  displayed_web_contents_ = nullptr;
+  if (view_) {
+    view_->ClearWebContents();
+  }
+  ClearToolbarActiveAgent();
+
+  if (side_panel_ui->IsSidePanelEntryShowing(key)) {
+    base::AutoReset<bool> closing_guard(&is_closing_programmatically_, true);
+    side_panel_ui->Close(SidePanelEntryHideReason::kBackgrounded,
+                         /*suppress_animations=*/true);
+  } else {
+    side_panel_ui->ResetLoadingEntry(key);
+  }
+}
+
+void AgentSidePanelCoordinator::OnAgentsChanged() {
+  if (displayed_pane_.has_value()) {
+    UpdateHeaderForAgent(displayed_pane_->agent_id);
+  }
+}
+
+void AgentSidePanelCoordinator::OnTabStripModelChanged(
+    TabStripModel* tab_strip_model,
+    const TabStripModelChange& change,
+    const TabStripSelectionChange& selection) {
+  if (tab_strip_model->closing_all()) {
+    return;
+  }
+  if (selection.active_tab_changed()) {
+    SyncSidePanelToActiveTab();
+  }
+}
+
+void AgentSidePanelCoordinator::OnEntryWillHide(
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
+  is_hiding_ = true;
+  // Clear the toolbar highlight before `SidePanelCoordinator` activates an
+  // incoming entry (e.g., the same agent's `kExtension` side panel), and as
+  // soon as a close animation starts.
+  ClearToolbarActiveAgent();
+  if (!is_closing_programmatically_ &&
+      reason == SidePanelEntryHideReason::kSidePanelClosed &&
+      displayed_pane_.has_value()) {
+    pending_user_close_pane_id_ = displayed_pane_->pane_id;
+  }
+}
+
+void AgentSidePanelCoordinator::OnEntryHideCancelled(SidePanelEntry* entry) {
+  is_hiding_ = false;
+  pending_user_close_pane_id_.reset();
+  if (displayed_pane_.has_value()) {
+    UpdateToolbarActiveAgent(displayed_pane_->agent_id);
+  }
+}
+
+void AgentSidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry,
+                                              SidePanelEntryHideReason reason) {
+  is_hiding_ = false;
+  if (view_) {
+    view_->ClearWebContents();
+  }
+
+  std::optional<std::string> closing_pane_id =
+      std::move(pending_user_close_pane_id_);
+  pending_user_close_pane_id_.reset();
+  displayed_pane_.reset();
+  displayed_web_contents_ = nullptr;
+
+  if (closing_pane_id.has_value()) {
+    pane_manager_->ClosePaneFromUserAction(*closing_pane_id);
+  }
+}
+
+std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
+    SidePanelEntryScope& scope) {
+  auto panel_view = std::make_unique<AgentSidePanelView>(
+      browser_->GetProfile(),
+      base::BindRepeating(&AgentSidePanelCoordinator::OnOpenInTabClicked,
+                          base::Unretained(this)),
+      base::BindRepeating(&AgentSidePanelCoordinator::OnCloseClicked,
+                          base::Unretained(this)),
+      base::BindOnce(&AgentSidePanelCoordinator::OnViewDestroyed,
+                     base::Unretained(this)));
+  view_ = panel_view.get();
+
+  if (displayed_pane_.has_value()) {
+    UpdateHeaderForAgent(displayed_pane_->agent_id);
+    if (content::WebContents* wc =
+            pane_manager_->GetWebContents(displayed_pane_->pane_id)) {
+      displayed_web_contents_ = wc;
+      view_->SetWebContents(wc);
+    }
+  }
+  return panel_view;
+}
+
+void AgentSidePanelCoordinator::UpdateHeaderForAgent(
+    const extensions::ExtensionId& agent_id) {
+  if (!view_) {
+    return;
+  }
+  const Agent* agent = agent_service_->GetAgent(agent_id);
+  if (agent) {
+    view_->UpdateHeader(agent->icon, agent->title);
+  } else {
+    view_->UpdateHeader(Agent::GetPlaceholderIcon(), std::u16string());
+  }
+}
+
+void AgentSidePanelCoordinator::UpdateToolbarActiveAgent(
+    const extensions::ExtensionId& agent_id) {
+  ToolbarButtonProvider* provider =
+      ToolbarButtonProvider::From(&browser_.get());
+  AgentToolbarButtonsContainer* container =
+      provider ? provider->GetAgentToolbarButtonsContainer() : nullptr;
+  if (!container) {
+    return;
+  }
+  if (!highlighted_toolbar_agent_id_.empty() &&
+      highlighted_toolbar_agent_id_ != agent_id) {
+    container->ClearActiveSidePanelExtensionId(highlighted_toolbar_agent_id_);
+  }
+  if (container->HasButtonFor(agent_id)) {
+    container->SetActiveSidePanelExtensionId(agent_id);
+    highlighted_toolbar_agent_id_ = agent_id;
+  } else {
+    highlighted_toolbar_agent_id_.clear();
+  }
+}
+
+void AgentSidePanelCoordinator::ClearToolbarActiveAgent() {
+  if (highlighted_toolbar_agent_id_.empty()) {
+    return;
+  }
+  ToolbarButtonProvider* provider =
+      ToolbarButtonProvider::From(&browser_.get());
+  AgentToolbarButtonsContainer* container =
+      provider ? provider->GetAgentToolbarButtonsContainer() : nullptr;
+  if (container) {
+    container->ClearActiveSidePanelExtensionId(highlighted_toolbar_agent_id_);
+  }
+  highlighted_toolbar_agent_id_.clear();
+}
+
+void AgentSidePanelCoordinator::OnViewDestroyed() {
+  view_ = nullptr;
+}
+
+void AgentSidePanelCoordinator::OnOpenInTabClicked() {
+  if (!displayed_pane_.has_value()) {
+    return;
+  }
+  const std::string pane_id = displayed_pane_->pane_id;
+  const extensions::ExtensionId agent_id = displayed_pane_->agent_id;
+  ShowAsTabOptions options;
+  options.window = &browser_.get();
+  options.active = true;
+  std::ignore = pane_manager_->ShowAsTab(agent_id, pane_id, options);
+}
+
+void AgentSidePanelCoordinator::OnCloseClicked() {
+  if (!displayed_pane_.has_value()) {
+    return;
+  }
+  const std::string pane_id = displayed_pane_->pane_id;
+  pane_manager_->ClosePaneFromUserAction(pane_id);
+}
+
+}  // namespace agents
