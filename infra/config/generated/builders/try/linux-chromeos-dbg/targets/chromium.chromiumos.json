@@ -1,5 +1,8 @@
 {
   "linux-chromeos-dbg": {
+    "additional_compile_targets": [
+      "all"
+    ],
     "gtest_tests": [
       {
         "merge": {

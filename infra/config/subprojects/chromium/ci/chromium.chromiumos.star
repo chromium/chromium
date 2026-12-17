@@ -430,6 +430,9 @@ ci.builder(
             "linux_chromeos_gtests",
             "linux_chromeos_isolated_scripts",
         ],
+        additional_compile_targets = [
+            "all",
+        ],
         mixins = [
             "x86-64",
             "linux-jammy",
