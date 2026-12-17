@@ -6,10 +6,13 @@
 
 #include <memory>
 
+#include "base/compiler_specific.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/node_list.h"
 #include "third_party/blink/renderer/core/dom/range.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
@@ -17,22 +20,47 @@
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/editing/set_selection_options.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/events/composition_event.h"
 #include "third_party/blink/renderer/core/events/mouse_event.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_theme.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
 using ui::mojom::ImeTextSpanThickness;
 using ui::mojom::ImeTextSpanUnderlineStyle;
 
 namespace blink {
+
+namespace {
+
+class CompositionStartDataListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event* event) override {
+    ASSERT_TRUE(event->IsCompositionEvent());
+    data_.push_back(static_cast<CompositionEvent*>(event)->data());
+  }
+
+  const Vector<String>& Data() const LIFETIME_BOUND { return data_; }
+
+ private:
+  Vector<String> data_;
+};
+
+}  // namespace
 
 class InputMethodControllerTest : public EditingTestBase {
  protected:
@@ -3478,6 +3506,161 @@ TEST_F(
   // compositionstart event handler dirties the layout. We should update layout
   // again before getting visible selection to avoid crash.
   Controller().SetCompositionFromExistingText(Vector<ImeTextSpan>(), 6, 11);
+}
+
+TEST_F(InputMethodControllerTest,
+       CompositionStartDataPreservesAcceptedAutofilledText) {
+  auto* const input = To<HTMLInputElement>(
+      InsertHtmlElement("<input id='sample' value='accepted'>", "sample"));
+  input->SetAutofillState(WebAutofillState::kAutofilled);
+  input->SetSelectionRange(0, 8);
+  auto* const listener = MakeGarbageCollected<CompositionStartDataListener>();
+  input->addEventListener(event_type_names::kCompositionstart, listener,
+                          /*use_capture=*/false);
+
+  Controller().SetComposition("x", Vector<ImeTextSpan>(), 1, 1);
+
+  ASSERT_EQ(1u, listener->Data().size());
+  EXPECT_EQ("accepted", listener->Data()[0]);
+}
+
+class InputMethodControllerSelectPreviewTest
+    : public InputMethodControllerTest,
+      public testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         InputMethodControllerSelectPreviewTest,
+                         testing::Bool());
+
+TEST_P(InputMethodControllerSelectPreviewTest,
+       CompositionStartDataExcludesAutofillPreview) {
+  InsertStyleElement(
+      "select { user-select: text !important; "
+      "-webkit-user-modify: read-write !important; }");
+  SetBodyContent(
+      "<input id='trigger'><div id='wrapper'><span>before</span>"
+      "<select id='accepted'><option>accepted</option></select>"
+      "<select id='preview'><option value=''>Choose</option>"
+      "<option value='secret'>Preview secret</option></select>"
+      "<span>after</span></div>");
+  Element* const trigger = GetElementById("trigger");
+  trigger->Focus();
+  To<HTMLSelectElement>(GetElementById("accepted"))
+      ->SetAutofillState(WebAutofillState::kAutofilled);
+  auto* const preview = To<HTMLSelectElement>(GetElementById("preview"));
+  if (GetParam()) {
+    preview->setAttribute(html_names::kSizeAttr, AtomicString("2"));
+  }
+
+  // Select before making the wrapper editable so focus stays on the input.
+  Selection().SetSelection(SelectionInDomTree::Builder()
+                               .SelectAllChildren(*GetElementById("wrapper"))
+                               .Build(),
+                           SetSelectionOptions());
+  GetElementById("wrapper")->setAttribute(html_names::kContenteditableAttr,
+                                          AtomicString("true"));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(trigger, GetDocument().FocusedElement());
+  ASSERT_TRUE(GetFrame().GetEditor().CanEdit());
+  ASSERT_EQ(kWebTextInputTypeText, Controller().TextInputType());
+  const String expected_data = GetFrame().SelectedText().Replace('\n', "");
+  ASSERT_TRUE(expected_data.contains("before"));
+  ASSERT_TRUE(expected_data.contains("accepted"));
+  ASSERT_TRUE(expected_data.contains("after"));
+
+  preview->SetSuggestedValue("secret");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(preview->IsPreviewed());
+  ASSERT_TRUE(preview->Value().empty());
+  Element* const popover = preview->GetAutofillPreviewElement();
+  ASSERT_TRUE(popover);
+  ASSERT_TRUE(popover->GetLayoutObject());
+  ASSERT_EQ("Preview secret", popover->textContent());
+  ASSERT_GT(GetFrame().SelectedText().Replace('\n', "").length(),
+            expected_data.length());
+  auto* const listener = MakeGarbageCollected<CompositionStartDataListener>();
+  trigger->addEventListener(event_type_names::kCompositionstart, listener,
+                            /*use_capture=*/false);
+
+  Controller().SetComposition("x", Vector<ImeTextSpan>(), 1, 1);
+
+  ASSERT_EQ(1u, listener->Data().size());
+  // Ignore block separators from the preview, but preserve ordinary option
+  // text.
+  String data = listener->Data()[0];
+  EXPECT_EQ(expected_data, data.Replace('\n', ""));
+}
+
+class InputMethodControllerTemporalPreviewTest
+    : public InputMethodControllerTest,
+      public testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         InputMethodControllerTemporalPreviewTest,
+                         testing::Bool());
+
+TEST_P(InputMethodControllerTemporalPreviewTest,
+       CompositionStartDataExcludesAutofillPreview) {
+  ScopedInputMultipleFieldsUIWithPointerChecksForTest pointer_checks(false);
+  ScopedInputMultipleFieldsUIForTest multiple_fields_ui(GetParam());
+  ASSERT_EQ(GetParam(), RuntimeEnabledFeatures::InputMultipleFieldsUIEnabled());
+  InsertStyleElement(
+      "input::-webkit-datetime-edit,"
+      "input::-webkit-datetime-edit-fields-wrapper,"
+      "input::-webkit-datetime-edit-day-field,"
+      "input::-webkit-datetime-edit-month-field,"
+      "input::-webkit-datetime-edit-year-field,"
+      "input::-webkit-datetime-edit-text,"
+      "input::-webkit-date-and-time-value {"
+      "  user-select: text !important;"
+      "  -webkit-user-modify: read-write !important;"
+      "}");
+  SetBodyContent(
+      "<input id='trigger'><div id='wrapper'><span>before</span>"
+      "<input id='accepted' type='month' value='2030-01'>"
+      "<input id='month' type='month'><input id='date' type='date'>"
+      "<span>after</span></div>");
+  Element* const trigger = GetElementById("trigger");
+  trigger->Focus();
+  To<HTMLInputElement>(GetElementById("accepted"))
+      ->SetAutofillState(WebAutofillState::kAutofilled);
+  auto* const month = To<HTMLInputElement>(GetElementById("month"));
+  auto* const date = To<HTMLInputElement>(GetElementById("date"));
+  month->SetSuggestedValue("2038-09");
+  date->SetSuggestedValue("2039-10-17");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(month->IsPreviewed());
+  ASSERT_TRUE(date->IsPreviewed());
+  ASSERT_TRUE(month->Value().empty());
+  ASSERT_TRUE(date->Value().empty());
+
+  Selection().SetSelection(SelectionInDomTree::Builder()
+                               .SelectAllChildren(*GetElementById("wrapper"))
+                               .Build(),
+                           SetSelectionOptions());
+  GetElementById("wrapper")->setAttribute(html_names::kContenteditableAttr,
+                                          AtomicString("true"));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(trigger, GetDocument().FocusedElement());
+  ASSERT_TRUE(GetFrame().GetEditor().CanEdit());
+  ASSERT_EQ(kWebTextInputTypeText, Controller().TextInputType());
+  const String selected_text = GetFrame().SelectedText();
+  ASSERT_TRUE(selected_text.contains("2038"));
+  ASSERT_TRUE(selected_text.contains("2039"));
+  auto* const listener = MakeGarbageCollected<CompositionStartDataListener>();
+  trigger->addEventListener(event_type_names::kCompositionstart, listener,
+                            /*use_capture=*/false);
+
+  Controller().SetComposition("x", Vector<ImeTextSpan>(), 1, 1);
+
+  ASSERT_EQ(1u, listener->Data().size());
+  const String& data = listener->Data()[0];
+  EXPECT_TRUE(data.contains("before"));
+  EXPECT_TRUE(data.contains("2030"));
+  EXPECT_TRUE(data.contains("after"));
+  EXPECT_FALSE(data.contains("2038"));
+  EXPECT_FALSE(data.contains("2039"));
 }
 
 TEST_F(InputMethodControllerTest,

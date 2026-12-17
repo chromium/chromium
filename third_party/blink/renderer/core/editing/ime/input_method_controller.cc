@@ -52,6 +52,7 @@
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/ime/edit_context.h"
 #include "third_party/blink/renderer/core/editing/ime/ime_code_point_utils.h"
+#include "third_party/blink/renderer/core/editing/iterators/text_iterator_behavior.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/editing/markers/spell_check_marker.h"
 #include "third_party/blink/renderer/core/editing/markers/suggestion_marker_properties.h"
@@ -1023,8 +1024,12 @@ void InputMethodController::SetComposition(
   // We should send a 'compositionstart' event only when the given text is not
   // empty because this function doesn't create a composition node when the text
   // is empty.
+  // Autofill previews must not be exposed through compositionstart.data.
   if (!HasComposition() &&
-      !DispatchCompositionStartEvent(GetFrame().SelectedText())) {
+      !DispatchCompositionStartEvent(
+          GetFrame().SelectedText(TextIteratorBehavior::Builder()
+                                      .SetSkipsUnselectableContent(true)
+                                      .Build()))) {
     return;
   }
 
