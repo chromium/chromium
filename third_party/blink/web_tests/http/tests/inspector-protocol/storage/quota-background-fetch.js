@@ -38,20 +38,23 @@
           }
 
           if (registration.backgroundFetch) {
-            const bgFetchReg = await registration.backgroundFetch.fetch(
-                'my-fetch', '/inspector-protocol/resources/empty.html');
-            if (bgFetchReg.result === '') {
-              await new Promise(resolve => {
-                const onProgress = () => {
-                  if (bgFetchReg.result !== '') {
-                    bgFetchReg.removeEventListener('progress', onProgress);
-                    resolve();
-                  }
-                };
-                bgFetchReg.addEventListener('progress', onProgress);
-              });
+            let onMessage;
+            const completionPromise = new Promise(resolve => {
+              onMessage = event => {
+                if (typeof event.data === 'string' &&
+                    event.data.startsWith('fetch ')) {
+                  resolve(event.data);
+                }
+              };
+              navigator.serviceWorker.addEventListener('message', onMessage);
+            });
+            try {
+              await registration.backgroundFetch.fetch(
+                  'my-fetch', '/inspector-protocol/resources/empty.html');
+              return await completionPromise;
+            } finally {
+              navigator.serviceWorker.removeEventListener('message', onMessage);
             }
-            return "fetch " + bgFetchReg.result;
           }
           return "no backgroundFetch API";
         } catch (e) {

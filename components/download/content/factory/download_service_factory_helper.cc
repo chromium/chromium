@@ -4,10 +4,12 @@
 
 #include "components/download/content/factory/download_service_factory_helper.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/files/file_path.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/download/content/factory/navigation_monitor_factory.h"
 #include "components/download/content/internal/download_driver_impl.h"
@@ -136,8 +138,12 @@ std::unique_ptr<BackgroundDownloadService> BuildInMemoryDownloadService(
     std::unique_ptr<DownloadClientMap> clients,
     network::NetworkConnectionTracker* network_connection_tracker,
     const base::FilePath& storage_dir,
-    URLLoaderFactoryGetterPtr url_loader_factory_getter) {
+    URLLoaderFactoryGetterPtr url_loader_factory_getter,
+    std::optional<base::TimeDelta> network_startup_delay) {
   auto config = Configuration::CreateFromFinch();
+  if (network_startup_delay.has_value()) {
+    config->network_startup_delay = *network_startup_delay;
+  }
   auto download_factory = std::make_unique<InMemoryDownloadFactory>();
   auto driver = std::make_unique<InMemoryDownloadDriver>(
       std::move(download_factory), std::move(url_loader_factory_getter));

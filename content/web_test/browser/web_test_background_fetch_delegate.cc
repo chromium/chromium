@@ -17,7 +17,7 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "components/download/content/factory/download_service_factory_helper.h"
 #include "components/download/public/background_service/background_download_service.h"
 #include "components/download/public/background_service/clients.h"
@@ -277,19 +277,16 @@ void WebTestBackgroundFetchDelegate::CreateDownloadJob(
     clients->emplace(download::DownloadClient::BACKGROUND_FETCH,
                      std::move(background_fetch_client));
 
-    // Use a ScopedFeatureList to enable and configure the download service as
-    // if done by Finch. We have a strict dependency on it.
-    {
-      base::test::ScopedFeatureList download_service_configuration;
-      download_service_configuration.InitAndEnableFeatureWithParameters(
-          download::kDownloadServiceFeature, {{"start_up_delay_ms", "0"}});
-      SimpleFactoryKey* simple_key =
-          SimpleKeyMap::GetInstance()->GetForBrowserContext(browser_context_);
-      download_service_ = download::BuildInMemoryDownloadService(
-          simple_key, std::move(clients), GetNetworkConnectionTracker(),
-          base::FilePath(),
-          std::make_unique<TestURLLoaderFactoryGetter>(browser_context_));
-    }
+    SimpleFactoryKey* simple_key =
+        SimpleKeyMap::GetInstance()->GetForBrowserContext(browser_context_);
+    // Use a zero startup delay so web tests do not wait for the default
+    // network startup delay (and avoid mutating global FeatureList state while
+    // browser threads are running).
+    download_service_ = download::BuildInMemoryDownloadService(
+        simple_key, std::move(clients), GetNetworkConnectionTracker(),
+        base::FilePath(),
+        std::make_unique<TestURLLoaderFactoryGetter>(browser_context_),
+        base::TimeDelta());
   }
 
   CHECK(fetch_description);

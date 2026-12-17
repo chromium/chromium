@@ -6,10 +6,12 @@
 #define COMPONENTS_DOWNLOAD_CONTENT_FACTORY_DOWNLOAD_SERVICE_FACTORY_HELPER_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "components/download/public/background_service/clients.h"
 #include "components/download/public/background_service/url_loader_factory_getter.h"
 
@@ -50,13 +52,15 @@ std::unique_ptr<BackgroundDownloadService> BuildDownloadService(
     std::unique_ptr<TaskScheduler> task_scheduler);
 
 // Create download service used in incognito mode, without any database or
-// download file IO.
+// download file IO. If `network_startup_delay` is set, it overrides the
+// startup delay from Finch/Configuration.
 std::unique_ptr<BackgroundDownloadService> BuildInMemoryDownloadService(
     SimpleFactoryKey* simple_factory_key,
     std::unique_ptr<DownloadClientMap> clients,
     network::NetworkConnectionTracker* network_connection_tracker,
     const base::FilePath& storage_dir,
-    URLLoaderFactoryGetterPtr url_loader_factory_getter);
+    URLLoaderFactoryGetterPtr url_loader_factory_getter,
+    std::optional<base::TimeDelta> network_startup_delay = std::nullopt);
 
 }  // namespace download
 
