@@ -22,31 +22,46 @@
 #include "ios/web/public/web_state_observer.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "mojo/public/cpp/system/simple_watcher.h"
+#include "url/origin.h"
 
 namespace web {
 
 class WebState;
 
-// Facade class for Mojo. All inputs and outputs are optimized for communication
-// with WebUI pages and hence use JSON format. Must be created used and
-// destroyed on UI thread.
+// Facade class for main-frame Mojo communication. All inputs and outputs use
+// structured JavaScript values. Must be created, used, and destroyed on the UI
+// thread.
 class MojoFacade : public web::WebStateObserver,
                    public web::WebFramesManager::Observer {
  public:
+  // Returns true if `origin` is a valid allowed origin for `MojoFacade`
+  // (non-opaque and not `file:`, since all local `file:///` URLs collapse to a
+  // single shared `url::Origin`).
+  static bool IsValidAllowedOrigin(const url::Origin& origin);
+
   // Constructs MojoFacade. The calling code must retain ownership of
-  // `web_state`, which cannot be null.
-  explicit MojoFacade(WebState* web_state);
+  // `web_state`, which cannot be null. `allowed_origin` must satisfy
+  // `IsValidAllowedOrigin()`.
+  MojoFacade(WebState* web_state, url::Origin allowed_origin);
   ~MojoFacade() override;
+
+  // Returns the single origin this facade is allowed to communicate with.
+  const url::Origin& allowed_origin() const { return allowed_origin_; }
 
   // A listener that polls for messages from a content page to be processed by
   // Mojo.
   void AwaitNextMessage();
 
-  // Handles Mojo message received from WebUI page and invokes `completion` with
-  // `message_id` and the structured `base::Value` response (or a NONE value if
-  // no response value is produced). Every message must have "name" and "args"
-  // keys, where "name" is a string representing the name of Mojo message and
-  // "args" is a dictionary with arguments specific for each message name.
+ private:
+  friend class MojoFacadeTest;
+
+  // Handles Mojo message received from the main frame and invokes `completion`
+  // with `message_id` and the structured `base::Value` response (or a NONE
+  // value if no response value is produced). Returns early without invoking
+  // `completion` if no allowed main frame is attached or `web_state_` is being
+  // destroyed. Every message must have "name" and "args" keys, where "name" is
+  // a string representing the name of Mojo message and "args" is a dictionary
+  // with arguments specific for each message name.
   // Supported message names with their handler methods in parenthesis:
   //   Mojo.bindInterface (HandleMojoBindInterface)
   //   MojoHandle.close (HandleMojoHandleClose)
@@ -58,16 +73,15 @@ class MojoFacade : public web::WebStateObserver,
                          const base::DictValue* message,
                          base::OnceCallback<void(int, base::Value)> completion);
 
- private:
   // Callback for AwaitNextMessage completion.
   void OnAwaitNextMessageCompleted(const std::string& web_frame_id,
                                    const base::Value* value,
                                    NSError* error);
 
   // Connects to specified Mojo interface. Returns MojoResult as a number
-  // (MOJO_RESULT_OK on success, MOJO_RESULT_INVALID_ARGUMENT on failure).
-  // Returns MOJO_RESULT_FAILED_PRECONDITION if no main-frame `InterfaceBinder`
-  // is active.
+  // (MOJO_RESULT_OK on success, MOJO_RESULT_INVALID_ARGUMENT on failure, or
+  // MOJO_RESULT_FAILED_PRECONDITION if no main-frame `InterfaceBinder` is
+  // active).
   // `args` is a dictionary with the following keys:
   //   - "interfaceName" (a string representing an interface name);
   //   - "requestHandle" (a number representing MojoHandle of the interface
@@ -155,16 +169,31 @@ class MojoFacade : public web::WebStateObserver,
                                  const std::string& frame_id,
                                  bool removing_all_frames) override;
 
-  // Returns the main WebFrame for `web_state_`, or nullptr if none.
+  // Returns true if `web_state_` is non-null and not being destroyed.
+  bool HasActiveWebState() const;
+
+  // Returns the active main `WebFrame` matching `allowed_origin_`, or `nullptr`
+  // if no allowed main frame is attached.
   web::WebFrame* GetMainWebFrame() const;
 
-  // Returns the ID of the main WebFrame, or an empty string if none.
-  std::string GetMainFrameId() const;
+  // Returns true if `frame` is a main frame whose security origin is a
+  // non-opaque, non-`file:` origin matching `allowed_origin_`.
+  bool IsAllowedMainFrame(const WebFrame* frame) const;
+
+  // Clears active pipes, watchers, polling state, and pending callbacks.
+  void ResetMojoState();
+
+  // Clears `main_frame_` and resets all active Mojo state.
+  void ResetFrameState();
 
   // WebState backing this facade.
   raw_ptr<WebState> web_state_ = nullptr;
 
-  // Weak pointer to the current main WebFrame.
+  // Allowed origin for this facade.
+  const url::Origin allowed_origin_;
+
+  // Weak pointer to the current main WebFrame, populated only when
+  // `IsAllowedMainFrame()` succeeds.
   base::WeakPtr<WebFrame> main_frame_;
 
   // A mapping of integer handles used by JS, to actual pipe handles used with
