@@ -9,7 +9,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,6 +36,8 @@
 #include "base/process/process_iterator.h"
 #include "chrome/updater/app/server/win/updater_legacy_idl.h"
 #elif BUILDFLAG(IS_LINUX)
+#include <string_view>
+
 #include "base/process/process_iterator.h"
 #endif
 
@@ -417,6 +418,8 @@ void RegisterApp(UpdaterScope scope, const RegistrationRequest& registration);
 void RegisterAppByValue(UpdaterScope scope,
                         const base::DictValue& registration_data);
 
+// Waits up to `TestTimeouts::action_timeout()` for test updater processes
+// (including unlinked executables on Linux) to exit. Returns false on timeout.
 [[nodiscard]] bool WaitForUpdaterExit();
 
 #if BUILDFLAG(IS_WIN)

@@ -127,8 +127,11 @@ std::set<base::FilePath> GetUpdaterDirs() {
     for (const TestUpdaterVersion& version :
          GetRealUpdaterLowerVersions(arch_suffix)) {
       if (base::PathExists(version.updater_setup_path)) {
-        InsertPathAndCanonical(
-            dirs, CanonicalizePath(version.updater_setup_path).DirName());
+        const base::FilePath dir =
+            CanonicalizePath(version.updater_setup_path).DirName();
+        if (!dir.empty()) {
+          dirs.insert(dir.StripTrailingSeparators());
+        }
       }
     }
   }

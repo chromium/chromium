@@ -99,10 +99,13 @@
 #if BUILDFLAG(IS_LINUX)
 #include <unistd.h>
 
+#include "base/containers/span.h"
 #include "base/environment.h"
+#include "base/files/scoped_file.h"
 #include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
-#include "chrome/updater/update_service_internal.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/threading/thread_restrictions.h"
 #include "chrome/updater/util/linux_util.h"
 #include "chrome/updater/util/posix_util.h"
 #endif
@@ -1526,64 +1529,192 @@ TEST(IntegrationTestLinux, UpdaterProcessFilterCanonicalizesSymlinkedTempDir) {
           .Append(updater_name)));
 }
 
+namespace {
+
+// Launches a copy of `/bin/cat` at `exe_path` connected to stdin/stdout pipes.
+// Completes a 1-byte echo handshake so `/proc/<pid>/exe` reflects `exe_path`
+// before `Start()` returns, and keeps the child alive until `CloseStdin()` or
+// destruction.
+class ScopedPipeBlockedProcess {
+ public:
+  ScopedPipeBlockedProcess() = default;
+  ScopedPipeBlockedProcess(const ScopedPipeBlockedProcess&) = delete;
+  ScopedPipeBlockedProcess& operator=(const ScopedPipeBlockedProcess&) = delete;
+  ~ScopedPipeBlockedProcess() { Stop(/*expect_clean_exit=*/false); }
+
+  void Start(const base::FilePath& exe_path) {
+    ASSERT_FALSE(process_.IsValid());
+    ASSERT_TRUE(base::CreateDirectory(exe_path.DirName()));
+    ASSERT_TRUE(base::CopyFile(base::FilePath("/bin/cat"), exe_path));
+    ASSERT_TRUE(base::SetPosixFilePermissions(exe_path, 0755));
+
+    base::ScopedFD stdin_read;
+    base::ScopedFD stdout_write;
+    ASSERT_TRUE(base::CreatePipe(&stdin_read, &stdin_write_fd_));
+    ASSERT_TRUE(base::CreatePipe(&stdout_read_fd_, &stdout_write));
+
+    base::LaunchOptions options;
+    options.kill_on_parent_death = true;
+    options.fds_to_remap.emplace_back(stdin_read.get(), STDIN_FILENO);
+    options.fds_to_remap.emplace_back(stdout_write.get(), STDOUT_FILENO);
+    process_ = base::LaunchProcess(base::CommandLine(exe_path), options);
+    ASSERT_TRUE(process_.IsValid());
+
+    stdin_read.reset();
+    stdout_write.reset();
+
+    ASSERT_TRUE(base::WriteFileDescriptor(stdin_write_fd_.get(),
+                                          std::string_view("x")));
+    char ack = 0;
+    ASSERT_TRUE(
+        base::ReadFromFD(stdout_read_fd_.get(), base::span_from_ref(ack)));
+    ASSERT_EQ(ack, 'x');
+  }
+
+  bool IsRunning() const {
+    return process_.IsValid() &&
+           base::GetParentProcessId(process_.Handle()) ==
+               base::GetCurrentProcId() &&
+           !process_.WaitForExitWithTimeout(base::TimeDelta(), nullptr);
+  }
+
+  void CloseStdin() { stdin_write_fd_.reset(); }
+
+  void WaitForExit() { Stop(/*expect_clean_exit=*/true); }
+
+ private:
+  void Stop(bool expect_clean_exit) {
+    CloseStdin();
+    stdout_read_fd_.reset();
+    if (!process_.IsValid()) {
+      return;
+    }
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_blocking;
+    if (base::GetParentProcessId(process_.Handle()) ==
+        base::GetCurrentProcId()) {
+      const bool exited = process_.WaitForExitWithTimeout(
+          TestTimeouts::action_timeout(), nullptr);
+      if (expect_clean_exit) {
+        EXPECT_TRUE(exited);
+      }
+      if (!exited) {
+        process_.Terminate(-1, /*wait=*/true);
+      }
+    }
+    process_.Close();
+  }
+
+  base::Process process_;
+  base::ScopedFD stdin_write_fd_;
+  base::ScopedFD stdout_read_fd_;
+};
+
+}  // namespace
+
 class IntegrationTestLinuxUser : public IntegrationTest {
  protected:
   void SetUp() override {
     if (IsSystemInstall(GetUpdaterScopeForTesting())) {
-      GTEST_SKIP() << "Direct internal service dialing and /proc/<pid>/exe "
+      GTEST_SKIP() << "User-scope install paths and /proc/<pid>/exe "
                       "inspection require user scope on Linux.";
     }
     IntegrationTest::SetUp();
   }
 };
 
-TEST_F(IntegrationTestLinuxUser, WaitForUpdaterExitDetectsDeletedExecutable) {
-  ASSERT_NO_FATAL_FAILURE(Install());
-  ASSERT_NO_FATAL_FAILURE(ExpectInstalled());
-  ASSERT_TRUE(WaitForUpdaterExit());
-
-  // Use a longer keep-alive window so slow/debug bots have ample margin to
-  // unlink the binary and observe the `" (deleted)"` process before shutdown.
-  ASSERT_NO_FATAL_FAILURE(EnterTestMode(
-      GURL("http://localhost:1234"), GURL("http://localhost:1235"),
-      /*app_logo_url=*/{}, /*event_logging_url=*/{}, base::Minutes(5),
-      /*server_keep_alive_time=*/base::Seconds(5)));
-
-  // Start the internal server (`updater_test --server
-  // --service=update-internal` and its detached `--crash-handler`) and let it
-  // stay alive for the test server keep-alive period.
-  {
-    scoped_refptr<UpdateServiceInternal> service =
-        CreateUpdateServiceInternalProxy(GetUpdaterScopeForTesting());
-    base::RunLoop loop;
-    service->Hello(loop.QuitClosure());
-    loop.Run();
-  }
-
-  const UpdaterProcessFilter filter;
+TEST_F(IntegrationTestLinuxUser, WaitForUpdaterExitBlocksUntilUnlinkedExit) {
+  const std::optional<base::FilePath> install_dir =
+      GetInstallDirectory(UpdaterScope::kUser);
+  ASSERT_TRUE(install_dir);
   const base::FilePath::StringType updater_name =
       GetExecutableRelativePath().BaseName().value();
   const base::FilePath::StringType deleted_updater_name =
       base::StrCat({updater_name, kDeletedExeSuffix});
-  ASSERT_TRUE(IsProcessRunning(updater_name, &filter));
+  const base::FilePath fake_exe =
+      install_dir->Append("1.2.3.4").Append(updater_name);
 
-  // Unlink the running executable, mirroring `UninstallCandidate()`. On Linux,
-  // `/proc/<pid>/exe` gains a " (deleted)" suffix for both the server and its
-  // detached `--crash-handler`.
-  const std::optional<base::FilePath> installed_exe =
-      GetInstalledExecutablePath(GetUpdaterScopeForTesting());
-  ASSERT_TRUE(installed_exe);
-  ASSERT_NO_FATAL_FAILURE(DeleteFile(*installed_exe));
+  ScopedPipeBlockedProcess child;
+  ASSERT_NO_FATAL_FAILURE(child.Start(fake_exe));
+
+  const UpdaterProcessFilter filter;
+  ASSERT_TRUE(IsProcessRunning(updater_name, &filter));
+  ASSERT_TRUE(base::DeleteFile(fake_exe));
   EXPECT_FALSE(IsProcessRunning(updater_name, &filter));
   ASSERT_TRUE(IsProcessRunning(deleted_updater_name, &filter));
 
-  ASSERT_TRUE(WaitForUpdaterExit());
-  EXPECT_FALSE(IsProcessRunning(updater_name, &filter));
-  EXPECT_FALSE(IsProcessRunning(deleted_updater_name, &filter));
+  base::test::TestFuture<bool> wait_result;
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock()}, base::BindOnce(&WaitForUpdaterExit),
+      wait_result.GetCallback());
 
-  ExpectNoCrashes();
-  PrintLog();
-  CopyLog();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, run_loop.QuitClosure(), 2 * TestTimeouts::tiny_timeout());
+  run_loop.Run();
+  EXPECT_FALSE(wait_result.IsReady());
+
+  child.CloseStdin();
+  ASSERT_TRUE(wait_result.Wait());
+  EXPECT_TRUE(wait_result.Get());
+  EXPECT_FALSE(IsProcessRunning(deleted_updater_name, &filter));
+  child.WaitForExit();
+  Clean();
+}
+
+TEST_F(IntegrationTestLinuxUser,
+       WaitForUpdaterExitAndCleanProcessesFilterLauncher) {
+  const base::FilePath::StringType deleted_launcher_name =
+      base::StrCat({kLauncherName, kDeletedExeSuffix});
+  const UpdaterProcessFilter filter;
+
+  // An unrelated `launcher` outside updater install paths must be ignored by
+  // `UpdaterProcessFilter` both before and after unlinking.
+  {
+    base::ScopedTempDir unrelated_dir;
+    ASSERT_TRUE(unrelated_dir.CreateUniqueTempDir());
+    const base::FilePath unrelated_launcher =
+        unrelated_dir.GetPath().Append(kLauncherName);
+    ScopedPipeBlockedProcess unrelated_child;
+    ASSERT_NO_FATAL_FAILURE(unrelated_child.Start(unrelated_launcher));
+
+    EXPECT_TRUE(IsProcessRunning(kLauncherName));
+    EXPECT_FALSE(IsProcessRunning(kLauncherName, &filter));
+    EXPECT_TRUE(WaitForUpdaterExit());
+    ASSERT_NO_FATAL_FAILURE(ExpectCleanProcesses());
+    ASSERT_NO_FATAL_FAILURE(CleanProcesses());
+    EXPECT_TRUE(unrelated_child.IsRunning());
+    EXPECT_TRUE(IsProcessRunning(kLauncherName));
+
+    ASSERT_TRUE(base::DeleteFile(unrelated_launcher));
+    EXPECT_TRUE(IsProcessRunning(deleted_launcher_name));
+    EXPECT_FALSE(IsProcessRunning(deleted_launcher_name, &filter));
+    EXPECT_TRUE(WaitForUpdaterExit());
+    ASSERT_NO_FATAL_FAILURE(ExpectCleanProcesses());
+    ASSERT_NO_FATAL_FAILURE(CleanProcesses());
+    EXPECT_TRUE(unrelated_child.IsRunning());
+    EXPECT_TRUE(IsProcessRunning(deleted_launcher_name));
+
+    unrelated_child.WaitForExit();
+  }
+
+  // A `launcher` at the exact user install path must be matched both live and
+  // unlinked, and terminated by `CleanProcesses()`.
+  {
+    const std::optional<base::FilePath> user_launcher =
+        GetUpdateServiceLauncherPath(UpdaterScope::kUser);
+    ASSERT_TRUE(user_launcher);
+    ScopedPipeBlockedProcess user_launcher_child;
+    ASSERT_NO_FATAL_FAILURE(user_launcher_child.Start(*user_launcher));
+
+    EXPECT_TRUE(IsProcessRunning(kLauncherName, &filter));
+    ASSERT_TRUE(base::DeleteFile(*user_launcher));
+    EXPECT_FALSE(IsProcessRunning(kLauncherName, &filter));
+    ASSERT_TRUE(IsProcessRunning(deleted_launcher_name, &filter));
+
+    ASSERT_NO_FATAL_FAILURE(CleanProcesses());
+    EXPECT_FALSE(user_launcher_child.IsRunning());
+    EXPECT_FALSE(IsProcessRunning(deleted_launcher_name, &filter));
+  }
   Clean();
 }
 #endif  // BUILDFLAG(IS_LINUX)
