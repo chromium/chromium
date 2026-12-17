@@ -2,7 +2,7 @@ Name: OpenH264rs
 Short Name: openh264rs
 URL: https://chromium.googlesource.com/chromium/third_party/openh264rs
 Version: N/A
-Revision: DEPS
+Revision: d623b8e6353593c7bb4e46ecfe005b69c596763f
 Update Mechanism: Autoroll
 License: BSD-3-Clause, BSD-2-Clause
 License File: src/LICENSE_CHROMIUM, src/LICENSE_CISCO
