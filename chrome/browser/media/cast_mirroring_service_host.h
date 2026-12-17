@@ -128,7 +128,9 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
   // content::WebContentsObserver implementation.
   void WebContentsDestroyed() override;
 
-  // Stops the mirroring session and releases its resources.
+  // Stops the mirroring session and releases its resources. Closes the
+  // ResourceProvider connection and every capture connection handed to the
+  // Mirroring Service. Also run on destruction.
   void StopMirroringSession();
 
   // Closes every video and audio capture connection previously handed to the
@@ -234,11 +236,11 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
   base::UnguessableToken ignored_token_ = base::UnguessableToken::Create();
   const media::VideoCaptureParams ignored_params_;
 
-  // Observers for the tab audio loopback streams handed to the Mirroring
-  // Service. The Audio Service closes a loopback stream when its observer
-  // disconnects, so clearing this set revokes tab audio capture.
+  // Observers for the tab and desktop audio streams handed to the Mirroring
+  // Service. The Audio Service closes a stream when its observer disconnects,
+  // so clearing this set revokes audio capture.
   mojo::UniqueReceiverSet<media::mojom::AudioInputStreamObserver>
-      tab_audio_stream_observers_;
+      audio_stream_observers_;
 
   // Notes on order: `offscreen_tab_` needs to be defined after
   // `video_capture_host_`. This guarantees that during class destruction

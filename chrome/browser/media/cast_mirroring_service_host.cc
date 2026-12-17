@@ -98,7 +98,7 @@ static const char* kPassthroughSwitches[]{
 // The Audio Service's CreateLoopbackStream() API requires an observer, but
 // CastMirroringServiceHost does not care about any of the events. The Audio
 // Service closes the stream when the observer disconnects, which is used to
-// revoke tab audio capture (see RevokeCaptureCapabilities()).
+// revoke audio capture (see RevokeCaptureCapabilities()).
 class NoopAudioInputStreamObserver final : public AudioInputStreamObserver {
  public:
   void DidStartRecording() final {}
@@ -234,7 +234,9 @@ CastMirroringServiceHost::CastMirroringServiceHost(
     Observe(GetContents(source_media_id_.web_contents_id));
 }
 
-CastMirroringServiceHost::~CastMirroringServiceHost() = default;
+CastMirroringServiceHost::~CastMirroringServiceHost() {
+  StopMirroringSession();
+}
 
 void CastMirroringServiceHost::Start(
     mojom::SessionParametersPtr session_params,
@@ -385,6 +387,8 @@ void CastMirroringServiceHost::GetVideoEncoderMetricsProvider(
 
 void CastMirroringServiceHost::GetSocketFactory(
     mojo::PendingReceiver<network::mojom::SocketFactory> receiver) {
+  // TODO(crbug.com/593944995): The socket factory is bound to the system
+  // NetworkContext and is not closed when the session stops.
   network::mojom::NetworkContext* context =
       g_browser_process->system_network_context_manager()->GetContext();
   if (context) {
@@ -446,12 +450,11 @@ void CastMirroringServiceHost::CreateAudioStreamForTab(
 
   // The Audio Service requires that something has to be bound to the receive
   // end of the observer message pipe or it will kill the stream. The observer
-  // is kept in `tab_audio_stream_observers_` so the stream can be revoked.
+  // is kept in `audio_stream_observers_` so the stream can be revoked.
   mojo::MessagePipe observer_pipe;
-  tab_audio_stream_observers_.Add(
-      std::make_unique<NoopAudioInputStreamObserver>(),
-      mojo::PendingReceiver<AudioInputStreamObserver>(
-          std::move(observer_pipe.handle1)));
+  audio_stream_observers_.Add(std::make_unique<NoopAudioInputStreamObserver>(),
+                              mojo::PendingReceiver<AudioInputStreamObserver>(
+                                  std::move(observer_pipe.handle1)));
 
   // The following insane glob of code asks the Audio Service to create a
   // loopback stream using the |group_id| as the selector for the tab's audio
@@ -494,6 +497,12 @@ void CastMirroringServiceHost::CreateAudioStreamForDesktop(
 
   const std::string loopback_id(GetDesktopAudioLoopbackDeviceId());
 
+  // The Audio Service closes the stream when the observer disconnects, so
+  // keeping it in `audio_stream_observers_` lets the stream be revoked.
+  mojo::PendingRemote<AudioInputStreamObserver> observer;
+  audio_stream_observers_.Add(std::make_unique<NoopAudioInputStreamObserver>(),
+                              observer.InitWithNewPipeAndPassReceiver());
+
   // This does the mostly the same thing as the similar insane glob of code in
   // the CreateAudioStreamForTab() method. Here, system-wide audio is requested
   // from the platform, and so the CreateInputStream() API is used instead of
@@ -508,7 +517,7 @@ void CastMirroringServiceHost::CreateAudioStreamForDesktop(
           std::move(pipe_to_audio_service.handle1)),
       mojo::PendingRemote<AudioInputStreamClient>(
           std::move(pipe_to_mirroring_service.handle0), 0),
-      mojo::NullRemote(), mojo::NullRemote(), loopback_id, params,
+      std::move(observer), mojo::NullRemote(), loopback_id, params,
       base::UnguessableToken::Create(), total_segments, false, nullptr,
       base::BindOnce(
           [](mojo::PendingRemote<mojom::AudioStreamCreatorClient> requestor,
@@ -544,6 +553,9 @@ void CastMirroringServiceHost::WebContentsDestroyed() {
 }
 
 void CastMirroringServiceHost::StopMirroringSession() {
+  // Close the ResourceProvider so the Mirroring Service can't request new
+  // capture connections or audio streams after the session stops.
+  resource_provider_receiver_.reset();
   RevokeCaptureCapabilities();
   mirroring_service_.reset();
   web_contents_audio_muter_.reset();
@@ -553,7 +565,7 @@ void CastMirroringServiceHost::StopMirroringSession() {
 
 void CastMirroringServiceHost::RevokeCaptureCapabilities() {
   video_capture_host_.AsyncCall(&VideoCaptureHostHolder::Reset);
-  tab_audio_stream_observers_.Clear();
+  audio_stream_observers_.Clear();
 }
 
 void CastMirroringServiceHost::ShowCaptureIndicator() {

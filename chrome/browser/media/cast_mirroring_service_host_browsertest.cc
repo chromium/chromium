@@ -230,6 +230,18 @@ class CastMirroringServiceHostBrowserTest
     return host_ && host_->mirroring_service_.is_bound();
   }
 
+  bool IsResourceProviderBound() const {
+    return host_ && host_->resource_provider_receiver_.is_bound();
+  }
+
+  // Stops the session the same way as when the source tab is closed or the
+  // user stops casting from the tab sharing UI, but keeps the host alive.
+  void StopMirroringSession() { host_->StopMirroringSession(); }
+
+  // Destroys the host without stopping capture first, like a compromised
+  // Mirroring Service that keeps all of its connections open would.
+  void DestroyHost() { host_.reset(); }
+
   // Starts a tab mirroring session, and sets a target playout delay.
   // `media_source_delay` simulates the mirroring delay that is set from a media
   // source when starting a mirroring session, i.e. set by a site-initiated
@@ -615,6 +627,40 @@ IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTest,
 
   StartVideoCapturing();
   StopMirroring();
+}
+
+// Stopping the session must close the ResourceProvider connection, so that a
+// compromised Mirroring Service can't request new capture or audio streams.
+// Regression test for https://crbug.com/593944995.
+IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTest,
+                       StopMirroringSessionClosesResourceProvider) {
+  StartTabMirroring();
+  ASSERT_TRUE(IsResourceProviderBound());
+
+  StopMirroringSession();
+  EXPECT_FALSE(IsMirroringServiceBound());
+  EXPECT_FALSE(IsResourceProviderBound());
+  StopMirroring();
+}
+
+// Destroying the host (e.g. when the Cast route is terminated) must close the
+// video capture and audio connections, even if the Mirroring Service keeps its
+// end of them.
+// Regression test for https://crbug.com/593944995.
+IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTest,
+                       DestroyingHostRevokesCapture) {
+  StartTabMirroring();
+  GetVideoCaptureHost();
+  StartVideoCapturing();
+  std::unique_ptr<MockVideoCaptureObserver> receiver = TakeVideoFrameReceiver();
+  CreateAudioLoopbackStream();
+  audio_stream().FlushForTesting();
+  ASSERT_TRUE(audio_stream().is_connected());
+
+  DestroyHost();
+  WaitForVideoCaptureRevoked(*receiver);
+  EXPECT_TRUE(
+      base::test::RunUntil([&] { return !audio_stream().is_connected(); }));
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
