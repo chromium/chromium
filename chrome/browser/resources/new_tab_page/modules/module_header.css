@@ -35,6 +35,10 @@
 }
 
 :host-context([widget-platform-enabled]) #titleContainer {
+  /* Keep draggable header surfaces in sync with WidgetDragController:
+   * #titleContainer and #headerSpacer start drags; #title, #menuButton,
+   * #actionMenu, and slotted content do not. */
+  cursor: var(--ntp-widget-drag-cursor, inherit);
   height: 24px;
   padding: 0 0 8px 0;
 }
@@ -56,11 +60,17 @@
 }
 
 :host-context([widget-platform-enabled]) #title {
+  cursor: var(--ntp-widget-content-cursor, inherit);
   font-weight: 500;
   margin-inline-end: 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:host-context([widget-platform-enabled]) slot[name='title-icon'],
+:host-context([widget-platform-enabled]) slot[name='title-actions'] {
+  cursor: var(--ntp-widget-content-cursor, inherit);
 }
 
 #headerSpacer {

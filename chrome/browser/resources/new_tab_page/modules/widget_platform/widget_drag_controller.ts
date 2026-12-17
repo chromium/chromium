@@ -38,14 +38,6 @@ const AUTO_SCROLL_MIN_DRAG_PX = 12;
 // timer processes the frame instead.
 const FRAME_FALLBACK_MS = 50;
 
-// Interactive elements inside slotted modules that keep normal pointer clicks
-// instead of initiating a card drag.
-const INTERACTIVE_SELECTOR =
-    'a, button, input, textarea, select, cr-button, cr-icon-button, ' +
-    'cr-chip, cr-action-menu, cr-dialog, cr-checkbox, cr-toggle, ' +
-    'cr-search-field, cr-input, [role="button"], [role="link"], ' +
-    '[role="menuitem"], [role="tab"], [contenteditable="true"]';
-
 export type DragPhase = 'idle'|'lifting'|'lifted'|'dropping';
 
 export interface DragState {
@@ -427,19 +419,15 @@ export class WidgetDragController {
     return this.previewOrder_;
   }
 
-  // Prevent native HTML5 image/element dragging from interfering with
-  // pointer-driven card lifting on non-interactive module surfaces.
+  // Prevent native HTML5 dragging from interfering with pointer-driven card
+  // lifting, while keeping native link, input, and text-selection drags on
+  // non-draggable module content intact.
   onCardDragstart(e: DragEvent) {
     const card = e.currentTarget as HTMLElement;
-    for (const node of e.composedPath()) {
-      if (node === card) {
-        break;
-      }
-      if (node instanceof Element && node.matches('input, textarea')) {
-        return;
-      }
+    if ((this.dragSession_ && this.dragPhase_ !== 'dropping') ||
+        this.canStartDrag_(e, card)) {
+      e.preventDefault();
     }
-    e.preventDefault();
   }
 
   onCardPointerdown(e: PointerEvent) {
@@ -447,18 +435,11 @@ export class WidgetDragController {
       return;
     }
     const card = e.currentTarget as HTMLElement;
-    const key = card.dataset['moduleId'];
+    if (!this.canStartDrag_(e, card)) {
+      return;
+    }
+    const key = card.dataset['moduleId']!;
     const visibleKeys = this.host_.getVisibleKeys();
-    if (!key || visibleKeys.length < 2) {
-      return;
-    }
-    // Resizing from the corner handle is owned by `<ntp-module-wrapper>`.
-    if (card.hasAttribute('resizing') || this.isResizeHandleTarget_(e, card)) {
-      return;
-    }
-    if (this.isInteractiveTarget_(e, card)) {
-      return;
-    }
 
     this.dragSession_ = {
       key,
@@ -580,28 +561,36 @@ export class WidgetDragController {
     });
   }
 
-  private isInteractiveTarget_(e: PointerEvent, card: HTMLElement): boolean {
-    for (const node of e.composedPath()) {
-      if (node === card) {
-        break;
-      }
-      if (node instanceof Element && node.matches(INTERACTIVE_SELECTOR)) {
-        return true;
-      }
+  private canStartDrag_(e: Event, card: HTMLElement): boolean {
+    const key = card.dataset['moduleId'];
+    if (!key || this.host_.getVisibleKeys().length < 2 ||
+        card.hasAttribute('resizing')) {
+      return false;
     }
-    return false;
+    return this.isDraggableTarget_(e, card);
   }
 
-  private isResizeHandleTarget_(e: PointerEvent, card: HTMLElement): boolean {
-    for (const node of e.composedPath()) {
-      if (node === card) {
-        break;
-      }
-      if (node instanceof Element && node.id === 'resizeHandle') {
-        return true;
-      }
+  private isDraggableTarget_(e: Event, card: HTMLElement): boolean {
+    const target = e.composedPath()[0];
+    if (!(target instanceof Element)) {
+      return false;
     }
-    return false;
+    if (target === card) {
+      return true;
+    }
+    const root = target.getRootNode();
+    // Outer frame owned by `<ntp-module-wrapper>` (e.g. `#moduleElement`
+    // padding around the slotted module and `#dragGrip`). Resizing from the
+    // corner handle is owned by `<ntp-module-wrapper>`.
+    if (card.shadowRoot && root === card.shadowRoot) {
+      return !target.closest('#resizeHandle');
+    }
+    // Empty space in a module's shared `<ntp-module-header>` bar. Checking
+    // only `#titleContainer` and `#headerSpacer` keeps `#title` selectable and
+    // excludes `#menuButton`, `#actionMenu`, and slotted icons or actions.
+    return root instanceof ShadowRoot &&
+        root.host.localName === 'ntp-module-header' &&
+        (target.id === 'titleContainer' || target.id === 'headerSpacer');
   }
 
   private suppressNextClick_(): () => void {
@@ -748,6 +737,9 @@ export class WidgetDragController {
     this.draggedKey_ = session.key;
     this.dragPhase_ = 'lifting';
     this.setBodyDragging_(true);
+    // Clear any text selection started before the pointer crossed
+    // DRAG_THRESHOLD_PX.
+    window.getSelection()?.removeAllRanges();
     session.disarmClick = this.suppressNextClick_();
     this.notifyState_();
 

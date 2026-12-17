@@ -57,6 +57,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
   teardown(() => {
     loadTimeData.overrideValues({widgetPlatformRowHeight: origRowHeight});
+    window.getSelection()?.removeAllRanges();
     WindowProxy.setInstance(new WindowProxy());
   });
 
@@ -2038,4 +2039,331 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
     assertNearPx(240, getCard(grid, 'a').getBoundingClientRect().height);
   });
+
+  test('drags from outer frame and module header bar only', async () => {
+    const prevWidgetPlatformEnabled =
+        loadTimeData.valueExists('widgetPlatformEnabled') ?
+        loadTimeData.getBoolean('widgetPlatformEnabled') :
+        false;
+    loadTimeData.overrideValues({widgetPlatformEnabled: true});
+    try {
+      const grid = await createGrid(['a', 'b'], 1280);
+      grid.style.setProperty('--ntp-module-padding', '16px');
+      await microtasksFinished();
+
+      const cardA = getCard(grid, 'a');
+      const cardB = getCard(grid, 'b');
+
+      const shadowRoot = cardA.module!.element.attachShadow({mode: 'open'});
+      const header = document.createElement('ntp-module-header');
+      header.headerText = 'Calendar';
+
+      const titleIcon = document.createElement('img');
+      titleIcon.slot = 'title-icon';
+      const headerActions = document.createElement('div');
+      headerActions.slot = 'title-actions';
+      const updatedSpan = document.createElement('span');
+      updatedSpan.textContent = 'Updated';
+      headerActions.appendChild(updatedSpan);
+      const slottedButton = document.createElement('cr-icon-button');
+      slottedButton.slot = 'title-actions';
+      header.append(titleIcon, headerActions, slottedButton);
+
+      const contentText = document.createElement('p');
+      contentText.textContent = 'Launchpad task title';
+      const emptyContentDiv = document.createElement('div');
+      shadowRoot.append(header, contentText, emptyContentDiv);
+      await microtasksFinished();
+
+      const titleContainer =
+          header.shadowRoot.querySelector<HTMLElement>('#titleContainer');
+      const headerSpacer =
+          header.shadowRoot.querySelector<HTMLElement>('#headerSpacer');
+      assertTrue(!!titleContainer);
+      assertTrue(!!headerSpacer);
+
+      const rectA = cardA.getBoundingClientRect();
+      for (const target
+               of [cardA.$.moduleElement, titleContainer, headerSpacer]) {
+        const startX = rectA.left + 8;
+        const startY = rectA.top + 8;
+        target.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: startX,
+          clientY: startY,
+        }));
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          button: 0,
+          clientX: startX + 20,
+          clientY: startY,
+        }));
+        await flushAnimationFrame();
+        assertTrue(cardA.hasAttribute('drag-floating'));
+        await finishPointerDrag(grid, startX + 20, startY, 'pointercancel');
+        assertFalse(cardA.hasAttribute('drag-floating'));
+      }
+
+      const blockedTargets:
+          Array<{card: ModuleWrapperElement, target: EventTarget}> = [
+            {card: cardB, target: cardB.module!.element},
+            {card: cardA, target: emptyContentDiv},
+            {card: cardA, target: contentText},
+            {card: cardA, target: header.$.title},
+            {card: cardA, target: header.$.menuButton},
+            {card: cardA, target: titleIcon},
+            {card: cardA, target: headerActions},
+            {card: cardA, target: updatedSpan},
+            {card: cardA, target: slottedButton},
+          ];
+      for (const {card, target} of blockedTargets) {
+        const rect = card.getBoundingClientRect();
+        target.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: rect.left + 20,
+          clientY: rect.top + 20,
+        }));
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          button: 0,
+          clientX: rect.left + 250,
+          clientY: rect.top + 20,
+        }));
+        await flushAnimationFrame();
+
+        assertFalse(card.hasAttribute('drag-floating'));
+        assertFalse(!!grid.shadowRoot.querySelector('.drag-placeholder'));
+        assertDeepEquals(['a', 'b'], getVisualOrder(grid));
+        await finishPointerDrag(grid, rect.left + 250, rect.top + 20);
+      }
+    } finally {
+      loadTimeData.overrideValues(
+          {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+    }
+  });
+
+  test(
+      'allows selecting widget text when idle and disables on drag',
+      async () => {
+        const grid = await createGrid(['a', 'b'], 1280);
+        const cardA = getCard(grid, 'a');
+        const textEl = document.createElement('p');
+        textEl.textContent = 'Selectable widget task';
+        const shadowHost = document.createElement('div');
+        const shadowRoot = shadowHost.attachShadow({mode: 'open'});
+        const shadowText = document.createElement('p');
+        shadowText.textContent = 'Shadow widget task';
+        shadowRoot.appendChild(shadowText);
+        cardA.module!.element.append(textEl, shadowHost);
+        await microtasksFinished();
+
+        assertNotEquals('none', getComputedStyle(cardA).userSelect);
+        assertNotEquals('none', getComputedStyle(textEl).userSelect);
+        assertNotEquals('none', getComputedStyle(shadowText).userSelect);
+
+        const selection = window.getSelection();
+        assertTrue(!!selection);
+        const range = document.createRange();
+        range.selectNodeContents(textEl);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        assertEquals('Selectable widget task', selection.toString());
+
+        const shadowRange = document.createRange();
+        shadowRange.selectNodeContents(shadowText);
+        selection.removeAllRanges();
+        selection.addRange(shadowRange);
+        assertEquals('Shadow widget task', selection.toString());
+
+        const rectA = cardA.getBoundingClientRect();
+        cardA.$.moduleElement.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: rectA.left + 8,
+          clientY: rectA.top + 8,
+        }));
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          button: 0,
+          clientX: rectA.left + 28,
+          clientY: rectA.top + 8,
+        }));
+        await flushAnimationFrame();
+        assertTrue(cardA.hasAttribute('drag-floating'));
+        assertEquals('none', document.body.style.userSelect);
+        assertEquals('', selection.toString());
+
+        await finishPointerDrag(grid, rectA.left + 28, rectA.top + 8);
+        assertEquals('', document.body.style.userSelect);
+      });
+
+  test('scopes grab cursor to outer frame and header bar', async () => {
+    const prevWidgetPlatformEnabled =
+        loadTimeData.valueExists('widgetPlatformEnabled') ?
+        loadTimeData.getBoolean('widgetPlatformEnabled') :
+        false;
+    loadTimeData.overrideValues({widgetPlatformEnabled: true});
+    try {
+      const grid = await createGrid(['a', 'b'], 1280);
+      const cardA = getCard(grid, 'a');
+      const cardB = getCard(grid, 'b');
+
+      const shadowRoot = cardA.module!.element.attachShadow({mode: 'open'});
+      const header = document.createElement('ntp-module-header');
+      header.headerText = 'Calendar';
+
+      const titleIcon = document.createElement('img');
+      titleIcon.slot = 'title-icon';
+      const headerActions = document.createElement('div');
+      headerActions.slot = 'title-actions';
+      const updatedSpan = document.createElement('span');
+      updatedSpan.textContent = 'Updated';
+      headerActions.appendChild(updatedSpan);
+      const slottedButton = document.createElement('cr-icon-button');
+      slottedButton.slot = 'title-actions';
+      header.append(titleIcon, headerActions, slottedButton);
+
+      const textEl = document.createElement('p');
+      textEl.textContent = 'Widget text';
+      shadowRoot.append(header, textEl);
+
+      const cardBText = document.createElement('p');
+      cardBText.textContent = 'Other card text';
+      cardB.module!.element.appendChild(cardBText);
+      await microtasksFinished();
+
+      const titleContainer =
+          header.shadowRoot.querySelector<HTMLElement>('#titleContainer');
+      const headerSpacer =
+          header.shadowRoot.querySelector<HTMLElement>('#headerSpacer');
+      const resizeHandle =
+          cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+      assertTrue(!!titleContainer);
+      assertTrue(!!headerSpacer);
+      assertTrue(!!resizeHandle);
+
+      // Idle with 2 cards: grab on card frame and header bar, default/text/
+      // pointer cursors on content and controls.
+      assertEquals('grab', getComputedStyle(cardA).cursor);
+      assertEquals('grab', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('grab', getComputedStyle(titleContainer).cursor);
+      assertEquals('grab', getComputedStyle(headerSpacer).cursor);
+      assertEquals('nwse-resize', getComputedStyle(resizeHandle).cursor);
+      assertEquals('auto', getComputedStyle(cardA.module!.element).cursor);
+      assertEquals('auto', getComputedStyle(textEl).cursor);
+      assertEquals('auto', getComputedStyle(header.$.title).cursor);
+      assertEquals('auto', getComputedStyle(titleIcon).cursor);
+      assertEquals('auto', getComputedStyle(headerActions).cursor);
+      assertEquals('auto', getComputedStyle(updatedSpan).cursor);
+      assertEquals('pointer', getComputedStyle(header.$.menuButton).cursor);
+      assertEquals('pointer', getComputedStyle(slottedButton).cursor);
+
+      // While dragging cardA: grabbing across both cards and their content.
+      const {x, y} = await liftCardOver(grid, 'a', 'b');
+      assertTrue(cardA.hasAttribute('drag-floating'));
+      assertEquals('grabbing', getComputedStyle(cardA).cursor);
+      assertEquals('grabbing', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('grabbing', getComputedStyle(titleContainer).cursor);
+      assertEquals('grabbing', getComputedStyle(textEl).cursor);
+      assertEquals('grabbing', getComputedStyle(cardB).cursor);
+      assertEquals('grabbing', getComputedStyle(cardB.$.moduleElement).cursor);
+      assertEquals('grabbing', getComputedStyle(cardBText).cursor);
+
+      await finishPointerDrag(grid, x, y, 'pointercancel');
+      assertEquals('grab', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('grab', getComputedStyle(titleContainer).cursor);
+      assertEquals('auto', getComputedStyle(textEl).cursor);
+      assertEquals('auto', getComputedStyle(header.$.title).cursor);
+
+      // While resizing cardA: resize cursor applies across both cards (cardB
+      // inherits document.body's cursor set by WidgetResizeController).
+      const {handle, x: rx, y: ry} = await pressResizeHandle(grid, 'a');
+      await moveResizeHandle(handle, rx + 20, ry);
+      assertTrue(cardA.hasAttribute('resizing'));
+      assertEquals('nwse-resize', getComputedStyle(cardA).cursor);
+      assertEquals(
+          'nwse-resize', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('nwse-resize', getComputedStyle(titleContainer).cursor);
+      assertEquals('nwse-resize', getComputedStyle(textEl).cursor);
+      assertEquals(
+          'nwse-resize', getComputedStyle(cardB.$.moduleElement).cursor);
+      assertEquals('nwse-resize', getComputedStyle(cardBText).cursor);
+
+      handle.dispatchEvent(new PointerEvent('pointerup', {
+        button: 0,
+        bubbles: true,
+        composed: true,
+        clientX: rx + 20,
+        clientY: ry,
+        pointerId: 1,
+      }));
+      await waitForDrop(grid);
+      assertFalse(cardA.hasAttribute('resizing'));
+      assertEquals('grab', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('grab', getComputedStyle(cardB.$.moduleElement).cursor);
+
+      // With only 1 visible card (even with trailing slotted element): auto.
+      grid.disabledModules = {all: false, ids: ['b']};
+      grid.appendChild(createElement());
+      await microtasksFinished();
+      assertEquals('auto', getComputedStyle(cardA).cursor);
+      assertEquals('auto', getComputedStyle(cardA.$.moduleElement).cursor);
+      assertEquals('auto', getComputedStyle(titleContainer).cursor);
+    } finally {
+      loadTimeData.overrideValues(
+          {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+    }
+  });
+
+  test(
+      'does not prevent native dragstart on links or module content',
+      async () => {
+        const prevWidgetPlatformEnabled =
+            loadTimeData.valueExists('widgetPlatformEnabled') ?
+            loadTimeData.getBoolean('widgetPlatformEnabled') :
+            false;
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+        try {
+          const grid = await createGrid(['a', 'b'], 1280);
+          const cardA = getCard(grid, 'a');
+          const header = document.createElement('ntp-module-header');
+          header.headerText = 'Calendar';
+          const link = document.createElement('a');
+          link.href = 'https://example.com';
+          link.textContent = 'Event';
+          const textEl = document.createElement('p');
+          textEl.textContent = 'Details';
+          cardA.module!.element.append(header, link, textEl);
+          await microtasksFinished();
+
+          const titleContainer =
+              header.shadowRoot.querySelector<HTMLElement>('#titleContainer');
+          assertTrue(!!titleContainer);
+
+          function dispatchDragstart(target: EventTarget): boolean {
+            const event = new DragEvent('dragstart', {
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+            });
+            target.dispatchEvent(event);
+            return event.defaultPrevented;
+          }
+
+          assertFalse(dispatchDragstart(link));
+          assertFalse(dispatchDragstart(textEl));
+          assertFalse(dispatchDragstart(cardA.module!.element));
+          assertFalse(dispatchDragstart(header.$.title));
+          assertTrue(dispatchDragstart(cardA.$.moduleElement));
+          assertTrue(dispatchDragstart(titleContainer));
+        } finally {
+          loadTimeData.overrideValues(
+              {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+        }
+      });
 });

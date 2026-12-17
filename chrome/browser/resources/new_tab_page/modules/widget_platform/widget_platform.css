@@ -40,12 +40,16 @@
   padding-bottom: 100px;
 }
 
-/* Card sizing, spans and surface styles come from <ntp-module-wrapper>. */
-.grid-item {
-  user-select: none;
-}
-
-.grid-item:not([resizing]) {
+/* Card sizing, spans and surface styles come from <ntp-module-wrapper>.
+ * Show the grab cursor only on the wrapper frame and shared module header
+ * when at least two cards are visible and no drag or resize is active. Leave
+ * text selectable while idle (WidgetDragController disables body user-select
+ * while a drag is active). */
+#grid:not(:has(ntp-module-wrapper[drag-floating],
+    ntp-module-wrapper[resizing]))
+    ntp-module-wrapper.grid-item:not(:only-of-type) {
+  --ntp-widget-content-cursor: auto;
+  --ntp-widget-drag-cursor: grab;
   cursor: grab;
 }
 

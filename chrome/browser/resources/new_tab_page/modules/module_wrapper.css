@@ -222,6 +222,12 @@
   width: 100%;
 }
 
+/* Reset the inherited grab cursor so slotted module content keeps normal
+ * default, text, and interactive cursors while idle. */
+:host([widget-platform-enabled]) #slot {
+  cursor: var(--ntp-widget-content-cursor, inherit);
+}
+
 @media (forced-colors: active) {
   :host([widget-platform-enabled][resizing])::after {
     background-color: transparent;
