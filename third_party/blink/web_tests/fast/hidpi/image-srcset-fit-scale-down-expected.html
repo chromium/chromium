@@ -1,8 +1,10 @@
 <!doctype html>
 <style>
 img {
-  object-fit: scale-down;
-  object-position: 0 0;
+  /* A 400w candidate at the default sizes (100vw) has density 400/100vw,
+     so its density-corrected natural size is exactly 100vw. */
+  width: 100vw;
+  height: 100vw;
 }
 div {
     width: 1000px;

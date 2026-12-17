@@ -5320,6 +5320,14 @@
       status: "stable",
     },
     {
+      // Make object-fit:scale-down use the density-corrected intrinsic size
+      // (CSS) instead of the raw-pixel natural size, so a high-density srcset
+      // candidate scales to its CSS-natural size rather than filling the box.
+      // https://crbug.com/40648128
+      name: "ObjectFitScaleDownUsesDensityCorrectedSize",
+      status: "stable",
+    },
+    {
       name: "OfflineAudioContextIncrementalRendering",
       status: "stable",
     },

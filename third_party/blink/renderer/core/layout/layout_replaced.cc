@@ -59,6 +59,7 @@
 #include "third_party/blink/renderer/platform/geometry/length_functions.h"
 #include "third_party/blink/renderer/platform/geometry/physical_offset.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size_f.h"
 
@@ -392,11 +393,17 @@ PhysicalRect LayoutReplaced::ComputeObjectFitAndPositionRect(
   PhysicalSize object_size = base_content_rect.size;
   switch (object_fit) {
     case EObjectFit::kScaleDown:
-      // Srcset images have an intrinsic size depending on their destination,
-      // but with object-fit: scale-down they need to use the underlying image
-      // src's size. So revert back to the original size in that case.
-      if (auto* image = DynamicTo<LayoutImage>(this)) {
-        scaled_intrinsic_size.Scale(1.0 / image->ImageDevicePixelRatio());
+      // Per CSS, scale-down picks the smaller of the contain concrete object
+      // size and the natural size. For a srcset candidate the natural size
+      // is the density-corrected intrinsic size, which is already what
+      // `sizing_info` reports; scaling it back up to raw pixels makes a
+      // high-density candidate fill boxes where its CSS-natural size would
+      // have been smaller.
+      if (!RuntimeEnabledFeatures::
+              ObjectFitScaleDownUsesDensityCorrectedSizeEnabled()) {
+        if (const auto* image = DynamicTo<LayoutImage>(this)) {
+          scaled_intrinsic_size.Scale(1.0 / image->ImageDevicePixelRatio());
+        }
       }
       [[fallthrough]];
     case EObjectFit::kContain:
