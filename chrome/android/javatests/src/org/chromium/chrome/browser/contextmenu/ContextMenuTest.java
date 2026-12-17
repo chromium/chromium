@@ -29,6 +29,7 @@ import android.graphics.Rect;
 import android.os.Build.VERSION;
 import android.os.Build.VERSION_CODES;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -194,6 +195,10 @@ public class ContextMenuTest {
 
     private static final String[] TEST_FILES =
             new String[] {FILENAME_GIF, FILENAME_PNG, FILENAME_WEBM};
+    // Minimal 1x1 transparent GIF89a image so Android's clipboard preview can decode it.
+    private static final byte[] TEST_GIF_IMAGE_BYTES =
+            Base64.decode(
+                    "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT);
 
     private static final Answer<Object> sCopyIsAllowedByPolicy =
             (invocation) -> {
@@ -1048,7 +1053,6 @@ public class ContextMenuTest {
     @SmallTest
     @Feature({"Browser", "ContextMenu"})
     @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/481444053
-    @DisabledTest(message = "https://crbug.com/443865720")
     public void testCopyImage() throws Throwable {
         doAnswer(sCopyIsAllowedByPolicy)
                 .when(mDataProtectionBridgeMock)
@@ -1059,16 +1063,18 @@ public class ContextMenuTest {
 
         hardcodeTestImageForSharing(TEST_GIF_IMAGE_FILE_EXTENSION);
         Tab tab = mActivityTestRule.getActivityTab();
+        DOMUtils.waitForNonZeroNodeBounds(tab.getWebContents(), "dataUrlIcon");
         // Allow all thread policies temporarily in main thread to avoid
         // DiskWrite and UnBufferedIo violations during copying under
         // emulator environment.
         try (CloseableOnMainThread ignored =
                 CloseableOnMainThread.StrictMode.allowAllThreadPolicies()) {
-            ContextMenuUtils.selectContextMenuItem(
+            mMenuCoordinator = ContextMenuUtils.openContextMenu(tab, "dataUrlIcon");
+            Assert.assertNotNull("Context menu failed to open for dataUrlIcon", mMenuCoordinator);
+            ContextMenuUtils.selectOpenContextMenuItem(
                     InstrumentationRegistry.getInstrumentation(),
-                    mActivityTestRule.getActivity(),
-                    tab,
-                    "dataUrlIcon",
+                    null,
+                    mMenuCoordinator,
                     R.id.contextmenu_copy_image);
         }
 
@@ -1076,7 +1082,9 @@ public class ContextMenuTest {
                 () -> {
                     Criteria.checkThat(
                             Clipboard.getInstance().getImageUri(), Matchers.notNullValue());
-                });
+                },
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
 
         String imageUriString = Clipboard.getInstance().getImageUri().toString();
 
@@ -1580,11 +1588,12 @@ public class ContextMenuTest {
      * @param extension Image file extension.
      */
     private void hardcodeTestImageForSharing(String extension) {
-        // This string just needs to be not empty in order for the code to accept it as valid
-        // image data and generate the temp file for sharing. In the future we could explore
-        // transcoding the actual test image from png to jpeg to make the test more realistic.
-        String mockImageData = "randomdata";
-        byte[] mockImageByteArray = mockImageData.getBytes();
+        // Use valid GIF bytes when copying to clipboard so Android's clipboard preview loader
+        // can decode the image without failing.
+        byte[] mockImageByteArray =
+                TEST_GIF_IMAGE_FILE_EXTENSION.equals(extension)
+                        ? TEST_GIF_IMAGE_BYTES
+                        : "randomdata".getBytes();
         // See function javadoc for more context.
         ContextMenuNativeDelegateImpl.setHardcodedImageBytesForTesting(
                 mockImageByteArray, extension);
