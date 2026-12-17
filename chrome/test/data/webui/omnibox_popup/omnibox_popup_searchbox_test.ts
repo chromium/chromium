@@ -2000,7 +2000,7 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertEquals('', input.value);
   });
 
-  test('ClearingUserTextClosesDropdown', async () => {
+  test('ClearingUserTextQueriesAutocomplete', async () => {
     // Focus the omnibox on the New Tab Page and type some text.
     callbackRouter.setInputState(createDefaultOmniboxInputState({
       sequenceNumber: 5,
@@ -2031,14 +2031,69 @@ suite('OmniboxPopupSearchboxTest', function() {
         {inputType: 'deleteContentBackward', bubbles: true, composed: true}));
     await microtasksFinished();
 
-    // The dropdown closes, and no zero-prefix suggestions are queried.
-    assertFalse(searchbox.dropdownIsVisible);
-    assertEquals(null, searchbox.result);
+    // Like the Views omnibox, autocomplete runs for the empty input. It isn't
+    // a zero-prefix query, and the result isn't cleared.
     assertEquals(1, handler.getCallCount('onInputCleared'));
-    assertEquals(1, testProxy.handler.getCallCount('stopAutocomplete'));
-    // `clearResult` is true, so the matches are cleared.
-    assertTrue(testProxy.handler.getArgs('stopAutocomplete')[0]);
+    assertEquals(0, testProxy.handler.getCallCount('stopAutocomplete'));
+    assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+    const [, , queriedInput, , , , isOnFocus] =
+        testProxy.handler.getArgs('queryAutocomplete')[0];
+    assertEquals('', queriedInput);
+    assertFalse(isOnFocus);
+
+    // A result without matches closes the dropdown if it doesn't allow showing
+    // the "+" button (e.g. the "Show AI Mode button" setting is off).
+    testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+      queryId: searchbox.activeQueryId,
+      input: '',
+      matches: [],
+      showPopupWithoutMatches: false,
+    }));
+    await microtasksFinished();
+    assertFalse(searchbox.dropdownIsVisible);
+  });
+
+  test('CuttingAllTextQueriesAutocomplete', async () => {
+    callbackRouter.setInputState(createDefaultOmniboxInputState({
+      sequenceNumber: 8,
+      text: 'hello',
+      selection: {start: 0, end: 5},
+      isFocused: true,
+    }));
+    await microtasksFinished();
+    testProxy.handler.reset();
+
+    searchbox.$.input.dispatchEvent(new ClipboardEvent(
+        'cut', {bubbles: true, cancelable: true, composed: true}));
+    await microtasksFinished();
+
+    // Like deleting all of the text, cutting it queries autocomplete for the
+    // empty input, so that the dropdown can still show the "+" button.
+    assertEquals('', searchbox.$.input.inputElement.value);
+    assertEquals(0, testProxy.handler.getCallCount('stopAutocomplete'));
+    assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+    const [, , queriedInput, , , , isOnFocus] =
+        testProxy.handler.getArgs('queryAutocomplete')[0];
+    assertEquals('', queriedInput);
+    assertFalse(isOnFocus);
+  });
+
+  test('ClearingUserTextBeforeInputStateClearsMatches', async () => {
+    // Type some text and delete it before the initial input state arrives.
+    const input = searchbox.$.input.inputElement;
+    input.value = 'a';
+    input.dispatchEvent(new InputEvent(
+        'input', {inputType: 'insertText', bubbles: true, composed: true}));
+    await microtasksFinished();
+    input.value = '';
+    input.dispatchEvent(new InputEvent(
+        'input',
+        {inputType: 'deleteContentBackward', bubbles: true, composed: true}));
+    await microtasksFinished();
+
+    // Like typed text, the empty input isn't queried yet.
     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+    assertEquals(1, testProxy.handler.getCallCount('stopAutocomplete'));
   });
 
   test('SetInputState_ExecutesDeferredFocusOnVisibilityChange', async () => {
@@ -6295,6 +6350,51 @@ suite('OmniboxPopupSearchboxTest', function() {
        assertDeepEquals(kDefaultSelection, localSearchbox.selection);
      });
 
+     test('ClearingUserTextKeepsContextEntrypoint', async () => {
+       testProxy.page.updateAimPopupEligibility(true);
+       callbackRouter.setInputState(createDefaultOmniboxInputState({
+         sequenceNumber: 5,
+         isFocused: true,
+       }));
+       await microtasksFinished();
+
+       // Type some text, then delete it.
+       const input = localSearchbox.$.input.inputElement;
+       input.value = 'a';
+       input.dispatchEvent(new InputEvent(
+           'input', {inputType: 'insertText', bubbles: true, composed: true}));
+       await microtasksFinished();
+       testProxy.handler.reset();
+       input.value = '';
+       input.dispatchEvent(new InputEvent('input', {
+         inputType: 'deleteContentBackward',
+         bubbles: true,
+         composed: true,
+       }));
+       await microtasksFinished();
+
+       // Autocomplete runs for the empty input instead of being stopped.
+       assertEquals(0, testProxy.handler.getCallCount('stopAutocomplete'));
+       assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+       const [, , queriedInput, , , , isOnFocus] =
+           testProxy.handler.getArgs('queryAutocomplete')[0];
+       assertEquals('', queriedInput);
+       assertFalse(isOnFocus);
+       assertNotEquals(-1, localSearchbox.activeQueryId);
+
+       // The result for the empty input has no matches, but the dropdown shows
+       // the "+" button, like the classic popup.
+       testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+         queryId: localSearchbox.activeQueryId,
+         input: '',
+         matches: [],
+         showPopupWithoutMatches: true,
+       }));
+       await microtasksFinished();
+       assertTrue(localSearchbox.dropdownIsVisible);
+       assertTrue(!!getContextualEntrypointButton(localSearchbox));
+     });
+
      test('DropdownHiddenWhenAskGShowChipDisabledAndNoMatches', async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({composeboxShowChip: false});
@@ -9122,7 +9222,10 @@ suite('OmniboxPopupSearchboxTest', function() {
 
      assertTrue(drop.defaultPrevented);
      assertEquals('', input.value);
-     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+     // Like other edits that clear the input, autocomplete runs for the empty
+     // input, so that the dropdown can still show the "+" button.
+     assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+     assertEquals('', testProxy.handler.getArgs('queryAutocomplete')[0][2]);
      assertEquals(1, handler.getCallCount('onInputCleared'));
 
      await undo();
