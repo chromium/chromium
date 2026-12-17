@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -17,7 +16,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -351,8 +349,7 @@ v8::Local<v8::Value> V8ValueConverterImpl::ToArrayBuffer(
          isolate->GetCurrentContext());
   v8::Local<v8::ArrayBuffer> buffer =
       v8::ArrayBuffer::New(isolate, value.size());
-  std::ranges::copy(value,
-                    static_cast<uint8_t*>(buffer->GetBackingStore()->Data()));
+  base::span(buffer->MutableByteSpan().value()).copy_from(value);
   return buffer;
 }
 
@@ -514,11 +511,8 @@ std::unique_ptr<base::Value> V8ValueConverterImpl::FromV8ArrayBuffer(
   }
 
   if (val->IsArrayBuffer()) {
-    auto array_buffer = val.As<v8::ArrayBuffer>();
-    const auto* data = static_cast<const uint8_t*>(array_buffer->Data());
-    const size_t byte_length = array_buffer->ByteLength();
     return base::Value::ToUniquePtrValue(
-        base::Value(UNSAFE_TODO(base::span(data, byte_length))));
+        base::Value(base::span(val.As<v8::ArrayBuffer>()->ByteSpan())));
   }
   if (val->IsArrayBufferView()) {
     v8::Local<v8::ArrayBufferView> view = val.As<v8::ArrayBufferView>();

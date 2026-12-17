@@ -9,11 +9,13 @@
 
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
-#include "base/compiler_specific.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/containers/span_reader.h"
 #include "base/memory/ptr_util.h"
 #include "base/values.h"
 #include "content/common/android/gin_java_bridge_value.h"
@@ -70,8 +72,7 @@ class TypedArraySerializer {
   virtual ~TypedArraySerializer() {}
   static std::unique_ptr<TypedArraySerializer> Create(
       v8::Local<v8::TypedArray> typed_array);
-  virtual void serializeTo(uint8_t* data,
-                           size_t data_length,
+  virtual void serializeTo(base::span<const uint8_t> data,
                            base::ListValue* out) = 0;
 
  protected:
@@ -81,61 +82,56 @@ class TypedArraySerializer {
 template <typename ElementType, typename ListType>
 class TypedArraySerializerImpl : public TypedArraySerializer {
  public:
-  static std::unique_ptr<TypedArraySerializer> Create(
-      v8::Local<v8::TypedArray> typed_array) {
+  static std::unique_ptr<TypedArraySerializer> Create() {
     return base::WrapUnique(
-        new TypedArraySerializerImpl<ElementType, ListType>(typed_array));
+        new TypedArraySerializerImpl<ElementType, ListType>());
   }
 
   TypedArraySerializerImpl(const TypedArraySerializerImpl&) = delete;
   TypedArraySerializerImpl& operator=(const TypedArraySerializerImpl&) = delete;
 
-  void serializeTo(uint8_t* data,
-                   size_t data_length,
+  void serializeTo(base::span<const uint8_t> data,
                    base::ListValue* out) override {
-    DCHECK_EQ(data_length, typed_array_->Length() * sizeof(ElementType));
-    for (ElementType *element = reinterpret_cast<ElementType*>(data),
-                     *end = UNSAFE_TODO(element + typed_array_->Length());
-         element != end; UNSAFE_TODO(++element)) {
+    base::SpanReader reader(data);
+    while (std::optional<ElementType> element =
+               reader.ReadNativeEndian<ElementType>()) {
       // Serialize the uint32 value as the binary type since base::Value
       // supports only int for the integer type, and the uint8 and the uint16
       // with Base::Value since they fit into int.
-      if (std::is_same<ElementType, uint32_t>::value) {
+      if constexpr (std::is_same_v<ElementType, uint32_t>) {
         out->Append(base::Value::FromUniquePtrValue(
             GinJavaBridgeValue::CreateUInt32Value(*element)));
       } else {
         out->Append(base::Value(ListType(*element)));
       }
     }
+    CHECK_EQ(reader.remaining(), 0u);
   }
 
  private:
-  explicit TypedArraySerializerImpl(v8::Local<v8::TypedArray> typed_array)
-      : typed_array_(typed_array) {}
-
-  v8::Local<v8::TypedArray> typed_array_;
+  TypedArraySerializerImpl() = default;
 };
 
 // static
 std::unique_ptr<TypedArraySerializer> TypedArraySerializer::Create(
     v8::Local<v8::TypedArray> typed_array) {
   if (typed_array->IsInt8Array()) {
-    return TypedArraySerializerImpl<int8_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<int8_t, int>::Create();
   } else if (typed_array->IsUint8Array() ||
              typed_array->IsUint8ClampedArray()) {
-    return TypedArraySerializerImpl<uint8_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<uint8_t, int>::Create();
   } else if (typed_array->IsInt16Array()) {
-    return TypedArraySerializerImpl<int16_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<int16_t, int>::Create();
   } else if (typed_array->IsUint16Array()) {
-    return TypedArraySerializerImpl<uint16_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<uint16_t, int>::Create();
   } else if (typed_array->IsInt32Array()) {
-    return TypedArraySerializerImpl<int32_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<int32_t, int>::Create();
   } else if (typed_array->IsUint32Array()) {
-    return TypedArraySerializerImpl<uint32_t, int>::Create(typed_array);
+    return TypedArraySerializerImpl<uint32_t, int>::Create();
   } else if (typed_array->IsFloat32Array()) {
-    return TypedArraySerializerImpl<float, double>::Create(typed_array);
+    return TypedArraySerializerImpl<float, double>::Create();
   } else if (typed_array->IsFloat64Array()) {
-    return TypedArraySerializerImpl<double, double>::Create(typed_array);
+    return TypedArraySerializerImpl<double, double>::Create();
   }
   NOTREACHED();
 }
@@ -151,10 +147,10 @@ bool GinJavaBridgeValueConverter::FromV8ArrayBuffer(
     return true;
   }
 
-  base::span<uint8_t> data;
+  base::span<const uint8_t> data;
   gin::ArrayBufferView view;
   if (ConvertFromV8(isolate, value.As<v8::ArrayBufferView>(), &view)) {
-    data = view.span();
+    data = std::as_const(view).span();
   }
   if (data.empty()) {
     *out = GinJavaBridgeValue::CreateUndefinedValue();
@@ -164,7 +160,7 @@ bool GinJavaBridgeValueConverter::FromV8ArrayBuffer(
   base::ListValue result;
   std::unique_ptr<TypedArraySerializer> serializer(
       TypedArraySerializer::Create(value.As<v8::TypedArray>()));
-  serializer->serializeTo(data.data(), data.size(), &result);
+  serializer->serializeTo(data, &result);
   *out = std::make_unique<base::Value>(std::move(result));
   return true;
 }

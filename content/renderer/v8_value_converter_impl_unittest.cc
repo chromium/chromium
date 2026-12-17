@@ -10,7 +10,6 @@
 #include <cmath>
 #include <memory>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
@@ -1255,8 +1254,8 @@ TEST_F(V8ValueConverterImplTest, StrategyBypass) {
   const char kExampleData[] = {1, 2, 3, 4, 5};
   v8::Local<v8::ArrayBuffer> array_buffer(
       v8::ArrayBuffer::New(isolate_, sizeof(kExampleData)));
-  UNSAFE_TODO(memcpy(array_buffer->GetBackingStore()->Data(), kExampleData,
-                     sizeof(kExampleData)));
+  base::span(array_buffer->MutableByteSpan().value())
+      .copy_from(base::as_byte_span(kExampleData));
   std::unique_ptr<base::Value> binary_value(
       converter.FromV8Value(array_buffer, context));
   ASSERT_TRUE(binary_value);
