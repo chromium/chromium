@@ -754,4 +754,108 @@ TEST_F(CredentialListMediatorTest,
       matchesServiceIdentifiers:@[ serviceIdentifierEvilSuffix ]]);
 }
 
+// Tests that `forTextToInsert` suppresses `showNewPasswordOption` in both
+// `presentCredentials` and `updateResultsWithFilter:` even when password
+// creation is enabled and `serviceIdentifiers` is non-empty.
+TEST_F(CredentialListMediatorTest, ForTextToInsertSuppressesNewPasswordOption) {
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  NSString* saving_enabled_key =
+      AppGroupUserDefaultsCredentialProviderSavingPasswordsEnabled();
+  id<NSObject> previous_value = [user_defaults objectForKey:saving_enabled_key];
+  [user_defaults setObject:@YES forKey:saving_enabled_key];
+
+  MockCredentialResponseHandler* credential_response_handler =
+      [[MockCredentialResponseHandler alloc] init];
+  ArchivableCredential* credential = TestPasswordCredential();
+  id<CredentialListUIHandler> ui_handler = UIHandlerWithCredential(nil);
+  id<CredentialStore> credential_store =
+      [[MockCredentialStore alloc] initWithCredentials:@[ credential ]];
+  MockCredentialListConsumer* consumer =
+      [[MockCredentialListConsumer alloc] init];
+
+  CredentialListMediator* mediator = [[CredentialListMediator alloc]
+               initWithConsumer:consumer
+                      UIHandler:ui_handler
+                credentialStore:credential_store
+             serviceIdentifiers:ServiceIdentifierWithName(
+                                    credential.serviceName)
+      credentialResponseHandler:credential_response_handler
+                forTextToInsert:YES];
+
+  __block bool block_wait_completed = false;
+  __block bool received_show_new_password_option = true;
+  consumer.presentSuggestedCredentialsBlock =
+      ^(NSArray<id<Credential>>* suggested, NSArray<id<Credential>>* all,
+        BOOL showSearchBar, BOOL showNewPasswordOption) {
+        EXPECT_EQ(suggested.count, 1u);
+        EXPECT_EQ(all.count, 1u);
+        EXPECT_TRUE(showSearchBar);
+        received_show_new_password_option = showNewPasswordOption;
+        block_wait_completed = true;
+      };
+
+  [mediator fetchCredentials];
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForFileOperationTimeout, ^BOOL {
+    return block_wait_completed;
+  }));
+  EXPECT_FALSE(received_show_new_password_option);
+
+  // Verify `updateResultsWithFilter:` suppresses `showNewPasswordOption` for
+  // both empty and non-empty filters.
+  received_show_new_password_option = true;
+  [consumer.delegate updateResultsWithFilter:@""];
+  EXPECT_FALSE(received_show_new_password_option);
+
+  received_show_new_password_option = true;
+  [consumer.delegate updateResultsWithFilter:@"example"];
+  EXPECT_FALSE(received_show_new_password_option);
+
+  if (previous_value) {
+    [user_defaults setObject:previous_value forKey:saving_enabled_key];
+  } else {
+    [user_defaults removeObjectForKey:saving_enabled_key];
+  }
+}
+
+// Tests that `forTextToInsert` triggers `showEmptyCredentials` when the store
+// has no saved passwords, even when password creation is enabled and
+// `serviceIdentifiers` is non-empty.
+TEST_F(CredentialListMediatorTest,
+       ForTextToInsertShowsEmptyCredentialsWhenStoreIsEmpty) {
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  NSString* saving_enabled_key =
+      AppGroupUserDefaultsCredentialProviderSavingPasswordsEnabled();
+  id<NSObject> previous_value = [user_defaults objectForKey:saving_enabled_key];
+  [user_defaults setObject:@YES forKey:saving_enabled_key];
+
+  MockCredentialResponseHandler* credential_response_handler =
+      [[MockCredentialResponseHandler alloc] init];
+  MockCredentialListUIHandler* ui_handler =
+      [[MockCredentialListUIHandler alloc] initWithAllowedCredentials:nil
+                                               relyingPartyIdentifier:nil];
+  id<CredentialStore> credential_store =
+      [[MockCredentialStore alloc] initWithCredentials:@[]];
+  MockCredentialListConsumer* consumer =
+      [[MockCredentialListConsumer alloc] init];
+
+  CredentialListMediator* mediator = [[CredentialListMediator alloc]
+               initWithConsumer:consumer
+                      UIHandler:ui_handler
+                credentialStore:credential_store
+             serviceIdentifiers:ServiceIdentifierWithName(@"example.com")
+      credentialResponseHandler:credential_response_handler
+                forTextToInsert:YES];
+
+  [mediator fetchCredentials];
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForFileOperationTimeout, ^BOOL {
+    return ui_handler.showEmptyCredentialsCalled;
+  }));
+
+  if (previous_value) {
+    [user_defaults setObject:previous_value forKey:saving_enabled_key];
+  } else {
+    [user_defaults removeObjectForKey:saving_enabled_key];
+  }
+}
+
 }  // namespace credential_provider_extension

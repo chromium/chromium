@@ -14,6 +14,8 @@
 
 @property(nonatomic, readonly) NSString* relyingPartyIdentifier;
 
+@property(nonatomic, assign) BOOL showEmptyCredentialsCalled;
+
 - (instancetype)initWithAllowedCredentials:(NSArray<NSData*>*)allowedCredentials
                     relyingPartyIdentifier:(NSString*)relyingPartyIdentifier;
 

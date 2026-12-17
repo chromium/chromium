@@ -40,7 +40,7 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
                                                UITableViewDataSource>
 
 // Current credential.
-@property(nonatomic, weak) id<Credential> credential;
+@property(nonatomic, strong) id<Credential> credential;
 
 // Current clear password or nil (while locked).
 @property(nonatomic, copy) NSString* clearPassword;
@@ -54,11 +54,12 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
 - (instancetype)initForTextToInsert:(BOOL)forTextToInsert {
   self = [super initWithStyle:UITableViewStyleInsetGrouped];
   if (self) {
-    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
     _forTextToInsert = forTextToInsert;
   }
   return self;
 }
+
+#pragma mark - UIViewController
 
 - (void)viewDidLoad {
   [super viewDidLoad];
@@ -71,14 +72,33 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
   appearance.backgroundColor = backgroundColor;
   self.navigationItem.standardAppearance = appearance;
   self.navigationItem.scrollEdgeAppearance = appearance;
-  self.navigationItem.rightBarButtonItem = [self navigationEnterButton];
+  self.navigationItem.rightBarButtonItem = self.forTextToInsert
+                                               ? [self navigationCancelButton]
+                                               : [self navigationEnterButton];
   self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
 
   NSNotificationCenter* defaultCenter = [NSNotificationCenter defaultCenter];
   [defaultCenter addObserver:self
                     selector:@selector(hidePassword)
+                        name:UIApplicationWillResignActiveNotification
+                      object:nil];
+  [defaultCenter addObserver:self
+                    selector:@selector(hidePassword)
+                        name:NSExtensionHostWillResignActiveNotification
+                      object:nil];
+  [defaultCenter addObserver:self
+                    selector:@selector(hidePassword)
                         name:UIApplicationDidEnterBackgroundNotification
                       object:nil];
+  [defaultCenter addObserver:self
+                    selector:@selector(hidePassword)
+                        name:NSExtensionHostDidEnterBackgroundNotification
+                      object:nil];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+  [super viewWillDisappear:animated];
+  [self hidePassword];
 }
 
 #pragma mark - CredentialDetailsConsumer
@@ -99,6 +119,8 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
 
 - (UITableViewCell*)tableView:(UITableView*)tableView
         cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+  BOOL forTextToInsert = self.forTextToInsert;
+  id<Credential> credential = self.credential;
   RowIdentifier rowIdentifier = [self rowIdentifier:indexPath.row];
   if (rowIdentifier == RowIdentifier::RowIdentifierNote) {
     PasswordNoteCell* cell =
@@ -108,8 +130,26 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
                                      reuseIdentifier:PasswordNoteCell.reuseID];
     }
     [cell configureCell];
-    cell.textView.text = self.credential.note;
-    cell.textView.editable = NO;
+    NSString* note = credential.note;
+    UITextView* textView = cell.textView;
+    textView.text = note;
+    textView.editable = NO;
+    // Disable text view interaction in text-to-insert mode so tapping the note
+    // row triggers table view selection instead of text selection.
+    textView.userInteractionEnabled = !forTextToInsert;
+    if (forTextToInsert && note.length > 0) {
+      cell.isAccessibilityElement = YES;
+      cell.accessibilityLabel = cell.textLabel.text;
+      cell.accessibilityValue = note;
+      cell.accessibilityTraits |= UIAccessibilityTraitButton;
+      cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    } else {
+      cell.isAccessibilityElement = NO;
+      cell.accessibilityLabel = nil;
+      cell.accessibilityValue = nil;
+      cell.accessibilityTraits &= ~UIAccessibilityTraitButton;
+      cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    }
     return cell;
   }
 
@@ -122,31 +162,43 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
 
   cell.textLabel.textColor = [UIColor colorNamed:kTextPrimaryColor];
   cell.detailTextLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
-  cell.accessibilityTraits |= UIAccessibilityTraitButton;
 
+  BOOL isInsertableRow = NO;
   switch (rowIdentifier) {
-    case RowIdentifier::RowIdentifierURL:
+    case RowIdentifier::RowIdentifierURL: {
+      NSString* serviceIdentifier = credential.serviceIdentifier;
       cell.accessoryView = nil;
       cell.textLabel.text = CredentialProviderDetailsUrlString();
-      cell.detailTextLabel.text = self.credential.serviceIdentifier;
+      cell.detailTextLabel.text = serviceIdentifier;
+      isInsertableRow = serviceIdentifier.length > 0;
       break;
-    case RowIdentifier::RowIdentifierUsername:
+    }
+    case RowIdentifier::RowIdentifierUsername: {
+      NSString* username = credential.username;
       cell.accessoryView = nil;
       cell.textLabel.text = CredentialProviderDetailsUsernameString();
-      cell.detailTextLabel.text = self.credential.username;
+      cell.detailTextLabel.text = username;
+      isInsertableRow = username.length > 0;
       break;
+    }
     case RowIdentifier::RowIdentifierPassword:
-      cell.accessoryView = [self passwordIconButton];
+      // Hide the reveal accessory in text-to-insert mode to avoid accidental
+      // plaintext password insertion from mis-tapping the small icon.
+      cell.accessoryView = forTextToInsert ? nil : [self passwordIconButton];
       cell.textLabel.text = CredentialProviderDetailsPasswordString();
       cell.detailTextLabel.text = [self password];
+      isInsertableRow = credential.password.length > 0;
       break;
     case RowIdentifier::RowIdentifierNote:
       break;
-    case RowIdentifier::RowIdentifierUserDisplayName:
+    case RowIdentifier::RowIdentifierUserDisplayName: {
+      NSString* userDisplayName = credential.userDisplayName;
       cell.accessoryView = nil;
       cell.textLabel.text = CredentialProviderDetailsUserDisplayNameString();
-      cell.detailTextLabel.text = self.credential.userDisplayName;
+      cell.detailTextLabel.text = userDisplayName;
+      isInsertableRow = userDisplayName.length > 0;
       break;
+    }
     case RowIdentifier::RowIdentifierCreationDate:
       cell.accessoryView = nil;
       cell.textLabel.text = CredentialProviderDetailsShowCreationDateString();
@@ -156,6 +208,14 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
       break;
   }
 
+  if (!forTextToInsert || isInsertableRow) {
+    cell.accessibilityTraits |= UIAccessibilityTraitButton;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+  } else {
+    cell.accessibilityTraits &= ~UIAccessibilityTraitButton;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+  }
+
   return cell;
 }
 
@@ -163,6 +223,12 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
 
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
+  if (self.forTextToInsert) {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    [self insertTextForRowIdentifier:[self rowIdentifier:indexPath.row]];
+    return;
+  }
+
   // Callout menu don't show up in the extension in iOS13, even
   // though you can find it in the View Hierarchy. Using custom one.
   UITableViewCell* cell = [tableView cellForRowAtIndexPath:indexPath];
@@ -231,6 +297,49 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
                  : RowIdentifier::RowIdentifierNote;
     default:
       return RowIdentifier::NumRows;
+  }
+}
+
+// Notifies the delegate to insert the text associated with `rowIdentifier`.
+- (void)insertTextForRowIdentifier:(RowIdentifier)rowIdentifier {
+  id<Credential> credential = self.credential;
+  switch (rowIdentifier) {
+    case RowIdentifier::RowIdentifierURL: {
+      NSString* serviceIdentifier = credential.serviceIdentifier;
+      if (serviceIdentifier.length > 0) {
+        [self.delegate userSelectedTextToInsert:serviceIdentifier];
+      }
+      break;
+    }
+    case RowIdentifier::RowIdentifierUsername: {
+      NSString* username = credential.username;
+      if (username.length > 0) {
+        [self.delegate userSelectedTextToInsert:username];
+      }
+      break;
+    }
+    case RowIdentifier::RowIdentifierPassword:
+      if (credential.password.length > 0) {
+        [self.delegate userSelectedPasswordToInsertForCredential:credential];
+      }
+      break;
+    case RowIdentifier::RowIdentifierNote: {
+      NSString* note = credential.note;
+      if (note.length > 0) {
+        [self.delegate userSelectedTextToInsert:note];
+      }
+      break;
+    }
+    case RowIdentifier::RowIdentifierUserDisplayName: {
+      NSString* userDisplayName = credential.userDisplayName;
+      if (userDisplayName.length > 0) {
+        [self.delegate userSelectedTextToInsert:userDisplayName];
+      }
+      break;
+    }
+    case RowIdentifier::RowIdentifierCreationDate:
+    case RowIdentifier::NumRows:
+      break;
   }
 }
 
@@ -366,13 +475,28 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
   if (self.clearPassword) {
     self.clearPassword = nil;
     [self updatePasswordRow];
-  } else {
-    [self.delegate unlockPasswordForCredential:self.credential
-                             completionHandler:^(NSString* password) {
-                               self.clearPassword = password;
-                               [self updatePasswordRow];
-                             }];
+    return;
   }
+  id<Credential> credential = self.credential;
+  if (!credential.password.length) {
+    return;
+  }
+  __weak __typeof__(self) weakSelf = self;
+  [self.delegate unlockPasswordForCredential:credential
+                           completionHandler:^(NSString* password) {
+                             [weakSelf handleUnlockedPassword:password
+                                                forCredential:credential];
+                           }];
+}
+
+// Reveals `password` if this controller is still visible for `credential`.
+- (void)handleUnlockedPassword:(NSString*)password
+                 forCredential:(id<Credential>)credential {
+  if (self.credential != credential || !self.view.window) {
+    return;
+  }
+  self.clearPassword = password;
+  [self updatePasswordRow];
 }
 
 // Hides the password and toggles the "Show/Hide" button.

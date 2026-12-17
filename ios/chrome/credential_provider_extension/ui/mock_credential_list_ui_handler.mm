@@ -20,6 +20,7 @@
 }
 
 - (void)showEmptyCredentials {
+  self.showEmptyCredentialsCalled = YES;
 }
 
 - (void)userSelectedCredential:(id<Credential>)credential {

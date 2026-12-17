@@ -60,7 +60,14 @@
 
 @end
 
-@implementation CredentialListCoordinator
+@implementation CredentialListCoordinator {
+  // Weak reference to the most recently pushed details controller, used to
+  // verify the user did not navigate away while reauthenticating.
+  __weak CredentialDetailsViewController* _activeDetailsViewController;
+
+  // `YES` while a password text-to-insert reauthentication is in flight.
+  BOOL _isReauthenticatingForTextToInsert;
+}
 
 - (instancetype)
     initWithBaseViewController:(UIViewController*)baseViewController
@@ -86,22 +93,23 @@
   CredentialListViewController* credentialListViewController =
       [[CredentialListViewController alloc]
           initForTextToInsert:forTextToInsert];
-  self.mediator = [[CredentialListMediator alloc]
+  CredentialListMediator* mediator = [[CredentialListMediator alloc]
                initWithConsumer:credentialListViewController
                       UIHandler:self
                 credentialStore:self.credentialStore
              serviceIdentifiers:self.serviceIdentifiers
       credentialResponseHandler:self.credentialResponseHandler
                 forTextToInsert:forTextToInsert];
+  self.mediator = mediator;
 
-  self.viewController = [[UINavigationController alloc]
+  UINavigationController* viewController = [[UINavigationController alloc]
       initWithRootViewController:credentialListViewController];
-  self.viewController.modalPresentationStyle =
-      UIModalPresentationCurrentContext;
-  [self.baseViewController presentViewController:self.viewController
+  viewController.modalPresentationStyle = UIModalPresentationCurrentContext;
+  self.viewController = viewController;
+  [self.baseViewController presentViewController:viewController
                                         animated:NO
                                       completion:nil];
-  [self.mediator fetchCredentials];
+  [mediator fetchCredentials];
 }
 
 - (void)stop {
@@ -115,11 +123,18 @@
   self.viewController = nil;
   self.mediator = nil;
   self.credentialResponseHandler = nil;
+  _activeDetailsViewController = nil;
+  _isReauthenticatingForTextToInsert = NO;
 }
 
 #pragma mark - CredentialListUIHandler
 
 - (void)showEmptyCredentials {
+  UINavigationController* viewController = self.viewController;
+  // Ignore async `fetchCredentials` callbacks arriving after `-stop`.
+  if (!viewController) {
+    return;
+  }
   EmptyCredentialsViewController* emptyCredentialsViewController =
       [[EmptyCredentialsViewController alloc] init];
   UINavigationController* navigationController = [[UINavigationController alloc]
@@ -131,12 +146,17 @@
           initWithBarButtonSystemItem:UIBarButtonSystemItemClose
                                target:self
                                action:@selector(dismissEmptyState)];
-  [self.baseViewController presentViewController:navigationController
-                                        animated:YES
-                                      completion:nil];
+  [viewController presentViewController:navigationController
+                               animated:YES
+                             completion:nil];
 }
 
 - (void)userSelectedCredential:(id<Credential>)credential {
+  if (self.forTextToInsert) {
+    [self showDetailsForCredential:credential];
+    return;
+  }
+
   if (credential.isPasskey) {
     // Skip reauthentication if the credential is a passkey as it will be
     // performed later on if needed.
@@ -146,28 +166,31 @@
     return;
   }
 
+  __weak __typeof__(self) weakSelf = self;
   [self
       reauthenticateIfNeededToAccessPasskeys:NO
                        withCompletionHandler:^(ReauthenticationResult result) {
-                         if (result != ReauthenticationResult::kFailure) {
-                           ASPasswordCredential* passwordCredential =
-                               [ASPasswordCredential
-                                   credentialWithUser:credential.username
-                                             password:credential.password];
-                           [self.credentialResponseHandler
-                               userSelectedPassword:passwordCredential];
-                         }
+                         [weakSelf
+                             handlePasswordReauthenticationResult:result
+                                                    forCredential:credential];
                        }];
 }
 
 - (void)showDetailsForCredential:(id<Credential>)credential {
+  UINavigationController* viewController = self.viewController;
+  if (!viewController ||
+      [viewController.topViewController
+          isKindOfClass:[CredentialDetailsViewController class]]) {
+    return;
+  }
   CredentialDetailsViewController* detailsViewController =
       [[CredentialDetailsViewController alloc]
           initForTextToInsert:self.forTextToInsert];
   detailsViewController.delegate = self;
   [detailsViewController presentCredential:credential];
+  _activeDetailsViewController = detailsViewController;
 
-  [self.viewController pushViewController:detailsViewController animated:YES];
+  [viewController pushViewController:detailsViewController animated:YES];
 }
 
 - (void)showCreateNewPasswordUI {
@@ -207,13 +230,27 @@
 }
 
 - (void)userSelectedTextToInsert:(NSString*)text {
-  // TODO(crbug.com/597027328): Forward selected text to
-  // `credentialResponseHandler`.
+  [self.credentialResponseHandler userSelectedTextToInsert:text];
 }
 
 - (void)userSelectedPasswordToInsertForCredential:(id<Credential>)credential {
-  // TODO(crbug.com/597027328): Reauthenticate and forward password to
-  // `credentialResponseHandler`.
+  if (!credential.password.length || _isReauthenticatingForTextToInsert ||
+      !self.reauthenticationHandler) {
+    return;
+  }
+  __weak CredentialDetailsViewController* weakExpectedDetailsVC =
+      _activeDetailsViewController;
+  _isReauthenticatingForTextToInsert = YES;
+  __weak __typeof__(self) weakSelf = self;
+  [self
+      reauthenticateIfNeededToAccessPasskeys:NO
+                       withCompletionHandler:^(ReauthenticationResult result) {
+                         [weakSelf
+                             handlePasswordTextToInsertReauthResult:result
+                                                      forCredential:credential
+                                                  expectedDetailsVC:
+                                                      weakExpectedDetailsVC];
+                       }];
 }
 
 #pragma mark - NewPasswordCoordinatorDelegate
@@ -225,6 +262,46 @@
 }
 
 #pragma mark - Private
+
+// Completes password selection when reauthentication succeeds.
+- (void)handlePasswordReauthenticationResult:(ReauthenticationResult)result
+                               forCredential:(id<Credential>)credential {
+  switch (result) {
+    case ReauthenticationResult::kSuccess:
+    case ReauthenticationResult::kSkipped: {
+      ASPasswordCredential* passwordCredential =
+          [ASPasswordCredential credentialWithUser:credential.username
+                                          password:credential.password];
+      [self.credentialResponseHandler userSelectedPassword:passwordCredential];
+      break;
+    }
+    case ReauthenticationResult::kFailure:
+      break;
+  }
+}
+
+// Completes password text insertion if reauthentication succeeded and the user
+// has not navigated away from `expectedDetailsVC`.
+- (void)handlePasswordTextToInsertReauthResult:(ReauthenticationResult)result
+                                 forCredential:(id<Credential>)credential
+                             expectedDetailsVC:
+                                 (CredentialDetailsViewController*)
+                                     expectedDetailsVC {
+  _isReauthenticatingForTextToInsert = NO;
+  switch (result) {
+    case ReauthenticationResult::kSuccess:
+    case ReauthenticationResult::kSkipped:
+      if (!expectedDetailsVC ||
+          self.viewController.topViewController != expectedDetailsVC) {
+        return;
+      }
+      [self.credentialResponseHandler
+          userSelectedTextToInsert:credential.password];
+      break;
+    case ReauthenticationResult::kFailure:
+      break;
+  }
+}
 
 // Finish the extension. There is no recovery from the empty credentials
 // state.

@@ -92,7 +92,6 @@ bool AreCredentialArraysEqual(NSArray<id<Credential>>* first,
   UITableViewStyle style = UITableViewStyleInsetGrouped;
   self = [super initWithStyle:style];
   if (self) {
-    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
     _forTextToInsert = forTextToInsert;
   }
   return self;
@@ -223,7 +222,11 @@ bool AreCredentialArraysEqual(NSArray<id<Credential>>* first,
   if (!cell) {
     cell = [[CredentialListCell alloc] initWithStyle:UITableViewCellStyleDefault
                                      reuseIdentifier:kCredentialCellIdentifier];
-    cell.accessoryView = [self infoIconButton];
+    if (self.forTextToInsert) {
+      cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else {
+      cell.accessoryView = [self infoIconButton];
+    }
   }
 
   CredentialListCell* credentialCell =
@@ -324,9 +327,11 @@ bool AreCredentialArraysEqual(NSArray<id<Credential>>* first,
   if (!credential) {
     return;
   }
-  UpdateUMACountForKey(credential.isPasskey
-                           ? app_group::kCredentialExtensionPasskeyUseCount
-                           : app_group::kCredentialExtensionPasswordUseCount);
+  if (!self.forTextToInsert) {
+    UpdateUMACountForKey(credential.isPasskey
+                             ? app_group::kCredentialExtensionPasskeyUseCount
+                             : app_group::kCredentialExtensionPasswordUseCount);
+  }
   [self.delegate userSelectedCredential:credential];
 }
 

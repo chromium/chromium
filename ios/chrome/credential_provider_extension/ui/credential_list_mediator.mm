@@ -63,7 +63,6 @@
     _consumer.delegate = self;
     _credentialStore = credentialStore;
     _credentialResponseHandler = credentialResponseHandler;
-    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
     _forTextToInsert = forTextToInsert;
   }
   return self;
@@ -95,7 +94,7 @@
 - (void)updateResultsWithFilter:(NSString*)filter {
   // TODO(crbug.com/40215043): Remove the serviceIdentifier check once the
   // new password screen properly supports user url entry.
-  BOOL showNewPasswordOption = !filter.length &&
+  BOOL showNewPasswordOption = !self.forTextToInsert && !filter.length &&
                                IsPasswordCreationUserEnabled() &&
                                self.serviceIdentifiers.count > 0;
   if (!filter.length) {
@@ -279,9 +278,9 @@
 - (void)presentCredentials {
   // TODO(crbug.com/40215043): Remove the serviceIdentifier check once the
   // new password screen properly supports user url entry.
-  BOOL canCreatePassword = ![self.UIHandler relyingPartyIdentifier] &&
-                           IsPasswordCreationUserEnabled() &&
-                           self.serviceIdentifiers.count > 0;
+  BOOL canCreatePassword =
+      !self.forTextToInsert && ![self.UIHandler relyingPartyIdentifier] &&
+      IsPasswordCreationUserEnabled() && self.serviceIdentifiers.count > 0;
   if (!canCreatePassword && !self.allCredentials.count) {
     [self.UIHandler showEmptyCredentials];
     return;
