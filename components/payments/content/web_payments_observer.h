@@ -5,11 +5,8 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_WEB_PAYMENTS_OBSERVER_H_
 #define COMPONENTS_PAYMENTS_CONTENT_WEB_PAYMENTS_OBSERVER_H_
 
-#include <string_view>
-
+#include "components/payments/core/merchant_page_classifier.h"
 #include "content/public/browser/web_contents_observer.h"
-
-class GURL;
 
 namespace content {
 class NavigationEntry;
@@ -32,7 +29,8 @@ namespace payments {
 // Currently we record such metrics for:
 //
 // * 3D-Secure payment challenges (see RecordThreeDSecureTelemetry).
-// * Merchant checkout and order confirmation pages (see ClassifyMerchantPage).
+// * Merchant checkout and order confirmation pages (see
+//   MerchantPageNavigationTracker).
 class WebPaymentsObserver : public content::WebContentsObserver {
  public:
   explicit WebPaymentsObserver(content::WebContents* web_contents);
@@ -49,9 +47,11 @@ class WebPaymentsObserver : public content::WebContentsObserver {
 
   // TODO(crbug.com/574458447): Remove these getters once checkout telemetry
   // UMA histograms are recorded.
-  bool classified_checkout_for_testing() const { return classified_checkout_; }
+  bool classified_checkout_for_testing() const {
+    return merchant_page_tracker_.classified_checkout_for_testing();
+  }
   bool classified_order_confirmation_for_testing() const {
-    return classified_order_confirmation_;
+    return merchant_page_tracker_.classified_order_confirmation_for_testing();
   }
 
  private:
@@ -70,13 +70,7 @@ class WebPaymentsObserver : public content::WebContentsObserver {
   void RecordThreeDSecureTelemetry(
       content::NavigationHandle* navigation_handle);
 
-  // Checks whether `url` and `page_title` match a checkout or order
-  // confirmation page and remembers the result for the current navigation.
-  void ClassifyMerchantPage(const GURL& url, std::u16string_view page_title);
-
-  bool should_classify_current_navigation_ = false;
-  bool classified_checkout_ = false;
-  bool classified_order_confirmation_ = false;
+  MerchantPageNavigationTracker merchant_page_tracker_;
 };
 
 }  // namespace payments

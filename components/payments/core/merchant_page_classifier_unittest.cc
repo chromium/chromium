@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/metrics/field_trial_params.h"
+#include "base/supports_user_data.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/payments/core/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -182,6 +183,164 @@ TEST_F(MerchantPageClassifierTest, IgnoresInvalidAndEmptyRegexParams) {
   EXPECT_EQ(empty_param_classifier.Classify(
                 GURL("https://store.example/order-confirmation"), u""),
             (MerchantClassificationResult{kOrderConfirmationPage, kUrlOnly}));
+}
+
+class TestUserData : public base::SupportsUserData {};
+
+MerchantNavigationInfo EligibleNavigation() {
+  return {.is_http_or_https = true};
+}
+
+class MerchantPageNavigationTrackerTest : public testing::Test {
+ protected:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kCheckoutTelemetry};
+  TestUserData user_data_;
+};
+
+class MerchantPageNavigationTrackerDisabledTest : public testing::Test {
+ protected:
+  MerchantPageNavigationTrackerDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(features::kCheckoutTelemetry);
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  TestUserData user_data_;
+};
+
+TEST_F(MerchantPageNavigationTrackerTest, CachesClassifierPerUserData) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kCheckoutTelemetry, {{"checkout_url_regex", ".*/bag"}});
+  {
+    MerchantPageNavigationTracker tracker(&user_data_);
+    tracker.OnNavigationCommitted(EligibleNavigation());
+    tracker.OnTitleUpdated(GURL("https://store.example/bag"), u"");
+    ASSERT_TRUE(tracker.classified_checkout_for_testing());
+  }
+
+  // Changing the feature param keeps the cached classifier on `user_data_`,
+  // while a separate `TestUserData` picks up the new regex.
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kCheckoutTelemetry, {{"checkout_url_regex", ".*/trolley"}});
+
+  MerchantPageNavigationTracker same_user_data_tracker(&user_data_);
+  same_user_data_tracker.OnNavigationCommitted(EligibleNavigation());
+  same_user_data_tracker.OnTitleUpdated(GURL("https://store.example/trolley"),
+                                        u"");
+  EXPECT_FALSE(same_user_data_tracker.classified_checkout_for_testing());
+  same_user_data_tracker.OnTitleUpdated(GURL("https://store.example/bag"), u"");
+  EXPECT_TRUE(same_user_data_tracker.classified_checkout_for_testing());
+
+  TestUserData other_user_data;
+  MerchantPageNavigationTracker other_user_data_tracker(&other_user_data);
+  other_user_data_tracker.OnNavigationCommitted(EligibleNavigation());
+  other_user_data_tracker.OnTitleUpdated(GURL("https://store.example/bag"),
+                                         u"");
+  EXPECT_FALSE(other_user_data_tracker.classified_checkout_for_testing());
+  other_user_data_tracker.OnTitleUpdated(GURL("https://store.example/trolley"),
+                                         u"");
+  EXPECT_TRUE(other_user_data_tracker.classified_checkout_for_testing());
+}
+
+TEST_F(MerchantPageNavigationTrackerTest, IgnoresTitlesWhenNotTracking) {
+  MerchantPageNavigationTracker tracker(&user_data_);
+
+  tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+  EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+}
+
+TEST_F(MerchantPageNavigationTrackerTest,
+       ClassifiesStagesAndResetsAcrossNavigations) {
+  MerchantPageNavigationTracker tracker(&user_data_);
+
+  tracker.OnNavigationCommitted(EligibleNavigation());
+  tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+  EXPECT_TRUE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+
+  // A subsequent eligible navigation resets classification immediately.
+  tracker.OnNavigationCommitted(EligibleNavigation());
+  EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+  tracker.OnTitleUpdated(GURL("https://store.example/order-confirmation"),
+                         u"Order Confirmation");
+  EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  EXPECT_TRUE(tracker.classified_order_confirmation_for_testing());
+
+  tracker.OnNavigationCommitted({});
+  EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+}
+
+TEST_F(MerchantPageNavigationTrackerTest,
+       ClassifiesBothStagesOnInPlaceTitleTransition) {
+  MerchantPageNavigationTracker tracker(&user_data_);
+
+  tracker.OnNavigationCommitted(EligibleNavigation());
+  tracker.OnTitleUpdated(GURL("https://store.example/"), u"Checkout");
+  EXPECT_TRUE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+
+  tracker.OnTitleUpdated(GURL("https://store.example/"), u"Order Confirmation");
+  EXPECT_TRUE(tracker.classified_checkout_for_testing());
+  EXPECT_TRUE(tracker.classified_order_confirmation_for_testing());
+}
+
+TEST_F(MerchantPageNavigationTrackerTest,
+       KeepsClassificationOnRepeatedAndNonMatchingTitles) {
+  MerchantPageNavigationTracker tracker(&user_data_);
+  tracker.OnNavigationCommitted(EligibleNavigation());
+  tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+  tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+  tracker.OnTitleUpdated(GURL("https://store.example/"), u"Store Home");
+  EXPECT_TRUE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
+}
+
+TEST_F(MerchantPageNavigationTrackerTest, IgnoresIneligibleNavigations) {
+  auto expect_ineligible = [&](const MerchantNavigationInfo& info) {
+    MerchantPageNavigationTracker tracker(&user_data_);
+    tracker.OnNavigationCommitted(EligibleNavigation());
+    tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+    ASSERT_TRUE(tracker.classified_checkout_for_testing());
+
+    tracker.OnNavigationCommitted(info);
+    EXPECT_FALSE(tracker.classified_checkout_for_testing());
+    tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+    EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  };
+
+  expect_ineligible({});
+  expect_ineligible({.is_http_or_https = true, .is_history = true});
+  expect_ineligible({.is_http_or_https = true, .is_reload = true});
+  expect_ineligible({.is_http_or_https = true, .is_error_page = true});
+  expect_ineligible({.is_http_or_https = true, .is_origin_opaque = true});
+  for (int status : {400, 404, 500, 599}) {
+    SCOPED_TRACE(status);
+    expect_ineligible({.is_http_or_https = true, .http_status_code = status});
+  }
+
+  for (int status : {0, 200, 399, 600}) {
+    SCOPED_TRACE(status);
+    MerchantPageNavigationTracker tracker(&user_data_);
+    tracker.OnNavigationCommitted(
+        {.is_http_or_https = true, .http_status_code = status});
+    tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+    EXPECT_TRUE(tracker.classified_checkout_for_testing());
+  }
+}
+
+TEST_F(MerchantPageNavigationTrackerDisabledTest,
+       DoesNotTrackWhenFeatureDisabled) {
+  MerchantPageNavigationTracker tracker(&user_data_);
+  tracker.OnNavigationCommitted(EligibleNavigation());
+
+  tracker.OnTitleUpdated(GURL("https://store.example/checkout"), u"Checkout");
+  EXPECT_FALSE(tracker.classified_checkout_for_testing());
+  EXPECT_FALSE(tracker.classified_order_confirmation_for_testing());
 }
 
 }  // namespace

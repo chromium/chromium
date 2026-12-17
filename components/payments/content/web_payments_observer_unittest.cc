@@ -26,7 +26,6 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_renderer_host.h"
-#include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -287,32 +286,14 @@ class WebPaymentsObserverCheckoutTelemetryTest
 };
 
 TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
-       ClassifiesCheckoutAndOrderConfirmationPerNavigation) {
+       ClassifiesCheckoutAndResetsOnNonHttpNavigation) {
   NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
   EXPECT_TRUE(observer_->classified_checkout_for_testing());
   EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
 
-  NavigateAndSetTitle("https://store.example/order-confirmation",
-                      u"Order Confirmation");
-  EXPECT_FALSE(observer_->classified_checkout_for_testing());
-  EXPECT_TRUE(observer_->classified_order_confirmation_for_testing());
   NavigateAndSetTitle("chrome://settings/payments", u"Checkout");
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
   EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
-  NavigateAndSetTitle("https://store.example/", u"Store Home");
-  EXPECT_FALSE(observer_->classified_checkout_for_testing());
-  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
-}
-
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
-       ClassifiesBothStagesOnInPlaceTitleTransition) {
-  NavigateAndSetTitle("https://store.example/", u"Checkout");
-  EXPECT_TRUE(observer_->classified_checkout_for_testing());
-  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
-
-  SetCommittedTitle(u"Order Confirmation");
-  EXPECT_TRUE(observer_->classified_checkout_for_testing());
-  EXPECT_TRUE(observer_->classified_order_confirmation_for_testing());
 }
 
 TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
@@ -386,31 +367,15 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
   EXPECT_TRUE(observer_->classified_checkout_for_testing());
 }
 
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
-       DoesNotClassifyWhenFeatureDisabled) {
-  NavigateAndSetTitle("https://store.example/cart", u"Cart");
-  scoped_feature_list_.Reset();
-  scoped_feature_list_.InitAndDisableFeature(features::kCheckoutTelemetry);
-  SetCommittedTitle(u"Checkout");
-  EXPECT_FALSE(observer_->classified_checkout_for_testing());
-  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
-  EXPECT_FALSE(observer_->classified_checkout_for_testing());
-  NavigateAndSetTitle("https://store.example/order-confirmation",
-                      u"Order Confirmation");
-  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
-}
-
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
-       HandlesRepeatedIdenticalUrlAndTitle) {
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, HandlesRepeatedIdenticalUrl) {
   const GURL url("https://store.example/checkout");
   NavigateAndSetTitle(url.spec(), u"Checkout");
-  EXPECT_TRUE(observer_->classified_checkout_for_testing());
-  SetCommittedTitle(u"Checkout");
-  EXPECT_TRUE(observer_->classified_checkout_for_testing());
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+
   content::NavigationSimulator::CreateRendererInitiated(url, main_rfh())
       ->CommitSameDocument();
-  SetCommittedTitle(u"Checkout");
   EXPECT_TRUE(observer_->classified_checkout_for_testing());
+
   auto post =
       content::NavigationSimulator::CreateRendererInitiated(url, main_rfh());
   post->SetMethod("POST");
@@ -431,7 +396,7 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresOpaqueOrigin) {
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
 }
 
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHistoryNavigations) {
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHistoryNavigation) {
   NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
   ASSERT_TRUE(observer_->classified_checkout_for_testing());
   NavigateAndSetTitle("https://store.example/order-confirmation",
@@ -441,13 +406,9 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHistoryNavigations) {
   content::NavigationSimulator::GoBack(web_contents());
   SetCommittedTitle(u"Checkout Back");
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
-
-  content::NavigationSimulator::GoForward(web_contents());
-  SetCommittedTitle(u"Order Confirmation Forward");
-  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
 }
 
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresReloadNavigations) {
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresReloadNavigation) {
   NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
   ASSERT_TRUE(observer_->classified_checkout_for_testing());
 
@@ -456,20 +417,13 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresReloadNavigations) {
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
 }
 
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresErrorPages) {
-  NavigateAndSetTitle("https://store.example/shipping", u"Shipping");
-  ASSERT_TRUE(observer_->classified_checkout_for_testing());
-  content::NavigationSimulator::NavigateAndFailFromBrowser(
-      web_contents(), GURL("https://store.example/payment"),
-      net::ERR_TIMED_OUT);
-  SetCommittedTitle(u"Payment Error");
-  EXPECT_FALSE(observer_->classified_checkout_for_testing());
-
-  // Real error pages commit with an opaque origin, so also verify
-  // IsErrorPage() on a non-opaque frame directly.
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresErrorPage) {
+  // Real error pages also commit with opaque origins, so verify IsErrorPage()
+  // on a non-opaque frame directly.
   NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
   ASSERT_TRUE(observer_->classified_checkout_for_testing());
   ASSERT_FALSE(main_rfh()->GetLastCommittedOrigin().opaque());
+
   testing::NiceMock<content::MockNavigationHandle> error_handle(
       GURL("https://store.example/payment"), main_rfh());
   error_handle.set_has_committed(true);
@@ -479,7 +433,8 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresErrorPages) {
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
 }
 
-TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHttpErrorResponse) {
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
+       IgnoresHttpErrorResponseOnSameDocument) {
   NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
   ASSERT_TRUE(observer_->classified_checkout_for_testing());
 
@@ -489,23 +444,14 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHttpErrorResponse) {
   SetCommittedTitle(u"Payment");
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
 
-  auto same_doc_on_not_found =
-      content::NavigationSimulator::CreateRendererInitiated(
-          GURL("https://store.example/checkout"), main_rfh());
-  same_doc_on_not_found->CommitSameDocument();
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://store.example/checkout"), main_rfh())
+      ->CommitSameDocument();
   SetCommittedTitle(u"Checkout");
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
 
-  NavigateAndSetTitle("https://store.example/shipping", u"Shipping");
-  ASSERT_TRUE(observer_->classified_checkout_for_testing());
-
-  NavigateWithHeaders("https://store.example/order-confirmation",
-                      "HTTP/1.1 500 Internal Server Error\n\n");
-  SetCommittedTitle(u"Order Confirmation");
-  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
-
-  NavigateWithHeaders("https://store.example/checkout", "HTTP/1.1 200 OK\n\n");
-  SetCommittedTitle(u"Checkout");
+  NavigateWithHeaders("https://store.example/shipping", "HTTP/1.1 200 OK\n\n");
+  SetCommittedTitle(u"Shipping");
   EXPECT_TRUE(observer_->classified_checkout_for_testing());
 }
 

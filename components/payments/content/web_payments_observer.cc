@@ -4,19 +4,12 @@
 
 #include "components/payments/content/web_payments_observer.h"
 
-#include <memory>
-#include <string_view>
-#include <utility>
-
-#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/supports_user_data.h"
 #include "components/payments/core/features.h"
 #include "components/payments/core/merchant_page_classifier.h"
 #include "components/payments/core/web_payments_telemetry.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -35,42 +28,7 @@ namespace payments {
 
 namespace {
 
-const char kMerchantPageClassifierUserDataKey[] =
-    "payments_merchant_page_classifier";
-
-class MerchantPageClassifierData : public base::SupportsUserData::Data {
- public:
-  MerchantPageClassifierData() = default;
-  MerchantPageClassifierData(const MerchantPageClassifierData&) = delete;
-  MerchantPageClassifierData& operator=(const MerchantPageClassifierData&) =
-      delete;
-  ~MerchantPageClassifierData() override = default;
-
-  const MerchantPageClassifier& classifier() const { return classifier_; }
-
- private:
-  MerchantPageClassifier classifier_;
-};
-
-// Caches one compiled MerchantPageClassifier per BrowserContext so tabs in the
-// same profile share the compiled regexes.
-const MerchantPageClassifier& GetOrCreateMerchantPageClassifier(
-    content::BrowserContext* browser_context) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  CHECK(browser_context);
-
-  auto* data = static_cast<MerchantPageClassifierData*>(
-      browser_context->GetUserData(kMerchantPageClassifierUserDataKey));
-  if (!data) {
-    auto new_data = std::make_unique<MerchantPageClassifierData>();
-    data = new_data.get();
-    browser_context->SetUserData(kMerchantPageClassifierUserDataKey,
-                                 std::move(new_data));
-  }
-  return data->classifier();
-}
-
-bool HasHttpErrorResponse(content::NavigationHandle* navigation_handle) {
+int GetHttpStatusCode(content::NavigationHandle* navigation_handle) {
   const net::HttpResponseHeaders* response_headers =
       navigation_handle->GetResponseHeaders();
   if (!response_headers && navigation_handle->IsSameDocument()) {
@@ -81,14 +39,14 @@ bool HasHttpErrorResponse(content::NavigationHandle* navigation_handle) {
     response_headers =
         last_response_head ? last_response_head->headers.get() : nullptr;
   }
-  return response_headers && response_headers->response_code() >= 400 &&
-         response_headers->response_code() <= 599;
+  return response_headers ? response_headers->response_code() : 0;
 }
 
 }  // namespace
 
 WebPaymentsObserver::WebPaymentsObserver(content::WebContents* web_contents)
-    : content::WebContentsObserver(web_contents) {}
+    : content::WebContentsObserver(web_contents),
+      merchant_page_tracker_(web_contents->GetBrowserContext()) {}
 
 WebPaymentsObserver::~WebPaymentsObserver() = default;
 
@@ -117,47 +75,28 @@ void WebPaymentsObserver::DidFinishNavigation(
     return;
   }
 
-  should_classify_current_navigation_ = false;
-  classified_checkout_ = false;
-  classified_order_confirmation_ = false;
-
-  // Skip non-classifiable navigations:
-  // - Non-HTTP(S) URLs (not web pages)
-  // - History/reloads (already visited)
-  // - Error pages and HTTP 4xx/5xx (failed loads)
-  // - Opaque origins (e.g. CSP-sandboxed pages)
-  if (!navigation_handle->GetURL().SchemeIsHTTPOrHTTPS() ||
-      navigation_handle->IsHistory() ||
-      navigation_handle->GetReloadType() != content::ReloadType::NONE ||
-      navigation_handle->IsErrorPage() ||
-      HasHttpErrorResponse(navigation_handle) ||
-      navigation_handle->GetRenderFrameHost()
-          ->GetLastCommittedOrigin()
-          .opaque()) {
-    return;
-  }
-
-  if (!base::FeatureList::IsEnabled(features::kCheckoutTelemetry)) {
-    return;
-  }
-
-  // TODO(crbug.com/586561783): Gate classification on the merchant allowlist.
-  // Keep this after `IsEnabled(kCheckoutTelemetry)` so the Control group does
-  // not load the allowlist into memory.
-  should_classify_current_navigation_ = true;
+  merchant_page_tracker_.OnNavigationCommitted({
+      .is_http_or_https = navigation_handle->GetURL().SchemeIsHTTPOrHTTPS(),
+      .is_history = navigation_handle->IsHistory(),
+      .is_reload =
+          navigation_handle->GetReloadType() != content::ReloadType::NONE,
+      .is_error_page = navigation_handle->IsErrorPage(),
+      .http_status_code = GetHttpStatusCode(navigation_handle),
+      .is_origin_opaque = navigation_handle->GetRenderFrameHost()
+                              ->GetLastCommittedOrigin()
+                              .opaque(),
+  });
 }
 
 void WebPaymentsObserver::TitleWasSet(content::NavigationEntry* entry) {
   // A page is only classified when its title is set, so a page whose title
   // never changes after the navigation commits is not classified.
   // TODO(crbug.com/574458447): Record how often that happens.
-  if (!should_classify_current_navigation_ ||
-      !base::FeatureList::IsEnabled(features::kCheckoutTelemetry) ||
-      entry != web_contents()->GetController().GetLastCommittedEntry()) {
+  if (entry != web_contents()->GetController().GetLastCommittedEntry()) {
     return;
   }
 
-  ClassifyMerchantPage(entry->GetURL(), entry->GetTitle());
+  merchant_page_tracker_.OnTitleUpdated(entry->GetURL(), entry->GetTitle());
 }
 
 void WebPaymentsObserver::RecordThreeDSecureTelemetry(
@@ -180,25 +119,6 @@ void WebPaymentsObserver::RecordThreeDSecureTelemetry(
           bytes_element->AsStringView(),
           navigation_handle->GetNextPageUkmSourceId());
     }
-  }
-}
-
-void WebPaymentsObserver::ClassifyMerchantPage(const GURL& url,
-                                               std::u16string_view page_title) {
-  if (classified_checkout_ && classified_order_confirmation_) {
-    return;
-  }
-
-  const MerchantClassificationResult result =
-      GetOrCreateMerchantPageClassifier(web_contents()->GetBrowserContext())
-          .Classify(url, page_title);
-  // TODO(crbug.com/574458447): Read `classified_checkout_` and
-  // `classified_order_confirmation_` here to record each UMA histogram at most
-  // once per navigation (for now they are only read by `*_for_testing()`).
-  if (result.page_type == MerchantPageType::kCheckoutPage) {
-    classified_checkout_ = true;
-  } else if (result.page_type == MerchantPageType::kOrderConfirmationPage) {
-    classified_order_confirmation_ = true;
   }
 }
 
