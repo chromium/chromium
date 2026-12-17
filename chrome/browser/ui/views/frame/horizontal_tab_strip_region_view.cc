@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
@@ -106,15 +107,28 @@ class FrameGrabHandle : public views::View {
 
   void RemovedFromWidget() override { dialog_anchor_.reset(); }
 
+  void SetExtraWidth(int extra_width) {
+    CHECK_GE(extra_width, 0);
+    if (extra_width_ == extra_width) {
+      return;
+    }
+    extra_width_ = extra_width;
+    PreferredSizeChanged();
+  }
+
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override {
     // Reserve some space for the frame to be grabbed by, even if the tabstrip
     // is full.
     // TODO(tbergquist): Define this relative to the NTB insets again.
-    return gfx::Size(42, 0);
+    return gfx::Size(kDefaultWidth + extra_width_, 0);
   }
 
  private:
+  static constexpr int kDefaultWidth = 42;
+
+  int extra_width_ = 0;
+
   // Anchor point for help bubbles and other dialogs that lies in an empty
   // region of the tabstrip.
   std::unique_ptr<views::ViewSubregionAnchor> dialog_anchor_;
@@ -257,8 +271,9 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
 #endif
   }
 
-  reserved_grab_handle_space_ =
-      AddChildView(std::make_unique<FrameGrabHandle>());
+  auto grab_handle = std::make_unique<FrameGrabHandle>();
+  FrameGrabHandle* const grab_handle_ptr = grab_handle.get();
+  reserved_grab_handle_space_ = AddChildView(std::move(grab_handle));
   reserved_grab_handle_space_->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
@@ -270,11 +285,20 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
   if (tab_strip_action_container) {
     tab_strip_action_container_ =
         AddChildView(std::move(tab_strip_action_container));
+    reserved_glic_width_subscription_ =
+        tab_strip_action_container_->RegisterReservedGlicWidthChangedCallback(
+            base::BindRepeating(&FrameGrabHandle::SetExtraWidth,
+                                base::Unretained(grab_handle_ptr)));
   }
   UpdateTabStripMargin();
+  if (tab_strip_action_container_) {
+    grab_handle_ptr->SetExtraWidth(
+        tab_strip_action_container_->reserved_glic_width());
+  }
 }
 
 HorizontalTabStripRegionViewOld::~HorizontalTabStripRegionViewOld() {
+  reserved_glic_width_subscription_ = {};
   // These objects have pointers to TabStripController, which is also destoroyed
   // by this class. Remove child views that hold raw_ptr to TabStripController.
   if (tab_strip_action_container_) {
@@ -814,8 +838,9 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
     new_tab_button_->SetProperty(views::kViewIgnoredByLayoutKey, true);
   }
 
-  reserved_grab_handle_space_ =
-      AddChildView(std::make_unique<FrameGrabHandle>());
+  auto grab_handle = std::make_unique<FrameGrabHandle>();
+  FrameGrabHandle* const grab_handle_ptr = grab_handle.get();
+  reserved_grab_handle_space_ = AddChildView(std::move(grab_handle));
   reserved_grab_handle_space_->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
@@ -827,12 +852,21 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
   if (tab_strip_action_container) {
     tab_strip_action_container_ =
         AddChildView(std::move(tab_strip_action_container));
+    reserved_glic_width_subscription_ =
+        tab_strip_action_container_->RegisterReservedGlicWidthChangedCallback(
+            base::BindRepeating(&FrameGrabHandle::SetExtraWidth,
+                                base::Unretained(grab_handle_ptr)));
   }
 
   UpdateButtonBorders();
+  if (tab_strip_action_container_) {
+    grab_handle_ptr->SetExtraWidth(
+        tab_strip_action_container_->reserved_glic_width());
+  }
 }
 
 HorizontalTabStripRegionViewNew::~HorizontalTabStripRegionViewNew() {
+  reserved_glic_width_subscription_ = {};
   if (tab_strip_action_container_) {
     RemoveChildViewT(std::exchange(tab_strip_action_container_, nullptr));
   }

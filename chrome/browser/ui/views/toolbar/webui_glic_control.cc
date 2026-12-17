@@ -50,8 +50,9 @@ void WebUIGlicControl::Init() {
   // Visibility (`should_show_`) is controlled by
   // `ToolbarView::UpdateGlicButtonVisibility()` via `SetVisible()`, which
   // evaluates both `GlicButtonController` state and whether the Glic button
-  // belongs in the toolbar (Vertical Tabs or
-  // `kGlicHorizontalTabToolbarButton`).
+  // belongs in the toolbar (Vertical Tabs,
+  // `kGlicHorizontalTabToolbarButton`, or
+  // `kGlicHorizontalTabToolbarButtonWhitespace`).
   if (auto* glic_service = glic::GlicKeyedService::Get(profile_)) {
     is_panel_open_ =
         glic_service->IsPanelShowingForBrowser(*delegate_->GetBrowser());

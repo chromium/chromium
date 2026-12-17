@@ -1144,7 +1144,9 @@ views::LabelButton* BrowserView::GetGlicButton() {
   auto* controller = tabs::VerticalTabStripStateController::From(browser_);
   if ((vertical_tab_strip_region_view_ && controller &&
        controller->ShouldDisplayVerticalTabs()) ||
-      base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton)) {
+      base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton) ||
+      base::FeatureList::IsEnabled(
+          features::kGlicHorizontalTabToolbarButtonWhitespace)) {
     return toolbar()->GetGlicButton();
   }
 
@@ -1156,7 +1158,9 @@ bool BrowserView::IsGlicButtonVisible() {
   auto* controller = tabs::VerticalTabStripStateController::From(browser_);
   if ((vertical_tab_strip_region_view_ && controller &&
        controller->ShouldDisplayVerticalTabs()) ||
-      base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton)) {
+      base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton) ||
+      base::FeatureList::IsEnabled(
+          features::kGlicHorizontalTabToolbarButtonWhitespace)) {
     glic::ToolbarGlicButtonInterface* glic_button =
         toolbar() ? toolbar()->glic_button() : nullptr;
     return glic_button && glic_button->IsVisible();

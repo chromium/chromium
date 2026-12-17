@@ -102,6 +102,17 @@ bool HasAnyEligibleGlicBenefit(
 
 BASE_DECLARE_FEATURE(kGlicHorizontalTabToolbarButton);
 
+// 3-arm experiment controlling whether the Gemini button moves from the
+// horizontal tab strip into the toolbar, and (via `reserve_space`) whether the
+// right grab handle reserves matching width so the New Tab Button stays fixed.
+// Finch studies for this feature must be mutually exclusive with
+// `kGlicHorizontalTabToolbarButton` so Control clients are not placed into the
+// toolbar-button UI by the legacy study.
+BASE_DECLARE_FEATURE(kGlicHorizontalTabToolbarButtonWhitespace);
+inline constexpr char kGlicHorizontalTabToolbarButtonReserveSpaceParamName[] =
+    "reserve_space";
+BASE_DECLARE_FEATURE_PARAM(bool, kGlicHorizontalTabToolbarButtonReserveSpace);
+
 enum class GlicToolbarButtonLocation {
   kRightOfOmnibox,
   kLeftOfProfileChip,

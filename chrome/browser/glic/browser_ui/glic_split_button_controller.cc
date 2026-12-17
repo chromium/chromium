@@ -356,7 +356,9 @@ bool GlicSplitButtonController::IsToolbarButton() const {
   NOTIMPLEMENTED_LOG_ONCE();
   return false;
 #else
-  if (base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton)) {
+  if (base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton) ||
+      base::FeatureList::IsEnabled(
+          features::kGlicHorizontalTabToolbarButtonWhitespace)) {
     return true;
   }
 

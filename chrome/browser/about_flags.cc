@@ -3708,6 +3708,23 @@ const FeatureEntry::FeatureVariation kGlicActorUiMagicCursorVariations[] = {
     {"(no cursor movement animation)", kGlicActorUiMagicCursorNoAnimation,
      nullptr}};
 
+const FeatureEntry::FeatureParam
+    kGlicHorizontalTabToolbarButtonWhitespace_WithoutSpace[] = {
+        {features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+         "false"}};
+const FeatureEntry::FeatureParam
+    kGlicHorizontalTabToolbarButtonWhitespace_WithExtraTabSpace[] = {
+        {features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+         "true"}};
+
+const FeatureEntry::FeatureVariation
+    kGlicHorizontalTabToolbarButtonWhitespaceVariations[] = {
+        {"without extra grab-handle space",
+         kGlicHorizontalTabToolbarButtonWhitespace_WithoutSpace, nullptr},
+        {"with extra grab-handle space",
+         kGlicHorizontalTabToolbarButtonWhitespace_WithExtraTabSpace, nullptr},
+};
+
 const FeatureEntry::FeatureParam kGlicToolbarButtonLocation_LeftOfProfile[] = {
     {"glic-toolbar-button-location", "LeftOfProfileChip"}};
 const FeatureEntry::FeatureParam kGlicToolbarButtonLocation_RightOfOmnibox[] = {
@@ -10656,6 +10673,15 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicHorizontalTabToolbarButtonName,
      flag_descriptions::kGlicHorizontalTabToolbarButtonDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kGlicHorizontalTabToolbarButton)},
+
+    {"glic-horizontal-tab-toolbar-button-whitespace",
+     flag_descriptions::kGlicHorizontalTabToolbarButtonWhitespaceName,
+     flag_descriptions::kGlicHorizontalTabToolbarButtonWhitespaceDescription,
+     kOsDesktop,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(
+         features::kGlicHorizontalTabToolbarButtonWhitespace,
+         kGlicHorizontalTabToolbarButtonWhitespaceVariations,
+         "GlicHorizontalTabToolbarButtonWhitespace")},
 
     {"glic-toolbar-button-location",
      flag_descriptions::kGlicToolbarButtonLocationName,

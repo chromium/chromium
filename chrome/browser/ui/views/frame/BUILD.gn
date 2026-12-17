@@ -2359,6 +2359,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/interaction",
     "//chrome/browser/ui/views/page_action:page_action_test_support",
     "//chrome/browser/ui/views/tabs:new_tab_button",
+    "//chrome/browser/ui/views/tabs:tab_strip_button",
     "//chrome/browser/ui/views/tabs:tab_style_views",
     "//chrome/browser/ui/views/tabs:test_support",
     "//chrome/browser/ui/views/tabs/common:impl",

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -36,6 +37,8 @@
 #include "ui/compositor/layer.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/render_text.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/background.h"
@@ -44,12 +47,16 @@
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
+#include "ui/views/style/typography.h"
+#include "ui/views/style/typography_provider.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
 namespace glic {
 
 namespace {
+
+constexpr int kLabelNoCloseButtonExtraRightMargin = 4;
 
 gfx::Insets GetIconMargins(bool label_shown) {
   int left = 6;
@@ -126,11 +133,32 @@ void TabStripGlicButton::SetLabelMargins() {
 
   int right = kLabelRightMargin;
   if (!close_button()->GetVisible()) {
-    right += 4;
+    right += kLabelNoCloseButtonExtraRightMargin;
   }
 
   label()->SetProperty(views::kMarginsKey,
                        gfx::Insets().set_right(right).set_bottom(bottom));
+}
+
+// static
+int TabStripGlicButton::CalculateNormalPreferredWidth(
+    const gfx::Insets& border_insets) {
+  const bool label_shown = ShouldShowDefaultLabel();
+  int preferred_width =
+      border_insets.width() + kIconSize + GetIconMargins(label_shown).width();
+  if (label_shown) {
+    auto render_text = gfx::RenderText::CreateRenderText();
+    render_text->SetFontList(views::TypographyProvider::Get().GetFont(
+        views::style::CONTEXT_BUTTON, views::style::STYLE_BODY_3_EMPHASIS));
+    render_text->SetCursorEnabled(false);
+    render_text->SetElideBehavior(gfx::NO_ELIDE);
+    render_text->SetText(GetLabelText());
+    preferred_width += render_text->GetStringSize().width() +
+                       kLabelRightMargin + kLabelNoCloseButtonExtraRightMargin;
+  }
+  const int height =
+      TabStripControlButton::kButtonSize.height() + border_insets.height();
+  return std::max(preferred_width, height);
 }
 
 void TabStripGlicButton::ShowContextMenuForViewImpl(

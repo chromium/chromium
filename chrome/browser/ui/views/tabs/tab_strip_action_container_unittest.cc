@@ -11,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -23,6 +25,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "cc/paint/display_item_list.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/agents/agent.h"
@@ -130,6 +133,7 @@ constexpr gfx::Insets kTabStripBorderInsets = gfx::Insets::TLBR(6, 0, 7, 0);
 constexpr gfx::Insets kUnsplitInsets = gfx::Insets::TLBR(6, 6, 6, 6);
 constexpr gfx::Insets kSplitPrimaryInsets = gfx::Insets::TLBR(6, 11, 6, 2);
 constexpr gfx::Insets kSplitSecondaryInsets = gfx::Insets::TLBR(6, 0, 6, 11);
+constexpr int kExpectedSeparatorWidth = BUILDFLAG(IS_MAC) ? 0 : 12;
 
 int PaintedPillGap(const views::View* primary, const views::View* secondary) {
   return (secondary->x() + secondary->GetInsets().left()) -
@@ -177,7 +181,8 @@ class SecondaryButtonAnimationStepper {
 class TabStripActionContainerTest : public ChromeViewsTestBase {
  public:
   explicit TabStripActionContainerTest(
-      const std::vector<base::test::FeatureRef>& additional_features = {},
+      const std::vector<base::test::FeatureRefAndParams>& additional_features =
+          {},
       const std::vector<base::test::FeatureRef>& disabled_features = {})
       : animation_mode_reset_(gfx::AnimationTestApi::SetRichAnimationRenderMode(
             gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED)) {
@@ -187,7 +192,7 @@ class TabStripActionContainerTest : public ChromeViewsTestBase {
         {features::kGlicActorUi,
          {{features::kGlicActorUiTaskIconName, "true"}}}};
     for (const auto& feature : additional_features) {
-      enabled_features.emplace_back(*feature, base::FieldTrialParams{});
+      enabled_features.push_back(feature);
     }
     scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                        disabled_features);
@@ -397,8 +402,8 @@ class TabStripActionContainerActivityHubTest
     : public TabStripActionContainerTest {
  public:
   TabStripActionContainerActivityHubTest()
-      : TabStripActionContainerTest(
-            {features::kGlicActivityHub, features::kRoundedIcons}) {}
+      : TabStripActionContainerTest({{features::kGlicActivityHub, {}},
+                                     {features::kRoundedIcons, {}}}) {}
 };
 
 TEST_F(TabStripActionContainerActivityHubTest,
@@ -557,7 +562,7 @@ class TabStripActionContainerActivityHubLegacyIconsTest
  public:
   TabStripActionContainerActivityHubLegacyIconsTest()
       : TabStripActionContainerTest(
-            {features::kGlicActivityHub},
+            {{features::kGlicActivityHub, {}}},
             {features::kRoundedIcons, features::kDesktopGlowUp}) {}
 };
 
@@ -1478,7 +1483,8 @@ class TabStripActionContainerWayfindingTest
     : public TabStripActionContainerTest {
  public:
   TabStripActionContainerWayfindingTest()
-      : TabStripActionContainerTest({features::kGlicAskGeminiWayfinding}) {}
+      : TabStripActionContainerTest(
+            {{features::kGlicAskGeminiWayfinding, {}}}) {}
 
   void SetUp() override {
     TabStripActionContainerTest::SetUp();
@@ -1925,15 +1931,71 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_TRUE(button->GetImageModel(views::Button::STATE_NORMAL)->IsImage());
 }
 
-#if !BUILDFLAG(IS_MAC)
 class TabStripActionContainerWithToolbarButtonTest
     : public TabStripActionContainerTest {
  public:
   TabStripActionContainerWithToolbarButtonTest()
       : TabStripActionContainerTest(
+            {{features::kGlicHorizontalTabToolbarButton, {}}},
+            {features::kGlicHorizontalTabToolbarButtonWhitespace,
+             features::kAgents}) {}
+};
+
+class TabStripActionContainerWithSpacingDefaultParamTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerWithSpacingDefaultParamTest()
+      : TabStripActionContainerTest(
+            {{features::kGlicHorizontalTabToolbarButtonWhitespace, {}}},
+            {features::kGlicHorizontalTabToolbarButton, features::kAgents}) {}
+};
+
+class TabStripActionContainerWithSpacingNoSpaceTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerWithSpacingNoSpaceTest()
+      : TabStripActionContainerTest(
+            {{features::kGlicHorizontalTabToolbarButtonWhitespace,
+              {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+                "false"}}}},
+            {features::kGlicHorizontalTabToolbarButton, features::kAgents}) {}
+};
+
+class TabStripActionContainerWithSpacingExtraSpaceTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerWithSpacingExtraSpaceTest()
+      : TabStripActionContainerTest(
+            {{features::kGlicHorizontalTabToolbarButtonWhitespace,
+              {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+                "true"}}}},
+            {features::kGlicHorizontalTabToolbarButton, features::kAgents}) {}
+};
+
+class TabStripActionContainerTabStripButtonTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerTabStripButtonTest()
+      : TabStripActionContainerTest(
+            {},
+            {features::kGlicHorizontalTabToolbarButton,
+             features::kGlicHorizontalTabToolbarButtonWhitespace,
+             features::kAgents}) {}
+};
+
+class TabStripActionContainerAgentsWithSpacingExtraSpaceTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerAgentsWithSpacingExtraSpaceTest()
+      : TabStripActionContainerTest(
+            {{features::kAgents, {}},
+             {features::kGlicHorizontalTabToolbarButtonWhitespace,
+              {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+                "true"}}}},
             {features::kGlicHorizontalTabToolbarButton}) {}
 };
 
+#if !BUILDFLAG(IS_MAC)
 TEST_F(TabStripActionContainerWithToolbarButtonTest,
        SeparatorHiddenWhenToolbarButtonEnabled) {
   BuildGlicContainer(/*use_otr_profile=*/false);
@@ -1958,6 +2020,221 @@ TEST_F(TabStripActionContainerTest, SeparatorVisibilityFollowsGlicButton) {
       tab_strip_action_container_->GetSeparatorForTesting()->GetVisible());
 }
 #endif  // !BUILDFLAG(IS_MAC)
+
+TEST_F(TabStripActionContainerTabStripButtonTest,
+       CalculateNormalPreferredWidthMatchesActualButtonAndContainer) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+  auto* glic_button = container->GetGlicButtonForTesting();
+  ASSERT_TRUE(glic_button);
+  ASSERT_FALSE(glic_button->GetText().empty());
+
+  const int calculated_width =
+      glic::TabStripGlicButton::CalculateNormalPreferredWidth(
+          glic_button->GetInsets());
+
+  EXPECT_EQ(glic_button->GetInsets(), kUnsplitInsets);
+  EXPECT_EQ(calculated_width, glic_button->GetPreferredSize().width());
+  EXPECT_EQ(container->GetSeparatorForTesting() == nullptr, BUILDFLAG(IS_MAC));
+  EXPECT_EQ(container->GetPreferredSize().width(),
+            calculated_width + kExpectedSeparatorWidth);
+  EXPECT_EQ(container->reserved_glic_width(), 0);
+}
+
+TEST_F(TabStripActionContainerTabStripButtonTest,
+       CalculateNormalPreferredWidthMatchesActualButtonInRtl) {
+  base::test::ScopedRestoreICUDefaultLocale restore_locale("ar");
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+  auto* glic_button = container->GetGlicButtonForTesting();
+  ASSERT_TRUE(glic_button);
+
+  const int calculated_width =
+      glic::TabStripGlicButton::CalculateNormalPreferredWidth(
+          glic_button->GetInsets());
+
+  EXPECT_EQ(calculated_width, glic_button->GetPreferredSize().width());
+}
+
+TEST_F(TabStripActionContainerWithToolbarButtonTest,
+       ReservedGlicWidthIsZeroForLegacyToolbarButtonFlag) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+
+  EXPECT_EQ(container->GetGlicButtonForTesting(), nullptr);
+  EXPECT_EQ(container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(container->reserved_glic_width(), 0);
+}
+
+TEST_F(TabStripActionContainerWithSpacingDefaultParamTest,
+       DefaultParamDoesNotReserveSpace) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+
+  EXPECT_EQ(container->GetGlicButtonForTesting(), nullptr);
+  EXPECT_EQ(container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(container->reserved_glic_width(), 0);
+}
+
+TEST_F(TabStripActionContainerWithSpacingNoSpaceTest,
+       ToolbarButtonEnabledWithoutReservedSpace) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+
+  EXPECT_EQ(container->GetGlicButtonForTesting(), nullptr);
+  EXPECT_EQ(container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(container->reserved_glic_width(), 0);
+}
+
+TEST_F(TabStripActionContainerWithSpacingExtraSpaceTest,
+       ReservedGlicWidthMatchesExpectedButtonAndSeparatorWidth) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+
+  const int expected_width =
+      glic::TabStripGlicButton::CalculateNormalPreferredWidth(kUnsplitInsets) +
+      kExpectedSeparatorWidth;
+  EXPECT_EQ(container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(container->reserved_glic_width(), expected_width);
+}
+
+TEST_F(TabStripActionContainerWithSpacingExtraSpaceTest,
+       SetGlicShowStateUpdatesReservedGlicWidthAndDeduplicates) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+  const int shown_width = container->reserved_glic_width();
+  ASSERT_GT(shown_width, 0);
+  std::vector<int> notified_widths;
+  auto subscription =
+      container->RegisterReservedGlicWidthChangedCallback(base::BindRepeating(
+          [](std::vector<int>* widths, int width) { widths->push_back(width); },
+          &notified_widths));
+
+  container->SetGlicShowState(true);
+  container->SetGlicShowState(false);
+  container->SetGlicShowState(false);
+  container->SetGlicShowState(true);
+
+  EXPECT_EQ(container->reserved_glic_width(), shown_width);
+  EXPECT_THAT(notified_widths, testing::ElementsAre(0, shown_width));
+}
+
+TEST_F(TabStripActionContainerWithSpacingExtraSpaceTest,
+       UpdateButtonBordersUpdatesReservedGlicWidthAndDeduplicates) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+  const int initial_width = container->reserved_glic_width();
+  ASSERT_GT(initial_width, 0);
+  std::vector<int> notified_widths;
+  auto subscription =
+      container->RegisterReservedGlicWidthChangedCallback(base::BindRepeating(
+          [](std::vector<int>* widths, int width) { widths->push_back(width); },
+          &notified_widths));
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->UpdateButtonBorders(gfx::Insets::TLBR(10, 0, 11, 0));
+
+  const int expected_updated_width = initial_width + 8;
+  EXPECT_EQ(container->reserved_glic_width(), expected_updated_width);
+  EXPECT_THAT(notified_widths, testing::ElementsAre(expected_updated_width));
+}
+
+TEST_F(TabStripActionContainerWithSpacingExtraSpaceTest,
+       ReservedGlicWidthIsZeroForOffTheRecordProfile) {
+  BuildGlicContainer(/*use_otr_profile=*/true);
+  tab_strip_action_container_->UpdateButtonBorders(kTabStripBorderInsets);
+
+  tab_strip_action_container_->SetGlicShowState(true);
+
+  EXPECT_EQ(tab_strip_action_container_->reserved_glic_width(), 0);
+}
+
+TEST_F(TabStripActionContainerAgentsWithSpacingExtraSpaceTest,
+       ReservedGlicWidthMatchesIconOnlyButton) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+
+  const int expected_width = TabStripControlButton::kButtonSize.width() +
+                             kUnsplitInsets.width() + kExpectedSeparatorWidth;
+  EXPECT_EQ(container->reserved_glic_width(), expected_width);
+}
 
 TEST_F(TabStripActionContainerTest,
        ShowGlicSecondaryButtonDoesNotUnhideDisallowedGlicButton) {
@@ -1985,8 +2262,9 @@ class TabStripActionContainerAgentsTest : public TabStripActionContainerTest {
  public:
   TabStripActionContainerAgentsTest()
       : TabStripActionContainerTest(
-            {features::kAgents},
-            {features::kGlicHorizontalTabToolbarButton}) {}
+            {{features::kAgents, {}}},
+            {features::kGlicHorizontalTabToolbarButton,
+             features::kGlicHorizontalTabToolbarButtonWhitespace}) {}
 };
 
 TEST_F(TabStripActionContainerAgentsTest,
@@ -2178,4 +2456,38 @@ TEST_F(TabStripActionContainerAgentsTest,
 #if !BUILDFLAG(IS_MAC)
   EXPECT_FALSE(container->GetSeparatorForTesting()->GetVisible());
 #endif  // !BUILDFLAG(IS_MAC)
+}
+
+TEST_F(TabStripActionContainerAgentsTest,
+       CalculateNormalPreferredWidthMatchesIconOnlyButton) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  container->SetGlicShowState(true);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+  auto* glic_button = container->GetGlicButtonForTesting();
+  ASSERT_TRUE(glic_button);
+
+  const int calculated_width =
+      glic::TabStripGlicButton::CalculateNormalPreferredWidth(
+          glic_button->GetInsets());
+
+  EXPECT_EQ(calculated_width, glic_button->GetPreferredSize().width());
+}
+
+TEST_F(TabStripActionContainerAgentsTest,
+       CalculateNormalPreferredWidthClampsToMinimumHeight) {
+  const gfx::Insets vertical_only_insets = gfx::Insets::TLBR(10, 0, 10, 0);
+
+  const int calculated_width =
+      glic::TabStripGlicButton::CalculateNormalPreferredWidth(
+          vertical_only_insets);
+
+  EXPECT_EQ(calculated_width, TabStripControlButton::kButtonSize.height() +
+                                  vertical_only_insets.height());
 }

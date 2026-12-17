@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "build/buildflag.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
@@ -148,6 +149,7 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
       ui::TouchUiController::Get()->RegisterCallback(base::BindRepeating(
           &HorizontalTabStripRegionViewOld::UpdateButtonBorders,
           base::Unretained(this)));
+  base::CallbackListSubscription reserved_glic_width_subscription_;
 };
 
 class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
@@ -201,6 +203,7 @@ class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
 
   base::CallbackListSubscription subscription_;
   base::CallbackListSubscription new_tab_button_pressed_subscription_;
+  base::CallbackListSubscription reserved_glic_width_subscription_;
 };
 
 using HorizontalTabStripRegionView = HorizontalTabStripRegionViewOld;

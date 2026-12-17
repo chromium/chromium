@@ -5855,6 +5855,14 @@
     "expiry_milestone": 170
   },
   {
+    "name": "glic-horizontal-tab-toolbar-button-whitespace",
+    "owners": [
+      "lugli@google.com",
+      "//chrome/browser/glic/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "glic-hotkey-local-scope",
     "owners": [
       "andreaxg@google.com",

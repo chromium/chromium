@@ -17,6 +17,10 @@
 
 class BrowserWindowInterface;
 
+namespace gfx {
+class Insets;
+}  // namespace gfx
+
 namespace glic {
 
 // TabStripGlicButton should leverage the look and feel of the existing
@@ -60,6 +64,11 @@ class TabStripGlicButton : public GlicButton<TabStripNudgeButton>,
   void ResetSplitButtonCornerStyling() override;
 
   void SetLabelMargins() override;
+
+  // Calculates the preferred width of a TabStripGlicButton in its normal
+  // (unsplit, non-nudge) state for the given `border_insets`. Used to reserve
+  // equivalent grab-handle space when the Gemini button is in the toolbar.
+  static int CalculateNormalPreferredWidth(const gfx::Insets& border_insets);
 
   // views::ContextMenuController:
   void ShowContextMenuForViewImpl(

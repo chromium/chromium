@@ -1203,7 +1203,10 @@ void ToolbarView::UpdateGlicSecondaryButtonVisibility() {
   bool is_glic_secondary_visible =
       should_show_glic_secondary_button_ &&
       (should_display_vertical_tabs_ ||
-       base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton));
+       base::FeatureList::IsEnabled(
+           features::kGlicHorizontalTabToolbarButton) ||
+       base::FeatureList::IsEnabled(
+           features::kGlicHorizontalTabToolbarButtonWhitespace));
 
   glic_secondary_button_->SetVisible(is_glic_secondary_visible);
   if (glic_button_) {
@@ -1224,7 +1227,10 @@ void ToolbarView::UpdateGlicButtonVisibility() {
   bool is_glic_visible =
       should_show_glic_button_ &&
       (should_display_vertical_tabs_ ||
-       base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton));
+       base::FeatureList::IsEnabled(
+           features::kGlicHorizontalTabToolbarButton) ||
+       base::FeatureList::IsEnabled(
+           features::kGlicHorizontalTabToolbarButtonWhitespace));
 
   glic_button_->SetVisible(is_glic_visible);
   if (glic_button_divider_) {

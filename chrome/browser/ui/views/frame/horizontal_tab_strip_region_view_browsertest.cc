@@ -4,8 +4,11 @@
 
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -16,6 +19,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
@@ -30,15 +34,19 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+#include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h"
+#include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
 #include "chrome/browser/ui/views/tabs/new_tab_button.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
@@ -46,6 +54,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -54,6 +63,9 @@
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/test/button_test_api.h"
@@ -364,6 +376,7 @@ class HorizontalTabStripRegionViewNewTest : public InProcessBrowserTest {
     std::vector<base::test::FeatureRef> disabled =
         glic::GetDefaultDisabledGlicTestFeatures();
     disabled.push_back(features::kGlicHorizontalTabToolbarButton);
+    disabled.push_back(features::kGlicHorizontalTabToolbarButtonWhitespace);
     return disabled;
   }
 
@@ -628,3 +641,434 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewUnifiedIsolatedTest,
   chrome::AddTabAt(isolated_browser, GURL("about:blank"), -1, true);
   histogram_tester.ExpectUniqueSample("Tab.Count.Isolated", 2, 1);
 }
+
+class HorizontalTabStripRegionViewGlicSpacingTestBase
+    : public InProcessBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  static constexpr int kDefaultGrabHandleWidth = 42;
+
+  HorizontalTabStripRegionViewGlicSpacingTestBase(
+      std::vector<base::test::FeatureRefAndParams> enabled_features,
+      std::vector<base::test::FeatureRef> disabled_features)
+      : animation_mode_reset_(gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED)) {
+    spacing_feature_list_.InitWithFeaturesAndParameters(
+        std::move(enabled_features), std::move(disabled_features));
+  }
+  HorizontalTabStripRegionViewGlicSpacingTestBase(
+      const HorizontalTabStripRegionViewGlicSpacingTestBase&) = delete;
+  HorizontalTabStripRegionViewGlicSpacingTestBase& operator=(
+      const HorizontalTabStripRegionViewGlicSpacingTestBase&) = delete;
+  ~HorizontalTabStripRegionViewGlicSpacingTestBase() override = default;
+
+  static std::string ParamToString(const testing::TestParamInfo<bool>& info) {
+    return info.param ? "UnifiedTabStrip" : "LegacyTabStrip";
+  }
+
+ protected:
+  TabStripRegionView* tab_strip_region_view(
+      BrowserWindowInterface* target_browser) {
+    return BrowserView::GetBrowserViewForBrowser(target_browser)
+        ->tab_strip_view();
+  }
+
+  views::View* new_tab_button(BrowserWindowInterface* target_browser) {
+    return BrowserElementsViews::From(target_browser)
+        ->GetViewAs<views::View>(kNewTabButtonElementId);
+  }
+
+  views::View* reserved_grab_handle_space(
+      BrowserWindowInterface* target_browser) {
+    return BrowserElementsViews::From(target_browser)
+        ->GetViewAs<views::View>(kTabStripFrameGrabHandleElementId);
+  }
+
+  TabStripActionContainer* tab_strip_action_container(
+      BrowserWindowInterface* target_browser) {
+    return BrowserElementsViews::From(target_browser)
+        ->GetViewAs<TabStripActionContainer>(kTabStripActionContainerElementId);
+  }
+
+  int ExpectedGlicReservedWidth() const {
+    const int extra_vertical_space =
+        GetLayoutConstant(LayoutConstant::kTabStripHeight) -
+        GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) -
+        TabStripControlButton::kButtonSize.height();
+    const int top_inset = extra_vertical_space / 2;
+    const int bottom_inset =
+        extra_vertical_space - top_inset +
+        GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+    const int min_vertical_inset = std::min(top_inset, bottom_inset);
+    int expected_width =
+        glic::TabStripGlicButton::CalculateNormalPreferredWidth(
+            gfx::Insets(min_vertical_inset));
+    if constexpr (!BUILDFLAG(IS_MAC)) {
+      expected_width += TabStyle::Get()->GetSeparatorSize().width() + 2 + 8;
+    }
+    return expected_width;
+  }
+
+  void FillTabStripAndLayout() {
+    auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+    browser_view->GetWidget()->SetBounds(gfx::Rect(0, 0, 1000, 700));
+    for (int i = 0; i < 15; ++i) {
+      chrome::AddTabAt(browser(), GURL("about:blank"), -1, false);
+    }
+    if (auto* const legacy_region =
+            views::AsViewClass<HorizontalTabStripRegionViewOld>(
+                browser_view->tab_strip_view())) {
+      legacy_region->tab_strip()->StopAnimating();
+    }
+    views::test::RunScheduledLayout(browser_view);
+  }
+
+ private:
+  gfx::AnimationTestApi::RenderModeResetter animation_mode_reset_;
+  glic::GlicTestEnvironment glic_test_env_;
+  base::test::ScopedFeatureList spacing_feature_list_;
+};
+
+class HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest
+    : public HorizontalTabStripRegionViewGlicSpacingTestBase {
+ public:
+  HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest()
+      : HorizontalTabStripRegionViewGlicSpacingTestBase(
+            GetEnabledFeatures(GetParam()),
+            GetDisabledFeatures(GetParam())) {}
+
+ private:
+  static std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {features::kGlicHorizontalTabToolbarButtonWhitespace,
+         {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+           "true"}}}};
+    if (enable_tab_strip_unification) {
+      enabled.push_back({tabs::kTabStripUnification, {}});
+    }
+    return enabled;
+  }
+
+  static std::vector<base::test::FeatureRef> GetDisabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRef> disabled = {
+        features::kGlicHorizontalTabToolbarButton, features::kAgents};
+    if (!enable_tab_strip_unification) {
+      disabled.push_back(tabs::kTabStripUnification);
+    }
+    return disabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(
+    HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest,
+    GrabHandleReservesGlicSpaceAndUpdatesOnPinToggle) {
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  TabStripRegionView* const region_view = tab_strip_region_view(browser());
+  views::View* const ntb = new_tab_button(browser());
+  views::View* const grab_handle = reserved_grab_handle_space(browser());
+  TabStripActionContainer* const action_container =
+      tab_strip_action_container(browser());
+  ASSERT_NE(region_view, nullptr);
+  ASSERT_NE(ntb, nullptr);
+  ASSERT_NE(grab_handle, nullptr);
+  ASSERT_NE(action_container, nullptr);
+  const int expected_glic_width = ExpectedGlicReservedWidth();
+
+  FillTabStripAndLayout();
+
+  EXPECT_EQ(action_container->GetGlicButtonForTesting(), nullptr);
+  EXPECT_TRUE(browser_view->IsGlicButtonVisible());
+  EXPECT_NE(browser_view->GetGlicButton(), nullptr);
+  EXPECT_EQ(action_container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(action_container->width(), 0);
+  EXPECT_EQ(action_container->reserved_glic_width(), expected_glic_width);
+  const int expected_pinned_grab_handle_width =
+      kDefaultGrabHandleWidth + expected_glic_width;
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(),
+            expected_pinned_grab_handle_width);
+  EXPECT_EQ(grab_handle->width(), expected_pinned_grab_handle_width);
+  gfx::Point grab_handle_center = grab_handle->GetLocalBounds().CenterPoint();
+  views::View::ConvertPointToTarget(grab_handle, region_view,
+                                    &grab_handle_center);
+  EXPECT_TRUE(region_view->IsPositionInWindowCaption(grab_handle_center));
+  const int ntb_x_when_pinned = ntb->bounds().x();
+  auto* const unified_region =
+      views::AsViewClass<HorizontalTabStripRegionViewNew>(region_view);
+  const std::optional<int> draggable_right_when_pinned =
+      unified_region ? std::make_optional(
+                           unified_region->GetTabStripDraggableBounds().right())
+                     : std::nullopt;
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+
+  EXPECT_EQ(action_container->reserved_glic_width(), 0);
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(grab_handle->width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(ntb->bounds().x() - ntb_x_when_pinned, expected_glic_width);
+  if (unified_region) {
+    EXPECT_EQ(unified_region->GetTabStripDraggableBounds().right() -
+                  *draggable_right_when_pinned,
+              expected_glic_width);
+  }
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, true);
+  views::test::RunScheduledLayout(browser_view);
+
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(),
+            expected_pinned_grab_handle_width);
+  EXPECT_EQ(grab_handle->width(), expected_pinned_grab_handle_width);
+  EXPECT_EQ(ntb->bounds().x(), ntb_x_when_pinned);
+  if (unified_region) {
+    EXPECT_EQ(unified_region->GetTabStripDraggableBounds().right(),
+              *draggable_right_when_pinned);
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(
+    HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest,
+    PolicyDisableResetsGrabHandleWidth) {
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::View* const ntb = new_tab_button(browser());
+  views::View* const grab_handle = reserved_grab_handle_space(browser());
+  TabStripActionContainer* const action_container =
+      tab_strip_action_container(browser());
+  ASSERT_NE(ntb, nullptr);
+  ASSERT_NE(grab_handle, nullptr);
+  ASSERT_NE(action_container, nullptr);
+  const int expected_glic_width = ExpectedGlicReservedWidth();
+  FillTabStripAndLayout();
+  ASSERT_EQ(grab_handle->width(),
+            kDefaultGrabHandleWidth + expected_glic_width);
+  const int ntb_x_before = ntb->bounds().x();
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  views::test::RunScheduledLayout(browser_view);
+
+  EXPECT_EQ(action_container->reserved_glic_width(), 0);
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(grab_handle->width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(ntb->bounds().x() - ntb_x_before, expected_glic_width);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest,
+    IncognitoWindowDoesNotReserveExtraGrabHandleSpace) {
+  BrowserWindowInterface* const incognito_browser = CreateIncognitoBrowser();
+  ASSERT_NE(incognito_browser, nullptr);
+  views::View* const grab_handle =
+      reserved_grab_handle_space(incognito_browser);
+  ASSERT_NE(grab_handle, nullptr);
+
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(incognito_browser));
+
+  EXPECT_EQ(tab_strip_action_container(incognito_browser), nullptr);
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(), kDefaultGrabHandleWidth);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HorizontalTabStripRegionViewGlicToolbarButtonWithExtraSpaceTest,
+    testing::Bool(),
+    HorizontalTabStripRegionViewGlicSpacingTestBase::ParamToString);
+
+class HorizontalTabStripRegionViewGlicToolbarButtonWithoutSpaceTest
+    : public HorizontalTabStripRegionViewGlicSpacingTestBase {
+ public:
+  HorizontalTabStripRegionViewGlicToolbarButtonWithoutSpaceTest()
+      : HorizontalTabStripRegionViewGlicSpacingTestBase(
+            GetEnabledFeatures(GetParam()),
+            GetDisabledFeatures(GetParam())) {}
+
+ private:
+  static std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {features::kGlicHorizontalTabToolbarButtonWhitespace,
+         {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+           "false"}}}};
+    if (enable_tab_strip_unification) {
+      enabled.push_back({tabs::kTabStripUnification, {}});
+    }
+    return enabled;
+  }
+
+  static std::vector<base::test::FeatureRef> GetDisabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRef> disabled = {
+        features::kGlicHorizontalTabToolbarButton, features::kAgents};
+    if (!enable_tab_strip_unification) {
+      disabled.push_back(tabs::kTabStripUnification);
+    }
+    return disabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(
+    HorizontalTabStripRegionViewGlicToolbarButtonWithoutSpaceTest,
+    ToolbarButtonEnabledWithoutExtraGrabHandleSpace) {
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::View* const ntb = new_tab_button(browser());
+  views::View* const grab_handle = reserved_grab_handle_space(browser());
+  TabStripActionContainer* const action_container =
+      tab_strip_action_container(browser());
+  ASSERT_NE(ntb, nullptr);
+  ASSERT_NE(grab_handle, nullptr);
+  ASSERT_NE(action_container, nullptr);
+
+  FillTabStripAndLayout();
+
+  EXPECT_EQ(action_container->GetGlicButtonForTesting(), nullptr);
+  EXPECT_TRUE(browser_view->IsGlicButtonVisible());
+  EXPECT_NE(browser_view->GetGlicButton(), nullptr);
+  EXPECT_EQ(action_container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(action_container->reserved_glic_width(), 0);
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(grab_handle->width(), kDefaultGrabHandleWidth);
+  const int ntb_x_when_pinned = ntb->bounds().x();
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+
+  EXPECT_FALSE(browser_view->IsGlicButtonVisible());
+  EXPECT_EQ(grab_handle->width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(ntb->bounds().x(), ntb_x_when_pinned);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HorizontalTabStripRegionViewGlicToolbarButtonWithoutSpaceTest,
+    testing::Bool(),
+    HorizontalTabStripRegionViewGlicSpacingTestBase::ParamToString);
+
+class HorizontalTabStripRegionViewGlicAgentsToolbarButtonWithExtraSpaceTest
+    : public HorizontalTabStripRegionViewGlicSpacingTestBase {
+ public:
+  HorizontalTabStripRegionViewGlicAgentsToolbarButtonWithExtraSpaceTest()
+      : HorizontalTabStripRegionViewGlicSpacingTestBase(
+            GetEnabledFeatures(GetParam()),
+            GetDisabledFeatures(GetParam())) {}
+
+ private:
+  static std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {features::kGlicHorizontalTabToolbarButtonWhitespace,
+         {{features::kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+           "true"}}},
+        {features::kAgents, {}}};
+    if (enable_tab_strip_unification) {
+      enabled.push_back({tabs::kTabStripUnification, {}});
+    }
+    return enabled;
+  }
+
+  static std::vector<base::test::FeatureRef> GetDisabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRef> disabled = {
+        features::kGlicHorizontalTabToolbarButton};
+    if (!enable_tab_strip_unification) {
+      disabled.push_back(tabs::kTabStripUnification);
+    }
+    return disabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(
+    HorizontalTabStripRegionViewGlicAgentsToolbarButtonWithExtraSpaceTest,
+    GrabHandleReservesIconOnlyWidth) {
+  views::View* const grab_handle = reserved_grab_handle_space(browser());
+  TabStripActionContainer* const action_container =
+      tab_strip_action_container(browser());
+  ASSERT_NE(grab_handle, nullptr);
+  ASSERT_NE(action_container, nullptr);
+  const int expected_glic_width = ExpectedGlicReservedWidth();
+
+  FillTabStripAndLayout();
+
+  EXPECT_EQ(action_container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(action_container->reserved_glic_width(), expected_glic_width);
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(),
+            kDefaultGrabHandleWidth + expected_glic_width);
+  EXPECT_EQ(grab_handle->width(),
+            kDefaultGrabHandleWidth + expected_glic_width);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HorizontalTabStripRegionViewGlicAgentsToolbarButtonWithExtraSpaceTest,
+    testing::Bool(),
+    HorizontalTabStripRegionViewGlicSpacingTestBase::ParamToString);
+
+class HorizontalTabStripRegionViewGlicTabStripButtonTest
+    : public HorizontalTabStripRegionViewGlicSpacingTestBase {
+ public:
+  HorizontalTabStripRegionViewGlicTabStripButtonTest()
+      : HorizontalTabStripRegionViewGlicSpacingTestBase(
+            GetEnabledFeatures(GetParam()),
+            GetDisabledFeatures(GetParam())) {}
+
+ private:
+  static std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRefAndParams> enabled;
+    if (enable_tab_strip_unification) {
+      enabled.push_back({tabs::kTabStripUnification, {}});
+    }
+    return enabled;
+  }
+
+  static std::vector<base::test::FeatureRef> GetDisabledFeatures(
+      bool enable_tab_strip_unification) {
+    std::vector<base::test::FeatureRef> disabled = {
+        features::kGlicHorizontalTabToolbarButton,
+        features::kGlicHorizontalTabToolbarButtonWhitespace, features::kAgents};
+    if (!enable_tab_strip_unification) {
+      disabled.push_back(tabs::kTabStripUnification);
+    }
+    return disabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(HorizontalTabStripRegionViewGlicTabStripButtonTest,
+                       GrabHandleUsesDefaultWidthAndMatchesToolbarButtonShift) {
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::View* const ntb = new_tab_button(browser());
+  views::View* const grab_handle = reserved_grab_handle_space(browser());
+  TabStripActionContainer* const action_container =
+      tab_strip_action_container(browser());
+  ASSERT_NE(ntb, nullptr);
+  ASSERT_NE(grab_handle, nullptr);
+  ASSERT_NE(action_container, nullptr);
+  const int expected_glic_width = ExpectedGlicReservedWidth();
+
+  FillTabStripAndLayout();
+
+  EXPECT_EQ(grab_handle->GetPreferredSize().width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(grab_handle->width(), kDefaultGrabHandleWidth);
+  EXPECT_EQ(action_container->reserved_glic_width(), 0);
+  EXPECT_EQ(action_container->GetPreferredSize().width(), expected_glic_width);
+  const int ntb_x_when_pinned = ntb->bounds().x();
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+
+  EXPECT_EQ(action_container->GetPreferredSize().width(), 0);
+  EXPECT_EQ(ntb->bounds().x() - ntb_x_when_pinned, expected_glic_width);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HorizontalTabStripRegionViewGlicTabStripButtonTest,
+    testing::Bool(),
+    HorizontalTabStripRegionViewGlicSpacingTestBase::ParamToString);

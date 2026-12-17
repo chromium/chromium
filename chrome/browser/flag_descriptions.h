@@ -2031,6 +2031,13 @@ inline constexpr char kGlicHorizontalTabToolbarButtonName[] =
 inline constexpr char kGlicHorizontalTabToolbarButtonDescription[] =
     "Enables the toolbar Gemini button when the horizontal tab strip is "
     "enabled, and disables the tab strip Gemini button.";
+inline constexpr char kGlicHorizontalTabToolbarButtonWhitespaceName[] =
+    "Enable toolbar Gemini button on horizontal tab strip with whitespace "
+    "experiment";
+inline constexpr char kGlicHorizontalTabToolbarButtonWhitespaceDescription[] =
+    "Enables the toolbar Gemini button on the horizontal tab strip, optionally "
+    "reserving extra right grab-handle space so the New Tab Button stays in "
+    "the same position.";
 inline constexpr char kGlicToolbarButtonLocationName[] =
     "Glic Toolbar Button Location";
 inline constexpr char kGlicToolbarButtonLocationDescription[] =

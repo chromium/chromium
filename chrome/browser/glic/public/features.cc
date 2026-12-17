@@ -140,6 +140,14 @@ bool HasAnyEligibleGlicBenefit(
 BASE_FEATURE(kGlicHorizontalTabToolbarButton,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kGlicHorizontalTabToolbarButtonWhitespace,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kGlicHorizontalTabToolbarButtonReserveSpace,
+                   &kGlicHorizontalTabToolbarButtonWhitespace,
+                   kGlicHorizontalTabToolbarButtonReserveSpaceParamName,
+                   false);
+
 BASE_FEATURE(kGlicToolbarButtonLocation, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<GlicToolbarButtonLocation>::Option
     kGlicButtonLocationOptions[] = {
