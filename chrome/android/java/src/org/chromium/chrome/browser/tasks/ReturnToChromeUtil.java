@@ -25,7 +25,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeInactivityTracker;
 import org.chromium.chrome.browser.app.ChromeActivity;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -38,7 +38,6 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
-import org.chromium.components.cached_flags.IntCachedFeatureParam;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.content_public.browser.LoadUrlParams;
 
@@ -96,7 +95,7 @@ public final class ReturnToChromeUtil {
      */
     public static boolean shouldShowTabSwitcher(final long lastTimeMillis) {
         long tabSwitcherAfterMillis =
-                getReturnTime(ChromeFeatureList.sStartSurfaceReturnTimeTabletSecs);
+                getReturnTime(ChromeFeatures.StartSurfaceReturnTimeTabletSecs.getValue());
 
         if (lastTimeMillis == -1) {
             // No last background timestamp set, use control behavior unless "immediate" was set.
@@ -114,11 +113,11 @@ public final class ReturnToChromeUtil {
     /**
      * Gets the return time interval. The return time is in the unit of milliseconds.
      *
-     * @param returnTime The return time parameter based on form factor, either phones or tablets.
+     * @param returnTimeSeconds The return time threshold in seconds.
      * @return The return time threshold in milliseconds.
      */
-    private static long getReturnTime(IntCachedFeatureParam returnTime) {
-        return returnTime.getValue() * DateUtils.SECOND_IN_MILLIS;
+    private static long getReturnTime(int returnTimeSeconds) {
+        return returnTimeSeconds * DateUtils.SECOND_IN_MILLIS;
     }
 
     /** Returns whether should show a NTP as the home surface at startup. */

@@ -409,6 +409,10 @@ BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraPaddingStyle);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2ActionChips);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2LayoutType);
+BASE_DECLARE_FEATURE_PARAM(int, kStartSurfaceReturnTimeTabletSecs);
+BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs);
 BASE_DECLARE_FEATURE_PARAM(std::string, kSettingsIaReorganizationArm);
 BASE_DECLARE_FEATURE_PARAM(std::string, kUsePLinkInHelpHomepageContexts);
 // go/keep-sorted end

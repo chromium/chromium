@@ -29,7 +29,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
@@ -369,7 +369,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
 
         boolean assertMismatch = !BuildConfig.IS_FOR_TEST && BuildConfig.ENABLE_ASSERTS;
         boolean forceReportMismatch =
-                ChromeFeatureList.sTabWindowManagerReportIndicesMismatch.isEnabled();
+                ChromeFeatures.TabWindowManagerReportIndicesMismatch.isEnabled();
         if (!forceReportMismatch && !assertMismatch) {
             return assignedWindowId;
         }

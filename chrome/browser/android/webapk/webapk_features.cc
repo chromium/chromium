@@ -4,12 +4,22 @@
 
 #include "chrome/browser/android/webapk/webapk_features.h"
 
+#include "base/metrics/field_trial_params.h"
+
 BASE_FEATURE(kWebApkShellUpdate, base::FEATURE_ENABLED_BY_DEFAULT);
 
 const base::FeatureParam<int> kWebApkTargetShellVersion{
     &kWebApkShellUpdate, "version", REQUEST_UPDATE_FOR_SHELL_APK_VERSION_VALUE};
 
 BASE_FEATURE(kWebApkMinShellVersion, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// WebAPKs with a lower shell APK version are not launched, and a deprecation
+// warning is shown instead.
+BASE_FEATURE_PARAM(int,
+                   kWebApkMinShellApkVersionValue,
+                   &kWebApkMinShellVersion,
+                   "version",
+                   146);
 
 BASE_FEATURE(kShareTargetWaitForServiceWorker,
              base::FEATURE_ENABLED_BY_DEFAULT);

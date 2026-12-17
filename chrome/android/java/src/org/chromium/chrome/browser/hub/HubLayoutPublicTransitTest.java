@@ -23,6 +23,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.ActivityElement;
 import org.chromium.base.test.util.Batch;
@@ -33,6 +34,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.educational_tip.EducationalTipModuleUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutManager;
@@ -215,7 +217,10 @@ public class HubLayoutPublicTransitTest {
     @EnableFeatures({START_SURFACE_RETURN_TIME})
     @DisableIf.Device(DeviceFormFactor.DESKTOP)
     public void testExitHubOnStartSurfaceAsNtp() {
-        ChromeFeatureList.sStartSurfaceReturnTimeTabletSecs.setForTesting(0);
+        FeatureOverrides.overrideParam(
+                ChromeFeatures.StartSurfaceReturnTime.NAME,
+                ChromeFeatures.StartSurfaceReturnTimeTabletSecs.NAME,
+                0);
 
         WebPageStation blankPage = mCtaTestRule.startOnBlankPage();
         RegularNewTabPageStation newTabPage = blankPage.openNewTabFast();

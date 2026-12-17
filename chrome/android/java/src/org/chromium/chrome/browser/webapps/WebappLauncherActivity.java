@@ -40,7 +40,7 @@ import org.chromium.chrome.browser.customtabs.CustomTabLocator;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
@@ -250,7 +250,7 @@ public class WebappLauncherActivity extends Activity {
                         appContext,
                         launchData.webApkPackageName,
                         launchData.url,
-                        ChromeFeatureList.sWebApkMinShellApkVersionValue.getValue())) {
+                        ChromeFeatures.WebApkMinShellApkVersionValue.getValue())) {
                     return true;
                 }
             }

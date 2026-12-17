@@ -34,7 +34,7 @@ import org.chromium.chrome.browser.browserservices.intents.CustomTabIntentDataHo
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.customtabs.CustomTabsFeatureUsage.CustomTabsFeature;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.util.WindowFeatures;
@@ -152,7 +152,7 @@ public class IncognitoCustomTabIntentDataProvider extends BrowserServicesIntentD
     }
 
     private static boolean isIntentFromThirdPartyAllowed() {
-        return ChromeFeatureList.sCctIncognitoAvailableToThirdParty.isEnabled();
+        return ChromeFeatures.CCTIncognitoAvailableToThirdParty.isEnabled();
     }
 
     private static boolean isIntentFromChrome(Intent intent) {

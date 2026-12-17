@@ -9,7 +9,7 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import android.app.Activity;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.tabmodel.MismatchedIndicesHandler;
 
@@ -60,8 +60,7 @@ public class TabbedMismatchedIndicesHandler implements MismatchedIndicesHandler 
                         < ActivityLifecycleDispatcher.ActivityState.STOPPED_WITH_NATIVE;
         if (shouldSaveState
                 && onCreateTimeDeltaMs
-                        > ChromeFeatureList
-                                .sTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs
+                        > ChromeFeatures.TabWindowManagerReportIndicesMismatchTimeDiffThresholdMs
                                 .getValue()) {
             // Save state only if #onStopWithNative() that invokes this, has not run yet.
             tabModelOrchestrator.getTabPersistentStore().saveState();

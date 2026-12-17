@@ -1041,7 +1041,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(ANDROID_WINDOW_MANAGEMENT_WEB_API, true);
     public static final CachedFlag sAndroidXrImmersivePlayer =
             newCachedFlag(ANDROID_XR_IMMERSIVE_PLAYER, false);
-    public static final CachedFlag sAppSpecificHistory = newCachedFlag(APP_SPECIFIC_HISTORY, true);
     public static final CachedFlag sAppSpecificHistoryViewIntent =
             newCachedFlag(APP_SPECIFIC_HISTORY_VIEW_INTENT, true);
     public static final CachedFlag sArchivedTabsTeardown =
@@ -1067,8 +1066,6 @@ public abstract class ChromeFeatureList {
                     BACKGROUND_THREAD_POOL_FIELD_TRIAL,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sBlockIntentsWhileLocked =
-            newCachedFlag(BLOCK_INTENTS_WHILE_LOCKED, false);
     public static final CachedFlag sBookmarkPaneAndroid =
             newCachedFlag(BOOKMARK_PANE_ANDROID, false);
     public static final CachedFlag sBookmarkWidgetV2 = newCachedFlag(BOOKMARK_WIDGET_V2, false);
@@ -1097,7 +1094,6 @@ public abstract class ChromeFeatureList {
                     CCT_ALWAYS_OPEN_IN_BROWSER,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCctAutoTranslate = newCachedFlag(CCT_AUTO_TRANSLATE, true);
     public static final CachedFlag sCctBlockTouchesDuringEnterAnimation =
             newCachedFlag(CCT_BLOCK_TOUCHES_DURING_ENTER_ANIMATION, true);
     public static final CachedFlag sCctCloseLogging = newCachedFlag(CCT_CLOSE_LOGGING, false);
@@ -1116,8 +1112,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sCctGoogleBottomBarVariantLayouts =
             newCachedFlag(CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS, false);
-    public static final CachedFlag sCctIncognitoAvailableToThirdParty =
-            newCachedFlag(CCT_INCOGNITO_AVAILABLE_TO_THIRD_PARTY, false);
     public static final CachedFlag sCctNavigationInfoScreenshot =
             newCachedFlag(CCT_NAVIGATION_INFO_SCREENSHOT, false);
     public static final CachedFlag sCctNavigationalPrefetch =
@@ -1144,7 +1138,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sCctResizableForThirdParties =
             newCachedFlag(CCT_RESIZABLE_FOR_THIRD_PARTIES, true);
-    public static final CachedFlag sCctTabModalDialog = newCachedFlag(CCT_TAB_MODAL_DIALOG, true);
     public static final CachedFlag sCctTabResumption = newCachedFlag(CCT_TAB_RESUMPTION, false);
     public static final CachedFlag sCctVerifySessionCallerUid =
             newCachedFlag(CCT_VERIFY_SESSION_CALLER_UID, true);
@@ -1278,10 +1271,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(FIX_TOOLBAR_HAIRLINE_REGRESSION, /* defaultValue= */ true);
     public static final CachedFlag sForceTranslucentNotificationTrampoline =
             newCachedFlag(FORCE_TRANSLUCENT_NOTIFICATION_TRAMPOLINE, false);
-    public static final CachedFlag sFullscreenInsetsApiMigration =
-            newCachedFlag(FULLSCREEN_INSETS_API_MIGRATION, false);
-    public static final CachedFlag sFullscreenInsetsApiMigrationOnAutomotive =
-            newCachedFlag(FULLSCREEN_INSETS_API_MIGRATION_ON_AUTOMOTIVE, true);
     public static final CachedFlag sFullscreenVideoPictureInPicture =
             newCachedFlag(FULLSCREEN_VIDEO_PICTURE_IN_PICTURE, true);
     public static final CachedFlag sGestureUserEducationBackSwipe =
@@ -1403,8 +1392,6 @@ public abstract class ChromeFeatureList {
                     BaseFeatures.SHUTDOWN_PRE_NATIVE_THREAD_POOL_AFTER_STARTUP,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sStartSurfaceReturnTime =
-            newCachedFlag(START_SURFACE_RETURN_TIME, true);
     public static final CachedFlag sTabClosureCommittedMethodRefactor =
             newCachedFlag(TAB_CLOSURE_COMMITTED_METHOD_REFACTOR, false);
     public static final CachedFlag sTabGroupActionsSubmenus =
@@ -1428,8 +1415,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(
                     TAB_SWITCHER_MESSAGES_ON_DESKTOP_WINDOWING_KILL_SWITCH,
                     /* defaultValue= */ true);
-    public static final CachedFlag sTabWindowManagerReportIndicesMismatch =
-            newCachedFlag(TAB_WINDOW_MANAGER_REPORT_INDICES_MISMATCH, true);
     public static final CachedFlag sTabbedCctIfAllowedByEmbedder =
             newCachedFlag(TABBED_CCT_IF_ALLOWED_BY_EMBEDDER, false);
     public static final CachedFlag sTabbedCctIfEnabledByEmbedder =
@@ -1489,8 +1474,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX, true);
     public static final CachedFlag sVirtualKeyboardTransientInnerHeightFix =
             newCachedFlag(VIRTUAL_KEYBOARD_TRANSIENT_INNER_HEIGHT_FIX, true);
-    public static final CachedFlag sWebApkMinShellApkVersion =
-            newCachedFlag(WEB_APK_MIN_SHELL_APK_VERSION, true);
     public static final CachedFlag sWebAppShortEdgesCutoutMode =
             newCachedFlag(
                     WEB_APP_SHORT_EDGES_CUTOUT_MODE,
@@ -1540,7 +1523,6 @@ public abstract class ChromeFeatureList {
                     sAndroidVerticalTabs,
                     sAndroidWindowManagementWebApi,
                     sAndroidXrImmersivePlayer,
-                    sAppSpecificHistory,
                     sAppSpecificHistoryViewIntent,
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
@@ -1549,7 +1531,6 @@ public abstract class ChromeFeatureList {
                     sAvoidRecreateOnTouchscreenOrColorModeChange,
                     sBackGestureReflectsDesktopBehavior,
                     sBackgroundThreadPoolFieldTrial,
-                    sBlockIntentsWhileLocked,
                     sBookmarkPaneAndroid,
                     sBookmarkWidgetV2,
                     sBottomControlsJankImprovement,
@@ -1560,7 +1541,6 @@ public abstract class ChromeFeatureList {
                     sCacheIsGoogleSigned,
                     sCacheIsMultiInstanceApi31Enabled,
                     sCctAlwaysOpenInBrowser,
-                    sCctAutoTranslate,
                     sCctBlockTouchesDuringEnterAnimation,
                     sCctCloseLogging,
                     sCctDestroyTabWhenModelIsEmpty,
@@ -1568,7 +1548,6 @@ public abstract class ChromeFeatureList {
                     sCctFreInSameTask,
                     sCctGoogleBottomBar,
                     sCctGoogleBottomBarVariantLayouts,
-                    sCctIncognitoAvailableToThirdParty,
                     sCctNavigationInfoScreenshot,
                     sCctNavigationalPrefetch,
                     sCctOpenInBrowserButtonIfAllowedByEmbedder,
@@ -1579,7 +1558,6 @@ public abstract class ChromeFeatureList {
                     sCctResetTimeoutAllowed,
                     sCctResetTimeoutSkipConfigurationChanges,
                     sCctResizableForThirdParties,
-                    sCctTabModalDialog,
                     sCctTabResumption,
                     sCctVerifySessionCallerUid,
                     sChoiceEngineDseActuation,
@@ -1630,8 +1608,6 @@ public abstract class ChromeFeatureList {
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
                     sForceTranslucentNotificationTrampoline,
-                    sFullscreenInsetsApiMigration,
-                    sFullscreenInsetsApiMigrationOnAutomotive,
                     sFullscreenVideoPictureInPicture,
                     sGestureUserEducationBackSwipe,
                     sGlic,
@@ -1672,14 +1648,12 @@ public abstract class ChromeFeatureList {
                     sSettingsSearchCollapsibleSearchBox,
                     sShowBottomChinOnSmallTablets,
                     sShutdownPreNativeThreadPoolAfterStartup,
-                    sStartSurfaceReturnTime,
                     sTabClosureCommittedMethodRefactor,
                     sTabGroupActionsSubmenus,
                     sTabSharingToolbarAndroid,
                     sTabStorageSqlitePrototype,
                     sTabStripLayoutTransitionDebounceFix,
                     sTabSwitcherMessagesOnDesktopWindowingKillSwitch,
-                    sTabWindowManagerReportIndicesMismatch,
                     sTabbedCctIfAllowedByEmbedder,
                     sTabbedCctIfEnabledByEmbedder,
                     sThreeDotMenuBackButton,
@@ -1698,7 +1672,6 @@ public abstract class ChromeFeatureList {
                     sVirtualKeyboardLiveHeightOnceSettled,
                     sVirtualKeyboardResizesContentTransientOvershootFix,
                     sVirtualKeyboardTransientInnerHeightFix,
-                    sWebApkMinShellApkVersion,
                     sWebAppShortEdgesCutoutMode
                     // keep-sorted end
                     );
@@ -2110,24 +2083,6 @@ public abstract class ChromeFeatureList {
             newIntCachedFeatureParam(
                     CLAMP_AUTOMOTIVE_SCALING, "max_automotive_scaling_percentage", 150);
 
-    /**
-     * Parameter that lists a pipe ("|") separated list of package names from which the {@link
-     * EXTRA_AUTO_TRANSLATE_LANGUAGE} should be allowed. This defaults to a single list item
-     * consisting of the package name of the Android Google Search App.
-     */
-    public static final StringCachedFeatureParam sCctAutoTranslatePackageNamesAllowlist =
-            newStringCachedFeatureParam(
-                    CCT_AUTO_TRANSLATE,
-                    "package_names_allowlist",
-                    "com.google.android.googlequicksearchbox");
-
-    /**
-     * Parameter that, if true, indicates that the {@link EXTRA_AUTO_TRANSLATE_LANGUAGE} should be
-     * automatically allowed from any first party package name.
-     */
-    public static final BooleanCachedFeatureParam sCctAutoTranslateAllowAllFirstParties =
-            newBooleanCachedFeatureParam(CCT_AUTO_TRANSLATE, "allow_all_first_parties", false);
-
     // Devices from this OEM--and potentially others--sometimes crash when we call
     // `Activity#enterPictureInPictureMode` on Android R. So, we disable the feature on those
     // devices. See: https://crbug.com/41492145.
@@ -2374,12 +2329,6 @@ public abstract class ChromeFeatureList {
     public static final IntCachedFeatureParam sSafetyFrePromoArm =
             newIntCachedFeatureParam(SAFETY_FRE_PROMO, "safety_fre_promo_arm", 4);
 
-    public static final IntCachedFeatureParam sStartSurfaceReturnTimeTabletSecs =
-            newIntCachedFeatureParam(
-                    START_SURFACE_RETURN_TIME,
-                    "start_surface_return_time_on_tablet_seconds",
-                    14400); // 4 hours
-
     public static final StringCachedFeatureParam sTabStorageSqlitePrototypePhase =
             newStringCachedFeatureParam(TAB_STORAGE_SQLITE_PROTOTYPE, "phase", "");
 
@@ -2390,19 +2339,9 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "show_expiry_banner", false);
 
-    public static final IntCachedFeatureParam
-            sTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs =
-                    newIntCachedFeatureParam(
-                            TAB_WINDOW_MANAGER_REPORT_INDICES_MISMATCH,
-                            "activity_creation_timestamp_diff_threshold_ms",
-                            1000);
-
     /** Always register to push notification service. */
     public static final BooleanCachedFeatureParam sUseChimeAndroidSdkAlwaysRegister =
             newBooleanCachedFeatureParam(USE_CHIME_ANDROID_SDK, "always_register", false);
-
-    public static final IntCachedFeatureParam sWebApkMinShellApkVersionValue =
-            newIntCachedFeatureParam(WEB_APK_MIN_SHELL_APK_VERSION, "version", 146);
 
     public static final BooleanCachedFeatureParam sTouchToSearchCalloutIph =
             newBooleanCachedFeatureParam(TOUCH_TO_SEARCH_CALLOUT, "iph", false);
@@ -2467,8 +2406,6 @@ public abstract class ChromeFeatureList {
                     sBackgroundThreadPoolFieldTrialConfig,
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
-                    sCctAutoTranslateAllowAllFirstParties,
-                    sCctAutoTranslatePackageNamesAllowlist,
                     sCctGoogleBottomBarButtonList,
                     sCctGoogleBottomBarNoVariantHeightDp,
                     sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
@@ -2520,9 +2457,7 @@ public abstract class ChromeFeatureList {
                     sReadAloudAudioOverviewsSupportedLanguages,
                     sSafetyFrePromoArm,
                     sShouldConsiderLanguageInOverviewReadability,
-                    sStartSurfaceReturnTimeTabletSecs,
                     sTabStorageSqlitePrototypePhase,
-                    sTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
                     sTabbedCctEnableSearchBar,
                     sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,
@@ -2530,7 +2465,6 @@ public abstract class ChromeFeatureList {
                     sTouchToSearchCalloutIph,
                     sTouchToSearchCalloutSnippetAsSubtitle,
                     sUseChimeAndroidSdkAlwaysRegister,
-                    sWebApkMinShellApkVersionValue,
                     sWebAppShortEdgesCutoutModeStandalone,
                     sWebAppShortEdgesCutoutModeTwa
                     // keep-sorted end

@@ -17,7 +17,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
@@ -106,7 +106,7 @@ public class CustomTabHistoryIphController {
     }
 
     private boolean shouldShowIph() {
-        if (!ChromeFeatureList.sAppSpecificHistory.isEnabled()) return false;
+        if (!ChromeFeatures.AppSpecificHistory.isEnabled()) return false;
 
         Profile profile = assumeNonNull(mProfileSupplier.get());
         if (profile.isOffTheRecord()) return false;

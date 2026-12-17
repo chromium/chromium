@@ -680,6 +680,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kFREStringChangesSeamlessness,
     &kNtpAuroraChangeButtonColor,
     &kXplatSyncedSetupThemesObservationOnly,
+    &language::kCctAutoTranslateAllowAllFirstParties,
 // go/keep-sorted end
 };
 
@@ -690,6 +691,9 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
     &kNtpAuroraPaddingStyle,
     &kNtpAuroraV2ActionChips,
     &kNtpAuroraV2LayoutType,
+    &kStartSurfaceReturnTimeTabletSecs,
+    &kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
+    &kWebApkMinShellApkVersionValue,
 // go/keep-sorted end
 };
 
@@ -700,6 +704,7 @@ const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
 // go/keep-sorted start
     &kSettingsIaReorganizationArm,
     &kUsePLinkInHelpHomepageContexts,
+    &language::kCctAutoTranslatePackageNamesAllowlist,
 // go/keep-sorted end
 };
 
@@ -1158,6 +1163,16 @@ BASE_FEATURE_PARAM(int,
                    &kNtpAuroraV2,
                    "layout_type",
                    0);
+BASE_FEATURE_PARAM(int,
+                   kStartSurfaceReturnTimeTabletSecs,
+                   &kStartSurfaceReturnTime,
+                   "start_surface_return_time_on_tablet_seconds",
+                   14400);
+BASE_FEATURE_PARAM(int,
+                   kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
+                   &kTabWindowManagerReportIndicesMismatch,
+                   "activity_creation_timestamp_diff_threshold_ms",
+                   1000);
 BASE_FEATURE_PARAM(std::string,
                    kSettingsIaReorganizationArm,
                    &kSettingsIaReorganization,

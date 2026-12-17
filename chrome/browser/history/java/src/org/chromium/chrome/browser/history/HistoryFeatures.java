@@ -11,6 +11,7 @@ import androidx.annotation.ChecksSdkIntAtLeast;
 import org.chromium.base.DeviceInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /** Utility class for History-related feature flags and conditions on Android. */
 @NullMarked
@@ -20,7 +21,7 @@ public final class HistoryFeatures {
     /** Returns whether app-specific history is enabled. */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public static boolean isAppSpecificHistoryEnabled() {
-        return ChromeFeatureList.sAppSpecificHistory.isEnabled()
+        return ChromeFeatures.AppSpecificHistory.isEnabled()
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     }
 

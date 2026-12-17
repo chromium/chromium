@@ -56,6 +56,7 @@ import org.chromium.chrome.browser.dragdrop.ChromeDragDropUtils;
 import org.chromium.chrome.browser.externalnav.IntentWithRequestMetadataHandler;
 import org.chromium.chrome.browser.externalnav.IntentWithRequestMetadataHandler.RequestMetadata;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.gsa.GSAUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
@@ -1011,7 +1012,7 @@ public class IntentHandler {
         // Checking screen on/keyguard last as these calls can be slow.
         // If the screen is off, ignore any intents.
         if (!isScreenOn(context)) return true;
-        if (ChromeFeatureList.sBlockIntentsWhileLocked.isEnabled() && isKeyguardLocked()) {
+        if (ChromeFeatures.BlockIntentsWhileLocked.isEnabled() && isKeyguardLocked()) {
             return true;
         }
         return false;

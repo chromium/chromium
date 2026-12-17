@@ -13,6 +13,7 @@ BASE_DECLARE_FEATURE(kWebApkShellUpdate);
 extern const base::FeatureParam<int> kWebApkTargetShellVersion;
 
 BASE_DECLARE_FEATURE(kWebApkMinShellVersion);
+BASE_DECLARE_FEATURE_PARAM(int, kWebApkMinShellApkVersionValue);
 
 // When a POST Web Share Target is delivered to a TWA or WebAPK whose origin
 // has no service worker registered for the share target action (e.g. a

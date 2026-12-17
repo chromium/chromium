@@ -2539,7 +2539,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         return switch (getActivityType()) {
             case ActivityType.TABBED -> true;
             case ActivityType.CUSTOM_TAB, ActivityType.AUTH_TAB ->
-                    ChromeFeatureList.sCctTabModalDialog.isEnabled();
+                    ChromeFeatures.CCTTabModalDialog.isEnabled();
             default -> false;
         };
     }

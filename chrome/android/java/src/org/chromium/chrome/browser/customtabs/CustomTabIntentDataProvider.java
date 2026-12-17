@@ -96,6 +96,7 @@ import org.chromium.chrome.browser.customtabs.CustomTabsFeatureUsage.CustomTabsF
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.share.ShareUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -1812,16 +1813,16 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
     }
 
     private boolean isAllowedToAutoTranslate() {
-        if (!ChromeFeatureList.sCctAutoTranslate.isEnabled()) {
+        if (!ChromeFeatures.CctAutoTranslate.isEnabled()) {
             return false;
         }
         if (mDataHolder.mIsTrustedIntent
-                && ChromeFeatureList.sCctAutoTranslateAllowAllFirstParties.getValue()) {
+                && ChromeFeatures.CctAutoTranslateAllowAllFirstParties.getValue()) {
             return true;
         }
         return isPackageNameInList(
                 getClientPackageName(),
-                ChromeFeatureList.sCctAutoTranslatePackageNamesAllowlist.getValue());
+                ChromeFeatures.CctAutoTranslatePackageNamesAllowlist.getValue());
     }
 
     @Override

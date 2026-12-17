@@ -5,7 +5,10 @@
 #ifndef COMPONENTS_LANGUAGE_CORE_COMMON_LANGUAGE_EXPERIMENTS_H_
 #define COMPONENTS_LANGUAGE_CORE_COMMON_LANGUAGE_EXPERIMENTS_H_
 
+#include <string>
+
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 
 namespace language {
 
@@ -19,6 +22,8 @@ BASE_DECLARE_FEATURE(kDetailedLanguageSettings);
 // and cause it to immediately automatically translate into a desired target
 // language.
 BASE_DECLARE_FEATURE(kCctAutoTranslate);
+BASE_DECLARE_FEATURE_PARAM(bool, kCctAutoTranslateAllowAllFirstParties);
+BASE_DECLARE_FEATURE_PARAM(std::string, kCctAutoTranslatePackageNamesAllowlist);
 
 // When enabled this feature will disable the GeoLanguage model and default the
 // user to the fluent language model.

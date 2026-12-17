@@ -16,7 +16,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sStartSurfaceReturnTimeTabletSecs;
 import static org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl.PREVIOUS_VERSION_CODE;
 import static org.chromium.chrome.browser.tasks.ReturnToChromeUtil.FAIL_TO_SHOW_HOME_SURFACE_UI_UMA;
 import static org.chromium.chrome.browser.tasks.ReturnToChromeUtil.HOME_SURFACE_SHOWN_AT_STARTUP_UMA;
@@ -45,6 +44,7 @@ import org.mockito.quality.Strictness;
 import org.chromium.base.ApkInfo;
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.SysUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -54,6 +54,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeInactivityTracker;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.homepage.HomepagePolicyManager;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -108,12 +109,9 @@ public class ReturnToChromeUtilUnitTest {
 
     @Test
     public void testShouldShowTabSwitcher() {
-        Assert.assertEquals(
-                sStartSurfaceReturnTimeTabletSecs.getDefaultValue(),
-                sStartSurfaceReturnTimeTabletSecs.getValue());
-
         long returnTimeMs =
-                sStartSurfaceReturnTimeTabletSecs.getValue() * DateUtils.SECOND_IN_MILLIS;
+                ChromeFeatures.StartSurfaceReturnTimeTabletSecs.getValue()
+                        * DateUtils.SECOND_IN_MILLIS;
         // When return time doesn't arrive, return false:
         Assert.assertFalse(
                 ReturnToChromeUtil.shouldShowTabSwitcher(
@@ -134,7 +132,10 @@ public class ReturnToChromeUtilUnitTest {
         ChromeSharedPreferences.getInstance()
                 .addToStringSet(
                         ChromePreferenceKeys.TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF, "0");
-        sStartSurfaceReturnTimeTabletSecs.setForTesting(0);
+        FeatureOverrides.overrideParam(
+                ChromeFeatures.StartSurfaceReturnTime.NAME,
+                ChromeFeatures.StartSurfaceReturnTimeTabletSecs.NAME,
+                0);
         assertTrue(ReturnToChromeUtil.shouldShowTabSwitcher(0));
 
         assertTrue(IntentUtils.isMainIntentFromLauncher(intent));
@@ -372,7 +373,10 @@ public class ReturnToChromeUtilUnitTest {
         ChromeSharedPreferences.getInstance()
                 .addToStringSet(
                         ChromePreferenceKeys.TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF, "0");
-        sStartSurfaceReturnTimeTabletSecs.setForTesting(0);
+        FeatureOverrides.overrideParam(
+                ChromeFeatures.StartSurfaceReturnTime.NAME,
+                ChromeFeatures.StartSurfaceReturnTimeTabletSecs.NAME,
+                0);
         assertTrue(ReturnToChromeUtil.shouldShowTabSwitcher(0));
 
         assertTrue(IntentUtils.isMainIntentFromLauncher(intent));
@@ -414,7 +418,10 @@ public class ReturnToChromeUtilUnitTest {
         ChromeSharedPreferences.getInstance()
                 .addToStringSet(
                         ChromePreferenceKeys.TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF, "0");
-        sStartSurfaceReturnTimeTabletSecs.setForTesting(0);
+        FeatureOverrides.overrideParam(
+                ChromeFeatures.StartSurfaceReturnTime.NAME,
+                ChromeFeatures.StartSurfaceReturnTimeTabletSecs.NAME,
+                0);
         assertTrue(ReturnToChromeUtil.shouldShowTabSwitcher(0));
 
         doReturn(false)

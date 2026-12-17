@@ -20,7 +20,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabTestUtils;
@@ -317,7 +317,7 @@ public class FullscreenTestUtils {
 
     /** Whether fullscreen is driven by WindowInsetsController rather than system UI flags. */
     public static boolean isFullscreenInsetsApiMigrationEnabled() {
-        return ChromeFeatureList.sFullscreenInsetsApiMigration.isEnabled();
+        return ChromeFeatures.FullscreenInsetsApiMigration.isEnabled();
     }
 
     /**
