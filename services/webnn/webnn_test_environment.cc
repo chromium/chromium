@@ -52,7 +52,11 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
+#include "base/logging.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "services/webnn/public/cpp/ep_device_info.h"
+#include "services/webnn/webnn_compiler_service_impl.h"
 #endif
 
 namespace webnn::test {
@@ -323,6 +327,74 @@ void CreateTestWebGpuContext(
 }
 #endif  // BUILDFLAG(WEBNN_USE_LITERT)
 
+#if BUILDFLAG(IS_WIN)
+class FakeWebNNBrowserHostForTesting::InProcessCompilerHost
+    : public mojom::WebNNCompilerHost {
+ public:
+  explicit InProcessCompilerHost(const EpDeviceInfo& target_device)
+      : target_device_(target_device),
+        compiler_service_(WebNNCompilerServiceImpl::CreateForTesting(
+            compiler_service_remote_.BindNewPipeAndPassReceiver(),
+            target_device)) {}
+
+  InProcessCompilerHost(const InProcessCompilerHost&) = delete;
+  InProcessCompilerHost& operator=(const InProcessCompilerHost&) = delete;
+
+  ~InProcessCompilerHost() override = default;
+
+  // Returns false after `Terminate()`, like a killed Compiler process.
+  bool is_bound() const { return compiler_service_remote_.is_bound(); }
+
+  void CreateCompilerContext(
+      mojom::CreateContextOptionsPtr context_options,
+      const ContextProperties& context_properties,
+      mojo::PendingRemote<mojom::WebNNModelLoader> model_loader_remote,
+      mojo::PendingReceiver<mojom::WebNNCompilerContext>
+          compiler_context_receiver,
+      mojo::PendingReceiver<mojom::WebNNCompilerHost> compiler_host_receiver,
+      mojom::WebNNBrowserHost::RequestCompilerContextCallback callback) {
+    // `base::Unretained()` is safe because `this` owns the remote, which drops
+    // the reply if `this` is destroyed first.
+    compiler_service_remote_->CreateCompilerContext(
+        std::move(context_options), context_properties,
+        std::move(model_loader_remote), std::move(compiler_context_receiver),
+        base::BindOnce(&InProcessCompilerHost::OnCompilerContextCreated,
+                       base::Unretained(this),
+                       std::move(compiler_host_receiver), std::move(callback)));
+  }
+
+ private:
+  void OnCompilerContextCreated(
+      mojo::PendingReceiver<mojom::WebNNCompilerHost> compiler_host_receiver,
+      mojom::WebNNBrowserHost::RequestCompilerContextCallback callback,
+      bool success) {
+    // The dispatch context closes its ModelLoader pipe when this pipe
+    // disconnects, so keep it bound for the compiled graphs to be loaded.
+    if (success) {
+      compiler_host_receivers_.Add(this, std::move(compiler_host_receiver));
+    }
+    std::move(callback).Run(success);
+  }
+
+  // mojom::WebNNCompilerHost:
+  void Terminate() override {
+    // The dispatch context asks for this when a compiled model fails
+    // validation. Tear down the service as the browser tears down the
+    // Compiler process.
+    LOG(ERROR) << "[WebNN] In-process compiler service is terminated for ["
+               << target_device_.ToSwitchValue() << "].";
+    compiler_host_receivers_.Clear();
+    compiler_service_.reset();
+    compiler_service_remote_.reset();
+  }
+
+  const EpDeviceInfo target_device_;
+  mojo::Remote<mojom::WebNNCompilerService> compiler_service_remote_;
+  std::unique_ptr<WebNNCompilerServiceImpl> compiler_service_;
+  mojo::ReceiverSet<mojom::WebNNCompilerHost> compiler_host_receivers_;
+};
+#endif  // BUILDFLAG(IS_WIN)
+
 FakeWebNNBrowserHostForTesting::FakeWebNNBrowserHostForTesting()
     : receiver_(this) {}
 
@@ -369,8 +441,25 @@ void FakeWebNNBrowserHostForTesting::RequestCompilerContext(
       std::move(context_options), context_properties,
       std::move(model_loader_remote), std::move(compiler_context_receiver),
       std::move(callback));
-#else
-  std::move(callback).Run(false);
+#elif BUILDFLAG(IS_WIN)
+  if (!base::FeatureList::IsEnabled(mojom::features::kWebNNCompilerProcess) ||
+      !base::FeatureList::IsEnabled(mojom::features::kWebNNOnnxRuntime)) {
+    std::move(callback).Run(false);
+    return;
+  }
+  // Each EP device gets its own compiler service. Replace a terminated one,
+  // like the browser launching a new Compiler process.
+  std::unique_ptr<InProcessCompilerHost>& compiler_host =
+      compiler_hosts_[target_device];
+  if (!compiler_host || !compiler_host->is_bound()) {
+    compiler_host = std::make_unique<InProcessCompilerHost>(target_device);
+  }
+  compiler_host->CreateCompilerContext(
+      std::move(context_options), context_properties,
+      std::move(model_loader_remote), std::move(compiler_context_receiver),
+      std::move(compiler_host_receiver),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
+                                                  /*success=*/false));
 #endif
 }
 #endif
