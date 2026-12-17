@@ -2532,8 +2532,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
     public void test_del() {
         performHtmlTest("del.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
+    public void test_del_newClass() {
+        performHtmlTest("del.html", "del-new-class-feature");
     }
 
     @Test
@@ -3184,8 +3198,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
     public void test_ins() {
         performHtmlTest("ins.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
+    public void test_ins_newClass() {
+        performHtmlTest("ins.html", "ins-new-class-feature");
     }
 
     @Test

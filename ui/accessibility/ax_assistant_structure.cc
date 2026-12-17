@@ -473,6 +473,16 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXComplementaryClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kContentDeletion:
+      return features::
+                     IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
+                 ? kAXDeletionClassname
+                 : kAXViewClassname;
+    case ax::mojom::Role::kContentInsertion:
+      return features::
+                     IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
+                 ? kAXInsertionClassname
+                 : kAXViewClassname;
     case ax::mojom::Role::kContentInfo:
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXContentInfoClassname

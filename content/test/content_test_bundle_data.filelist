@@ -4885,6 +4885,7 @@ data/accessibility/html/del-expected-fuchsia.txt
 data/accessibility/html/del-expected-mac.txt
 data/accessibility/html/del-expected-uia-win.txt
 data/accessibility/html/del-expected-win.txt
+data/accessibility/html/del-new-class-feature-expected-android-external.txt
 data/accessibility/html/del.html
 data/accessibility/html/delete-selection-crash-expected-blink.txt
 data/accessibility/html/delete-selection-crash-expected-win.txt
@@ -5858,6 +5859,7 @@ data/accessibility/html/ins-expected-fuchsia.txt
 data/accessibility/html/ins-expected-mac.txt
 data/accessibility/html/ins-expected-uia-win.txt
 data/accessibility/html/ins-expected-win.txt
+data/accessibility/html/ins-new-class-feature-expected-android-external.txt
 data/accessibility/html/ins.html
 data/accessibility/html/insert-before-expected-blink.txt
 data/accessibility/html/insert-before-with-whitespace-expected-blink.txt
