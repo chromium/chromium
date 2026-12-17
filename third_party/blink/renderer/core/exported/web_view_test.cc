@@ -306,6 +306,10 @@ class WebViewTest : public testing::Test {
     // Clear lazily loaded style sheets.
     CSSDefaultStyleSheets::Instance().PrepareForLeakDetection();
     ThreadState::Current()->CollectAllGarbageForTesting();
+    // WebView::ApplyWebPreferences() sets process-global runtime features
+    // (e.g. Accelerated2dCanvas). Restore them so they don't leak into later
+    // tests in the same process.
+    runtime_enabled_features_backup_.Restore();
   }
 
  protected:
@@ -385,6 +389,10 @@ class WebViewTest : public testing::Test {
   test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   frame_test_helpers::WebViewHelper web_view_helper_;
+
+ private:
+  // Snapshot of the runtime features when the test started. See TearDown().
+  RuntimeEnabledFeatures::Backup runtime_enabled_features_backup_;
 };
 
 class WebViewTestTouchDragEndContextMenuWithPointerType
