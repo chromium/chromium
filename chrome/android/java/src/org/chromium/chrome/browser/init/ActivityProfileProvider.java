@@ -43,17 +43,18 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
      *
      * @param lifecycleDispatcher Provides lifecycle events for the host activity.
      * @param profileToken The encoded token of the profile the Activity was launched for, see
-     *     {@link ProfileTokenUtils#getProfileToken(android.content.Intent)}. If null, the last used
-     *     regular profile is used. If non-null and unparseable (when {@link
-     *     ChromeFeatureList#sAndroidMultiprofile} is enabled), or if it does not resolve to a
+     *     {@link ProfileTokenUtils#getProfileToken(android.content.Intent)}. Ignored when {@link
+     *     ChromeFeatureList#sAndroidMultiprofile} is disabled. If null (or ignored), the last used
+     *     regular profile is used. If non-null and unparseable when {@link
+     *     ChromeFeatureList#sAndroidMultiprofile} is enabled, or if it does not resolve to a
      *     profile (e.g. because the profile no longer exists), an {@link IllegalStateException} is
      *     thrown.
      */
     public ActivityProfileProvider(
             ActivityLifecycleDispatcher lifecycleDispatcher, @Nullable String profileToken) {
-        mEncodedProfileToken = profileToken;
         String relativePath = ProfileManager.DEFAULT_PROFILE_BASE_NAME;
         if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            mEncodedProfileToken = profileToken;
             if (mEncodedProfileToken != null) {
                 ProfileToken parsed = ProfileTokenUtils.parseProfileToken(mEncodedProfileToken);
                 if (parsed == null) {
@@ -68,6 +69,8 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
                     relativePath = lastUsedBaseName;
                 }
             }
+        } else {
+            mEncodedProfileToken = null;
         }
         mProfileToken = ProfileToken.newBuilder().setRelativePath(relativePath).build();
         lifecycleDispatcher.register(this);
@@ -112,6 +115,7 @@ public class ActivityProfileProvider extends OneshotSupplierImpl<ProfileProvider
             setProfileProvider(ProfileManager.getLastUsedRegularProfile());
             return;
         }
+        assert ChromeFeatureList.sAndroidMultiprofile.isEnabled();
         ProfileTokenUtils.resolveProfileToken(
                 mEncodedProfileToken,
                 (profile) -> {

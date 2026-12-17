@@ -80,6 +80,7 @@ public class ActivityProfileProviderTest {
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
         // mOtrProfile is an off-the-record profile of mRegularProfile.
         lenient().when(mOriginalProfile.getBaseName()).thenReturn("Default");
+        lenient().when(mRegularProfile.getBaseName()).thenReturn("Profile 1");
         when(mRegularProfile.getOriginalProfile()).thenReturn(mRegularProfile);
         when(mOtrProfile.getOriginalProfile()).thenReturn(mRegularProfile);
         when(mProfileResolverNatives.tokenizeProfileToBytes(mRegularProfile))
@@ -145,6 +146,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_ResolvedAfterProfileManagerInitialized() {
         ActivityProfileProvider provider = createProvider(mProfileToken);
         verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
@@ -161,6 +163,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_ProfileManagerAlreadyInitialized() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
 
@@ -174,6 +177,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_OffTheRecordTokenBindsOriginalProfile() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
 
@@ -195,6 +199,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_OffTheRecordTokenKeepsActivityOtrProfileId() {
         OtrProfileId otrProfileId = new OtrProfileId("blah");
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
@@ -221,6 +226,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_ProfileUnavailable() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
 
@@ -236,6 +242,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_MalformedToken() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
 
@@ -244,6 +251,7 @@ public class ActivityProfileProviderTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testProfileToken_DestroyedBeforeResolved() {
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
 
@@ -507,7 +515,6 @@ public class ActivityProfileProviderTest {
     @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testPreNativeBaseName_FlagDisabledReturnsNullAndSkipsTokenParsing() {
         String encodedToken = encodeProfileToken("Profile 1");
-        byte[] expectedTokenBytes = buildProfileTokenBytes("Profile 1");
         ActivityProfileProvider validTokenProvider = createProvider(encodedToken);
         Assert.assertEquals("Default", validTokenProvider.getProfileToken().getRelativePath());
 
@@ -521,19 +528,34 @@ public class ActivityProfileProviderTest {
         verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
 
         ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
-        verify(mProfileResolverNatives)
-                .resolveProfileFromBytes(
-                        aryEq(expectedTokenBytes), mResolveCallbackCaptor.capture());
-        mResolveCallbackCaptor.getValue().onResult(mRegularProfile);
+        verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
         Assert.assertEquals("Default", validTokenProvider.getProfileToken().getRelativePath());
         Assert.assertNotNull(validTokenProvider.get());
-        Assert.assertEquals(mRegularProfile, validTokenProvider.get().getOriginalProfile());
+        Assert.assertEquals(mOriginalProfile, validTokenProvider.get().getOriginalProfile());
         verify(mRegularProfile, never()).getBaseName();
 
         ActivityProfileProvider legacyProvider = createProvider(/* profileToken= */ null);
         Assert.assertEquals("Default", legacyProvider.getProfileToken().getRelativePath());
         Assert.assertNotNull(legacyProvider.get());
         Assert.assertEquals(mOriginalProfile, legacyProvider.get().getOriginalProfile());
+        verify(mOriginalProfile, never()).getBaseName();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testProfileToken_FlagDisabledIgnoresTokenAndUsesRegularProfile() {
+        ProfileManager.setLastUsedProfileForTesting(mOriginalProfile);
+
+        ActivityProfileProvider provider = createProvider(encodeProfileToken("Profile 1"));
+        Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
+        Assert.assertNotNull(provider.get());
+        Assert.assertEquals(mOriginalProfile, provider.get().getOriginalProfile());
+
+        ActivityProfileProvider malformedTokenProvider = createProvider("not base64!");
+        Assert.assertEquals("Default", malformedTokenProvider.getProfileToken().getRelativePath());
+        Assert.assertNotNull(malformedTokenProvider.get());
+        Assert.assertEquals(mOriginalProfile, malformedTokenProvider.get().getOriginalProfile());
+        verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
         verify(mOriginalProfile, never()).getBaseName();
     }
 
