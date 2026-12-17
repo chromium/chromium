@@ -163,11 +163,6 @@ class FabButton : public views::MdTextButton {
     UpdateBackgroundColor();
   }
 
-  void OnThemeChanged() override {
-    MdTextButton::OnThemeChanged();
-    UpdateBackgroundColor();
-  }
-
  private:
   base::CallbackListSubscription highlighted_changed_subscription_ =
       InkDrop::Get(this)->AddHighlightedChangedCallback(
