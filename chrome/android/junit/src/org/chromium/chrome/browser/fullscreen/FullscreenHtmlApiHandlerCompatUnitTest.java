@@ -87,6 +87,8 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.insets.InsetObserver;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.Collections;
@@ -131,6 +133,8 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Mock private ActionModeCallbackHelper mActionModeCallbackHelper;
     @Mock private TabModel mTabModel;
     @Mock private TabModelSelector mTabModelSelector;
+    @Mock private WindowAndroid mWindowAndroid;
+    @Mock private InsetObserver mInsetObserver;
 
     private TestContentView mContentView;
     private FullscreenTestActivity mActivity;
@@ -233,6 +237,36 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
             @Override
             protected void updateMultiTouchZoomSupport(boolean enable) {}
         };
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testStatusBarHiddenToken_HeldFromEnterUntilExit() {
+        final int token = 7;
+        doReturn(mHost).when(mTab).getUserDataHost();
+        doReturn(mWebContents).when(mTab).getWebContents();
+        doReturn(mContentView).when(mTab).getContentView();
+        doReturn(true).when(mTab).isUserInteractable();
+        doReturn(mWindowAndroid).when(mTab).getWindowAndroid();
+        doReturn(mInsetObserver).when(mWindowAndroid).getInsetObserver();
+        doReturn(token).when(mInsetObserver).acquireStatusBarsHiddenByAppToken();
+        mContentView.setRootWindowInsets(VISIBLE_SYSTEM_BARS_WINDOW_INSETS.toWindowInsets());
+        mAreControlsHidden.set(false);
+        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
+
+        // Nothing is held while the request is parked behind the browser controls.
+        mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
+                mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
+        verify(mInsetObserver, never()).acquireStatusBarsHiddenByAppToken();
+
+        // The parked request enters once the controls are hidden, and holds one token until exit.
+        InOrder inOrder = Mockito.inOrder(mInsetObserver);
+        mAreControlsHidden.set(true);
+        inOrder.verify(mInsetObserver).acquireStatusBarsHiddenByAppToken();
+
+        mFullscreenHtmlApiHandlerCompat.onExitFullscreen(mTab);
+        inOrder.verify(mInsetObserver).releaseStatusBarsHiddenByAppToken(token);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test

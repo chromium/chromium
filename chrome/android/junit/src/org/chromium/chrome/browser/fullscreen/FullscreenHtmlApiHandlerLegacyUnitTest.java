@@ -9,6 +9,7 @@ import static android.view.Display.INVALID_DISPLAY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,6 +45,8 @@ import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.insets.InsetObserver;
 
 /** Unit tests for {@link FullscreenHtmlApiHandlerLegacy}. */
 @Features.EnableFeatures({
@@ -52,6 +55,8 @@ import org.chromium.content_public.browser.WebContents;
 })
 @RunWith(BaseRobolectricTestRunner.class)
 public class FullscreenHtmlApiHandlerLegacyUnitTest {
+    private static final int STATUS_BAR_HIDDEN_TOKEN = 7;
+
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
@@ -61,6 +66,8 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
     @Mock private WebContents mWebContents;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private MultiWindowModeStateDispatcher mMultiWindowModeStateDispatcher;
+    @Mock private WindowAndroid mWindowAndroid;
+    @Mock private InsetObserver mInsetObserver;
 
     private ContentView mContentView;
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
@@ -342,5 +349,103 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
         mFullscreenHtmlApiHandlerLegacy.onExitFullscreen(mTab);
         mFullscreenHtmlApiHandlerLegacy.onExitFullscreen(mTab);
         verify(observer, times(1)).onExitFullscreen(mTab);
+    }
+
+    /**
+     * Gives mTab content, a window and an InsetObserver, so that it can enter fullscreen. The stubs
+     * are lenient because some tests check that a canceled request never gets this far.
+     */
+    private void setUpTabForStatusBarHiddenToken() {
+        lenient().doReturn(mWebContents).when(mTab).getWebContents();
+        lenient().doReturn(mContentView).when(mTab).getContentView();
+        doReturn(true).when(mTab).isUserInteractable();
+        lenient().doReturn(mWindowAndroid).when(mTab).getWindowAndroid();
+        lenient().doReturn(mInsetObserver).when(mWindowAndroid).getInsetObserver();
+        lenient()
+                .doReturn(STATUS_BAR_HIDDEN_TOKEN)
+                .when(mInsetObserver)
+                .acquireStatusBarsHiddenByAppToken();
+        mFullscreenHtmlApiHandlerLegacy.setTabForTesting(mTab);
+    }
+
+    @Test
+    public void testStatusBarHiddenToken_HeldFromEnterUntilExit() {
+        setUpTabForStatusBarHiddenToken();
+        mAreControlsHidden.set(true);
+        FullscreenOptions fullscreenOptions = new FullscreenOptions(false, false, INVALID_DISPLAY);
+
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(mTab, fullscreenOptions);
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(mTab, fullscreenOptions);
+        verify(mInsetObserver, times(1)).acquireStatusBarsHiddenByAppToken();
+        verify(mInsetObserver, never()).releaseStatusBarsHiddenByAppToken(STATUS_BAR_HIDDEN_TOKEN);
+
+        mFullscreenHtmlApiHandlerLegacy.onExitFullscreen(mTab);
+        mFullscreenHtmlApiHandlerLegacy.exitPersistentFullscreenMode();
+        verify(mInsetObserver, times(1)).releaseStatusBarsHiddenByAppToken(STATUS_BAR_HIDDEN_TOKEN);
+
+        // A new session takes a new token.
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(mTab, fullscreenOptions);
+        verify(mInsetObserver, times(2)).acquireStatusBarsHiddenByAppToken();
+    }
+
+    @Test
+    public void testStatusBarHiddenToken_NotHeldWhileRequestIsParked() {
+        setUpTabForStatusBarHiddenToken();
+        mAreControlsHidden.set(false);
+
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(
+                mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
+        verify(mInsetObserver, never()).acquireStatusBarsHiddenByAppToken();
+
+        // The parked request enters once the controls are hidden.
+        mAreControlsHidden.set(true);
+        verify(mInsetObserver, times(1)).acquireStatusBarsHiddenByAppToken();
+
+        mFullscreenHtmlApiHandlerLegacy.exitPersistentFullscreenMode();
+        verify(mInsetObserver, times(1)).releaseStatusBarsHiddenByAppToken(STATUS_BAR_HIDDEN_TOKEN);
+    }
+
+    @Test
+    public void testStatusBarHiddenToken_NotAcquiredWhenParkedRequestCanceled() {
+        setUpTabForStatusBarHiddenToken();
+        mAreControlsHidden.set(false);
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(
+                mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
+        TabBrowserControlsConstraintsHelper.setForTesting(
+                mTab, mTabBrowserControlsConstraintsHelper);
+
+        mFullscreenHtmlApiHandlerLegacy.exitPersistentFullscreenMode();
+        mAreControlsHidden.set(true);
+
+        verify(mTab, never()).getWindowAndroid();
+        verify(mInsetObserver, never()).acquireStatusBarsHiddenByAppToken();
+    }
+
+    @Test
+    public void testStatusBarHiddenToken_NotAcquiredWhenStatusBarShown() {
+        setUpTabForStatusBarHiddenToken();
+        mAreControlsHidden.set(true);
+
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(
+                mTab,
+                new FullscreenOptions(
+                        /* showNavigationBar= */ false,
+                        /* showStatusBar= */ true,
+                        INVALID_DISPLAY));
+
+        verify(mTab, never()).getWindowAndroid();
+        verify(mInsetObserver, never()).acquireStatusBarsHiddenByAppToken();
+    }
+
+    @Test
+    public void testStatusBarHiddenToken_ReleasedOnDestroy() {
+        setUpTabForStatusBarHiddenToken();
+        mAreControlsHidden.set(true);
+        mFullscreenHtmlApiHandlerLegacy.onEnterFullscreen(
+                mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
+        verify(mInsetObserver, times(1)).acquireStatusBarsHiddenByAppToken();
+
+        mFullscreenHtmlApiHandlerLegacy.destroy();
+        verify(mInsetObserver, times(1)).releaseStatusBarsHiddenByAppToken(STATUS_BAR_HIDDEN_TOKEN);
     }
 }

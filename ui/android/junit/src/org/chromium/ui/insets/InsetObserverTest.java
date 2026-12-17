@@ -1007,6 +1007,105 @@ public class InsetObserverTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.R)
     @EnableFeatures(UiAndroidFeatures.ANDROID_PRESERVE_STATUS_BAR_INSETS_WHEN_UNFOCUSED)
+    public void applyWindowInsets_StatusBarsHiddenByApp_NotPreservedWhenUnfocused() {
+        setUpPassThroughInsetsConsumer();
+        mContentView.setHasWindowFocus(true);
+        applyWindowInsets(buildStatusBarsInsets(/* visible= */ true));
+
+        // Acquiring the token does not change what the last insets forwarded, so they are not
+        // replayed.
+        clearInvocations(mInsetsConsumer1);
+        mInsetObserver.acquireStatusBarsHiddenByAppToken();
+        verify(mInsetsConsumer1, never()).onApplyWindowInsets(any(), any());
+
+        // Chrome hides the status bars (e.g. HTML fullscreen) after another window has taken
+        // focus. The hidden status bars are forwarded as they are.
+        mContentView.setHasWindowFocus(false);
+        WindowInsetsCompat hiddenStatusBarsInsets = buildStatusBarsInsets(/* visible= */ false);
+        WindowInsetsCompat consumerInsets =
+                captureConsumerInsets(() -> applyWindowInsets(hiddenStatusBarsInsets));
+        assertEquals(hiddenStatusBarsInsets, consumerInsets);
+        assertStatusBarsHidden(consumerInsets);
+        assertEquals(0, consumerInsets.getInsets(systemBars()).top);
+        assertEquals(hiddenStatusBarsInsets, mInsetObserver.getLastRawWindowInsets());
+        assertEquals(new Rect(0, CUTOUT_SAFE_INSET_TOP, 0, 0), mInsetObserver.getCurrentSafeArea());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(UiAndroidFeatures.ANDROID_PRESERVE_STATUS_BAR_INSETS_WHEN_UNFOCUSED)
+    public void statusBarsHiddenByAppToken_ReplaysInsetsWhenPreservationChanges() {
+        setUpPassThroughInsetsConsumer();
+        mContentView.setHasWindowFocus(true);
+        applyWindowInsets(buildStatusBarsInsets(/* visible= */ true));
+        mContentView.setHasWindowFocus(false);
+        WindowInsetsCompat consumerInsets =
+                captureConsumerInsets(
+                        () -> applyWindowInsets(buildStatusBarsInsets(/* visible= */ false)));
+        assertStatusBarsVisible(consumerInsets);
+
+        // The token can arrive after the insets that hid the status bars. The last insets are
+        // replayed without the preserved status bars.
+        int[] token = new int[1];
+        consumerInsets =
+                captureConsumerInsets(
+                        () -> token[0] = mInsetObserver.acquireStatusBarsHiddenByAppToken());
+        assertStatusBarsHidden(consumerInsets);
+
+        // Releasing the token while still unfocused and hidden means the status bars are no longer
+        // hidden by Chrome, so they are preserved again.
+        consumerInsets =
+                captureConsumerInsets(
+                        () -> mInsetObserver.releaseStatusBarsHiddenByAppToken(token[0]));
+        assertStatusBarsVisible(consumerInsets);
+        assertEquals(STATUS_BAR_HEIGHT, consumerInsets.getInsets(systemBars()).top);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(UiAndroidFeatures.ANDROID_PRESERVE_STATUS_BAR_INSETS_WHEN_UNFOCUSED)
+    public void statusBarsHiddenByAppToken_PreservationResumesOnlyWhenAllTokensReleased() {
+        setUpPassThroughInsetsConsumer();
+        mContentView.setHasWindowFocus(true);
+        applyWindowInsets(buildStatusBarsInsets(/* visible= */ true));
+        int token1 = mInsetObserver.acquireStatusBarsHiddenByAppToken();
+        int token2 = mInsetObserver.acquireStatusBarsHiddenByAppToken();
+
+        mContentView.setHasWindowFocus(false);
+        WindowInsetsCompat consumerInsets =
+                captureConsumerInsets(
+                        () -> applyWindowInsets(buildStatusBarsInsets(/* visible= */ false)));
+        assertStatusBarsHidden(consumerInsets);
+
+        // One token is still held, so nothing changes.
+        clearInvocations(mInsetsConsumer1);
+        mInsetObserver.releaseStatusBarsHiddenByAppToken(token1);
+        verify(mInsetsConsumer1, never()).onApplyWindowInsets(any(), any());
+
+        consumerInsets =
+                captureConsumerInsets(
+                        () -> mInsetObserver.releaseStatusBarsHiddenByAppToken(token2));
+        assertStatusBarsVisible(consumerInsets);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(UiAndroidFeatures.ANDROID_PRESERVE_STATUS_BAR_INSETS_WHEN_UNFOCUSED)
+    public void statusBarsHiddenByAppToken_FocusedWindow_DoesNotReplayInsets() {
+        setUpPassThroughInsetsConsumer();
+        mContentView.setHasWindowFocus(true);
+        applyWindowInsets(buildStatusBarsInsets(/* visible= */ false));
+
+        // While focused the status bars are never preserved, so the token changes nothing.
+        clearInvocations(mInsetsConsumer1);
+        int token = mInsetObserver.acquireStatusBarsHiddenByAppToken();
+        mInsetObserver.releaseStatusBarsHiddenByAppToken(token);
+        verify(mInsetsConsumer1, never()).onApplyWindowInsets(any(), any());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(UiAndroidFeatures.ANDROID_PRESERVE_STATUS_BAR_INSETS_WHEN_UNFOCUSED)
     public void applyWindowInsets_PreserveStatusBarsWhenUnfocused_SafeAreaUnchanged() {
         Rect expectedSafeArea = new Rect(0, CUTOUT_SAFE_INSET_TOP - STATUS_BAR_HEIGHT, 0, 0);
         mContentView.setHasWindowFocus(true);

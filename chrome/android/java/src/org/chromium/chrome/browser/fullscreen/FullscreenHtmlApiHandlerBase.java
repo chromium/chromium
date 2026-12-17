@@ -65,6 +65,9 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.ui.base.ViewUtils;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.insets.InsetObserver;
+import org.chromium.ui.util.TokenHolder;
 
 import java.lang.ref.WeakReference;
 
@@ -143,6 +146,13 @@ public abstract class FullscreenHtmlApiHandlerBase
     private @Nullable ContentView mContentView;
 
     private FullscreenManagerDelegate mFullscreenManagerDelegate;
+
+    // Held while this handler keeps the status bar hidden for fullscreen, so that the window's
+    // InsetObserver does not take the hidden status bar for another window's doing when this
+    // window is unfocused. Keeps the observer the token was acquired from, so that it is released
+    // there.
+    private @Nullable InsetObserver mStatusBarHiddenInsetObserver;
+    private int mStatusBarHiddenToken = TokenHolder.INVALID_TOKEN;
 
     protected @Nullable ContentView getContentView() {
         return mContentView;
@@ -953,6 +963,7 @@ public abstract class FullscreenHtmlApiHandlerBase
             setTabInFullscreen(null);
             mFullscreenOptions = null;
         }
+        releaseStatusBarHiddenToken();
         updateMultiTouchZoomSupport(true);
     }
 
@@ -1057,6 +1068,12 @@ public abstract class FullscreenHtmlApiHandlerBase
         WebContents webContents = tab.getWebContents();
         if (webContents == null) return;
         mFullscreenOptions = options;
+        // Declare the status bar hidden by Chrome before any of the system bar calls below.
+        if (options.showStatusBar) {
+            releaseStatusBarHiddenToken();
+        } else {
+            acquireStatusBarHiddenToken(tab);
+        }
         final View contentView = tab.getContentView();
         assert contentView != null;
         if (isAlreadyInFullscreenOrNavigationHidden(contentView)) {
@@ -1124,6 +1141,28 @@ public abstract class FullscreenHtmlApiHandlerBase
             }
         }
         setTabInFullscreen(tab);
+    }
+
+    /**
+     * Tells the InsetObserver of {@code tab}'s window that Chrome is hiding the status bar, unless
+     * a token is already held.
+     */
+    private void acquireStatusBarHiddenToken(Tab tab) {
+        if (mStatusBarHiddenInsetObserver != null) return;
+        WindowAndroid windowAndroid = tab.getWindowAndroid();
+        InsetObserver insetObserver =
+                windowAndroid != null ? windowAndroid.getInsetObserver() : null;
+        if (insetObserver == null) return;
+        mStatusBarHiddenInsetObserver = insetObserver;
+        mStatusBarHiddenToken = insetObserver.acquireStatusBarsHiddenByAppToken();
+    }
+
+    /** Releases the token from {@link #acquireStatusBarHiddenToken(Tab)}, if one is held. */
+    private void releaseStatusBarHiddenToken() {
+        if (mStatusBarHiddenInsetObserver == null) return;
+        mStatusBarHiddenInsetObserver.releaseStatusBarsHiddenByAppToken(mStatusBarHiddenToken);
+        mStatusBarHiddenInsetObserver = null;
+        mStatusBarHiddenToken = TokenHolder.INVALID_TOKEN;
     }
 
     private void resetEnterFullscreenLayoutChangeListener(View contentView) {
@@ -1262,6 +1301,7 @@ public abstract class FullscreenHtmlApiHandlerBase
 
     /** Destroys the FullscreenHtmlApiHandler. */
     public void destroy() {
+        releaseStatusBarHiddenToken();
         mTab = null;
         mTabPendingFullscreen = null;
         setContentView(null);

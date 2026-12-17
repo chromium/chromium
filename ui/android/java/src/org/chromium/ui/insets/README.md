@@ -51,6 +51,22 @@ source of truth. Due to timing reasons, `View#getRootWindowInsets` can give
 unpredictable insets during activity initialization, so it is recommended to
 always read or observe the insets that are stored in `InsetObserver`.
 
+#### Status Bar Preservation While Unfocused
+
+A translucent activity that takes window focus (e.g. Samsung's share sheet) can
+make the system report the status bars as hidden to Chrome's window underneath.
+To keep Chrome's content from jumping up, `InsetObserver` forwards such insets
+with the status bars marked visible at full size, as long as they were visible
+the last time Chrome's window had focus. This is gated by
+`AndroidPreserveStatusBarInsetsWhenUnfocused`.
+
+`InsetObserver` cannot tell from the insets alone who hid the status bars. A
+feature that hides the status bars itself (e.g. HTML fullscreen) must hold a
+token from `acquireStatusBarsHiddenByAppToken` for as long as it keeps them
+hidden. Otherwise, if it hides them while Chrome's window is unfocused, the
+status bar inset is put back. Acquiring or releasing the token re-dispatches
+the last insets if that changes the outcome.
+
 #### WindowInsetsObserver
 
 The `WindowInsetsObserver` is an interface that components can implement to be
