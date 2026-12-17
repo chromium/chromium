@@ -524,6 +524,13 @@ BASE_FEATURE(kWebViewScreenOrientationLock, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewSetDownloadFaviconsEnabled,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables dynamic site isolation in WebView for sites where the user enters,
+// autofills, or submits a password. Note that this only takes effect if
+// dynamic isolated origins and site_isolation::features::
+// kSiteIsolationForPasswordSites are also enabled.
+BASE_FEATURE(kWebViewSiteIsolationForPasswordSites,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Kill switch for not logging WebViewCachedFlags reads to
 // Variations.FeatureAccessEarly. This is itself a cached flag, so disabling it
 // takes effect on the next WebView launch.

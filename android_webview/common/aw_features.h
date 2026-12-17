@@ -128,6 +128,7 @@ BASE_DECLARE_FEATURE(kWebViewSaveStateIncludeHeaders);
 BASE_DECLARE_FEATURE(kWebViewScreenOrientationLock);
 BASE_DECLARE_FEATURE(kWebViewSetDownloadFaviconsEnabled);
 BASE_DECLARE_FEATURE(kWebViewSingleSharedContextState);
+BASE_DECLARE_FEATURE(kWebViewSiteIsolationForPasswordSites);
 BASE_DECLARE_FEATURE(kWebViewSkipCachedFlagsEarlyAccessLogging);
 BASE_DECLARE_FEATURE(kWebViewSkipInterceptsForPrefetch);
 BASE_DECLARE_FEATURE(kWebViewStaticMethodsNotTriggerStartup);

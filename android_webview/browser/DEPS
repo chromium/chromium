@@ -65,6 +65,7 @@ include_rules = [
   "+components/signin/core/browser/signin_header_helper.h",
   "+components/signin/public/base/account_consistency_method.h",
   "+components/signin/public/identity_manager/tribool.h",
+  "+components/site_isolation",
   "+components/spellcheck/browser",
   "+components/spellcheck/common",
   "+components/strings",
