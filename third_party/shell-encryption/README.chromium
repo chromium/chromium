@@ -1,8 +1,8 @@
 Name: Simple Homomorphic Encryption Library with Lattices
 URL: https://github.com/google/shell-encryption
 Version: N/A
-Revision: e81ce950f875ad183b92fff5d35efa35fb9cd9aa
-Update Mechanism: Manual
+Revision: 5ca1f68f480621e3143da091ea654879409c8d34
+Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE
 Security Critical: yes
