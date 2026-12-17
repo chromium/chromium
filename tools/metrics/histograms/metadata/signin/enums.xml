@@ -416,6 +416,30 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/signin/core/browser/account_preview_heuristic.h:AccountSwitchingSelectionOutcome) -->
 
+<!-- LINT.IfChange(AccountSwitchingSwitchBackConfirmationDialogEvent) -->
+
+<enum name="AccountSwitchingSwitchBackConfirmationDialogEvent">
+  <int value="0" label="Shown"/>
+  <int value="1" label="Confirmed"/>
+  <int value="2" label="Cancelled"/>
+  <int value="3" label="Dismissed: Escape key"/>
+  <int value="4" label="Closed: account invalidated"/>
+  <int value="5" label="Ignored"/>
+  <int value="6" label="Not displayed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingSwitchBackConfirmationDialogEvent) -->
+
+<!-- LINT.IfChange(AccountSwitchingSwitchBackEvent) -->
+
+<enum name="AccountSwitchingSwitchBackEvent">
+  <int value="0" label="Row shown"/>
+  <int value="1" label="Switch succeeded"/>
+  <int value="2" label="Switch failed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingSwitchBackEvent) -->
+
 <!-- LINT.IfChange(AccountSwitchingTag) -->
 
 <enum name="AccountSwitchingTag">

@@ -16,6 +16,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/signin/account_preview_utils.h"
@@ -77,7 +78,10 @@ class AccountSwitchingSwitchBackConfirmationDialog
   AccountSwitchingSwitchBackConfirmationDialog& operator=(
       const AccountSwitchingSwitchBackConfirmationDialog&) = delete;
 
-  ~AccountSwitchingSwitchBackConfirmationDialog() override = default;
+  ~AccountSwitchingSwitchBackConfirmationDialog() override {
+    RecordOutcomeOnce(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::kIgnored);
+  }
 
   void Show(
       BrowserWindowInterface& browser,
@@ -127,6 +131,8 @@ class AccountSwitchingSwitchBackConfirmationDialog
 
     widget_ = chrome::ShowBrowserModal(&browser, dialog_builder.Build());
     CHECK(widget_);
+    signin::RecordAccountSwitchingSwitchBackConfirmationDialogEvent(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::kShown);
     if (auto* bubble_delegate =
             widget_->widget_delegate()->AsBubbleDialogDelegate()) {
       // `BubbleDialogModelHost` does not forward
@@ -153,6 +159,8 @@ class AccountSwitchingSwitchBackConfirmationDialog
 
   // SigninModalDialog:
   void CloseModalDialog() override {
+    RecordOutcomeOnce(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::kIgnored);
     identity_manager_observation_.Reset();
     widget_observation_.Reset();
     on_confirm_.Reset();
@@ -179,14 +187,14 @@ class AccountSwitchingSwitchBackConfirmationDialog
             signin::PrimaryAccountChangeEvent::Type::kNone &&
         event_details.GetCurrentState().primary_account.account_id !=
             current_account_id_) {
-      CloseModalDialog();
+      CloseForInvalidation();
     }
   }
 
   void OnRefreshTokenRemovedForAccount(
       const CoreAccountId& account_id) override {
     if (account_id == current_account_id_ || account_id == target_account_id_) {
-      CloseModalDialog();
+      CloseForInvalidation();
     }
   }
 
@@ -198,7 +206,7 @@ class AccountSwitchingSwitchBackConfirmationDialog
     if (error.IsPersistentError() &&
         (account_info.account_id == current_account_id_ ||
          account_info.account_id == target_account_id_)) {
-      CloseModalDialog();
+      CloseForInvalidation();
     }
   }
 
@@ -208,12 +216,52 @@ class AccountSwitchingSwitchBackConfirmationDialog
   }
 
   // views::WidgetObserver:
-  void OnWidgetClosing(views::Widget* widget) override { OnWidgetClosed(); }
+  void OnWidgetClosing(views::Widget* widget) override {
+    OnWidgetClosed(widget->closed_reason());
+  }
 
-  void OnWidgetDestroying(views::Widget* widget) override { OnWidgetClosed(); }
+  void OnWidgetDestroying(views::Widget* widget) override {
+    OnWidgetClosed(widget->closed_reason());
+  }
 
  private:
+  static signin::AccountSwitchingSwitchBackConfirmationDialogEvent
+  GetOutcomeForClosedReason(views::Widget::ClosedReason reason) {
+    using DialogEvent =
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent;
+    switch (reason) {
+      case views::Widget::ClosedReason::kAcceptButtonClicked:
+        return DialogEvent::kConfirmed;
+      case views::Widget::ClosedReason::kCancelButtonClicked:
+        return DialogEvent::kCancelled;
+      case views::Widget::ClosedReason::kEscKeyPressed:
+        return DialogEvent::kDismissedEscapeKey;
+      case views::Widget::ClosedReason::kUnspecified:
+      case views::Widget::ClosedReason::kCloseButtonClicked:
+      case views::Widget::ClosedReason::kLostFocus:
+        return DialogEvent::kIgnored;
+    }
+  }
+
+  void RecordOutcomeOnce(
+      signin::AccountSwitchingSwitchBackConfirmationDialogEvent event) {
+    if (outcome_recorded_) {
+      return;
+    }
+    outcome_recorded_ = true;
+    signin::RecordAccountSwitchingSwitchBackConfirmationDialogEvent(event);
+  }
+
+  void CloseForInvalidation() {
+    RecordOutcomeOnce(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::
+            kClosedAccountInvalidated);
+    CloseModalDialog();
+  }
+
   void OnConfirmClicked() {
+    RecordOutcomeOnce(
+        signin::AccountSwitchingSwitchBackConfirmationDialogEvent::kConfirmed);
     // Stop observing before running `on_confirm_`, which synchronously changes
     // the primary account and would otherwise re-entrantly close the dialog.
     identity_manager_observation_.Reset();
@@ -222,7 +270,8 @@ class AccountSwitchingSwitchBackConfirmationDialog
     }
   }
 
-  void OnWidgetClosed() {
+  void OnWidgetClosed(views::Widget::ClosedReason reason) {
+    RecordOutcomeOnce(GetOutcomeForClosedReason(reason));
     identity_manager_observation_.Reset();
     widget_observation_.Reset();
     widget_ = nullptr;
@@ -243,6 +292,7 @@ class AccountSwitchingSwitchBackConfirmationDialog
   const CoreAccountId target_account_id_;
   base::OnceClosure on_confirm_;
   raw_ptr<views::Widget> widget_ = nullptr;
+  bool outcome_recorded_ = false;
   bool notified_closed_ = false;
 
   base::ScopedObservation<signin::IdentityManager,

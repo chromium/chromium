@@ -351,6 +351,8 @@ AccountSwitchingManager::GetSwitchBackTargetAccount() {
 bool AccountSwitchingManager::SwitchBackAccount() {
   std::optional<AccountInfo> target_account = GetSwitchBackTargetAccount();
   if (!target_account.has_value()) {
+    RecordAccountSwitchingSwitchBackEvent(
+        AccountSwitchingSwitchBackEvent::kSwitchFailed);
     return false;
   }
 
@@ -371,8 +373,15 @@ bool AccountSwitchingManager::SwitchBackAccount() {
   }
 
   if (success) {
-    SigninPrefs(*prefs_).IncrementAccountSwitchingSwitchBackCount(
-        current_primary_gaia_id, target_gaia_id);
+    const int switch_back_count =
+        SigninPrefs(*prefs_).IncrementAccountSwitchingSwitchBackCount(
+            current_primary_gaia_id, target_gaia_id);
+    RecordAccountSwitchingSwitchBackEvent(
+        AccountSwitchingSwitchBackEvent::kSwitchSucceeded);
+    RecordAccountSwitchingSwitchBackCount(switch_back_count);
+  } else {
+    RecordAccountSwitchingSwitchBackEvent(
+        AccountSwitchingSwitchBackEvent::kSwitchFailed);
   }
 
   // Re-validate immediately after toggling (e.g. if `SetPrimaryAccount` failed

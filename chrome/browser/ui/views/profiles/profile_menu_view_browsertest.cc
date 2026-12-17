@@ -181,6 +181,7 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/ui/signin/account_switching_switch_back_confirmation_dialog.h"
 #include "chrome/browser/ui/webui/signin/signout_confirmation/signout_confirmation_ui.h"
 #include "chrome/browser/ui/webui/signin/signout_confirmation/test_signout_confirmation_handler_waiter.h"
@@ -3375,6 +3376,14 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.SignIn.Completed",
       signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 2);
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      signin::AccountSwitchingSwitchBackEvent::kRowShown, 2);
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      signin::AccountSwitchingSwitchBackEvent::kSwitchSucceeded, 2);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitching.SwitchBack.Event",
+                                    4);
   EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
                 .GetAccountSwitchingSwitchBackCount(account_a.GetGaiaId(),
                                                     account_b.GetGaiaId()),
@@ -3421,6 +3430,9 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
       "Profile.Menu.ClickedActionableItem",
       ProfileMenuViewBase::ActionableItem::kSwitchAccountButton, 1);
   histogram_tester.ExpectTotalCount("Signin.SignIn.Completed", 0);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      signin::AccountSwitchingSwitchBackEvent::kRowShown, 1);
   EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
                 .GetAccountSwitchingSwitchBackCount(account_a.GetGaiaId(),
                                                     account_b.GetGaiaId()),
@@ -3430,6 +3442,9 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
   ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
   EXPECT_NE(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
   CloseProfileMenu();
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      signin::AccountSwitchingSwitchBackEvent::kRowShown, 2);
 }
 
 IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
@@ -3461,6 +3476,7 @@ IN_PROC_BROWSER_TEST_F(
       "account.b@gmail.com", signin::ConsentLevel::kSignin);
   const std::u16string label_a =
       signin::GetAccountSwitchingProfileMenuButtonLabel("account.a@gmail.com");
+  base::HistogramTester histogram_tester;
 
   // 1. Expired timestamp hides the row and clears the pref.
   SetSwitchBackWindow(
@@ -3506,6 +3522,8 @@ IN_PROC_BROWSER_TEST_F(
                     account_a.GetGaiaId(), account_b.GetGaiaId()),
             std::nullopt);
   CloseProfileMenu();
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitching.SwitchBack.Event",
+                                    0);
 }
 
 class ProfileMenuViewSwitchAccountMaxCountOneBrowserTest
@@ -3530,6 +3548,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountMaxCountOneBrowserTest,
 
   // First click opens the confirmation dialog; confirming switches B -> A and
   // exhausts the single allowed switch-back.
+  base::HistogramTester histogram_tester;
   ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
   HoverButton* switch_button =
       FindHoverButtonWithTitle(profile_menu_view(), label_a);
@@ -3566,5 +3585,8 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountMaxCountOneBrowserTest,
                                                     account_b.GetGaiaId()),
             0);
   CloseProfileMenu();
+  histogram_tester.ExpectBucketCount(
+      "Signin.AccountSwitching.SwitchBack.Event",
+      signin::AccountSwitchingSwitchBackEvent::kRowShown, 1);
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)

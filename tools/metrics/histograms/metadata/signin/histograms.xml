@@ -1070,6 +1070,55 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitching.SwitchBack.ConfirmationDialog.Event"
+    enum="AccountSwitchingSwitchBackConfirmationDialogEvent"
+    expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records lifecycle and outcome events for the Desktop Smart Account Switching
+    browser-modal switch-back confirmation dialog opened from the Profile Menu
+    switch-back row (in-profile switch arm; Windows, macOS, and Linux). Shown is
+    recorded when the modal dialog widget is shown, followed by one terminal
+    outcome. Ignored is recorded on preemption, programmatic close, or browser
+    window close. Not displayed is recorded when an attempt to show the dialog
+    aborts because the browser window, controller, or either account is
+    unavailable or ineligible.
+  </summary>
+</histogram>
+
+<histogram name="Signin.AccountSwitching.SwitchBack.Count" units="count"
+    expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the 1-based cumulative number of completed switch-backs within the
+    active 7-day Desktop Smart Account Switching switch-back window, including
+    the switch-back just completed (in-profile switch arm; Windows, macOS, and
+    Linux). Recorded each time a Profile Menu switch-back succeeds, before
+    clearing the window when the configured limit is reached. Because manual
+    sign-out clears the window, odd counts represent switching back to the
+    original account and even counts represent switching again to the
+    recommended account. Values of 21 or more land in the overflow bucket.
+  </summary>
+</histogram>
+
+<histogram name="Signin.AccountSwitching.SwitchBack.Event"
+    enum="AccountSwitchingSwitchBackEvent" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records impressions and switch outcomes for the 7-day Desktop Smart Account
+    Switching Profile Menu switch-back row (in-profile switch arm; Windows,
+    macOS, and Linux). Row shown is recorded each time the Profile Menu builds
+    with the row visible; switch succeeded or failed is recorded when executing
+    a switch-back attempt after confirming the modal dialog. Row clicks are
+    recorded separately in Profile.Menu.ClickedActionableItem as the Switch
+    account button bucket, and confirmation dialog events are recorded in
+    Signin.AccountSwitching.SwitchBack.ConfirmationDialog.Event.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.BubbleDismissReason"
     enum="AccountSwitchingPromoBubbleDismissReason" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
