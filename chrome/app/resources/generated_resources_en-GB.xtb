@@ -2974,7 +2974,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4172051516777682613">Always show</translation>
 <translation id="4172944993779635350">Your password for "<ph name="URL" />" is saved only to this device. To use it on your other devices, save it in your account.</translation>
 <translation id="4173129130568053653">Gemini can help you book appointments, create shopping baskets or do other tasks that you give it.</translation>
-<translation id="4174920474171386888">Want to use Gemini in Chrome again? The Gemini button at the top of the window is always just one click away.</translation>
 <translation id="4175137578744761569">Light purple and white</translation>
 <translation id="4176463684765177261">Disabled</translation>
 <translation id="4176864026061939326">This device is managed. A new profile is required for account <ph name="USER_EMAIL_ADDRESS" /> by your device administrator</translation>
@@ -3960,7 +3959,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5235050375939235066">Uninstall app?</translation>
 <translation id="5235750401727657667">Replace the page that you see when opening a new tab</translation>
 <translation id="5235961530490811036">Suggests fixes for spelling, grammar and punctuation as you type</translation>
-<translation id="5237529163603674330">Next time you want to ask about a page, click here</translation>
 <translation id="5238301240406177137">Save in account</translation>
 <translation id="523862956770478816">Site permissions</translation>
 <translation id="5240247138804326767">Arrange Split View</translation>
@@ -4304,7 +4302,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5623842676595125836">Log</translation>
 <translation id="5624120631404540903">Manage passwords</translation>
 <translation id="5624959475330585145">Ask before using insecure connections</translation>
-<translation id="5625225435499354052">Edit in Google Pay</translation>
 <translation id="5632059346822207074">Permission requested, press Ctrl + Forward to respond</translation>
 <translation id="5632221585574759616">Learn more about extension permissions</translation>
 <translation id="5632300633605675627">Setting up your profile…</translation>
@@ -4379,7 +4376,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5723508132121499792">No background apps running</translation>
 <translation id="5724723163580775373">Large focus</translation>
 <translation id="5725112283692663422">Send feedback for Create theme with AI</translation>
-<translation id="5726517098373055214">Next time you want to ask about a page, click here or press <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Extensions, apps and themes can harm your computer. Are you sure that you want to continue?</translation>
 <translation id="5728072125198221967">Linked Google services</translation>
 <translation id="5729712731028706266">&amp;View</translation>
@@ -4870,7 +4866,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6273677812470008672">Quality</translation>
 <translation id="6276246115230302286">To quickly get to your favourite sites using bookmarks from across your devices, sign in as <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Network timeout</translation>
-<translation id="6278129681073705328">Next time you want to ask about a page, select the Gemini button at the top of the window</translation>
 <translation id="6278428485366576908">Theme</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Manage your &amp;Google Account</translation>
@@ -5311,7 +5306,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="676158322851696513">‘<ph name="EXTENSION_NAME" />’</translation>
 <translation id="6761623907967804682">On-device site data not allowed</translation>
 <translation id="6762861159308991328">You can change how links open in App settings</translation>
-<translation id="676560328519657314">Your payment methods in Google Pay</translation>
 <translation id="6766488013065406604">Go to Google Password Manager</translation>
 <translation id="6767566652486411142">Choose another language…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini in Chrome</translation>
@@ -5682,7 +5676,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7137771508221868414">This will delete <ph name="TOTAL_USAGE" /> of data stored by sites and installed apps</translation>
 <translation id="7138678301420049075">Other</translation>
 <translation id="7141844554192012199">Checkup</translation>
-<translation id="7142647359534494366">Want to use Gemini in Chrome again? It's always just one click away.</translation>
 <translation id="714301620504747562">Browsing and searching is faster than standard preloading.</translation>
 <translation id="7144856456372460176">&amp;Install <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Retry</translation>
@@ -7439,7 +7432,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="9042893549633094279">Privacy and security</translation>
 <translation id="9043264199499366189">Subscribe to ChromeOS Flex system events</translation>
 <translation id="9046240419485318563">Browse memory</translation>
-<translation id="9047064072195978514">Next time you want to ask about a page, select the Gemini button at the top of the window or press <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">Extension(s)</translation>
 <translation id="905145695813415387">'<ph name="LOCAL_FOLDER" />' is saved only to this device. If you move this folder to '<ph name="LOCAL_FOLDER" />', you'll no longer get it on your other devices.</translation>

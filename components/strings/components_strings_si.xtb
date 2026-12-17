@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">මෙම වතාවේ ඉඩ දෙන්න</translation>
 <translation id="14070772729708640"><ph name="CLOUD_PROVIDER" /> හි <ph name="FOLDER_NAME" /> වෙත සාර්ථකව ගොනු උඩුගත කරන ලදි</translation>
 <translation id="1407135791313364759">සියල්ල විවෘත කරන්න</translation>
-<translation id="1408696301184924537">මීළඟ වන මෙම IBAN එක ස්වයං පිරවීමට, මෙය ඔබේ Google ගිණුම තුළ සුරකින්න</translation>
 <translation id="1408787208417187241">ඉහළට තුන් වරක් ස්ටේපල් කරන්න</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />, <ph name="SUGGESTION_DESCRIPTION" />. <ph name="SUGGESTION_TYPE" />. <ph name="GROUP_HEADER" /> සමූහයේ <ph name="NUM_MATCHES_IN_GROUP" /> න් <ph name="MATCH_POSITION" />.</translation>
 <translation id="1410365862999780287">මෙම උපාංගය භාවිත කරන වෙනත් අය ඔබේ ක්‍රියාකාරකම් නොදකිනු ඇති බැවින්, ඔබට වඩාත් පෞද්ගලිකව බ්‍රවුස් කළ හැක. මෙය ඔබ පිවිසෙන වෙබ් අඩවි සහ Google ඇතුළු ඔවුන් භාවිතා කරන සේවාවන් මගින් දත්ත රැස් කරන ආකාරය වෙනස් නොකරනු ඇත. බාගැනීම්, පිටුසන් සහ කියවීම් ලැයිස්තු අයිතම සුරකිනු ඇත.</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">ක්‍රියාකාරීත්වය</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">ඔබේ පරිගණකයේ ෆොන්ට භාවිත කරන්න එවිට ඔබට ඉහළ විශ්වාසදායක අන්තර්ගතයක් නිර්මාණය කළ හැකිය</translation>
-<translation id="1465457928007067810">IBAN ඔබේ Google ගිණුමට සුරකින ලදි</translation>
 <translation id="1467432559032391204">වම</translation>
 <translation id="1468664791493211953">දීමනා</translation>
 <translation id="1472675084647422956">තවත් පෙන්වන්න</translation>
@@ -803,7 +801,6 @@
 <translation id="2318594867107319532">අවසන් ප්‍රතිපත්ති වේලා මුද්‍රාව:</translation>
 <translation id="2321291402658100099">තොරතුරු කළමනාකරණය කරන්න</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 කවුළුවක්}one{කවුළු # ක්}other{කවුළු # ක්}}</translation>
-<translation id="232390861414237658">මෙම කාඩ්පත Google Pay සමග භාවිතා කිරීමට සුරකින විට Chrome හි සිදු කරන ලද මිල දී ගැනීම් සඳහා ස්වයංව පුරවන්න</translation>
 <translation id="2325722389016720813">ස්වයං සම්පූර්ණ කිරීම් සඳහා ඉහළ හෝ පහළ ඊතලය ඔබන්න. ස්වයං සම්පූර්ණ කිරීමට ටයිප් කරන්න.</translation>
 <translation id="2326283484705860548">දැන් ඔබට Google Wallet වෙතින් තවත් තතු ස්වයංව පිරවිය හැක</translation>
 <translation id="2326747055382936979">වැඩිදියුණු කළ ස්වයංක්‍රීය පිරවීම කළමනාකරණය කරන්න</translation>
@@ -852,7 +849,6 @@
 <translation id="2392959068659972793">අගයක් සකසා නොමැති ප්‍රතිපත්ති පෙන්වන්න</translation>
 <translation id="239429038616798445">මෙම නැව්ගත කිරීමේ ක්‍රමය ලබා ගත නොහැකිය. වෙනත් ක්‍රමයක් උත්සාහ කරන්න.</translation>
 <translation id="2396249848217231973">මැකීම &amp;පසුගමනය කරන්න</translation>
-<translation id="2399344929880464793">මෙම IBAN ඔබේ Google ගිණුමේ සුරකින බැවින් ඔබට එය Google සේවා හරහා භාවිත කළ හැක.</translation>
 <translation id="2399868464369312507">Google Chrome ගෙවීම් ක්‍රම සංස්කරණය කිරීමට උත්සාහ කරයි.</translation>
 <translation id="2400263725572336749">ගමන් බලපත්‍රය එක් කරන්න</translation>
 <translation id="2400271059665846158">Google Wallet තුළ ඔබේ විශ්වාස කාඩ්පත් කළමනාකරණය කරන්න</translation>
@@ -869,7 +865,6 @@
 <translation id="2429702686644080813">ඔබේ වීඩියෝව සුරැකීමට පුරන්න</translation>
 <translation id="2429716554270894715">රෙදි (ජල ප්‍රතිරෝධී)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> හට සියලු <ph name="PROTOCOL" /> සබැඳීන් විවෘත කිරීමට ඉඩ දෙන්නද?</translation>
-<translation id="243815215670139125">මෙම කාඩ්පත ඔබේ Google ගිණුමේ සුරැකිය නොහැකි විය. එය වෙනුවට මෙම උපාංගයෙහි Chrome වෙත සුරැකී ඇත.</translation>
 <translation id="2438874542388153331">දකුණට සිවු වරක් අනින්න</translation>
 <translation id="2442033148418774391">වඩාත් දක්ෂ ස්වයං පිරවුම, පෞද්ගලිකව තබා ඇති දැනුම්දීම වසා ඇත</translation>
 <translation id="2442865686365739754">Chrome පහත දේ <ph name="BEGIN_EMPHASIS" />නොසුරකිනු ඇත<ph name="END_EMPHASIS" />:
@@ -982,14 +977,12 @@
 <translation id="2595719060046994702">මෙම උපාංගය සහ ගිණුම සමාගමක් හෝ වෙනත් සංවිධානයක් විසින් කළමනා නොකෙරෙති.</translation>
 <translation id="2596415276201385844">ආරක්ෂිත සම්බන්ධතාවක් ස්ථාපනය කිරීමට, ඔබගේ ඔරලෝසුව නිවැරදිව සකස් කරගැනීමට අවශ්‍යය. මෙයට හේතුව වෙබ් අඩවි ඔවුන්ව හඳුනාගැනීමට භාවිතා කරන සහතිකපත්‍ර වලංගු වන්නේ යම්කිසි කාලයක් සඳහා පමණි. ඔබගේ උපාංගයේ ඔරලෝසුව වැරදි විට, Chrome වලට මෙම සහතික සත්‍යාපනය කිරීම කළ නොහැක.</translation>
 <translation id="2597378329261239068">මෙම ලේඛනයේ රහස්වචනය ආරක්ෂා කර තිබේ. කරුණාකර රහස්වචනයක් ඇතුළු කරන්න.</translation>
-<translation id="2600083925285092409">මෙම කාඩ්පත Google Pay සමග භාවිතා කිරීමට සුරකින විට Chromium හි සිදු කරන ලද මිල දී ගැනීම් සඳහා ස්වයංව පුරවන්න</translation>
 <translation id="2602283642570832995">මෙම ක්‍රියාව <ph name="DOMAIN" />ගේ ප්‍රතිපත්ති උල්ලංඝනය කළ හැක</translation>
 <translation id="2605979593348332811">ස්වර නම</translation>
 <translation id="2606760465469169465">ස්වයංව සත්‍යාපනය කරන්න</translation>
 <translation id="2607101320794533334">මාතෘකා පොදුයතුරු තොරුතුරු</translation>
 <translation id="2610561535971892504">පිටපත් කිරීමට ක්ලික් කිරීම</translation>
 <translation id="2612676031748830579">කාඩ්පත් අංකය</translation>
-<translation id="2612993535136743634">ඔබේ උපාංගය මත සහ Google ගිණුම තුළ සුරැකි ආරක්‍ෂක කේත සියල්ල මකනු ලැබේ</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{මිනිත්තු 1කට පෙර සක්‍රිය}one{මිනිත්තු #කට පෙර සක්‍රිය}other{මිනිත්තු #කට පෙර සක්‍රිය}}</translation>
 <translation id="2614835674900828050">මෙම මිල දී ගැනීම සඳහා නොමැත</translation>
 <translation id="2619052155095999743">ඇතුළත් කරන්න</translation>
@@ -1184,10 +1177,8 @@
 <translation id="2967098518029543669">එය ඔබේ Google ගිණුමේ සුරකින්න</translation>
 <translation id="2970246374182665350">ඔබ පුරනය වී සිටින අතරේ, <ph name="DOMAIN" /> හට සහය දක්වන අඩවිවල <ph name="EMAIL" /> තහවුරු කළ හැකි නිසා ඔබට ඔබේ එන ලිපි පරීක්ෂා කිරීමට සිදු නොවේ. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;නැවත කරන්න</translation>
-<translation id="2974468223369775963">මෙම IBAN ඔබේ Google ගිණුමේ සුරැකිය නොහැකි විය. එය වෙනුවට මෙම උපාංගයෙහි Chrome වෙත සුරැකී ඇත. ඔබ මීළඟ වතාවේ මෙම IBAN භාවිත කරන විට Chrome නැවත ඔබෙන් අසනු ඇත.</translation>
 <translation id="297667759942911166">පටිති සමූහ තුළ සහයෝගයෙන් කටයුතු කරන්න</translation>
 <translation id="2977665033722899841"><ph name="ROW_NAME" />, දැනට තෝරා ඇත. <ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">මෙම කාඩ්පතේ CVC සංකේතනය කර වේගවත් පිටවීම සඳහා ඔබේ Google ගිණුමේ සුරකිනු ඇත</translation>
 <translation id="2983666748527428214">අප්‍රකට ටැබය විවෘත කරන්න</translation>
 <translation id="2985398929374701810">වලංගු ලිපිනයක් ඇතුළු කරන්න</translation>
 <translation id="2985848978986605722">මූලාශ්‍ර සබැඳි සංචාලනය කිරීමට වම් හෝ දකුණු ඊතල යතුරු භාවිතා කරන්න.</translation>
@@ -1855,7 +1846,6 @@
 <translation id="4084219288110917128">ලියුම් කවරය C1</translation>
 <translation id="4085326869263783566">මට ලියන්න උදවු කරන්න. විවෘත කිරීමට පටිත්ත සහ Enter ඔබන්න</translation>
 <translation id="4085778582400064057">නිල් 2</translation>
-<translation id="4085859451613666999">අනාගත මිලදී ගැනීම් සඳහා ඔබට එය ස්වයංක්‍රීයව පිරවිය හැකි වන පරිදි ඔබේ කාඩ්පත ඔබේ Google ගිණුමේ සුරකින ලදි</translation>
 <translation id="4088981014127559358">පැත්ත 1 රූප Y වැඩ මුරය</translation>
 <translation id="4089152113577680600">Tray 14</translation>
 <translation id="4092349052316400070">ලිපිනය පුරවන්න</translation>
@@ -2152,7 +2142,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{වසර 1කට පෙර තනන ලදි}one{වසර {NUM_YEARS}කට පෙර තනන ලදි}other{වසර {NUM_YEARS}කට පෙර තනන ලදි}}</translation>
 <translation id="4541810033354695636">ආවර්ධිත යථාර්තය</translation>
 <translation id="4542971377163063093">බඳුන 6</translation>
-<translation id="4543072026714825470">මීළඟ වතාවේ දී වේගවත්ව ගෙවීමට, ඔබේ Google ගිණුම තුළ ඔබේ කාඩ්පත සහ බිල්පත් ලිපිනය සුරකින්න.</translation>
 <translation id="4546730006268514143">මාරු කිරීමේ කාලය නිමා විය</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{දින 1කට පෙර තනන ලදි}one{දින {NUM_DAYS}කට පෙර තනන ලදි}other{දින {NUM_DAYS}කට පෙර තනන ලදි}}</translation>
 <translation id="4550087677305533997">මගියා</translation>
@@ -2443,7 +2432,6 @@
 <translation id="5021557570875267742">Chrome සමග මිල ගණන් නිරීක්ෂණය කරන්න</translation>
 <translation id="502229363433123770">සහන අංකය ආරක්ෂිතව සුරකින්න</translation>
 <translation id="5023310440958281426">ඔබේ පරිපාලකගේ ප්‍රතිපත්ති විමසන්න</translation>
-<translation id="5024171724744627792">ඔබේ කාඩ්පත සුරකින විට වේගයෙන් ගෙවන්න. කාඩ්පත් විස්තර ඔබේ Google ගිණුමේ සංකේතනය කර ඇත.</translation>
 <translation id="5026121202864677765">මගේ ආවරණ ලිපිය ලියන්න</translation>
 <translation id="5030338702439866405">නිකුත් කළේ</translation>
 <translation id="503069730517007720">"<ph name="SOFTWARE_NAME" />" සඳහා මූල සහතිකයක් අවශ්‍ය වන නමුත්, එය ස්ථාපිත කර නොමැත. ඔබේ තොරතුරු තාක්ෂණ පරිපාලකයා විසින් මෙම ගැටලුව විසඳීමට "<ph name="SOFTWARE_NAME" />" සඳහා වින්‍යාස කිරීමේ උපදෙස් බැලිය යුතුය. <ph name="FURTHER_EXPLANATION" /></translation>
@@ -3449,7 +3437,6 @@
 <translation id="6704458454638854812">ගුණාංගය "custom_size" සකසා ඇත, අපේක්ෂිත නම "අභිරුචි" වේ.</translation>
 <translation id="670477556876354552">නැවත ආරම්භ කිරීම අවශ්‍යයි</translation>
 <translation id="6706210727756204531">අවකාශය</translation>
-<translation id="6706678697074905703">මෙම IBAN ඔබේ Google ගිණුමේ සුරැකිය නොහැකි විය. එය වෙනුවට මෙම උපාංගයෙහි Chrome වෙත සුරැකී ඇත.</translation>
 <translation id="6707388108229299854">ඔබේ සියලු උපාංග මත මෙම ලිපිනය ලබා ගැනීමට, ඒ ඔබ බව සත්‍යාපනය කරන්න</translation>
 <translation id="6710213216561001401">පෙර</translation>
 <translation id="6710594484020273272">&lt;සෙවීම් පදය ටයිප් කරන්න&gt;</translation>
@@ -3529,7 +3516,6 @@
 <translation id="6849023911358004088">ආරක්ෂක සැකසීම් කළමනාකරණය කරන්න බොත්තම, Chrome සැකසීම් තුළ ඔබේ සුරක්ෂිත බ්‍රවුස් කිරීම සහ තවත් දේ කළමනාකරණය කිරීමට සක්‍රිය කරන්න</translation>
 <translation id="6850286078059909152">පාඨ වර්ණය</translation>
 <translation id="6852204201400771460">යෙදුම නැවත පූරණය කරන්න ද?</translation>
-<translation id="6854691830678097752">වේගවත් ගෙවා පිටවීම සඳහා, මෙම CVC එක ඔබේ ගිණුමේ, <ph name="ACCOUNT_EMAIL" /> සුරකින්න</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (මෙම බ්‍රව්සරය)</translation>
 <translation id="6860888819347870819">පින්තූරය-තුළ-පින්තූරයට ඇතුළු වීමට විමසිය හැක</translation>

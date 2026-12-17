@@ -2962,7 +2962,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4172051516777682613">Immer anzeigen</translation>
 <translation id="4172944993779635350">Dein Passwort für <ph name="URL" /> ist nur auf diesem Gerät gespeichert. Wenn du es auf deinen anderen Geräten verwenden möchtest, speichere es in deinem Konto.</translation>
 <translation id="4173129130568053653">Gemini kann dir helfen, Termine zu buchen, Warenkörbe zusammenzustellen oder andere Aufgaben zu erledigen.</translation>
-<translation id="4174920474171386888">Möchtest du Gemini in Chrome wieder verwenden? Der Gemini-Button oben im Fenster ist immer nur einen Klick entfernt.</translation>
 <translation id="4175137578744761569">Hellviolett und Weiß</translation>
 <translation id="4176463684765177261">Deaktiviert</translation>
 <translation id="4176864026061939326">Dieses Gerät wird verwaltet. Dein Geräteadministrator hat festgelegt, dass für das Konto <ph name="USER_EMAIL_ADDRESS" /> ein neues Profil erforderlich ist</translation>
@@ -3952,7 +3951,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5235050375939235066">App deinstallieren?</translation>
 <translation id="5235750401727657667">Seite ändern, die beim Öffnen eines neuen Tabs angezeigt wird</translation>
 <translation id="5235961530490811036">Schlägt während der Eingabe Korrekturen für Rechtschreibung, Grammatik und Zeichensetzung vor</translation>
-<translation id="5237529163603674330">Wenn du das nächste Mal Fragen zu einer Seite stellen möchtest, klicke hier</translation>
 <translation id="5238301240406177137">Im Konto speichern</translation>
 <translation id="523862956770478816">Websiteberechtigungen</translation>
 <translation id="5240247138804326767">Geteilte Ansicht anordnen</translation>
@@ -4294,7 +4292,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5623842676595125836">Protokoll</translation>
 <translation id="5624120631404540903">Passwörter verwalten</translation>
 <translation id="5624959475330585145">Vor Nutzung unsicherer Verbindungen fragen</translation>
-<translation id="5625225435499354052">In Google Pay bearbeiten</translation>
 <translation id="5632059346822207074">Berechtigung angefordert. Drücke „Ctrl + Weiter“, um zu reagieren.</translation>
 <translation id="5632221585574759616">Weitere Informationen zu Erweiterungsberechtigungen</translation>
 <translation id="5632300633605675627">Dein Profil wird eingerichtet…</translation>
@@ -4369,7 +4366,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5723508132121499792">Es werden keine Apps im Hintergrund ausgeführt.</translation>
 <translation id="5724723163580775373">Großer Fokus</translation>
 <translation id="5725112283692663422">Feedback zu „Design mit KI erstellen“ senden</translation>
-<translation id="5726517098373055214">Wenn du das nächste Mal Fragen zu einer Seite hast, klicke hier oder drücke <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Erweiterungen, Apps und Designs können deinen Computer beschädigen. Möchtest du den Vorgang wirklich fortsetzen?</translation>
 <translation id="5728072125198221967">Verknüpfte Google-Dienste</translation>
 <translation id="5729712731028706266">&amp;Ansicht</translation>
@@ -4861,7 +4857,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="6273677812470008672">Qualität</translation>
 <translation id="6276246115230302286">Wenn du auf allen deinen Geräten schnell über Lesezeichen auf deine gespeicherten Websites zugreifen möchtest, melde dich mit <ph name="EMAIL" /> an</translation>
 <translation id="6277105963844135994">Zeitüberschreitung im Netzwerk</translation>
-<translation id="6278129681073705328">Wenn du das nächste Mal etwas zu einer Seite fragen möchtest, klicke oben im Fenster auf den Gemini-Button</translation>
 <translation id="6278428485366576908">Design</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google-Konto verwalten</translation>
@@ -5302,7 +5297,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="676158322851696513">„<ph name="EXTENSION_NAME" />“</translation>
 <translation id="6761623907967804682">Websitedaten auf dem Gerät nicht zugelassen</translation>
 <translation id="6762861159308991328">Du kannst in den App-Einstellungen ändern, wie Links geöffnet werden</translation>
-<translation id="676560328519657314">Deine Zahlungsmethoden in Google Pay</translation>
 <translation id="6766488013065406604">Google Passwortmanager aufrufen</translation>
 <translation id="6767566652486411142">Andere Sprache auswählen…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini in Chrome</translation>
@@ -5673,7 +5667,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7137771508221868414">Dadurch werden <ph name="TOTAL_USAGE" /> an von Websites oder installierten Apps gespeicherten Daten gelöscht</translation>
 <translation id="7138678301420049075">Sonstiges</translation>
 <translation id="7141844554192012199">Passwortcheck</translation>
-<translation id="7142647359534494366">Möchtest du Gemini in Chrome wieder verwenden? Gemini ist immer nur einen Klick entfernt.</translation>
 <translation id="714301620504747562">Surfen und Suchen ist schneller als beim standardmäßigen Vorabladen</translation>
 <translation id="7144856456372460176"><ph name="APP" /> &amp;installieren…</translation>
 <translation id="7144878232160441200">Wiederholen</translation>
@@ -7434,7 +7427,6 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="9042893549633094279">Datenschutz und Sicherheit</translation>
 <translation id="9043264199499366189">ChromeOS Flex-Systemereignisse abonnieren</translation>
 <translation id="9046240419485318563">In gemerkten Informationen suchen</translation>
-<translation id="9047064072195978514">Wenn du das nächste Mal Fragen zu einer Seite hast, klicke oben im Fenster auf den Gemini-Button oder drücke <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">Erweiterung(en)</translation>
 <translation id="905145695813415387">„<ph name="LOCAL_FOLDER" />“ ist nur auf diesem Gerät gespeichert. Wenn du diesen Ordner in den Ordner „<ph name="LOCAL_FOLDER" />“ verschiebst, ist er auf deinen anderen Geräten nicht mehr verfügbar.</translation>

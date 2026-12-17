@@ -2973,7 +2973,6 @@
 <translation id="4172051516777682613">همیشه نشان دادن</translation>
 <translation id="4172944993779635350">گذرواژه شما برای «<ph name="URL" />» فقط در این دستگاه ذخیره شده است. برای استفاده از آن در سایر دستگاه‌هایتان، آن را در حسابتان ذخیره کنید.</translation>
 <translation id="4173129130568053653">‏‫Gemini می‌تواند به شما کمک کند قرار رزرو کنید، سبد خرید ایجاد کنید، یا تکلیف‌های دیگری را که به آن می‌دهید انجام دهد.</translation>
-<translation id="4174920474171386888">‏می‌خواهید دوباره از «Gemini در Chrome» استفاده کنید؟ دکمه Gemini در بالای پنجره همیشه فقط یک کلیک با شما فاصله دارد.</translation>
 <translation id="4175137578744761569">بنفش روشن و سفید</translation>
 <translation id="4176463684765177261">غیرفعال شد</translation>
 <translation id="4176864026061939326">این دستگاه مدیریت می‌شود. سرپرست دستگاه برای حساب <ph name="USER_EMAIL_ADDRESS" /> به نمایه جدیدی نیاز دارد</translation>
@@ -3959,7 +3958,6 @@
 <translation id="5235050375939235066">برنامه حذف نصب شود؟</translation>
 <translation id="5235750401727657667">جایگزین کردن صفحه‌ای که هنگام باز کردن برگه جدید می‌بینید</translation>
 <translation id="5235961530490811036">هم‌زمان با تایپ کردن، اصلاحاتی برای املا، دستور زبان، و علائم سجاوندی پیشنهاد می‌دهد</translation>
-<translation id="5237529163603674330">دفعه بعد که خواستید درباره صفحه‌ای سؤال بپرسید، اینجا کلیک کنید</translation>
 <translation id="5238301240406177137">ذخیره کردن در حساب</translation>
 <translation id="523862956770478816">اجازه‌های سایت</translation>
 <translation id="5240247138804326767">مرتب کردن «نمای دونیمه»</translation>
@@ -4303,7 +4301,6 @@
 <translation id="5623842676595125836">گزارش</translation>
 <translation id="5624120631404540903">مدیریت گذرواژه‌ها</translation>
 <translation id="5624959475330585145">پرسیدن پیش از استفاده کردن از اتصال‌های ناامن</translation>
-<translation id="5625225435499354052">‏ویرایش در Google Pay</translation>
 <translation id="5632059346822207074">درخواست اجازه ارائه شده است؛ برای پاسخ دادن، کلید «مهار + جلو» را فشار دهید</translation>
 <translation id="5632221585574759616">درباره اجازه‌های افزونه بیشتر بدانید</translation>
 <translation id="5632300633605675627">درحال راه‌اندازی کردن نمایه شما…</translation>
@@ -4378,7 +4375,6 @@
 <translation id="5723508132121499792">بدون برنامه‌های در حال اجرا در پس‌زمینه</translation>
 <translation id="5724723163580775373">کانونی کردن بزرگ</translation>
 <translation id="5725112283692663422">ارسال بازخورد برای «ساختن مضمون با هوش مصنوعی»</translation>
-<translation id="5726517098373055214">دفعه بعد که خواستید درباره صفحه‌ای سؤال بپرسید، اینجا کلیک کنید یا <ph name="HOTKEY" /> را فشار دهید</translation>
 <translation id="5727728807527375859">ممکن است افزونه‌ها برنامه‌ها، و طرح‌های زمینه به رایانهٔ شما صدمه بزنند. آیا مطمئنید می‌خواهید ادامه دهید؟</translation>
 <translation id="5728072125198221967">‏سرویس‌های پیوندشده Google</translation>
 <translation id="5729712731028706266">&amp;نما</translation>
@@ -4869,7 +4865,6 @@
 <translation id="6273677812470008672">کیفیت</translation>
 <translation id="6276246115230302286">برای رفتن سریع به سایت‌های دلخواهتان بااستفاده از نشانک‌های دستگاه‌هایتان، با <ph name="EMAIL" /> به سیستم وارد شوید</translation>
 <translation id="6277105963844135994">درنگ شبکه</translation>
-<translation id="6278129681073705328">‏دفعه بعد که خواستید درباره صفحه‌ای سؤال بپرسید، دکمه Gemini را در بالای پنجره انتخاب کنید</translation>
 <translation id="6278428485366576908">زمینه</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">‏مدیریت «حساب Google»</translation>
@@ -5312,7 +5307,6 @@
 <translation id="676158322851696513">«<ph name="EXTENSION_NAME" />»</translation>
 <translation id="6761623907967804682">ذخیره داده‌های سایت در دستگاه مجاز نیست</translation>
 <translation id="6762861159308991328">می‌توانید نحوه باز شدن پیوندها را در «تنظیمات برنامه» تغییر دهید</translation>
-<translation id="676560328519657314">‏روش‌های پرداخت شما در Google Pay</translation>
 <translation id="6766488013065406604">‏رفتن به «مدیر گذرواژه Google»</translation>
 <translation id="6767566652486411142">انتخاب یک زبان دیگر…</translation>
 <translation id="6767985414346720220">‏<ph name="DISPLAYED_TEXT" />، Gemini در Chrome</translation>
@@ -5683,7 +5677,6 @@
 <translation id="7137771508221868414">با این کار <ph name="TOTAL_USAGE" /> از داده‌هایی که سایت‌ها و برنامه‌های نصب‌شده ذخیره کرده‌اند حذف خواهد شد</translation>
 <translation id="7138678301420049075">غیره</translation>
 <translation id="7141844554192012199">بازرسی</translation>
-<translation id="7142647359534494366">‏می‌خواهید دوباره از «Gemini در Chrome» استفاده کنید؟ همیشه فقط یک کلیک با شما فاصله دارد.</translation>
 <translation id="714301620504747562">مرور و جستجو کردن سریع‌تر از پیش‌بارگیری استاندارد است</translation>
 <translation id="7144856456372460176">نصب <ph name="APP" />…</translation>
 <translation id="7144878232160441200">امتحان مجدد</translation>
@@ -7439,7 +7432,6 @@
 <translation id="9042893549633094279">حریم خصوصی و امنیت</translation>
 <translation id="9043264199499366189">‏مشترک شدن در رویدادهای سیستم ChromeOS Flex</translation>
 <translation id="9046240419485318563">مرور کردن حافظه</translation>
-<translation id="9047064072195978514">‏دفعه بعد که خواستید درباره صفحه‌ای سؤال بپرسید، دکمه Gemini را در بالای پنجره انتخاب کنید یا <ph name="HOTKEY" /> را فشار دهید</translation>
 <translation id="9050666287014529139">‫گذرعبارت</translation>
 <translation id="905137631551495997">افزونه(ها)</translation>
 <translation id="905145695813415387">‫«<ph name="LOCAL_FOLDER" />» فقط در این دستگاه ذخیره می‌شود. اگر این پوشه را به «<ph name="LOCAL_FOLDER" />» منتقل کنید، دیگر آن را در سایر دستگاه‌های خود دریافت نخواهید کرد.</translation>

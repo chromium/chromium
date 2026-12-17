@@ -2977,7 +2977,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4172051516777682613">Luôn hiển thị</translation>
 <translation id="4172944993779635350">Mật khẩu của bạn cho "<ph name="URL" />" chỉ được lưu trên thiết bị này. Để sử dụng mật khẩu này trên các thiết bị khác, hãy lưu mật khẩu vào tài khoản của bạn.</translation>
 <translation id="4173129130568053653">Gemini có thể giúp bạn đặt lịch hẹn, tạo giỏ hàng hoặc thực hiện các nhiệm vụ khác mà bạn giao.</translation>
-<translation id="4174920474171386888">Bạn muốn tiếp tục dùng Gemini trong Chrome? Bạn luôn có thể truy cập Gemini chỉ bằng một lượt nhấp vào nút Gemini ở đầu cửa sổ.</translation>
 <translation id="4175137578744761569">Tím nhạt và trắng</translation>
 <translation id="4176463684765177261">Đã tắt</translation>
 <translation id="4176864026061939326">Thiết bị này được quản lý. Quản trị viên thiết bị yêu cầu hồ sơ mới cho tài khoản <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3968,7 +3967,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5235050375939235066">Gỡ cài đặt ứng dụng?</translation>
 <translation id="5235750401727657667">Thay thế trang bạn sẽ nhìn thấy khi mở thẻ mới</translation>
 <translation id="5235961530490811036">Đề xuất cách sửa lỗi chính tả, ngữ pháp và dấu câu ngay khi bạn nhập</translation>
-<translation id="5237529163603674330">Lần tới khi bạn muốn hỏi về một trang, hãy nhấp vào đây</translation>
 <translation id="5238301240406177137">Lưu vào tài khoản</translation>
 <translation id="523862956770478816">Quyền cho trang web</translation>
 <translation id="5240247138804326767">Sắp xếp chế độ xem chia đôi màn hình</translation>
@@ -4313,7 +4311,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5623842676595125836">Nhật ký</translation>
 <translation id="5624120631404540903">Quản lý mật khẩu</translation>
 <translation id="5624959475330585145">Hỏi trước khi sử dụng kết nối không an toàn</translation>
-<translation id="5625225435499354052">Chỉnh sửa trong Google Pay</translation>
 <translation id="5632059346822207074">Đã yêu cầu quyền. Hãy nhấn tổ hợp phím Ctrl + Mũi tên tiến để phản hồi</translation>
 <translation id="5632221585574759616">Tìm hiểu thêm về quyền truy cập tiện ích</translation>
 <translation id="5632300633605675627">Đang thiết lập hồ sơ...</translation>
@@ -4388,7 +4385,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5723508132121499792">Không có ứng dụng nền nào đang chạy</translation>
 <translation id="5724723163580775373">Tiêu điểm lớn</translation>
 <translation id="5725112283692663422">Gửi ý kiến phản hồi về tính năng Tạo giao diện bằng AI</translation>
-<translation id="5726517098373055214">Lần tới khi bạn muốn hỏi về một trang, hãy nhấp vào đây hoặc nhấn <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Tiện ích, ứng dụng và chủ đề có thể gây hại cho máy tính của bạn. Bạn có chắc chắn muốn tiếp tục không?</translation>
 <translation id="5728072125198221967">Các dịch vụ của Google được liên kết</translation>
 <translation id="5729712731028706266">&amp;Xem</translation>
@@ -4881,7 +4877,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6273677812470008672">Chất lượng</translation>
 <translation id="6276246115230302286">Để truy cập nhanh vào các trang web bạn yêu thích bằng dấu trang trên mọi thiết bị, hãy đăng nhập bằng tài khoản <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Hết thời gian chờ mạng</translation>
-<translation id="6278129681073705328">Lần tới khi bạn muốn hỏi về một trang, hãy chọn nút Gemini ở đầu cửa sổ</translation>
 <translation id="6278428485366576908">Chủ đề</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Quản lý &amp;Tài khoản Google của bạn</translation>
@@ -5322,7 +5317,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Không được phép lưu dữ liệu trang web trên thiết bị</translation>
 <translation id="6762861159308991328">Bạn có thể thay đổi cách mở đường liên kết trong phần Cài đặt ứng dụng</translation>
-<translation id="676560328519657314">Phương thức thanh toán của bạn trong Google Pay</translation>
 <translation id="6766488013065406604">Truy cập vào Trình quản lý mật khẩu của Google</translation>
 <translation id="6767566652486411142">Chọn ngôn ngữ khác...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini trong Chrome</translation>
@@ -5693,7 +5687,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7137771508221868414">Thao tác này sẽ xoá <ph name="TOTAL_USAGE" /> dữ liệu do các trang web và ứng dụng đã cài đặt lưu trữ</translation>
 <translation id="7138678301420049075">Khác</translation>
 <translation id="7141844554192012199">Kiểm tra</translation>
-<translation id="7142647359534494366">Bạn muốn tiếp tục dùng Gemini trong Chrome? Bạn luôn có thể truy cập Gemini chỉ bằng một lượt nhấp.</translation>
 <translation id="714301620504747562">Duyệt web và tìm kiếm nhanh hơn so với chế độ tải trước tiêu chuẩn</translation>
 <translation id="7144856456372460176">Cài đặt <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Thử lại</translation>
@@ -7454,7 +7447,6 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="9042893549633094279">Quyền riêng tư và bảo mật</translation>
 <translation id="9043264199499366189">Đăng ký các sự kiện của hệ thống ChromeOS Flex</translation>
 <translation id="9046240419485318563">Duyệt xem bộ nhớ</translation>
-<translation id="9047064072195978514">Lần tới khi bạn muốn hỏi về một trang, hãy chọn nút Gemini ở đầu cửa sổ hoặc nhấn <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Cụm mật khẩu</translation>
 <translation id="905137631551495997">Tiện ích</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" chỉ được lưu trên thiết bị này. Nếu chuyển sang "<ph name="LOCAL_FOLDER" />", bạn sẽ không còn thấy thư mục này trên các thiết bị khác của mình.</translation>

@@ -2978,7 +2978,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4172051516777682613">Dangos bob tro</translation>
 <translation id="4172944993779635350">Mae eich cyfrinair ar gyfer "<ph name="URL" />" wedi'i gadw i'r ddyfais hon yn unig. I'w ddefnyddio ar eich dyfeisiau eraill, cadwch ef yn eich cyfrif.</translation>
 <translation id="4173129130568053653">Gall Gemini eich helpu i archebu apwyntiadau, creu basgedi siopa, neu wneud tasgau eraill rydych yn eu rhoi iddo.</translation>
-<translation id="4174920474171386888">Eisiau defnyddio Gemini yn Chrome eto? Mae botwm Gemini ar frig y ffenestr bob amser un clic i ffwrdd.</translation>
 <translation id="4175137578744761569">Porffor golau a gwyn</translation>
 <translation id="4176463684765177261">Mae wedi'i analluogi</translation>
 <translation id="4176864026061939326">Rheolir y ddyfais hon. Mae angen proffil newydd ar gyfer cyfrif <ph name="USER_EMAIL_ADDRESS" /> gan weinyddwr eich dyfais</translation>
@@ -3969,7 +3968,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5235050375939235066">Dadosod yr ap?</translation>
 <translation id="5235750401727657667">Disodli'r dudalen a welwch wrth agor tab newydd</translation>
 <translation id="5235961530490811036">Yn awgrymu cywiriadau ar gyfer sillafu, gramadeg, ac atalnodi wrth i chi deipio</translation>
-<translation id="5237529163603674330">Y tro nesaf y byddwch am ofyn am dudalen, cliciwch yma</translation>
 <translation id="5238301240406177137">Cadw yn y Cyfrif</translation>
 <translation id="523862956770478816">Caniatadau gwefan</translation>
 <translation id="5240247138804326767">Trefnu Gwedd Hollt</translation>
@@ -4314,7 +4312,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5623842676595125836">Log</translation>
 <translation id="5624120631404540903">Rheoli cyfrineiriau</translation>
 <translation id="5624959475330585145">Gofyn cyn defnyddio cysylltiadau anniogel</translation>
-<translation id="5625225435499354052">Golygu yn Google Pay</translation>
 <translation id="5632059346822207074">Gofynnwyd am ganiatâd, pwyswch Ctrl + Forward i ymateb</translation>
 <translation id="5632221585574759616">Dysgu rhagor am ganiatadau estyniad</translation>
 <translation id="5632300633605675627">Wrthi'n gosod eich proffil ...</translation>
@@ -4389,7 +4386,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5723508132121499792">Dim apiau cefndir yn rhedeg</translation>
 <translation id="5724723163580775373">Ffocws mawr</translation>
 <translation id="5725112283692663422">Anfon adborth ar gyfer Creu thema gydag AI</translation>
-<translation id="5726517098373055214">Y tro nesaf y byddwch am ofyn am dudalen, cliciwch yma neu pwyswch <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Gall estyniadau, apiau a themâu niweidio'ch cyfrifiadur. Ydych chi'n siŵr eich bod am barhau?</translation>
 <translation id="5728072125198221967">Gwasanaethau Google cysylltiedig</translation>
 <translation id="5729712731028706266">&amp;Gwedd</translation>
@@ -4882,7 +4878,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6273677812470008672">Ansawdd</translation>
 <translation id="6276246115230302286">I gyrraedd eich hoff wefannau yn gyflym gan ddefnyddio nodau tudalen o bob rhan o'ch dyfeisiau, mewngofnodwch fel <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Rhwydwaith wedi darfod</translation>
-<translation id="6278129681073705328">Y tro nesaf y byddwch am ofyn am dudalen, dewiswch y botwm Gemini ar frig y ffenestr</translation>
 <translation id="6278428485366576908">Thema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Rheoli Eich &amp;Cyfrif Google</translation>
@@ -5331,7 +5326,6 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Ni chaniateir data gwefan ar y ddyfais</translation>
 <translation id="6762861159308991328">Gallwch newid sut mae dolenni'n agor yn y Gosodiadau ap</translation>
-<translation id="676560328519657314">Eich dulliau talu yn Google Pay</translation>
 <translation id="6766488013065406604">Mynd i Reolwr Cyfrineiriau Google</translation>
 <translation id="6767566652486411142">Dewiswch iaith arall...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini yn Chrome</translation>
@@ -5701,7 +5695,6 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7137771508221868414">Bydd hyn yn dileu <ph name="TOTAL_USAGE" /> o ddata sy'n cael eu storio gan wefannau ac apiau sydd wedi'u gosod</translation>
 <translation id="7138678301420049075">Arall</translation>
 <translation id="7141844554192012199">Gwirio</translation>
-<translation id="7142647359534494366">Eisiau defnyddio Gemini yn Chrome eto? Mae bob amser dim ond un clic i ffwrdd.</translation>
 <translation id="714301620504747562">Mae pori a chwilio yn gyflymach na rhaglwytho arferol</translation>
 <translation id="7144856456372460176">&amp;Gosod <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Ceisio eto</translation>
@@ -7463,7 +7456,6 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="9042893549633094279">Preifatrwydd a diogelwch</translation>
 <translation id="9043264199499366189">Tanysgrifio i ddigwyddiadau system ChromeOS Flex</translation>
 <translation id="9046240419485318563">Pori Cof</translation>
-<translation id="9047064072195978514">Y tro nesaf y byddwch am ofyn am dudalen, dewiswch y botwm Gemini ar frig y ffenestr neu pwyswch <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Cyfrinymadrodd</translation>
 <translation id="905137631551495997">Estyniad(au)</translation>
 <translation id="905145695813415387">Mae "<ph name="LOCAL_FOLDER" />" wedi'i chadw i'r ddyfais hon yn unig. Os byddwch yn symud y ffolder hon i "<ph name="LOCAL_FOLDER" />", ni fydd ar gael ar eich dyfeisiau eraill mwyach.</translation>

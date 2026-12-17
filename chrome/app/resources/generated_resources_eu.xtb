@@ -2952,7 +2952,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="4172051516777682613">Erakutsi beti</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" webgunearen pasahitza gailu honetan soilik dago gordeta. Beste gailuetan erabiltzeko, gorde ezazu kontuan.</translation>
 <translation id="4173129130568053653">Gemini-k hitzorduak erreserbatzen, erosketa-saskiak sortzen edo zuk emandako beste zeregin batzuk gauzatzen lagun diezazuke.</translation>
-<translation id="4174920474171386888">Chrome-ko Gemini berriro erabili nahi duzu? Beti duzu eskura Gemini: leihoaren goialdeko Gemini-ren botoia sakatu besterik ez duzu egin behar.</translation>
 <translation id="4175137578744761569">More argia eta zuria</translation>
 <translation id="4176463684765177261">Desgaituta</translation>
 <translation id="4176864026061939326">Gailu kudeatu bat da hau. Gailuaren administratzaileak <ph name="USER_EMAIL_ADDRESS" /> konturako beste profil bat eskatzen du.</translation>
@@ -3937,7 +3936,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="5235050375939235066">Aplikazioa desinstalatu nahi duzu?</translation>
 <translation id="5235750401727657667">Fitxa berriak irekitzean erakusten den orria aldatu.</translation>
 <translation id="5235961530490811036">Ortografia-, gramatika- eta puntuazio-akatsak konpontzeko iradokizunak ematen ditu idatzi ahala.</translation>
-<translation id="5237529163603674330">Hurrengoan orri bati buruzko galdera bat egin nahi duzunean, egin klik hemen</translation>
 <translation id="5238301240406177137">Gorde kontuan</translation>
 <translation id="523862956770478816">Webgunearen baimenak</translation>
 <translation id="5240247138804326767">Antolatu ikuspegi zatitua</translation>
@@ -4277,7 +4275,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="5623842676595125836">Erregistroa</translation>
 <translation id="5624120631404540903">Kudeatu pasahitzak</translation>
 <translation id="5624959475330585145">Galdetu konexio ez-seguruak erabili baino lehen</translation>
-<translation id="5625225435499354052">Editatu Google Pay-n</translation>
 <translation id="5632059346822207074">Baimena eskatu da. Erantzuteko, sakatu Kontrol eta Aurrera.</translation>
 <translation id="5632221585574759616">Lortu luzapenen baimenei buruzko informazio gehiago</translation>
 <translation id="5632300633605675627">Profila konfiguratzen…</translation>
@@ -4352,7 +4349,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="5723508132121499792">Ez da aplikaziorik atzeko planoan abian</translation>
 <translation id="5724723163580775373">Foku handia</translation>
 <translation id="5725112283692663422">Bidali "Sortu gai bat AA bidez" aukerari buruzko oharrak</translation>
-<translation id="5726517098373055214">Hurrengoan orri bati buruzko galdera bat egin nahi duzunean, egin klik hemen edo sakatu <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Luzapenek, aplikazioek eta gaiek ordenagailua kalte diezazukete. Ziur aurrera jarraitu nahi duzula?</translation>
 <translation id="5728072125198221967">Lotutako Google-ren zerbitzuak</translation>
 <translation id="5729712731028706266">I&amp;kuspegia</translation>
@@ -4842,7 +4838,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="6273677812470008672">Kalitatea</translation>
 <translation id="6276246115230302286">Zure gailu guztietako laster-markak erabilita gogoko webguneetara bizkor joateko, hasi saioa <ph name="EMAIL" /> gisa.</translation>
 <translation id="6277105963844135994">Sarera konektatzeko denbora-muga gainditu da</translation>
-<translation id="6278129681073705328">Hurrengoan orri bati buruzko galdera bat egin nahi duzunean, hautatu leihoaren goialdean dagoen Gemini-ren botoia</translation>
 <translation id="6278428485366576908">Gaia</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Kudeatu &amp;Google-ko kontua</translation>
@@ -5282,7 +5277,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Ez da onartzen webguneetako datuak gailuan gordetzea</translation>
 <translation id="6762861159308991328">Estekak irekitzeko modua aldatzeko, joan aplikazioaren ezarpenetara</translation>
-<translation id="676560328519657314">Google Pay-ko ordainketa-metodoak</translation>
 <translation id="6766488013065406604">Joan Google-ren Pasahitz-kudeatzailea zerbitzura</translation>
 <translation id="6767566652486411142">Aukeratu beste hizkuntza bat…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome-ko Gemini</translation>
@@ -5651,7 +5645,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="7137771508221868414">Webguneek eta instalatutako aplikazioek gordetako datuen <ph name="TOTAL_USAGE" /> ezabatuko dira</translation>
 <translation id="7138678301420049075">Beste bat</translation>
 <translation id="7141844554192012199">Egiaztapena</translation>
-<translation id="7142647359534494366">Chrome-ko Gemini berriro erabili nahi duzu? Beti duzu eskura, klik bakarra eginda.</translation>
 <translation id="714301620504747562">Arakatzea eta bilatzea modu estandarrean aurrez kargatzea baino bizkorragoa da</translation>
 <translation id="7144856456372460176">Instalatu <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Saiatu berriro</translation>
@@ -7405,7 +7398,6 @@ Gorde gakoen fitxategia leku seguru batean. Zure luzapenaren bertsio berriak sor
 <translation id="9042893549633094279">Pribatutasuna eta segurtasuna</translation>
 <translation id="9043264199499366189">ChromeOS Flex-eko sistemaren gertaeretara harpidetu.</translation>
 <translation id="9046240419485318563">Arakatu memoria</translation>
-<translation id="9047064072195978514">Hurrengoan orri bati buruzko galdera bat egin nahi duzunean, hautatu leihoaren goialdean dagoen Gemini-ren botoia edo sakatu <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Pasaesaldia</translation>
 <translation id="905137631551495997">Luzapenak</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" gailu honetan soilik dago gordeta. Karpeta hau "<ph name="LOCAL_FOLDER" />" karpetara eramaten baduzu, aurrerantzean ez duzu izango beste gailuetan.</translation>

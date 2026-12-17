@@ -2969,7 +2969,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4172051516777682613">Vis alltid</translation>
 <translation id="4172944993779635350">Passordet ditt for «<ph name="URL" />» er bare lagret på denne enheten. For å bruke det på andre enheter, lagre det i kontoen din.</translation>
 <translation id="4173129130568053653">Gemini kan hjelpe deg med å bestille timer, opprette handlekurver eller gjøre andre oppgaver du gir den.</translation>
-<translation id="4174920474171386888">Vil du bruke Gemini i Chrome igjen? Gemini-knappen øverst i vinduet er alltid bare ett klikk unna.</translation>
 <translation id="4175137578744761569">Lys lilla og hvit</translation>
 <translation id="4176463684765177261">Deaktivert</translation>
 <translation id="4176864026061939326">Denne enheten administreres. En ny profil for kontoen <ph name="USER_EMAIL_ADDRESS" /> kreves av enhetsadministratoren</translation>
@@ -3954,7 +3953,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5235050375939235066">Vil du avinstallere appen?</translation>
 <translation id="5235750401727657667">Erstatt siden du ser når du åpner nye faner</translation>
 <translation id="5235961530490811036">Foreslår rettelser for staving, grammatikk og tegnsetting mens du skriver</translation>
-<translation id="5237529163603674330">Neste gang du vil spørre om en side, kan du klikke her</translation>
 <translation id="5238301240406177137">Lagre i konto</translation>
 <translation id="523862956770478816">Nettstedstillatelser</translation>
 <translation id="5240247138804326767">Organiser delt visning</translation>
@@ -4297,7 +4295,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5623842676595125836">Logg</translation>
 <translation id="5624120631404540903">Administrer passord</translation>
 <translation id="5624959475330585145">Spør før bruk av usikre tilkoblinger</translation>
-<translation id="5625225435499354052">Rediger i Google Pay</translation>
 <translation id="5632059346822207074">Nettstedet ber om tillatelse. Trykk på Ctrl + Frem for å svare</translation>
 <translation id="5632221585574759616">Finn ut mer om utvidelsestillatelser</translation>
 <translation id="5632300633605675627">Konfigurerer profilen din …</translation>
@@ -4372,7 +4369,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5723508132121499792">Ingen bakgrunnsprogrammer kjører</translation>
 <translation id="5724723163580775373">Stort fokus</translation>
 <translation id="5725112283692663422">Send tilbakemelding om Lag tema med AI</translation>
-<translation id="5726517098373055214">Neste gang du vil spørre om en side, klikk her eller trykk på <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Utvidelser, programtillegg og temaer kan skade datamaskinen. Er du sikker på at du vil fortsette?</translation>
 <translation id="5728072125198221967">Sammenknyttede Google-tjenester</translation>
 <translation id="5729712731028706266">&amp;Vis</translation>
@@ -4863,7 +4859,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="6273677812470008672">Kvalitet</translation>
 <translation id="6276246115230302286">For å gå raskt til favorittnettstedene dine ved hjelp av bokmerker fra alle enhetene dine, logg på som <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Tidsavbrudd for nettverket</translation>
-<translation id="6278129681073705328">Neste gang du vil spørre om en side, velg Gemini-knappen øverst i vinduet</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Administrer &amp;Google-kontoen din</translation>
@@ -5304,7 +5299,6 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="676158322851696513">«<ph name="EXTENSION_NAME" />»</translation>
 <translation id="6761623907967804682">Nettstedsdata på enheten er ikke tillatt</translation>
 <translation id="6762861159308991328">I appinnstillingene kan du endre hvordan linker åpnes</translation>
-<translation id="676560328519657314">Betalingsmåtene dine i Google Pay</translation>
 <translation id="6766488013065406604">Gå til Google Passordlagring</translation>
 <translation id="6767566652486411142">Velg et annet språk</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini i Chrome</translation>
@@ -5675,7 +5669,6 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7137771508221868414">Dette medfører sletting av <ph name="TOTAL_USAGE" /> data som er lagret av nettsteder og installerte apper</translation>
 <translation id="7138678301420049075">Annet</translation>
 <translation id="7141844554192012199">Sjekk</translation>
-<translation id="7142647359534494366">Vil du bruke Gemini i Chrome igjen? Det er alltid bare ett klikk unna.</translation>
 <translation id="714301620504747562">Surfing og søk er raskere enn standard forhåndslasting.</translation>
 <translation id="7144856456372460176">&amp;Installer <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Prøv på nytt</translation>
@@ -7432,7 +7425,6 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="9042893549633094279">Personvern og sikkerhet</translation>
 <translation id="9043264199499366189">Abonner på ChromeOS Flex-systemhendelser</translation>
 <translation id="9046240419485318563">Bla gjennom minne</translation>
-<translation id="9047064072195978514">Neste gang du vil spørre om en side, velg Gemini-knappen øverst i vinduet eller trykk på <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passordfrase</translation>
 <translation id="905137631551495997">Utvidelse(r)</translation>
 <translation id="905145695813415387">«<ph name="LOCAL_FOLDER" />» er bare lagret på denne enheten. Hvis du flytter denne mappen til «<ph name="LOCAL_FOLDER" />», mister du tilgang til den på de andre enhetene dine.</translation>

@@ -2959,7 +2959,6 @@
 <translation id="4172051516777682613">Her zaman göster</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" şifreniz yalnızca bu cihaza kaydedilir. Diğer cihazlarınızda kullanmak için hesabınıza kaydedin.</translation>
 <translation id="4173129130568053653">Gemini; randevu alma, alışveriş sepeti oluşturma veya verdiğiniz diğer görevleri yerine getirme konusunda size yardımcı olabilir.</translation>
-<translation id="4174920474171386888">Chrome'da Gemini'ı tekrar kullanmak ister misiniz? Pencerenin üst kısmındaki Gemini düğmesi her zaman bir tık uzağınızdadır.</translation>
 <translation id="4175137578744761569">Açık mor ve beyaz</translation>
 <translation id="4176463684765177261">Devre dışı</translation>
 <translation id="4176864026061939326">Bu cihaz yönetilen bir cihazdır. Cihaz yöneticiniz, <ph name="USER_EMAIL_ADDRESS" /> hesabı için yeni bir profili zorunlu tutmaktadır</translation>
@@ -3945,7 +3944,6 @@
 <translation id="5235050375939235066">Uygulama kaldırılsın mı?</translation>
 <translation id="5235750401727657667">Yeni bir sekme açarken gördüğünüz sayfayı değiştirme</translation>
 <translation id="5235961530490811036">Siz yazarken yazım, dil bilgisi ve noktalama hataları için düzeltmeler önerir</translation>
-<translation id="5237529163603674330">Tekrar bir sayfa hakkında soru sormak istediğinizde burayı tıklayın</translation>
 <translation id="5238301240406177137">Hesaba kaydet</translation>
 <translation id="523862956770478816">Site izinleri</translation>
 <translation id="5240247138804326767">Bölünmüş Görünümü Düzenle</translation>
@@ -4289,7 +4287,6 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="5623842676595125836">Günlük</translation>
 <translation id="5624120631404540903">Şifreleri yönetin</translation>
 <translation id="5624959475330585145">Güvensiz bağlantıları kullanmadan önce sor</translation>
-<translation id="5625225435499354052">Google Pay'de düzenle</translation>
 <translation id="5632059346822207074">İzin istendi, yanıtlamak için Ctrl + İleri tuşlarına basın</translation>
 <translation id="5632221585574759616">Uzantı izinleri hakkında daha fazla bilgi</translation>
 <translation id="5632300633605675627">Profiliniz oluşturuluyor...</translation>
@@ -4364,7 +4361,6 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="5723508132121499792">Çalışan hiç arka plan uygulaması yok</translation>
 <translation id="5724723163580775373">Büyük odak</translation>
 <translation id="5725112283692663422">Yapay zeka ile tema üretme hakkında geri bildirim gönderin</translation>
-<translation id="5726517098373055214">Tekrar bir sayfa hakkında soru sormak istediğinizde burayı tıklayın veya <ph name="HOTKEY" /> tuşuna basın</translation>
 <translation id="5727728807527375859">Uzantılar, uygulamalar ve temalar bilgisayarınıza zarar verebilir. Devam etmek istediğinizden emin misiniz?</translation>
 <translation id="5728072125198221967">Bağlı Google hizmetleri</translation>
 <translation id="5729712731028706266">&amp;Görüntüle</translation>
@@ -4855,7 +4851,6 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6273677812470008672">Kalite</translation>
 <translation id="6276246115230302286">Cihazlarınızdaki yer işaretlerini kullanarak favori sitelerinize hızlıca erişmek için <ph name="EMAIL" /> hesabıyla oturum açın</translation>
 <translation id="6277105963844135994">Ağ zaman aşımı</translation>
-<translation id="6278129681073705328">Tekrar bir sayfa hakkında soru sormak istediğinizde pencerenin üst kısmındaki Gemini düğmesini seçin</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google Hesabınızı Yönetin</translation>
@@ -5296,7 +5291,6 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Cihaz üzerindeki site verilerine izin verilmiyor</translation>
 <translation id="6762861159308991328">Bağlantıların açılma şeklini uygulama ayarlarından değiştirebilirsiniz</translation>
-<translation id="676560328519657314">Google Pay ödeme yöntemleriniz</translation>
 <translation id="6766488013065406604">Google Şifre Yöneticisi'ne gidin</translation>
 <translation id="6767566652486411142">Başka Bir Dil Seç...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome'da Gemini</translation>
@@ -5667,7 +5661,6 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7137771508221868414">Bu işlem, siteler ve yükledikleri uygulamalar tarafından depolanan <ph name="TOTAL_USAGE" /> veriyi silecek.</translation>
 <translation id="7138678301420049075">Diğer</translation>
 <translation id="7141844554192012199">Kontrol</translation>
-<translation id="7142647359534494366">Chrome'da Gemini'ı tekrar kullanmak ister misiniz? Her zaman bir tık uzağınızdadır.</translation>
 <translation id="714301620504747562">Göz atma ve arama, standart önceden yükleme işleminden daha hızlıdır.</translation>
 <translation id="7144856456372460176"><ph name="APP" /> uygulamasını &amp;yükle...</translation>
 <translation id="7144878232160441200">Yeniden dene</translation>
@@ -7424,7 +7417,6 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="9042893549633094279">Gizlilik ve güvenlik</translation>
 <translation id="9043264199499366189">ChromeOS Flex sistem etkinliklerine abone olma</translation>
 <translation id="9046240419485318563">Hafızaya Göz At</translation>
-<translation id="9047064072195978514">Tekrar bir sayfa hakkında soru sormak istediğinizde pencerenin üst kısmındaki Gemini düğmesini seçin veya <ph name="HOTKEY" /> tuşuna basın</translation>
 <translation id="9050666287014529139">Parola</translation>
 <translation id="905137631551495997">Uzantılar</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" yalnızca bu cihaza kaydedilir. Bu klasörü "<ph name="LOCAL_FOLDER" />" klasörüne taşırsanız artık diğer cihazlarınızda göremezsiniz.</translation>

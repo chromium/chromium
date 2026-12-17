@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">Google Drive 계정에 데이터 저장</translation>
 <translation id="1286901453440314450">신뢰할 수 없는 인증서</translation>
 <translation id="1288235441231062220">글자 수 제한(<ph name="MAX_CHARS" />자, 영문 기준) 도달</translation>
+<translation id="1291216973208695748">추가 의견 제공</translation>
 <translation id="1293556467332435079">파일</translation>
 <translation id="12951065153783848">조직에서 계정을 관리합니다</translation>
 <translation id="129553762522093515">최근에 닫은 탭</translation>
@@ -2972,7 +2973,6 @@
 <translation id="4172051516777682613">항상 표시</translation>
 <translation id="4172944993779635350">"<ph name="URL" />"의 비밀번호가 이 기기에만 저장되었습니다. 다른 기기에서 사용하려면 계정에 저장하세요.</translation>
 <translation id="4173129130568053653">Gemini는 약속 잡기, 장바구니 만들기 또는 사용자가 지정한 기타 작업을 처리하는 데 도움이 됩니다.</translation>
-<translation id="4174920474171386888">Chrome의 Gemini를 다시 사용하고 싶으신가요? 창 상단의 Gemini 버튼은 언제든지 클릭 한 번으로 바로 이용할 수 있습니다.</translation>
 <translation id="4175137578744761569">연한 보라색 및 흰색</translation>
 <translation id="4176463684765177261">사용 중지됨</translation>
 <translation id="4176864026061939326">관리되는 기기입니다. 기기 관리자에게 <ph name="USER_EMAIL_ADDRESS" /> 계정에 대한 새 프로필이 필요합니다</translation>
@@ -3958,7 +3958,6 @@
 <translation id="5235050375939235066">앱을 제거하시겠어요?</translation>
 <translation id="5235750401727657667">새 탭을 열 때 표시되는 페이지 변경</translation>
 <translation id="5235961530490811036">입력하는 동안 맞춤법, 문법, 구두점 수정을 제안합니다.</translation>
-<translation id="5237529163603674330">다음에 페이지에 관해 질문하고 싶다면 여기를 클릭하세요.</translation>
 <translation id="5238301240406177137">계정에 저장</translation>
 <translation id="523862956770478816">사이트 권한</translation>
 <translation id="5240247138804326767">분할 뷰 정렬</translation>
@@ -4302,7 +4301,6 @@
 <translation id="5623842676595125836">로그</translation>
 <translation id="5624120631404540903">비밀번호 관리</translation>
 <translation id="5624959475330585145">비보안 연결을 사용하기 전에 확인</translation>
-<translation id="5625225435499354052">Google Pay에서 수정</translation>
 <translation id="5632059346822207074">권한 요청됨, Ctrl 키와 앞으로를 눌러 응답</translation>
 <translation id="5632221585574759616">확장 프로그램 권한에 관해 자세히 알아보기</translation>
 <translation id="5632300633605675627">프로필 설정 중 …</translation>
@@ -4377,7 +4375,6 @@
 <translation id="5723508132121499792">실행 중인 백그라운드 앱 없음</translation>
 <translation id="5724723163580775373">넓은 초점</translation>
 <translation id="5725112283692663422">AI로 테마 만들기에 관한 의견 보내기</translation>
-<translation id="5726517098373055214">다음에 페이지에 관해 질문하고 싶으면 여기를 클릭하거나 <ph name="HOTKEY" /> 키를 누르세요.</translation>
 <translation id="5727728807527375859">확장 프로그램, 애플리케이션, 테마로 인해 컴퓨터가 손상될 수 있습니다. 계속하시겠습니까?</translation>
 <translation id="5728072125198221967">연결된 Google 서비스</translation>
 <translation id="5729712731028706266">보기(&amp;V)</translation>
@@ -4868,7 +4865,6 @@
 <translation id="6273677812470008672">품질</translation>
 <translation id="6276246115230302286">모든 기기에서 북마크를 사용하여 즐겨찾는 사이트에 빠르게 액세스하려면 <ph name="EMAIL" /> 계정으로 로그인하세요</translation>
 <translation id="6277105963844135994">네트워크 시간 초과</translation>
-<translation id="6278129681073705328">다음에 페이지에 관해 질문하고 싶다면 창 상단의 Gemini 버튼을 선택하세요.</translation>
 <translation id="6278428485366576908">테마</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Google 계정 관리(&amp;G)</translation>
@@ -5309,7 +5305,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">기기 내 사이트 데이터가 허용되지 않음</translation>
 <translation id="6762861159308991328">앱 설정에서 링크가 열리는 방식을 변경할 수 있습니다.</translation>
-<translation id="676560328519657314">Google Pay 결제 수단</translation>
 <translation id="6766488013065406604">Google 비밀번호 관리자로 이동</translation>
 <translation id="6767566652486411142">다른 언어 선택...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome의 Gemini</translation>
@@ -5680,7 +5675,6 @@
 <translation id="7137771508221868414">사이트 및 설치된 앱에서 저장한 <ph name="TOTAL_USAGE" />의 데이터가 삭제됩니다.</translation>
 <translation id="7138678301420049075">기타</translation>
 <translation id="7141844554192012199">진단</translation>
-<translation id="7142647359534494366">Chrome의 Gemini를 다시 사용하고 싶으신가요? 언제든지 클릭 한 번으로 바로 이용할 수 있습니다.</translation>
 <translation id="714301620504747562">탐색과 검색이 표준 미리 로드보다 빠릅니다.</translation>
 <translation id="7144856456372460176"><ph name="APP" /> 설치(&amp;I)…</translation>
 <translation id="7144878232160441200">다시 시도</translation>
@@ -6087,6 +6081,7 @@
 <translation id="7568014768212280234">탭 그룹이 가득 차서 신규 회원은 링크를 통해 참여할 수 없습니다.</translation>
 <translation id="756876171895853918">아바타 맞춤설정</translation>
 <translation id="7568790562536448087">업데이트</translation>
+<translation id="7569074589409043705">의견을 작성하세요</translation>
 <translation id="7569983096843329377">검정색</translation>
 <translation id="7573594921350120855">사이트에서는 일반적으로 영상 채팅과 같은 커뮤니케이션 기능에 동영상 카메라를 사용합니다.</translation>
 <translation id="7576690715254076113">한 부씩 인쇄</translation>
@@ -6234,6 +6229,7 @@
 <translation id="7744047395460924128">인쇄 기록 보기</translation>
 <translation id="7744192722284567281">정보 유출에 포함됨</translation>
 <translation id="7745554356330788383">이 페이지를 새로고침하여 이 사이트에 업데이트된 '<ph name="EXTENSION_NAME" />' 설정 적용</translation>
+<translation id="7746547737780904959">사전 설정</translation>
 <translation id="7750228210027921155">PIP 모드</translation>
 <translation id="7751260505918304024">모두 표시</translation>
 <translation id="7752832973194460442">Android 앱 정보</translation>
@@ -7437,7 +7433,6 @@
 <translation id="9042893549633094279">개인 정보 보호 및 보안</translation>
 <translation id="9043264199499366189">ChromeOS Flex 시스템 이벤트 구독</translation>
 <translation id="9046240419485318563">메모리 둘러보기</translation>
-<translation id="9047064072195978514">다음에 페이지에 관해 질문하고 싶다면 창 상단의 Gemini 버튼을 선택하거나 <ph name="HOTKEY" /> 키를 누르세요.</translation>
 <translation id="9050666287014529139">암호</translation>
 <translation id="905137631551495997">확장 프로그램</translation>
 <translation id="905145695813415387">'<ph name="LOCAL_FOLDER" />' 폴더가 이 기기에만 저장됩니다. 이 폴더를 '<ph name="LOCAL_FOLDER" />' 폴더로 이동하면 다른 기기에서 더 이상 액세스할 수 없습니다</translation>

@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">今回のみ許可</translation>
 <translation id="14070772729708640"><ph name="CLOUD_PROVIDER" /> の <ph name="FOLDER_NAME" /> にファイルが正常にアップロードされました</translation>
 <translation id="1407135791313364759">すべて開く</translation>
-<translation id="1408696301184924537">Google アカウントに保存すると、次回からこの IBAN を自動入力できます</translation>
 <translation id="1408787208417187241">3 か所のステープル（上）</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />、<ph name="SUGGESTION_DESCRIPTION" />。<ph name="SUGGESTION_TYPE" />。<ph name="GROUP_HEADER" /> グループの <ph name="NUM_MATCHES_IN_GROUP" /> 件中 <ph name="MATCH_POSITION" /> 件目。</translation>
 <translation id="1410365862999780287">あなたのアクティビティはこのデバイスを使用する他のユーザーに表示されないため、プライバシーを守りながらブラウジングできます。アクセスしたウェブサイトと、そのウェブサイトが使用するサービス（Google を含む）のデータ収集方法は変更されません。ダウンロードしたファイル、ブックマーク、リーディング リストは保存されます。</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">パフォーマンス</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">パソコンのフォントを使用して高品質のコンテンツを作成できます</translation>
-<translation id="1465457928007067810">IBAN が Google アカウントに保存されました</translation>
 <translation id="1467432559032391204">左</translation>
 <translation id="1468664791493211953">クーポン</translation>
 <translation id="1472675084647422956">さらに表示</translation>
@@ -803,7 +801,6 @@
 <translation id="2318594867107319532">ポリシーの最終タイムスタンプ:</translation>
 <translation id="2321291402658100099">情報を管理</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 つのウィンドウ}other{# つのウィンドウ}}</translation>
-<translation id="232390861414237658">このカードを Google Pay で使用できるように保存すると、Chrome で購入する際に自動入力されます</translation>
 <translation id="2325722389016720813">上または下矢印キーで予測入力の候補を表示します。入力すると予測入力が表示されます。</translation>
 <translation id="2326283484705860548">より多くの Google ウォレットの情報を自動入力できるようになりました</translation>
 <translation id="2326747055382936979">高精度の自動入力を管理</translation>
@@ -852,7 +849,6 @@
 <translation id="2392959068659972793">値が設定されていないポリシーを表示する</translation>
 <translation id="239429038616798445">この配送方法はご利用いただけません。別の方法を選択してください。</translation>
 <translation id="2396249848217231973">削除の取り消し（&amp;U）</translation>
-<translation id="2399344929880464793">この IBAN は Google アカウントに保存され、Google サービス全体で使用できるようになります。</translation>
 <translation id="2399868464369312507">Google Chrome がお支払い方法を編集しようとしています。</translation>
 <translation id="2400263725572336749">パスポートの追加</translation>
 <translation id="2400271059665846158">Google ウォレットでポイントカードを管理する</translation>
@@ -869,7 +865,6 @@
 <translation id="2429702686644080813">動画を保存するにはログインしてください</translation>
 <translation id="2429716554270894715">布（防水）</translation>
 <translation id="2436186046335138073">すべての <ph name="PROTOCOL" /> リンクを <ph name="HANDLER_HOSTNAME" /> で開きますか？</translation>
-<translation id="243815215670139125">このカードは Google アカウントに保存できず、代わりにこのデバイスの Chrome に保存されました。</translation>
 <translation id="2438874542388153331">4 穴パンチ（右）</translation>
 <translation id="2442033148418774391">「プライバシーを保護してスマートに自動入力」の通知を閉じました</translation>
 <translation id="2442865686365739754">Chrome に以下の情報は<ph name="BEGIN_EMPHASIS" />保存されません<ph name="END_EMPHASIS" />。
@@ -982,14 +977,12 @@
 <translation id="2595719060046994702">このデバイスとアカウントは、会社またはその他の組織によって管理されていません。</translation>
 <translation id="2596415276201385844">安全な接続を確立するには時計が正しく設定されている必要があります。この理由は、本物のウェブサイトであることを示すためにウェブサイトで使用される証明書には、有効期間（発効日時と失効日時）が設定されているためです。デバイスの時計が正しくないため、Chrome ではこれらの証明書を確認できません。</translation>
 <translation id="2597378329261239068">このドキュメントはパスワードで保護されています。パスワードを入力してください。</translation>
-<translation id="2600083925285092409">このカードを Google Pay で使用できるように保存すると、Chromium で購入する際に自動入力されます</translation>
 <translation id="2602283642570832995">この操作は <ph name="DOMAIN" /> のポリシーに違反している可能性があります</translation>
 <translation id="2605979593348332811">よみがな</translation>
 <translation id="2606760465469169465">自動確認</translation>
 <translation id="2607101320794533334">サブジェクトの公開鍵情報</translation>
 <translation id="2610561535971892504">クリックしてコピー</translation>
 <translation id="2612676031748830579">カード番号</translation>
-<translation id="2612993535136743634">デバイスと Google アカウントに保存されているセキュリティ コードがすべて削除されます</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{アクティブ: 1 分前}other{アクティブ: # 分前}}</translation>
 <translation id="2614835674900828050">この購入では利用できません</translation>
 <translation id="2619052155095999743">挿入</translation>
@@ -1184,10 +1177,8 @@
 <translation id="2967098518029543669">Google アカウントに保存します</translation>
 <translation id="2970246374182665350">ログイン中は、サポートされているサイトで <ph name="DOMAIN" /> により <ph name="EMAIL" /> の確認が行われるため、受信トレイを確認する手間が省けます。<ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">やり直し(&amp;R)</translation>
-<translation id="2974468223369775963">この IBAN は Google アカウントに保存できず、代わりにこのデバイスの Chrome に保存されました。次回この IBAN を使用するときに再度確認が行われます。</translation>
 <translation id="297667759942911166">タブグループでの共同作業</translation>
 <translation id="2977665033722899841"><ph name="ROW_NAME" />が現在選択されています。<ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">すばやく決済できるように、このカードの CVC は暗号化されて、Google アカウントに保存されます</translation>
 <translation id="2983666748527428214">シークレット タブを開く</translation>
 <translation id="2985398929374701810">有効な住所を入力してください</translation>
 <translation id="2985848978986605722">左右の矢印キーを使用して、ソースのリンクを移動します。</translation>
@@ -1855,7 +1846,6 @@
 <translation id="4084219288110917128">C1 封筒</translation>
 <translation id="4085326869263783566">文書作成サポートです。開くには、Tab キーと Enter キーを押します</translation>
 <translation id="4085778582400064057">青 2</translation>
-<translation id="4085859451613666999">カードは今後の購入時に自動入力できるように Google アカウントに保存されます</translation>
 <translation id="4088981014127559358">1 面の画像の Y 軸移動</translation>
 <translation id="4089152113577680600">トレイ 14</translation>
 <translation id="4092349052316400070">住所を入力してください</translation>
@@ -2152,7 +2142,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{1 年前に作成}other{{NUM_YEARS} 年前に作成}}</translation>
 <translation id="4541810033354695636">拡張現実</translation>
 <translation id="4542971377163063093">トレイ 6</translation>
-<translation id="4543072026714825470">カードと請求先住所を Google アカウントに保存すると、次回のお支払いが簡単になります</translation>
 <translation id="4546730006268514143">転送がタイムアウトしました</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{1 日前に作成}other{{NUM_DAYS} 日前に作成}}</translation>
 <translation id="4550087677305533997">搭乗者名</translation>
@@ -2443,7 +2432,6 @@
 <translation id="5021557570875267742">Chrome で価格をトラッキング</translation>
 <translation id="502229363433123770">Redress 番号を安全に保存</translation>
 <translation id="5023310440958281426">管理者のポリシーを確認してください</translation>
-<translation id="5024171724744627792">カードを保存するとすばやくお支払いできます。カード情報は Google アカウントで暗号化されます。</translation>
 <translation id="5026121202864677765">カバーレターを作成して</translation>
 <translation id="5030338702439866405">発行元</translation>
 <translation id="503069730517007720">「<ph name="SOFTWARE_NAME" />」のルート証明書が必要ですが、インストールされていません。IT 管理者に、「<ph name="SOFTWARE_NAME" />」の設定手順を確認したうえでこの問題を修正するよう依頼してください。<ph name="FURTHER_EXPLANATION" /></translation>
@@ -3449,7 +3437,6 @@
 <translation id="6704458454638854812">プロパティ「custom_size」が設定されているため、名前は「custom」である必要があります。</translation>
 <translation id="670477556876354552">再起動が必要です</translation>
 <translation id="6706210727756204531">範囲</translation>
-<translation id="6706678697074905703">この IBAN は Google アカウントに保存できず、代わりにこのデバイスの Chrome に保存されました。</translation>
 <translation id="6707388108229299854">このアドレスをすべてのデバイスで使用するには、本人確認を行ってください</translation>
 <translation id="6710213216561001401">前へ</translation>
 <translation id="6710594484020273272">&lt;検索キーワードを入力&gt;</translation>
@@ -3529,7 +3516,6 @@
 <translation id="6849023911358004088">[セキュリティ設定を管理] ボタンです。実行すると、Chrome の設定でセーフ ブラウジングなどを管理できます</translation>
 <translation id="6850286078059909152">テキストの色</translation>
 <translation id="6852204201400771460">アプリを再読み込みしますか？</translation>
-<translation id="6854691830678097752">購入手続きをすばやく行うには、この CVC をアカウント（<ph name="ACCOUNT_EMAIL" />）に保存してください</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" />（このブラウザ）</translation>
 <translation id="6860888819347870819">ピクチャー イン ピクチャーの開始を要求できます</translation>

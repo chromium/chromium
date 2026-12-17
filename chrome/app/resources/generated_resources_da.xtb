@@ -2975,7 +2975,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4172051516777682613">Vis altid</translation>
 <translation id="4172944993779635350">Din adgangskode til "<ph name="URL" />" gemmes kun på denne enhed. Hvis du vil bruge den på dine andre enheder, skal du gemme den på din konto.</translation>
 <translation id="4173129130568053653">Gemini kan hjælpe dig med at booke aftaler, føje varer til kurve eller udføre andre opgaver, du giver den.</translation>
-<translation id="4174920474171386888">Vil du bruge Gemini i Chrome igen? Gemini-knappen øverst i vinduet er altid kun ét klik væk.</translation>
 <translation id="4175137578744761569">Lyslilla og hvid</translation>
 <translation id="4176463684765177261">Deaktiveret</translation>
 <translation id="4176864026061939326">Dette er en administreret enhed. En ny profil for kontoen <ph name="USER_EMAIL_ADDRESS" /> er påkrævet af din enhedsadministrator</translation>
@@ -3961,7 +3960,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5235050375939235066">Vil du afinstallere appen?</translation>
 <translation id="5235750401727657667">Skift den side, du får vist, når du åbner en ny fane</translation>
 <translation id="5235961530490811036">Foreslår rettelser af stavning, grammatik og tegnsætning, mens du skriver</translation>
-<translation id="5237529163603674330">Næste gang du vil stille spørgsmål om en side, kan du klikke her</translation>
 <translation id="5238301240406177137">Gem på din konto</translation>
 <translation id="523862956770478816">Websitetilladelser</translation>
 <translation id="5240247138804326767">Organiser opdelt visning</translation>
@@ -4305,7 +4303,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5623842676595125836">Log</translation>
 <translation id="5624120631404540903">Administrer adgangskoder</translation>
 <translation id="5624959475330585145">Spørg, før der bruges usikre forbindelser</translation>
-<translation id="5625225435499354052">Rediger i Google Pay</translation>
 <translation id="5632059346822207074">Der er anmodet om tilladelse. Tryk på Ctrl + skåstregtasten for at svare</translation>
 <translation id="5632221585574759616">Få flere oplysninger om tilladelser for udvidelser</translation>
 <translation id="5632300633605675627">Konfigurerer din profil…</translation>
@@ -4380,7 +4377,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5723508132121499792">Ingen apps kører i baggrunden</translation>
 <translation id="5724723163580775373">Bredt fokus</translation>
 <translation id="5725112283692663422">Send feedback om Opret tema ved hjælp af AI</translation>
-<translation id="5726517098373055214">Næste gang du vil stille spørgsmål om en side, kan du klikke her eller trykke på <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Udvidelser, programmer og temaer kan beskadige din computer. Er du sikker på, at du vil fortsætte?</translation>
 <translation id="5728072125198221967">Tilknyttede Google-tjenester</translation>
 <translation id="5729712731028706266">&amp;Vis</translation>
@@ -4871,7 +4867,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6273677812470008672">Kvalitet</translation>
 <translation id="6276246115230302286">Hvis du hurtigt vil gå til dine yndlingswebsites via bogmærker på alle dine enheder, skal du logge ind som <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Netværkstimeout</translation>
-<translation id="6278129681073705328">Næste gang du vil stille spørgsmål om en side, kan du vælge Gemini-knappen øverst i vinduet</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Administrer din &amp;Google-konto</translation>
@@ -5314,7 +5309,6 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Websitedata på enheden er ikke tilladt</translation>
 <translation id="6762861159308991328">Du kan ændre, hvordan links åbnes, i appindstillingerne</translation>
-<translation id="676560328519657314">Dine betalingsmetoder i Google Pay</translation>
 <translation id="6766488013065406604">Gå til Google Adgangs­kode­admin­istrator</translation>
 <translation id="6767566652486411142">Vælg et andet sprog...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini i Chrome</translation>
@@ -5685,7 +5679,6 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7137771508221868414">Denne handling sletter <ph name="TOTAL_USAGE" /> data, der er gemt af websites og installerede apps</translation>
 <translation id="7138678301420049075">Andet</translation>
 <translation id="7141844554192012199">Adgangskodetjek</translation>
-<translation id="7142647359534494366">Vil du bruge Gemini i Chrome igen? Den er altid kun ét klik væk.</translation>
 <translation id="714301620504747562">Browsing og søgning er hurtigere end standardforudindlæsning</translation>
 <translation id="7144856456372460176">Installer <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Prøv igen</translation>
@@ -7443,7 +7436,6 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="9042893549633094279">Privatliv og sikkerhed</translation>
 <translation id="9043264199499366189">Abonner på ChromeOS Flex-systemhændelser</translation>
 <translation id="9046240419485318563">Gennemse referencehukommelse</translation>
-<translation id="9047064072195978514">Næste gang du vil stille spørgsmål om en side, kan du vælge Gemini-knappen øverst i vinduet eller trykke på <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Adgangssætning</translation>
 <translation id="905137631551495997">Udvidelser</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" gemmes kun på denne enhed. Hvis du flytter denne mappe til "<ph name="LOCAL_FOLDER" />", kan du ikke længere tilgå den på dine andre enheder.</translation>

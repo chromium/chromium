@@ -2953,7 +2953,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4172051516777682613">Trego gjithmonë</translation>
 <translation id="4172944993779635350">Fjalëkalimi yt për "<ph name="URL" />" është ruajtur vetëm në këtë pajisje. Për ta përdorur atë në pajisjet e tua të tjera, ruaje në llogarinë tënde.</translation>
 <translation id="4173129130568053653">Gemini mund të të ndihmojë të rezervosh takime, të krijosh karroca blerjesh ose mund të kryejë detyra të tjera që ti i jep.</translation>
-<translation id="4174920474171386888">Dëshiron të përdorësh përsëri Gemini në Chrome? Butoni i Gemini në krye të dritares është gjithmonë vetëm një klikim larg.</translation>
 <translation id="4175137578744761569">E purpurt e çelur dhe e bardhë</translation>
 <translation id="4176463684765177261">I çaktivizuar</translation>
 <translation id="4176864026061939326">Kjo është një pajisje e menaxhuar. Një profil i ri kërkohet për llogarinë <ph name="USER_EMAIL_ADDRESS" /> nga administratori i pajisjes</translation>
@@ -3937,7 +3936,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5235050375939235066">Të çinstalohet aplikacioni?</translation>
 <translation id="5235750401727657667">Zëvendëso faqen që shikon kur hap një skedë të re</translation>
 <translation id="5235961530490811036">Sugjeron rregullime për drejtshkrimin, gramatikën dhe shenjat e pikësimit ndërsa ti shkruan</translation>
-<translation id="5237529163603674330">Herën tjetër që dëshiron të pyesësh për një faqe, kliko këtu</translation>
 <translation id="5238301240406177137">Ruaje te llogaria</translation>
 <translation id="523862956770478816">Lejet e sajtit</translation>
 <translation id="5240247138804326767">Organizo pamjen e ndarë</translation>
@@ -4279,7 +4277,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5623842676595125836">Ditari</translation>
 <translation id="5624120631404540903">Menaxho fjalëkalimet</translation>
 <translation id="5624959475330585145">Pyet para përdorimit të lidhjeve të pasigurta</translation>
-<translation id="5625225435499354052">Modifiko në Google Pay</translation>
 <translation id="5632059346822207074">Kërkohet leje, shtyp Ctrl + Përpara për t'u përgjigjur</translation>
 <translation id="5632221585574759616">Mëso më shumë për lejet për shtesat</translation>
 <translation id="5632300633605675627">Profili yt po konfigurohet...</translation>
@@ -4354,7 +4351,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5723508132121499792">Nuk ka aplikacione sfondi në punë</translation>
 <translation id="5724723163580775373">Fokus i madh</translation>
 <translation id="5725112283692663422">Dërgo komente për "Krijo temë me IA"</translation>
-<translation id="5726517098373055214">Herën tjetër që dëshiron të pyesësh për një faqe, kliko këtu ose shtyp <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Shtesat, aplikacionet dhe temat mund ta dëmtojnë kompjuterin tënd. Je i sigurt se dëshiron të vazhdosh?</translation>
 <translation id="5728072125198221967">Shërbimet e lidhura të Google</translation>
 <translation id="5729712731028706266">&amp;Shiko</translation>
@@ -4843,7 +4839,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="6273677812470008672">Cilësia</translation>
 <translation id="6276246115230302286">Për të shkuar me shpejtësi te sajtet e tua të preferuara duke përdorur faqeshënuesit nga të gjitha pajisjet e tua, identifikohu si <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Rrjetit i kaloi afati</translation>
-<translation id="6278129681073705328">Herën tjetër që dëshiron të bësh pyetje për një faqe, zgjidh butonin e Gemini në krye të dritares</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Menaxho "&amp;Llogarinë tënde të Google"</translation>
@@ -5282,7 +5277,6 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Të dhënat e sajtit në pajisje nuk lejohen</translation>
 <translation id="6762861159308991328">Mund të ndryshosh se si hapen lidhjet te "Cilësimet e aplikacionit"</translation>
-<translation id="676560328519657314">Metodat e tua të pagesës në Google Pay</translation>
 <translation id="6766488013065406604">Shko te "Menaxheri i fjalëkalimeve i Google"</translation>
 <translation id="6767566652486411142">Zgjidh një gjuhë tjetër...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini në Chrome</translation>
@@ -5651,7 +5645,6 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7137771508221868414">Kjo do të fshijë <ph name="TOTAL_USAGE" /> të dhëna të ruajtura nga sajtet dhe aplikacionet e instaluara</translation>
 <translation id="7138678301420049075">Tjetër</translation>
 <translation id="7141844554192012199">Përfundimi i blerjes</translation>
-<translation id="7142647359534494366">Dëshiron të përdorësh përsëri Gemini në Chrome? Është gjithmonë vetëm një klikim larg.</translation>
 <translation id="714301620504747562">Shfletimi dhe kërkimi është më i shpejtë se ngarkimi paraprak standard</translation>
 <translation id="7144856456372460176">&amp;Instalo <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Provo sërish</translation>
@@ -7399,7 +7392,6 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="9042893549633094279">Privatësia dhe siguria</translation>
 <translation id="9043264199499366189">Abonohu për ngjarjet e sistemit ChromeOS Flex</translation>
 <translation id="9046240419485318563">Shfleto "Kujtesën"</translation>
-<translation id="9047064072195978514">Herën tjetër që dëshiron të bësh një pyetje për një faqe, zgjidh butonin e Gemini në krye të dritares ose shtyp <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Shprehje kalimi</translation>
 <translation id="905137631551495997">Shtesat</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" është ruajtur vetëm në këtë pajisje. Nëse e zhvendos këtë dosje te "<ph name="LOCAL_FOLDER" />", nuk do ta marrësh më në pajisjet e tua të tjera.</translation>

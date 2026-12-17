@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">Autoriser cette fois</translation>
 <translation id="14070772729708640">Les fichiers ont bien été téléversés dans le dossier <ph name="FOLDER_NAME" /> sur <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="1407135791313364759">Tout ouvrir</translation>
-<translation id="1408696301184924537">Pour remplir automatiquement cet IBAN la prochaine fois, enregistrez-le dans votre compte Google</translation>
 <translation id="1408787208417187241">Triple agrafe en haut</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />, <ph name="SUGGESTION_DESCRIPTION" />. <ph name="SUGGESTION_TYPE" />. <ph name="MATCH_POSITION" /> de <ph name="NUM_MATCHES_IN_GROUP" /> dans le groupe <ph name="GROUP_HEADER" />.</translation>
 <translation id="1410365862999780287">Les autres utilisateurs de cet appareil ne verront pas votre activité; vous pourrez donc naviguer de manière plus privée. Cela ne changera pas la façon dont les données sont collectées par les sites Web que vous visitez et les services qu'ils utilisent, y compris Google. Les téléchargements, les favoris et les éléments de la Liste de lecture seront enregistrés.</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">Performance</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">Utiliser les polices de votre ordinateur afin que vous puissiez créer du contenu haute-fidélité</translation>
-<translation id="1465457928007067810">IBAN enregistré sur votre compte Google</translation>
 <translation id="1467432559032391204">À gauche</translation>
 <translation id="1468664791493211953">Offres</translation>
 <translation id="1472675084647422956">Plus</translation>
@@ -803,7 +801,6 @@
 <translation id="2318594867107319532">Estampille temporelle de la dernière politique :</translation>
 <translation id="2321291402658100099">Gérer les données</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 fenêtre}one{# fenêtre}other{# fenêtres}}</translation>
-<translation id="232390861414237658">Utilisez cette carte pour le remplissage automatique lors des achats effectués dans Chrome lorsqu'elle est enregistrée pour être utilisée avec Google Pay</translation>
 <translation id="2325722389016720813">Appuyez sur la flèche vers le haut ou vers le bas pour afficher la liste des saisies semi-automatiques. Saisissez du texte pour utiliser la saisie semi-automatique.</translation>
 <translation id="2326283484705860548">Vous pouvez désormais remplir automatiquement davantage d'informations à partir de Google Portefeuille</translation>
 <translation id="2326747055382936979">Gérer le remplissage automatique amélioré</translation>
@@ -852,7 +849,6 @@
 <translation id="2392959068659972793">Afficher les règles non paramétrées</translation>
 <translation id="239429038616798445">Ce mode de livraison n'est pas disponible. Essayez un autre mode.</translation>
 <translation id="2396249848217231973">&amp;Annuler la suppression</translation>
-<translation id="2399344929880464793">Cet IBAN est enregistré dans votre compte Google afin que vous puissiez l'utiliser dans tous les services Google.</translation>
 <translation id="2399868464369312507">Google Chrome essaie de modifier les modes de paiement.</translation>
 <translation id="2400263725572336749">Ajouter un passeport</translation>
 <translation id="2400271059665846158">Gérez vos cartes de fidélité dans Google Portefeuille</translation>
@@ -869,7 +865,6 @@
 <translation id="2429702686644080813">Connectez-vous pour enregistrer votre vidéo</translation>
 <translation id="2429716554270894715">Tissu (imperméable)</translation>
 <translation id="2436186046335138073">Autoriser <ph name="HANDLER_HOSTNAME" /> à ouvrir tous les liens <ph name="PROTOCOL" />?</translation>
-<translation id="243815215670139125">Cette carte n'a pas pu être enregistrée dans votre compte Google. Elle est plutôt enregistrée dans Chrome sur cet appareil.</translation>
 <translation id="2438874542388153331">Quadruple perforation à droite</translation>
 <translation id="2442033148418774391">La notification « Un remplissage automatique plus intelligent, qui respecte votre vie privée » est fermée</translation>
 <translation id="2442865686365739754">Chrome <ph name="BEGIN_EMPHASIS" />n'enregistre pas<ph name="END_EMPHASIS" /> les informations suivantes :
@@ -982,14 +977,12 @@
 <translation id="2595719060046994702">Cet appareil et ce compte ne sont pas gérés par une entreprise ou une autre organisation.</translation>
 <translation id="2596415276201385844">Pour établir une connexion sécurisée, votre horloge doit être correctement réglée. En effet, les sites Web utilisent des certificats d'authentification valides pour une durée limitée. L'horloge de votre appareil étant incorrecte, Chromium ne peut pas authentifier les certificats.</translation>
 <translation id="2597378329261239068">Ce document est protégé par un mot de passe. Veuillez entrer ce mot de passe.</translation>
-<translation id="2600083925285092409">Utilisez cette carte pour le remplissage automatique lors des achats effectués dans Chromium lorsqu'elle est enregistrée pour être utilisée avec Google Pay</translation>
 <translation id="2602283642570832995">Cette action pourrait enfreindre les politiques de <ph name="DOMAIN" /></translation>
 <translation id="2605979593348332811">Nom phonétique</translation>
 <translation id="2606760465469169465">Vérification automatique</translation>
 <translation id="2607101320794533334">Information sur la clé publique du destinataire</translation>
 <translation id="2610561535971892504">Cliquer pour copier</translation>
 <translation id="2612676031748830579">Numéro de la carte</translation>
-<translation id="2612993535136743634">Tous les codes de sécurité enregistrés sur votre appareil et dans le compte Google seront supprimés</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{Actif il y a 1 minute}one{Actif il y a # minute}other{Actif il y a # minutes}}</translation>
 <translation id="2614835674900828050">Non disponible pour cet achat</translation>
 <translation id="2619052155095999743">Insérer</translation>
@@ -1184,10 +1177,8 @@
 <translation id="2967098518029543669">enregistrez-le dans votre compte Google</translation>
 <translation id="2970246374182665350">Lorsque vous êtes connecté, <ph name="DOMAIN" /> peut confirmer <ph name="EMAIL" /> sur les sites pris en charge afin que vous n'ayez pas à consulter votre boîte de réception. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Rétablir</translation>
-<translation id="2974468223369775963">Cet IBAN n'a pas pu être enregistré dans votre compte Google. Il est plutôt enregistré dans Chrome sur cet appareil. Chrome vous le demandera à nouveau la prochaine fois que vous utiliserez cet IBAN.</translation>
 <translation id="297667759942911166">Collaborer dans des groupes d'onglets</translation>
 <translation id="2977665033722899841">Ligne <ph name="ROW_NAME" /> actuellement sélectionnée. <ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">Le code CVC de cette carte sera chiffré et enregistré dans votre compte Google pour un paiement plus rapide</translation>
 <translation id="2983666748527428214">Ouvrir l'onglet de navigation privée</translation>
 <translation id="2985398929374701810">Entrez une adresse valide</translation>
 <translation id="2985848978986605722">Utilisez les touches fléchées vers la gauche ou vers la droite pour naviguer entre les liens vers les sources.</translation>
@@ -1855,7 +1846,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="4084219288110917128">Enveloppe C1</translation>
 <translation id="4085326869263783566">Aide à la rédaction. Appuyez sur Tabulation et sur Entrée pour ouvrir</translation>
 <translation id="4085778582400064057">Bleu 2</translation>
-<translation id="4085859451613666999">Votre carte est enregistrée dans votre compte Google afin que vous puissiez remplir automatiquement les informations associées pour vos futurs achats</translation>
 <translation id="4088981014127559358">Décalage Y de l'image côté 1</translation>
 <translation id="4089152113577680600">Bac 14</translation>
 <translation id="4092349052316400070">Remplir l'adresse</translation>
@@ -2152,7 +2142,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{Créé il y a 1 an}one{Créé il y a {NUM_YEARS} an}other{Créé il y a {NUM_YEARS} ans}}</translation>
 <translation id="4541810033354695636">Réalité augmentée</translation>
 <translation id="4542971377163063093">Bac 6</translation>
-<translation id="4543072026714825470">Pour accélérer le prochain paiement, enregistrez votre carte et votre adresse de facturation dans votre compte Google</translation>
 <translation id="4546730006268514143">Le transfert a dépassé le délai</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{Créé il y a 1 jour}one{Créé il y a {NUM_DAYS} jour}other{Créé il y a {NUM_DAYS} jours}}</translation>
 <translation id="4550087677305533997">Passager</translation>
@@ -2443,7 +2432,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="5021557570875267742">Suivre les prix avec Chrome</translation>
 <translation id="502229363433123770">Enregistrer le numéro de recours en toute sécurité</translation>
 <translation id="5023310440958281426">Vérifiez les règles définies par votre administrateur</translation>
-<translation id="5024171724744627792">Payez plus rapidement lorsque votre carte est enregistrée. Les détails de la carte sont chiffrés dans votre compte Google.</translation>
 <translation id="5026121202864677765">Rédige ma lettre de motivation</translation>
 <translation id="5030338702439866405">Délivré par</translation>
 <translation id="503069730517007720">Un certificat racine pour « <ph name="SOFTWARE_NAME" /> » est requis, mais n'est pas installé. Votre administrateur informatique devrait consulter les instructions de configuration de « <ph name="SOFTWARE_NAME" /> » pour corriger ce problème. <ph name="FURTHER_EXPLANATION" /></translation>
@@ -3449,7 +3437,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="6704458454638854812">La propriété « Taille_personnalisée » est définie, le nom doit être « Personnalisé ».</translation>
 <translation id="670477556876354552">Un redémarrage est requis</translation>
 <translation id="6706210727756204531">Portée</translation>
-<translation id="6706678697074905703">Cet IBAN n'a pas pu être enregistré dans votre compte Google. Il est plutôt enregistré dans Chrome sur cet appareil.</translation>
 <translation id="6707388108229299854">Pour obtenir cette adresse sur tous vos appareils, confirmez qu'il s'agit bien de vous</translation>
 <translation id="6710213216561001401">Précédent</translation>
 <translation id="6710594484020273272">&lt;Entrez un terme de recherche&gt;</translation>
@@ -3529,7 +3516,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="6849023911358004088">Bouton Gérer les paramètres de sécurité, activez-le pour gérer votre navigation sécurisée et plus dans les paramètres de Chrome</translation>
 <translation id="6850286078059909152">Couleur du texte</translation>
 <translation id="6852204201400771460">Actualiser l'application?</translation>
-<translation id="6854691830678097752">Pour un paiement plus rapide, enregistrez ce code CVC dans votre compte, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6858034839887287663">A2 x 4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (ce navigateur)</translation>
 <translation id="6860888819347870819">Peut demander à entrer l'Incrustation d'image</translation>

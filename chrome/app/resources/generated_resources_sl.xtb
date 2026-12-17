@@ -2973,7 +2973,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4172051516777682613">Vedno pokaži</translation>
 <translation id="4172944993779635350">Geslo za »<ph name="URL" />« je shranjeno samo v tej napravi. Če ga želite uporabiti v drugih napravah, ga shranite v računu.</translation>
 <translation id="4173129130568053653">Gemini vam lahko pomaga rezervirati sestanke, ustvariti nakupovalne košarice ali izvajati druga opravila, ki mu jih dodelite.</translation>
-<translation id="4174920474171386888">Ali želite znova uporabljati Geminija v Chromu? Gumb Gemini na vrhu okna je vedno oddaljen samo en klik.</translation>
 <translation id="4175137578744761569">Svetlo vijolična in bela</translation>
 <translation id="4176463684765177261">Onemogočeno</translation>
 <translation id="4176864026061939326">Ta naprava je upravljana. Skrbnik naprave zahteva nov profil za račun <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3959,7 +3958,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5235050375939235066">Želite odstraniti aplikacijo?</translation>
 <translation id="5235750401727657667">Zamenjaj prikazano stran pri odpiranju novega zavihka</translation>
 <translation id="5235961530490811036">Med tipkanjem predlaga popravke za črkovanje, slovnico in ločila</translation>
-<translation id="5237529163603674330">Ko boste naslednjič želeli vprašati o strani, kliknite tukaj</translation>
 <translation id="5238301240406177137">Shrani v račun</translation>
 <translation id="523862956770478816">Dovoljenja za spletna mesta</translation>
 <translation id="5240247138804326767">Razporeditev razdeljenega pogleda</translation>
@@ -4304,7 +4302,6 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="5623842676595125836">Dnevnik</translation>
 <translation id="5624120631404540903">Upravljanje gesel</translation>
 <translation id="5624959475330585145">Vprašaj pred uporabo povezav, ki niso varne</translation>
-<translation id="5625225435499354052">Uredi v Googlu Pay</translation>
 <translation id="5632059346822207074">Zahtevano je dovoljenje; pritisnite Ctrl + tipko za naprej, če se želite odzvati.</translation>
 <translation id="5632221585574759616">Preberite več o dovoljenjih za razširitve</translation>
 <translation id="5632300633605675627">Nastavljanje profila …</translation>
@@ -4379,7 +4376,6 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="5723508132121499792">Noben program se ne izvaja v ozadju</translation>
 <translation id="5724723163580775373">Velik fokus</translation>
 <translation id="5725112283692663422">Pošljite povratne informacije o ustvarjanju teme z umetno inteligenco</translation>
-<translation id="5726517098373055214">Ko boste naslednjič želeli vprašati o strani, kliknite tukaj ali pritisnite <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Razširitve, aplikacije in teme lahko škodujejo računalniku. Ali ste prepričani, da želite nadaljevati?</translation>
 <translation id="5728072125198221967">Povezane Googlove storitve</translation>
 <translation id="5729712731028706266">&amp;Pogled</translation>
@@ -4870,7 +4866,6 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6273677812470008672">Kakovost</translation>
 <translation id="6276246115230302286">Za hiter dostop do priljubljenih spletnih mest z zaznamki v različnih napravah se prijavite kot <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Potek časovne omejitve omrežja</translation>
-<translation id="6278129681073705328">Ko boste naslednjič želeli postaviti vprašanje o strani, izberite gumb Gemini na vrhu okna</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Upravljanje računa &amp;Google</translation>
@@ -5317,7 +5312,6 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="676158322851696513">»<ph name="EXTENSION_NAME" />«</translation>
 <translation id="6761623907967804682">Podatki spletnih mest v napravi niso dovoljeni</translation>
 <translation id="6762861159308991328">V nastavitvah aplikacije lahko spremenite, kako se odpirajo povezave</translation>
-<translation id="676560328519657314">Vaša plačilna sredstva v Googlu Pay</translation>
 <translation id="6766488013065406604">Odprite Googlovega upravitelja gesel</translation>
 <translation id="6767566652486411142">Izberi drugi jezik …</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini v Chromu</translation>
@@ -5688,7 +5682,6 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7137771508221868414">S tem boste izbrisali <ph name="TOTAL_USAGE" /> podatkov, ki so jih shranila spletna mesta in nameščene aplikacije</translation>
 <translation id="7138678301420049075">Drugo</translation>
 <translation id="7141844554192012199">Pregled</translation>
-<translation id="7142647359534494366">Ali želite znova uporabljati Geminija v Chromu? Vedno je samo en klik stran.</translation>
 <translation id="714301620504747562">Brskanje in iskanje sta hitrejša od običajnega vnaprejšnjega nalaganja</translation>
 <translation id="7144856456372460176">&amp;Namesti aplikacijo <ph name="APP" /> ...</translation>
 <translation id="7144878232160441200">Poskusi ponovno</translation>
@@ -7445,7 +7438,6 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="9042893549633094279">Zasebnost in varnost</translation>
 <translation id="9043264199499366189">Naročanje na dogodke v sistemu ChromeOS Flex</translation>
 <translation id="9046240419485318563">Brskanje po spominu</translation>
-<translation id="9047064072195978514">Ko boste naslednjič želeli vprašati o strani, izberite gumb Gemini na vrhu okna ali pritisnite <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Geslo</translation>
 <translation id="905137631551495997">Razširitve</translation>
 <translation id="905145695813415387">Mapa »<ph name="LOCAL_FOLDER" />« je shranjena samo v tej napravi. Če jo premaknete v mapo »<ph name="LOCAL_FOLDER" />«, do nje ne morete dostopati v drugih napravah.</translation>

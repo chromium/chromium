@@ -2959,7 +2959,6 @@
 <translation id="4172051516777682613">Әрқашан көрсету</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" сайтының құпия сөзі тек осы құрылғыға сақталды. Оны басқа құрылғыларыңызда пайдалану үшін аккаунтыңызға сақтаңыз.</translation>
 <translation id="4173129130568053653">Gemini кездесулерді брондауға, шоппинг себеттерін жасауға немесе сіз берген басқа тапсырмаларды орындауға көмектесе алады.</translation>
-<translation id="4174920474171386888">Chrome-дағы Gemini-ды қайта пайдаланғыңыз келе ме? Терезенің жоғарғы жағындағы Gemini түймесін бір рет бассаңыз болды.</translation>
 <translation id="4175137578744761569">Ашық күлгін және ақ</translation>
 <translation id="4176463684765177261">Өшірілген</translation>
 <translation id="4176864026061939326">Бұл құрылғыны әкімші басқарады. Құрылғы әкімшісі <ph name="USER_EMAIL_ADDRESS" /> аккаунты үшін жаңа профиль талап етеді.</translation>
@@ -3944,7 +3943,6 @@
 <translation id="5235050375939235066">Қолданба жойылсын ба?</translation>
 <translation id="5235750401727657667">Жаңа қойынды ашылған кезде шығатын бетті ауыстыру</translation>
 <translation id="5235961530490811036">Мәтін теріп жатқанда, емле, грамматика және тыныс белгілері қателерін түзетуді ұсынады.</translation>
-<translation id="5237529163603674330">Келесі жолы бет туралы сұрағыңыз келсе, осы жерді басыңыз.</translation>
 <translation id="5238301240406177137">Аккаунтта сақтау</translation>
 <translation id="523862956770478816">Сайт рұқсаттары</translation>
 <translation id="5240247138804326767">Бөлінген көріністі реттеу</translation>
@@ -4285,7 +4283,6 @@
 <translation id="5623842676595125836">Журнал</translation>
 <translation id="5624120631404540903">Құпия сөздерді басқару</translation>
 <translation id="5624959475330585145">Қауіпті байланыстарды пайдалану алдында рұқсат сұрау</translation>
-<translation id="5625225435499354052">Google Pay-де өзгерту</translation>
 <translation id="5632059346822207074">Рұқсат сұралды, жауап беру үшін Ctrl + Forward пернелер тіркесімін басыңыз.</translation>
 <translation id="5632221585574759616">Кеңейтім рұқсаттары туралы толық ақпарат</translation>
 <translation id="5632300633605675627">Профиль параметрлері орнатылып жатыр...</translation>
@@ -4360,7 +4357,6 @@
 <translation id="5723508132121499792">Фонда орындалып жатқан қолданбалар жоқ</translation>
 <translation id="5724723163580775373">Үлкен фокус</translation>
 <translation id="5725112283692663422">AI көмегімен тақырып жасау бойынша пікір жіберу</translation>
-<translation id="5726517098373055214">Келесі жолы бет туралы сұрағыңыз келсе, осы жерді немесе <ph name="HOTKEY" /> тіркесімін басыңыз.</translation>
 <translation id="5727728807527375859">Кеңейтімдер, қолданбалар және тақырыптар компьютеріңізді зақымдауы мүмкін. Жалғастыру қажет пе?</translation>
 <translation id="5728072125198221967">Байланысқан Google қызметтері</translation>
 <translation id="5729712731028706266">&amp;Көру</translation>
@@ -4850,7 +4846,6 @@
 <translation id="6273677812470008672">Сапа</translation>
 <translation id="6276246115230302286">Құрылғыларыңыздағы бетбелгілерді пайдаланып, таңдаулы сайттарға жылдам өту үшін <ph name="EMAIL" /> ретінде кіріңіз.</translation>
 <translation id="6277105963844135994">Желіні күту уақыты</translation>
-<translation id="6278129681073705328">Келесі жолы бет туралы сұрағыңыз келсе, терезенің жоғарғы жағындағы Gemini түймесін басыңыз.</translation>
 <translation id="6278428485366576908">Тақырып</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google аккаунтыңызды басқару</translation>
@@ -5291,7 +5286,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Құрылғыға сайт деректерін сақтауға рұқсат берілмеді</translation>
 <translation id="6762861159308991328">Сілтемелердің қолданба параметрлерінде қалай ашылатынын өзгерте аласыз.</translation>
-<translation id="676560328519657314">Google Pay қызметіндегі төлеу әдістеріңіз</translation>
 <translation id="6766488013065406604">Google Password Manager-ге өту</translation>
 <translation id="6767566652486411142">Басқа тіл таңдау...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome-дағы Gemini</translation>
@@ -5661,7 +5655,6 @@
 <translation id="7137771508221868414">Бұл сайттар мен орнатылған қолданбаларда сақталған <ph name="TOTAL_USAGE" /> деректерді жояды.</translation>
 <translation id="7138678301420049075">Басқа</translation>
 <translation id="7141844554192012199">Тексеру</translation>
-<translation id="7142647359534494366">Chrome-дағы Gemini-ды қайта пайдаланғыңыз келе ме? Оның түймесін бір рет бассаңыз болды.</translation>
 <translation id="714301620504747562">Шолу және іздеу стандартты алдын ала жүктеуге қарағанда жылдамырақ.</translation>
 <translation id="7144856456372460176"><ph name="APP" /> қолданбасын &amp;орнату...</translation>
 <translation id="7144878232160441200">Қайталау</translation>
@@ -7417,7 +7410,6 @@
 <translation id="9042893549633094279">Құпиялық және қауіпсіздік</translation>
 <translation id="9043264199499366189">ChromeOS Flex жүйесінің оқиғаларына жазылу</translation>
 <translation id="9046240419485318563">Жадты шолу</translation>
-<translation id="9047064072195978514">Келесі жолы бет туралы сұрағыңыз келсе, терезенің жоғарғы жағындағы Gemini түймесін немесе <ph name="HOTKEY" /> тіркесімін басыңыз.</translation>
 <translation id="9050666287014529139">Құпия фраза</translation>
 <translation id="905137631551495997">Кеңейтімдер</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" тек осы құрылғыға сақталды. Бұл қалтаны "<ph name="LOCAL_FOLDER" />" қалтасына тасымалдасаңыз, ол басқа құрылғыларда болмайды.</translation>

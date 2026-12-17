@@ -2973,7 +2973,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4172051516777682613">Selalu tampilkan</translation>
 <translation id="4172944993779635350">Sandi Anda untuk "<ph name="URL" />" hanya disimpan di perangkat ini. Untuk menggunakannya di perangkat lain, simpan sandi di akun Anda.</translation>
 <translation id="4173129130568053653">Gemini dapat membantu Anda membuat janji temu, keranjang belanja, atau melakukan tugas lain yang Anda berikan.</translation>
-<translation id="4174920474171386888">Ingin menggunakan Gemini di Chrome lagi? Tombol Gemini di bagian atas jendela selalu dapat diakses hanya dengan satu klik.</translation>
 <translation id="4175137578744761569">Ungu muda dan putih</translation>
 <translation id="4176463684765177261">Dinonaktifkan</translation>
 <translation id="4176864026061939326">Perangkat ini dikelola. Administrator perangkat mengharuskan Anda membuat profil baru untuk akun <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3959,7 +3958,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5235050375939235066">Uninstal aplikasi?</translation>
 <translation id="5235750401727657667">Ganti halaman yang ditampilkan saat membuka tab baru</translation>
 <translation id="5235961530490811036">Menyarankan perbaikan untuk ejaan, tata bahasa, dan tanda baca saat Anda mengetik</translation>
-<translation id="5237529163603674330">Lain kali jika Anda ingin menanyakan info tentang halaman, klik di sini</translation>
 <translation id="5238301240406177137">Simpan di Akun</translation>
 <translation id="523862956770478816">Izin situs</translation>
 <translation id="5240247138804326767">Atur Tampilan Terpisah</translation>
@@ -4303,7 +4301,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5623842676595125836">Log</translation>
 <translation id="5624120631404540903">Kelola sandi</translation>
 <translation id="5624959475330585145">Tanyakan sebelum menggunakan koneksi yang tidak aman</translation>
-<translation id="5625225435499354052">Edit di Google Pay</translation>
 <translation id="5632059346822207074">Izin diminta, tekan Ctrl + Forward untuk merespons</translation>
 <translation id="5632221585574759616">Pelajari izin ekstensi lebih lanjut</translation>
 <translation id="5632300633605675627">Menyiapkan profil Anda...</translation>
@@ -4378,7 +4375,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5723508132121499792">Tidak ada apl latar belakang yang sedang berjalan</translation>
 <translation id="5724723163580775373">Fokus besar</translation>
 <translation id="5725112283692663422">Kirim masukan untuk Buat tema dengan AI</translation>
-<translation id="5726517098373055214">Lain kali jika Anda ingin bertanya tentang suatu halaman, klik di sini atau tekan <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Ekstensi, aplikasi, dan tema dapat membahayakan komputer. Yakin ingin lanjut?</translation>
 <translation id="5728072125198221967">Layanan Google tertaut</translation>
 <translation id="5729712731028706266">&amp;Lihat</translation>
@@ -4869,7 +4865,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="6273677812470008672">Kualitas</translation>
 <translation id="6276246115230302286">Agar dapat mengakses situs favorit dengan cepat menggunakan bookmark dari berbagai perangkat Anda, login sebagai <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Waktu tunggu jaringan habis</translation>
-<translation id="6278129681073705328">Lain kali jika Anda ingin bertanya tentang suatu halaman, pilih tombol Gemini di bagian atas jendela</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Kelola Akun &amp;Google Anda</translation>
@@ -5310,7 +5305,6 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Data situs di perangkat tidak diizinkan</translation>
 <translation id="6762861159308991328">Anda dapat mengubah cara link dibuka di Setelan aplikasi</translation>
-<translation id="676560328519657314">Metode pembayaran Anda di Google Pay</translation>
 <translation id="6766488013065406604">Buka Pengelola Sandi Google</translation>
 <translation id="6767566652486411142">Pilih Bahasa Lain...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini di Chrome</translation>
@@ -5681,7 +5675,6 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7137771508221868414">Tindakan ini akan menghapus <ph name="TOTAL_USAGE" /> data yang disimpan oleh situs dan aplikasi yang terinstal di dalamnya</translation>
 <translation id="7138678301420049075">Lainnya</translation>
 <translation id="7141844554192012199">Pemeriksaan</translation>
-<translation id="7142647359534494366">Ingin menggunakan Gemini di Chrome lagi? Gemini selalu dapat diakses hanya dengan sekali klik.</translation>
 <translation id="714301620504747562">Penjelajahan dan penelusuran lebih cepat daripada pramuat standar</translation>
 <translation id="7144856456372460176">&amp;Instal <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Coba lagi</translation>
@@ -7438,7 +7431,6 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="9042893549633094279">Privasi dan keamanan</translation>
 <translation id="9043264199499366189">Berlangganan peristiwa sistem ChromeOS Flex</translation>
 <translation id="9046240419485318563">Jelajahi Memori</translation>
-<translation id="9047064072195978514">Lain kali jika Anda ingin bertanya tentang suatu halaman, pilih tombol Gemini di bagian atas jendela atau tekan <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Frasa sandi</translation>
 <translation id="905137631551495997">Ekstensi</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />” hanya disimpan ke perangkat ini. Jika Anda memindahkan folder ini ke “<ph name="LOCAL_FOLDER" />”, Anda tidak akan lagi melihatnya di perangkat lain.</translation>

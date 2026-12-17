@@ -2960,7 +2960,6 @@
 <translation id="4172051516777682613">Միշտ ցույց տալ</translation>
 <translation id="4172944993779635350">«<ph name="URL" />» կայքի ձեր գաղտնաբառը պահվում է միայն այս սարքում։ Պահեք այն ձեր հաշվում՝ մյուս սարքերում օգտագործելու համար։</translation>
 <translation id="4173129130568053653">Gemini-ը կարող է օգնել ձեզ ամրագրել հանդիպումներ, ապրանքներ ավելացնել զամբյուղում կամ կատարել այլ առաջադրանքներ, որոնք կհանձնարարեք։</translation>
-<translation id="4174920474171386888">Ուզո՞ւմ եք նորից օգտագործել Gemini-ը Chrome-ում։ Պատուհանի վերևում գտնվող Gemini կոճակը միշտ հասանելի է մեկ սեղմումով։</translation>
 <translation id="4175137578744761569">Բաց մանուշակագույն և սպիտակ</translation>
 <translation id="4176463684765177261">Անջատված է</translation>
 <translation id="4176864026061939326">Սա կառավարվող սարք է։ Ձեր սարքի ադմինիստրատորին անհրաժեշտ է նոր պրոֆիլ <ph name="USER_EMAIL_ADDRESS" /> հաշվի համար։</translation>
@@ -3951,7 +3950,6 @@
 <translation id="5235050375939235066">Ապատեղադրե՞լ հավելվածը</translation>
 <translation id="5235750401727657667">Փոխել նոր ներդիր բացելիս ցուցադրվող էջը</translation>
 <translation id="5235961530490811036">Առաջարկում է ուղղագրական, քերականական և կետադրական ուղղումներ մուտքագրման ընթացքում</translation>
-<translation id="5237529163603674330">Հաջորդ անգամ, երբ ցանկանաք հարց տալ էջի մասին, սեղմեք այստեղ</translation>
 <translation id="5238301240406177137">Պահել հաշվում</translation>
 <translation id="523862956770478816">Կայքերի թույլտվություններ</translation>
 <translation id="5240247138804326767">Կարգավորել տրոհված էկրանը</translation>
@@ -4293,7 +4291,6 @@
 <translation id="5623842676595125836">Մատյան</translation>
 <translation id="5624120631404540903">Կառավարել գաղտնաբառերը</translation>
 <translation id="5624959475330585145">Հարցնել նախքան ոչ ապահով միացում օգտագործելը</translation>
-<translation id="5625225435499354052">Փոփոխել Google Pay-ում</translation>
 <translation id="5632059346822207074">Պահանջվում է թույլտվություն։ Արձագանքելու համար սեղմեք Ctrl + Forward։</translation>
 <translation id="5632221585574759616">Իմանալ ավելին ընդլայնման թույլտվությունների մասին</translation>
 <translation id="5632300633605675627">Պրոֆիլի կարգավորում…</translation>
@@ -4368,7 +4365,6 @@
 <translation id="5723508132121499792">Հետնաշերտում աշխատող հավելվածներ չկան</translation>
 <translation id="5724723163580775373">Մեծ ֆոկուս</translation>
 <translation id="5725112283692663422">Կարծիք ուղարկեք «Թեմայի ստեղծում արհեստական բանականության օգնությամբ» գործառույթի մասին</translation>
-<translation id="5726517098373055214">Հաջորդ անգամ, երբ ցանկանաք հարց տալ էջի մասին, սեղմեք այստեղ կամ սեղմեք <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Ընդլայնումները, հավելվածները և ոճերը կարող են վնասել ձեր համակարգիչը: Համոզվա՞ծ եք, որ ուզում եք շարունակել:</translation>
 <translation id="5728072125198221967">Google-ի կապված ծառայություններ</translation>
 <translation id="5729712731028706266">&amp;Դիտել</translation>
@@ -4860,7 +4856,6 @@
 <translation id="6273677812470008672">Որակ</translation>
 <translation id="6276246115230302286">Մուտք գործեք որպես <ph name="EMAIL" />՝ ձեր սարքերում էջանիշների միջոցով սիրելի կայքերն արագ բացելու համար</translation>
 <translation id="6277105963844135994">Ցանցի ժամասպառում</translation>
-<translation id="6278129681073705328">Հաջորդ անգամ, երբ ուզենաք հարց տալ էջի մասին, պատուհանի վերևում սեղմեք Gemini կոճակը</translation>
 <translation id="6278428485366576908">Թեմա</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Կառավարեք ձեր &amp;Google հաշիվը</translation>
@@ -5303,7 +5298,6 @@
 <translation id="676158322851696513">«<ph name="EXTENSION_NAME" />»</translation>
 <translation id="6761623907967804682">Արգելվում է կայքերի տվյալներ պահել սարքում</translation>
 <translation id="6762861159308991328">Հավելվածի կարգավորումներում կարող եք փոխել հղումների բացման եղանակը</translation>
-<translation id="676560328519657314">Ձեր վճարման եղանակները Google Pay-ում</translation>
 <translation id="6766488013065406604">Անցնել Google գաղտնաբառերի կառավարիչ</translation>
 <translation id="6767566652486411142">Ընտրել մեկ այլ լեզու...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini-ը Chrome-ում</translation>
@@ -5673,7 +5667,6 @@
 <translation id="7137771508221868414">Կայքերի և տեղադրված հավելվածների կողմից պահված <ph name="TOTAL_USAGE" /> ծավալով տվյալները կջնջվեն</translation>
 <translation id="7138678301420049075">Այլ</translation>
 <translation id="7141844554192012199">Ստուգում</translation>
-<translation id="7142647359534494366">Ուզո՞ւմ եք նորից օգտագործել Gemini-ը Chrome-ում։ Այն միշտ հասանելի է մեկ սեղմումով։</translation>
 <translation id="714301620504747562">Դիտարկիչի և որոնման աշխատանքն ավելի արագ է, քան սովորական նախաբեռնումը</translation>
 <translation id="7144856456372460176">&amp;Տեղադրել <ph name="APP" /> հավելվածը…</translation>
 <translation id="7144878232160441200">Նորից փորձել</translation>
@@ -7433,7 +7426,6 @@
 <translation id="9042893549633094279">Գաղտնիություն և անվտանգություն</translation>
 <translation id="9043264199499366189">Բաժանորդագրվեք ChromeOS Flex համակարգի իրադարձություններին</translation>
 <translation id="9046240419485318563">Դիտել հիշողությունը</translation>
-<translation id="9047064072195978514">Հաջորդ անգամ, երբ ուզենաք հարց տալ էջի մասին, պատուհանի վերևում սեղմեք Gemini-ի կոճակը կամ սեղմեք <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Անցաբառ</translation>
 <translation id="905137631551495997">Ընդլայնում(ներ)</translation>
 <translation id="905145695813415387">«<ph name="LOCAL_FOLDER" />» պանակը պահվում է միայն այս սարքում։ Եթե այս պանակը տեղափոխեք «<ph name="LOCAL_FOLDER" />», այն այլևս չեք տեսնի ձեր մյուս սարքերում։</translation>

@@ -2975,7 +2975,6 @@
 <translation id="4172051516777682613">नेहमी दर्शवा</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" साठी तुमचा पासवर्ड फक्त या डिव्हाइसवर सेव्ह केला आहे. तो तुमच्या इतर डिव्हाइसवर वापरण्यासाठी, तुमच्या खात्यामध्ये सेव्ह करा.</translation>
 <translation id="4173129130568053653">Gemini तुम्हाला अपॉइंटमेंट बुक करण्यात, खरेदी कार्ट तयार करण्यात किंवा तुम्ही त्याला दिलेल्या इतर टास्क करण्यात मदत करू शकते.</translation>
-<translation id="4174920474171386888">Chrome मधील Gemini पुन्हा वापरायचे आहे का? विंडोच्या सर्वात वरती असलेले Gemini बटण नेहमी फक्त एका क्लिकच्या अंतरावर असते.</translation>
 <translation id="4175137578744761569">फिकट जांभळा आणि पांढरा</translation>
 <translation id="4176463684765177261">बंद केले</translation>
 <translation id="4176864026061939326">हे डिव्हाइस व्यवस्थापित केलेले आहे. तुमच्या डिव्हाइसच्या अ‍ॅडमिनिस्ट्रेटरद्वारे <ph name="USER_EMAIL_ADDRESS" /> खात्यासाठी नवीन प्रोफाइलची आवश्यकता आहे</translation>
@@ -3966,7 +3965,6 @@
 <translation id="5235050375939235066">अ‍ॅप अनइंस्टॉल करायचे?</translation>
 <translation id="5235750401727657667">एखादा नवीन टॅब उघडताना दिसत असलेले पेज बदला</translation>
 <translation id="5235961530490811036">तुम्ही टाइप करता, तेव्हा शब्दलेखन, व्याकरण आणि विरामचिन्हे यांसाठी निराकरणे सुचवते</translation>
-<translation id="5237529163603674330">पुढच्या वेळी तुम्हाला एखाद्या पेजबद्दल विचारायचे असेल, तेव्हा इथे क्लिक करा</translation>
 <translation id="5238301240406177137">खाते मध्ये सेव्ह करा</translation>
 <translation id="523862956770478816">साइट परवानग्या</translation>
 <translation id="5240247138804326767">विभाजित दृश्य व्यवस्थित करा</translation>
@@ -4311,7 +4309,6 @@
 <translation id="5623842676595125836">लॉग</translation>
 <translation id="5624120631404540903">पासवर्ड व्यवस्थापित करा</translation>
 <translation id="5624959475330585145">असुरक्षित कनेक्शन वापरण्यापूर्वी विचारा</translation>
-<translation id="5625225435499354052">Google Pay मध्ये संपादित करा</translation>
 <translation id="5632059346822207074">परवानगीची विनंती केली आहे, प्रतिसाद देण्यासाठी Ctrl + Forward प्रेस करा</translation>
 <translation id="5632221585574759616">एक्स्टेंशन परवानग्यांबद्दल अधिक जाणून घ्या</translation>
 <translation id="5632300633605675627">तुमची प्रोफाइल सेट करत आहे ...</translation>
@@ -4386,7 +4383,6 @@
 <translation id="5723508132121499792">कोणतेही पार्श्वभूमी ॲप्लिकेशन चालत नाहीत</translation>
 <translation id="5724723163580775373">मोठ्या उंचीवरील फोकस</translation>
 <translation id="5725112283692663422">AI वापरून थीम तयार करा यासाठीचा फीडबॅक पाठवा</translation>
-<translation id="5726517098373055214">पुढच्या वेळी तुम्हाला पेजविषयी विचारायचे असेल, तेव्हा इथे क्लिक करा किंवा <ph name="HOTKEY" /> प्रेस करा</translation>
 <translation id="5727728807527375859">एक्स्टेंशन, ॲप्लिकेशन आणि थीम तुमच्या कॉंप्युटरला हानी पोहोचवू शकतात. तुमची खात्री आहे की तुम्ही सुरू ठेवू इच्छिता?</translation>
 <translation id="5728072125198221967">लिंक केलेल्या Google सेवा</translation>
 <translation id="5729712731028706266">&amp;दृश्य</translation>
@@ -4881,7 +4877,6 @@ I feel - विटांची इमारत</translation>
 <translation id="6273677812470008672">गुणवत्ता</translation>
 <translation id="6276246115230302286">तुमच्या सर्व डिव्हाइसवरील बुकमार्क वापरून तुमच्या आवडत्या साइटवर झटपट जाण्यासाठी, <ph name="EMAIL" /> म्हणून साइन इन करा</translation>
 <translation id="6277105963844135994">नेटवर्क कालबाह्य</translation>
-<translation id="6278129681073705328">पुढच्या वेळी तुम्हाला एखाद्या पेजबद्दल विचारायचे असल्यास, विंडोच्या सर्वात वरती Gemini बटण निवडा</translation>
 <translation id="6278428485366576908">थीम</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">तुमचे Google खाते व्यवस्थापित करा</translation>
@@ -5322,7 +5317,6 @@ I feel - विटांची इमारत</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">डिव्‍हाइसवरील साइट डेटाला अनुमती नाही</translation>
 <translation id="6762861159308991328">ॲप सेटिंग्जमध्ये लिंक कशा उघडतात हे तुम्ही बदलू शकता</translation>
-<translation id="676560328519657314">Google Pay मधील तुमच्या पेमेंट पद्धती</translation>
 <translation id="6766488013065406604">Google Password Manager वर जा</translation>
 <translation id="6767566652486411142">दुसरी भाषा निवडा...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome मधील Gemini</translation>
@@ -5693,7 +5687,6 @@ I feel - विटांची इमारत</translation>
 <translation id="7137771508221868414">यामुळे साइट आणि इंस्टॉल केलेल्या अ‍ॅप्सनी स्टोअर केलेला <ph name="TOTAL_USAGE" /> डेटा हटवला जाईल</translation>
 <translation id="7138678301420049075">इतर</translation>
 <translation id="7141844554192012199">तपासणी</translation>
-<translation id="7142647359534494366">Chrome मधील Gemini पुन्हा वापरायचे आहे का? ते नेहमी फक्त एका क्लिकवर उपलब्ध असते.</translation>
 <translation id="714301620504747562">ब्राउझिंग आणि शोधणे हे साधारण प्रीलोड करण्यापेक्षा वेगवान आहे</translation>
 <translation id="7144856456372460176"><ph name="APP" /> इंस्टॉल करा...</translation>
 <translation id="7144878232160441200">पुन्हा प्रयत्न करा</translation>
@@ -7453,7 +7446,6 @@ I feel - विटांची इमारत</translation>
 <translation id="9042893549633094279">गोपनीयता आणि सुरक्षा</translation>
 <translation id="9043264199499366189">ChromeOS Flex सिस्टीम इव्‍हेंटचे सदस्यत्व घ्या</translation>
 <translation id="9046240419485318563">मेमरी ब्राउझ करा</translation>
-<translation id="9047064072195978514">पुढच्या वेळी तुम्हाला एखाद्या पेजविषयी विचारायचे असल्यास, विंडोच्या सर्वात वरती Gemini बटण निवडा किंवा <ph name="HOTKEY" /> प्रेस करा</translation>
 <translation id="9050666287014529139">सांकेतिक पासफ्रेझ</translation>
 <translation id="905137631551495997">एक्स्टेंशन</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />” फक्त या डिव्हाइसवर सेव्ह केले आहे. तुम्ही हे फोल्डर “<ph name="LOCAL_FOLDER" />” मध्ये हलवल्यास, तुम्हाला ते आता तुमच्या इतर डिव्हाइसवर मिळणार नाही.</translation>

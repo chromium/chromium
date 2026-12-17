@@ -2958,7 +2958,6 @@
 <translation id="4172051516777682613">一律显示</translation>
 <translation id="4172944993779635350">您在 <ph name="URL" /> 上使用的密码只保存到此设备上。若要在其他设备上使用，请将其保存到您的账号中。</translation>
 <translation id="4173129130568053653">Gemini 可帮您预约、创建购物车，或执行您交给它的其他任务。</translation>
-<translation id="4174920474171386888">想再次使用 Chrome 中的 Gemini 吗？只需点击窗口顶部的 Gemini 按钮，即可随时使用。</translation>
 <translation id="4175137578744761569">浅紫色和白色</translation>
 <translation id="4176463684765177261">已停用</translation>
 <translation id="4176864026061939326">此设备是受管设备。设备管理员要求您为账号 <ph name="USER_EMAIL_ADDRESS" /> 创建一份新的个人资料</translation>
@@ -3943,7 +3942,6 @@
 <translation id="5235050375939235066">要卸载该应用吗？</translation>
 <translation id="5235750401727657667">替换您在打开新标签页时看到的页面</translation>
 <translation id="5235961530490811036">在您输入时，针对拼写、语法和标点符号提供修正建议</translation>
-<translation id="5237529163603674330">下次您想询问页面相关问题时，请点击此处</translation>
 <translation id="5238301240406177137">保存到账号</translation>
 <translation id="523862956770478816">网站权限</translation>
 <translation id="5240247138804326767">调整拆分视图</translation>
@@ -4284,7 +4282,6 @@
 <translation id="5623842676595125836">日志</translation>
 <translation id="5624120631404540903">管理密码</translation>
 <translation id="5624959475330585145">在使用不安全的连接前询问</translation>
-<translation id="5625225435499354052">在 Google Pay 中修改</translation>
 <translation id="5632059346822207074">收到了权限请求，按 Ctrl + 前进键即可回复</translation>
 <translation id="5632221585574759616">详细了解扩展程序的权限</translation>
 <translation id="5632300633605675627">正在设置资料…</translation>
@@ -4359,7 +4356,6 @@
 <translation id="5723508132121499792">没有任何后台应用在运行</translation>
 <translation id="5724723163580775373">大焦点</translation>
 <translation id="5725112283692663422">发送有关“利用 AI 创建主题”的反馈</translation>
-<translation id="5726517098373055214">下次您想询问页面相关问题时，请点击此处或按 <ph name="HOTKEY" /> 键</translation>
 <translation id="5727728807527375859">扩展功能、应用和主题背景可能会损害您的计算机。您确定要继续吗？</translation>
 <translation id="5728072125198221967">关联的 Google 服务</translation>
 <translation id="5729712731028706266">视图(&amp;V)</translation>
@@ -4849,7 +4845,6 @@
 <translation id="6273677812470008672">打印质量</translation>
 <translation id="6276246115230302286">只需以 <ph name="EMAIL" /> 的身份登录，即可通过各设备上的书签快速访问您喜爱的网站</translation>
 <translation id="6277105963844135994">网络超时</translation>
-<translation id="6278129681073705328">下次您想询问页面相关问题时，请选择窗口顶部的 Gemini 按钮</translation>
 <translation id="6278428485366576908">主题</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">管理您的 Google 账号(&amp;G)</translation>
@@ -5290,7 +5285,6 @@
 <translation id="676158322851696513">“<ph name="EXTENSION_NAME" />”</translation>
 <translation id="6761623907967804682">不允许使用设备端网站数据</translation>
 <translation id="6762861159308991328">您可以在“应用”设置中更改链接打开方式</translation>
-<translation id="676560328519657314">您在 Google Pay 中的付款方式</translation>
 <translation id="6766488013065406604">前往 Google 密码管理工具</translation>
 <translation id="6767566652486411142">选择另一种语言…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />，Chrome 中的 Gemini</translation>
@@ -5661,7 +5655,6 @@
 <translation id="7137771508221868414">这会删除由网站和安装的应用存储的 <ph name="TOTAL_USAGE" /> 数据</translation>
 <translation id="7138678301420049075">其他</translation>
 <translation id="7141844554192012199">检查</translation>
-<translation id="7142647359534494366">想再次使用 Chrome 中的 Gemini 吗？只需点击一下即可。</translation>
 <translation id="714301620504747562">与标准预加载相比，浏览和搜索速度更快</translation>
 <translation id="7144856456372460176">安装“<ph name="APP" />”(&amp;I)…</translation>
 <translation id="7144878232160441200">重试</translation>
@@ -7418,7 +7411,6 @@
 <translation id="9042893549633094279">隐私与安全</translation>
 <translation id="9043264199499366189">订阅 ChromeOS Flex 系统事件</translation>
 <translation id="9046240419485318563">浏览内存</translation>
-<translation id="9047064072195978514">下次您想询问页面相关的问题时，请选择窗口顶部的 Gemini 按钮或按 <ph name="HOTKEY" /> 键</translation>
 <translation id="9050666287014529139">密码</translation>
 <translation id="905137631551495997">扩展程序</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />”仅会保存到此设备上。如果您将此文件夹移至“<ph name="LOCAL_FOLDER" />”，您将无法再在其他设备上获取它。</translation>

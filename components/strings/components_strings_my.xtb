@@ -245,7 +245,6 @@
 <translation id="1406812885827747674">ဤတစ်ကြိမ် ခွင့်ပြုရန်</translation>
 <translation id="14070772729708640"><ph name="CLOUD_PROVIDER" /> တွင် ဖိုင်များကို <ph name="FOLDER_NAME" /> သို့ အပ်လုဒ်လုပ်လိုက်ပြီ</translation>
 <translation id="1407135791313364759">အားလုံး ဖွင့်ရန်</translation>
-<translation id="1408696301184924537">ဤအိုင်ဘီအေအန် (IBAN) ကို နောက်တစ်ကြိမ်တွင် အော်တိုဖြည့်ရန် သင့် Google Account တွင် ၎င်းကိုသိမ်းပါ</translation>
 <translation id="1408787208417187241">ထိပ်တွင် ချုပ်စက်ဖြင့် သုံးချက်ချုပ်ရန်</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />၊ <ph name="SUGGESTION_DESCRIPTION" />။ <ph name="SUGGESTION_TYPE" />။ <ph name="GROUP_HEADER" /> အုပ်စုတွင် <ph name="NUM_MATCHES_IN_GROUP" /> အနက် <ph name="MATCH_POSITION" />။</translation>
 <translation id="1410365862999780287">ဤစက်သုံးသော အခြားသူများက သင့်လုပ်ဆောင်ချက်ကို မမြင်နိုင်သောကြောင့် ပို၍ သိုသိပ်စွာ ဖွင့်ကြည့်နိုင်ပါပြီ။ ၎င်းသည် သင်ဝင်ကြည့်သောဝဘ်ဆိုက်များ၊ Google အပါအဝင် ၎င်းတို့အသုံးပြုသော ဝန်ဆောင်မှုများက ဒေတာစုဆောင်းပုံကို ပြောင်းမည်မဟုတ်ပါ။ ဒေါင်းလုဒ်၊ လိပ်စာနှင့် ဖတ်ရန်စာရင်းဖိုင်များကို သိမ်းပါမည်။</translation>
@@ -285,7 +284,6 @@
 <translation id="1461041542809785877">ဆောင်ရွက်မှု</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">ရှင်းလင်းထင်ရှားသော အကြောင်းအရာများ ရေးသားနိုင်ရန် သင့်ကွန်ပျူတာရှိဖောင့်များ အသုံးပြုမည်</translation>
-<translation id="1465457928007067810">IBAN ကို သင်၏ Google Account တွင် သိမ်းလိုက်သည်</translation>
 <translation id="1467432559032391204">ဘယ်</translation>
 <translation id="1468664791493211953">အထူးဈေးနှုန်း</translation>
 <translation id="1472675084647422956">ပိုပြပါ</translation>
@@ -802,7 +800,6 @@
 <translation id="2318594867107319532">မူဝါဒ၏ နောက်ဆုံးအချိန်ဖော်ပြချက်-</translation>
 <translation id="2321291402658100099">အချက်အလက် စီမံရန်</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{ဝင်းဒိုး ၁ ခု}other{ဝင်းဒိုး # ခု}}</translation>
-<translation id="232390861414237658">ဤကတ်ကို Google Pay ဖြင့် အသုံးပြုရန် သိမ်းထားသောအခါ Chrome ၌ ပြုလုပ်သော ဝယ်ယူမှုများအတွက် ၎င်းကို အော်တိုဖြည့်သည်</translation>
 <translation id="2325722389016720813">အလိုအလျောက် ဖြည့်စွက်ချက်များအတွက် အပေါ် သို့မဟုတ် အောက်မြားကို နှိပ်ပါ။ အလိုအလျောက်ဖြည့်ရန် စာရိုက်ပါ။</translation>
 <translation id="2326283484705860548">Google Wallet တွင် နောက်ထပ်အချက်အလက်များကို အလိုအလျောက် ဖြည့်နိုင်ပါပြီ</translation>
 <translation id="2326747055382936979">အဆင့်မြင့် အော်တိုဖြည့်ခြင်းကို စီမံရန်</translation>
@@ -851,7 +848,6 @@
 <translation id="2392959068659972793">တန်ဖိုး သတ်မှတ်မထားသည့် မူဝါဒများ ပြရန်</translation>
 <translation id="239429038616798445">ဤပစ္စည်းပို့ခြင်းနည်းလမ်းသည် မရနိုင်ပါ။ အခြားနည်းလမ်းတစ်ခုကို ရွေးပါ။</translation>
 <translation id="2396249848217231973">&amp;ဖျက်မှုကို ပြန်လုပ်ရန်</translation>
-<translation id="2399344929880464793">ဤအိုင်ဘီအေအန် (IBAN) ကို သင့် Google Account ၌ သိမ်းထားသဖြင့် Google ဝန်ဆောင်မှုများတွင် သုံးနိုင်သည်။</translation>
 <translation id="2399868464369312507">Google Chrome က ငွေပေးချေနည်းလမ်းများကို ပြင်ရန် ကြိုးပမ်းနေသည်။</translation>
 <translation id="2400263725572336749">နိုင်ငံကူးလက်မှတ် ထည့်ခြင်း</translation>
 <translation id="2400271059665846158">Google Wallet တွင် သင်၏ ဖောက်သည်ကတ်များကို စီမံနိုင်သည်</translation>
@@ -868,7 +864,6 @@
 <translation id="2429702686644080813">သင့်ဗီဒီယိုကို သိမ်းရန် လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="2429716554270894715">အထည် (ရေလုံ)</translation>
 <translation id="2436186046335138073">လင့် <ph name="PROTOCOL" /> အားလုံးကို <ph name="HANDLER_HOSTNAME" />အား ဖွင့်ခွင့် ပြုမလား?</translation>
-<translation id="243815215670139125">ဤကတ်ကို သင်၏ Google Account တွင် သိမ်း၍မရလိုက်ပါ။ ယင်းအစား ဤစက်ပေါ်ရှိ Chrome တွင် ၎င်းကို သိမ်းပြီးပြီ။</translation>
 <translation id="2438874542388153331">ညာဘက်တွင် လေးချက်ဖောက်ရန်</translation>
 <translation id="2442033148418774391">ပိုမိုစမတ်ကျပြီး သီးသန့်ထားရှိသော အော်တိုဖြည့် သတိပေးချက်ကို ပိတ်လိုက်သည်</translation>
 <translation id="2442865686365739754">Chrome သည် အောက်ပါတို့ကို <ph name="BEGIN_EMPHASIS" />သိမ်းမည်မဟုတ်ပါ<ph name="END_EMPHASIS" />-
@@ -985,14 +980,12 @@
 သက်တမ်းရှိကြ၍ ဖြစ်ပါသည်။ သင့်ကိရိယာ၏ နာရီချိန် မမှန်သောကြောင့်၊ Chromium
  က ထိုလက်မှတ်များကို စိစစ်မရနိုင်ပါ။</translation>
 <translation id="2597378329261239068">ဒီစာတမ်းကို စကားဝှက်ဖြင့် ကာကွယ်ထားသည်။ ကျေးဇူးပြုပြီး စကားဝှက် ရိုက်ထည့်ပါ။</translation>
-<translation id="2600083925285092409">ဤကတ်ကို Google Pay ဖြင့် အသုံးပြုရန် သိမ်းထားသောအခါ Chromium ၌ ပြုလုပ်သော ဝယ်ယူမှုများအတွက် ၎င်းကို အော်တိုဖြည့်သည်</translation>
 <translation id="2602283642570832995">ဤလုပ်ဆောင်ချက်သည် <ph name="DOMAIN" /> ၏ မူဝါဒများကို ချိုးဖောက်နိုင်သည်</translation>
 <translation id="2605979593348332811">အမည် အသံထွက်</translation>
 <translation id="2606760465469169465">အော်တို အတည်ပြုခြင်း</translation>
 <translation id="2607101320794533334">အကြောင်းအရာ အများပိုင် သော့ အင်ဖို</translation>
 <translation id="2610561535971892504">မိတ္တူကူးရန် နှိပ်ပါ</translation>
 <translation id="2612676031748830579">ကဒ်နံပါတ်</translation>
-<translation id="2612993535136743634">သင့်စက်ပေါ်နှင့် Google Account တွင် သိမ်းထားသော လုံခြုံရေးကုဒ်အားလုံးကို ဖျက်ပါမည်</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{ပြီးခဲ့သော ၁ မိနစ်က သုံးခဲ့သည်}other{ပြီးခဲ့သော # မိနစ်က သုံးခဲ့သည်}}</translation>
 <translation id="2614835674900828050">ဤဝယ်ယူမှုအတွက် မရနိုင်ပါ</translation>
 <translation id="2619052155095999743">ထည့်သွင်းရန်</translation>
@@ -1186,10 +1179,8 @@
 <translation id="2967098518029543669">သင်၏ Google Account တွင် သိမ်းရန်</translation>
 <translation id="2970246374182665350">သင် လက်မှတ်ထိုးဝင်ထားစဉ် <ph name="DOMAIN" /> သည် ပံ့ပိုးထားသော ဝဘ်ဆိုက်များတွင် <ph name="EMAIL" /> ကို အတည်ပြုပေးနိုင်သဖြင့် သင်က ဝင်စာစစ်ရန် မလိုတော့ပါ။ <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;ပြန်လုပ်ရန်</translation>
-<translation id="2974468223369775963">ဤအိုင်ဘီအေအန် (IBAN) ကို သင်၏ Google Account တွင် သိမ်း၍မရလိုက်ပါ။ ယင်းအစား ဤစက်ပေါ်ရှိ Chrome တွင် ၎င်းကို သိမ်းလိုက်သည်။ ဤအိုင်ဘီအေအန် (IBAN) ကို နောက်တစ်ကြိမ်အသုံးပြုချိန်၌ Chrome က သင့်ကို ထပ်မေးပါမည်။</translation>
 <translation id="297667759942911166">တဘ်အုပ်စုများတွင် ပူးတွဲလုပ်ကိုင်ခြင်း</translation>
 <translation id="2977665033722899841"><ph name="ROW_NAME" /> ကို လက်ရှိရွေးထားသည်။ <ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">ပိုမိုမြန်ဆန်စွာ ငွေရှင်းနိုင်ရန် ဤကတ်၏ CVC နံပါတ်ကို သင့် Google Account တွင် အသွင်ဝှက်ပြီး သိမ်းပါမည်</translation>
 <translation id="2983666748527428214">ရုပ်ဖျက်တဘ်ဖွင့်ရန်</translation>
 <translation id="2985398929374701810">မှန်ကန်သည့် လိပ်စာကို ထည့်ပါ</translation>
 <translation id="2985848978986605722">ရင်းမြစ်လင့်ခ်များအကြား ရွှေ့ရန် ဘယ် (သို့) ညာညွှန်မြား ခလုတ်များ သုံးပါ။</translation>
@@ -1851,7 +1842,6 @@
 <translation id="4084219288110917128">C1 စာအိတ်</translation>
 <translation id="4085326869263783566">ကူရေးပေးပါ။ ဖွင့်ရန် ‘တဘ်’ နှင့် ‘Enter ခလုတ်’ နှိပ်ပါ</translation>
 <translation id="4085778582400064057">အပြာ ၂</translation>
-<translation id="4085859451613666999">သင့်ကတ်ကို သင်၏ Google Account တွင် သိမ်းထားသဖြင့် နောင်တွင် ဝယ်ယူမှုများအတွက် ၎င်းကို အလိုအလျောက် ဖြည့်နိုင်သည်</translation>
 <translation id="4088981014127559358">ဘေး ၁ ပုံ ဒေါင်လိုက် အရွှေ့</translation>
 <translation id="4089152113577680600">ဗန်း ၁၄</translation>
 <translation id="4092349052316400070">လိပ်စာ ဖြည့်ရန်</translation>
@@ -2148,7 +2138,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{ပြီးခဲ့သော ၁ နှစ်က ပြုလုပ်ထားသည်}other{ပြီးခဲ့သော {NUM_YEARS} နှစ်က ပြုလုပ်ထားသည်}}</translation>
 <translation id="4541810033354695636">လွန်ကဲပကတိအသွင်</translation>
 <translation id="4542971377163063093">ဗန်း ၆</translation>
-<translation id="4543072026714825470">နောင်တွင် မြန်ဆန်စွာပေးချေနိုင်ရန် သင်၏ကတ်နှင့် ငွေတောင်းခံလွှာပို့သော လိပ်စာကို သင့် Google Account တွင် သိမ်းထားပါ</translation>
 <translation id="4546730006268514143">လွှဲပြောင်းမှု အချိန်ကုန်သွားသည်</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{ပြီးခဲ့သော ၁ ရက်က ပြုလုပ်ထားသည်}other{ပြီးခဲ့သော {NUM_DAYS} ရက်က ပြုလုပ်ထားသည်}}</translation>
 <translation id="4550087677305533997">ခရီးသည်</translation>
@@ -2439,7 +2428,6 @@
 <translation id="5021557570875267742">Chrome ဖြင့် ဈေးနှုန်းစောင့်ကြည့်ခြင်း</translation>
 <translation id="502229363433123770">Redress number ကို လုံခြုံစွာသိမ်းပါ</translation>
 <translation id="5023310440958281426">သင့် စီမံအုပ်ချုပ်သူ၏ မူဝါဒများကို စစ်ဆေးကြည့်ရန်</translation>
-<translation id="5024171724744627792">သင့်ကတ်ကို သိမ်းထားသောအခါ ပိုမိုလျင်မြန်စွာ ပေးချေနိုင်သည်။ ကတ်အသေးစိတ်အချက်များကို သင့် Google Account တွင် အသွင်ဝှက်ထားသည်။</translation>
 <translation id="5026121202864677765">အလုပ်လျှောက်လွှာ အမှာစာ ရေးပေးပါ</translation>
 <translation id="5030338702439866405">ထုတ်ပေးခဲ့သူ</translation>
 <translation id="503069730517007720">"<ph name="SOFTWARE_NAME" />" အတွက် ပင်မအသိအမှတ်ပြုလက်မှတ် လိုအပ်သော်လည်း ထည့်သွင်းမထားပါ။ ဤပြဿနာကို ဖြေရှင်းရန် IT စီမံခန့်ခွဲသူသည် "<ph name="SOFTWARE_NAME" />" အတွက် စီစဉ်သတ်မှတ်ခြင်း လမ်းညွှန်ချက်များကို ကြည့်သင့်ပါသည်။ <ph name="FURTHER_EXPLANATION" /></translation>
@@ -3441,7 +3429,6 @@
 <translation id="6704458454638854812">“custom_size” သတ်မှတ်ချက်ထည့်ထားသည်၊ အမည်သည် “စိတ်ကြိုက်” ဖြစ်ရမည်။</translation>
 <translation id="670477556876354552">ပြန်စရန် လိုအပ်သည်</translation>
 <translation id="6706210727756204531">ပါဝင်မှု</translation>
-<translation id="6706678697074905703">ဤအိုင်ဘီအေအန် (IBAN) ကို သင်၏ Google Account တွင် သိမ်း၍မရလိုက်ပါ။ ယင်းအစား ဤစက်ပေါ်ရှိ Chrome တွင် ၎င်းကို သိမ်းလိုက်သည်။</translation>
 <translation id="6707388108229299854">သင့်စက်အားလုံးတွင် ဤလိပ်စာ ရယူနိုင်ရန် သင်ဖြစ်ကြောင်း အတည်ပြုပါ</translation>
 <translation id="6710213216561001401">အရင်</translation>
 <translation id="6710594484020273272">&lt;ရှာဖွေရန် အကြောင်းအရာကို ရိုက်ထည့်ပါ&gt;</translation>
@@ -3521,7 +3508,6 @@
 <translation id="6849023911358004088">Chrome ဆက်တင်များတွင် သင်၏ ‘လုံခြုံစွာ ဘရောက်စ်လုပ်ခြင်း’ နှင့် အခြားအရာများကို စီမံရန်အတွက် ‘လုံခြုံရေးဆက်တင်များ စီမံရန်’ ခလုတ်ကို နှိပ်နိုင်သည်</translation>
 <translation id="6850286078059909152">စာသားအရောင်</translation>
 <translation id="6852204201400771460">အက်ပ်ကို ပြန်လည်စတင်လိုပါသလား။</translation>
-<translation id="6854691830678097752">အမြန်ငွေရှင်းနိုင်ရန် ဤ CVC နံပါတ်ကို သင်၏အကောင့် <ph name="ACCOUNT_EMAIL" /> တွင် သိမ်းပါ</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (ဤဘရောင်ဇာ)</translation>
 <translation id="6860888819347870819">နှစ်ခုထပ်၍ကြည့်ခြင်း ထည့်ရန် တောင်းဆိုနိုင်သည်</translation>

@@ -2970,7 +2970,6 @@
 <translation id="4172051516777682613">हमेशा दिखाएं</translation>
 <translation id="4172944993779635350">"<ph name="URL" />" के लिए आपका पासवर्ड सिर्फ़ इस डिवाइस में सेव है. अपने अन्य डिवाइसों पर इसका इस्तेमाल करने के लिए, इसे अपने खाते में सेव करें.</translation>
 <translation id="4173129130568053653">Gemini, अपॉइंटमेंट बुक करने, शॉपिंग कार्ट बनाने या आपके दिए गए अन्य काम पूरे करने में आपकी मदद कर सकता है.</translation>
-<translation id="4174920474171386888">क्या आपको Chrome में Gemini का फिर से इस्तेमाल करना है? विंडो में सबसे ऊपर मौजूद Gemini बटन को बस एक क्लिक करके कभी भी इस्तेमाल किया जा सकता है.</translation>
 <translation id="4175137578744761569">हल्का बैंगनी और सफ़ेद</translation>
 <translation id="4176463684765177261">बंद किया गया</translation>
 <translation id="4176864026061939326">इस डिवाइस को मैनेज किया जाता है. आपके डिवाइस के एडमिन को <ph name="USER_EMAIL_ADDRESS" /> खाते के लिए, नई प्रोफ़ाइल की ज़रूरत है</translation>
@@ -3955,7 +3954,6 @@
 <translation id="5235050375939235066">ऐप्लिकेशन अनइंस्टॉल करें?</translation>
 <translation id="5235750401727657667">नया टैब खोलते समय दिखाई देने वाला पेज बदलें</translation>
 <translation id="5235961530490811036">टाइप करते समय, स्पेलिंग, व्याकरण, और विराम चिह्न से जुड़ी गड़बड़ियों को ठीक करने के सुझाव देता है</translation>
-<translation id="5237529163603674330">अगली बार किसी पेज के बारे में सवाल पूछने के लिए, यहां क्लिक करें</translation>
 <translation id="5238301240406177137">खाते में सेव करें</translation>
 <translation id="523862956770478816">साइट के लिए अनुमतियां</translation>
 <translation id="5240247138804326767">स्प्लिट व्यू को व्यवस्थित करें</translation>
@@ -4298,7 +4296,6 @@
 <translation id="5623842676595125836">लॉग</translation>
 <translation id="5624120631404540903">पासवर्ड मैनेज करें</translation>
 <translation id="5624959475330585145">असुरक्षित कनेक्शन का इस्तेमाल करने से पहले अनुमति लें</translation>
-<translation id="5625225435499354052">Google Pay पर इससे जुड़ी जानकारी में बदलाव करें</translation>
 <translation id="5632059346822207074">अनुमति मांगी गई है, जवाब देने के लिए Ctrl + Forward बटन दबाएं</translation>
 <translation id="5632221585574759616">एक्सटेंशन को दी गई अनुमतियों के बारे में ज़्यादा जानें</translation>
 <translation id="5632300633605675627">आपकी प्रोफ़ाइल को सेट अप किया जा रहा है …</translation>
@@ -4373,7 +4370,6 @@
 <translation id="5723508132121499792">कोई पृष्ठभूमि ऐप्स  संचालित नहीं हैं</translation>
 <translation id="5724723163580775373">लार्ज फ़ोकस</translation>
 <translation id="5725112283692663422">'एआई की मदद से थीम बनाएं' सुविधा के लिए अपना सुझाव/राय भेजें या शिकायत करें</translation>
-<translation id="5726517098373055214">अगली बार किसी पेज के बारे में सवाल पूछने के लिए, यहां क्लिक करें या <ph name="HOTKEY" /> दबाएं</translation>
 <translation id="5727728807527375859">एक्सटेंशन, ऐप्स , और थीम आपके कंप्यूटर को हानि पहुंचा सकते हैं. क्या आप वाकई जारी रखना चाहते हैं?</translation>
 <translation id="5728072125198221967">लिंक की गई Google की सेवाएं</translation>
 <translation id="5729712731028706266">&amp;देखें</translation>
@@ -4863,7 +4859,6 @@
 <translation id="6273677812470008672">गुणवत्ता</translation>
 <translation id="6276246115230302286">अपने सभी डिवाइसों पर बुकमार्क का इस्तेमाल करके पसंदीदा साइटों को तुरंत ऐक्सेस करने के लिए, <ph name="EMAIL" /> के तौर पर साइन इन करें</translation>
 <translation id="6277105963844135994">नेटवर्क समय खत्म</translation>
-<translation id="6278129681073705328">अगली बार जब आपको किसी पेज के बारे में सवाल पूछना हो, तो विंडो में सबसे ऊपर मौजूद Gemini बटन को चुनें</translation>
 <translation id="6278428485366576908">थीम</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">अपना &amp;Google खाता मैनेज करें</translation>
@@ -5306,7 +5301,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">डिवाइस पर मौजूद साइट डेटा को सेव करने की अनुमति नहीं है</translation>
 <translation id="6762861159308991328">ऐप्लिकेशन की सेटिंग में जाकर, लिंक के खुलने का तरीका बदला जा सकता है</translation>
-<translation id="676560328519657314">Google Pay में पैसे चुकाने के तरीके</translation>
 <translation id="6766488013065406604">Google Password Manager पर जाएं</translation>
 <translation id="6767566652486411142">कोई दूसरी भाषा चुनें...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome में Gemini</translation>
@@ -5677,7 +5671,6 @@
 <translation id="7137771508221868414">साइटों और इंस्टॉल किए गए ऐप्लिकेशन के सेव किए गए कुल डेटा में से <ph name="TOTAL_USAGE" /> डेटा मिट जाएगा</translation>
 <translation id="7138678301420049075">अन्य</translation>
 <translation id="7141844554192012199">पासवर्ड जांच</translation>
-<translation id="7142647359534494366">क्या आपको Chrome में Gemini का फिर से इस्तेमाल करना है? इसे बस एक क्लिक में कभी भी ऐक्सेस किया जा सकता है.</translation>
 <translation id="714301620504747562">पहले से लोड करने की एक्सटेंडेड सुविधा की मदद से, ज़्यादा तेज़ी से खोजा और ब्राउज़ किया जा सकता है. खोजने और ब्राउज़ करने का यह काम, स्टैंडर्ड सुविधा में उतना तेज़ नहीं होता</translation>
 <translation id="7144856456372460176"><ph name="APP" /> इंस्टॉल करें...</translation>
 <translation id="7144878232160441200">फिर से प्रयास करें</translation>
@@ -7432,7 +7425,6 @@
 <translation id="9042893549633094279">निजता और सुरक्षा</translation>
 <translation id="9043264199499366189">ChromeOS Flex सिस्टम इवेंट की सदस्यता लें</translation>
 <translation id="9046240419485318563">मेमोरी देखें</translation>
-<translation id="9047064072195978514">अगली बार किसी पेज के बारे में सवाल पूछने के लिए, विंडो में सबसे ऊपर मौजूद Gemini बटन को चुनें या <ph name="HOTKEY" /> दबाएं</translation>
 <translation id="9050666287014529139">पासफ़्रेज़ (लंबा पासवर्ड)</translation>
 <translation id="905137631551495997">एक्सटेंशन</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />” को सिर्फ़ इस डिवाइस में सेव किया गया है. अगर आपने इस फ़ोल्डर को “<ph name="LOCAL_FOLDER" />” में मूव किया, तो यह आपके दूसरे डिवाइसों पर नहीं दिखेगा.</translation>

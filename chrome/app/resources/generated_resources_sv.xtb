@@ -2975,7 +2975,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4172051516777682613">Visa alltid</translation>
 <translation id="4172944993779635350">Du har endast sparat lösenordet för <ph name="URL" /> på den här enheten. Om du vill använda det på dina andra enheter ska du spara dem i kontot.</translation>
 <translation id="4173129130568053653">Gemini kan hjälpa dig att boka möten, skapa kundvagnar eller utföra andra uppgifter du ger den.</translation>
-<translation id="4174920474171386888">Vill du använda Gemini i Chrome igen? Gemini-knappen högst upp i fönstret är alltid bara ett klick bort.</translation>
 <translation id="4175137578744761569">Ljuslila och vit</translation>
 <translation id="4176463684765177261">Inaktiverad</translation>
 <translation id="4176864026061939326">Den här enheten hanteras. Enhetsadministratören kräver en ny profil för kontot <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3961,7 +3960,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5235050375939235066">Vill du avinstallera appen?</translation>
 <translation id="5235750401727657667">Ersätt den aktuella sidan när du öppnar en ny flik</translation>
 <translation id="5235961530490811036">Föreslår korrigeringar av stavning, grammatik och skiljetecken medan du skriver</translation>
-<translation id="5237529163603674330">Klicka här nästa gång du vill fråga om en sida</translation>
 <translation id="5238301240406177137">Spara i kontot</translation>
 <translation id="523862956770478816">Webbplatsbehörigheter</translation>
 <translation id="5240247138804326767">Ordna delad vy</translation>
@@ -4305,7 +4303,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5623842676595125836">Logg</translation>
 <translation id="5624120631404540903">Hantera lösenord</translation>
 <translation id="5624959475330585145">Fråga innan den osäkra anslutningar används</translation>
-<translation id="5625225435499354052">Redigera i Google Pay</translation>
 <translation id="5632059346822207074">Behörighet har begärts, tryck på Ctrl + framåt för att svara</translation>
 <translation id="5632221585574759616">Läs mer om behörigheter för tillägg</translation>
 <translation id="5632300633605675627">Din profil ställs in …</translation>
@@ -4380,7 +4377,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5723508132121499792">Inga bakgrundsprogram körs</translation>
 <translation id="5724723163580775373">Stort fokus</translation>
 <translation id="5725112283692663422">Skicka feedback om Skapa tema med AI</translation>
-<translation id="5726517098373055214">Klicka här eller tryck på <ph name="HOTKEY" /> nästa gång du vill fråga om en sida</translation>
 <translation id="5727728807527375859">Tillägg, program och teman kan skada din dator. Vill du fortsätta?</translation>
 <translation id="5728072125198221967">Länkade Google-tjänster</translation>
 <translation id="5729712731028706266">&amp;Visa</translation>
@@ -4871,7 +4867,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6273677812470008672">Kvalitet</translation>
 <translation id="6276246115230302286">Logga in som <ph name="EMAIL" /> om du snabbt vill komma åt dina favoritwebbplatser med hjälp av bokmärken från alla dina enheter</translation>
 <translation id="6277105963844135994">Tidsgräns för nätverket</translation>
-<translation id="6278129681073705328">Välj Gemini-knappen högst upp i fönstret nästa gång du vill fråga om en sida</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Hantera ditt Google-konto</translation>
@@ -5312,7 +5307,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Webbplatsdata på enheten tillåts inte</translation>
 <translation id="6762861159308991328">Du kan ändra hur länkar öppnas i appinställningarna</translation>
-<translation id="676560328519657314">Dina betalningsmetoder i Google Pay</translation>
 <translation id="6766488013065406604">Öppna Google Lösenordshantering</translation>
 <translation id="6767566652486411142">Välj ett annat språk …</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini i Chrome</translation>
@@ -5683,7 +5677,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7137771508221868414"><ph name="TOTAL_USAGE" /> data som har lagrats av webbplatser och installerade appar raderas</translation>
 <translation id="7138678301420049075">Övrigt</translation>
 <translation id="7141844554192012199">Kontroll</translation>
-<translation id="7142647359534494366">Vill du använda Gemini i Chrome igen? Det är alltid bara ett klick bort.</translation>
 <translation id="714301620504747562">Det går snabbare att surfa och söka än med standardinläsning i förväg</translation>
 <translation id="7144856456372460176">&amp;Installera <ph name="APP" /> …</translation>
 <translation id="7144878232160441200">Försök igen</translation>
@@ -7442,7 +7435,6 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="9042893549633094279">Integritet och säkerhet</translation>
 <translation id="9043264199499366189">Prenumerera på systemhändelser för ChromeOS Flex</translation>
 <translation id="9046240419485318563">Bläddra i minnet</translation>
-<translation id="9047064072195978514">Välj Gemini-knappen högst upp i fönstret eller tryck på <ph name="HOTKEY" /> nästa gång du vill fråga om en sida</translation>
 <translation id="9050666287014529139">Lösenfras</translation>
 <translation id="905137631551495997">Tillägg</translation>
 <translation id="905145695813415387"><ph name="LOCAL_FOLDER" /> sparas endast på den här enheten. Om du flyttar den här mappen till <ph name="LOCAL_FOLDER" /> ser du den inte längre på dina andra enheter.</translation>

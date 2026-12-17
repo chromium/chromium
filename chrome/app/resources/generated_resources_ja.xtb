@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">Google ドライブ アカウントでのデータの保存</translation>
 <translation id="1286901453440314450">信頼できない証明書</translation>
 <translation id="1288235441231062220">上限の <ph name="MAX_CHARS" /> 文字に達しました</translation>
+<translation id="1291216973208695748">他にフィードバックがありましたら、ご入力ください</translation>
 <translation id="1293556467332435079">ファイル</translation>
 <translation id="12951065153783848">あなたのアカウントは組織が管理しています</translation>
 <translation id="129553762522093515">最近閉じたタブ</translation>
@@ -2958,7 +2959,6 @@
 <translation id="4172051516777682613">常に表示</translation>
 <translation id="4172944993779635350">「<ph name="URL" />」のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、アカウントに保存してください。</translation>
 <translation id="4173129130568053653">Gemini が予約やショッピング カートの作成など、さまざまなタスクをサポートします。</translation>
-<translation id="4174920474171386888">Gemini in Chrome をもう一度使いたいときは、ウィンドウの上部にある Gemini ボタンをクリックするだけでいつでもアクセスできます。</translation>
 <translation id="4175137578744761569">明るい紫と白</translation>
 <translation id="4176463684765177261">停止中</translation>
 <translation id="4176864026061939326">このデバイスは管理されています。デバイスの管理者がアカウント <ph name="USER_EMAIL_ADDRESS" /> の新しいプロフィールを作成するよう求めています</translation>
@@ -3942,7 +3942,6 @@
 <translation id="5235050375939235066">アプリをアンインストールしますか？</translation>
 <translation id="5235750401727657667">新しいタブを開いたときの表示ページを変更する</translation>
 <translation id="5235961530490811036">入力中にスペル、文法、句読点の修正を提案します</translation>
-<translation id="5237529163603674330">次回ページについて質問したいときは、ここをクリックしてください</translation>
 <translation id="5238301240406177137">アカウントに保存</translation>
 <translation id="523862956770478816">サイトの権限</translation>
 <translation id="5240247138804326767">分割表示を変更</translation>
@@ -4285,7 +4284,6 @@
 <translation id="5623842676595125836">ログ</translation>
 <translation id="5624120631404540903">パスワードを管理</translation>
 <translation id="5624959475330585145">安全でない接続を使用する前に確認する</translation>
-<translation id="5625225435499354052">Google Pay で編集</translation>
 <translation id="5632059346822207074">権限がリクエストされました。対応するには、Ctrl+Forward キーを押してください</translation>
 <translation id="5632221585574759616">拡張機能の権限の詳細</translation>
 <translation id="5632300633605675627">プロファイルを設定しています...</translation>
@@ -4360,7 +4358,6 @@
 <translation id="5723508132121499792">実行中のバックグラウンド アプリはありません</translation>
 <translation id="5724723163580775373">フォーカス（大）</translation>
 <translation id="5725112283692663422">[AI を使用してテーマを作成] に関するフィードバックを送信</translation>
-<translation id="5726517098373055214">次回ページについて質問したいときは、ここをクリックするか、<ph name="HOTKEY" /> を押してください</translation>
 <translation id="5727728807527375859">拡張機能、アプリ、テーマはパソコンに悪影響を与える可能性があります。処理を続けてもよろしいですか？</translation>
 <translation id="5728072125198221967">リンクされている Google サービス</translation>
 <translation id="5729712731028706266">表示(&amp;V)</translation>
@@ -4851,7 +4848,6 @@
 <translation id="6273677812470008672">品質</translation>
 <translation id="6276246115230302286">お使いのすべてのデバイスのブックマークを使用して、お気に入りのサイトにすばやくアクセスするには、<ph name="EMAIL" /> としてログインします</translation>
 <translation id="6277105963844135994">ネットワークがタイムアウトしました</translation>
-<translation id="6278129681073705328">次回ページについて質問したいときは、ウィンドウ上部の [Gemini] ボタンを選択してください</translation>
 <translation id="6278428485366576908">モード</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Google アカウントを管理(&amp;G)</translation>
@@ -5292,7 +5288,6 @@
 <translation id="676158322851696513">「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="6761623907967804682">デバイス上のサイトデータは許可されていません</translation>
 <translation id="6762861159308991328">リンクを開く方法はアプリの設定で変更できます</translation>
-<translation id="676560328519657314">Google Pay でのお支払い方法</translation>
 <translation id="6766488013065406604">Google パスワード マネージャーに移動</translation>
 <translation id="6767566652486411142">別の言語を選択...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />、Gemini in Chrome</translation>
@@ -5663,7 +5658,6 @@
 <translation id="7137771508221868414">サイトにより保存された <ph name="TOTAL_USAGE" /> のデータとインストールされたアプリが削除されます</translation>
 <translation id="7138678301420049075">その他</translation>
 <translation id="7141844554192012199">チェックアップ</translation>
-<translation id="7142647359534494366">Gemini in Chrome をもう一度使いたいときは、いつでもワンクリックでアクセスできます。</translation>
 <translation id="714301620504747562">ブラウジングと検索が標準のプリロードよりも高速になります</translation>
 <translation id="7144856456372460176"><ph name="APP" /> をインストール(&amp;I)...</translation>
 <translation id="7144878232160441200">再読み込み</translation>
@@ -6070,6 +6064,7 @@
 <translation id="7568014768212280234">タブグループのユーザーが上限に達したため、新しいユーザーはリンクを使用して参加できません</translation>
 <translation id="756876171895853918">アバターをカスタマイズ</translation>
 <translation id="7568790562536448087">更新中:</translation>
+<translation id="7569074589409043705">フィードバックを入力</translation>
 <translation id="7569983096843329377">黒</translation>
 <translation id="7573594921350120855">通常、ビデオチャットなどの通信機能を使用するため、サイトがビデオカメラを使用する場合があります</translation>
 <translation id="7576690715254076113">部単位で印刷</translation>
@@ -6217,6 +6212,7 @@
 <translation id="7744047395460924128">印刷履歴の表示</translation>
 <translation id="7744192722284567281">データ侵害で漏洩</translation>
 <translation id="7745554356330788383">更新した設定をこのサイトの「<ph name="EXTENSION_NAME" />」に適用するには、このページを再読み込みしてください</translation>
+<translation id="7746547737780904959">プリセット</translation>
 <translation id="7750228210027921155">ピクチャー イン ピクチャー</translation>
 <translation id="7751260505918304024">すべて表示</translation>
 <translation id="7752832973194460442">Android アプリの情報</translation>
@@ -7420,7 +7416,6 @@
 <translation id="9042893549633094279">プライバシーとセキュリティ</translation>
 <translation id="9043264199499366189">ChromeOS Flex のシステム イベントに登録する</translation>
 <translation id="9046240419485318563">メモリーをブラウジング</translation>
-<translation id="9047064072195978514">次回ページについて質問したいときは、ウィンドウ上部の Gemini ボタンを選択するか、<ph name="HOTKEY" /> を押してください</translation>
 <translation id="9050666287014529139">パスフレーズ</translation>
 <translation id="905137631551495997">拡張機能</translation>
 <translation id="905145695813415387">「<ph name="LOCAL_FOLDER" />」は、このデバイスのみに保存されます。このフォルダを「<ph name="LOCAL_FOLDER" />」に移動すると、他のデバイスからはアクセスできなくなります。</translation>

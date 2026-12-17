@@ -2972,7 +2972,6 @@
 <translation id="4172051516777682613">永遠顯示</translation>
 <translation id="4172944993779635350">「<ph name="URL" />」的密碼只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至帳戶。</translation>
 <translation id="4173129130568053653">Gemini 可助你預約、建立購物車，或執行你指派的其他任務。</translation>
-<translation id="4174920474171386888">想再用 Chrome 版 Gemini？㩒一下視窗頂部嘅 Gemini 掣就得。</translation>
 <translation id="4175137578744761569">淺紫色和白色</translation>
 <translation id="4176463684765177261">已停用</translation>
 <translation id="4176864026061939326">此裝置已受管理。裝置管理員要求為 <ph name="USER_EMAIL_ADDRESS" /> 帳戶建立新的個人檔案</translation>
@@ -3957,7 +3956,6 @@
 <translation id="5235050375939235066">要解除安裝應用程式嗎？</translation>
 <translation id="5235750401727657667">取代新分頁開啟時顯示的網頁</translation>
 <translation id="5235961530490811036">在你輸入時提供拼字、文法和標點符號修正建議</translation>
-<translation id="5237529163603674330">下次想詢問網頁相關問題時，請按一下這裡</translation>
 <translation id="5238301240406177137">儲存在帳戶中</translation>
 <translation id="523862956770478816">網站權限</translation>
 <translation id="5240247138804326767">調整分割檢視畫面</translation>
@@ -4298,7 +4296,6 @@
 <translation id="5623842676595125836">記錄</translation>
 <translation id="5624120631404540903">管理密碼</translation>
 <translation id="5624959475330585145">在使用不安全的連線前先詢問</translation>
-<translation id="5625225435499354052">在 Google Pay 中編輯</translation>
 <translation id="5632059346822207074">要求咗權限，㩒 Ctrl + Forward 就可以回覆</translation>
 <translation id="5632221585574759616">進一步了解擴充程式權限</translation>
 <translation id="5632300633605675627">正在設定你的設定檔…</translation>
@@ -4373,7 +4370,6 @@
 <translation id="5723508132121499792">沒有執行中的背景應用程式</translation>
 <translation id="5724723163580775373">大焦點</translation>
 <translation id="5725112283692663422">提供你對「以 AI 製作主題」的意見</translation>
-<translation id="5726517098373055214">下次想詢問網頁內容時，只需點擊這裡或按 <ph name="HOTKEY" /> 即可</translation>
 <translation id="5727728807527375859">擴充功能、應用程式及主題可能損害您的電腦，確定要繼續嗎？</translation>
 <translation id="5728072125198221967">連結的 Google 服務</translation>
 <translation id="5729712731028706266">檢視(&amp;V)</translation>
@@ -4863,7 +4859,6 @@
 <translation id="6273677812470008672">品質</translation>
 <translation id="6276246115230302286">如要跨裝置使用書籤迅速前往你喜愛的網站，請以 <ph name="EMAIL" /> 登入</translation>
 <translation id="6277105963844135994">網絡逾時</translation>
-<translation id="6278129681073705328">下次想問有關網頁問題嘅時候，只要揀視窗頂部嘅 Gemini 掣就得</translation>
 <translation id="6278428485366576908">主題背景</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">管理 Google 帳戶(&amp;G)</translation>
@@ -5304,7 +5299,6 @@
 <translation id="676158322851696513">「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="6761623907967804682">不允許在裝置上儲存網站資料</translation>
 <translation id="6762861159308991328">你可在應用程式設定中變更開啟連結的方式</translation>
-<translation id="676560328519657314">您喺 Google Pay 入面嘅付款方法</translation>
 <translation id="6766488013065406604">去「Google 密碼管理工具」</translation>
 <translation id="6767566652486411142">選擇其他語言…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />，Chrome 版 Gemini</translation>
@@ -5675,7 +5669,6 @@
 <translation id="7137771508221868414">此操作會刪除網站儲存的資料 (共 <ph name="TOTAL_USAGE" />)，以及所安裝的應用程式</translation>
 <translation id="7138678301420049075">其他</translation>
 <translation id="7141844554192012199">檢查</translation>
-<translation id="7142647359534494366">想再用 Chrome 版 Gemini？點擊一下即可。</translation>
 <translation id="714301620504747562">瀏覽和搜尋比標準預先載入更快捷</translation>
 <translation id="7144856456372460176">安裝(&amp;I) <ph name="APP" />…</translation>
 <translation id="7144878232160441200">重試</translation>
@@ -7434,7 +7427,6 @@
 <translation id="9042893549633094279">私隱權和安全性</translation>
 <translation id="9043264199499366189">訂閱 ChromeOS Flex 系統事件</translation>
 <translation id="9046240419485318563">瀏覽回憶</translation>
-<translation id="9047064072195978514">下次想問有關網頁問題嘅時候，請揀視窗頂部嘅 Gemini 掣，或者㩒 <ph name="HOTKEY" /> 鍵</translation>
 <translation id="9050666287014529139">複雜密碼</translation>
 <translation id="905137631551495997">擴充程式</translation>
 <translation id="905145695813415387">「<ph name="LOCAL_FOLDER" />」只會儲存至此裝置。如果將此資料夾移至「<ph name="LOCAL_FOLDER" />」，就無法在其他裝置上存取。</translation>

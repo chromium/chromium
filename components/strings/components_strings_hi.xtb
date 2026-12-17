@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">अभी के लिए अनुमति दें</translation>
 <translation id="14070772729708640"><ph name="CLOUD_PROVIDER" /> पर मौजूद <ph name="FOLDER_NAME" /> में फ़ाइलें अपलोड हो गई हैं</translation>
 <translation id="1407135791313364759">सभी बुकमार्क खोलें</translation>
-<translation id="1408696301184924537">इस IBAN की जानकारी को अपने Google खाते में सेव करें, ताकि अगली बार इसे ऑटोमैटिक भरा जा सके</translation>
 <translation id="1408787208417187241">सबसे ऊपर ट्रिपल स्टेपल</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />, <ph name="SUGGESTION_DESCRIPTION" />. <ph name="SUGGESTION_TYPE" />. <ph name="GROUP_HEADER" /> ग्रुप में <ph name="NUM_MATCHES_IN_GROUP" /> में से <ph name="MATCH_POSITION" />.</translation>
 <translation id="1410365862999780287">इस डिवाइस का इस्तेमाल करने वाले अन्य लोगों को आपकी गतिविधि नहीं दिखेगी. इसलिए, ज़्यादा निजी तौर पर ब्राउज़ किया जा सकता है इससे, आपकी विज़िट की गई वेबसाइटों और इस्तेमाल की जाने वाली सेवाओं का डेटा इकट्ठा करने के तरीके पर कोई असर नहीं पड़ेगा. इनमें Google भी शामिल है. आपके डाउनलोड, बुकमार्क, और रीडिंग लिस्ट के आइटम सेव होंगे.</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">परफ़ॉर्मेंस</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">अपने कंप्यूटर पर मौजूद फ़ॉन्ट इस्तेमाल करें, ताकि आप हाई फ़िडेलिटी कॉन्टेंट बना सकें</translation>
-<translation id="1465457928007067810">IBAN को आपके Google खाते में सेव किया गया है</translation>
 <translation id="1467432559032391204">बाएं</translation>
 <translation id="1468664791493211953">ऑफ़र</translation>
 <translation id="1472675084647422956">और दिखाएं</translation>
@@ -804,7 +802,6 @@
 <translation id="2318594867107319532">पिछली बार नीति को रीफ़्रेश करने का टाइमस्टैंप:</translation>
 <translation id="2321291402658100099">जानकारी को मैनेज करें</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 विंडो}one{# विंडो}other{# विंडो}}</translation>
-<translation id="232390861414237658">अगर आपने Google Pay में इस्तेमाल करने के लिए इस कार्ड की जानकारी सेव की है, तो Chrome में खरीदारी करने के लिए कार्ड की जानकारी ऑटोमैटिक भरने की सुविधा चालू करें</translation>
 <translation id="2325722389016720813">सर्च क्वेरी के अपने-आप पूरे होने की सुविधा इस्तेमाल करने के लिए, अप ऐरो या डाउन ऐरो दबाएं. सर्च क्वेरी अपने-आप पूरी हो, इसके लिए कुछ टाइप करें.</translation>
 <translation id="2326283484705860548">अब Google Wallet से ऑटोमैटिक तरीके से ज़्यादा जानकारी भरी जा सकती है</translation>
 <translation id="2326747055382936979">बेहतर ऑटोफ़िल की सुविधा को मैनेज करें</translation>
@@ -853,7 +850,6 @@
 <translation id="2392959068659972793">ऐसी नीतियां दिखाएं जिनके लिए कोई मान सेट नहीं किया गया है</translation>
 <translation id="239429038616798445">शिपिंग का यह तरीका उपलब्ध नहीं है. कोई दूसरा तरीका आज़माएं.</translation>
 <translation id="2396249848217231973">मिटाना &amp;पहले जैसा करें</translation>
-<translation id="2399344929880464793">इस IBAN को आपके Google खाते में सेव किया गया है. इसलिए, इसका इस्तेमाल Google की सभी सेवाओं पर किया जा सकता है.</translation>
 <translation id="2399868464369312507">Google Chrome, पेमेंट के तरीकों में बदलाव करने की कोशिश कर रहा है.</translation>
 <translation id="2400263725572336749">पासपोर्ट की जानकारी जोड़ें</translation>
 <translation id="2400271059665846158">Google Wallet में अपने लॉयल्टी कार्ड मैनेज करें</translation>
@@ -870,7 +866,6 @@
 <translation id="2429702686644080813">वीडियो सेव करने के लिए साइन इन करें</translation>
 <translation id="2429716554270894715">फ़ैब्रिक (वॉटरप्रूफ़)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> को सभी <ph name="PROTOCOL" /> लिंक खोलने दें?</translation>
-<translation id="243815215670139125">इस कार्ड की जानकारी आपके Google खाते में सेव नहीं की जा सकी. इसके बजाय, इस डिवाइस पर यह जानकारी Chrome में सेव की गई है.</translation>
 <translation id="2438874542388153331">दाईं ओर क्वाड पंच</translation>
 <translation id="2442033148418774391">ऑटोमैटिक तरीके से भरने की सुविधा के लिए बेहतर सुझाव और निजता बनाए रखने से जुड़ी सूचना वाला मैसेज बंद किया गया</translation>
 <translation id="2442865686365739754">Chrome यह जानकारी <ph name="BEGIN_EMPHASIS" />सेव नहीं करेगा<ph name="END_EMPHASIS" />:
@@ -983,14 +978,12 @@
 <translation id="2595719060046994702">इस डिवाइस और खाते का प्रबंधन कोई कंपनी या दूसरा संगठन नहीं करता है.</translation>
 <translation id="2596415276201385844">सुरक्षित कनेक्‍शन स्‍थापित करने के लिए, आपकी घड़ी को सही तरीके से सेट किए जाने की आवश्‍यकता है. ऐसा इसलिए क्‍योंकि वेबसाइटों द्वारा स्‍वयं की पहचान करने के लिए उपयोग किए जाने वाले प्रमाणपत्र केवल विशिष्‍ट समयावधियों के लिए ही मान्‍य होते हैं. चूंकि आपके डिवाइस की घड़ी गलत है, इसलिए Chrome इन प्रमाणपत्रों का सत्‍यापन नहीं कर सकता.</translation>
 <translation id="2597378329261239068">यह दस्तावेज़ पासवर्ड सुरक्षित है.  कृपया पासवर्ड डालें.</translation>
-<translation id="2600083925285092409">अगर आपने Google Pay में इस्तेमाल करने के लिए इस कार्ड की जानकारी सेव की है, तो Chromium में खरीदारी करने के लिए कार्ड की जानकारी ऑटोमैटिक भरने की सुविधा चालू करें</translation>
 <translation id="2602283642570832995">इस कार्रवाई से, <ph name="DOMAIN" /> की नीतियों का उल्लंघन हो सकता है</translation>
 <translation id="2605979593348332811">फ़ोनेटिक नाम</translation>
 <translation id="2606760465469169465">अपने-आप पुष्टि होने की अनुमति</translation>
 <translation id="2607101320794533334">विषय सार्वजनिक कुंजी जानकारी</translation>
 <translation id="2610561535971892504">क्लिक टू कॉपी</translation>
 <translation id="2612676031748830579">कार्ड नंबर</translation>
-<translation id="2612993535136743634">आपके डिवाइस और Google खाते में सेव किए गए सभी सुरक्षा कोड मिटा दिए जाएंगे</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{1 मिनट पहले चालू था}one{# मिनट पहले चालू था}other{# मिनट पहले चालू था}}</translation>
 <translation id="2614835674900828050">इस खरीदारी के लिए उपलब्ध नहीं है</translation>
 <translation id="2619052155095999743">सम्मिलित करें</translation>
@@ -1185,10 +1178,8 @@
 <translation id="2967098518029543669">इसे अपने Google खाते में सेव करें</translation>
 <translation id="2970246374182665350">साइन इन रहने पर, <ph name="DOMAIN" /> उन साइटों पर <ph name="EMAIL" /> की पुष्टि कर सकता है जिन पर यह सुविधा उपलब्ध है. इससे आपको अपना इनबॉक्स देखने की ज़रूरत नहीं पड़ेगी. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;फिर से करें</translation>
-<translation id="2974468223369775963">इस IBAN को आपके Google खाते में सेव नहीं किया जा सका. इसके बजाय, इसे इस डिवाइस पर Chrome में सेव किया गया है. अगली बार इस IBAN का इस्तेमाल करने पर, Chrome इसे सेव करने के लिए आपसे दोबारा पूछेगा.</translation>
 <translation id="297667759942911166">टैब ग्रुप में मिलकर काम करें</translation>
 <translation id="2977665033722899841"><ph name="ROW_NAME" />, इस समय चुना गया है. <ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">इस कार्ड के सीवीसी को एन्क्रिप्ट (सुरक्षित) करके आपके Google खाते में सेव किया जाएगा, ताकि आप तेज़ी से चेकआउट कर सकें</translation>
 <translation id="2983666748527428214">गुप्त टैब खोलें</translation>
 <translation id="2985398929374701810">मान्य पता डालें</translation>
 <translation id="2985848978986605722">सोर्स लिंक पर नेविगेट करने के लिए, लेफ़्ट या राइट ऐरो बटन का इस्तेमाल करें.</translation>
@@ -1855,7 +1846,6 @@
 <translation id="4084219288110917128">C1 साइज़ का लिफ़ाफ़ा</translation>
 <translation id="4085326869263783566">लिखने में मेरी मदद करो. खोलने के लिए, टैप करें और Enter दबाएं</translation>
 <translation id="4085778582400064057">ब्लू 2</translation>
-<translation id="4085859451613666999">आपके कार्ड की जानकारी आपके Google खाते में सेव हो गई है, ताकि अब खरीदारी के लिए यह ऑटोमैटिक तरीके से भर सके</translation>
 <translation id="4088981014127559358">साइड 1 इमेज Y शिफ़्ट</translation>
 <translation id="4089152113577680600">ट्रे 14</translation>
 <translation id="4092349052316400070">पता डालें</translation>
@@ -2152,7 +2142,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{1 साल पहले बनाया गया}one{{NUM_YEARS} साल पहले बनाया गया}other{{NUM_YEARS} साल पहले बनाया गया}}</translation>
 <translation id="4541810033354695636">ऑगमेंटेड रिएलिटी (एआर)</translation>
 <translation id="4542971377163063093">ट्रे 6</translation>
-<translation id="4543072026714825470">अगली बार तेज़ी से पैसे चुकाने के लिए, अपने कार्ड की जानकारी और बिलिंग पते को Google खाते में सेव करें</translation>
 <translation id="4546730006268514143">ट्रांसफ़र करने का समय खत्म हो गया</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{1 दिन पहले बनाया गया}one{{NUM_DAYS} दिन पहले बनाया गया}other{{NUM_DAYS} दिन पहले बनाया गया}}</translation>
 <translation id="4550087677305533997">यात्री</translation>
@@ -2443,7 +2432,6 @@
 <translation id="5021557570875267742">Chrome की मदद से कीमतों को ट्रैक करें</translation>
 <translation id="502229363433123770">रिड्रेस नंबर को सुरक्षित तरीके से सेव करें</translation>
 <translation id="5023310440958281426">अपने एडमिन की नीतियां देखें</translation>
-<translation id="5024171724744627792">कार्ड की जानकारी सेव होने पर तेज़ी से पेमेंट किया जा सकता है. यह जानकारी आपके Google खाते में एन्क्रिप्ट (सुरक्षित) की जाती है.</translation>
 <translation id="5026121202864677765">मेरे लिए कवर लेटर लिखो</translation>
 <translation id="5030338702439866405">जारीकर्ता</translation>
 <translation id="503069730517007720">"<ph name="SOFTWARE_NAME" />" के रूट प्रमाणपत्र की ज़रूरत है लेकिन वह इंस्टॉल नहीं है. यह समस्या ठीक करने के लिए आपके आईटी व्यवस्थापक को "<ph name="SOFTWARE_NAME" />" के कॉन्फ़िगरेशन से जुड़े निर्देशों पर नज़र डालनी चाहिए. <ph name="FURTHER_EXPLANATION" /></translation>
@@ -3449,7 +3437,6 @@
 <translation id="6704458454638854812">प्रॉपर्टी "custom_size" सेट है, लेकिन इसका नाम "custom" पर सेट होना चाहिए.</translation>
 <translation id="670477556876354552">फिर से चालू करना ज़रूरी है</translation>
 <translation id="6706210727756204531">दायरा</translation>
-<translation id="6706678697074905703">इस IBAN को आपके Google खाते में सेव नहीं किया जा सका. इसके बजाय, इसे इस डिवाइस पर Chrome में सेव किया गया है.</translation>
 <translation id="6707388108229299854">इस पते को अपने सभी डिवाइसों पर सेव करने के लिए, अपनी पहचान की पुष्टि करें</translation>
 <translation id="6710213216561001401">पिछला</translation>
 <translation id="6710594484020273272">&lt;खोज शब्द लिखें&gt;</translation>
@@ -3529,7 +3516,6 @@
 <translation id="6849023911358004088">'सुरक्षा की सेटिंग मैनेज करें' बटन, Chrome की सेटिंग में सुरक्षित ब्राउज़िंग वगैरह को मैनेज करने के लिए इसे चालू करें</translation>
 <translation id="6850286078059909152">टेक्स्ट का रंग</translation>
 <translation id="6852204201400771460">ऐप्लिकेशन फिर लोड करें?</translation>
-<translation id="6854691830678097752">तेज़ी से चेकआउट करने के लिए, इस सीवीसी को अपने खाते, <ph name="ACCOUNT_EMAIL" /> में सेव करें</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (यह ब्राउज़र)</translation>
 <translation id="6860888819347870819">'पिक्चर में पिक्चर' मोड में जाने की अनुमति ली जा सकती है</translation>

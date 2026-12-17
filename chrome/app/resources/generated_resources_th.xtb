@@ -2959,7 +2959,6 @@
 <translation id="4172051516777682613">แสดงทุกครั้ง</translation>
 <translation id="4172944993779635350">ระบบบันทึกรหัสผ่านสำหรับ "<ph name="URL" />" ไว้ในอุปกรณ์นี้เท่านั้น หากต้องการใช้งานในอุปกรณ์อื่นๆ ให้บันทึกไว้ในบัญชีของคุณ</translation>
 <translation id="4173129130568053653">Gemini สามารถช่วยคุณจองการนัดหมาย สร้างรถเข็นช็อปปิ้ง หรือทำงานอื่นๆ ที่คุณมอบหมาย</translation>
-<translation id="4174920474171386888">หากต้องการใช้ Gemini ใน Chrome อีกครั้ง ปุ่ม Gemini ที่ด้านบนของหน้าต่างพร้อมให้ใช้งานเสมอด้วยการคลิกเพียงครั้งเดียว</translation>
 <translation id="4175137578744761569">สีม่วงอ่อนและสีขาว</translation>
 <translation id="4176463684765177261">ปิดการทำงาน</translation>
 <translation id="4176864026061939326">อุปกรณ์นี้มีการจัดการ ผู้ดูแลระบบอุปกรณ์ต้องใช้โปรไฟล์ใหม่สำหรับบัญชี <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3944,7 +3943,6 @@
 <translation id="5235050375939235066">ถอนการติดตั้งแอปไหม</translation>
 <translation id="5235750401727657667">แทนที่หน้าที่คุณจะเห็นเมื่อเปิดแท็บใหม่</translation>
 <translation id="5235961530490811036">แนะนำการแก้ไขการสะกด ไวยากรณ์ และเครื่องหมายวรรคตอนขณะที่คุณพิมพ์</translation>
-<translation id="5237529163603674330">ครั้งถัดไปที่ต้องการถามเกี่ยวกับหน้าเว็บ ให้คลิกที่นี่</translation>
 <translation id="5238301240406177137">บันทึกในบัญชี</translation>
 <translation id="523862956770478816">สิทธิ์ของเว็บไซต์</translation>
 <translation id="5240247138804326767">จัดเรียงมุมมองแบบแยก</translation>
@@ -4285,7 +4283,6 @@
 <translation id="5623842676595125836">บันทึก</translation>
 <translation id="5624120631404540903">จัดการรหัสผ่าน</translation>
 <translation id="5624959475330585145">ถามก่อนใช้การเชื่อมต่อที่ไม่ปลอดภัย</translation>
-<translation id="5625225435499354052">แก้ไขใน Google Pay</translation>
 <translation id="5632059346822207074">ขอสิทธิ์ กด Ctrl + ไปข้างหน้าเพื่อตอบกลับ</translation>
 <translation id="5632221585574759616">ดูข้อมูลเพิ่มเติมเกี่ยวกับสิทธิ์ของส่วนขยาย</translation>
 <translation id="5632300633605675627">กำลังตั้งค่าโปรไฟล์...</translation>
@@ -4360,7 +4357,6 @@
 <translation id="5723508132121499792">ไม่มีแอปพลิเคชันทำงานในพื้นหลัง</translation>
 <translation id="5724723163580775373">โฟกัสขนาดใหญ่</translation>
 <translation id="5725112283692663422">ส่งความคิดเห็นเกี่ยวกับการสร้างธีมด้วย AI</translation>
-<translation id="5726517098373055214">ครั้งถัดไปที่ต้องการถามเกี่ยวกับหน้าเว็บ ให้คลิกที่นี่หรือกด <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">ส่วนขยาย แอปพลิเคชัน และธีมอาจเป็นอันตรายต่อคอมพิวเตอร์ของคุณได้ คุณแน่ใจหรือไม่ว่าต้องการดำเนินการต่อ</translation>
 <translation id="5728072125198221967">บริการของ Google ที่ลิงก์ไว้</translation>
 <translation id="5729712731028706266">&amp;มุมมอง</translation>
@@ -4850,7 +4846,6 @@
 <translation id="6273677812470008672">คุณภาพ</translation>
 <translation id="6276246115230302286">ลงชื่อเข้าใช้ด้วย <ph name="EMAIL" /> เพื่อไปยังเว็บไซต์โปรดได้อย่างรวดเร็วโดยใช้บุ๊กมาร์กจากอุปกรณ์ต่างๆ</translation>
 <translation id="6277105963844135994">ระยะหมดเวลาของเครือข่าย</translation>
-<translation id="6278129681073705328">ครั้งถัดไปที่ต้องการถามเกี่ยวกับหน้าเว็บ ให้เลือกปุ่ม Gemini ที่ด้านบนของหน้าต่าง</translation>
 <translation id="6278428485366576908">ธีม</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">จัดการบัญชี &amp;Google ของคุณ</translation>
@@ -5291,7 +5286,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">ไม่อนุญาตข้อมูลเว็บไซต์ในอุปกรณ์</translation>
 <translation id="6762861159308991328">คุณเปลี่ยนวิธีเปิดลิงก์ได้ในการตั้งค่าแอป</translation>
-<translation id="676560328519657314">วิธีการชำระเงินของคุณใน Google Pay</translation>
 <translation id="6766488013065406604">ไปที่เครื่องมือจัดการรหัสผ่านบน Google</translation>
 <translation id="6767566652486411142">เลือกภาษาอื่น...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" /> Gemini ใน Chrome</translation>
@@ -5662,7 +5656,6 @@
 <translation id="7137771508221868414">การดำเนินการนี้จะลบข้อมูลที่เว็บไซต์และแอปที่ติดตั้งไว้นั้นจัดเก็บไว้รวมทั้งสิ้น <ph name="TOTAL_USAGE" /></translation>
 <translation id="7138678301420049075">อื่นๆ</translation>
 <translation id="7141844554192012199">การตรวจสอบ</translation>
-<translation id="7142647359534494366">หากต้องการใช้ Gemini ใน Chrome อีกครั้ง ก็พร้อมให้ใช้งานเสมอด้วยการคลิกเพียงครั้งเดียว</translation>
 <translation id="714301620504747562">การท่องเว็บและการค้นหารวดเร็วกว่าการโหลดล่วงหน้าแบบมาตรฐาน</translation>
 <translation id="7144856456372460176">ติดตั้ง <ph name="APP" />...</translation>
 <translation id="7144878232160441200">ลองอีกครั้ง</translation>
@@ -7419,7 +7412,6 @@
 <translation id="9042893549633094279">ความเป็นส่วนตัวและความปลอดภัย</translation>
 <translation id="9043264199499366189">ติดตามเหตุการณ์ในระบบ ChromeOS Flex</translation>
 <translation id="9046240419485318563">เรียกดูความทรงจำ</translation>
-<translation id="9047064072195978514">ครั้งถัดไปที่ต้องการถามเกี่ยวกับหน้าเว็บ ให้เลือกปุ่ม Gemini ที่ด้านบนของหน้าต่างหรือกด <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">พาสเฟรส</translation>
 <translation id="905137631551495997">ส่วนขยาย</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" จะบันทึกไว้ในอุปกรณ์นี้เท่านั้น หากย้ายโฟลเดอร์นี้ไปยัง "<ph name="LOCAL_FOLDER" />" คุณจะไม่เห็นโฟลเดอร์นี้ในอุปกรณ์อื่นๆ อีกต่อไป</translation>

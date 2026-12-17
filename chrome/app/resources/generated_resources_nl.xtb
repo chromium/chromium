@@ -2959,7 +2959,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4172051516777682613">Altijd bekijken</translation>
 <translation id="4172944993779635350">Je wachtwoord voor <ph name="URL" /> wordt alleen op dit apparaat opgeslagen. Als je het wilt gebruiken op je andere apparaten, sla je het op in je Google-account.</translation>
 <translation id="4173129130568053653">Gemini kan je helpen afspraken te maken, winkelwagens te vullen of andere taken uit te voeren die je het geeft.</translation>
-<translation id="4174920474171386888">Wil je Gemini in Chrome weer gebruiken? De Gemini-knop bovenaan het venster is altijd maar één klik van je verwijderd.</translation>
 <translation id="4175137578744761569">Lichtpaars/wit</translation>
 <translation id="4176463684765177261">Uitgezet</translation>
 <translation id="4176864026061939326">Dit apparaat wordt beheerd. Je apparaatbeheerder vereist een nieuw profiel voor het account <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3944,7 +3943,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5235050375939235066">App verwijderen?</translation>
 <translation id="5235750401727657667">De pagina vervangen die je ziet als je een nieuw tabblad opent</translation>
 <translation id="5235961530490811036">Stelt correcties voor spelling, grammatica en interpunctie voor terwijl je typt</translation>
-<translation id="5237529163603674330">Als je de volgende keer een vraag over een pagina wilt stellen, klik je hier</translation>
 <translation id="5238301240406177137">Opslaan in account</translation>
 <translation id="523862956770478816">Siterechten</translation>
 <translation id="5240247138804326767">Gesplitste weergave rangschikken</translation>
@@ -4285,7 +4283,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5623842676595125836">Logboek</translation>
 <translation id="5624120631404540903">Wachtwoorden beheren</translation>
 <translation id="5624959475330585145">Vragen voordat niet-beveiligde verbindingen worden gebruikt</translation>
-<translation id="5625225435499354052">Bewerken in Google Pay</translation>
 <translation id="5632059346822207074">Rechten gevraagd, druk op Ctrl + Volgende om te reageren</translation>
 <translation id="5632221585574759616">Meer informatie over extensierechten</translation>
 <translation id="5632300633605675627">Je profiel instellen…</translation>
@@ -4360,7 +4357,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5723508132121499792">Geen actieve achtergrondapps</translation>
 <translation id="5724723163580775373">Grote focus</translation>
 <translation id="5725112283692663422">Stuur feedback voor Thema maken met AI</translation>
-<translation id="5726517098373055214">Als je de volgende keer een vraag over een pagina wilt stellen, klik je hier of druk je op <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Extensies, applicaties en thema's kunnen schade toebrengen aan je computer. Weet je zeker dat je wilt doorgaan?</translation>
 <translation id="5728072125198221967">Gekoppelde Google-services</translation>
 <translation id="5729712731028706266">&amp;Weergave</translation>
@@ -4850,7 +4846,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="6273677812470008672">Kwaliteit</translation>
 <translation id="6276246115230302286">Log in als <ph name="EMAIL" /> om snel naar je favoriete sites te gaan met bookmarks op al je apparaten</translation>
 <translation id="6277105963844135994">Time-out van netwerk</translation>
-<translation id="6278129681073705328">Als je de volgende keer een vraag over een pagina wilt stellen, selecteer je de Gemini-knop bovenaan het venster</translation>
 <translation id="6278428485366576908">Thema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Je &amp;Google-account beheren</translation>
@@ -5291,7 +5286,6 @@ Je hebt nog # gehackte wachtwoorden. Google Wachtwoordmanager raadt je aan deze 
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Sitegegevens op het apparaat niet toegestaan</translation>
 <translation id="6762861159308991328">Je kunt in de app-instellingen aanpassen hoe links worden geopend</translation>
-<translation id="676560328519657314">Je betaalmethoden in Google Pay</translation>
 <translation id="6766488013065406604">Naar Google Wachtwoordmanager</translation>
 <translation id="6767566652486411142">Een andere taal kiezen…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini in Chrome</translation>
@@ -5662,7 +5656,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7137771508221868414">Hiermee verwijder je <ph name="TOTAL_USAGE" /> van de gegevens die zijn opgeslagen door sites en geïnstalleerde apps</translation>
 <translation id="7138678301420049075">Overige</translation>
 <translation id="7141844554192012199">Checken</translation>
-<translation id="7142647359534494366">Wil je Gemini in Chrome weer gebruiken? Het is altijd maar één klik verwijderd.</translation>
 <translation id="714301620504747562">Browsen en zoeken gaan sneller dan bij standaard vooraf laden.</translation>
 <translation id="7144856456372460176"><ph name="APP" /> &amp;installeren...</translation>
 <translation id="7144878232160441200">Opnieuw proberen</translation>
@@ -7422,7 +7415,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="9042893549633094279">Privacy en beveiliging</translation>
 <translation id="9043264199499366189">Abonneren op ChromeOS Flex-systeemgebeurtenissen</translation>
 <translation id="9046240419485318563">Geheugen doorzoeken</translation>
-<translation id="9047064072195978514">Als je de volgende keer een vraag over een pagina wilt stellen, selecteer je de Gemini-knop bovenaan het venster of druk je op <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Wachtwoordzin</translation>
 <translation id="905137631551495997">Extensie(s)</translation>
 <translation id="905145695813415387"><ph name="LOCAL_FOLDER" /> is alleen opgeslagen op dit apparaat. Als je de map naar <ph name="LOCAL_FOLDER" /> verplaatst, krijg je deze niet meer op je andere apparaten.</translation>

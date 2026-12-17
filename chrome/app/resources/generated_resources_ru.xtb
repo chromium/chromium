@@ -2961,7 +2961,6 @@
 <translation id="4172051516777682613">Показывать всегда</translation>
 <translation id="4172944993779635350">Пароль для сайта "<ph name="URL" />" сохранен только на этом устройстве. Добавьте его в аккаунт Google, чтобы использовать на других устройствах.</translation>
 <translation id="4173129130568053653">Gemini помогает записываться на прием, добавлять товары в корзину и выполнять другие задачи.</translation>
-<translation id="4174920474171386888">Хотите снова использовать Gemini в Chrome? Просто нажмите кнопку Gemini в верхней части окна.</translation>
 <translation id="4175137578744761569">Сиреневый с белым</translation>
 <translation id="4176463684765177261">Отключено</translation>
 <translation id="4176864026061939326">Это управляемое устройство. Его администратор требует создать новый профиль для аккаунта <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3946,7 +3945,6 @@
 <translation id="5235050375939235066">Удалить приложение?</translation>
 <translation id="5235750401727657667">Замена страницы, которая появляется на новой вкладке</translation>
 <translation id="5235961530490811036">Предлагает исправления орфографических, грамматических и пунктуационных ошибок во время ввода текста.</translation>
-<translation id="5237529163603674330">Нажмите здесь, если захотите задать вопрос о странице.</translation>
 <translation id="5238301240406177137">Сохранить в аккаунте</translation>
 <translation id="523862956770478816">Разрешения на доступ к сайтам</translation>
 <translation id="5240247138804326767">Упорядочить параллельный просмотр</translation>
@@ -4290,7 +4288,6 @@
 <translation id="5623842676595125836">Журнал</translation>
 <translation id="5624120631404540903">Настройки паролей</translation>
 <translation id="5624959475330585145">Запрашивать разрешение на использование незащищенного подключения</translation>
-<translation id="5625225435499354052">Редактировать в Google Pay</translation>
 <translation id="5632059346822207074">Требуется разрешение. Нажмите Ctrl + Косая черта, чтобы ответить.</translation>
 <translation id="5632221585574759616">Подробнее о разрешениях для расширений</translation>
 <translation id="5632300633605675627">Настраиваем профиль…</translation>
@@ -4365,7 +4362,6 @@
 <translation id="5723508132121499792">Нет приложений, работающих в фоновом режиме</translation>
 <translation id="5724723163580775373">Большой фокус</translation>
 <translation id="5725112283692663422">Оставить отзыв о создании тем с помощью ИИ</translation>
-<translation id="5726517098373055214">Нажмите здесь или используйте <ph name="HOTKEY" />, если захотите задать вопрос о странице.</translation>
 <translation id="5727728807527375859">Расширения и темы могут причинить вред вашему компьютеру. Продолжить?</translation>
 <translation id="5728072125198221967">Связанные сервисы Google</translation>
 <translation id="5729712731028706266">&amp;Вид</translation>
@@ -4856,7 +4852,6 @@
 <translation id="6273677812470008672">Качество</translation>
 <translation id="6276246115230302286">Чтобы быстро переходить на любимые сайты, используя закладки со всех своих устройств, войдите в аккаунт <ph name="EMAIL" />.</translation>
 <translation id="6277105963844135994">Время ожидания сети истекло</translation>
-<translation id="6278129681073705328">Когда захотите задать вопрос о странице, нажмите кнопку Gemini в верхней части окна.</translation>
 <translation id="6278428485366576908">Тема</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Управление аккаунтом &amp;Google</translation>
@@ -5303,7 +5298,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Запрещено сохранять данные сайта на устройстве</translation>
 <translation id="6762861159308991328">Вы можете изменить способ открытия ссылок в настройках приложения.</translation>
-<translation id="676560328519657314">Ваши способы оплаты в Google Pay</translation>
 <translation id="6766488013065406604">К Google Менеджеру паролей</translation>
 <translation id="6767566652486411142">Выбрать другой язык…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini в Chrome</translation>
@@ -5674,7 +5668,6 @@
 <translation id="7137771508221868414">Будут удалены сохраненные данные сайтов и установленных приложений (<ph name="TOTAL_USAGE" />).</translation>
 <translation id="7138678301420049075">Другое</translation>
 <translation id="7141844554192012199">Проверка паролей</translation>
-<translation id="7142647359534494366">Хотите снова использовать Gemini в Chrome? Он всегда под рукой.</translation>
 <translation id="714301620504747562">Скорость работы браузера и поиска выше, чем со стандартной предзагрузкой.</translation>
 <translation id="7144856456372460176">&amp;Установить приложение "<ph name="APP" />"</translation>
 <translation id="7144878232160441200">Повторить</translation>
@@ -7431,7 +7424,6 @@
 <translation id="9042893549633094279">Конфиденциальность и безопасность</translation>
 <translation id="9043264199499366189">Подписка на системные события ChromeOS Flex</translation>
 <translation id="9046240419485318563">Просмотреть память</translation>
-<translation id="9047064072195978514">Когда захотите задать вопрос о странице, нажмите кнопку Gemini в верхней части окна или используйте <ph name="HOTKEY" />.</translation>
 <translation id="9050666287014529139">Кодовая фраза</translation>
 <translation id="905137631551495997">Расширения</translation>
 <translation id="905145695813415387">Папка "<ph name="LOCAL_FOLDER" />" сохранена только на этом устройстве. Она станет недоступна на других устройствах, если вы переместите ее в папку "<ph name="LOCAL_FOLDER" />".</translation>

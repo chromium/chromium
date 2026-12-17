@@ -2958,7 +2958,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4172051516777682613">Vždy zobrazovat</translation>
 <translation id="4172944993779635350">Heslo pro web <ph name="URL" /> je uložené jen na tomhle zařízení. Pokud ho chcete používat i na jiných zařízeních, uložte si ho do účtu.</translation>
 <translation id="4173129130568053653">Gemini vám může pomoct s rezervací schůzek, vkládáním věcí do nákupních košíků a podobně.</translation>
-<translation id="4174920474171386888">Chcete znovu použít Gemini v Chromu? Tlačítko Gemini v horní části okna je vždy na dosah jedním kliknutím.</translation>
 <translation id="4175137578744761569">Světle nachová a bílá</translation>
 <translation id="4176463684765177261">Vypnuto</translation>
 <translation id="4176864026061939326">Toto zařízení je spravováno. Administrátor zařízení vyžaduje nový profil pro účet <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3943,7 +3942,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5235050375939235066">Odinstalovat aplikaci?</translation>
 <translation id="5235750401727657667">Nahradit stránku, která se zobrazí po otevření nové karty</translation>
 <translation id="5235961530490811036">Při psaní navrhuje opravy pravopisu, gramatiky a interpunkce</translation>
-<translation id="5237529163603674330">Až se příště budete chtít zeptat na stránku, klikněte sem</translation>
 <translation id="5238301240406177137">Uložit do účtu</translation>
 <translation id="523862956770478816">Oprávnění webu</translation>
 <translation id="5240247138804326767">Uspořádat rozdělené zobrazení</translation>
@@ -4284,7 +4282,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5623842676595125836">Protokol</translation>
 <translation id="5624120631404540903">Spravovat hesla</translation>
 <translation id="5624959475330585145">Před použitím nezabezpečených připojení se zeptat</translation>
-<translation id="5625225435499354052">Upravit ve službě Google Pay</translation>
 <translation id="5632059346822207074">Odpovězte na žádost o oprávnění stisknutím kláves Ctrl + Vpřed</translation>
 <translation id="5632221585574759616">Další informace o oprávněních pro rozšíření</translation>
 <translation id="5632300633605675627">Nastavování profilu…</translation>
@@ -4359,7 +4356,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5723508132121499792">Na pozadí nejsou spuštěny žádné aplikace</translation>
 <translation id="5724723163580775373">Velký výběr</translation>
 <translation id="5725112283692663422">Odeslat zpětnou vazbu k vytváření motivů pomocí umělé inteligence</translation>
-<translation id="5726517098373055214">Až se příště budete chtít zeptat na stránku, klikněte sem nebo stiskněte <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Rozšíření, aplikace nebo motivy mohou poškodit váš počítač. Chcete pokračovat?</translation>
 <translation id="5728072125198221967">Propojené služby Google</translation>
 <translation id="5729712731028706266">&amp;Zobrazit</translation>
@@ -4849,7 +4845,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="6273677812470008672">Kvalita</translation>
 <translation id="6276246115230302286">Pokud chcete mít rychlý přístup ke svým oblíbeným webům pomocí záložek ze všech svých zařízení, přihlaste se jako <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Vypršel časový limit sítě</translation>
-<translation id="6278129681073705328">Až se příště budete chtít zeptat na stránku, vyberte tlačítko Gemini v horní části okna</translation>
 <translation id="6278428485366576908">Motiv</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Spravovat účet &amp;Google</translation>
@@ -5294,7 +5289,6 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Data webu v zařízení nejsou povolena</translation>
 <translation id="6762861159308991328">Způsob otevírání odkazů můžete změnit v nastavení aplikace</translation>
-<translation id="676560328519657314">Vaše platební metody ve službě Google Pay</translation>
 <translation id="6766488013065406604">Přejít do Správce hesel Google</translation>
 <translation id="6767566652486411142">Vybrat jiný jazyk...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini v Chromu</translation>
@@ -5665,7 +5659,6 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7137771508221868414">Tímto vymažete <ph name="TOTAL_USAGE" /> dat, která uložily weby a nainstalované aplikace</translation>
 <translation id="7138678301420049075">Ostatní</translation>
 <translation id="7141844554192012199">Zkontrolovat</translation>
-<translation id="7142647359534494366">Chcete znovu použít Gemini v Chromu? Vždycky je na dosah jedním kliknutím.</translation>
 <translation id="714301620504747562">Procházení a vyhledávání je rychlejší než standardní předběžné načítání</translation>
 <translation id="7144856456372460176">&amp;Instalovat aplikaci <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Opakovat</translation>
@@ -7421,7 +7414,6 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="9042893549633094279">Ochrana soukromí a zabezpečení</translation>
 <translation id="9043264199499366189">Odebírat události systému ChromeOS Flex</translation>
 <translation id="9046240419485318563">Procházet paměť</translation>
-<translation id="9047064072195978514">Až se příště budete chtít zeptat na stránku, vyberte tlačítko Gemini v horní části okna nebo stiskněte <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Heslová fráze</translation>
 <translation id="905137631551495997">Rozšíření</translation>
 <translation id="905145695813415387">Složka <ph name="LOCAL_FOLDER" /> je uložená jen na tomto zařízení. Pokud ji přesunete do složky <ph name="LOCAL_FOLDER" />, už ji nebudete mít na ostatních zařízeních.</translation>

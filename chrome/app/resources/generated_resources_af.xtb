@@ -2974,7 +2974,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="4172051516777682613">Wys altyd</translation>
 <translation id="4172944993779635350">Jou wagwoord vir “<ph name="URL" />” word net op hierdie toestel gestoor. Stoor dit in jou Google-rekening om dit op jou ander toestelle te gebruik.</translation>
 <translation id="4173129130568053653">Gemini kan jou help om afsprake te maak, inkopiemandjies te skep, of ander take te doen wat jy vir dit gee.</translation>
-<translation id="4174920474171386888">Wil jy Gemini in Chrome weer gebruik? Die Gemini-knoppie boaan die venster is altyd net een klik weg.</translation>
 <translation id="4175137578744761569">Ligpers en wit</translation>
 <translation id="4176463684765177261">Gedeaktiveer</translation>
 <translation id="4176864026061939326">Hierdie toestel word bestuur. Jou toesteladmin vereis ’n nuwe profiel vir die rekening <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3960,7 +3959,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5235050375939235066">Deïnstalleer app?</translation>
 <translation id="5235750401727657667">Vervang die bladsy wat jy sien wanneer jy 'n nuwe oortjie oopmaak</translation>
 <translation id="5235961530490811036">Stel regstellings vir spelling, grammatika en leestekens voor terwyl jy tik</translation>
-<translation id="5237529163603674330">Klik hier die volgende keer wanneer jy oor ’n bladsy wil vra</translation>
 <translation id="5238301240406177137">Stoor in rekening</translation>
 <translation id="523862956770478816">Werftoestemmings</translation>
 <translation id="5240247138804326767">Rangskik Verdeelde Aansig</translation>
@@ -4305,7 +4303,6 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
 <translation id="5623842676595125836">Loglêer</translation>
 <translation id="5624120631404540903">Bestuur wagwoorde</translation>
 <translation id="5624959475330585145">Vra voordat onveilige verbindings gebruik word</translation>
-<translation id="5625225435499354052">Wysig op Google Pay</translation>
 <translation id="5632059346822207074">Toestemming is versoek; druk Ctrl + Forward om te antwoord</translation>
 <translation id="5632221585574759616">Kom meer te wete oor uitbreidingtoestemmings</translation>
 <translation id="5632300633605675627">Stel tans jou profiel op …</translation>
@@ -4380,7 +4377,6 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
 <translation id="5723508132121499792">Geen agtergrondprogramme wat tans loop nie</translation>
 <translation id="5724723163580775373">Groot fokus</translation>
 <translation id="5725112283692663422">Stuur terugvoer vir Skep tema met KI</translation>
-<translation id="5726517098373055214">Klik hier of druk <ph name="HOTKEY" /> die volgende keer wanneer jy oor ’n bladsy wil vra</translation>
 <translation id="5727728807527375859">Uitbreidings, programme en temas kan jou rekenaar beskadig. Is jy seker jy wil voortgaan?</translation>
 <translation id="5728072125198221967">Gekoppelde Google-dienste</translation>
 <translation id="5729712731028706266">Bekyk</translation>
@@ -4871,7 +4867,6 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
 <translation id="6273677812470008672">Gehalte</translation>
 <translation id="6276246115230302286">Meld aan as <ph name="EMAIL" /> om met boekmerke vanaf al jou toestelle vinnig by jou gunstelingwerwe uit te kom</translation>
 <translation id="6277105963844135994">Netwerk-tyduittelling</translation>
-<translation id="6278129681073705328">Kies die Gemini-knoppie boaan die venster die volgende keer wanneer jy oor ’n bladsy wil vra</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Bestuur jou &amp;Google-rekening</translation>
@@ -5312,7 +5307,6 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Optoestelwerfdata word nie toegelaat nie</translation>
 <translation id="6762861159308991328">Jy kan in appinstellings verander hoe skakels oopmaak</translation>
-<translation id="676560328519657314">Jou betaalmetodes in Google Pay</translation>
 <translation id="6766488013065406604">Gaan na Google Wagwoordbestuurder</translation>
 <translation id="6767566652486411142">Kies 'n ander taal …</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini in Chrome</translation>
@@ -5682,7 +5676,6 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7137771508221868414">Dit sal <ph name="TOTAL_USAGE" /> se data uitvee wat deur werwe en geïnstalleerde apps geberg is</translation>
 <translation id="7138678301420049075">Ander</translation>
 <translation id="7141844554192012199">Kontrole</translation>
-<translation id="7142647359534494366">Wil jy Gemini in Chrome weer gebruik? Dit is altyd net een klik weg.</translation>
 <translation id="714301620504747562">Blaai en soek is vinniger as standaardvooraflaai</translation>
 <translation id="7144856456372460176">&amp;Installeer <ph name="APP" /> …</translation>
 <translation id="7144878232160441200">Probeer weer</translation>
@@ -7438,7 +7431,6 @@ Hou jou sleutellêer op 'n veilige plek. Jy gaan dit nodig hê om nuwe weergawes
 <translation id="9042893549633094279">Privaatheid en sekuriteit</translation>
 <translation id="9043264199499366189">Teken in op ChromeOS Flex-stelselgebeure</translation>
 <translation id="9046240419485318563">Blaai deur geheue</translation>
-<translation id="9047064072195978514">Kies die Gemini-knoppie boaan die venster of druk <ph name="HOTKEY" /> die volgende keer wanneer jy oor ’n bladsy wil vra</translation>
 <translation id="9050666287014529139">Wagfrase</translation>
 <translation id="905137631551495997">Uitbreiding(s)</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />” word net op hierdie toestel gestoor. As jy hierdie vouer na “<ph name="LOCAL_FOLDER" />” skuif, sal jy dit nie meer op jou ander toestelle kry nie.</translation>

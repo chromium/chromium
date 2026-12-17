@@ -2971,7 +2971,6 @@
 <translation id="4172051516777682613">Näytä aina</translation>
 <translation id="4172944993779635350">Salasana (<ph name="URL" />) on tallennettu vain tälle laitteelle. Jos haluat käyttää sitä muilla laitteilla, tallenna se tilillesi.</translation>
 <translation id="4173129130568053653">Gemini voi auttaa sinua varaamaan aikoja, luomaan ostoskoreja tai tekemään muita tehtäviä, joita annat sille.</translation>
-<translation id="4174920474171386888">Haluatko käyttää Gemini in Chromea uudelleen? Ikkunan yläreunassa oleva Gemini-painike on aina vain yhden klikkauksen päässä.</translation>
 <translation id="4175137578744761569">Vaalea violetti ja valkoinen</translation>
 <translation id="4176463684765177261">Pois käytöstä</translation>
 <translation id="4176864026061939326">Tämä on hallinnoitu laite. Laitteen järjestelmänvalvoja edellyttää uutta profiilia tilille <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3957,7 +3956,6 @@
 <translation id="5235050375939235066">Poistetaanko sovellus?</translation>
 <translation id="5235750401727657667">Korvaa sivu, joka näkyy uuden välilehden avaamisen yhteydessä</translation>
 <translation id="5235961530490811036">Ehdottaa korjauksia oikeinkirjoitukseen, kielioppiin ja välimerkkeihin kirjoittaessasi</translation>
-<translation id="5237529163603674330">Kun haluat kysyä sivusta seuraavan kerran, klikkaa tästä</translation>
 <translation id="5238301240406177137">Tallenna tilille</translation>
 <translation id="523862956770478816">Sivustoluvat</translation>
 <translation id="5240247138804326767">Järjestä jaettu näkymä</translation>
@@ -4301,7 +4299,6 @@
 <translation id="5623842676595125836">Loki</translation>
 <translation id="5624120631404540903">Hallitse salasanoja</translation>
 <translation id="5624959475330585145">Kysy ennen suojaamattomien yhteyksien käyttöä</translation>
-<translation id="5625225435499354052">Muokkaa Google Payssa</translation>
 <translation id="5632059346822207074">Lupaa pyydetty, vastaa painamalla Ctrl + seuraava</translation>
 <translation id="5632221585574759616">Lue lisää laajennusten luvista</translation>
 <translation id="5632300633605675627">Profiiliasi otetaan käyttöön …</translation>
@@ -4376,7 +4373,6 @@
 <translation id="5723508132121499792">Ei käynnissä olevia taustasovelluksia</translation>
 <translation id="5724723163580775373">Suuri kohdistus</translation>
 <translation id="5725112283692663422">Lähetä palautetta teeman luomisesta tekoälyn avulla</translation>
-<translation id="5726517098373055214">Kun haluat kysyä sivusta seuraavan kerran, klikkaa tästä tai paina <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Laajennukset, sovellukset ja teemat saattavat vahingoittaa tietokonettasi. Haluatko varmasti jatkaa?</translation>
 <translation id="5728072125198221967">Linkitetyt Googlen palvelut</translation>
 <translation id="5729712731028706266">&amp;Näytä</translation>
@@ -4867,7 +4863,6 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6273677812470008672">Laatu</translation>
 <translation id="6276246115230302286">Kirjaudu sisään tilillä <ph name="EMAIL" />, niin voit siirtyä nopeasti suosikkisivustoillesi käyttämällä kirjanmerkkejä kaikilta laitteiltasi</translation>
 <translation id="6277105963844135994">Verkon aikakatkaisu</translation>
-<translation id="6278129681073705328">Kun haluat seuraavan kerran kysyä sivusta, valitse Gemini-painike ikkunan yläreunasta</translation>
 <translation id="6278428485366576908">Teema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Hallinnoi &amp;Google-tiliäsi</translation>
@@ -5308,7 +5303,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Laitepohjaista sivustodataa ei sallita</translation>
 <translation id="6762861159308991328">Voit muuttaa linkkien avaamistapaa sovellusasetuksista</translation>
-<translation id="676560328519657314">Maksutapasi Google Payssa</translation>
 <translation id="6766488013065406604">Siirry Google Salasanoihin</translation>
 <translation id="6767566652486411142">Valitse toinen kieli…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini in Chrome</translation>
@@ -5679,7 +5673,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7137771508221868414">Tämä poistaa <ph name="TOTAL_USAGE" /> dataa, jonka sivustot ja asennetut sovellukset ovat tallentaneet</translation>
 <translation id="7138678301420049075">Muu</translation>
 <translation id="7141844554192012199">Tarkistus</translation>
-<translation id="7142647359534494366">Haluatko käyttää Gemini in Chromea uudelleen? Se on aina vain yhden klikkauksen päässä.</translation>
 <translation id="714301620504747562">Selaaminen ja hakeminen on tavallista esilatausta nopeampaa</translation>
 <translation id="7144856456372460176">&amp;Asenna <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Yritä uudelleen</translation>
@@ -7438,7 +7431,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="9042893549633094279">Yksityisyys ja turvallisuus</translation>
 <translation id="9043264199499366189">Tilaa ChromeOS Flexin järjestelmätapahtumat</translation>
 <translation id="9046240419485318563">Selaa muistoja</translation>
-<translation id="9047064072195978514">Kun haluat seuraavan kerran kysyä sivusta, valitse Gemini-painike ikkunan yläreunasta tai paina <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Tunnuslause</translation>
 <translation id="905137631551495997">Laajennukset</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" tallennetaan vain tälle laitteelle. Jos siirrät kansion kohtaan "<ph name="LOCAL_FOLDER" />", et enää saa pääsyä siihen muilla laitteillasi.</translation>

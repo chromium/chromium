@@ -2968,7 +2968,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4172051516777682613">Doim ko‘rsatilsin</translation>
 <translation id="4172944993779635350">“<ph name="URL" />” uchun parolingiz faqat shu qurilmada saqlanadi. Boshqa qurilmalarda foydalanish uchun uni hisobingizda saqlang.</translation>
 <translation id="4173129130568053653">Gemini uchrashuvlarni band qilish, xarid savatlarini yaratish yoki siz bergan boshqa vazifalarni bajarishda yordam beradi.</translation>
-<translation id="4174920474171386888">Chrome ichida Gemini xizmatidan yana foydalanasizmi? Oynaning yuqori qismidagi Gemini tugmasi har doim qoʻl ostingizda.</translation>
 <translation id="4175137578744761569">Och pushti va oq</translation>
 <translation id="4176463684765177261">O‘chirib qo‘yilgan</translation>
 <translation id="4176864026061939326">Bu – boshqariladigan qurilma. Qurilma administratori <ph name="USER_EMAIL_ADDRESS" /> hisobi uchun yangi profil yaratilishini talab qiladi</translation>
@@ -3958,7 +3957,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5235050375939235066">Ilova o‘chirib tashlansinmi?</translation>
 <translation id="5235750401727657667">Yangi varaqda chiqadigan sahifani almashtirish</translation>
 <translation id="5235961530490811036">Yozish jarayonida imlo, grammatika va tinish belgilariga oid tuzatishlarni taklif qiladi</translation>
-<translation id="5237529163603674330">Sahifa haqida savol bermoqchi boʻlsangiz, keyingi safar shu yerga bosing</translation>
 <translation id="5238301240406177137">Hisobda saqlash</translation>
 <translation id="523862956770478816">Saytga ruxsatlar</translation>
 <translation id="5240247138804326767">Ajratilgan rejimni tartiblash</translation>
@@ -4303,7 +4301,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5623842676595125836">Jurnal</translation>
 <translation id="5624120631404540903">Sozlash</translation>
 <translation id="5624959475330585145">Himoyasiz ulanishlar ishlatishdan oldin ruxsat soʻrash</translation>
-<translation id="5625225435499354052">Google Pay xizmatida tahrirlash</translation>
 <translation id="5632059346822207074">Ruxsat talabi keldi, javob berish uchun Ctrl + Forward tugmalarini bosing</translation>
 <translation id="5632221585574759616">Kengaytma ruxsatlari haqida batafsil</translation>
 <translation id="5632300633605675627">Profil sozlanmoqda ...</translation>
@@ -4378,7 +4375,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5723508132121499792">Orqa fonda ishlayotgan ilovalar yo‘q</translation>
 <translation id="5724723163580775373">Katta fokus</translation>
 <translation id="5725112283692663422">AI bilan mavzu yaratish yuzasidan fikr-mulohaza yuborish</translation>
-<translation id="5726517098373055214">Sahifa haqida savol bermoqchi boʻlsangiz, keyingi safar shu yerga bosing yoki <ph name="HOTKEY" /> tugmasini bosing</translation>
 <translation id="5727728807527375859">Kengaytma, ilova va mavzular kompyuterngizga zararli bo‘lishi mumkin. Davom ettirilsinmi?</translation>
 <translation id="5728072125198221967">Ulangan Google xizmatlari</translation>
 <translation id="5729712731028706266">&amp;Ko‘rish</translation>
@@ -4871,7 +4867,6 @@ Ochiq eksponenta (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
 <translation id="6273677812470008672">Sifat</translation>
 <translation id="6276246115230302286">Barcha qurilmalaringizdagi bukmarklar orqali sevimli saytlarga tez oʻtish uchun <ph name="EMAIL" /> hisobidan kiring</translation>
 <translation id="6277105963844135994">Tarmoqni kutish vaqti tugadi</translation>
-<translation id="6278129681073705328">Sahifa haqida savol bermoqchi boʻlsangiz, keyingi safar oyna yuqorisidagi Gemini tugmasini bosing</translation>
 <translation id="6278428485366576908">Mavzu</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google hisobini boshqarish</translation>
@@ -5312,7 +5307,6 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="676158322851696513">“<ph name="EXTENSION_NAME" />”</translation>
 <translation id="6761623907967804682">Qurilmada sayt maʼlumotlarini saqlash ruxsat etilmagan</translation>
 <translation id="6762861159308991328">Havolalar qanday ochilishini ilova sozlamalari orqali oʻzgartirish mumkin.</translation>
-<translation id="676560328519657314">Google Pay xizmatidagi toʻlov usullaringiz</translation>
 <translation id="6766488013065406604">Google Parollar menejerini ochish</translation>
 <translation id="6767566652486411142">Boshqa tilni tanlang...</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Chrome ichida Gemini</translation>
@@ -5682,7 +5676,6 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7137771508221868414">Oʻrnatilgan ilovalar va saytlar saqlagan <ph name="TOTAL_USAGE" /> maʼlumot oʻchirib tashlanadi</translation>
 <translation id="7138678301420049075">Boshqa</translation>
 <translation id="7141844554192012199">Tekshiruvlar</translation>
-<translation id="7142647359534494366">Chrome ichida Gemini xizmatidan yana foydalanasizmi? U har doim qoʻl ostingizda.</translation>
 <translation id="714301620504747562">Koʻrish va qidirish standart oldindan yuklashga qaraganda tezroq</translation>
 <translation id="7144856456372460176"><ph name="APP" /> ilovasini oʻrnating...</translation>
 <translation id="7144878232160441200">Qayta urinish</translation>
@@ -7444,7 +7437,6 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="9042893549633094279">Maxfiylik va xavfsizlik</translation>
 <translation id="9043264199499366189">ChromeOS Flex tizim hodisalariga obuna boʻlish</translation>
 <translation id="9046240419485318563">Xotirani varaqlash</translation>
-<translation id="9047064072195978514">Sahifa haqida savol bermoqchi boʻlsangiz, keyingi safar oyna yuqorisidagi Gemini tugmasini bosing yoki <ph name="HOTKEY" /> tugmalaridan foydalaning</translation>
 <translation id="9050666287014529139">Kodli ibora</translation>
 <translation id="905137631551495997">Kengaytmalar</translation>
 <translation id="905145695813415387"><ph name="LOCAL_FOLDER" /> faqat shu qurilmada saqlanadi. <ph name="LOCAL_FOLDER" /> jildiga olsangiz, bu jildga boshqa qurilmalardan kira olmaysiz.</translation>

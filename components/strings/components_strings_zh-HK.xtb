@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">此次允許</translation>
 <translation id="14070772729708640">檔案成功上載至「<ph name="CLOUD_PROVIDER" />」上的「<ph name="FOLDER_NAME" />」</translation>
 <translation id="1407135791313364759">全部開啟</translation>
-<translation id="1408696301184924537">如想下次自動填入此 IBAN，請先儲存至 Google 帳戶</translation>
 <translation id="1408787208417187241">三釘 (頂端)</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />，<ph name="SUGGESTION_DESCRIPTION" />。<ph name="SUGGESTION_TYPE" />。群組「<ph name="GROUP_HEADER" />」入面嘅第 <ph name="MATCH_POSITION" /> 項，總共 <ph name="NUM_MATCHES_IN_GROUP" /> 項。</translation>
 <translation id="1410365862999780287">此裝置的其他使用者不會看到你的活動，瀏覽活動記錄的私隱更有保障。無痕模式不會影響網站及其使用的服務 (包括 Google) 收集資料的方式，且下載檔案、書籤和閱讀清單項目仍會保留在裝置上。</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">效能</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">使用電腦上的字型，以便製作高傳真度內容</translation>
-<translation id="1465457928007067810">IBAN 已儲存到你的 Google 帳戶</translation>
 <translation id="1467432559032391204">向左</translation>
 <translation id="1468664791493211953">優惠</translation>
 <translation id="1472675084647422956">顯示更多</translation>
@@ -803,7 +801,6 @@
 <translation id="2318594867107319532">上次政策時間戳記：</translation>
 <translation id="2321291402658100099">管理資料</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 個視窗}other{# 個視窗}}</translation>
-<translation id="232390861414237658">只要將此卡儲存至 Google Pay，就能在 Chrome 中購物時自動填入卡資料</translation>
 <translation id="2325722389016720813">㩒向上或向下箭咀就可以睇到自動完成建議。輸入文字就會自動完成。</translation>
 <translation id="2326283484705860548">你現在可自動填入更多「Google 錢包」資料</translation>
 <translation id="2326747055382936979">管理加強版自動填入</translation>
@@ -852,7 +849,6 @@
 <translation id="2392959068659972793">顯示尚未設定任何值的政策</translation>
 <translation id="239429038616798445">不支援此運送方式，請選擇其他方式。</translation>
 <translation id="2396249848217231973">復原刪除(&amp;U)</translation>
-<translation id="2399344929880464793">此 IBAN 已儲存至 Google 帳戶，你可在各項 Google 服務中使用。</translation>
 <translation id="2399868464369312507">Google Chrome 正嘗試編輯付款方法。</translation>
 <translation id="2400263725572336749">新護照</translation>
 <translation id="2400271059665846158">管理「Google 錢包」中的會員卡</translation>
@@ -869,7 +865,6 @@
 <translation id="2429702686644080813">登入以儲存影片</translation>
 <translation id="2429716554270894715">布料 (防水)</translation>
 <translation id="2436186046335138073">要允許 <ph name="HANDLER_HOSTNAME" /> 開啟所有 <ph name="PROTOCOL" /> 連結嗎？</translation>
-<translation id="243815215670139125">此卡無法儲存至 Google 帳戶，因此已改為儲存至此裝置上的 Chrome。</translation>
 <translation id="2438874542388153331">四孔 (右側)</translation>
 <translation id="2442033148418774391">閂咗「自動填入更智能，確保資料保密」通知</translation>
 <translation id="2442865686365739754">Chrome <ph name="BEGIN_EMPHASIS" />不會儲存<ph name="END_EMPHASIS" />以下資料：
@@ -982,14 +977,12 @@
 <translation id="2595719060046994702">此裝置和帳戶未受任何公司或其他機構管理。</translation>
 <translation id="2596415276201385844">如要建立安全連線，您時鐘的設定必須正確無誤；因為網站用於自我識別的憑證僅在特定時間內有效。由於您裝置的時鐘設定有誤，Chrome 無法驗證這些憑證。</translation>
 <translation id="2597378329261239068">此文件受到密碼保護，請輸入密碼。</translation>
-<translation id="2600083925285092409">只要將此卡儲存至 Google Pay，就能在 Chromium 中購物時自動填入卡資料</translation>
 <translation id="2602283642570832995">此操作可能違反 <ph name="DOMAIN" /> 的政策</translation>
 <translation id="2605979593348332811">姓名拼音</translation>
 <translation id="2606760465469169465">自動驗證</translation>
 <translation id="2607101320794533334">主體公開金鑰資料</translation>
 <translation id="2610561535971892504">點擊複製</translation>
 <translation id="2612676031748830579">信用卡號碼</translation>
-<translation id="2612993535136743634">系統將刪除已儲存在裝置上和 Google 帳戶中的所有安全碼</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{1 分鐘前在線}other{# 分鐘前在線}}</translation>
 <translation id="2614835674900828050">不適用於此交易</translation>
 <translation id="2619052155095999743">插入</translation>
@@ -1184,10 +1177,8 @@
 <translation id="2967098518029543669">將密碼儲存在 Google 帳戶中</translation>
 <translation id="2970246374182665350">登入後，<ph name="DOMAIN" /> 可在支援的網站上確認 <ph name="EMAIL" />，讓你無需檢查收件箱。<ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">重做(&amp;R)</translation>
-<translation id="2974468223369775963">此 IBAN 無法儲存至 Google 帳戶，因此已改為儲存至此裝置上的 Chrome。Chrome 會在你下次使用此 IBAN 時再次詢問你。</translation>
 <translation id="297667759942911166">在分頁群組中協作</translation>
 <translation id="2977665033722899841">目前揀咗<ph name="ROW_NAME" />。<ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">此付款卡的 CVC 經已加密並儲存至你的 Google 帳戶，以便快速結帳</translation>
 <translation id="2983666748527428214">開啟無痕式分頁</translation>
 <translation id="2985398929374701810">請輸入有效的地址</translation>
 <translation id="2985848978986605722">用向左或者向右箭咀掣嚟瀏覽來源連結。</translation>
@@ -1854,7 +1845,6 @@
 <translation id="4084219288110917128">C1 信封</translation>
 <translation id="4085326869263783566">幫我寫。㩒一下 Tab 鍵，然後㩒一下 Enter 鍵就可以打開</translation>
 <translation id="4085778582400064057">藍色 2</translation>
-<translation id="4085859451613666999">付款卡已儲存至 Google 帳戶，日後購物時可自動填入資料</translation>
 <translation id="4088981014127559358">側邊 1 圖片 Y 軸移動</translation>
 <translation id="4089152113577680600">紙匣 14</translation>
 <translation id="4092349052316400070">填入地址</translation>
@@ -2151,7 +2141,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{1 年前建立}other{{NUM_YEARS} 年前建立}}</translation>
 <translation id="4541810033354695636">擴張實境</translation>
 <translation id="4542971377163063093">紙匣 6</translation>
-<translation id="4543072026714825470">只要將付款卡和帳單地址儲存至 Google 帳戶中，下次就能更快完成付款程序</translation>
 <translation id="4546730006268514143">傳輸逾時</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{1 日前建立}other{{NUM_DAYS} 日前建立}}</translation>
 <translation id="4550087677305533997">乘客</translation>
@@ -2442,7 +2431,6 @@
 <translation id="5021557570875267742">使用 Chrome 追蹤價格</translation>
 <translation id="502229363433123770">安全地儲存糾正號碼</translation>
 <translation id="5023310440958281426">請查看您的管理員政策</translation>
-<translation id="5024171724744627792">儲存信用卡可加快付款速度。Google 帳戶會加密信用卡詳情。</translation>
 <translation id="5026121202864677765">撰寫求職信</translation>
 <translation id="5030338702439866405">發行者：</translation>
 <translation id="503069730517007720">未安裝「<ph name="SOFTWARE_NAME" />」必要的「根憑證」。IT 管理員應查看「<ph name="SOFTWARE_NAME" />」的設定指示，才能修正此問題。<ph name="FURTHER_EXPLANATION" /></translation>
@@ -3448,7 +3436,6 @@
 <translation id="6704458454638854812">屬性已設定為「custom_size」，請將名稱設定為「自訂」。</translation>
 <translation id="670477556876354552">需要重新啟動</translation>
 <translation id="6706210727756204531">範圍</translation>
-<translation id="6706678697074905703">此 IBAN 無法儲存至 Google 帳戶，因此已改為儲存至此裝置上的 Chrome。</translation>
 <translation id="6707388108229299854">如要在所有裝置上使用此地址，請驗證身分</translation>
 <translation id="6710213216561001401">上一個</translation>
 <translation id="6710594484020273272">&lt;輸入搜尋字詞&gt;</translation>
@@ -3528,7 +3515,6 @@
 <translation id="6849023911358004088">管理安全設定按鈕，啟動之後就可以喺 Chrome 設定度管理安全瀏覽功能之類嘅功能</translation>
 <translation id="6850286078059909152">文字顏色</translation>
 <translation id="6852204201400771460">要重新載入應用程式嗎？</translation>
-<translation id="6854691830678097752">在帳戶 <ph name="ACCOUNT_EMAIL" /> 中儲存此 CVC 可加快結帳速度</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (此瀏覽器)</translation>
 <translation id="6860888819347870819">可要求進入畫中畫</translation>

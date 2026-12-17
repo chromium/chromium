@@ -246,7 +246,6 @@
 <translation id="1406812885827747674">Дозволи овој пат</translation>
 <translation id="14070772729708640">Датотеките се прикачија успешно во <ph name="FOLDER_NAME" /> во <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="1407135791313364759">Отвори ги сите</translation>
-<translation id="1408696301184924537">За да го пополните автоматски овој IBAN следниот пат, зачувајте го во вашата сметка на Google</translation>
 <translation id="1408787208417187241">Тројно спојување горе</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />, <ph name="SUGGESTION_DESCRIPTION" />. <ph name="SUGGESTION_TYPE" />. <ph name="MATCH_POSITION" /> од <ph name="NUM_MATCHES_IN_GROUP" /> во групата <ph name="GROUP_HEADER" />.</translation>
 <translation id="1410365862999780287">Другите коишто го користат уредов нема да ја гледаат вашата активност, па може да прелистувате поприватни работи. Ова нема да промени како прибираат податоци веб-сајтовите што ги отворате и услугите што ги користат, меѓу кои и Google. Ќе се зачувуваат преземањата, обележувачите и ставките во „Списокот за читање“.</translation>
@@ -286,7 +285,6 @@
 <translation id="1461041542809785877">Изведба</translation>
 <translation id="1462245070427461050">JIS B9</translation>
 <translation id="1462951478840426066">Користете ги фонтовите на компјутерот за да создавате содржини со висока верност</translation>
-<translation id="1465457928007067810">IBAN е зачуван во вашата сметка на Google</translation>
 <translation id="1467432559032391204">Лево</translation>
 <translation id="1468664791493211953">Понуди</translation>
 <translation id="1472675084647422956">Прикажи повеќе</translation>
@@ -803,7 +801,6 @@
 <translation id="2318594867107319532">Временски печат за последното освежување на правилото:</translation>
 <translation id="2321291402658100099">Управувајте со податоците</translation>
 <translation id="2322254345061973671">{COUNT,plural, =1{1 прозорец}one{# прозорец}other{# прозорци}}</translation>
-<translation id="232390861414237658">Автоматско пополнување на картичкава за купувањата извршени во Chrome кога е зачувана за да се користи со Google Pay</translation>
 <translation id="2325722389016720813">Притиснете ја стрелката нагоре или стрелката надолу за автоматски довршувања. Пишувајте за да се доврши автоматски.</translation>
 <translation id="2326283484705860548">Отсега може да пополнувате автоматски повеќе податоци од Google Wallet</translation>
 <translation id="2326747055382936979">Управувајте со „Подобрено автоматско пополнување“</translation>
@@ -852,7 +849,6 @@
 <translation id="2392959068659972793">Прикажи правила без поставени вредности</translation>
 <translation id="239429038616798445">Овој метод на испорака не е достапен. Изберете друг.</translation>
 <translation id="2396249848217231973">&amp;Врати бришење</translation>
-<translation id="2399344929880464793">Овој IBAN е зачуван во вашата сметка на Google за да може да го користите на услугите на Google.</translation>
 <translation id="2399868464369312507">Google Chrome се обидува да ги измени начините на плаќање.</translation>
 <translation id="2400263725572336749">Додајте пасош</translation>
 <translation id="2400271059665846158">Управувајте со картичките за лојалност во Google Wallet</translation>
@@ -869,7 +865,6 @@
 <translation id="2429702686644080813">Најавете се за да го зачувате видеото</translation>
 <translation id="2429716554270894715">Ткаенина (водоотпорна)</translation>
 <translation id="2436186046335138073">Ќе дозволите <ph name="HANDLER_HOSTNAME" /> да ги отвори сите врски на <ph name="PROTOCOL" />?</translation>
-<translation id="243815215670139125">Картичкава не можеше да се зачува во вашата сметка на Google. Наместо тоа, се зачува на Chrome на уредов.</translation>
 <translation id="2438874542388153331">Четири дупки десно</translation>
 <translation id="2442033148418774391">Известувањето за попаметна и приватна „Автоматско пополнување“ е затворено</translation>
 <translation id="2442865686365739754">Chrome <ph name="BEGIN_EMPHASIS" />нема да ги зачувува следниве работи<ph name="END_EMPHASIS" />:
@@ -982,14 +977,12 @@
 <translation id="2595719060046994702">Со уредов и со сметкава не управува компанија или друга организација.</translation>
 <translation id="2596415276201385844">За воспоставување безбедна врска, вашиот часовник треба да биде правилно поставен. Ова е така затоа што сертификатите кои веб-локациите ги користат за да се идентификуваат важат само определени периоди на време. Бидејќи часовникот на вашиот уред не е точен, Chrome не може да ги потврди овие сертификати.</translation>
 <translation id="2597378329261239068">Овој документ е заштитен со лозинка. Внесете лозинка.</translation>
-<translation id="2600083925285092409">Автоматско пополнување на картичкава за купувањата извршени во Chromium кога е зачувана за да се користи со Google Pay</translation>
 <translation id="2602283642570832995">Дејствово може да ги прекршува правилата на <ph name="DOMAIN" /></translation>
 <translation id="2605979593348332811">Фонетско име</translation>
 <translation id="2606760465469169465">Автоматска потврда</translation>
 <translation id="2607101320794533334">Информации за јавен клуч на субјект</translation>
 <translation id="2610561535971892504">Кликнете за копирање</translation>
 <translation id="2612676031748830579">Број на картичка</translation>
-<translation id="2612993535136743634">Ќе се избришат сите безбедносни кодови што се зачувани на уредот и сметката на Google</translation>
 <translation id="2613758321247965174">{MINUTES,plural, =1{Активност пред 1 минута}one{Активност пред # минута}other{Активност пред # минути}}</translation>
 <translation id="2614835674900828050">Недостапно за ова купување</translation>
 <translation id="2619052155095999743">Вметни</translation>
@@ -1184,10 +1177,8 @@
 <translation id="2967098518029543669">зачувајте ја во вашата сметка на Google</translation>
 <translation id="2970246374182665350">Додека сте најавени, <ph name="DOMAIN" /> може да ја потврдува <ph name="EMAIL" /> на поддржаните сајтови за да не мора да го проверувате приемното сандаче. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Повтори</translation>
-<translation id="2974468223369775963">Овој IBAN не можеше да се зачува во вашата сметка на Google. Наместо тоа, се зачува во Chrome на уредов. Chrome ќе ве праша повторно следниот пат кога ќе го користите овој IBAN.</translation>
 <translation id="297667759942911166">Соработувајте во групи картички</translation>
 <translation id="2977665033722899841">Моментално избрано: <ph name="ROW_NAME" />. <ph name="ROW_CONTENT" /></translation>
-<translation id="2980742331521553164">За побрзо плаќање, CVC на картичкава ќе се шифрира и зачува во вашата сметка на Google</translation>
 <translation id="2983666748527428214">Отвори картичка „Инкогнито“</translation>
 <translation id="2985398929374701810">Внесете важечка адреса</translation>
 <translation id="2985848978986605722">Користете ги копчињата со стрелка налево или стрелка надесно за да се движите низ линковите до изворите.</translation>
@@ -1855,7 +1846,6 @@
 <translation id="4084219288110917128">Плик C1</translation>
 <translation id="4085326869263783566">Помош при пишување. Допрете и притиснете Enter за да се отвори</translation>
 <translation id="4085778582400064057">Сина 2</translation>
-<translation id="4085859451613666999">Вашата картичка е зачувана во вашата сметка на Google за да може да ја пополнувате автоматски за идните купувања</translation>
 <translation id="4088981014127559358">Промена на страната 1 на сликата Y</translation>
 <translation id="4089152113577680600">Фиока 14</translation>
 <translation id="4092349052316400070">Пополнете ја адресата</translation>
@@ -2152,7 +2142,6 @@
 <translation id="4539931187424170595">{NUM_YEARS,plural, =1{Создадено пред 1 година}one{Создадено пред {NUM_YEARS} година}other{Создадено пред {NUM_YEARS} години}}</translation>
 <translation id="4541810033354695636">проширена реалност</translation>
 <translation id="4542971377163063093">Фиока 6</translation>
-<translation id="4543072026714825470">За да платите побрзо следниот пат, зачувајте ги картичката и адресата за наплата во вашата сметка на Google</translation>
 <translation id="4546730006268514143">Времето за префрлање истече</translation>
 <translation id="4548974025982531828">{NUM_DAYS,plural, =1{Создадено пред 1 ден}one{Создадено пред {NUM_DAYS} ден}other{Создадено пред {NUM_DAYS} дена}}</translation>
 <translation id="4550087677305533997">Патник</translation>
@@ -2443,7 +2432,6 @@
 <translation id="5021557570875267742">Следете ги цените со Chrome</translation>
 <translation id="502229363433123770">Зачувајте го бројот за ревизија безбедно</translation>
 <translation id="5023310440958281426">Проверете ги правилата на вашиот администратор</translation>
-<translation id="5024171724744627792">Плаќајте побрзо кога вашата картичка е зачувана. Деталите за картичката се шифрирани во вашата сметка на Google.</translation>
 <translation id="5026121202864677765">Напиши ми мотивациско писмо</translation>
 <translation id="5030338702439866405">Издадено од</translation>
 <translation id="503069730517007720">Потребен е основен сертификат за „<ph name="SOFTWARE_NAME" />“, но не е инсталиран. Вашиот IT-администратор треба да погледне во упатствата за конфигурација за „<ph name="SOFTWARE_NAME" />“ за да го реши проблемот. <ph name="FURTHER_EXPLANATION" /></translation>
@@ -3067,6 +3055,7 @@
 <translation id="6060009363608157444">Погрешен режим на DnsOverHttps</translation>
 <translation id="6062405040252994646">Алатка</translation>
 <translation id="6062937464449575061">Престани со следење на цената</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Поставувајте прашања за картичкава со „AI-режимот“</translation>
 <translation id="6070432475334343308">Една или повеќе датотеки не се прикачија во <ph name="FOLDER_NAME" /> во <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Услуга за анализирање обележувачи на содржини</translation>
@@ -3305,6 +3294,7 @@
 <translation id="6446608382365791566">Додајте повеќе информации</translation>
 <translation id="6447842834002726250">Колачиња</translation>
 <translation id="6448371595882710519">Дознајте повеќе за контролите на податоци</translation>
+<translation id="6449111415641327648">Поставете ваше прашање</translation>
 <translation id="6450077999570164268">Кварто</translation>
 <translation id="6450212216969386944">Плик Chou 40</translation>
 <translation id="6451458296329894277">Потврди повторно поднесување на формулар</translation>
@@ -3447,7 +3437,6 @@
 <translation id="6704458454638854812">Својството „custom_size“ е поставено, се очекува името да е „custom“.</translation>
 <translation id="670477556876354552">Потребно е рестартирање</translation>
 <translation id="6706210727756204531">Опсег</translation>
-<translation id="6706678697074905703">Овој IBAN не можеше да се зачува во вашата сметка на Google. Наместо тоа, се зачува во Chrome на уредов.</translation>
 <translation id="6707388108229299854">За да ја добиете адресава на сите ваши уреди, потврдете го вашиот идентитет</translation>
 <translation id="6710213216561001401">Претходно</translation>
 <translation id="6710594484020273272">&lt;Внесете поим за пребарување&gt;</translation>
@@ -3527,7 +3516,6 @@
 <translation id="6849023911358004088">Копче за управување со безбедносните поставки, активирајте го за да управувате со „Безбедното прелистување“ и друго во поставките за Chrome</translation>
 <translation id="6850286078059909152">Боја на текст</translation>
 <translation id="6852204201400771460">Дали да се вчита апликацијата повторно?</translation>
-<translation id="6854691830678097752">За побрзо плаќање, зачувајте го овој CVC во вашата сметка (<ph name="ACCOUNT_EMAIL" />)</translation>
 <translation id="6858034839887287663">A2x4</translation>
 <translation id="6858341433205161172"><ph name="DEVICE_NAME" /> (овој прелистувач)</translation>
 <translation id="6860888819347870819">Може да побара да влезе во „Слика во слика“</translation>

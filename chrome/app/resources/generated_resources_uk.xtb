@@ -2974,7 +2974,6 @@
 <translation id="4172051516777682613">Завжди показувати</translation>
 <translation id="4172944993779635350">Ваш пароль для сайту <ph name="URL" /> зберігається лише на поточному пристрої. Щоб використовувати його на інших пристроях, збережіть пароль у своєму обліковому записі.</translation>
 <translation id="4173129130568053653">Gemini може допомогти вам призначити зустріч, створити кошик для покупок або виконати інші завдання.</translation>
-<translation id="4174920474171386888">Хочете знову використовувати Gemini у Chrome? Просто натисніть кнопку Gemini угорі вікна.</translation>
 <translation id="4175137578744761569">Світло-фіолетовий і білий</translation>
 <translation id="4176463684765177261">Вимкнено</translation>
 <translation id="4176864026061939326">Цим пристроєм керує адміністратор. Він просить створити новий профіль для облікового запису <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3959,7 +3958,6 @@
 <translation id="5235050375939235066">Видалити додаток?</translation>
 <translation id="5235750401727657667">Відкривати нову вкладку на місці поточної сторінки</translation>
 <translation id="5235961530490811036">Пропонує орфографічні, граматичні й пунктуаційні правки під час введення тексту</translation>
-<translation id="5237529163603674330">Наступного разу, коли захочете запитати про сторінку, натисніть тут</translation>
 <translation id="5238301240406177137">Зберегти в обліковому записі</translation>
 <translation id="523862956770478816">Дозволи на доступ до сайтів</translation>
 <translation id="5240247138804326767">Упорядкувати розділений екран</translation>
@@ -4300,7 +4298,6 @@
 <translation id="5623842676595125836">Журнал</translation>
 <translation id="5624120631404540903">Керувати паролями</translation>
 <translation id="5624959475330585145">Запитувати, перш ніж використовувати незахищені з’єднання</translation>
-<translation id="5625225435499354052">Змінити в Google Pay</translation>
 <translation id="5632059346822207074">Потрібен дозвіл. Натисніть Ctrl + стрілку вперед, щоб відповісти</translation>
 <translation id="5632221585574759616">Докладніше про дозволи для розширень</translation>
 <translation id="5632300633605675627">Налаштування профілю…</translation>
@@ -4375,7 +4372,6 @@
 <translation id="5723508132121499792">Не запущено жодну фонову програму</translation>
 <translation id="5724723163580775373">Велика область фокусування</translation>
 <translation id="5725112283692663422">Надішліть відгук про функцію "Створити тему за допомогою ШІ"</translation>
-<translation id="5726517098373055214">Наступного разу, коли захочете запитати про сторінку, натисніть тут або комбінацію клавіш <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Розширення, служби та теми можуть зашкодити вашому комп'ютеру. Дійсно продовжити?</translation>
 <translation id="5728072125198221967">Пов’язані сервіси Google</translation>
 <translation id="5729712731028706266">&amp;Перегляд</translation>
@@ -4865,7 +4861,6 @@
 <translation id="6273677812470008672">Якість</translation>
 <translation id="6276246115230302286">Щоб швидко переходити на улюблені сайти за допомогою закладок на всіх своїх пристроях, увійдіть в обліковий запис <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Час очікування мережі минув</translation>
-<translation id="6278129681073705328">Наступного разу, коли захочете запитати про сторінку, натисніть кнопку Gemini угорі вікна</translation>
 <translation id="6278428485366576908">Тема</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Керування &amp;обліковим записом Google</translation>
@@ -5312,7 +5307,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Заборонено зберігати дані сайтів на пристрої</translation>
 <translation id="6762861159308991328">Ви можете змінити спосіб, у який відкриваються посилання, у налаштуваннях додатка</translation>
-<translation id="676560328519657314">Ваші способи оплати в Google Pay</translation>
 <translation id="6766488013065406604">Відкрити Google Менеджер паролів</translation>
 <translation id="6767566652486411142">Вибрати іншу мову…</translation>
 <translation id="6767985414346720220"><ph name="DISPLAYED_TEXT" />, Gemini у Chrome</translation>
@@ -5683,7 +5677,6 @@
 <translation id="7137771508221868414">Буде видалено <ph name="TOTAL_USAGE" /> даних, збережених сайтами й встановленими додатками</translation>
 <translation id="7138678301420049075">Інше</translation>
 <translation id="7141844554192012199">Перевірити</translation>
-<translation id="7142647359534494366">Хочете знову використовувати Gemini у Chrome? Просто натисніть кнопку сервісу.</translation>
 <translation id="714301620504747562">Швидкість роботи веб-переглядача й пошуку вища, ніж за стандартного попереднього завантаження</translation>
 <translation id="7144856456372460176">&amp;Установити <ph name="APP" />…</translation>
 <translation id="7144878232160441200">Повторити спробу</translation>
@@ -7440,7 +7433,6 @@
 <translation id="9042893549633094279">Конфіденційність і безпека</translation>
 <translation id="9043264199499366189">Підписуватися на події системи ChromeOS Flex</translation>
 <translation id="9046240419485318563">Переглянути пам’ять</translation>
-<translation id="9047064072195978514">Наступного разу, коли захочете запитати про сторінку, натисніть кнопку Gemini угорі вікна або комбінацію клавіш <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Парольна фраза</translation>
 <translation id="905137631551495997">Розширення</translation>
 <translation id="905145695813415387">Папка "<ph name="LOCAL_FOLDER" />" зберігається лише на поточному пристрої. Якщо перемістити її в папку "<ph name="LOCAL_FOLDER" />", вона більше не буде доступна на інших пристроях.</translation>

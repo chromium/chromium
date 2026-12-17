@@ -2962,7 +2962,6 @@
 <translation id="4172051516777682613">الإظهار دائمًا</translation>
 <translation id="4172944993779635350">تم حفظ كلمة المرور للموقع الإلكتروني "<ph name="URL" />" على هذا الجهاز فقط. ولاستخدامها على أجهزتك الأخرى، يجب حفظها في حسابك.</translation>
 <translation id="4173129130568053653">‏يمكن أن يساعدك Gemini في حجز المواعيد أو إنشاء سلّات التسوّق أو تنفيذ مهام أخرى تُحدَّد له.</translation>
-<translation id="4174920474171386888">‏استخدام "Gemini في Chrome" مرة أخرى؟ يقع زر Gemini في أعلى النافذة، ويمكن الوصول إليه بنقرة واحدة.</translation>
 <translation id="4175137578744761569">أرجواني فاتح وأبيض</translation>
 <translation id="4176463684765177261">غير مفعّل</translation>
 <translation id="4176864026061939326">هذا الجهاز يديره أحد المشرفين. ويطلب هذا المشرف إنشاء ملف شخصي جديد لحساب <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3953,7 +3952,6 @@
 <translation id="5235050375939235066">هل تريد إلغاء تثبيت التطبيق؟</translation>
 <translation id="5235750401727657667">استبدال الصفحة التي تشاهدها عند فتح علامة تبويب جديدة</translation>
 <translation id="5235961530490811036">تقترح الميزة تصحيحات للأخطاء الإملائية والنحوية وأخطاء علامات الترقيم أثناء الكتابة</translation>
-<translation id="5237529163603674330">للاستفسار عن صفحة معينة في المرة القادمة، يُرجى النقر هنا</translation>
 <translation id="5238301240406177137">الحفظ في الحساب</translation>
 <translation id="523862956770478816">أذونات الموقع الإلكتروني</translation>
 <translation id="5240247138804326767">ترتيب وضع "تقسيم العرض"</translation>
@@ -4298,7 +4296,6 @@
 <translation id="5623842676595125836">السجل</translation>
 <translation id="5624120631404540903">إدارة كلمات المرور</translation>
 <translation id="5624959475330585145">طلب الإذن قبل استخدام الاتصالات غير الآمنة</translation>
-<translation id="5625225435499354052">‏تعديل المعلومات في Google Pay</translation>
 <translation id="5632059346822207074">‏تم طلب الإذن، اضغط على Ctrl + السهم المتجه للأمام للاستجابة للطلب</translation>
 <translation id="5632221585574759616">مزيد من المعلومات حول أذونات الإضافات</translation>
 <translation id="5632300633605675627">جارٍ إعداد ملفك الشخصي …</translation>
@@ -4373,7 +4370,6 @@
 <translation id="5723508132121499792">ليس هناك تطبيقات خلفية قيد التشغيل</translation>
 <translation id="5724723163580775373">تركيز على نطاق كبير</translation>
 <translation id="5725112283692663422">إرسال ملاحظات عن ميزة إنشاء مظهر باستخدام الذكاء الاصطناعي</translation>
-<translation id="5726517098373055214">للاستفسار عن صفحة معينة في المرة القادمة، يُرجى النقر هنا أو الضغط على <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">قد تلحق الإضافات والتطبيقات والمظاهر الضرر بالكمبيوتر، فهل تريد بالتأكيد المتابعة؟</translation>
 <translation id="5728072125198221967">‏خدمات Google المرتبطة</translation>
 <translation id="5729712731028706266">&amp;عرض</translation>
@@ -4866,7 +4862,6 @@
 <translation id="6273677812470008672">الجودة</translation>
 <translation id="6276246115230302286">للوصول سريعًا إلى مواقعك المفضّلة باستخدام الإشارات المرجعية من جميع أجهزتك، يُرجى تسجيل الدخول بحساب <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">انتهاء مهلة الشبكة</translation>
-<translation id="6278129681073705328">‏للاستفسار عن صفحة معينة في المرة القادمة، يُرجى النقر على زر Gemini في أعلى النافذة</translation>
 <translation id="6278428485366576908">المظهر</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">‏إدارة حسابك على Google&amp;‏</translation>
@@ -5315,7 +5310,6 @@
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">غير مسموح بحفظ بيانات الموقع الإلكتروني على الجهاز فقط</translation>
 <translation id="6762861159308991328">يمكنك تغيير طريقة فتح الروابط في "إعدادات التطبيق".</translation>
-<translation id="676560328519657314">‏طُرق الدفع المُستخدَمة في Google Pay</translation>
 <translation id="6766488013065406604">‏الانتقال إلى "مدير كلمات المرور في Google"</translation>
 <translation id="6767566652486411142">اختيار لغة أخرى...</translation>
 <translation id="6767985414346720220">‏‫<ph name="DISPLAYED_TEXT" />، "Gemini في Chrome"</translation>
@@ -5687,7 +5681,6 @@
 <translation id="7137771508221868414">سيؤدي هذا الإجراء إلى حذف <ph name="TOTAL_USAGE" /> من البيانات التي خزَّنتها المواقع الإلكترونية والتطبيقات المثبّتة.</translation>
 <translation id="7138678301420049075">أخرى</translation>
 <translation id="7141844554192012199">التحقّق من كلمات المرور</translation>
-<translation id="7142647359534494366">‏استخدام "Gemini في Chrome" مرة أخرى؟ يمكنك الوصول إليه في أي وقت بنقرة واحدة.</translation>
 <translation id="714301620504747562">التصفُّح والبحث أسرع من التحميل المُسبق العادي</translation>
 <translation id="7144856456372460176">تثبيت "<ph name="APP" />"...</translation>
 <translation id="7144878232160441200">إعادة المحاولة</translation>
@@ -7449,7 +7442,6 @@
 <translation id="9042893549633094279">الخصوصية والأمان</translation>
 <translation id="9043264199499366189">‏الاشتراك في أحداث نظام ChromeOS Flex</translation>
 <translation id="9046240419485318563">تصفُّح الذاكرة</translation>
-<translation id="9047064072195978514">‏للاستفسار عن صفحة معينة في المرة القادمة، يُرجى النقر على زر Gemini في أعلى النافذة أو الضغط على <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">عبارة المرور</translation>
 <translation id="905137631551495997">الإضافات</translation>
 <translation id="905145695813415387">تم حفظ "<ph name="LOCAL_FOLDER" />" على هذا الجهاز فقط. وفي حال نقل هذا المجلد إلى "<ph name="LOCAL_FOLDER" />"، لن يعود بإمكانك الوصول إليه على أجهزتك الأخرى.</translation>
