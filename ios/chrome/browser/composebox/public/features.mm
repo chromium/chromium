@@ -42,12 +42,6 @@ bool ShouldForceUploadFailure() {
   return kForceUploadFailure.Get();
 }
 
-BASE_FEATURE(kComposeboxCloseButtonTopAlign, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool AlignComposeboxCloseButtonToInputPlateTop() {
-  return base::FeatureList::IsEnabled(kComposeboxCloseButtonTopAlign);
-}
-
 bool IsComposeboxVerbatimSuggestionInAIMEnabled() {
   return base::FeatureList::IsEnabled(kComposeboxVerbatimSuggestionInAIM);
 }

@@ -469,13 +469,6 @@ inline constexpr char kComposeboxAttachmentsTypedStateDescription[] =
     "Enables showing suggestions for multiple composebox attachments in a "
     "typed state.";
 
-inline constexpr char kComposeboxCloseButtonTopAlignName[] =
-    "Align the close button in composebox to the top edge of the view";
-inline constexpr char kComposeboxCloseButtonTopAlignDescription[] =
-    "If the user preference is set to top, enabling this feature aligns the "
-    "compose box close button with the top edge of the input plate instead of "
-    "centering.";
-
 inline constexpr char kComposeboxConnectedAppsSettingName[] =
     "Enable Composebox connected apps setting";
 inline constexpr char kComposeboxConnectedAppsSettingDescription[] =

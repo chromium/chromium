@@ -8,7 +8,7 @@
 
 #import "base/check_op.h"
 #import "base/ios/ios_util.h"
-#import "ios/chrome/browser/composebox/public/features.h"
+#import "base/notreached.h"
 #import "ios/chrome/browser/composebox/shared/ui/composebox_ui_constants.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_plate_view_controller.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
@@ -516,10 +516,6 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
                          constant:0];
       constraintToMargin.priority = UILayoutPriorityRequired - 1;
 
-      CGFloat closeButtonTopMargin = AlignComposeboxCloseButtonToInputPlateTop()
-                                         ? 0
-                                         : kCloseButtonTopMargin;
-
       NSLayoutConstraint* inputPlateTopConstraint =
           [_inputViewController.view.topAnchor
               constraintEqualToAnchor:safeAreaGuide.topAnchor
@@ -535,7 +531,7 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
         constraintToMargin,
         [_closeButton.topAnchor
             constraintEqualToAnchor:_inputViewController.view.topAnchor
-                           constant:closeButtonTopMargin],
+                           constant:kCloseButtonTopMargin],
         [_omniboxPopupContainer.leadingAnchor
             constraintEqualToAnchor:safeAreaGuide.leadingAnchor],
         [_omniboxPopupContainer.trailingAnchor

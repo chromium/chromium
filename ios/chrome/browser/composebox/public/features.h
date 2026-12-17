@@ -28,13 +28,6 @@ base::TimeDelta GetUploadDelay();
 // Returns whether to force the upload to fail.
 bool ShouldForceUploadFailure();
 
-// Used to align the close button to the top edge of the input plate for top
-// composebox.
-BASE_DECLARE_FEATURE(kComposeboxCloseButtonTopAlign);
-
-// Whether to align the close button to the top edge for top composebox.
-bool AlignComposeboxCloseButtonToInputPlateTop();
-
 // Weather verbatim suggestion is enabled in AIM in composebox.
 bool IsComposeboxVerbatimSuggestionInAIMEnabled();
 
