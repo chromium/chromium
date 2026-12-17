@@ -5,28 +5,19 @@
 #include "chrome/browser/tab/tab_state_storage_database.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
-#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/token.h"
-#include "base/types/pass_key.h"
 #include "chrome/browser/tab/payload_util.h"
-#include "chrome/browser/tab/protocol/children.pb.h"
-#include "chrome/browser/tab/protocol/tab_state.pb.h"
-#include "chrome/browser/tab/protocol/tab_strip_collection_state.pb.h"
-#include "chrome/browser/tab/restore_entity_tracker.h"
 #include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
 #include "chrome/browser/tab/storage_loading_context.h"
+#include "chrome/browser/tab/tab_state_storage_test_util.h"
 #include "chrome/browser/tab/tab_storage_type.h"
 #include "sql/database.h"
 #include "sql/meta_table.h"
@@ -40,76 +31,20 @@ namespace {
 constexpr char kClientVersionKey[] = "client_version";
 constexpr int kTestClientVersion = 5;
 
-class FakeRestoreEntityTracker : public RestoreEntityTracker {
- public:
-  void SetLoadingContext(StorageLoadingContext* context) override {}
-  void Reset(base::PassKey<TabStateStorageDatabase>) override {}
-  void RegisterCollection(StorageId storage_id,
-                          TabStorageType type,
-                          const tabs_pb::Children& children,
-                          std::optional<base::Token> collection_specific_id,
-                          base::PassKey<TabStateStorageDatabase>) override {}
-  void RegisterTab(StorageId storage_id,
-                   const tabs_pb::TabState& tab_state,
-                   base::PassKey<TabStateStorageDatabase>) override {}
-  bool AssociateTab(const TabInterface* tab) override { return true; }
-  bool AssociateCollection(const TabCollection* collection) override {
-    return true;
-  }
-  bool HasTabBeenAssociated(const TabInterface* tab) override { return true; }
-  bool HasCollectionBeenAssociated(TabCollection::Handle handle) override {
-    return true;
-  }
-  bool HasNothingToAssociate() override { return true; }
-};
-
-std::vector<uint8_t> SerializeChildren(const std::vector<StorageId>& ids) {
-  tabs_pb::Children proto;
-  for (const auto& id : ids) {
-    StorageIdToTokenProto(id, proto.add_storage_id());
-  }
-  std::vector<uint8_t> bytes(proto.ByteSizeLong());
-  proto.SerializeToArray(bytes.data(), bytes.size());
-  return bytes;
-}
-
-std::vector<uint8_t> SerializeTabState(int tab_id) {
-  tabs_pb::TabState proto;
-  proto.set_tab_id(tab_id);
-  std::vector<uint8_t> bytes(proto.ByteSizeLong());
-  proto.SerializeToArray(bytes.data(), bytes.size());
-  return bytes;
-}
-
-std::vector<uint8_t> SerializeTabStripState(StorageId active_id) {
-  tabs_pb::TabStripCollectionState proto;
-  StorageIdToTokenProto(active_id, proto.mutable_active_tab_storage_id());
-  std::vector<uint8_t> bytes(proto.ByteSizeLong());
-  proto.SerializeToArray(bytes.data(), bytes.size());
-  return bytes;
-}
-
 class TabStateStorageDatabaseTest : public ::testing::Test {
  public:
   void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
 
   base::FilePath DatabasePath() const {
-    return temp_dir_.GetPath()
-        .Append(FILE_PATH_LITERAL("Tabs"))
-        .Append(FILE_PATH_LITERAL("TabDB"));
+    return GetTabDbPath(temp_dir_.GetPath());
   }
 
-  std::unique_ptr<TabStateStorageDatabase> CreateAndInitializeDatabase(
+  std::unique_ptr<TabStateStorageDatabase> CreateInitializedDatabase(
       bool support_off_the_record_data = false,
       std::optional<int> expected_client_version = std::nullopt) {
-    auto connection = std::make_unique<StorageDatabaseConnection>(
-        DatabasePath(), sql::DatabaseOptions(),
-        sql::Database::Tag("TabStateStorage"));
-    auto db = std::make_unique<TabStateStorageDatabase>(
-        std::move(connection), support_off_the_record_data,
-        expected_client_version);
-    EXPECT_TRUE(db->Initialize());
-    return db;
+    return tabs::CreateInitializedDatabase(temp_dir_.GetPath(),
+                                           support_off_the_record_data,
+                                           expected_client_version);
   }
 
   void SeedSampleNodes(TabStateStorageDatabase* db) {
@@ -143,42 +78,6 @@ class TabStateStorageDatabaseTest : public ::testing::Test {
     ExpectTableRowCount(raw_db, "divergent_nodes", expected_node_count);
   }
 
-  std::unique_ptr<StorageLoadedData> LoadNodes(TabStateStorageDatabase* db,
-                                               std::string_view window_tag,
-                                               bool is_off_the_record = false) {
-    auto builder = std::make_unique<StorageLoadedData::Builder>(
-        window_tag, is_off_the_record,
-        std::make_unique<FakeRestoreEntityTracker>());
-    return db->LoadAllNodes(window_tag, is_off_the_record, std::move(builder));
-  }
-
-  StorageId SaveTabTree(TabStateStorageDatabase* db,
-                        std::string_view window_tag,
-                        int tab_id,
-                        StorageId* out_unpinned_id = nullptr,
-                        bool is_off_the_record = false) {
-    StorageId root_id = StorageId::Create();
-    StorageId unpinned_id = StorageId::Create();
-    StorageId tab_storage_id = StorageId::Create();
-    auto* tx = db->CreateTransaction();
-    EXPECT_NE(tx, nullptr);
-    EXPECT_TRUE(db->SaveNode(tx, root_id, window_tag, is_off_the_record,
-                             TabStorageType::kTabStrip,
-                             SerializeTabStripState(tab_storage_id),
-                             SerializeChildren({unpinned_id})));
-    EXPECT_TRUE(db->SaveNode(tx, unpinned_id, window_tag, is_off_the_record,
-                             TabStorageType::kUnpinned, {},
-                             SerializeChildren({tab_storage_id})));
-    EXPECT_TRUE(db->SaveNode(tx, tab_storage_id, window_tag, is_off_the_record,
-                             TabStorageType::kTab, SerializeTabState(tab_id),
-                             {}));
-    EXPECT_TRUE(db->CloseTransaction(tx));
-    if (out_unpinned_id) {
-      *out_unpinned_id = unpinned_id;
-    }
-    return tab_storage_id;
-  }
-
   void ExpectTableRowCount(sql::Database& raw_db,
                            const char* table,
                            size_t expected) {
@@ -208,7 +107,8 @@ class TabStateStorageDatabaseTest : public ::testing::Test {
 
 TEST_F(TabStateStorageDatabaseTest, Initialize_CreatesSchemaAndMetaTable) {
   {
-    auto db = CreateAndInitializeDatabase();
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
   }
   sql::Database raw_db(sql::test::kTestTag);
   ASSERT_TRUE(raw_db.Open(DatabasePath()));
@@ -222,13 +122,14 @@ TEST_F(TabStateStorageDatabaseTest, Initialize_CreatesSchemaAndMetaTable) {
 
 TEST_F(TabStateStorageDatabaseTest, SaveAndLoadAllNodes_RoundTripAndDivergent) {
   {
-    auto db = CreateAndInitializeDatabase();
-    SaveTabTree(db.get(), "win0", /*tab_id=*/42);
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "win0", /*tab_id=*/42);
 
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
     ASSERT_TRUE(db->SaveDivergentNode(tx, StorageId::Create(), "win0", false,
-                                      SerializeChildren({})));
+                                      SerializeChildrenIds({})));
     ASSERT_TRUE(db->CloseTransaction(tx));
   }
   {
@@ -237,7 +138,8 @@ TEST_F(TabStateStorageDatabaseTest, SaveAndLoadAllNodes_RoundTripAndDivergent) {
     ExpectTableRowCount(raw_db, "divergent_nodes", 1u);
   }
   {
-    auto db = CreateAndInitializeDatabase();
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
     ASSERT_TRUE(db->ClearDivergentNodesForWindow(tx, "win0", false));
@@ -249,61 +151,61 @@ TEST_F(TabStateStorageDatabaseTest, SaveAndLoadAllNodes_RoundTripAndDivergent) {
     ExpectTableRowCount(raw_db, "divergent_nodes", 0u);
   }
   {
-    auto db = CreateAndInitializeDatabase();
-    auto loaded = LoadNodes(db.get(), "win0");
-    ASSERT_NE(loaded, nullptr);
-    EXPECT_TRUE(loaded->GetLoadingContext().warnings().empty());
-    ASSERT_EQ(loaded->GetLoadedTabs().size(), 1u);
-    EXPECT_EQ(loaded->GetLoadedTabs()[0].tab_id(), 42);
-    EXPECT_EQ(loaded->GetActiveTabIndex(), 0);
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
+    LoadedWindowNodes loaded = LoadWindowNodes(*db, "win0");
+    ASSERT_NE(loaded.data, nullptr);
+    EXPECT_TRUE(loaded.data->GetLoadingContext().warnings().empty());
+    ASSERT_EQ(loaded.data->GetLoadedTabs().size(), 1u);
+    EXPECT_EQ(loaded.data->GetLoadedTabs()[0].tab_id(), 42);
+    EXPECT_EQ(loaded.data->GetActiveTabIndex(), 0);
   }
 }
 
 TEST_F(TabStateStorageDatabaseTest,
        SaveNodePayloadAndChildrenAndRemoveNode_UpdatesPersistedNodes) {
-  auto db = CreateAndInitializeDatabase();
-  StorageId unpinned_id;
-  StorageId tab1_id =
-      SaveTabTree(db.get(), "win0", /*tab_id=*/10, &unpinned_id);
+  auto db = CreateInitializedDatabase();
+  ASSERT_NE(db, nullptr);
+  SeededTabTree tree = SeedSingleTabTree(*db, "win0", /*tab_id=*/10);
 
   auto* tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
-  ASSERT_TRUE(
-      db->SaveNodePayload(tx, tab1_id, "win0", false, SerializeTabState(20)));
+  ASSERT_TRUE(db->SaveNodePayload(tx, tree.tab_id, "win0", false,
+                                  SerializeTabStatePayload(20)));
   ASSERT_TRUE(db->CloseTransaction(tx));
-  auto loaded = LoadNodes(db.get(), "win0");
-  ASSERT_NE(loaded, nullptr);
-  EXPECT_TRUE(loaded->GetLoadingContext().warnings().empty());
-  ASSERT_EQ(loaded->GetLoadedTabs().size(), 1u);
-  EXPECT_EQ(loaded->GetLoadedTabs()[0].tab_id(), 20);
+  LoadedWindowNodes loaded = LoadWindowNodes(*db, "win0");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadingContext().warnings().empty());
+  ASSERT_EQ(loaded.data->GetLoadedTabs().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadedTabs()[0].tab_id(), 20);
 
   StorageId tab2_id = StorageId::Create();
   tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
   ASSERT_TRUE(db->SaveNode(tx, tab2_id, "win0", false, TabStorageType::kTab,
-                           SerializeTabState(30), {}));
-  ASSERT_TRUE(
-      db->SaveNodeChildren(tx, unpinned_id, SerializeChildren({tab2_id})));
-  ASSERT_TRUE(db->RemoveNode(tx, tab1_id));
+                           SerializeTabStatePayload(30), {}));
+  ASSERT_TRUE(db->SaveNodeChildren(tx, tree.unpinned_id,
+                                   SerializeChildrenIds({tab2_id})));
+  ASSERT_TRUE(db->RemoveNode(tx, tree.tab_id));
   ASSERT_TRUE(db->CloseTransaction(tx));
 
-  loaded = LoadNodes(db.get(), "win0");
-  ASSERT_NE(loaded, nullptr);
-  EXPECT_TRUE(loaded->GetLoadingContext().warnings().empty());
-  ASSERT_EQ(loaded->GetLoadedTabs().size(), 1u);
-  EXPECT_EQ(loaded->GetLoadedTabs()[0].tab_id(), 30);
+  loaded = LoadWindowNodes(*db, "win0");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadingContext().warnings().empty());
+  ASSERT_EQ(loaded.data->GetLoadedTabs().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadedTabs()[0].tab_id(), 30);
 }
 
 TEST_F(TabStateStorageDatabaseTest,
        SaveNode_OffTheRecordUnsupported_ReturnsTrueWithoutPersisting) {
   {
-    auto db =
-        CreateAndInitializeDatabase(/*support_off_the_record_data=*/false);
+    auto db = CreateInitializedDatabase(/*support_off_the_record_data=*/false);
+    ASSERT_NE(db, nullptr);
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
     EXPECT_TRUE(db->SaveNode(tx, StorageId::Create(), "win0",
                              /*is_off_the_record=*/true, TabStorageType::kTab,
-                             SerializeTabState(42), {}));
+                             SerializeTabStatePayload(42), {}));
     EXPECT_TRUE(db->CloseTransaction(tx));
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/true), 0);
   }
@@ -314,13 +216,14 @@ TEST_F(TabStateStorageDatabaseTest,
 
 TEST_F(TabStateStorageDatabaseTest,
        OffTheRecord_RequiresKeyAndRoundTripsWithKey) {
-  auto db = CreateAndInitializeDatabase(/*support_off_the_record_data=*/true);
+  auto db = CreateInitializedDatabase(/*support_off_the_record_data=*/true);
+  ASSERT_NE(db, nullptr);
 
   auto* tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
   EXPECT_FALSE(db->SaveNode(tx, StorageId::Create(), "win0",
                             /*is_off_the_record=*/true, TabStorageType::kTab,
-                            SerializeTabState(42), {}));
+                            SerializeTabStatePayload(42), {}));
   tx->MarkFailed();
   EXPECT_FALSE(db->CloseTransaction(tx));
 
@@ -328,46 +231,48 @@ TEST_F(TabStateStorageDatabaseTest,
   ASSERT_NE(tx, nullptr);
   EXPECT_FALSE(db->SaveNodePayload(tx, StorageId::Create(), "win0",
                                    /*is_off_the_record=*/true,
-                                   SerializeTabState(42)));
+                                   SerializeTabStatePayload(42)));
   tx->MarkFailed();
   EXPECT_FALSE(db->CloseTransaction(tx));
   EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/true), 0);
 
   db->SetKey("win0", GenerateKeyForOtrPayloads());
   StorageId tab_id =
-      SaveTabTree(db.get(), "win0", /*tab_id=*/42, /*out_unpinned_id=*/nullptr,
-                  /*is_off_the_record=*/true);
+      SeedSingleTabTree(*db, "win0", /*tab_id=*/42, /*is_off_the_record=*/true)
+          .tab_id;
   EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/true), 1);
   EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
 
-  auto loaded = LoadNodes(db.get(), "win0", /*is_off_the_record=*/true);
-  ASSERT_NE(loaded, nullptr);
-  EXPECT_TRUE(loaded->GetLoadingContext().warnings().empty());
-  EXPECT_TRUE(loaded->IsOffTheRecord());
-  ASSERT_EQ(loaded->GetLoadedTabs().size(), 1u);
-  EXPECT_EQ(loaded->GetLoadedTabs()[0].tab_id(), 42);
-  EXPECT_EQ(loaded->GetActiveTabIndex(), 0);
+  LoadedWindowNodes loaded =
+      LoadWindowNodes(*db, "win0", /*is_off_the_record=*/true);
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadingContext().warnings().empty());
+  EXPECT_TRUE(loaded.data->IsOffTheRecord());
+  ASSERT_EQ(loaded.data->GetLoadedTabs().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadedTabs()[0].tab_id(), 42);
+  EXPECT_EQ(loaded.data->GetActiveTabIndex(), 0);
 
   db->RemoveKey("win0");
   tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
   EXPECT_FALSE(db->SaveNodePayload(tx, tab_id, "win0",
                                    /*is_off_the_record=*/true,
-                                   SerializeTabState(99)));
+                                   SerializeTabStatePayload(99)));
   tx->MarkFailed();
   EXPECT_FALSE(db->CloseTransaction(tx));
 
-  auto missing_key_loaded =
-      LoadNodes(db.get(), "win0", /*is_off_the_record=*/true);
-  ASSERT_NE(missing_key_loaded, nullptr);
-  EXPECT_TRUE(missing_key_loaded->GetLoadedTabs().empty());
+  LoadedWindowNodes missing_key_loaded =
+      LoadWindowNodes(*db, "win0", /*is_off_the_record=*/true);
+  ASSERT_NE(missing_key_loaded.data, nullptr);
+  EXPECT_TRUE(missing_key_loaded.data->GetLoadedTabs().empty());
 }
 
 TEST_F(TabStateStorageDatabaseTest, ClearWindow_ClearsTargetWindowNodesOnly) {
   {
-    auto db = CreateAndInitializeDatabase();
-    SaveTabTree(db.get(), "win0", /*tab_id=*/1);
-    SaveTabTree(db.get(), "win1", /*tab_id=*/2);
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "win0", /*tab_id=*/1);
+    SeedSingleTabTree(*db, "win1", /*tab_id=*/2);
 
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
@@ -388,10 +293,11 @@ TEST_F(TabStateStorageDatabaseTest, ClearWindow_ClearsTargetWindowNodesOnly) {
 TEST_F(TabStateStorageDatabaseTest,
        ClearAllWindowsExcept_ClearsOtherWindowsFromNodesAndDivergentNodes) {
   {
-    auto db = CreateAndInitializeDatabase();
-    SaveTabTree(db.get(), "win0", /*tab_id=*/1);
-    SaveTabTree(db.get(), "win1", /*tab_id=*/2);
-    SaveTabTree(db.get(), "win2", /*tab_id=*/3);
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "win0", /*tab_id=*/1);
+    SeedSingleTabTree(*db, "win1", /*tab_id=*/2);
+    SeedSingleTabTree(*db, "win2", /*tab_id=*/3);
 
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
@@ -420,9 +326,10 @@ TEST_F(TabStateStorageDatabaseTest,
 TEST_F(TabStateStorageDatabaseTest,
        ClearAllNodes_ClearsAllNodesAndPreservesDivergentNodes) {
   {
-    auto db = CreateAndInitializeDatabase();
-    SaveTabTree(db.get(), "win0", /*tab_id=*/1);
-    SaveTabTree(db.get(), "win1", /*tab_id=*/2);
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "win0", /*tab_id=*/1);
+    SeedSingleTabTree(*db, "win1", /*tab_id=*/2);
 
     auto* tx = db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
@@ -441,13 +348,15 @@ TEST_F(TabStateStorageDatabaseTest,
 }
 
 TEST_F(TabStateStorageDatabaseTest, CountTabsForWindow_CountsOnlyTabNodes) {
-  auto db = CreateAndInitializeDatabase();
-  SaveTabTree(db.get(), "win0", /*tab_id=*/1);
-  SaveTabTree(db.get(), "win1", /*tab_id=*/2);
+  auto db = CreateInitializedDatabase();
+  ASSERT_NE(db, nullptr);
+  SeedSingleTabTree(*db, "win0", /*tab_id=*/1);
+  SeedSingleTabTree(*db, "win1", /*tab_id=*/2);
   auto* tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
   ASSERT_TRUE(db->SaveNode(tx, StorageId::Create(), "win0", false,
-                           TabStorageType::kTab, SerializeTabState(3), {}));
+                           TabStorageType::kTab, SerializeTabStatePayload(3),
+                           {}));
   ASSERT_TRUE(db->CloseTransaction(tx));
 
   EXPECT_EQ(db->CountTabsForWindow("win0", false), 2);
@@ -458,17 +367,17 @@ TEST_F(TabStateStorageDatabaseTest, CountTabsForWindow_CountsOnlyTabNodes) {
 TEST_F(TabStateStorageDatabaseTest,
        TransactionRollbackAndUninitialized_DoNotPersistOrOpen) {
   TabStateStorageDatabase uninitialized(
-      std::make_unique<StorageDatabaseConnection>(
-          DatabasePath(), sql::DatabaseOptions(),
-          sql::Database::Tag("TabStateStorage")),
+      CreateDatabaseConnection(temp_dir_.GetPath()),
       /*support_off_the_record_data=*/false);
   EXPECT_EQ(uninitialized.CreateTransaction(), nullptr);
 
-  auto db = CreateAndInitializeDatabase();
+  auto db = CreateInitializedDatabase();
+  ASSERT_NE(db, nullptr);
   auto* tx = db->CreateTransaction();
   ASSERT_NE(tx, nullptr);
   ASSERT_TRUE(db->SaveNode(tx, StorageId::Create(), "win0", false,
-                           TabStorageType::kTab, SerializeTabState(55), {}));
+                           TabStorageType::kTab, SerializeTabStatePayload(55),
+                           {}));
   tx->MarkFailed();
   EXPECT_FALSE(db->CloseTransaction(tx));
   EXPECT_EQ(db->CountTabsForWindow("win0", false), 0);
@@ -479,7 +388,8 @@ TEST_F(TabStateStorageDatabaseTest,
   CreateLegacyNodesTableWithOneTab();
 
   {
-    auto db = CreateAndInitializeDatabase();
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", false), 0);
   }
   sql::Database raw_db(sql::test::kTestTag);
@@ -504,7 +414,8 @@ TEST_F(TabStateStorageDatabaseTest,
   }
 
   {
-    auto db = CreateAndInitializeDatabase();
+    auto db = CreateInitializedDatabase();
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", false), 1);
   }
   {
@@ -515,23 +426,26 @@ TEST_F(TabStateStorageDatabaseTest,
     ASSERT_TRUE(sql::InitializedMetaTable(raw_db).SetVersionNumber(2));
   }
 
-  auto razed_db = CreateAndInitializeDatabase();
+  auto razed_db = CreateInitializedDatabase();
+  ASSERT_NE(razed_db, nullptr);
   EXPECT_EQ(razed_db->CountTabsForWindow("win0", false), 0);
 }
 
 TEST_F(TabStateStorageDatabaseTest,
        Initialize_BrandNewDatabase_StampsClientVersionAndPreservesNodes) {
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     SeedSampleNodes(db.get());
   }
 
   VerifyDatabaseState(/*expected_node_count=*/1u);
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
   }
 
@@ -541,8 +455,9 @@ TEST_F(TabStateStorageDatabaseTest,
 TEST_F(TabStateStorageDatabaseTest,
        Initialize_ExistingDatabaseWithoutClientVersion_RazesAndStampsVersion) {
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     SeedSampleNodes(db.get());
   }
 
@@ -555,8 +470,9 @@ TEST_F(TabStateStorageDatabaseTest,
                       /*expected_client_version=*/std::nullopt);
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
   }
 
@@ -567,8 +483,9 @@ TEST_F(
     TabStateStorageDatabaseTest,
     Initialize_ExistingDatabaseWithStaleClientVersion_RazesAndStampsVersion) {
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     SeedSampleNodes(db.get());
   }
 
@@ -580,8 +497,9 @@ TEST_F(
   }
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
   }
 
@@ -592,8 +510,9 @@ TEST_F(
     TabStateStorageDatabaseTest,
     Initialize_ExistingDatabaseWithFutureClientVersion_RazesAndStampsVersion) {
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     SeedSampleNodes(db.get());
   }
 
@@ -605,8 +524,9 @@ TEST_F(
   }
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, kTestClientVersion);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
   }
 
@@ -617,16 +537,18 @@ TEST_F(
     TabStateStorageDatabaseTest,
     Initialize_NoExpectedClientVersion_PreservesExistingDatabaseWithoutStamping) {
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, std::nullopt);
+    ASSERT_NE(db, nullptr);
     SeedSampleNodes(db.get());
   }
   VerifyDatabaseState(/*expected_node_count=*/1u,
                       /*expected_client_version=*/std::nullopt);
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, std::nullopt);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
   }
   VerifyDatabaseState(/*expected_node_count=*/1u,
@@ -640,8 +562,9 @@ TEST_F(
   }
 
   {
-    auto db = CreateAndInitializeDatabase(
+    auto db = CreateInitializedDatabase(
         /*support_off_the_record_data=*/false, std::nullopt);
+    ASSERT_NE(db, nullptr);
     EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
   }
   VerifyDatabaseState(/*expected_node_count=*/1u,
@@ -651,13 +574,14 @@ TEST_F(
 TEST_F(TabStateStorageDatabaseTest,
        RunWithRetry_PrepareFailureOnLockedUncachedStatements_FailsGracefully) {
   {
-    auto seed_db = CreateAndInitializeDatabase();
-    SaveTabTree(seed_db.get(), "test_window", /*tab_id=*/42);
+    auto seed_db = CreateInitializedDatabase();
+    ASSERT_NE(seed_db, nullptr);
+    SeedSingleTabTree(*seed_db, "test_window", /*tab_id=*/42);
     auto* tx = seed_db->CreateTransaction();
     ASSERT_NE(tx, nullptr);
     ASSERT_TRUE(seed_db->SaveDivergentNode(
         tx, StorageId::Create(), "test_window",
-        /*is_off_the_record=*/false, SerializeChildren({})));
+        /*is_off_the_record=*/false, SerializeChildrenIds({})));
     ASSERT_TRUE(seed_db->CloseTransaction(tx));
   }
 
@@ -677,11 +601,11 @@ TEST_F(TabStateStorageDatabaseTest,
   ASSERT_TRUE(conn->db()->Execute("PRAGMA writable_schema=RESET"));
   EXPECT_FALSE(conn->db()->IsSQLValid("SELECT 1 FROM nodes"));
 
-  auto loaded = LoadNodes(&db, "test_window");
-  ASSERT_NE(loaded, nullptr);
-  EXPECT_TRUE(loaded->GetLoadedTabs().empty());
-  ASSERT_EQ(loaded->GetLoadingContext().warnings().size(), 1u);
-  EXPECT_EQ(loaded->GetLoadingContext().warnings()[0].status,
+  LoadedWindowNodes loaded = LoadWindowNodes(db, "test_window");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadedTabs().empty());
+  ASSERT_EQ(loaded.data->GetLoadingContext().warnings().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadingContext().warnings()[0].status,
             StorageLoadWarningCode::kDatabaseError);
 
   EXPECT_EQ(0, db.CountTabsForWindow("test_window",
@@ -707,18 +631,19 @@ TEST_F(TabStateStorageDatabaseTest,
     ExpectTableRowCount(check_db, "divergent_nodes", 1u);
   }
 
-  auto reloaded = LoadNodes(&db, "test_window");
-  ASSERT_NE(reloaded, nullptr);
-  EXPECT_TRUE(reloaded->GetLoadingContext().warnings().empty());
-  EXPECT_EQ(reloaded->GetLoadedTabs().size(), 1u);
+  LoadedWindowNodes reloaded = LoadWindowNodes(db, "test_window");
+  ASSERT_NE(reloaded.data, nullptr);
+  EXPECT_TRUE(reloaded.data->GetLoadingContext().warnings().empty());
+  EXPECT_EQ(reloaded.data->GetLoadedTabs().size(), 1u);
 }
 
 TEST_F(TabStateStorageDatabaseTest,
        ClearAllWindowsExcept_MissingDivergentTable_ReturnsFalseAndRollsBack) {
   {
-    auto seed_db = CreateAndInitializeDatabase();
-    SaveTabTree(seed_db.get(), "drop_window", /*tab_id=*/11);
-    SaveTabTree(seed_db.get(), "keep_window", /*tab_id=*/12);
+    auto seed_db = CreateInitializedDatabase();
+    ASSERT_NE(seed_db, nullptr);
+    SeedSingleTabTree(*seed_db, "drop_window", /*tab_id=*/11);
+    SeedSingleTabTree(*seed_db, "keep_window", /*tab_id=*/12);
   }
 
   auto connection = std::make_unique<StorageDatabaseConnection>(
@@ -744,8 +669,9 @@ TEST_F(TabStateStorageDatabaseTest,
 TEST_F(TabStateStorageDatabaseTest,
        TransactionScopedMethods_PrepareFailureOnLockedDatabase_ReturnFalse) {
   {
-    auto seed_db = CreateAndInitializeDatabase();
-    SaveTabTree(seed_db.get(), "test_window", /*tab_id=*/42);
+    auto seed_db = CreateInitializedDatabase();
+    ASSERT_NE(seed_db, nullptr);
+    SeedSingleTabTree(*seed_db, "test_window", /*tab_id=*/42);
   }
 
   auto connection = std::make_unique<StorageDatabaseConnection>(
@@ -769,14 +695,15 @@ TEST_F(TabStateStorageDatabaseTest,
 
   const StorageId id = StorageId::Create();
   EXPECT_FALSE(db.SaveNode(tx, id, "test_window", /*is_off_the_record=*/false,
-                           TabStorageType::kTab, SerializeTabState(1), {}));
+                           TabStorageType::kTab, SerializeTabStatePayload(1),
+                           {}));
   EXPECT_FALSE(db.SaveNodePayload(tx, id, "test_window",
                                   /*is_off_the_record=*/false,
-                                  SerializeTabState(2)));
-  EXPECT_FALSE(db.SaveNodeChildren(tx, id, SerializeChildren({})));
+                                  SerializeTabStatePayload(2)));
+  EXPECT_FALSE(db.SaveNodeChildren(tx, id, SerializeChildrenIds({})));
   EXPECT_FALSE(db.SaveDivergentNode(tx, id, "test_window",
                                     /*is_off_the_record=*/false,
-                                    SerializeChildren({})));
+                                    SerializeChildrenIds({})));
   EXPECT_FALSE(db.RemoveNode(tx, id));
   EXPECT_FALSE(db.ClearDivergentNodesForWindow(tx, "test_window",
                                                /*is_off_the_record=*/false));

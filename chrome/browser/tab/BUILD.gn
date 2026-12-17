@@ -317,6 +317,23 @@ source_set("impl") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "tab_state_storage_test_util.cc",
+    "tab_state_storage_test_util.h",
+  ]
+  public_deps = [
+    ":tab",
+    "//base",
+    "//chrome/browser/tab/protocol",
+  ]
+  deps = [
+    "//sql",
+    "//testing/gtest",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -331,6 +348,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":tab",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/tab/protocol",
