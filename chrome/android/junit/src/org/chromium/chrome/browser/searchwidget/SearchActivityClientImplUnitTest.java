@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
@@ -522,5 +523,25 @@ public class SearchActivityClientImplUnitTest {
         assertTrue(ProfileTokenUtils.hasProfileToken(builder.build()));
 
         assertFalse(ProfileTokenUtils.hasProfileToken(builder.setProfile(null).build()));
+    }
+
+    @Test
+    public void newIntentBuilder_usesSuppliedWindowId() {
+        int[] windowId = {TabWindowManager.INVALID_WINDOW_ID};
+        var client = new SearchActivityClientImpl(mActivity, IntentOrigin.HUB, () -> windowId[0]);
+        assertFalse(
+                client.newIntentBuilder()
+                        .build()
+                        .hasExtra(SearchActivityExtras.EXTRA_ORIGINATING_WINDOW_ID));
+
+        // The supplier is read for every builder, not cached when the client is created.
+        windowId[0] = 3;
+        assertEquals(3, getWindowIdExtra(client.newIntentBuilder().build()));
+    }
+
+    private static int getWindowIdExtra(Intent intent) {
+        return intent.getIntExtra(
+                SearchActivityExtras.EXTRA_ORIGINATING_WINDOW_ID,
+                TabWindowManager.INVALID_WINDOW_ID);
     }
 }

@@ -23,6 +23,8 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
@@ -34,6 +36,7 @@ import org.chromium.content_public.common.ResourceRequestBody;
 import org.chromium.url.GURL;
 
 import java.util.Locale;
+import java.util.function.IntSupplier;
 
 /** Class with logic enabling clients to interact with SearchActivity. */
 @NullMarked
@@ -55,6 +58,7 @@ public class SearchActivityClientImpl implements SearchActivityClient {
 
     private final Context mContext;
     private final @IntentOrigin int mOrigin;
+    private final IntSupplier mWindowIdSupplier;
 
     private static class IntentBuilderImpl implements IntentBuilder {
         private final Intent mIntent;
@@ -64,11 +68,14 @@ public class SearchActivityClientImpl implements SearchActivityClient {
         private boolean mMayLaunchChildActivities;
         private @Nullable Profile mProfile;
 
-        IntentBuilderImpl(Context context, int origin) {
+        IntentBuilderImpl(Context context, int origin, @WindowId int windowId) {
             mOrigin = origin;
             mIntent = new Intent();
             mIntent.setComponent(new ComponentName(context, SearchActivity.class));
             mIntent.putExtra(SearchActivityExtras.EXTRA_ORIGIN, origin);
+            if (windowId != TabWindowManager.INVALID_WINDOW_ID) {
+                mIntent.putExtra(SearchActivityExtras.EXTRA_ORIGINATING_WINDOW_ID, windowId);
+            }
             mIntent.addFlags(Intent.FLAG_ACTIVITY_PREVIOUS_IS_TOP);
 
             // Initialize defaults.
@@ -184,13 +191,28 @@ public class SearchActivityClientImpl implements SearchActivityClient {
      * @param origin The {@link IntentOrigin} value representing the client.
      */
     public SearchActivityClientImpl(Context context, @IntentOrigin int origin) {
+        this(context, origin, () -> TabWindowManager.INVALID_WINDOW_ID);
+    }
+
+    /**
+     * Creates new instance of the SearchActivityClient for a Chrome window.
+     *
+     * @param context Current context. This must be the Activity facilitating exchange, if the
+     *     caller intends to use the requestOmniboxForResult call.
+     * @param origin The {@link IntentOrigin} value representing the client.
+     * @param windowIdSupplier Supplies the ID of the Chrome window the client belongs to. Read each
+     *     time an intent builder is created.
+     */
+    public SearchActivityClientImpl(
+            Context context, @IntentOrigin int origin, IntSupplier windowIdSupplier) {
         mContext = context;
         mOrigin = origin;
+        mWindowIdSupplier = windowIdSupplier;
     }
 
     @Override
     public IntentBuilder newIntentBuilder() {
-        return new IntentBuilderImpl(mContext, mOrigin);
+        return new IntentBuilderImpl(mContext, mOrigin, mWindowIdSupplier.getAsInt());
     }
 
     @Override

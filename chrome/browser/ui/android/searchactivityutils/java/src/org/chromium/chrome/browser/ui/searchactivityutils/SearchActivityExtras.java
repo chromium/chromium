@@ -36,6 +36,10 @@ public @interface SearchActivityExtras {
     /** The requested AutocompleteRequestType, e.g. Search or AI Mode. */
     String EXTRA_REQUEST_TYPE = "org.chromium.chrome.browser.ui.searchactivityutils.request_type";
 
+    /** The window ID (int) of the Chrome window that launched SearchActivity. */
+    String EXTRA_ORIGINATING_WINDOW_ID =
+            "org.chromium.chrome.browser.ui.searchactivityutils.originating_window_id";
+
     // Only alphanumeric characters, dots and dashes.
     // Must be at least 2 characters long, and begin and end with an alphanumeric character.
     String REFERRER_VALIDATION_REGEX = "^[a-zA-Z0-9][a-zA-Z0-9._-]*[a-zA-Z0-9]$";

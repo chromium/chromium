@@ -695,7 +695,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             new TabbedMismatchedIndicesHandler(
                     this::getOnCreateTimestampMs, !MultiWindowUtils.isMultiInstanceApi31Enabled());
     private final SearchActivityClient mHubSearchClient =
-            new SearchActivityClientImpl(this, IntentOrigin.HUB);
+            new SearchActivityClientImpl(this, IntentOrigin.HUB, this::getCurrentInstanceId);
     private final OneshotSupplierImpl<SystemBarColorHelper> mBottomChinSupplier =
             new OneshotSupplierImpl<>();
     private final OneshotSupplierImpl<SystemBarColorHelper> mTopScalpSupplier =
@@ -4560,6 +4560,16 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     /** Returns the allocated windowId of the activity. */
     public int getWindowId() {
         return mWindowId;
+    }
+
+    /**
+     * Returns the instance ID of this window, or {@link TabWindowManager#INVALID_WINDOW_ID} when
+     * multi-instance is not supported.
+     */
+    private @WindowId int getCurrentInstanceId() {
+        return mMultiInstanceManager != null
+                ? mMultiInstanceManager.getCurrentInstanceId()
+                : INVALID_WINDOW_ID;
     }
 
     private void logIntentInfo(Intent intent) {
