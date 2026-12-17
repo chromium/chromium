@@ -49,6 +49,8 @@ source_set("runtime_dispatcher") {
     "eg_mcp_object_store.mm",
     "eg_mcp_runtime_dispatcher.h",
     "eg_mcp_runtime_dispatcher.mm",
+    "eg_mcp_value_marshaling.h",
+    "eg_mcp_value_marshaling.mm",
   ]
   public_deps = [ ":eg_app_support+eg2" ]
   deps = [ "//base" ]

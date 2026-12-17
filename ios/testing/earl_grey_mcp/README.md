@@ -202,7 +202,8 @@ and `//ios/testing/earl_grey/` tool surface:
   `NSInvocation` calls to the main thread of the host application process.
 - **Scalar, C-String, Selector & Struct Marshaling**: `EGMCPRuntimeDispatcher`
   reads the Objective-C runtime type encoding of every parameter and return
-  value and converts between JSON and native values:
+  value and converts between JSON and native values, using the helpers in
+  `eg_mcp_value_marshaling.h`:
   - `BOOL`, integer, and floating-point scalars map to JSON booleans and
     numbers.
   - `const char*` and `SEL` map to JSON strings; JSON `null` stands for a null
