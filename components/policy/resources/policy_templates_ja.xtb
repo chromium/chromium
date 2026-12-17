@@ -734,6 +734,7 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
       このポリシーはサポートが終了しています。代わりに <ph name="DEVICE_PRINTERS_POLICY_NAME" /> を使用してください。</translation>
 <translation id="1509692106376861764">このポリシーは <ph name="PRODUCT_NAME" /> バージョン 29 で廃止されました。</translation>
 <translation id="1509839615768187049">組み込みの DNS クライアントを常に使用する</translation>
+<translation id="1511498704766927420"><ph name="CLASS_TOOLS_NAME" /> セッション イベントを報告しない</translation>
 <translation id="1514888685242892912"><ph name="PRODUCT_NAME" /> を有効にする</translation>
 <translation id="1514959848081381646">このポリシーでは、アドレスバーと新しいタブページの検索ボックスに Google AI モードを統合するかどうかを制御します。
 
@@ -9841,6 +9842,7 @@ EphemeralNetworkPolicies 機能がデフォルトで有効になると、この�
 
       このポリシーを未設定のままにした場合、<ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> ポリシーは適用されますが、ユーザーはこの設定を変更できます。</translation>
 <translation id="7238335422094660594"><ph name="UIA_NAME" /> プロバイダを有効にする。</translation>
+<translation id="7239488312666138853"><ph name="CLASS_TOOLS_NAME" /> セッション イベントを報告する</translation>
 <translation id="7241007908714447207">独立したウェブアプリのオリジンにスマートカード リーダーへの接続のリクエストを許可する。</translation>
 <translation id="7241016798422122577">ログイン画面でフェイスナビを有効にする</translation>
 <translation id="7244600351241637530">この設定を有効にした場合、スマートフォン ハブをすでにオプトインしているユーザーは、スマートフォンで最近撮影した写真と動画を ChromeOS 上で表示およびダウンロードできます。この設定を無効にした場合、ユーザーはこの機能を使用できません。<ph name="PHONE_HUB_ALLOWED_POLICY_NAME" /> ポリシーを無効にした場合も、ユーザーはこの機能を使用できません。このポリシーを未設定のままにした場合、デフォルトでは、企業の管理対象ユーザーと管理対象外ユーザーのいずれもこの機能を使用できます。</translation>
@@ -11001,6 +11003,13 @@ Topics API のサポート終了により、このポリシーは <ph name="PROD
 <translation id="8050080920415773384">ネイティブ印刷</translation>
 <translation id="8056237304861875584">スマートフォン ハブの作業の継続を有効にできるようにします。</translation>
 <translation id="8056273037819805106"><ph name="PRODUCT_OS_NAME" /> のログイン認証情報を管理対象プロキシのネットワーク認証に使用する。</translation>
+<translation id="8056285250219133363">関連付けられたユーザーの <ph name="CLASS_TOOLS_NAME" /> セッションの開始イベントと終了イベントを報告します。
+
+このポリシーを True に設定すると、ユーザーが生徒として参加している <ph name="CLASS_TOOLS_NAME" /> セッションの開始時と終了時にイベントが報告されます。各イベントには、セッション ID、<ph name="CLASS_TOOLS_NAME" /> サーバーによって記録されたセッション開始時刻、スケジュールされたセッション継続時間が含められます。終了イベントには、セッションが終了した理由（教師による終了、予定時間の経過、終了前のユーザーのログアウトなど、）も含められます。
+
+このポリシーを False に設定するか未設定のままにした場合、<ph name="CLASS_TOOLS_NAME" /> セッション イベントは報告されません。
+
+このポリシーは、<ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" /> ポリシーによって <ph name="CLASS_TOOLS_NAME" /> が生徒として有効化されているユーザーにのみ適用されます。</translation>
 <translation id="8056800559672904373">管理対象アカウントを予備のアカウントのないメイン アカウントのみとする（プロフィールの作成時に既存の閲覧データをインポートできる）</translation>
 <translation id="8059164285174960932">リモート アクセス クライアントが認証トークンを取得する URL</translation>
 <translation id="8059262352692096329">URL パターンのリストを指定します。このリストのパターンと一致するオリジンのウェブサイトで発行されたローカル デバイスへのネットワーク リクエストに対して、<ph name="LOCAL_NETWORK_ACCESS" /> のチェックを行いません。
@@ -12751,6 +12760,13 @@ HTTPS 優先モードは、初期設定では厳格モードまたはバラン�
       このポリシーを無効に設定すると、そのような拡張機能の <ph name="PRODUCT_NAME" /> への新規インストールと更新は許可されなくなります。このポリシーは、<ph name="PRODUCT_NAME" /> 78 以降では機能しません。
 
       このポリシーを未設定のままにした場合、<ph name="PRODUCT_NAME" /> 73～75 では有効になり、<ph name="PRODUCT_NAME" /> 76 と 77 では無効になります。</translation>
+<translation id="93970466163985958">このポリシーを有効に設定するか未設定のままにした場合、<ph name="PRODUCT_NAME" /> で WPAD（ウェブプロキシ自動検出）の最適化が有効になります。
+
+      このポリシーを無効に設定した場合、WPAD の最適化は無効になり、DNS ベースの WPAD サーバーに対する <ph name="PRODUCT_NAME" /> の待機間隔が長くなります。
+
+      このポリシーを設定したかどうかに関係なく、ユーザーは WPAD の最適化設定を変更できません。
+
+      <ph name="ANDROID_NAME" /> では、このポリシーは、プロキシの自動検出がオンになっている場合（<ph name="PROXY_SETTINGS_POLICY_NAME" /> ポリシーなどを使用）にのみ有効になります。</translation>
 <translation id="93985900824506396">TLS の 3DES 暗号スイートが無効になります</translation>
 <translation id="940706688964479124">ダウンロード後に自動的に開くファイル形式のリスト</translation>
 <translation id="942977875497446094">ログイン時にブラウザを自動起動する</translation>

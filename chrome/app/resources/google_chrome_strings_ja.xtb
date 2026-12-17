@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Chrome アプリを入手</translation>
 <translation id="1919130412786645364">Chrome へのログインを許可する</translation>
 <translation id="1925069572871307609">今後、Google Chrome のアップデートを受信するには、Windows 10 バージョン 1809 以降が必要となります。このパソコンでは、古いバージョンの Windows 10 が使用されています。</translation>
+<translation id="196082935038228643">Chrome のアカウントを <ph name="USER_EMAIL" /> に戻しますか？</translation>
 <translation id="1975069140856174874">次回 <ph name="DEVICE_TYPE" /> で Chrome を開いたときに、Google の最高の安全機能を使用するよう促すメッセージが表示されます。</translation>
 <translation id="1975400514743766362"><ph name="DEVICE_TYPE" /> の Chrome アプリで、Google の安全機能を外出先でも利用できます</translation>
 <translation id="1979600810166324878">iOS 版 Chrome のセーフ ブラウジング保護強化機能により、外出先で安全に使用できます</translation>
@@ -182,6 +183,7 @@
 <translation id="2747021967398957654">{count,plural, =1{Chrome データの一部が Google アカウントにまだ保存されていません。数分待ってからログアウトしてください。今すぐログアウトすると、このデータ（1 個のアイテム）は削除されます。}other{Chrome データの一部が Google アカウントにまだ保存されていません。数分待ってからログアウトしてください。今すぐログアウトすると、このデータ（{count} 個のアイテム）は削除されます。}}</translation>
 <translation id="2753623023919742414">クリックして検索</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{高度な保護機能を使用している場合は、アップデートを適用するために Chrome を再起動する必要があります}=1{高度な保護機能を使用している場合は、アップデートを適用するために Chrome を再起動する必要があります。シークレット ウィンドウは、再起動後は自動的には開きません。}other{高度な保護機能を使用している場合は、アップデートを適用するために Chrome を再起動する必要があります。現在開いている # 個のシークレット ウィンドウは、再起動後は自動的には開きません。}}</translation>
+<translation id="2774258043933839337">Chrome で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、タブレットで前回の続きから作業を再開できなくなります。</translation>
 <translation id="2797864378188255696"><ph name="USER_EMAIL" /> で Gmail や YouTube などの Google サービスにログインするときに、同じアカウントで Chrome に自動的にログインできます</translation>
 <translation id="2799162042226656283">Chrome</translation>
 <translation id="2799223571221894425">再起動</translation>
@@ -216,6 +218,7 @@
 <translation id="304285957253771186">警告: 拡張機能による閲覧履歴の記録を Google Chrome で停止することはできません。アイソレート モードでこの拡張機能を無効にするには、このオプションの選択を解除してください。</translation>
 <translation id="3045032126857188731">翻訳先の言語: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">フィードバック ダイアログを閉じる</translation>
+<translation id="3053451595142418545">Chrome で両方のアカウントを使用するには、新しいプロファイルを作成してください。</translation>
 <translation id="306179102415443347">ショートカットを使用して Google パスワード マネージャーにすばやくアクセスできます。ショートカットはパソコンのホーム画面やアプリ ランチャーに移動できます。</translation>
 <translation id="3065168410429928842">Chrome タブ</translation>
 <translation id="3080151273017101988">Google Chrome を閉じた際にバックグラウンド アプリの処理を続行する</translation>
@@ -318,6 +321,7 @@
 <translation id="4103543596018881622">「Chrome で Google 検索」をツールバーに固定しました。</translation>
 <translation id="4110895483821904099">新しい Chrome プロファイルの設定</translation>
 <translation id="4111566860456076004">Chrome では、この拡張機能の提供元を確認できないため、安全でない可能性があります。アクセスしたサイトでユーザーデータ（個人情報を含む）が参照、変更されないように、Chrome からこの拡張機能を削除してください。</translation>
+<translation id="4148337376737923185">Google サービス全体で閲覧履歴を他のデータと関連付けて使用する方法を管理します。よりパーソナライズされたサービスを利用するには、[ウェブとアプリのアクティビティ] をオンにして、Chrome の履歴とアクティビティを含めます。</translation>
 <translation id="4148957013307229264">インストール中...</translation>
 <translation id="4149882025268051530">インストーラー アーカイブを解凍できませんでした。Google Chrome をダウンロードし直してください。</translation>
 <translation id="415112847282352845">すべてのデバイスでアドレスやその他の設定を使用するには、Chrome にログインしてください。このアドレスは、ログイン後に Google アカウントに保存されます。</translation>
@@ -353,6 +357,7 @@
 <translation id="4440999670272408191">これらはいつでも削除できます。サイトや機能で必要になった場合、Chrome がこれらを自動的に再ダウンロードすることがあります。</translation>
 <translation id="4450664632294415862">Chrome - ネットワークにログイン - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Google Chrome で別の処理が行われています。しばらくしてからもう一度お試しください。</translation>
+<translation id="4486932506039159635">Chrome で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のデバイスで前回の続きから作業を再開できなくなります。</translation>
 <translation id="4493028449971051158">起動エラー: 管理者としてインストーラを実行してください。</translation>
 <translation id="4501471624619070934">お住まいの国ではアクセスが制限されているため、インストールに失敗しました。</translation>
 <translation id="4501839397124711198">サイドパネルに Google 検索を固定して、ブラウジング中に質問できます</translation>
@@ -365,6 +370,7 @@
 <translation id="4608435347866444037">Google レンズでこの画像を検索する</translation>
 <translation id="4624065194742029982">Chrome のシークレット モード</translation>
 <translation id="4680828127924988555">インストールをキャンセル</translation>
+<translation id="4708752532105362423">Chrome で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、スマートフォンで前回の続きから作業を再開できなくなります。</translation>
 <translation id="4720851490453439956">Google Updater 内部サービス</translation>
 <translation id="4724676981607797757">サポートされていないプロトコル エラーが発生したため、インストールできませんでした。</translation>
 <translation id="4728575227883772061">原因不明のエラーによりインストールが失敗しました。実行中の Google Chrome を終了してからやり直してください。</translation>
@@ -398,6 +404,7 @@
 <translation id="5003967926796347400">[Google パスワード マネージャー] をクリックします</translation>
 <translation id="5043786843026425788">Chrome で Google レンズを使用して検索する方法を確認</translation>
 <translation id="504867494566807945">他のアプリから Chrome でリンクを開くことができます。Chrome はタスクバーに固定され、簡単にアクセスできます。</translation>
+<translation id="5063105938851626283">Chrome で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のパソコンで前回の続きから作業を再開できなくなります。</translation>
 <translation id="507983337152787026">Google 検索で新しいスレッドを開始</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{高度な保護機能を使用している場合は、アップデートを適用するために Chrome を再起動する必要があります。シークレット ウィンドウまたはアイソレート ウィンドウが開いていますが、再起動後は自動的には開きません。}other{高度な保護機能を使用している場合は、アップデートを適用するために Chrome を再起動する必要があります。プロファイル全体で # 個のシークレット ウィンドウとアイソレート ウィンドウが開いていますが、再起動後は自動的には開きません。}}</translation>
 <translation id="5105120510934353742">今後、Google Chrome のアップデートを受信するには、macOS 13 以降が必要となります。このコンピュータでは macOS 12 が実行されています。</translation>
@@ -564,6 +571,7 @@
 <translation id="6532945796722480006">Gemini in Chrome Canary を開く</translation>
 <translation id="6539493053177300926">Chrome を最小化している場合でも、デバイスのさまざまな場所から Gemini in Chrome にすばやくアクセスできます。</translation>
 <translation id="6556755379298048869">キーボード ショートカットを使用して検索します。</translation>
+<translation id="6568596721337235845">Chrome で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のデバイスで前回の続きから作業を再開できなくなります。</translation>
 <translation id="6585124893636629274">Gemini in Chrome を閉じる</translation>
 <translation id="659498884637196217">このデバイスの Google パスワード マネージャー</translation>
 <translation id="6612152958212564387">使用統計情報と障害レポートを Google に送信していません。<ph name="BEGIN_LINK" />管理<ph name="END_LINK" /></translation>

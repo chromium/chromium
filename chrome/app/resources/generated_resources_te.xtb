@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">మీ Google Drive ఖాతాలో డేటాను స్టోరేజ్‌ చేయండి</translation>
 <translation id="1286901453440314450">విశ్వసించలేని సర్టిఫికెట్‌లు</translation>
 <translation id="1288235441231062220"><ph name="MAX_CHARS" /> క్యారెక్టర్‌ల పరిమితిని చేరుకున్నారు</translation>
+<translation id="1291216973208695748">మరింత ఫీడ్‌బ్యాక్ ఇవ్వండి</translation>
 <translation id="1293556467332435079">Files</translation>
 <translation id="12951065153783848">మీ సంస్థ మీ ఖాతాను మేనేజ్ చేస్తుంది</translation>
 <translation id="129553762522093515">ఇటీవల మూసివేయబడినవి</translation>
@@ -3962,6 +3963,7 @@
 <translation id="5240247138804326767">స్ప్లిట్ వీక్షణను అమర్చండి</translation>
 <translation id="5241361816687301119">&amp;ఐసోలేటెడ్ విండోలో తెరవండి</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> ఖాతాకు సింక్ చేస్తోంది</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />‌లో హిస్టరీ సింక్ ఆఫ్‌లో ఉంది</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> క్రాష్ అయ్యింది. యాప్‌ పునఃప్రారంభించడానికి ఈ బెలూన్‌ను క్లిక్ చేయండి.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" />‌ను ఎంచుకోండి</translation>
 <translation id="524751727772074981">Chromeలో Geminiతో, మీరు ఎక్కడ ఉన్నా సరే, ఏదైనా అడగండి</translation>
@@ -5287,6 +5289,7 @@
 <translation id="6738180164164974883">థర్డ్-పార్టీ కుక్కీలను సెట్ చేయడానికి అనుమతించండి</translation>
 <translation id="6739153164244375709">Gemini హోస్ట్ రెండరర్</translation>
 <translation id="6739923123728562974">డెస్క్‌టాప్ షార్ట్‌క‌ట్‌ను చూపు</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 నిమి}other{# నిమి}}</translation>
 <translation id="6744397361782514824">ఎడమ వీక్షణతో స్వాప్ చేయండి</translation>
 <translation id="6745569635660688171">ప్రాంతాన్ని ఎంచుకుని స్క్రీన్‌షాట్ తీయండి</translation>
 <translation id="6746124502594467657">క్రిందికి తరలించు</translation>
@@ -5664,6 +5667,7 @@
 <translation id="7130680050151101667">ఈ కార్డ్‌ను చూపవద్దు</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> మరియు <ph name="WEBSITE_3" />లోని మీ డేటాను చదవండి</translation>
 <translation id="713122686776214250">పే&amp;జీని జోడించండి...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{విండో · 1 ట్యాబ్}other{విండో · # ట్యాబ్‌లు}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise మీకు సైట్‌లను నావిగేట్ చేయడంలో, ఫారమ్‌లను ఫిల్ చేయడంలో లేదా మీరు ఇచ్చే ఇతర టాస్క్‌లను చేయడంలో సహాయపడుతుంది.</translation>
 <translation id="7134227297966612037">ఈ పేజీ వివరాల గురించి అడగండి</translation>
 <translation id="7134951043985383439">ప్రమాదకరమైన ఫైల్‌ను డౌన్‌లోడ్ చేశారు</translation>
@@ -6079,6 +6083,7 @@
 <translation id="7568014768212280234">మీ ట్యాబ్ గ్రూప్ నిండిపోయింది, కొత్త మెంబర్‌లు లింక్‌తో చేరలేరు</translation>
 <translation id="756876171895853918">అవతార్‌ను అనుకూలంగా మార్చండి</translation>
 <translation id="7568790562536448087">అప్‌డేట్ చేస్తోంది</translation>
+<translation id="7569074589409043705">ఫీడ్‌బ్యాక్‌ను రాయండి</translation>
 <translation id="7569983096843329377">నలుపు</translation>
 <translation id="7573594921350120855">వీడియో చాటింగ్ వంటి కమ్యూనికేషన్ ఫీచర్‌ల కోసం సాధారణంగా సైట్‌లు మీ వీడియో కెమెరాను ఉపయోగించుకుంటాయి</translation>
 <translation id="7576690715254076113">పోగు చేయు</translation>
@@ -6226,6 +6231,7 @@
 <translation id="7744047395460924128">మీ ప్రింటింగ్ హిస్టరీని చూడండి</translation>
 <translation id="7744192722284567281">డేటా ఉల్లంఘనలో కనుగొనబడింది</translation>
 <translation id="7745554356330788383">ఈ సైట్‌లో "<ph name="EXTENSION_NAME" />" కోసం మీ అప్‌డేట్ చేయబడిన సెట్టింగ్‌లను వర్తింపజేయడానికి ఈ పేజీని రీలోడ్ చేయండి</translation>
+<translation id="7746547737780904959">ప్రీసెట్‌లు</translation>
 <translation id="7750228210027921155">చిత్రంలో చిత్రం</translation>
 <translation id="7751260505918304024">అన్నీ చూపించు</translation>
 <translation id="7752832973194460442">Android యాప్ సమాచారం</translation>
@@ -6467,6 +6473,7 @@
 <translation id="8014154204619229810">అప్‌డేటర్ ప్రస్తుతం అమలులో ఉంది. మళ్లీ చెక్ చేయడానికి ఒక నిమిషం తర్వాత రిఫ్రెష్ చేయండి.</translation>
 <translation id="8015021949830563076">ఈ ఫీచర్ AIని ఉపయోగిస్తుంది, ఇది ఇంకా ప్రారంభ స్థాయి అభివృద్ధి దశలోనే ఉంది, కాబట్టి ఇది నూటికి నూరు పాళ్లు ఖచ్చితంగా ఉంటుందని చెప్పలేము</translation>
 <translation id="8017679124341497925">షార్ట్‌కట్ ఎడిట్ చేయబడింది</translation>
+<translation id="8018192911041116887">ట్యాబ్‌లను షేర్ చేయండి</translation>
 <translation id="8018298733481692628">ఈ ప్రొఫైల్‌ను తొలగించాలా?</translation>
 <translation id="8018313076035239964">వెబ్‌‍సైట్‌లు ఉపయోగించగల సమాచారాన్ని మరియు అవి మీకు చూపగల కంటెంట్‌ను నియంత్రించండి</translation>
 <translation id="801927266093816478">సైట్‌లు కుక్కీలను, మీ డేటాను ఎలా ఉపయోగిస్తాయో మేనేజ్ చేయండి</translation>

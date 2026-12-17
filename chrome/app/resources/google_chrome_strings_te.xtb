@@ -128,6 +128,7 @@
 <translation id="2139300032719313227">ChromeOSను రీస్టార్ట్ చేయండి</translation>
 <translation id="2147218225094845757">సైడ్ ప్యానెల్‌ను దాచండి</translation>
 <translation id="2151406531797534936">దయచేసి Chromeను ఇప్పుడే మళ్ళీ ప్రారంభించండి</translation>
+<translation id="2156074900444679177">Chrome (కెనరీ)తో సెర్చ్ చేయండి</translation>
 <translation id="2163089732491971196">మీ Google ఖాతాలోని Chrome డేటాను ఉపయోగించడానికి, అందులో డేటాను సేవ్ చేయడానికి, మీ రహస్య పదబంధాన్ని ఎంటర్ చేయండి</translation>
 <translation id="2170098639895543546">పేజీలో ఏదైనా ఎంచుకోండి</translation>
 <translation id="2174917724755363426">ఇన్‌స్టాలేషన్ పూర్తి కాలేదు. మీరు ఖచ్చితంగా రద్దు చేయాలనుకుంటున్నారా?</translation>
@@ -652,6 +653,7 @@
 <translation id="7419819959108735624">Google Lensతో సెర్చ్ చేయడానికి ఏదైనా ఎంచుకోండి</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{ఒకటి లేదా అంతకంటే ఎక్కువ Chrome ఎక్స్‌టెన్షన్‌లు 1 USB డివైజ్‌ను యాక్సెస్ చేస్తున్నాయి}=1{1 USB డివైజ్ ఒకటి లేదా అంతకంటే ఎక్కువ Chrome ఎక్స్‌టెన్షన్‌ల ద్వారా యాక్సెస్ చేయబడుతోంది}other{ఒకటి లేదా అంతకంటే ఎక్కువ Chrome ఎక్స్‌టెన్షన్‌లు # USB డివైజ్‌లను యాక్సెస్ చేస్తున్నాయి}}</translation>
 <translation id="7426611252293106642">Google Chromeకు ఇక ఈ Linux డిస్ట్రిబ్యూషన్‌లో సపోర్ట్ లేనందున అది సరిగ్గా పని చేయకపోవచ్చు</translation>
+<translation id="7428739545490884944">Chrome (బీటా)తో సెర్చ్ చేయండి</translation>
 <translation id="7437998757836447326">Chrome నుండి సైన్ అవుట్ చేయండి</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chromeను 1 నిమిషం పాటు ఉపయోగించనప్పుడు, మీ సంస్థ ఆటోమేటిక్‌గా దాన్ని మూసివేస్తుంది.}other{Chromeను # నిమిషాల పాటు ఉపయోగించనప్పుడు, మీ సంస్థ ఆటోమేటిక్‌గా దాన్ని మూసివేస్తుంది.}}</translation>
 <translation id="7450541714075000668">టెక్స్ట్ కాపీ చేయబడింది</translation>
@@ -778,6 +780,7 @@
 <translation id="8496177819998570653">Google Password Manager</translation>
 <translation id="8498858610309223613">Google Chromeకి సంబంధించిన ప్రత్యేక భద్రతా అప్‌డేట్ వర్తింపజేయబడింది. ఇప్పుడే పునఃప్రారంభించండి, మేము మీ ట్యాబ్‌లను పునరుద్ధరిస్తాము.</translation>
 <translation id="8502181052659370">Google Lensతో ఈ ట్యాబ్‌ను సెర్చ్ చేయండి</translation>
+<translation id="8510716236965023037">Chrome (డెవలపర్)తో సెర్చ్ చేయండి</translation>
 <translation id="8520489851087523435">Google Search సైడ్ ప్యానెల్‌ను మళ్లీ తెరవండి</translation>
 <translation id="8521348052903287641">mDNS ట్రాఫిక్‌ను అనుమతించడానికి Google Chrome డెవలపర్ కోసం ఇన్‌బౌండ్ నియమం.</translation>
 <translation id="852529348814672339">Chromeను ఈ భాషలో డిస్‌ప్లే చేయండి</translation>

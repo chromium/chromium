@@ -633,6 +633,7 @@
 <translation id="1677306805708094828"><ph name="EXTENSION_TYPE_PARAMETER" /> を追加できません</translation>
 <translation id="1678849866171627536">スキャンに失敗しました。このファイルはウイルスや不正なソフトウェアの可能性があります。</translation>
 <translation id="1679068421605151609">デベロッパー ツール</translation>
+<translation id="1680276953419215057">他のパソコンのアカウント用のプロファイルを作成する</translation>
 <translation id="1682195225331129001">今すぐ試す</translation>
 <translation id="1682548588986054654">新規シークレット ウインドウ</translation>
 <translation id="1682867089915960590">カーソル ブラウジングをオンにしますか？</translation>
@@ -888,6 +889,7 @@
 <translation id="1949332606889020901">クラッシュ ID</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" />（<ph name="MEMORY_LIVE" /> アクティブ）</translation>
 <translation id="1949980990364952348">アプリ名</translation>
+<translation id="1950875465199125152">タブバーを右クリックして [タブを縦方向に表示] を選択すると、タブを横側に戻すことができます</translation>
 <translation id="1951823516285577843">代わりの拡張機能を探す</translation>
 <translation id="1953626242273481999">リモート デバッグを許可しますか？</translation>
 <translation id="1953796913175502363">仕事用プロフィールの設定</translation>
@@ -2752,6 +2754,7 @@
 <translation id="3920938867981797493">アップデータ ポリシー</translation>
 <translation id="3921132130819999051">Chrome のブラウジング サポート</translation>
 <translation id="3922823422695198027"><ph name="APP_NAME" /> と同じリンクを開くよう設定されているアプリが複数あります。設定を変更すると、<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" />、<ph name="APP_NAME_4" /> で対応リンクを開けなくなります。</translation>
+<translation id="3922981856298530337">元に戻す</translation>
 <translation id="3923676227229836009">このページはファイルの表示が許可されています</translation>
 <translation id="3923958273791212723">パフォーマンスの問題に関するアラート</translation>
 <translation id="3924487862883651986">セーフ ブラウジングに URL を送信して安全性を確認します。また、新たな脅威を発見するため、ページ、ダウンロード、拡張機能のアクティビティ、システム情報の一部のサンプルも送信します。ログイン時には、このデータを一時的に Google アカウントにリンクして、すべての Google アプリを安全に利用できるように保護します。</translation>
@@ -2987,6 +2990,7 @@
 <translation id="4206585797409671301">リクエストの表示を許可するウェブサイト</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" />（<ph name="LAST_ACTIVE_TIME" />）</translation>
 <translation id="4207932031282227921">権限がリクエストされました。対応するには、F6 キーを押してください</translation>
+<translation id="4208735142505895994"><ph name="USER_EMAIL" /> のプロファイルを作成しました。このメニューでプロファイルを切り替えることができます。</translation>
 <translation id="4209092469652827314">大</translation>
 <translation id="4209247656298167054">更新なし</translation>
 <translation id="4209251085232852247">オフになっています</translation>
@@ -3045,6 +3049,7 @@
 <translation id="4265517943561857930">上のサイトのミュートを解除</translation>
 <translation id="426564820080660648">アップデートの有無を確認するには、イーサネット、Wi-Fi、またはモバイル データを使用してください。</translation>
 <translation id="426652736638196239">この IBAN はこのデバイスにのみ保存されます</translation>
+<translation id="4266880267902413153">オンにすると、データが Google アカウント（<ph name="EMAIL" />）に保存され、すべてのデバイスで使用できるようになります。オフにすると、データはこのデバイスのみに保存されます。</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{パスワードは見つかりませんでした}=1{1 件の結果が見つかりました}other{{COUNT} 件の結果が見つかりました}}</translation>
 <translation id="4268168858499812335">利用可能なサイトのショートカット</translation>
 <translation id="4268516942564021145">お使いのアカウントではこの設定は使用できません。</translation>
@@ -3520,6 +3525,7 @@
 <translation id="4777866634702576038">タブグループを削除しますか？</translation>
 <translation id="4778630024246633221">証明書マネージャ</translation>
 <translation id="4778653490315793244">コンテンツはまだありません</translation>
+<translation id="4778654838507641640">他のパソコンのアカウントに変更する</translation>
 <translation id="4779083564647765204">ズーム</translation>
 <translation id="4779136857077979611">おにぎり</translation>
 <translation id="4780321648949301421">ページを別名で保存...</translation>
@@ -3693,6 +3699,7 @@
 <translation id="4954652437333037880">ファイル</translation>
 <translation id="4954831709600868883"><ph name="TEXT" /> について質問する</translation>
 <translation id="4956593309300508411">共有を停止しますか？</translation>
+<translation id="4957834029862932650">お使いの他のパソコンで、より多くの情報が保存されている別のアカウントが使用されています。このアカウントをこのパソコンに移行するには、新しいウィンドウでプロファイルを作成してください。現在のタブは開いたままになります。</translation>
 <translation id="4958009531430054995">このデバイスのフォルダにのみ保存しますか？</translation>
 <translation id="4958931830785526368">下のサイトをミュート</translation>
 <translation id="4959262764292427323">パスワードは Google アカウントに保存されるため、どのデバイスからでも使用できます</translation>
@@ -3728,6 +3735,7 @@
 <translation id="4994754230098574403">設定しています</translation>
 <translation id="4995676741161760215">オン、拡張機能が有効</translation>
 <translation id="4996127101220660414">お使いのスマートフォンで、より多くの情報が保存されている別のアカウントが使用されています。このパソコンでもそのアカウントを使用できます。現在のタブは開いたままになります。</translation>
+<translation id="4996607983523315798">元に戻す</translation>
 <translation id="4997086284911172121">インターネットに接続されていません。</translation>
 <translation id="4999850761179946438">この画像について Gemini に質問</translation>
 <translation id="5001526427543320409">サードパーティ Cookie</translation>
@@ -4029,6 +4037,7 @@
 <translation id="5340787663756381836">検索と編集(&amp;F)</translation>
 <translation id="534449933710420173">名前のないフォルダ</translation>
 <translation id="5345916423802287046">ログイン時にアプリを開く</translation>
+<translation id="5346502268358693029">オンにすると、データが Google アカウント（<ph name="EMAIL" />）に保存され、すべてのデバイスで使用できるようになります。オフにすると、データはこのデバイスのみに保存されます。ChromeOS の同期オプションについては、<ph name="LINK_BEGIN" />ChromeOS の設定<ph name="LINK_END" />をご覧ください。</translation>
 <translation id="5350116201946341974">気まぐれ</translation>
 <translation id="535123479159372765">他のデバイスからテキストがコピーされました</translation>
 <translation id="5352257124367865087">サイトの権限を管理</translation>
@@ -4617,6 +4626,7 @@
 <translation id="6022659036123304283">Chrome を自分用にカスタマイズ</translation>
 <translation id="6024317249717725918"><ph name="VISUAL_SEARCH_PROVIDER" /> で動画フレームを検索(&amp;S)</translation>
 <translation id="6025215716629925253">スタック トレース</translation>
+<translation id="6025847581686394662">タブのコンテキスト メニューを開いて [タブを縦方向に表示] を選択すると、タブを横側に移動できます</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> - USB デバイスに接続されています</translation>
 <translation id="6027945736510816438">もしかして: <ph name="WEBSITE" /></translation>
 <translation id="6028117231645531007">指紋を追加</translation>
@@ -4779,6 +4789,7 @@
 <translation id="6200780647297916498">タブの位置</translation>
 <translation id="6201345951596836663">リンクをコピーしました</translation>
 <translation id="6203247599828309566">このサイトでパスワードのメモを保存しました。メモを表示するには、鍵アイコンをクリックします。</translation>
+<translation id="6205807433466016885">タブバーを右クリックして [タブを縦方向に表示] を選択すると、タブを横側に戻すことができます</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - マイク録音</translation>
 <translation id="6206199626856438589">開いているタブを含め、表示されたサイトからログアウトします</translation>
 <translation id="6206311232642889873">画像をコピー(&amp;Y)</translation>
@@ -5837,6 +5848,7 @@
 <translation id="7328162502911382168">（<ph name="COUNT" />）</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 件のブックマークがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウントに保存してください。}other{{BOOKMARK_COUNT} 件のブックマークがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウントに保存してください。}}</translation>
 <translation id="7328867076235380839">無効な組み合わせです</translation>
+<translation id="7329498115253166766">お使いの他のパソコンで、より多くの情報が保存されている別のアカウントが使用されています。このパソコンでもそのアカウントを使用できます。現在のタブは開いたままになります。</translation>
 <translation id="733058866272972585">このサイトでは、識別子の使用と保護されたコンテンツの再生がブロックされています。</translation>
 <translation id="7332618715997319332">開始しました</translation>
 <translation id="7335974957018254119">スペルチェックを使用する言語</translation>
@@ -6113,6 +6125,7 @@
 <translation id="7627749368210392160">サイトはこの機能を使用して、ローカル ネットワーク上の他のデバイスにアクセスできます</translation>
 <translation id="7629206210984165492">控え目</translation>
 <translation id="7631887513477658702">この種類のファイルは常に開く(&amp;A)</translation>
+<translation id="7634098349019154859">ドライブを開く</translation>
 <translation id="7635048370253485243">管理者によって固定されています</translation>
 <translation id="7635733478696751470">右クリックして関連するタブをグループ化</translation>
 <translation id="7636175154537919400">右クリックすると、他のタブを一時的に非表示にできます</translation>
@@ -6430,6 +6443,7 @@
 <translation id="798779949890829624">この設定は管理者によって管理されています</translation>
 <translation id="7988355189918024273">ユーザー補助機能を有効にします</translation>
 <translation id="7992462686695281167">シークレット(&amp;I)</translation>
+<translation id="7995510082635820598">タブのコンテキスト メニューを開いて [タブを縦方向に表示] を選択すると、タブを横側に移動できます</translation>
 <translation id="7997826902155442747">プロセスの優先値</translation>
 <translation id="7998701048266085837">URL</translation>
 <translation id="7999229196265990314">次のファイルを作成しました:
@@ -6458,6 +6472,7 @@
 <translation id="8014154204619229810">現在アップデータを実行中です。しばらくしてから更新して、もう一度ご確認ください。</translation>
 <translation id="8015021949830563076">この機能は AI を使用していますが、開発の初期段階であり、常に適切な結果が得られるとは限りません</translation>
 <translation id="8017679124341497925">ショートカットを編集しました</translation>
+<translation id="8018192911041116887">タブを共有</translation>
 <translation id="8018298733481692628">このプロフィールを削除しますか？</translation>
 <translation id="8018313076035239964">ウェブサイトに使用を許可する情報や、表示してもよいコンテンツを管理します</translation>
 <translation id="801927266093816478">サイトによる Cookie とデータの使用方法を管理します</translation>
@@ -7286,6 +7301,7 @@
 <translation id="8904787158537906492">リンクをクリップボードにコピーしました</translation>
 <translation id="890518297681039136">不明な理由により、処理に失敗しました。</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> によりこのウェブサイトの安全なパスワードが作成されました</translation>
+<translation id="8905373190779815968">オンデバイス AI に関するフィードバックを送信</translation>
 <translation id="890616557918890486">ソースを変更</translation>
 <translation id="8909833622202089127">サイトで現在地が追跡されています</translation>
 <translation id="8911478306361447917">機能と拡張機能のショートカット</translation>
