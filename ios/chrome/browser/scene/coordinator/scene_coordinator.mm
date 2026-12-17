@@ -2758,7 +2758,7 @@ void DisplaySafariDataImportAfterClosingViews(
 
 - (void)startGeminiActorFirstRunWithCompletion:
     (void (^)(BOOL granted))completion {
-  CHECK(IsGeminiActorFREEnabled());
+  CHECK(IsGeminiActorEnabled());
   __weak __typeof(self) weakSelf = self;
   void (^coordinatorCompletion)(BOOL) = ^(BOOL success) {
     // Block to make sure `completion` is invoked whether the scene is active or

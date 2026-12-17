@@ -16,6 +16,7 @@
 #import "base/test/test_future.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_browser_agent.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
@@ -35,6 +36,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
@@ -103,6 +105,7 @@ class GeminiGatewayManagerTest : public PlatformTest {
         base::BindOnce(
             &std::make_unique<feature_engagement::test::MockTracker>));
     profile_ = std::move(builder).Build();
+    profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
@@ -145,6 +148,7 @@ class GeminiGatewayManagerTest : public PlatformTest {
     builder.AddTestingFactory(GeminiServiceFactory::GetInstance(),
                               std::move(gemini_service_factory));
     profile_ = std::move(builder).Build();
+    profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();

@@ -741,7 +741,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  const bool shouldSkipFRE = !IsGeminiActorFREEnabled() ||
+  const bool shouldSkipFRE = !ShouldForceGeminiActorFRE() &&
                              gemini::DidUserConsentToGeminiActor(_prefService);
   if (shouldSkipFRE) {
     [self handleCreateTaskRequest:request completionBlock:completionBlock];

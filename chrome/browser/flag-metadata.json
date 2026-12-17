@@ -5239,6 +5239,14 @@
     "expiry_milestone": 169
   },
   {
+    "name": "force-gemini-actor-fre",
+    "owners": [
+      "ginnyhuang@chromium.org",
+      "bling-alchemy-eng@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "force-high-performance-gpu",
     "owners": [ "petermcneeley@google.com", "fbeaufort@google.com"],
     "expiry_milestone": 165
@@ -5387,14 +5395,6 @@
     "name": "gemini-actor",
     "owners": [
       "nicolasmacbeth@google.com",
-      "bling-alchemy-eng@google.com"
-    ],
-    "expiry_milestone": 170
-  },
-  {
-    "name": "gemini-actor-fre",
-    "owners": [
-      "ginnyhuang@chromium.org",
       "bling-alchemy-eng@google.com"
     ],
     "expiry_milestone": 170

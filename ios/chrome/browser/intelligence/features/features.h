@@ -375,12 +375,6 @@ bool IsGeminiActorFormFactorSupported();
 // Returns true if Gemini actor is enabled (non-Duo iPhone only).
 bool IsGeminiActorEnabled();
 
-// Feature flag for enabling the Gemini Actor First Run Experience (FRE).
-BASE_DECLARE_FEATURE(kGeminiActorFRE);
-
-// Returns true if the Gemini Actor First Run Experience (FRE) is enabled.
-bool IsGeminiActorFREEnabled();
-
 // Parameter to enable or disable backgrounding in Gemini Actor.
 extern const char kGeminiActorBackgroundingParam[];
 
@@ -493,6 +487,14 @@ BASE_DECLARE_FEATURE(kBWGPromoConsent);
 // Feature flag to enable the ActorServiceLogging feature for debugging.
 BASE_DECLARE_FEATURE(kActorServiceLogging);
 bool IsActorServiceLoggingEnabled();
+
+// Feature flag to force showing the Gemini Actor First Run Experience (FRE)
+// regardless of prior consent, for debugging and testing.
+BASE_DECLARE_FEATURE(kForceGeminiActorFRE);
+
+// Returns true if the Gemini Actor FRE should be forced regardless of prior
+// consent.
+bool ShouldForceGeminiActorFRE();
 
 // Feature flag to enable the iOS bottom sheet migration.
 BASE_DECLARE_FEATURE(kIOSGeminiBottomSheetMigration);

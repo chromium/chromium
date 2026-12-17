@@ -147,6 +147,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
     profile_ = std::move(builder).Build();
+    profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
     actor_service_ = actor::ActorServiceFactory::GetForProfile(profile_.get());
     authentication_service_ =
         AuthenticationServiceFactory::GetForProfile(profile_.get());
@@ -3516,31 +3517,6 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
-// Tests that `dispatchCreateTaskRequest:completionBlock:` creates a task
-// directly without presenting the FRE when `kGeminiActorFRE` is disabled, even
-// if the user has not consented.
-TEST_F(GeminiActuationHandlerTest,
-       DispatchCreateTaskRequest_ActorFREDisabledDoesNotPresentFRE) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
-                                {kGeminiActorFRE});
-
-  id mock_gemini_handler = OCMProtocolMock(@protocol(GeminiCommands));
-  OCMReject([mock_gemini_handler
-      startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
-
-  GeminiActuationHandler* handler = CreateHandler();
-  handler.geminiHandler = mock_gemini_handler;
-  SendChatMessage(handler);
-  GeminiCreateTaskRequest* create_request =
-      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
-                                      conversationID:kTestConversationID];
-  EXPECT_TRUE(DispatchCreateTaskRequest(handler, create_request));
-  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler);
-  [handler disconnect];
-}
-
 // Tests that externally stopping an idle owned task (cancelled or failed) stops
 // the active Gemini response once with its conversation ID.
 TEST_F(GeminiActuationHandlerTest, StopGeminiResponse_ExternalStopWhileIdle) {
@@ -3867,11 +3843,7 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
  protected:
   void SetUp() override {
     GeminiActuationHandlerTest::SetUp();
-    fre_feature_list_.InitWithFeatures(
-        {kPageActionMenu, kActorTools, kGeminiActor, kGeminiActorFRE}, {});
-    if (!IsGeminiActorFREEnabled()) {
-      GTEST_SKIP() << "Gemini Actor FRE is not supported on this form factor.";
-    }
+    profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, false);
     mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
     handler_ = CreateHandler();
     handler_.geminiHandler = mock_gemini_handler_;
@@ -3915,15 +3887,14 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
         });
   }
 
-  base::test::ScopedFeatureList fre_feature_list_;
   id mock_gemini_handler_ = nil;
   GeminiActuationHandler* handler_ = nil;
   void (^captured_fre_completion_)(BOOL) = nil;
 };
 
 // Tests that `dispatchCreateTaskRequest:completionBlock:` fails without
-// creating a task when `kGeminiActorFRE` is enabled, the user has not
-// consented yet, and no `geminiHandler` is attached.
+// creating a task when the user has not consented yet and no `geminiHandler` is
+// attached.
 TEST_F(GeminiActuationHandlerActorFRETest, WithoutGeminiHandlerFails) {
   handler_.geminiHandler = nil;
   EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
@@ -3953,8 +3924,7 @@ TEST_F(GeminiActuationHandlerActorFRETest,
 }
 
 // Tests that `dispatchCreateTaskRequest:completionBlock:` immediately creates a
-// task without presenting the FRE when `kGeminiActorFRE` is enabled and the
-// user has already consented.
+// task without presenting the FRE when the user has already consented.
 TEST_F(GeminiActuationHandlerActorFRETest, WithConsentCreatesTask) {
   profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
   OCMReject([mock_gemini_handler_

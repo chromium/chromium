@@ -880,6 +880,12 @@ inline constexpr char kFetchDeviceAuthorizationKeysName[] =
 inline constexpr char kFetchDeviceAuthorizationKeysDescription[] =
     "Enables fetching device authorization keys for password manager passkeys.";
 
+inline constexpr char kForceGeminiActorFREName[] = "Force Gemini Actor FRE";
+inline constexpr char kForceGeminiActorFREDescription[] =
+    "When enabled, always presents the Gemini Actor FRE before starting a "
+    "task, overriding the user's stored consent state. For debugging and "
+    "testing.";
+
 inline constexpr char kForceStartupSigninPromoName[] =
     "Display the startup sign-in promo";
 inline constexpr char kForceStartupSigninPromoDescription[] =
@@ -903,12 +909,6 @@ inline constexpr char kFullscreenSmoothScrollingName[] =
 inline constexpr char kFullscreenSmoothScrollingDescription[] =
     "When enabled, the web view's insets are updated for scoll events. If "
     "disabled, the the web view's frame are updated.";
-
-inline constexpr char kGeminiActorFREName[] = "Gemini Actor FRE";
-inline constexpr char kGeminiActorFREDescription[] =
-    "When enabled, Gemini presents a half-sheet asking the user for consent "
-    "before starting a task for the first time; if the user does not consent, "
-    "the task will not be started. Requires Gemini Actor to be enabled.";
 
 inline constexpr char kGeminiActorName[] = "Gemini Actor";
 inline constexpr char kGeminiActorDescription[] = "Enables the Gemini Actor.";

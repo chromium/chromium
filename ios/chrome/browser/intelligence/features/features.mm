@@ -947,8 +947,6 @@ bool IsGeminiAureusForegroundQuotaRefreshEnabled() {
 
 BASE_FEATURE(kGeminiActor, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGeminiActorFRE, base::FEATURE_DISABLED_BY_DEFAULT);
-
 const char kGeminiActorBackgroundingParam[] = "backgrounding_enabled";
 
 BASE_FEATURE_PARAM(bool,
@@ -998,11 +996,6 @@ bool IsGeminiActorEnabled() {
   }
 
   return base::FeatureList::IsEnabled(kGeminiActor);
-}
-
-bool IsGeminiActorFREEnabled() {
-  return IsGeminiActorEnabled() &&
-         base::FeatureList::IsEnabled(kGeminiActorFRE);
 }
 
 bool IsGeminiActorBackgroundingEnabled() {
@@ -1150,6 +1143,12 @@ BASE_FEATURE(kBWGPromoConsent, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kActorServiceLogging, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsActorServiceLoggingEnabled() {
   return base::FeatureList::IsEnabled(kActorServiceLogging);
+}
+
+BASE_FEATURE(kForceGeminiActorFRE, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool ShouldForceGeminiActorFRE() {
+  return base::FeatureList::IsEnabled(kForceGeminiActorFRE);
 }
 
 BASE_FEATURE(kIOSGeminiBottomSheetMigration, base::FEATURE_DISABLED_BY_DEFAULT);
