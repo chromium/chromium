@@ -68,7 +68,10 @@ if (concurrent_links == -1) {
   } else if (is_win) {
     _args = [ "--mem_per_link_gb=10" ]
   } else if (is_mac) {
-    if (enable_dsyms) {
+    if (enable_dsyms || !is_component_build) {
+      # Non-component Mac links (such as unit_tests and browser_tests) take
+      # 5-9 GiB RSS each; 4 GiB/link oversubscribes unified RAM on multi-core
+      # Macs and causes heavy VM thrashing.
       _args = [ "--mem_per_link_gb=12" ]
     } else {
       _args = [ "--mem_per_link_gb=4" ]
