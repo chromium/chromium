@@ -54,6 +54,15 @@ class VIEWS_EXPORT MenuPreTargetHandlerAura
   bool ShouldCancelMenuForEvent(const ui::KeyEvent& event);
 
  private:
+  // Returns true if `event` targets a window that belongs neither to the
+  // menu's owner nor to the menu itself.
+  bool IsKeyEventForOtherWindow(const ui::KeyEvent& event);
+
+  // Returns true if `window1` and `window2` belong to the same top-level
+  // window, or if that can't be determined.
+  static bool IsInSameTopLevelWindow(const aura::Window* window1,
+                                     const aura::Window* window2);
+
   void Cleanup();
 
   raw_ptr<MenuController> controller_;

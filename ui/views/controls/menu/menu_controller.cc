@@ -1231,6 +1231,29 @@ void MenuController::OnFocusManagerDestroying(FocusManager* focus_manager) {
   submenu_focus_manager_observations_.RemoveObservation(focus_manager);
 }
 
+std::vector<Widget*> MenuController::GetMenuHostWidgets() {
+  // `state_` and `pending_state_` usually share the same root item.
+  std::vector<MenuItemView*> root_items;
+  auto add_root_item = [&root_items](MenuItemView* item) {
+    if (item) {
+      MenuItemView* root_item = item->GetRootMenuItem();
+      if (!std::ranges::contains(root_items, root_item)) {
+        root_items.push_back(root_item);
+      }
+    }
+  };
+  add_root_item(state_.item);
+  add_root_item(pending_state_.item);
+  for (const NestedState& nested_state : menu_stack_) {
+    add_root_item(nested_state.first.item);
+  }
+  std::vector<Widget*> widgets;
+  for (MenuItemView* root_item : root_items) {
+    CollectWidgets(root_item, &widgets);
+  }
+  return widgets;
+}
+
 void MenuController::SelectItemAndOpenSubmenu(MenuItemView* item) {
   CHECK(item, base::NotFatalUntil::M163);
   ScopedDeletionGuard guard(AsWeakPtr());

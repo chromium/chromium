@@ -57,6 +57,7 @@
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/events/test/test_event_handler.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -86,6 +87,7 @@
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/root_view.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_utils.h"
 
 #if BUILDFLAG(IS_OZONE)
@@ -105,6 +107,9 @@
 #include "ui/events/gesture_detection/gesture_configuration.h"
 #include "ui/views/controls/menu/menu_pre_target_handler.h"
 #include "ui/views/rect_based_targeting_utils.h"
+#include "ui/wm/core/base_focus_rules.h"
+#include "ui/wm/core/focus_controller.h"
+#include "ui/wm/public/activation_client.h"
 #endif
 
 #if BUILDFLAG(SUPPORTS_OZONE_X11)
@@ -3107,6 +3112,338 @@ TEST_F(DesktopMenuControllerTest,
   EXPECT_FALSE(root->GetSubmenu()->GetMenuItemAt(0)->IsSelected());
   EXPECT_FALSE(root->GetSubmenu()->GetMenuItemAt(1)->IsSelected());
   EXPECT_FALSE(root->GetSubmenu()->GetMenuItemAt(2)->IsSelected());
+}
+
+#endif  // BUILDFLAG(ENABLE_DESKTOP_AURA)
+
+// Tests which key events a menu handles, depending on the window they target.
+// The owner can be activated, like a browser window. By default, all windows
+// share a root window, like on Ash.
+class MenuControllerKeyEventTargetTest : public MenuControllerTest {
+ public:
+  void SetUp() override {
+    if (UseDesktopWidgets()) {
+      set_native_widget_type(NativeWidgetType::kDesktop);
+    }
+    MenuControllerTest::SetUp();
+    // Let the owner be activated, like a browser window, without actually
+    // activating it: platform activation changes can be asynchronous (e.g. on
+    // Windows) and close the menu at an arbitrary point in the test.
+    owner()->widget_delegate()->SetCanActivate(true);
+    if (!UseDesktopWidgets()) {
+      // The default test activation client can't determine top-level windows.
+      root_window_ = GetRootWindow(owner());
+      previous_activation_client_ = wm::GetActivationClient(root_window_);
+      focus_controller_ =
+          std::make_unique<wm::FocusController>(new TestFocusRules);
+      wm::SetActivationClient(root_window_, focus_controller_.get());
+#if BUILDFLAG(IS_CHROMEOS)
+      // Like on Ash, widgets without a parent (e.g. hosts of parentless menus)
+      // get a default context.
+      test_views_delegate()->set_context(root_window_);
+#endif
+    }
+  }
+
+  void TearDown() override {
+    // The menu observes the activation client, so destroy it first.
+    DestroyMenuController();
+    if (focus_controller_) {
+#if BUILDFLAG(IS_CHROMEOS)
+      test_views_delegate()->set_context(gfx::NativeWindow());
+#endif
+      wm::SetActivationClient(root_window_, previous_activation_client_);
+      focus_controller_.reset();
+    }
+    // Both are destroyed with the root window.
+    previous_activation_client_ = nullptr;
+    root_window_ = nullptr;
+    MenuControllerTest::TearDown();
+  }
+
+ protected:
+  virtual bool UseDesktopWidgets() const { return false; }
+
+  // Gives keyboard focus to `widget` when windows share a root window. With
+  // desktop widgets, PressKeyO() dispatches key events to the widget's own
+  // root window instead, which avoids platform activation changes.
+  void FocusIfSharedRootWindow(Widget* widget) {
+    if (!UseDesktopWidgets()) {
+      widget->GetNativeWindow()->Focus();
+    }
+  }
+
+  // Creates and shows another widget that can be activated, which receives
+  // keyboard focus instead of the owner.
+  std::unique_ptr<Widget> CreateOtherWidget() {
+    std::unique_ptr<Widget> widget =
+        CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                         Widget::InitParams::TYPE_WINDOW);
+    widget->ShowInactive();
+    FocusIfSharedRootWindow(widget.get());
+    return widget;
+  }
+
+  // Presses 'o' in `root_window`, targeting its focused window, if any. Returns
+  // the number of key events seen by `root_window`'s pre-target handlers, i.e.
+  // events that the menu didn't consume. "One" is the only item starting with
+  // 'o'.
+  int PressKeyO(aura::Window* root_window) {
+    ui::test::TestEventHandler handler;
+    root_window->AddPreTargetHandler(&handler);
+    ui::test::EventGenerator generator(root_window);
+    generator.PressKey(ui::VKEY_O, ui::EF_NONE);
+    root_window->RemovePreTargetHandler(&handler);
+    return handler.num_key_events();
+  }
+
+  void ExpectFirstItemActivated() {
+    EXPECT_EQ(1, menu_controller_delegate()->on_menu_closed_called());
+    EXPECT_EQ(menu_item()->GetSubmenu()->GetMenuItemAt(0),
+              menu_controller_delegate()->on_menu_closed_menu());
+  }
+
+  void ExpectCanceledWithoutActivation() {
+    EXPECT_EQ(MenuController::ExitType::kAll, menu_exit_type());
+    EXPECT_EQ(1, menu_controller_delegate()->on_menu_closed_called());
+    EXPECT_EQ(nullptr, menu_controller_delegate()->on_menu_closed_menu());
+  }
+
+  // Key events targeting the owner are handled by the menu.
+  void TestKeyEventForOwner() {
+    FocusIfSharedRootWindow(owner());
+    CreateMenu();
+    ASSERT_TRUE(showing());
+
+    EXPECT_EQ(0, PressKeyO(GetRootWindow(owner())));
+    ExpectFirstItemActivated();
+  }
+
+  // A key event targeting another top-level window closes the menu without
+  // activating an item, and reaches the window it targets.
+  void TestKeyEventForOtherWindow() {
+    // Another window already has keyboard focus when the owner shows the menu.
+    std::unique_ptr<Widget> other_widget = CreateOtherWidget();
+    CreateMenu();
+    ASSERT_TRUE(showing());
+    ASSERT_EQ(0, menu_controller_delegate()->on_menu_closed_called());
+
+    EXPECT_EQ(1, PressKeyO(GetRootWindow(other_widget.get())));
+    ExpectCanceledWithoutActivation();
+  }
+
+  // A menu whose owner and its primary window can't be activated (e.g. the
+  // ChromeOS shelf) handles key events targeting the window that has keyboard
+  // focus.
+  void TestKeyEventWithNonActivatableOwner() {
+    std::unique_ptr<Widget> menu_owner = CreateTestWidget(
+        Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+    menu_owner->Show();
+    ASSERT_FALSE(menu_owner->CanActivate());
+    ASSERT_EQ(menu_owner.get(), menu_owner->GetPrimaryWindowWidget());
+    FocusIfSharedRootWindow(owner());
+    CreateMenu({.show = false});
+    menu_controller()->Run(menu_owner.get(), nullptr, menu_item(), gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft);
+    ASSERT_TRUE(showing());
+
+    EXPECT_EQ(0, PressKeyO(GetRootWindow(owner())));
+    ExpectFirstItemActivated();
+  }
+
+  // A menu owned by a widget whose primary window is the (activatable) owner(),
+  // e.g. a bubble anchored to a browser window, handles key events targeting
+  // the primary window, which may keep keyboard focus. `menu_owner_type`
+  // determines whether the menu's owner can be activated itself.
+  void TestKeyEventForPrimaryWindowOfOwner(
+      Widget::InitParams::Type menu_owner_type) {
+    std::unique_ptr<Widget> menu_owner = CreateSecondaryWidget(menu_owner_type);
+    ASSERT_EQ(menu_owner_type == Widget::InitParams::TYPE_WINDOW,
+              menu_owner->CanActivate());
+    ASSERT_EQ(owner(), menu_owner->GetPrimaryWindowWidget());
+    FocusIfSharedRootWindow(owner());
+    CreateMenu({.show = false});
+    menu_controller()->Run(menu_owner.get(), nullptr, menu_item(), gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft);
+    ASSERT_TRUE(showing());
+
+    EXPECT_EQ(0, PressKeyO(GetRootWindow(owner())));
+    ExpectFirstItemActivated();
+  }
+
+  // For a menu owned by a widget whose primary window is the (activatable)
+  // owner(), a key event targeting a top-level window that is neither the
+  // menu's owner nor its primary window closes the menu, and reaches the window
+  // it targets. `menu_owner_type` determines whether the menu's owner can be
+  // activated itself.
+  void TestKeyEventForOtherWindowWithSecondaryOwner(
+      Widget::InitParams::Type menu_owner_type) {
+    std::unique_ptr<Widget> menu_owner = CreateSecondaryWidget(menu_owner_type);
+    ASSERT_EQ(menu_owner_type == Widget::InitParams::TYPE_WINDOW,
+              menu_owner->CanActivate());
+    std::unique_ptr<Widget> other_widget = CreateOtherWidget();
+    CreateMenu({.show = false});
+    menu_controller()->Run(menu_owner.get(), nullptr, menu_item(), gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft);
+    ASSERT_TRUE(showing());
+    ASSERT_EQ(0, menu_controller_delegate()->on_menu_closed_called());
+
+    EXPECT_EQ(1, PressKeyO(GetRootWindow(other_widget.get())));
+    ExpectCanceledWithoutActivation();
+  }
+
+  // A menu without an owner (e.g. the ChromeOS clipboard history menu) handles
+  // key events targeting the window that has keyboard focus.
+  void TestKeyEventWithParentlessMenu() {
+    std::unique_ptr<Widget> other_widget = CreateOtherWidget();
+    CreateMenu({.show = false});
+    menu_controller()->Run(nullptr, nullptr, menu_item(), gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft);
+    ASSERT_TRUE(showing());
+
+    EXPECT_EQ(0, PressKeyO(GetRootWindow(other_widget.get())));
+    ExpectFirstItemActivated();
+  }
+
+ private:
+  // A widget whose primary window is another widget, like a bubble anchored to
+  // a browser window.
+  class SecondaryWidget : public Widget {
+   public:
+    explicit SecondaryWidget(Widget* primary_window)
+        : primary_window_(primary_window) {}
+
+    // Widget:
+    Widget* GetPrimaryWindowWidget() override { return primary_window_; }
+
+   private:
+    const raw_ptr<Widget> primary_window_;
+  };
+
+  // Creates and shows a widget of `type` whose primary window is the owner,
+  // without activating it.
+  std::unique_ptr<Widget> CreateSecondaryWidget(Widget::InitParams::Type type) {
+    auto widget = std::make_unique<SecondaryWidget>(owner());
+    widget->Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET, type));
+    widget->ShowInactive();
+    return widget;
+  }
+  // Treats the children of the root window as top-level windows.
+  class TestFocusRules : public wm::BaseFocusRules {
+   public:
+    bool SupportsChildActivation(const aura::Window* window) const override {
+      return window->IsRootWindow();
+    }
+  };
+
+  raw_ptr<aura::Window> root_window_ = nullptr;
+  raw_ptr<wm::ActivationClient> previous_activation_client_ = nullptr;
+  std::unique_ptr<wm::FocusController> focus_controller_;
+};
+
+TEST_F(MenuControllerKeyEventTargetTest, KeyEventForOwner) {
+  TestKeyEventForOwner();
+}
+
+TEST_F(MenuControllerKeyEventTargetTest, KeyEventForOtherWindow) {
+  TestKeyEventForOtherWindow();
+}
+
+TEST_F(MenuControllerKeyEventTargetTest, KeyEventWithNonActivatableOwner) {
+  TestKeyEventWithNonActivatableOwner();
+}
+
+TEST_F(MenuControllerKeyEventTargetTest, KeyEventForPrimaryWindowOfOwner) {
+  TestKeyEventForPrimaryWindowOfOwner(Widget::InitParams::TYPE_WINDOW);
+}
+
+TEST_F(MenuControllerKeyEventTargetTest,
+       KeyEventForOtherWindowWithSecondaryOwner) {
+  TestKeyEventForOtherWindowWithSecondaryOwner(Widget::InitParams::TYPE_WINDOW);
+}
+
+TEST_F(MenuControllerKeyEventTargetTest,
+       KeyEventForPrimaryWindowOfNonActivatableOwner) {
+  TestKeyEventForPrimaryWindowOfOwner(Widget::InitParams::TYPE_POPUP);
+}
+
+TEST_F(MenuControllerKeyEventTargetTest,
+       KeyEventForOtherWindowWithNonActivatableSecondaryOwner) {
+  TestKeyEventForOtherWindowWithSecondaryOwner(Widget::InitParams::TYPE_POPUP);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Parentless menus need a default context when windows share a root window,
+// which tests can only provide on ChromeOS.
+TEST_F(MenuControllerKeyEventTargetTest, KeyEventWithParentlessMenu) {
+  TestKeyEventWithParentlessMenu();
+}
+#endif
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+// Like MenuControllerKeyEventTargetTest, but every top-level window has its own
+// root window.
+class DesktopMenuControllerKeyEventTargetTest
+    : public MenuControllerKeyEventTargetTest {
+ protected:
+  bool UseDesktopWidgets() const override { return true; }
+};
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest, KeyEventForOwner) {
+  TestKeyEventForOwner();
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest, KeyEventForOtherWindow) {
+  TestKeyEventForOtherWindow();
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest,
+       KeyEventWithNonActivatableOwner) {
+  TestKeyEventWithNonActivatableOwner();
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest,
+       KeyEventForPrimaryWindowOfOwner) {
+  TestKeyEventForPrimaryWindowOfOwner(Widget::InitParams::TYPE_WINDOW);
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest,
+       KeyEventForOtherWindowWithSecondaryOwner) {
+  TestKeyEventForOtherWindowWithSecondaryOwner(Widget::InitParams::TYPE_WINDOW);
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest,
+       KeyEventForPrimaryWindowOfNonActivatableOwner) {
+  TestKeyEventForPrimaryWindowOfOwner(Widget::InitParams::TYPE_POPUP);
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest,
+       KeyEventForOtherWindowWithNonActivatableSecondaryOwner) {
+  TestKeyEventForOtherWindowWithSecondaryOwner(Widget::InitParams::TYPE_POPUP);
+}
+
+// Key events targeting a menu's own window are handled by the menu.
+TEST_F(DesktopMenuControllerKeyEventTargetTest, KeyEventForMenuWindow) {
+  CreateMenu();
+  Widget* const menu_widget = menu_item()->GetSubmenu()->GetWidget();
+  ASSERT_TRUE(menu_widget);
+  aura::Window* const menu_root = GetRootWindow(menu_widget);
+  ASSERT_NE(GetRootWindow(owner()), menu_root);
+
+  EXPECT_EQ(0, PressKeyO(menu_root));
+  ExpectFirstItemActivated();
+}
+
+TEST_F(DesktopMenuControllerKeyEventTargetTest, KeyEventWithParentlessMenu) {
+#if BUILDFLAG(IS_OZONE)
+  // Parentless popup menus are not supported on Wayland because xdg_popup
+  // requires a parent window. See crbug.com/529612149.
+  if (::ui::OzonePlatform::RunningOnWaylandForTest()) {
+    GTEST_SKIP() << "Parentless menus are not supported on Wayland "
+                    "(crbug.com/529612149)";
+  }
+#endif
+  TestKeyEventWithParentlessMenu();
 }
 #endif  // BUILDFLAG(ENABLE_DESKTOP_AURA)
 

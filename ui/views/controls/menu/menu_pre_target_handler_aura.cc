@@ -10,6 +10,7 @@
 #include "ui/aura/window.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/window_util.h"
 #include "ui/wm/public/activation_client.h"
 
 namespace views {
@@ -64,7 +65,90 @@ void MenuPreTargetHandlerAura::OnKeyEvent(ui::KeyEvent* event) {
     controller_->Cancel(MenuController::ExitType::kAll);
     return;
   }
+  // A key event targeting a window other than the menu's owner or the menu
+  // itself (e.g. another browser window the user is typing into) is not meant
+  // for the menu. Exit the menu and let the event reach its target instead of
+  // consuming it.
+  if (IsKeyEventForOtherWindow(*event)) {
+    controller_->Cancel(MenuController::ExitType::kAll);
+    return;
+  }
   controller_->OnWillDispatchKeyEvent(event);
+}
+
+bool MenuPreTargetHandlerAura::IsKeyEventForOtherWindow(
+    const ui::KeyEvent& event) {
+  // Like activation changes, key events are left alone during a drag.
+  if (controller_->drag_in_progress()) {
+    return false;
+  }
+  const auto* target = static_cast<const aura::Window*>(event.target());
+  if (!target) {
+    return false;
+  }
+
+  // Menus without an owner (e.g. Windows system tray menus or the ChromeOS
+  // clipboard history menu) are shown by browser or system UI, not on behalf of
+  // web content, and may need key events for other windows: on ChromeOS, menu
+  // windows can't be activated, so keyboard focus stays in the window where the
+  // menu was opened.
+  Widget* const owner = controller_->owner();
+  if (!owner) {
+    return false;
+  }
+
+  // Key events can be targeted at a menu's own window, e.g. when the platform
+  // gives keyboard focus to the menu. On desktop Aura, the event may also
+  // target the root window hosting the menu.
+  for (Widget* widget : controller_->GetMenuHostWidgets()) {
+    const aura::Window* menu_window = widget->GetNativeWindow();
+    if (menu_window && (menu_window->Contains(target) ||
+                        target == menu_window->GetRootWindow())) {
+      return false;
+    }
+  }
+
+  // If neither the owner nor its primary window can be activated (e.g. for the
+  // ChromeOS shelf, or a bubble anchored to it), keyboard focus is always in
+  // some other window, so the menu legitimately handles key events targeting
+  // other windows. A non-activatable owner with an activatable primary window
+  // (e.g. a non-activatable bubble anchored to a browser window) leaves focus
+  // in that primary window, which is checked below.
+  Widget* const primary_window = owner->GetPrimaryWindowWidget();
+  auto can_activate = [](Widget* widget) {
+    Widget* const top_level = widget ? widget->GetTopLevelWidget() : nullptr;
+    return top_level && top_level->CanActivate();
+  };
+  if (!can_activate(owner) && !can_activate(primary_window)) {
+    return false;
+  }
+
+  // Key events targeting the owner, or the primary window of an owner such as
+  // a bubble, are meant for the menu.
+  for (Widget* widget : {owner, primary_window}) {
+    const aura::Window* window = widget ? widget->GetNativeWindow() : nullptr;
+    if (window && IsInSameTopLevelWindow(window, target)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// static
+bool MenuPreTargetHandlerAura::IsInSameTopLevelWindow(
+    const aura::Window* window1,
+    const aura::Window* window2) {
+  // On desktop Aura every top-level window has its own root window. On Ash,
+  // windows on different displays have different root windows.
+  if (window1->GetRootWindow() != window2->GetRootWindow()) {
+    return false;
+  }
+  // Windows sharing a root window (e.g. on Ash) are compared by their
+  // top-level windows. If either top-level window can't be determined (e.g.
+  // for a root window), assume they're the same rather than closing the menu.
+  const aura::Window* top_level1 = wm::GetToplevelWindow(window1);
+  const aura::Window* top_level2 = wm::GetToplevelWindow(window2);
+  return !top_level1 || !top_level2 || top_level1 == top_level2;
 }
 
 bool MenuPreTargetHandlerAura::ShouldCancelMenuForEvent(

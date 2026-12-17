@@ -190,6 +190,10 @@ class VIEWS_EXPORT MenuController final : public gfx::AnimationDelegate,
   // WARNING: this may be NULL.
   Widget* owner() { return owner_; }
 
+  // Returns the widgets hosting the (sub)menus shown by this controller,
+  // including menus of outer runs when menus are nested.
+  std::vector<Widget*> GetMenuHostWidgets();
+
   // Gets the most-current selected menu item, if any, including if the
   // selection has not been committed yet.
   views::MenuItemView* GetSelectedMenuItem() { return pending_state_.item; }
