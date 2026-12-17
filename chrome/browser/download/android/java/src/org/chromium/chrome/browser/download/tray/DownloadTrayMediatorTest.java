@@ -284,6 +284,25 @@ public class DownloadTrayMediatorTest {
     }
 
     @Test
+    public void testValidatedDangerousDownload_showsCompletionPopup() {
+        mModel.onItemsAdded(List.of(createItem("a", OfflineItemState.IN_PROGRESS)));
+        OfflineItem dangerous = createItem("a", OfflineItemState.IN_PROGRESS);
+        dangerous.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        mModel.onItemUpdated(dangerous, /* updateDelta= */ null);
+        verify(mPopupController, never()).showCompletions(any(), any());
+
+        // Mirrors DownloadItemImpl::ValidateDangerousDownload(): USER_VALIDATED while IN_PROGRESS,
+        // then COMPLETE.
+        OfflineItem validatedActive = createItem("a", OfflineItemState.IN_PROGRESS);
+        validatedActive.dangerType = DownloadDangerType.USER_VALIDATED;
+        mModel.onItemUpdated(validatedActive, /* updateDelta= */ null);
+        OfflineItem validatedDone = createItem("a", OfflineItemState.COMPLETE);
+        validatedDone.dangerType = DownloadDangerType.USER_VALIDATED;
+        mModel.onItemUpdated(validatedDone, /* updateDelta= */ null);
+        assertEquals("a.pdf", captureShownRow().get(DownloadTrayItemProperties.TITLE));
+    }
+
+    @Test
     public void testLastActiveDownloadFailingOrRemoved_showsWaitingCompletions() {
         // "a" completes while "b" runs; "b" then fails.
         mModel.onItemsAdded(

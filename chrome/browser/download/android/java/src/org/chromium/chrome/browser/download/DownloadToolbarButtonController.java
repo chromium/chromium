@@ -33,13 +33,13 @@ import java.util.concurrent.TimeUnit;
  * DownloadStateModel}. Mirrors the desktop download bubble; see {@code DownloadDisplayController}
  * in {@code chrome/browser/download/bubble/} as the behavioural reference.
  *
- * <p>The button is shown while any trackable item is active (in progress, pending or paused). Once
- * the last active item completes or is interrupted it stays visible for {@link #AUTO_HIDE_DELAY_MS}
- * then hides; cancelled and failed items, which the download UI doesn't list ({@link
- * DownloadStateModel#isListedWhenEnded}), don't keep it. If every tracked item is removed or stops
- * being listed before then, it hides immediately. After a download completes the icon is drawn in
- * the active colour for {@link #ACTIVE_AFTER_COMPLETE_MS}, or until the user acts on the button via
- * {@link #markActioned()}.
+ * <p>The button is shown while any trackable item is active (in progress, pending or paused, and
+ * not dangerous; see {@link DownloadStateModel#isActive}). Once the last active item completes or
+ * is interrupted it stays visible for {@link #AUTO_HIDE_DELAY_MS} then hides; cancelled and failed
+ * items, which the download UI doesn't list ({@link DownloadStateModel#isListedWhenEnded}), don't
+ * keep it. If every tracked item is removed or stops being listed before then, it hides
+ * immediately. After a download completes the icon is drawn in the active colour for {@link
+ * #ACTIVE_AFTER_COMPLETE_MS}, or until the user acts on the button via {@link #markActioned()}.
  *
  * <p>Items are tracked regardless of profile, but the published state only reflects those the
  * window may surface ({@link DownloadStateModel#isVisibleInWindow}), so e.g. an incognito download

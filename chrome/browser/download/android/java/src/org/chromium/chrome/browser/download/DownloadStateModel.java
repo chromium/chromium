@@ -19,6 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.components.browser_ui.util.DownloadUtils;
 import org.chromium.components.offline_items_collection.ContentId;
 import org.chromium.components.offline_items_collection.OfflineContentProvider;
 import org.chromium.components.offline_items_collection.OfflineItem;
@@ -355,16 +356,26 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
 
     /**
      * Returns whether {@code item} ended in a state the download UI lists: completed, or
-     * interrupted and awaiting a retry. As on the Downloads page ({@code
+     * interrupted and awaiting a retry, and not dangerous. As on the Downloads page ({@code
      * InvalidStateOfflineItemFilter}), cancelled and failed ones aren't.
      */
     public static boolean isListedWhenEnded(OfflineItem item) {
+        if (isDangerous(item)) {
+            return false;
+        }
         return item.state == OfflineItemState.COMPLETE
                 || item.state == OfflineItemState.INTERRUPTED;
     }
 
-    /** Returns whether {@code item} is in progress, pending or paused. */
+    /**
+     * Returns whether {@code item} is active (in progress, pending or paused) and not dangerous.
+     * Like desktop's {@code IsItemInProgress()}, excludes downloads awaiting a warning decision (on
+     * Android, those {@link DownloadUtils#shouldDisplayDownloadAsDangerous} shows warning UI for).
+     */
     public static boolean isActive(OfflineItem item) {
+        if (isDangerous(item)) {
+            return false;
+        }
         switch (item.state) {
             case OfflineItemState.IN_PROGRESS:
             case OfflineItemState.PENDING:
@@ -373,6 +384,13 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
             default:
                 return false;
         }
+    }
+
+    /**
+     * Whether {@code item} is dangerous and so has its own warning UI instead of the toolbar UI.
+     */
+    private static boolean isDangerous(OfflineItem item) {
+        return DownloadUtils.shouldDisplayDownloadAsDangerous(item.dangerType, item.state);
     }
 
     // OfflineContentProvider.Observer implementation:

@@ -256,7 +256,9 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
     @Override
     public void onItemChanged(OfflineItem item, @Nullable OfflineItem previous) {
         ContentId id = assumeNonNull(item.id); // The model only reports items with ids.
-        boolean completed = item.state == OfflineItemState.COMPLETE && !isDangerous(item);
+        boolean completed =
+                item.state == OfflineItemState.COMPLETE
+                        && DownloadStateModel.isListedWhenEnded(item);
         if (!completed) {
             // Not, or no longer, a completion, e.g. retried or flagged as dangerous.
             dropCompletion(id);
@@ -275,9 +277,10 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         // The model only caches active downloads, so a null previous means it wasn't active.
         if (previous == null) return;
         // As on desktop, an active download ends when it stops being active or is flagged as
-        // dangerous (desktop counts those as done). Pausing or waiting to auto-resume isn't an
-        // ending: a waiting completion is shown once that download ends.
-        if (DownloadStateModel.isActive(item) && !isDangerous(item)) return;
+        // dangerous (which DownloadStateModel.isActive() excludes, as desktop counts those as
+        // done). Pausing or waiting to auto-resume isn't an ending: a waiting completion is shown
+        // once that download ends.
+        if (DownloadStateModel.isActive(item)) return;
 
         // Only a download this window saw in progress that has just completed is shown. It is
         // remembered even if the window doesn't show it right now, e.g. an incognito download
@@ -326,14 +329,12 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
 
     /** Whether the shown popup still lists {@code item}, so its row stays. */
     private boolean shouldKeepShownRow(OfflineItem item) {
-        if (isDangerous(item)) {
-            return false;
-        }
         if (DownloadStateModel.isActive(item)) {
             // Only the full tray lists downloads in progress; the completion popup doesn't.
             return mIsFullTrayShowing;
         }
-        // Ended: completed and interrupted downloads are listed, cancelled and failed ones aren't.
+        // Ended: completed and interrupted non-dangerous downloads are listed; cancelled, failed
+        // and dangerous ones aren't.
         return DownloadStateModel.isListedWhenEnded(item);
     }
 
@@ -450,8 +451,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
 
     /**
      * Adds to {@code rows}, while there is room, a row for each of {@code items} that {@code
-     * shouldList} accepts and that isn't dangerous, recording each row's download in {@code
-     * rowsById}.
+     * shouldList} accepts, recording each row's download in {@code rowsById}.
      */
     private void addRows(
             ModelList rows,
@@ -463,7 +463,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
                 break;
             }
             ContentId id = assumeNonNull(item.id); // The model only keeps items with ids.
-            if (!shouldList.test(id) || isDangerous(item)) continue;
+            if (!shouldList.test(id)) continue;
             ListItem row = new ListItem(DownloadTrayItemProperties.ROW_TYPE, createItemModel(item));
             rows.add(row);
             rowsById.put(id, row);
@@ -529,17 +529,11 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         boolean isIncognitoSelected = mIsIncognitoSelected.getAsBoolean();
         for (OfflineItem active : mModel.getActiveItems()) {
             if (active.state == OfflineItemState.IN_PROGRESS
-                    && !isDangerous(active)
                     && DownloadStateModel.isVisibleInWindow(active, isIncognitoSelected)) {
                 return true;
             }
         }
         return false;
-    }
-
-    /** Whether {@code item} is dangerous and so has its own warning UI instead of the tray. */
-    private static boolean isDangerous(OfflineItem item) {
-        return DownloadUtils.shouldDisplayDownloadAsDangerous(item.dangerType, item.state);
     }
 
     private PropertyModel createItemModel(OfflineItem item) {

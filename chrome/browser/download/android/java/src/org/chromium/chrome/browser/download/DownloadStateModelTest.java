@@ -32,6 +32,7 @@ import org.chromium.base.TimeUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.offline_items_collection.ContentId;
 import org.chromium.components.offline_items_collection.LegacyHelpers;
 import org.chromium.components.offline_items_collection.OfflineContentProvider;
@@ -442,6 +443,74 @@ public class DownloadStateModelTest {
         DownloadStateModel second = DownloadStateModel.getInstance();
         assertNotSame(first, second);
         second.destroy();
+    }
+
+    @Test
+    public void testDangerousItems_excludedFromSnapshot() {
+        OfflineItem snapDangerousActive = createItem("snapActive", OfflineItemState.IN_PROGRESS);
+        snapDangerousActive.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        OfflineItem snapDangerousDone = createCompletedItem("snapDone", /* startedAgoMs= */ 0);
+        snapDangerousDone.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        OfflineItem snapDangerousInterrupted =
+                createEndedItem(
+                        "snapInterrupted", OfflineItemState.INTERRUPTED, /* startedAgoMs= */ 0);
+        snapDangerousInterrupted.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        onAllItemsRetrieved(snapDangerousActive, snapDangerousDone, snapDangerousInterrupted);
+        assertTrue(activeItems().isEmpty());
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
+        verify(mObserver).onSnapshotLoaded();
+        verifyNoMoreInteractions(mObserver);
+    }
+
+    @Test
+    public void testItemFlaggedDangerous_leavesActiveAndRecent() {
+        onAllItemsRetrieved();
+        // An active item flagged dangerous mid-download leaves activeItems() and reports previous.
+        OfflineItem started = createItem("a", OfflineItemState.IN_PROGRESS);
+        mModel.onItemsAdded(List.of(started));
+        OfflineItem flagged = createItem("a", OfflineItemState.IN_PROGRESS);
+        flagged.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        mModel.onItemUpdated(flagged, /* updateDelta= */ null);
+        assertTrue(activeItems().isEmpty());
+        verify(mObserver).onItemChanged(flagged, started);
+
+        // A completed item later flagged dangerous leaves recentItems() and linger tracking.
+        mModel.onItemsAdded(List.of(createItem("b", OfflineItemState.IN_PROGRESS)));
+        mModel.onItemUpdated(
+                createCompletedItem("b", /* startedAgoMs= */ 0), /* updateDelta= */ null);
+        assertEquals(List.of(id("b")), ids(recentItems()));
+        OfflineItem dangerousDone = createCompletedItem("b", /* startedAgoMs= */ 0);
+        dangerousDone.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        mModel.onItemUpdated(dangerousDone, /* updateDelta= */ null);
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
+    }
+
+    @Test
+    public void testValidatedDangerousItem_reentersActiveAndLingers() {
+        onAllItemsRetrieved();
+        mModel.onItemsAdded(List.of(createItem("a", OfflineItemState.IN_PROGRESS)));
+        OfflineItem flagged = createItem("a", OfflineItemState.IN_PROGRESS);
+        flagged.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        mModel.onItemUpdated(flagged, /* updateDelta= */ null);
+        assertTrue(activeItems().isEmpty());
+
+        // Validating a dangerous download re-enters active, then completes into recent and linger.
+        OfflineItem validatedActive = createItem("a", OfflineItemState.IN_PROGRESS);
+        validatedActive.dangerType = DownloadDangerType.USER_VALIDATED;
+        mModel.onItemUpdated(validatedActive, /* updateDelta= */ null);
+        assertEquals(List.of(validatedActive), activeItems());
+        OfflineItem validatedDone = createCompletedItem("a", /* startedAgoMs= */ 0);
+        validatedDone.dangerType = DownloadDangerType.USER_VALIDATED;
+        mModel.onItemUpdated(validatedDone, /* updateDelta= */ null);
+        assertTrue(activeItems().isEmpty());
+        assertEquals(List.of(id("a")), ids(recentItems()));
+        assertEquals(validatedDone.completionTimeMs, mModel.getLastEndedTimeMs(false));
+        assertEquals(
+                validatedDone.completionTimeMs, mModel.getLastUnactionedCompletionTimeMs(false));
     }
 
     @Test

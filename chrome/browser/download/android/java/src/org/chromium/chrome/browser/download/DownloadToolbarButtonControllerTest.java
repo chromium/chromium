@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.download.DownloadToolbarButtonState.IconState
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider.IncognitoStateObserver;
+import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.offline_items_collection.ContentId;
 import org.chromium.components.offline_items_collection.LegacyHelpers;
 import org.chromium.components.offline_items_collection.OfflineContentProvider;
@@ -594,6 +595,68 @@ public class DownloadToolbarButtonControllerTest {
         onItemRemoved("b");
         assertEquals(1, state().downloadCount);
         assertEquals(100, state().progressPercent);
+    }
+
+    @Test
+    public void testDangerousDownloads_excludedFromButtonState() {
+        onAllItemsRetrieved();
+
+        // A lone dangerous download awaiting a warning decision does not show the button.
+        OfflineItem dangerous = createInProgressItem("danger", 0, 0);
+        dangerous.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        onItemAdded(dangerous);
+        assertState(DownloadToolbarButtonState.HIDDEN);
+
+        // Alongside a paused download, the dangerous item does not increment the count, make the
+        // button active, or make progress uncertain.
+        OfflineItem paused = createPausedItem("paused");
+        paused.receivedBytes = 50;
+        paused.totalSizeBytes = 100;
+        onItemAdded(paused);
+        assertState(
+                new DownloadToolbarButtonState(
+                        /* shouldShow= */ true,
+                        IconState.PROGRESS,
+                        /* isActive= */ false,
+                        /* downloadCount= */ 1,
+                        /* progressPercent= */ 50,
+                        /* progressCertain= */ true));
+
+        // Discarding the dangerous download leaves the remaining state untouched; removing the
+        // paused download hides the button.
+        onItemUpdated(createItem("danger", OfflineItemState.CANCELLED));
+        assertEquals(1, state().downloadCount);
+        onItemRemoved("paused");
+        assertState(DownloadToolbarButtonState.HIDDEN);
+    }
+
+    @Test
+    public void testValidatedDangerousDownload_lingersActive() {
+        onAllItemsRetrieved();
+        // An active download flagged dangerous mid-download hides immediately; once the user
+        // validates it (USER_VALIDATED -> COMPLETE), it lingers with the active completion
+        // highlight.
+        onItemAdded(createInProgressItem("b", 50, 100));
+        assertEquals(1, state().downloadCount);
+        OfflineItem flagged = createInProgressItem("b", 100, 100);
+        flagged.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
+        onItemUpdated(flagged);
+        assertState(DownloadToolbarButtonState.HIDDEN);
+
+        OfflineItem validatedActive = createInProgressItem("b", 100, 100);
+        validatedActive.dangerType = DownloadDangerType.USER_VALIDATED;
+        onItemUpdated(validatedActive);
+        OfflineItem validatedDone = createCompletedItem("b");
+        validatedDone.dangerType = DownloadDangerType.USER_VALIDATED;
+        onItemUpdated(validatedDone);
+        assertState(
+                new DownloadToolbarButtonState(
+                        /* shouldShow= */ true,
+                        IconState.COMPLETE,
+                        /* isActive= */ true,
+                        /* downloadCount= */ 0,
+                        /* progressPercent= */ 0,
+                        /* progressCertain= */ true));
     }
 
     @Test
