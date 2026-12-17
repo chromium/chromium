@@ -10,6 +10,7 @@ import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getO
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -17,6 +18,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Rect;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 import android.text.TextUtils;
 
 import androidx.annotation.VisibleForTesting;
@@ -93,6 +96,8 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class CustomTabDelegateFactory implements TabDelegateFactory {
+    @VisibleForTesting static final int MIN_SHELL_APK_VERSION_BRING_TO_FRONT = 189;
+    @VisibleForTesting static final int MIN_SHELL_APK_VERSION_TRANSPARENT_BRING_TO_FRONT = 203;
 
     /** A custom external navigation delegate that forbids the intent picker from showing up. */
     static class CustomTabNavigationDelegate extends ExternalNavigationDelegateImpl {
@@ -434,8 +439,10 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
         }
 
         /**
-         * Tries to restore a minimized WebAPK activity to the foreground by starting its
-         * OpaqueMainActivity with the {@link WebApkConstants#EXTRA_BRING_TO_FRONT} instruction.
+         * Tries to restore a minimized WebAPK activity to the foreground by starting its launcher
+         * activity ({@link WebApkConstants#WEBAPK_TRANSPARENT_LAUNCHER_ACTIVITY_CLASS_NAME} on
+         * shells 203+, {@link WebApkConstants#WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME} on shells
+         * 189-202) with the {@link WebApkConstants#EXTRA_BRING_TO_FRONT} instruction.
          *
          * <p>This acts as a bypass for Background Activity Launch (BAL) restrictions where
          * moveTaskToFront() is blocked if the host browser is in the background.
@@ -449,11 +456,19 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
                 return false;
             }
 
+            // Only WebAPKs launched in the WebAPK's own task (SameTaskWebApkActivity) can be
+            // restored by starting a shell activity; ARC/ChromeOS and non-H2O WebappActivities run
+            // in Chrome's task and must fall back to moveTaskToFront().
             WebApkExtras webApkExtras = mIntentDataProvider.getWebApkExtras();
-            if (webApkExtras == null) return false;
+            if (webApkExtras == null || !webApkExtras.isSplashProvidedByWebApk) return false;
 
             String webApkPackageName = webApkExtras.webApkPackageName;
             if (TextUtils.isEmpty(webApkPackageName)) return false;
+
+            // Shells before 189 lack REORDER_TASKS and EXTRA_BRING_TO_FRONT handling; starting
+            // H2OOpaqueMainActivity would launch singleTask SplashActivity and clear
+            // SameTaskWebApkActivity.
+            if (webApkExtras.shellApkVersion < MIN_SHELL_APK_VERSION_BRING_TO_FRONT) return false;
 
             // TODO(crbug.com/512117951): This extra hoop of launching an activity in the target
             // task and then calling moveTaskToFront() internally is a workaround for an Android OS
@@ -461,16 +476,32 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
             // foreground an occluded task. Once crbug.com/512117951 is addressed, we should be able
             // to simplify this and rely on the OS to correctly foreground the task via
             // startActivity().
-            Intent intent = new Intent();
-            intent.setComponent(
-                    new ComponentName(
-                            webApkPackageName,
-                            WebApkConstants.WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME));
+            // Shell APK 200+ made @style/SplashTheme (used by H2OOpaqueMainActivity) opaque on
+            // Android S+. Route bring-to-front intents to H2OTransparentLauncherActivity on shells
+            // 203+ so restoring an existing task stays transparent, while keeping
+            // H2OOpaqueMainActivity for shells 189-202 whose TransparentLauncherActivity did
+            // not handle EXTRA_BRING_TO_FRONT.
+            boolean useTransparentLauncher =
+                    webApkExtras.shellApkVersion
+                            >= MIN_SHELL_APK_VERSION_TRANSPARENT_BRING_TO_FRONT;
+            String targetActivityClassName =
+                    useTransparentLauncher
+                            ? WebApkConstants.WEBAPK_TRANSPARENT_LAUNCHER_ACTIVITY_CLASS_NAME
+                            : WebApkConstants.WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME;
+            Intent intent =
+                    useTransparentLauncher
+                            ? new Intent(WebApkConstants.ACTION_BRING_TO_FRONT)
+                            : new Intent();
+            intent.setComponent(new ComponentName(webApkPackageName, targetActivityClassName));
             intent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, /* bringToFront= */ true);
             intent.addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            Bundle options = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                options = ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle();
+            }
             try {
-                mActivity.startActivity(intent);
+                mActivity.startActivity(intent, options);
                 return true;
             } catch (ActivityNotFoundException | SecurityException e) {
                 Log.e(TAG, "Failed to start WebAPK activity via startActivity", e);
@@ -739,6 +770,14 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
                         mExclusiveAccessManager,
                         mDesktopWindowStateManager);
         return mWebContentsDelegateAndroid;
+    }
+
+    /**
+     * Calls {@link CustomTabWebContentsDelegate#tryBringingWebApkToForeground()} without fallback.
+     */
+    public static boolean tryBringingWebApkToForegroundForTesting(
+            WebContentsDelegateAndroid delegate) {
+        return ((CustomTabWebContentsDelegate) delegate).tryBringingWebApkToForeground();
     }
 
     @Override

@@ -22,6 +22,11 @@ import org.chromium.webapk.shell_apk.WebApkUtils;
 @NullMarked
 public class H2OTransparentLauncherActivity extends TransparentLauncherActivity {
     @Override
+    protected boolean supportsBringToFront() {
+        return true;
+    }
+
+    @Override
     protected void onHostBrowserSelected(@Nullable HostBrowserLauncherParams params) {
         if (params == null) {
             return;

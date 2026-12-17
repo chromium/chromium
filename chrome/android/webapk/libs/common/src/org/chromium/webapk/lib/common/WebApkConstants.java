@@ -34,11 +34,16 @@ public final class WebApkConstants {
     // Tells the host browser to relaunch the WebAPK.
     public static final String EXTRA_RELAUNCH = "org.chromium.webapk.relaunch";
     public static final String EXTRA_IS_WEBAPK = "org.chromium.webapk.is_webapk";
-    // Extra key telling OpaqueMainActivity to only bring the existing task to the front.
+    // Extra key telling the WebAPK launcher activity to only bring the existing task to the front.
     public static final String EXTRA_BRING_TO_FRONT = "org.chromium.webapk.bring_to_front";
+    // Action telling H2OTransparentLauncherActivity (shell 203+) to only bring the existing task
+    // to the front; matches its non-data manifest <intent-filter> under Android 13+ enforcement.
+    public static final String ACTION_BRING_TO_FRONT = "org.chromium.webapk.ACTION_BRING_TO_FRONT";
     // Component class name of the OpaqueMainActivity in WebAPKs.
     public static final String WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME =
             "org.chromium.webapk.shell_apk.h2o.H2OOpaqueMainActivity";
+    public static final String WEBAPK_TRANSPARENT_LAUNCHER_ACTIVITY_CLASS_NAME =
+            "org.chromium.webapk.shell_apk.h2o.H2OTransparentLauncherActivity";
 
     public static final String DEFAULT_NOTIFICATION_CHANNEL_ID = "default_channel_id";
     public static final String HIGH_PRIORITY_NOTIFICATION_CHANNEL_ID = "default_channel_id_high";

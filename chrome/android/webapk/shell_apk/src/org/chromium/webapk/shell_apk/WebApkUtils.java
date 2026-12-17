@@ -40,6 +40,7 @@ import android.widget.TextView;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
+import org.chromium.webapk.lib.common.WebApkConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -454,5 +455,50 @@ public class WebApkUtils {
             isAutomotive = false;
         }
         return isAutomotive;
+    }
+
+    /**
+     * Returns whether {@code intent} is a valid bring-to-front request matching {@code
+     * expectedAction}.
+     *
+     * <p>Requires an exact action match, null data, and no {@link Intent#CATEGORY_BROWSABLE} so
+     * external deep links or share intents cannot trigger task reordering by smuggling {@link
+     * WebApkConstants#EXTRA_BRING_TO_FRONT}.
+     */
+    public static boolean isBringToFrontIntent(
+            @Nullable Intent intent, @Nullable String expectedAction) {
+        if (intent == null
+                || !TextUtils.equals(expectedAction, intent.getAction())
+                || intent.getData() != null
+                || intent.hasCategory(Intent.CATEGORY_BROWSABLE)) {
+            return false;
+        }
+        try {
+            return intent.getBooleanExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, false);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to read EXTRA_BRING_TO_FRONT", e);
+            return false;
+        }
+    }
+
+    /**
+     * Explicitly moves {@code activity}'s task to the front using {@link
+     * ActivityManager#moveTaskToFront}.
+     *
+     * <p>When a launcher activity is started with {@link WebApkConstants#EXTRA_BRING_TO_FRONT},
+     * this method ensures that the entire task stack is reordered to the front before the activity
+     * finishes.
+     */
+    @SuppressWarnings("NoMoveTaskToFront")
+    public static void bringExistingTaskToFront(Activity activity) {
+        ActivityManager manager =
+                (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager != null) {
+            try {
+                manager.moveTaskToFront(activity.getTaskId(), 0);
+            } catch (NullPointerException e) {
+                Log.w(TAG, "Caught expected NPE from Android API, see crbug.com/471434499", e);
+            }
+        }
     }
 }

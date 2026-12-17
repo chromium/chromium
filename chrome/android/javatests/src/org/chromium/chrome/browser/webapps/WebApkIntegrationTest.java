@@ -28,6 +28,7 @@ import android.util.Pair;
 import androidx.browser.trusted.sharing.ShareData;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.LargeTest;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Matchers;
 import org.junit.After;
@@ -48,6 +49,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.transit.TripBuilder;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -59,6 +61,7 @@ import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
@@ -68,6 +71,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebApkExtras;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationStatus;
+import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ActivityType;
@@ -80,6 +84,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.page.WebappPageStation;
+import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
 import org.chromium.components.webapk.proto.WebApkProto;
@@ -98,6 +103,7 @@ import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.webapk.lib.client.WebApkNavigationClient;
 import org.chromium.webapk.lib.client.WebApkServiceConnectionManager;
 import org.chromium.webapk.lib.common.WebApkConstants;
@@ -1228,5 +1234,55 @@ public class WebApkIntegrationTest {
         } finally {
             webServer.shutdown();
         }
+    }
+
+    /**
+     * End-to-end test covering the bound-WebAPK happy path across UIDs: starting
+     * H2OTransparentLauncherActivity (shell 203+) for a Home-backgrounded SameTaskWebApkActivity
+     * succeeds without falling back and returns the existing activity to RESUMED without finishing.
+     * Note that FLAG_ACTIVITY_NEW_TASK alone already resurfaces a Home-backgrounded task even if
+     * bringExistingTaskToFront() is skipped, and JavatestsWebApk binds to org.chromium.chrome.tests
+     * (see LaunchTest and crbug.com/512117951 for occluded-task, unbound, and unauthorized-caller
+     * behavior).
+     */
+    @Test
+    @LargeTest
+    @Feature({"Webapps"})
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO) // See crbug.com/393561248
+    public void testBringToFrontRestoresBackgroundedWebApk() throws Exception {
+        String pageUrl = WEBAPK_ORIGIN + "/chrome/test/data/banners/manifest_test_page.html";
+        Intent launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl));
+        launchIntent.setComponent(new ComponentName(WEBAPK_PACKAGE, LAUNCHER_ACTIVITY));
+        launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        WebappPageStation webappPage =
+                Triggers.startActivityTo(launchIntent)
+                        .withTimeout(STARTUP_TIMEOUT)
+                        .reach(WebappPageStation.at(pageUrl).inNewWindow());
+        WebappActivity webApkActivity = webappPage.getActivity();
+        Assert.assertTrue(
+                "WebAPK should launch in SameTaskWebApkActivity",
+                webApkActivity instanceof SameTaskWebApkActivity);
+        WebApkExtras webApkExtras = webApkActivity.getIntentDataProvider().getWebApkExtras();
+        Assert.assertNotNull(webApkExtras);
+        Assert.assertTrue(webApkExtras.isSplashProvidedByWebApk);
+        Assert.assertTrue(webApkExtras.shellApkVersion >= 203);
+        WebappActivityTestRule.waitUntilSplashHides(webApkActivity);
+
+        ChromeApplicationTestUtils.fireHomeScreenIntent(
+                ApplicationProvider.getApplicationContext());
+        ApplicationTestUtils.waitForActivityState(webApkActivity, Stage.STOPPED);
+
+        boolean started =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                CustomTabDelegateFactory.tryBringingWebApkToForegroundForTesting(
+                                        webApkActivity.getWebContentsDelegate()));
+        Assert.assertTrue(
+                "Expected H2OTransparentLauncherActivity launch to succeed without fallback",
+                started);
+
+        ApplicationTestUtils.waitForActivityState(webApkActivity, Stage.RESUMED);
+        Assert.assertFalse(webApkActivity.isFinishing());
     }
 }

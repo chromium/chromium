@@ -14,11 +14,13 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.PatternMatcher;
 
@@ -35,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowPackageManager;
 
 import org.chromium.base.ContextUtils;
@@ -233,31 +236,33 @@ public class CustomTabDelegateFactoryUnitTest {
         mFactory = buildFactory(activityType, new BrowserControlsVisibilityDelegate());
     }
 
-    @Test
-    @EnableFeatures(ChromeFeatureList.USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION)
-    public void testBringActivityToForeground_WebApk() {
-        // Mock WebAPK configurations.
+    private WebApkExtras createWebApkExtras(int shellApkVersion, boolean isSplashProvidedByWebApk) {
+        return new WebApkExtras(
+                TEST_WEBAPK_PACKAGE_NAME,
+                new WebappIcon(),
+                /* isSplashIconMaskable= */ false,
+                shellApkVersion,
+                /* manifestUrl= */ null,
+                /* manifestStartUrl= */ null,
+                /* manifestId= */ null,
+                /* appKey= */ null,
+                WebApkDistributor.OTHER,
+                new HashMap<>(),
+                /* shareTarget= */ null,
+                isSplashProvidedByWebApk,
+                new ArrayList<>(),
+                /* webApkVersionCode= */ 0,
+                /* lastUpdateTime= */ 0,
+                /* hasCustomName= */ false);
+    }
+
+    private void verifyBringWebApkToForegroundIntent(
+            int shellApkVersion, String expectedActivityClassName, String expectedAction) {
         when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.WEB_APK);
         createFactory(ActivityType.WEB_APK);
-        WebApkExtras webApkExtras =
-                new WebApkExtras(
-                        TEST_WEBAPK_PACKAGE_NAME,
-                        new WebappIcon(),
-                        /* isSplashIconMaskable= */ false,
-                        /* shellApkVersion= */ 0,
-                        /* manifestUrl= */ null,
-                        /* manifestStartUrl= */ null,
-                        /* manifestId= */ null,
-                        /* appKey= */ null,
-                        WebApkDistributor.OTHER,
-                        new HashMap<>(),
-                        /* shareTarget= */ null,
-                        /* isSplashProvidedByWebApk= */ false,
-                        new ArrayList<>(),
-                        /* webApkVersionCode= */ 0,
-                        /* lastUpdateTime= */ 0,
-                        /* hasCustomName= */ false);
-        when(mIntentDataProvider.getWebApkExtras()).thenReturn(webApkExtras);
+        when(mIntentDataProvider.getWebApkExtras())
+                .thenReturn(
+                        createWebApkExtras(shellApkVersion, /* isSplashProvidedByWebApk= */ true));
 
         TabWebContentsDelegateAndroid delegate = mFactory.createWebContentsDelegate(mTab);
         Assert.assertNotNull(delegate);
@@ -265,15 +270,17 @@ public class CustomTabDelegateFactoryUnitTest {
         // Invoke activateContents() which delegates to bringActivityToForeground().
         delegate.activateContents();
 
-        // Verify the started Intent.
-        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        ShadowActivity.IntentForResult intentForResult =
+                shadowOf(mActivity).getNextStartedActivityForResult();
+        Assert.assertNotNull(intentForResult);
+        Intent intent = intentForResult.intent;
         Assert.assertNotNull(intent);
 
+        Assert.assertEquals(expectedAction, intent.getAction());
         ComponentName component = intent.getComponent();
         Assert.assertNotNull(component);
         Assert.assertEquals(TEST_WEBAPK_PACKAGE_NAME, component.getPackageName());
-        Assert.assertEquals(
-                WebApkConstants.WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME, component.getClassName());
+        Assert.assertEquals(expectedActivityClassName, component.getClassName());
 
         Assert.assertTrue(
                 intent.getBooleanExtra(
@@ -283,6 +290,66 @@ public class CustomTabDelegateFactoryUnitTest {
         Assert.assertEquals(
                 Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
                 intent.getFlags() & Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            Assert.assertNotNull(intentForResult.options);
+            Bundle expectedOptions =
+                    ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle();
+            Assert.assertFalse(expectedOptions.isEmpty());
+            for (String key : expectedOptions.keySet()) {
+                Assert.assertEquals(expectedOptions.get(key), intentForResult.options.get(key));
+            }
+        } else {
+            Assert.assertNull(intentForResult.options);
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION)
+    public void testBringActivityToForeground_WebApk_LegacyShell() {
+        verifyBringWebApkToForegroundIntent(
+                CustomTabDelegateFactory.MIN_SHELL_APK_VERSION_TRANSPARENT_BRING_TO_FRONT - 1,
+                WebApkConstants.WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME,
+                /* expectedAction= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION)
+    public void testBringActivityToForeground_WebApk_TransparentLauncherShell() {
+        verifyBringWebApkToForegroundIntent(
+                CustomTabDelegateFactory.MIN_SHELL_APK_VERSION_TRANSPARENT_BRING_TO_FRONT,
+                WebApkConstants.WEBAPK_TRANSPARENT_LAUNCHER_ACTIVITY_CLASS_NAME,
+                WebApkConstants.ACTION_BRING_TO_FRONT);
+    }
+
+    private void verifyBringWebApkToForegroundFallsBack(
+            int shellApkVersion, boolean isSplashProvidedByWebApk) {
+        when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.WEB_APK);
+        createFactory(ActivityType.WEB_APK);
+        when(mIntentDataProvider.getWebApkExtras())
+                .thenReturn(createWebApkExtras(shellApkVersion, isSplashProvidedByWebApk));
+
+        TabWebContentsDelegateAndroid delegate = mFactory.createWebContentsDelegate(mTab);
+        Assert.assertNotNull(delegate);
+
+        delegate.activateContents();
+
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION)
+    public void testBringActivityToForeground_WebApk_NotSplashProvidedByWebApk_FallsBack() {
+        verifyBringWebApkToForegroundFallsBack(
+                CustomTabDelegateFactory.MIN_SHELL_APK_VERSION_TRANSPARENT_BRING_TO_FRONT,
+                /* isSplashProvidedByWebApk= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION)
+    public void testBringActivityToForeground_WebApk_UnsupportedShell_FallsBack() {
+        verifyBringWebApkToForegroundFallsBack(
+                CustomTabDelegateFactory.MIN_SHELL_APK_VERSION_BRING_TO_FRONT - 1,
+                /* isSplashProvidedByWebApk= */ true);
     }
 
     @Test

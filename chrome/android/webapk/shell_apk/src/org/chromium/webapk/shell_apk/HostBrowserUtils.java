@@ -125,7 +125,7 @@ public class HostBrowserUtils {
         return null;
     }
 
-    private static @Nullable String getHostBrowserFromManifest(Context context) {
+    static @Nullable String getHostBrowserFromManifest(Context context) {
         String hostBrowserFromManifest =
                 WebApkUtils.readMetaDataFromManifest(context, WebApkMetaDataKeys.RUNTIME_HOST);
         if (!TextUtils.isEmpty(hostBrowserFromManifest)

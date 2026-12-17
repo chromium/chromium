@@ -66,6 +66,11 @@ found in the LICENSE file.
             </intent-filter>
             {{/intent_filters}}
             {{{raw_intent_filters}}}
+            <!-- Explicit-only bring-to-front filter (no <data>, non-browsable) for Android 13+
+                 intent-filter matching; keep synced with WebApkConstants.ACTION_BRING_TO_FRONT. -->
+            <intent-filter>
+                <action android:name="org.chromium.webapk.ACTION_BRING_TO_FRONT" />
+            </intent-filter>
          </activity>
 
         <activity android:name="org.chromium.webapk.shell_apk.ManageDataLauncherActivity"

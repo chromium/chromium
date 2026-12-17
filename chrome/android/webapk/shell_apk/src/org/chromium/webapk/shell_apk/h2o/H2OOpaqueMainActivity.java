@@ -5,17 +5,15 @@
 package org.chromium.webapk.shell_apk.h2o;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.util.Log;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.webapk.lib.common.WebApkConstants;
+import org.chromium.webapk.shell_apk.WebApkUtils;
 
 /**
  * Launches {@link SplashActivity}. SplashActivity does not handle android.intent.action.MAIN
@@ -26,8 +24,6 @@ import org.chromium.webapk.lib.common.WebApkConstants;
  */
 @NullMarked
 public class H2OOpaqueMainActivity extends Activity {
-    private static final String TAG = "H2OOpaqueMainActivity";
-
     /** Returns whether {@link InitialSplashActivity} is enabled. */
     public static boolean checkComponentEnabled(Context context, boolean isNewStyleWebApk) {
         PackageManager pm = context.getPackageManager();
@@ -43,17 +39,17 @@ public class H2OOpaqueMainActivity extends Activity {
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
-        if (getIntent().getBooleanExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, false)) {
-            // If this intent is fired solely to restore the WebAPK task to the foreground,
-            // bring the task to front and finish immediately to keep the transition transparent.
-            super.onCreate(savedInstanceState);
-            overridePendingTransition(0, 0);
-            bringExistingTaskToFront();
-            finish();
-            return;
-        }
         final long launchTimeMs = SystemClock.elapsedRealtime();
         super.onCreate(savedInstanceState);
+        if (WebApkUtils.isBringToFrontIntent(getIntent(), /* expectedAction= */ null)) {
+            // TODO(crbug.com/512117951): Remove once older Chrome versions routing
+            // EXTRA_BRING_TO_FRONT here without ActivityOptions#setShareIdentityEnabled(true) are
+            // no longer supported.
+            WebApkUtils.bringExistingTaskToFront(this);
+            finish();
+            overridePendingTransition(0, 0);
+            return;
+        }
         overridePendingTransition(0, 0);
         H2OLauncher.copyIntentExtrasAndLaunch(
                 this,
@@ -62,24 +58,5 @@ public class H2OOpaqueMainActivity extends Activity {
                 launchTimeMs,
                 new ComponentName(this, SplashActivity.class));
         finish();
-    }
-
-    /**
-     * Explicitly moves the current task to the front using {@link ActivityManager#moveTaskToFront}.
-     *
-     * <p>When this activity is started and {@link WebApkConstants#EXTRA_BRING_TO_FRONT} is present,
-     * this method ensures that the entire task stack is reordered to the front before this activity
-     * finishes.
-     */
-    @SuppressWarnings("NoMoveTaskToFront")
-    private void bringExistingTaskToFront() {
-        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        if (manager != null) {
-            try {
-                manager.moveTaskToFront(getTaskId(), 0);
-            } catch (NullPointerException e) {
-                Log.w(TAG, "Caught expected NPE from Android API, see crbug.com/471434499", e);
-            }
-        }
     }
 }

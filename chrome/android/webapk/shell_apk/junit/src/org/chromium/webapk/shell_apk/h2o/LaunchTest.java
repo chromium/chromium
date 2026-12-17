@@ -919,23 +919,28 @@ public final class LaunchTest {
         }
     }
 
-    /**
-     * Tests that sending a bring-to-front intent to H2OOpaqueMainActivity correctly calls
-     * moveTaskToFront() on ActivityManager and finishes immediately.
-     */
-    @Test
-    public void testH2OOpaqueMainActivityBringToFront() {
-        Intent launchIntent = new Intent();
-        launchIntent.setComponent(
-                new ComponentName(sWebApkPackageName, H2OOpaqueMainActivity.class.getName()));
-        launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+    public static class TestH2OTransparentLauncherActivity extends H2OTransparentLauncherActivity {
+        ActivityManager mActivityManager;
+        String mLaunchedFromPackage;
 
-        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+        @Override
+        public Object getSystemService(String name) {
+            if (Context.ACTIVITY_SERVICE.equals(name) && mActivityManager != null) {
+                return mActivityManager;
+            }
+            return super.getSystemService(name);
+        }
 
-        ActivityController<TestH2OOpaqueMainActivity> controller =
-                Robolectric.buildActivity(TestH2OOpaqueMainActivity.class, launchIntent);
-        TestH2OOpaqueMainActivity activity = controller.get();
-        activity.mActivityManager = activityManagerMock;
+        @Override
+        public String getLaunchedFromPackage() {
+            return mLaunchedFromPackage;
+        }
+    }
+
+    private void assertBringToFrontMovesTaskAndFinishes(
+            ActivityController<? extends Activity> controller,
+            ActivityManager activityManagerMock) {
+        Activity activity = controller.get();
         int taskId = activity.getTaskId();
 
         controller.create();
@@ -1120,6 +1125,180 @@ public final class LaunchTest {
         Assert.assertNull(startedIntents.get(2).getClipData());
         assertFalse(
                 (startedIntents.get(2).getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+    }
+
+    /**
+     * Tests that sending a bring-to-front intent to H2OOpaqueMainActivity correctly calls
+     * moveTaskToFront() on ActivityManager and finishes immediately.
+     */
+    @Test
+    public void testH2OOpaqueMainActivityBringToFront() {
+        Intent launchIntent = new Intent();
+        launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+
+        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+
+        ActivityController<TestH2OOpaqueMainActivity> controller =
+                Robolectric.buildActivity(TestH2OOpaqueMainActivity.class, launchIntent);
+        controller.get().mActivityManager = activityManagerMock;
+
+        assertBringToFrontMovesTaskAndFinishes(controller, activityManagerMock);
+    }
+
+    /**
+     * Tests that sending a bring-to-front intent from the WebAPK's host browser to
+     * H2OTransparentLauncherActivity calls moveTaskToFront() and finishes immediately.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testH2OTransparentLauncherActivityBringToFront() {
+        registerWebApkWithDefaultHostBrowser(/* isArcChromeOs= */ false);
+        installBrowser(BROWSER_PACKAGE_NAME);
+
+        Intent launchIntent = new Intent(WebApkConstants.ACTION_BRING_TO_FRONT);
+        launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+
+        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+
+        ActivityController<TestH2OTransparentLauncherActivity> controller =
+                Robolectric.buildActivity(TestH2OTransparentLauncherActivity.class, launchIntent);
+        controller.get().mActivityManager = activityManagerMock;
+        controller.get().mLaunchedFromPackage = BROWSER_PACKAGE_NAME;
+
+        assertBringToFrontMovesTaskAndFinishes(controller, activityManagerMock);
+    }
+
+    /**
+     * Tests that bring-to-front on Android < 14 (where getLaunchedFromPackage() is unavailable)
+     * calls moveTaskToFront() and finishes immediately.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testH2OTransparentLauncherActivityBringToFront_PreU() {
+        Intent launchIntent = new Intent(WebApkConstants.ACTION_BRING_TO_FRONT);
+        launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+
+        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+
+        ActivityController<TestH2OTransparentLauncherActivity> controller =
+                Robolectric.buildActivity(TestH2OTransparentLauncherActivity.class, launchIntent);
+        controller.get().mActivityManager = activityManagerMock;
+
+        assertBringToFrontMovesTaskAndFinishes(controller, activityManagerMock);
+    }
+
+    private void assertBringToFrontIgnored(Intent launchIntent, String callerPackage) {
+        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+        ActivityController<TestH2OTransparentLauncherActivity> controller =
+                Robolectric.buildActivity(TestH2OTransparentLauncherActivity.class, launchIntent);
+        controller.get().mActivityManager = activityManagerMock;
+        controller.get().mLaunchedFromPackage = callerPackage;
+        controller.create();
+
+        Assert.assertTrue(controller.get().isFinishing());
+        Mockito.verify(activityManagerMock, Mockito.never())
+                .moveTaskToFront(Mockito.anyInt(), Mockito.anyInt());
+        Assert.assertNull(mShadowApplication.getNextStartedActivity());
+    }
+
+    /**
+     * Tests that on API 34+, H2OTransparentLauncherActivity rejects ACTION_BRING_TO_FRONT when the
+     * caller does not share its identity or is a different installed browser on a bound WebAPK.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testH2OTransparentLauncherActivityBringToFront_UnauthorizedCallerIgnored() {
+        final String otherBrowser = "com.example.otherbrowser";
+        registerWebApkWithDefaultHostBrowser(/* isArcChromeOs= */ false);
+        installBrowser(BROWSER_PACKAGE_NAME);
+        installBrowser(otherBrowser);
+
+        for (String callerPackage : new String[] {null, otherBrowser}) {
+            Intent launchIntent = new Intent(WebApkConstants.ACTION_BRING_TO_FRONT);
+            launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+            assertBringToFrontIgnored(launchIntent, callerPackage);
+        }
+    }
+
+    /**
+     * Tests that on API 34+, an unbound WebAPK (or a bound WebAPK whose manifest host browser is
+     * uninstalled) accepts ACTION_BRING_TO_FRONT from any installed browser, even when it is not
+     * the current default browser, while still rejecting non-browser callers.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testH2OTransparentLauncherActivityBringToFront_UnboundOrUninstalledHost() {
+        final String nonDefaultBrowser = "com.example.otherbrowser";
+        mTestBrowserInstaller.setInstalledModernBrowsers(
+                BROWSER_PACKAGE_NAME, new String[] {nonDefaultBrowser});
+
+        for (boolean isUnbound : new boolean[] {true, false}) {
+            if (isUnbound) {
+                registerWebApkWithoutHostBrowser(/* isArcChromeOs= */ false);
+            } else {
+                registerWebApkWithCustomHostBrowser(
+                        /* isArcChromeOs= */ false, "com.example.uninstalled");
+            }
+
+            Intent launchIntent = new Intent(WebApkConstants.ACTION_BRING_TO_FRONT);
+            launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+            ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+            ActivityController<TestH2OTransparentLauncherActivity> controller =
+                    Robolectric.buildActivity(
+                            TestH2OTransparentLauncherActivity.class, launchIntent);
+            controller.get().mActivityManager = activityManagerMock;
+            controller.get().mLaunchedFromPackage = nonDefaultBrowser;
+            assertBringToFrontMovesTaskAndFinishes(controller, activityManagerMock);
+        }
+
+        assertBringToFrontIgnored(
+                new Intent(WebApkConstants.ACTION_BRING_TO_FRONT)
+                        .putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true),
+                "com.example.notabrowser");
+    }
+
+    /**
+     * Tests that a null-action intent with EXTRA_BRING_TO_FRONT does not trigger bring-to-front on
+     * H2OTransparentLauncherActivity (which requires ACTION_BRING_TO_FRONT) and instead falls
+     * through to the normal launch flow even from the authorized host browser.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testH2OTransparentLauncherActivityBringToFront_NullActionIgnored() {
+        registerWebApkWithDefaultHostBrowser(/* isArcChromeOs= */ false);
+        installBrowser(BROWSER_PACKAGE_NAME);
+        changeEnabledActivity(H2OOpaqueMainActivity.class);
+
+        Intent launchIntent = new Intent();
+        launchIntent.putExtra(WebApkConstants.EXTRA_BRING_TO_FRONT, true);
+
+        ActivityManager activityManagerMock = Mockito.mock(ActivityManager.class);
+        ActivityController<TestH2OTransparentLauncherActivity> controller =
+                Robolectric.buildActivity(TestH2OTransparentLauncherActivity.class, launchIntent);
+        controller.get().mActivityManager = activityManagerMock;
+        controller.get().mLaunchedFromPackage = BROWSER_PACKAGE_NAME;
+        controller.create();
+
+        Mockito.verify(activityManagerMock, Mockito.never())
+                .moveTaskToFront(Mockito.anyInt(), Mockito.anyInt());
+        Intent started = mShadowApplication.getNextStartedActivity();
+        Assert.assertNotNull(started);
+        assertIntentComponentClassNameEquals(SplashActivity.class, started);
+    }
+
+    /**
+     * Tests that an invalid ACTION_BRING_TO_FRONT intent finishes immediately without reordering
+     * tasks or falling through into a WebAPK launch.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testH2OTransparentLauncherActivityBringToFront_InvalidActionIntentConsumed() {
+        registerWebApkWithDefaultHostBrowser(/* isArcChromeOs= */ false);
+        installBrowser(BROWSER_PACKAGE_NAME);
+        changeEnabledActivity(H2OOpaqueMainActivity.class);
+
+        assertBringToFrontIgnored(
+                new Intent(WebApkConstants.ACTION_BRING_TO_FRONT), BROWSER_PACKAGE_NAME);
     }
 
     /**
