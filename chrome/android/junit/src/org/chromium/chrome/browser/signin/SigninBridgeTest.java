@@ -76,6 +76,8 @@ import org.chromium.chrome.browser.signin.services.WebSigninTrackerBridge;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinatorSupplier;
 import org.chromium.chrome.browser.ui.signin.DelegateContext;
@@ -1203,5 +1205,112 @@ public class SigninBridgeTest {
         verify(mAccountManagerFacadeMock)
                 .updateCredentials(eq(TestAccounts.ACCOUNT1.getId()), any(), any());
         verifyNoInteractions(mWebSigninRedirectCoordinatorMock);
+    }
+
+    @Test
+    public void testStartSigninAndHistorySyncFlow_recentTabs() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(activity));
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(
+                mSigninAndHistorySyncActivityLauncherMock);
+
+        Intent expectedIntent = new Intent("test.action.RECENT_TABS");
+        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
+                        any(), any(), any(), anyInt()))
+                .thenReturn(expectedIntent);
+
+        SigninBridge.startSigninAndHistorySyncFlow(
+                mWindowAndroidMock, mProfileMock, SigninAccessPoint.RECENT_TABS);
+
+        BottomSheetSigninAndHistorySyncConfig expectedConfig =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                new AccountPickerBottomSheetStrings.Builder(
+                                                activity.getString(
+                                                        R.string
+                                                                .signin_account_picker_bottom_sheet_title))
+                                        .build(),
+                                NoAccountSigninMode.BOTTOM_SHEET,
+                                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                                HistorySyncConfig.OptInMode.REQUIRED,
+                                activity.getString(R.string.history_sync_recent_tabs_title),
+                                activity.getString(R.string.history_sync_recent_tabs_subtitle))
+                        .build();
+        verify(mSigninAndHistorySyncActivityLauncherMock)
+                .createBottomSheetSigninIntentOrShowError(
+                        eq(activity),
+                        eq(mProfileMock),
+                        eq(expectedConfig),
+                        eq(SigninAccessPoint.RECENT_TABS));
+        Assert.assertEquals(expectedIntent, shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testStartSigninAndHistorySyncFlow_historyPage() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(activity));
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(
+                mSigninAndHistorySyncActivityLauncherMock);
+
+        Intent expectedIntent = new Intent("test.action.HISTORY_PAGE");
+        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
+                        any(), any(), any(), anyInt()))
+                .thenReturn(expectedIntent);
+
+        SigninBridge.startSigninAndHistorySyncFlow(
+                mWindowAndroidMock, mProfileMock, SigninAccessPoint.HISTORY_PAGE);
+
+        BottomSheetSigninAndHistorySyncConfig expectedConfig =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                new AccountPickerBottomSheetStrings.Builder(
+                                                activity.getString(
+                                                        R.string
+                                                                .signin_account_picker_bottom_sheet_title))
+                                        .setSubtitleString(
+                                                activity.getString(
+                                                        R.string
+                                                                .signin_account_picker_bottom_sheet_benefits_subtitle))
+                                        .build(),
+                                NoAccountSigninMode.BOTTOM_SHEET,
+                                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                                HistorySyncConfig.OptInMode.REQUIRED,
+                                activity.getString(R.string.history_sync_title),
+                                activity.getString(R.string.history_sync_subtitle))
+                        .build();
+        verify(mSigninAndHistorySyncActivityLauncherMock)
+                .createBottomSheetSigninIntentOrShowError(
+                        eq(activity),
+                        eq(mProfileMock),
+                        eq(expectedConfig),
+                        eq(SigninAccessPoint.HISTORY_PAGE));
+        Assert.assertEquals(expectedIntent, shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testStartSigninAndHistorySyncFlow_nullIntentDoesNotStartActivity() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(activity));
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(
+                mSigninAndHistorySyncActivityLauncherMock);
+
+        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
+                        any(), any(), any(), anyInt()))
+                .thenReturn(null);
+
+        SigninBridge.startSigninAndHistorySyncFlow(
+                mWindowAndroidMock, mProfileMock, SigninAccessPoint.RECENT_TABS);
+
+        Assert.assertNull(shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testStartSigninAndHistorySyncFlow_nullContextDoesNotLaunch() {
+        when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(null));
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(
+                mSigninAndHistorySyncActivityLauncherMock);
+
+        SigninBridge.startSigninAndHistorySyncFlow(
+                mWindowAndroidMock, mProfileMock, SigninAccessPoint.RECENT_TABS);
+
+        verifyNoInteractions(mSigninAndHistorySyncActivityLauncherMock);
     }
 }

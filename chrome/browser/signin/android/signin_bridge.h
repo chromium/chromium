@@ -80,5 +80,12 @@ class SigninBridge : public KeyedService {
       ui::WindowAndroid* window,
       Profile* profile,
       const signin::SigninDeepLinkPayload& payload);
+
+  // Starts the bottom-sheet sign-in and history sync opt-in flow for the given
+  // access point.
+  virtual void StartSigninAndHistorySyncFlow(
+      ui::WindowAndroid* window,
+      Profile* profile,
+      signin_metrics::AccessPoint access_point);
 };
 #endif  // CHROME_BROWSER_SIGNIN_ANDROID_SIGNIN_BRIDGE_H_

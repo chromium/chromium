@@ -140,6 +140,13 @@ source_set("unit_tests") {
     "//url",
   ]
 
+  if (is_android) {
+    deps += [
+      "//chrome/browser/signin",
+      "//components/signin/public/base",
+      "//ui/android",
+    ]
+  }
   if (!is_android) {
     sources += [
       "browsing_history_handler_unittest.cc",
