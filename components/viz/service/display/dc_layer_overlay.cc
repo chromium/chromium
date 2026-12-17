@@ -19,7 +19,6 @@
 #include "components/viz/service/display/display_resource_provider.h"
 #include "components/viz/service/display/full_screen_video_util.h"
 #include "components/viz/service/display/overlay_processor_interface.h"
-#include "gpu/config/gpu_finch_features.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/color_space_win.h"
 #include "ui/gfx/geometry/rect.h"
@@ -30,10 +29,6 @@
 namespace viz {
 
 namespace {
-
-// This is the number of frames we should wait before actual overlay promotion
-// under multi-video cases.
-constexpr int kDCLayerFramesDelayedBeforeOverlay = 5;
 
 // This is used for a histogram to determine why overlays are or aren't used,
 // so don't remove entries and make sure to update enums.xml if it changes.
@@ -53,7 +48,7 @@ enum DCLayerResult {
   DC_LAYER_FAILED_COPY_REQUESTS = 12,
   DC_LAYER_FAILED_VIDEO_CAPTURE_ENABLED = 13,
   DC_LAYER_FAILED_OUTPUT_HDR = 14,
-  DC_LAYER_FAILED_NOT_DAMAGED = 15,
+  DC_LAYER_FAILED_NOT_DAMAGED [[deprecated]] = 15,
   DC_LAYER_FAILED_YUV_VIDEO_QUAD_MOVED = 16,
   DC_LAYER_FAILED_YUV_VIDEO_QUAD_HDR_TONE_MAPPING = 17,
   DC_LAYER_FAILED_YUV_VIDEO_QUAD_NO_HDR_METADATA [[deprecated]] = 18,
@@ -560,8 +555,6 @@ DCLayerOverlayProcessor::DCLayerOverlayProcessor(
           base::PowerMonitor::GetInstance()
               ->AddPowerStateObserverAndReturnBatteryPowerStatus(this) ==
           base::PowerStateObserver::BatteryPowerStatus::kBatteryPower),
-      no_undamaged_overlay_promotion_(
-          base::FeatureList::IsEnabled(features::kNoUndamagedOverlayPromotion)),
       disable_video_overlay_if_moving_(disable_video_overlay_if_moving) {
   if (!skip_initialization_for_testing) {
     UpdateHasHwOverlaySupport();
@@ -815,21 +808,8 @@ void DCLayerOverlayProcessor::CollectCandidates(
 
     if (result.is_yuv_overlay) {
       global_overlay_state.yuv_quads++;
-      if (no_undamaged_overlay_promotion_) {
-        if (it->shared_quad_state->overlay_damage_index.has_value() &&
-            !render_pass_state
-                 .surface_damage_rect_list[it->shared_quad_state
-                                               ->overlay_damage_index.value()]
-                 .IsEmpty()) {
-          global_overlay_state.damaged_yuv_quads++;
-          if (result.code == DC_LAYER_SUCCESS) {
-            global_overlay_state.processed_yuv_overlay_count++;
-          }
-        }
-      } else {
-        if (result.code == DC_LAYER_SUCCESS) {
-          global_overlay_state.processed_yuv_overlay_count++;
-        }
+      if (result.code == DC_LAYER_SUCCESS) {
+        global_overlay_state.processed_yuv_overlay_count++;
       }
     }
 
@@ -861,21 +841,6 @@ void DCLayerOverlayProcessor::PromoteCandidates(
   for (auto& it : current_frame_state.candidates) {
     if (global_overlay_state.reject_overlays) {
       RecordDCLayerResult(DC_LAYER_FAILED_TOO_MANY_OVERLAYS, *it);
-      continue;
-    }
-
-    // Do not promote undamaged video to overlays.
-    bool undamaged =
-        it->shared_quad_state->overlay_damage_index.has_value() &&
-        current_frame_state
-            .surface_damage_rect_list[it->shared_quad_state
-                                          ->overlay_damage_index.value()]
-            .IsEmpty();
-
-    if (global_overlay_state.yuv_quads > allowed_yuv_overlay_count_ &&
-        !global_overlay_state.has_non_clear_video_overlays && undamaged &&
-        no_undamaged_overlay_promotion_ && IsVideoQuad(*it)) {
-      RecordDCLayerResult(DC_LAYER_FAILED_NOT_DAMAGED, *it);
       continue;
     }
 
@@ -973,31 +938,11 @@ void DCLayerOverlayProcessor::Process(
   // We might not save power if there are more than one videos and only part of
   // them are promoted to overlay. Skip overlays for this frame unless there are
   // protected video or texture overlays.
-  // In case of videos being paused or not started yet, we will allow multiple
-  // overlays if the number of damaged overlays doesn't exceed
-  // |allowed_yuv_overlay_count|. However, videos are not always damaged in
-  // every frame during video playback. To prevent overlay promotion from being
-  // switched between on and off, we wait for
-  // |kDCLayerFramesDelayedBeforeOverlay| frames before allowing multiple
-  // overlays
   if (global_overlay_state.yuv_quads > 1 &&
-      !global_overlay_state.has_non_clear_video_overlays) {
-    if (no_undamaged_overlay_promotion_) {
-      if (global_overlay_state.damaged_yuv_quads ==
+      !global_overlay_state.has_non_clear_video_overlays &&
+      global_overlay_state.yuv_quads !=
           global_overlay_state.processed_yuv_overlay_count) {
-        frames_since_last_qualified_multi_overlays_++;
-      } else {
-        frames_since_last_qualified_multi_overlays_ = 0;
-      }
-      global_overlay_state.reject_overlays =
-          frames_since_last_qualified_multi_overlays_ <=
-          kDCLayerFramesDelayedBeforeOverlay;
-    } else {
-      if (global_overlay_state.yuv_quads !=
-          global_overlay_state.processed_yuv_overlay_count) {
-        global_overlay_state.reject_overlays = true;
-      }
-    }
+    global_overlay_state.reject_overlays = true;
   }
 
   // A YUV quad might be rejected later due to not allowed as an underlay.

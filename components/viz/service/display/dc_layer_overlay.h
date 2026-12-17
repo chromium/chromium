@@ -91,9 +91,6 @@ class VIZ_SERVICE_EXPORT DCLayerOverlayProcessor final
   void UpdateP010VideoProcessorSupport();
   void UpdateAutoHDRVideoProcessorSupport();
 
-  void set_frames_since_last_qualified_multi_overlays_for_testing(int value) {
-    frames_since_last_qualified_multi_overlays_ = value;
-  }
   void set_system_hdr_enabled_on_any_display_for_testing(bool value) {
     system_hdr_enabled_on_any_display_ = value;
   }
@@ -224,10 +221,6 @@ class VIZ_SERVICE_EXPORT DCLayerOverlayProcessor final
     // Total number of yuv quads.
     int yuv_quads = 0;
 
-    // Number of yuv quads that were considered for overlay promotion and have a
-    // non-empty surface damage.
-    int damaged_yuv_quads = 0;
-
     // Tracks whether we have anything other than clear video overlays e.g. low
     // latency canvas or protected video which are allowed for multiple
     // overlays.
@@ -344,7 +337,6 @@ class VIZ_SERVICE_EXPORT DCLayerOverlayProcessor final
   // At least one monitor that has system HDR disabled or doesn't support HDR.
   bool system_hdr_disabled_on_any_display_ = true;
   const int allowed_yuv_overlay_count_;
-  uint64_t frames_since_last_qualified_multi_overlays_ = 0;
 
   bool is_on_battery_power_ = false;
 
@@ -359,7 +351,6 @@ class VIZ_SERVICE_EXPORT DCLayerOverlayProcessor final
   // |previous_frame_render_pass_states_| and remove this field.
   std::vector<gfx::Rect> previous_frame_overlay_candidate_rects_;
   int frames_since_last_overlay_candidate_rects_change_ = 0;
-  bool no_undamaged_overlay_promotion_;
   bool disable_video_overlay_if_moving_;
 
   THREAD_CHECKER(thread_checker_);

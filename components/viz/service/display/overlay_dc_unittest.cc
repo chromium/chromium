@@ -41,7 +41,6 @@
 #include "components/viz/test/overlay_candidate_matchers.h"
 #include "components/viz/test/test_context_provider.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
-#include "gpu/config/gpu_finch_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/linear_gradient.h"
@@ -398,9 +397,6 @@ class DCLayerOverlayProcessorTest : public OverlayProcessorTestBase {
         allowed_yuv_overlay_count,
         /*disable_video_overlay_if_moving=*/false,
         /*skip_initialization_for_testing=*/true);
-
-    dc_layer_overlay_processor_
-        ->set_frames_since_last_qualified_multi_overlays_for_testing(5);
   }
 
   void TearDown() override {
@@ -1047,9 +1043,6 @@ TEST_F(DCLayerOverlayProcessorTest, RoundedCorners) {
 // promoted to save power.
 TEST_F(DCLayerOverlayProcessorTest, MultipleYUVOverlays) {
   InitializeDCLayerOverlayProcessor();
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kNoUndamagedOverlayPromotion);
   {
     auto pass = CreateRenderPass();
     CreateOpaqueQuadAt(resource_provider_.get(),
@@ -1653,9 +1646,6 @@ TEST_F(DCLayerOverlayProcessorTest,
 // of them should be considered as "overlay".
 TEST_F(DCLayerOverlayProcessorTest, MultipleYUVOverlaysIntersected) {
   InitializeDCLayerOverlayProcessor(/*allowed_yuv_overlay_count=*/2);
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kNoUndamagedOverlayPromotion);
   {
     auto pass = CreateRenderPass();
 
