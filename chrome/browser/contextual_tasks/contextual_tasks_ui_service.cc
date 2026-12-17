@@ -2671,8 +2671,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     // pre-rearchitecture logic is cleaned up.
     if (!is_mobile_ua && !is_exempt &&
         !base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks) &&
-        base::FeatureList::IsEnabled(
-            contextual_tasks::kContextualTasksSidePanel)) {
+        contextual_tasks::IsContextualTasksUIEnabled()) {
       ScheduleRedirectWebUIUrlToAim(
           std::move(url_params),
           source_contents ? source_contents->GetWeakPtr() : nullptr, tab);

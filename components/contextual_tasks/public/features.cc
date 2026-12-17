@@ -1481,6 +1481,9 @@ bool IsContextualTasksFormFactorSupported() {
 }
 
 bool IsContextualTasksUIEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return true;
+#else
   if (!IsContextualTasksFormFactorSupported()) {
     return false;
   }
@@ -1488,6 +1491,7 @@ bool IsContextualTasksUIEnabled() {
          base::FeatureList::IsEnabled(kContextualTasks) ||
          base::FeatureList::IsEnabled(kContextualTasksRearchitecture) ||
          base::FeatureList::IsEnabled(kContextualTasksSidePanelRearchitecture);
+#endif
 }
 
 namespace flag_descriptions {

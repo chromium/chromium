@@ -307,11 +307,13 @@ bool IsContextualTasksFormFactorSupported();
 
 // Returns whether the Contextual Tasks side panel container, coordinator,
 // and supporting response services should be initialized.
-// Returns true if full Contextual Tasks (`kContextualTasks`),
-// infrastructure-only mode (`kContextualTasksSidePanel`), or the Contextual
-// Tasks rearchitecture (`kContextualTasksRearchitecture` /
-// `kContextualTasksSidePanelRearchitecture`) is enabled. Always returns false
-// when `IsContextualTasksFormFactorSupported()` is false.
+// Always returns true on desktop platforms (where side panel unification is
+// launched). On Android, returns true only when
+// `IsContextualTasksFormFactorSupported()` is true and full Contextual Tasks
+// (`kContextualTasks`), infrastructure-only mode
+// (`kContextualTasksSidePanel`), or the Contextual Tasks rearchitecture
+// (`kContextualTasksRearchitecture` /
+// `kContextualTasksSidePanelRearchitecture`) is enabled.
 bool IsContextualTasksUIEnabled();
 
 bool IsStickyConversationEnabled();

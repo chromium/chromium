@@ -321,6 +321,18 @@ TEST(FeaturesTest, GetEphemeralButtonContextMenuOption_LegacyBooleanFallback) {
   }
 }
 
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+TEST(FeaturesTest, IsContextualTasksUIEnabled_AlwaysTrueOnDesktop) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{kContextualTasksSidePanel, kContextualTasks,
+                             kContextualTasksRearchitecture,
+                             kContextualTasksSidePanelRearchitecture});
+  EXPECT_TRUE(IsContextualTasksUIEnabled());
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
 #if BUILDFLAG(IS_ANDROID)
 TEST(FeaturesTest, IsContextualTasksUIEnabled_DesktopAndroid) {
   base::android::device_info::set_is_desktop_for_testing(true);

@@ -11691,7 +11691,7 @@ const FeatureEntry kFeatureEntries[] = {
     {"contextual-tasks-side-panel",
      contextual_tasks::flag_descriptions::kContextualTasksSidePanelName,
      contextual_tasks::flag_descriptions::kContextualTasksSidePanelDescription,
-     kOsDesktop | kOsAndroid,
+     kOsAndroid,
      FEATURE_VALUE_TYPE(contextual_tasks::kContextualTasksSidePanel)},
 
     {"contextual-tasks-side-panel-content-height",
