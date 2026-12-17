@@ -5,7 +5,7 @@
 [
   {
     "namespace": "browsingData",
-    "description": "Use the <code>chrome.browsingData</code> API to remove browsing data from a user's local profile.",
+    "description": "Use the <code>browser.browsingData</code> API to remove browsing data from a user's local profile.",
     "types": [
       {
         "id": "RemovalOptions",

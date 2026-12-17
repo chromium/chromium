@@ -5,7 +5,7 @@
 [
   {
     "namespace": "fontSettings",
-    "description": "Use the <code>chrome.fontSettings</code> API to manage Chrome's font settings.",
+    "description": "Use the <code>browser.fontSettings</code> API to manage Chrome's font settings.",
     "types": [
       {
         "id": "FontName",

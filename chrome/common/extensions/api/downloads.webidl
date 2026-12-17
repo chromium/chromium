@@ -200,20 +200,20 @@ dictionary DownloadItem {
   required DOMString mime;
 
   // The time when the download began in ISO 8601 format. May be passed
-  // directly to the Date constructor: <code>chrome.downloads.search({},
+  // directly to the Date constructor: <code>browser.downloads.search({},
   // function(items){items.forEach(function(item){console.log(new
   // Date(item.startTime))})})</code>
   required DOMString startTime;
 
   // The time when the download ended in ISO 8601 format. May be passed
-  // directly to the Date constructor: <code>chrome.downloads.search({},
+  // directly to the Date constructor: <code>browser.downloads.search({},
   // function(items){items.forEach(function(item){if (item.endTime)
   // console.log(new Date(item.endTime))})})</code>
   DOMString endTime;
 
   // Estimated time when the download will complete in ISO 8601 format. May be
   // passed directly to the Date constructor:
-  // <code>chrome.downloads.search({},
+  // <code>browser.downloads.search({},
   // function(items){items.forEach(function(item){if (item.estimatedEndTime)
   // console.log(new Date(item.estimatedEndTime))})})</code>
   DOMString estimatedEndTime;
@@ -494,7 +494,7 @@ interface OnDeterminingFilenameEvent : ExtensionEvent {
   static boolean hasListener(OnDeterminingFilenameListener listener);
 };
 
-// Use the <code>chrome.downloads</code> API to programmatically initiate,
+// Use the <code>browser.downloads</code> API to programmatically initiate,
 // monitor, manipulate, and search for downloads.
 interface Downloads {
   // Download a URL. If the URL uses the HTTP[S] protocol, then the request
