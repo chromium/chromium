@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">已选择</translation>
 <translation id="1356944128023012143">包含下述内容的列表已关闭：同步设备，以及已在这些设备上选择要通过新恢复工作流程来恢复的标签页。</translation>
 <translation id="1816430105422765050">切换到此菜单项下的其他同步设备。</translation>
+<translation id="2279895109976596821">选择标签页组“<ph name="GROUP_TITLE" />”</translation>
 <translation id="2575169127313449202">您可获取下列设备中的标签页</translation>
 <translation id="3575801299326994724">查看已在当前所选设备上选择要恢复的标签页。</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> 个标签页，最后更新时间：<ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> 个标签页，最后更新时间：<ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">未选择</translation>
 <translation id="8003146088970081079">请选择您想获取哪部设备中的标签页</translation>
 <translation id="8019269305087157499">打开位置</translation>
+<translation id="8534376667493353823">已打开</translation>
 </translationbundle>

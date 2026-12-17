@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Zavřít kartu.</translation>
 <translation id="4861953997778766866">Ve sdílených skupinách karet můžou všichni provádět změny</translation>
 <translation id="4871719318659334896">Zavřít skupinu</translation>
+<translation id="4873349390401707819">Přidat do vyhledávání karty</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Obnovit a otevřít skupinu karet <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_ONE" /> kartou, barva <ph name="COLOR_NAME" />.}few{Obnovit a otevřít skupinu karet <ph name="TITLE_OF_GROUP" /> se <ph name="TABS_COUNT_MANY" /> kartami, barva <ph name="COLOR_NAME" />.}many{Obnovit a otevřít skupinu karet <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_MANY" /> karty, barva <ph name="COLOR_NAME" />.}other{Obnovit a otevřít skupinu karet <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_MANY" /> kartami, barva <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Otevřít</translation>
 <translation id="4894777338623123366">Sdílí se obrazovka karty</translation>

@@ -97,6 +97,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1090126737595388931">Aucune application active en arrière plan</translation>
 <translation id="109038914521989341">Veuillez indiquer la raison pour laquelle vous copiez ces données :</translation>
 <translation id="1092336815781089546">Désactivez cette option pour passer votre page en mode Sans distractions</translation>
+<translation id="1092750063697752984">Votre téléphone utilise un autre compte avec plus d'informations enregistrées. Pour utiliser ce compte sur cet ordinateur, créez un profil dans une nouvelle fenêtre. Vos onglets actuels resteront ouverts.</translation>
 <translation id="1094158807129647987">Poser une question sur "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Gestionnaire de mots de passe de Google sur le Web</translation>
 <translation id="1097016918605049747">Impossible de traduire cette page</translation>
@@ -112,6 +113,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1108938384783527433">Synchronisation de l'historique</translation>
 <translation id="1109482864356262001">Les fonctionnalités qui nécessitent l'accès aux capteurs de mouvement ou de luminosité ne seront pas disponibles</translation>
 <translation id="1110155001042129815">Attendre</translation>
+<translation id="1110313526420181175">Passez au compte utilisé sur un autre appareil</translation>
 <translation id="111168944932507021">Sélectionner le groupe d'onglets</translation>
 <translation id="1112227834592480032">Sélectionnez le bouton Google Lens, puis cliquez sur un problème et faites-le glisser</translation>
 <translation id="1112420131909513020">Le Bluetooth est utilisé par un onglet d'arrière-plan</translation>
@@ -390,6 +392,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Supprimer l'appli}one{Supprimer l'appli}other{Supprimer les applis}}</translation>
 <translation id="1419086691207546433">Ajoutez des extensions pour rester organisé, simplifier vos tâches et améliorer votre navigation</translation>
 <translation id="1419274664315195766">Dernière vérification de mise à jour :</translation>
+<translation id="14201241782450007">Votre tablette utilise un autre compte avec plus d'informations enregistrées. Vous pouvez également utiliser ce compte sur cet ordinateur. Vos onglets actuels resteront ouverts.</translation>
 <translation id="1421334842435688311">Informations de localisation du réseau mobile</translation>
 <translation id="1421514190500081936">Veuillez indiquer la raison pour laquelle vous téléchargez ces données :</translation>
 <translation id="1422159345171879700">Charger les scripts à risque</translation>
@@ -2253,6 +2256,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3429174588714165399">Créer un raccourci vers cette page</translation>
 <translation id="343084100869297747">Les applications Web isolées suivent automatiquement ce paramètre</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> - <ph name="MEMORY_VALUE" /> libérés</translation>
+<translation id="3433226814703931041">Passez au compte utilisé sur votre téléphone</translation>
 <translation id="3434025015623587566">Le Gestionnaire de mots de passe de Google a besoin d'un accès plus étendu</translation>
 <translation id="3434512374684753970">Audio et vidéo</translation>
 <translation id="3435738964857648380">Sécurité</translation>
@@ -2356,6 +2360,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="354949590254473526">Saisissez l'URL de requête DNS personnalisée</translation>
 <translation id="3549827561154008969">Le téléchargement a repris</translation>
 <translation id="3551320343578183772">Fermer l'onglet</translation>
+<translation id="3552587109852915854">Votre tablette utilise un autre compte avec plus d'informations enregistrées. Pour utiliser ce compte sur cet ordinateur, créez un profil dans une nouvelle fenêtre. Vos onglets actuels resteront ouverts.</translation>
 <translation id="3553442438687311630">Authentification Microsoft</translation>
 <translation id="3554493885489666172">Votre appareil est géré par <ph name="PROFILE_NAME" />. Les administrateurs ont accès aux données de tous les profils de cet appareil.</translation>
 <translation id="3555812735919707620">Supprimer l'extension</translation>
@@ -2810,6 +2815,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="3980708588513986958">Afficher et gérer vos compétences</translation>
 <translation id="398095528354975981">Masquer ces onglets</translation>
 <translation id="3981760180856053153">Le type d'enregistrement indiqué est incorrect.</translation>
+<translation id="398335557938868146">Changer de compte</translation>
 <translation id="3983586614702900908">appareils d'un fournisseur inconnu</translation>
 <translation id="3984135167056005094">Ne pas inclure l'adresse e-mail</translation>
 <translation id="398477389655464998">Copier le lien vers le texte en surbrillance</translation>
@@ -3270,6 +3276,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4510195992002502722">Échec de l'envoi des commentaires. Nouvelle tentative…</translation>
 <translation id="4511344327646819192">Pour empêcher d'autres personnes d'utiliser votre mot de passe, modifiez-le sur <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">Commentaires</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# mot de passe}one{# mot de passe}other{# mots de passe}}</translation>
 <translation id="4516395361210407049">Les boutons de la barre d'outils ont été réinitialisés</translation>
 <translation id="4519331665958994620">Les sites peuvent demander à utiliser votre caméra</translation>
 <translation id="452039078290142656">appareils inconnus de <ph name="VENDOR_NAME" /></translation>
@@ -3327,6 +3334,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4580596421317071374">Les mots de passe sont enregistrés dans le <ph name="GOOGLE_PASSWORD_MANAGER" /> sur cet appareil.</translation>
 <translation id="4582297591746054421">Les sites lisent généralement le contenu du presse-papiers pour proposer certaines fonctionnalités, comme conserver la mise en forme du texte copié</translation>
 <translation id="4582563038311694664">Réinitialiser tous les paramètres</translation>
+<translation id="458270732699112320">Créez un profil pour le compte utilisé sur un autre appareil</translation>
 <translation id="4584094413232466841">Supprimer ces informations de la saisie automatique Chrome ?</translation>
 <translation id="4584770411839426377">Fenêtre</translation>
 <translation id="4584836561445313300">Votre organisation pourra voir et gérer toutes les données de navigation existantes, comme les mots de passe, etc.</translation>
@@ -3451,6 +3459,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4710347732286177840">Sélectionner une région de l'écran pour une question complémentaire</translation>
 <translation id="4711638718396952945">Restaurer les paramètres</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">Passez au compte utilisé sur votre tablette</translation>
 <translation id="4713409221649555176">Supprimer lorsque vous fermez toutes les fenêtres</translation>
 <translation id="4714414859110184926">Obtenir les clés d'accès</translation>
 <translation id="4715398813921022332">Gère de nombreuses tâches, de sorte qu'un seul téléchargement couvre plusieurs fonctionnalités</translation>
@@ -3721,6 +3730,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4992066212339426712">Réactiver le son</translation>
 <translation id="4994754230098574403">Configuration</translation>
 <translation id="4995676741161760215">Extension activée</translation>
+<translation id="4996127101220660414">Votre téléphone utilise un autre compte avec plus d'informations enregistrées. Vous pouvez aussi utiliser ce compte sur cet ordinateur. Vos onglets actuels resteront ouverts.</translation>
 <translation id="4997086284911172121">Aucune connexion Internet.</translation>
 <translation id="4999850761179946438">Demander à Gemini des infos sur cette image</translation>
 <translation id="5001526427543320409">Cookies tiers</translation>
@@ -3866,6 +3876,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5163910114647549394">Onglet déplacé à la fin de la barre d'onglets</translation>
 <translation id="5166614864040402649">Pour revenir à l'affichage côte à côte, ouvrez "Paramètres", puis "Affichage", et sélectionnez "Panneau latéral".</translation>
 <translation id="5170568018924773124">Afficher dans le dossier</translation>
+<translation id="5170728736029349208">Créez un profil pour le compte utilisé sur votre tablette</translation>
 <translation id="5171045022955879922">Rechercher/Saisir une URL</translation>
 <translation id="5171343362375269016">Espace mémoire d'échange</translation>
 <translation id="5173668317844998239">Ajouter et supprimer les empreintes enregistrées sur votre clé de sécurité</translation>
@@ -4246,6 +4257,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5587592231724900065">Une extension contrôle ce paramètre</translation>
 <translation id="5588712142463367677">Filtrer les sites sur la page</translation>
 <translation id="5591465468509111843">Très large</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">Le micro est désactivé dans les paramètres système Mac</translation>
 <translation id="5594899180331219722">Sélectionner un fichier</translation>
 <translation id="5595307023264033512">Espace de stockage total utilisé par les sites : <ph name="TOTAL_USAGE" /></translation>
@@ -6107,6 +6119,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7620616707541471029">Sélectionnez un compte pour continuer</translation>
 <translation id="762200934554267613">Les sites peuvent demander à accéder à d'autres applis et services sur cet appareil</translation>
 <translation id="7622768823216805500">Les sites installent généralement des gestionnaires de paiement pour proposer certaines fonctionnalités d'achat, comme un règlement plus simple</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# entrée de saisie automatique}one{# entrée de saisie automatique}other{# entrées de saisie automatique}}</translation>
 <translation id="7625568159987162309">Afficher les autorisations et les données enregistrées pour les différents sites</translation>
 <translation id="7625823789272218216">Nouvel onglet à gauche</translation>
 <translation id="762730429396410864">Définir manuellement le niveau de performances du processeur signalé aux sites Web</translation>
@@ -6192,6 +6205,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="7716648931428307506">Sélectionnez l'emplacement où enregistrer le mot de passe</translation>
 <translation id="7716781361494605745">URL de stratégie de l'autorité de certification Netscape</translation>
 <translation id="7719367874908701697">Zoom de la page</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# élément de la liste de lecture}one{# élément de la liste de lecture}other{# éléments de la liste de lecture}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, voir les détails</translation>
 <translation id="7721258531237831532">Votre entreprise requiert un profil</translation>
 <translation id="7724603315864178912">Couper</translation>
@@ -6272,6 +6286,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="7810202088502699111">Des fenêtres pop-up ont été bloquées sur cette page.</translation>
 <translation id="7810951505946824824">Chrome fonctionne grâce au projet Open Source Chromium et à d'autres logiciels <ph name="BEGIN_HIGHLIGHT" />Open Source<ph name="END_HIGHLIGHT" />.</translation>
 <translation id="7811263553491007091">Réessayez ou sélectionnez l'un des thèmes générés précédemment ci-dessous.</translation>
+<translation id="7811562792995120469">Actuellement connecté en tant que <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">Effectuez un clic droit ici et sélectionnez "Afficher les onglets verticalement"</translation>
 <translation id="7811986034759500329">Définir dans les paramètres système</translation>
 <translation id="7812170317334653156">Google Agenda masqué</translation>
@@ -7262,6 +7277,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="8871043459130124414">S'exécute uniquement après que vous avez cliqué sur l'extension</translation>
 <translation id="8871696467337989339">Vous utilisez un flag de ligne de commande non pris en charge : <ph name="BAD_FLAG" />. La stabilité et la sécurité en seront affectées.</translation>
 <translation id="8871974300055371298">Paramètres de contenu</translation>
+<translation id="8872391180696784709">Un autre appareil utilise un compte différent avec plus d'informations enregistrées. Vous pouvez aussi utiliser ce compte sur cet ordinateur. Vos onglets actuels resteront ouverts.</translation>
 <translation id="8872506776304248286">Ouvrir dans l'appli</translation>
 <translation id="887292602123626481">En savoir plus sur les moteurs de recherche par défaut</translation>
 <translation id="8873075098103007382">Organisez-vous avec les groupes d'onglets</translation>
@@ -7340,6 +7356,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="8970887620466824814">Un problème est survenu</translation>
 <translation id="8972513834460200407">Vérifiez auprès de votre administrateur réseau que le pare-feu ne bloque pas les téléchargements effectués depuis les serveurs Google.</translation>
 <translation id="8973263196882835828">&amp;Activer les Sous-titres instantanés</translation>
+<translation id="8973364424200579960">Créez un profil pour le compte utilisé sur votre téléphone</translation>
 <translation id="8973557916016709913">Supprimer le niveau de zoom</translation>
 <translation id="897414447285476047">Le fichier de destination est incomplet en raison d'un problème de connexion.</translation>
 <translation id="8974261761101622391">Trouver une alternative pour <ph name="EXTENSION_NAME" /></translation>
@@ -7503,6 +7520,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
 <translation id="9133568201369135151">La collecte des données de diagnostic est terminée. Ces données contiennent certaines de vos informations personnelles.</translation>
 <translation id="9133985615769429248">Si vous partagez cet appareil, vous pouvez utiliser le verrouillage de l'écran pour confirmer votre identité chaque fois que vous utilisez un mot de passe enregistré.</translation>
 <translation id="9134066738478820307">Les sites peuvent utiliser des ID pour lire du contenu protégé</translation>
+<translation id="9137727811098628699">Un autre appareil utilise un compte différent avec plus d'informations enregistrées. Pour importer ce compte sur cet ordinateur, créez un profil dans une nouvelle fenêtre. Vos onglets actuels resteront ouverts.</translation>
 <translation id="9137916601698928395">Ouvrir le lien avec le compte <ph name="USER" /></translation>
 <translation id="9138978632494473300">Ajouter des raccourcis vers les emplacements suivants :</translation>
 <translation id="9140050311673642960">Examinez un nouveau sujet</translation>

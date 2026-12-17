@@ -867,6 +867,7 @@ Nové záložky nebude možné do účtu uložit, dokud některé nesmažete. Po
 <translation id="93760716455950538">Restartovat systém ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Přestat sdílet kartu s Vyhledáváním Google}few{Přestat sdílet # karty s Vyhledáváním Google}many{Přestat sdílet # karty s Vyhledáváním Google}other{Přestat sdílet # karet s Vyhledáváním Google}}</translation>
 <translation id="945522503751344254">Odeslat zpětnou vazbu</translation>
+<translation id="977913350136942227">Zavřít Google Lens</translation>
 <translation id="983803489796659991">Instalace se nezdařila, protože server s aktualizací nemá hashovací data pro aplikaci.</translation>
 <translation id="989816563149873169">Zkratkou <ph name="SHORTCUT" /> lze přepínat mezi profily Chrome</translation>
 </translationbundle>

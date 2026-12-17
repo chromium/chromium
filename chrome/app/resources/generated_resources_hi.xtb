@@ -2631,6 +2631,7 @@
 <translation id="3786224729726357296">क्या आपको <ph name="SITE" /> के लिए, साइट डेटा और अनुमतियां मिटानी हैं</translation>
 <translation id="3786890785076278600">स्टैटिक लाइन</translation>
 <translation id="3787434344076711519">अनुवाद होना बाकी है</translation>
+<translation id="378881628763859478">आपकी अगली मीटिंग कल <ph name="START_TIME" /> है</translation>
 <translation id="3789432704615470433">SharePoint और OneDrive वाली फ़ाइलें</translation>
 <translation id="3789493399245366422">फ़ुलस्क्रीन, फ़ुल-स्क्रीन, मैक्सिमाइज़, बड़ा करें, इमर्सिव, टूलबार छिपाएं, प्रज़ेंटेशन, F11</translation>
 <translation id="3789841737615482174">इंस्‍टॉल करें</translation>
@@ -2912,6 +2913,7 @@
 
 <ph name="EXTENSION_FILE" />￼</translation>
 <translation id="4089235344645910861">सेटिंग सेव की गई. सिंक शुरू हो गया.</translation>
+<translation id="4090539374356483788">आज कोई मीटिंग नहीं है</translation>
 <translation id="4091346685368677743">सिस्टम ऑडियो के साथ शेयर करें. ऑडियो फ़ीडबैक रोकने के लिए, इस डिवाइस को म्यूट किया जाएगा.</translation>
 <translation id="4092709865241032354">इस साइट के लिए अपना उपयोगकर्ता नाम जोड़ें, ताकि Google Password Manager साइन इन करने के लिए आपके क्रेडेंशियल सेव कर सके</translation>
 <translation id="4093955363990068916">स्थानीय फ़ाइल:</translation>
@@ -4049,6 +4051,7 @@
 <translation id="5357010010552553606">फ़ुल स्क्रीन मोड अपने-आप चालू होने की अनुमति नहीं है</translation>
 <translation id="5359910752122114278">एक नतीजा</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> टैब</translation>
+<translation id="5361178654165527562">अगले सात दिनों के लिए शेड्यूल की गई मीटिंग यहां दिखेंगी</translation>
 <translation id="5362741141255528695">निजी कुंजी फ़ाइल को चुनें.</translation>
 <translation id="536278396489099088">ChromeOS के सिस्टम की स्थिति और रिपोर्ट</translation>
 <translation id="5362916924854054326">SharePoint और OneDrive वाली फ़ाइलें न दिखाएं</translation>
@@ -5661,6 +5664,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> के तौर पर शामिल हों</translation>
 <translation id="7121728544325372695">Smart Dashes</translation>
 <translation id="7123030151043029868">एक से ज़्यादा फ़ाइलों को अपने-आप डाउनलोड करने की अनुमति नहीं है</translation>
+<translation id="7123552243137865079">आज और कल के लिए शेड्यूल की गई मीटिंग यहां दिखेंगी</translation>
 <translation id="7124712201233930202">आपके संगठन की नीतियों का पालन नहीं हुआ</translation>
 <translation id="7125576351373654452">अपने सभी डिवाइसों पर एक्सटेंशन वगैरह का ऐक्सेस पाने के लिए साइन इन करें</translation>
 <translation id="7127980134843952133">डाउनलोड इतिहास</translation>
@@ -6616,6 +6620,7 @@
 <translation id="8160775796528709999">सेटिंग में लाइव कैप्शन की सुविधा चालू करके, अपने ऑडियो और वीडियो के लिए कैप्शन पाएं</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">ब्राउज़ करना फिर से शुरू करें</translation>
+<translation id="8162119658466024976">आपकी अगली मीटिंग <ph name="DAY" /> को <ph name="START_TIME" /> है</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{टैब को नई विंडो पर ले जाएं}one{टैब को नई विंडो पर ले जाएं}other{टैब को नई विंडो पर ले जाएं}}</translation>
 <translation id="8163152278172770963">साइटों को अपने-आप 'पिक्चर में पिक्चर' मोड में जाने की अनुमति न दें</translation>
 <translation id="8163708146810922598">सबसे पुराना</translation>

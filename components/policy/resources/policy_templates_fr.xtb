@@ -3369,6 +3369,15 @@ Si la valeur est définie sur <ph name="DEFAULT_ENUM_VALUE" />, le comportement 
 Si la valeur est définie sur <ph name="ENABLED_ENUM_VALUE" />, les entités sont détectées, soulignées et déclenchées par un appui simple ou prolongé.
 Si la valeur est définie sur <ph name="DISABLED_ENUM_VALUE" />, les entités ne sont ni détectées ni exploitables.
 Si la valeur est définie sur <ph name="LONGPRESSONLY_ENUM_VALUE" />, les entités sont détectées et exploitables uniquement par un appui prolongé.</translation>
+<translation id="3007580483324589978">Cette règle a été abandonnée dans M150 et n'a aucun effet à partir de M161, car la compatibilité avec les profils itinérants a été supprimée.
+
+      Avant la version M161, cette règle configurait le répertoire utilisé par <ph name="PRODUCT_NAME" /> pour stocker la copie itinérante des profils si la règle <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> était activée. Si la règle <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> était désactivée ou n'était pas configurée, la valeur stockée dans cette règle n'était pas utilisée.
+
+      Consultez la page https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables pour obtenir la liste des variables qui peuvent être utilisées.
+
+      Sur les plates-formes autres que Windows, les profils itinérants ne fonctionnaient pas si cette règle n'était pas configurée.
+
+      Sous Windows, si cette règle n'était pas configurée, le chemin d'accès au profil itinérant par défaut était utilisé.</translation>
 <translation id="3010907817113180883">Fréquence de collecte de la pulsation d'activité de l'appareil en millisecondes.</translation>
 <translation id="3015732569734756809">Lorsque la commande par le visage est active, vous pouvez utiliser votre tête pour contrôler le curseur de la souris et utiliser des expressions faciales pour effectuer des actions système. Vous pouvez ainsi contrôler votre appareil en gardant les mains libres.
 
@@ -8695,6 +8704,11 @@ Remarque : Cette règle ne s'applique qu'aux plates-formes compatibles avec les
 <translation id="6362589180545896213">Désactiver le décodage vidéo matériel GPU</translation>
 <translation id="6362805033373293870">Autoriser l'organisateur d'onglets sans améliorer les modèles d'IA.</translation>
 <translation id="6363485842496031347">Le paramètre de raccourci "Supprimer" utilise le raccourci qui contient la touche de modification Alt</translation>
+<translation id="6364012476388926576">Cette règle a été abandonnée dans M150 et n'a aucun effet à partir de M161, car la compatibilité avec les profils itinérants a été supprimée. Les administrateurs doivent migrer vers une autre configuration. <ph name="PRODUCT_NAME" /> ne lira plus les données des profils itinérants et ne les mettra plus à jour.
+
+      Avant M161, l'activation de ce paramètre entraînait aussi l'écriture des paramètres stockés dans les profils <ph name="PRODUCT_NAME" /> (favoris, données de saisie automatique, mots de passe, etc.) dans un fichier stocké dans le dossier du profil utilisateur itinérant ou dans un emplacement spécifié par l'administrateur via la règle <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. L'activation de cette règle désactivait la synchronisation cloud.
+
+      Si cette règle était désactivée ou n'était pas configurée, seuls les profils locaux standards étaient utilisés.</translation>
 <translation id="6364336078281746235">Forcer la priorité au premier plan pour des URL spécifiques</translation>
 <translation id="6366574325767783825">Si cette règle est définie sur "True" ou si elle n'est pas configurée, <ph name="PRODUCT_NAME" /> accepte la diffusion de contenus Web en tant que Signed HTTP Exchanges.
 

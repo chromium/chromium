@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Llwytho'r dudalen yn nes ymlaen</translation>
 <translation id="1010225406377140704">Cysylltwch â'r anfonwr i ofyn am ddolen newydd</translation>
 <translation id="1011206368273183593">Wrthi'n paratoi ffeiliau</translation>
+<translation id="1014131330798096362">Nid yw'n ymddangos bod y patrwm hwn yn cyfateb i barth cyfeiriad e-bost dilys. Mae'n bosib na fydd defnyddwyr yn gallu mewngofnodi neu mae'n bosib y byddant yn cael eu hallgofnodi.</translation>
 <translation id="1014509239502131234">Wrthi'n dadwneud y canlyniad</translation>
 <translation id="1015730422737071372">Rhowch ragor o fanylion</translation>
 <translation id="1016671033299705843">Ychwanegu trwydded yrru yn ddiogel</translation>
@@ -2212,6 +2213,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realiti rhithwir</translation>
 <translation id="4671339777629075741">Amlen DL</translation>
+<translation id="4673368870541813206">Anfonir data gan dudalen we</translation>
 <translation id="4675391562155186035">Cod pas • Eich Proffil Chrome</translation>
 <translation id="467662567472608290">Ni allai'r gweinydd hwn brofi ei fod yn <ph name="DOMAIN" />; mae ei dystysgrif ddiogelwch yn cynnwys gwallau. Gall hyn gael ei achosi gan gamffurfweddiad neu ymosodwr yn rhyng-gipio'ch cysylltiad.</translation>
 <translation id="4677585247300749148">Mae <ph name="URL" /> eisiau ymateb i ddigwyddiadau hygyrchedd</translation>
@@ -4479,6 +4481,7 @@ Manylion ychwanegol:
 <translation id="8406071103346257942">rhoi'r gorau i ddefnyddio'ch clo sgrin ar gyfer llenwi cyfrineiriau</translation>
 <translation id="8407618705357144341">Ymuno â Microsoft Entra:</translation>
 <translation id="8409413588194360210">trinyddion taliadau</translation>
+<translation id="8410622133567216434">Anfonir cynnwys a anfonir gan dudalennau rydych yn ymweld â nhw ar wefannau penodol, megis ceisiadau cefndir, cofnodion ffurflenni, neu anogwyr, i Google Cloud neu drydydd partïon i'w ddadansoddi. Yn seiliedig ar bolisïau eich sefydliad, gellir sganio data am gynnwys sensitif neu eu storio i'w hadolygu gan weinyddwr.</translation>
 <translation id="8410956920192583322">Misol neu 4 rhandaliad</translation>
 <translation id="8412145213513410671">Toriadau (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Rhaid i chi nodi'r un cyfrinymadrodd ddwywaith.</translation>

@@ -860,6 +860,7 @@
 <translation id="93760716455950538">重启 ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{取消与 Google 搜索分享标签页}other{取消与 Google 搜索分享 # 个标签页}}</translation>
 <translation id="945522503751344254">发送反馈</translation>
+<translation id="977913350136942227">关闭 Google 智能镜头</translation>
 <translation id="983803489796659991">更新服务器没有应用的任何哈希数据，因此安装失败。</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> 可用于切换 Chrome 个人资料</translation>
 </translationbundle>

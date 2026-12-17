@@ -3522,6 +3522,15 @@ Se o valor for definido como <ph name="DEFAULT_ENUM_VALUE" />, o comportamento d
 Se o valor for definido como <ph name="ENABLED_ENUM_VALUE" />, as entidades serão detectadas, sublinhadas e acionadas ao tocar ou ao tocar e manter pressionado.
 Se o valor for definido como <ph name="DISABLED_ENUM_VALUE" />, as entidades não serão detectadas e não poderão ser acionadas.
 Se o valor for definido como <ph name="LONGPRESSONLY_ENUM_VALUE" />, as entidades serão detectadas e só poderão ser acionadas quando o usuário tocar e mantiver pressionado.</translation>
+<translation id="3007580483324589978">Esta política foi descontinuada na versão M150 e deixará de funcionar a partir da versão M161, já que o suporte a perfis de roaming foi removido.
+
+      Antes da versão M161, esta política definia o diretório usado pelo <ph name="PRODUCT_NAME" /> para armazenar a cópia em roaming dos perfis, caso a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estivesse ativada. Se a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estivesse desativada ou não fosse definida, o valor armazenado nesta política não era usado.
+
+      Consulte https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables (em inglês) para ver uma lista de variáveis que podem ser usadas.
+
+      Em plataformas diferentes do Windows, essa política precisava ser definida para que os perfis em roaming funcionassem.
+
+      No Windows, se essa política não estivesse definida, o caminho padrão do perfil de roaming era usado.</translation>
 <translation id="3010907817113180883">Taxa de coleta do sinal de funcionamento de atividade do dispositivo em milissegundos.</translation>
 <translation id="3015732569734756809">Quando o controle facial está ativo, você pode usar a cabeça para controlar o cursor do mouse e
 gestos faciais para realizar ações no sistema. Assim, você controla o dispositivo
@@ -9068,6 +9077,11 @@ Observação: esta política só se aplica a plataformas que são compatíveis c
 <translation id="6362589180545896213">Desativar decodificação de vídeo por hardware da GPU</translation>
 <translation id="6362805033373293870">Permitir o uso do Organizador de guias sem melhorar os modelos de IA.</translation>
 <translation id="6363485842496031347">A configuração de atalho da tecla "Delete" usa o atalho que contém a tecla modificadora Alt</translation>
+<translation id="6364012476388926576">Esta política foi descontinuada na versão M150 e deixará de funcionar a partir da versão M161, já que o suporte a perfis de roaming foi removido. Os admins devem deixar de usar essa configuração. O <ph name="PRODUCT_NAME" /> não vai mais ler nem atualizar os dados do perfil de roaming.
+
+      Antes da versão M161, a ativação dessa configuração fazia com que os dados salvos nos perfis do <ph name="PRODUCT_NAME" />, como favoritos, dados de preenchimento automático, senhas etc., também fossem gravados em um arquivo armazenado na pasta de perfil de usuário de roaming ou em um local especificado pelo admin usando a política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. A ativação dessa política desativa a sincronização na nuvem.
+
+      Se esta política estivesse desativada ou não estivesse definida, apenas os perfis locais comuns eram usados.</translation>
 <translation id="6364336078281746235">Forçar a prioridade de primeiro plano para URLs específicos</translation>
 <translation id="6366574325767783825">Se a política for definida como verdadeira ou não for definida, o <ph name="PRODUCT_NAME" /> aceitará conteúdos da Web exibidos como Signed HTTP Exchanges.
 

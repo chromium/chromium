@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">በኋላ ላይ ገፅ ጫን</translation>
 <translation id="1010225406377140704">አዲስ አገናኝ ለመጠየቅ ላኪውን ያነጋግሩ</translation>
 <translation id="1011206368273183593">ፋይሎችን በማዘጋጀት ላይ</translation>
+<translation id="1014131330798096362">ይህ ሥርዓተ ጥለት ከትክክለኛ የኢሜይል አድራሻ ጎራ ጋር የሚዛመድ አይመስልም። ተጠቃሚዎች በመለያ መግባት ላይችሉ ወይም ዘግተው ሊወጡ ይችላሉ።</translation>
 <translation id="1014509239502131234">የመቀልበስ ውጤትመ</translation>
 <translation id="1015730422737071372">ተጨማሪ ዝርዝሮችን ያቅርቡ</translation>
 <translation id="1016671033299705843">የመንጃ ፈቃድን ደኅንነቱ በተጠበቀ ሁኔታ ያክሉ</translation>
@@ -2211,6 +2212,7 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">ምናባዊ እውነታ</translation>
 <translation id="4671339777629075741">ዲኤል ፖስታ</translation>
+<translation id="4673368870541813206">ውሂብ በድረ-ገጽ ይላካል</translation>
 <translation id="4675391562155186035">የይለፍ ቁልፍ • የChrome መገለጫዎ</translation>
 <translation id="467662567472608290">ይህ አገልጋይ <ph name="DOMAIN" /> መሆኑን ሊያረጋግጥ አልቻለም፤ የደህንነት እውቅና ማረጋገጫው ስህተቶች አሉበት። ይሄ በተሳሳተ አወቃቀር ወይም አንድ አጥቂ ግንኙነትዎን በመጥለፉ የተከሰተ ሊሆን ይችላል።</translation>
 <translation id="4677585247300749148"><ph name="URL" /> ለተደራሽነት ክስተቶች ምላሽ መስጠት ይፈልጋል</translation>
@@ -4479,6 +4481,7 @@
 <translation id="8406071103346257942">የይለፍ ቃላትን ለመሙላት ማያ ገፅ መቆለፊያዎን መጠቀም ያቁሙ</translation>
 <translation id="8407618705357144341">የMicrosoft Entra የተቀላቀለው፦</translation>
 <translation id="8409413588194360210">የክፍያ ተቆጣጣሪዎች</translation>
+<translation id="8410622133567216434">እንደ የዳራ ጥያቄዎች፣ የቅጽ ግቤቶች ወይም ጥያቄዎች ያሉ በተወሰኑ ድር ጣቢያዎች ላይ በሚጎበኟቸው ገጾች የሚላክ ይዘት ለትንታኔ ወደ Google ደመና ወይም ሦስተኛ ወገኖች ይላካል። በድርጅትዎ መመሪያዎች መሠረት ውሂብ ልዩ ጥንቃቄ ለሚያስፈልገው ይዘት ሊቃኝ ወይም በአስተዳዳሪ ለሚደረግ ግምገማ ሊከማች ይችላል።</translation>
 <translation id="8410956920192583322">ወርሃዊ ወይም 4 ተከታታዮች</translation>
 <translation id="8412145213513410671">ብልሽቶች (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">ተመሳሳዩ የይለፍ ሐረጉን ሁለት ጊዜ ማስገባት አለብዎት።</translation>

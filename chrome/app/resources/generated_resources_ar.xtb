@@ -16,6 +16,7 @@
 <translation id="1008261151167010035">يتذكّر "<ph name="BRAND" />" طريقة تسجيل دخولك ويسجِّل دخولك تلقائيًا إن أمكن ذلك. وعندما يكون هذا الخيار غير مفعّل، سيُطلَب منك تأكيد البيانات في كل مرّة.</translation>
 <translation id="1008557486741366299">ليس الآن</translation>
 <translation id="100881991356161927">اسم الموقع الإلكتروني</translation>
+<translation id="1009435228598430690">علامات التبويب المشترَكة: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{ صفحة واحدة غير مستجيبة}zero{ صفحات غير مستجيبة}two{صفحتان غير مستجيبتين}few{ صفحات غير مستجيبة}many{ صفحة غير مستجيبة}other{ من الصفحات غير مستجيبة}}</translation>
 <translation id="1011431628606634753">‏يجب تغيير رقم التعريف الشخصي المخصّص لاسترداد الحساب في خدمة "مدير كلمات المرور في Google"</translation>
 <translation id="1015318665228971643">تعديل اسم المجلد</translation>
@@ -95,6 +96,8 @@
 <translation id="1086486568852410168">‏البحث باستخدام "عدسة Google"</translation>
 <translation id="1090126737595388931">ليس هناك تطبيقات خلفية قيد التشغيل</translation>
 <translation id="109038914521989341">يُرجى إدخال سبب لنسخ هذه البيانات:</translation>
+<translation id="1092336815781089546">يمكنك إيقاف هذا الخيار لتبديل صفحتك إلى وضع "التركيز"</translation>
+<translation id="1092750063697752984">يستخدم هاتفك حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة. ولاستخدام ذلك الحساب على هذا الكمبيوتر، يجب إنشاء ملف شخصي في نافذة جديدة. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="1094158807129647987">بانتظار أسئلتك حول "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">‏"مدير كلمات المرور في Google" على الويب</translation>
 <translation id="1097016918605049747">تعذَّرت ترجمة هذه الصفحة</translation>
@@ -110,6 +113,7 @@
 <translation id="1108938384783527433">مزامنة السجلّ</translation>
 <translation id="1109482864356262001">لن تعمل الميزات التي تحتاج إلى أدوات استشعار الإضاءة أو الحركة</translation>
 <translation id="1110155001042129815">انتظار</translation>
+<translation id="1110313526420181175">التبديل إلى الحساب المستخدَم على جهاز آخر</translation>
 <translation id="111168944932507021">التركيز على مجموعة علامات التبويب</translation>
 <translation id="1112227834592480032">‏يُرجى النقر على زرّ "عدسة Google"، ثم سحبه فوق المشكلة المراد البحث عنها</translation>
 <translation id="1112420131909513020">هناك علامة تبويب خلفية تستخدم البلوتوث</translation>
@@ -235,6 +239,7 @@
 <translation id="1227260640693522019">قلعة</translation>
 <translation id="1227660082540388410">تعديل مفتاح المرور</translation>
 <translation id="1227993798763400520">تعذَّر البث. يُرجى المحاولة مرة أخرى.</translation>
+<translation id="123061949293974774">العودة إلى "<ph name="PRESET_NAME" />"</translation>
 <translation id="1230961867057865279">الصفحة ليست باللغة <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">الصفحة ليست باللغة <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">يمكن للمواقع الإلكترونية طلب تخزين إدخالات الماوس واستخدامها</translation>
@@ -387,6 +392,7 @@
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{إزالة التطبيق}zero{إزالة التطبيقات}two{إزالة التطبيقَين}few{إزالة التطبيقات}many{إزالة التطبيقات}other{إزالة التطبيقات}}</translation>
 <translation id="1419086691207546433">يمكنك تثبيت الإضافات للحفاظ على التنظيم وتبسيط المهام وتحسين تجربة التصفّح</translation>
 <translation id="1419274664315195766">آخر عملية تحقُّق:</translation>
+<translation id="14201241782450007">يستخدم جهازك اللوحي حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة. ويمكنك استخدام ذلك الحساب على هذا الكمبيوتر أيضًا. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="1421334842435688311">معلومات الموقع الجغرافي للجهاز الجوّال</translation>
 <translation id="1421514190500081936">يُرجى تحديد سبب لتنزيل هذه البيانات:</translation>
 <translation id="1422159345171879700">تحميل النصوص البرمجية غير الآمنة</translation>
@@ -483,6 +489,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> مشفّر. يُرجى طلب فكّ تشفيره من المالك.</translation>
 <translation id="151501797353681931">‏تم الاستيراد من Safari</translation>
 <translation id="1517467582299994451">‏لبث المحتوى باستخدام رمز، يجب تفعيل إعدادات مزامنة متصفّح Chrome.</translation>
+<translation id="1518936887781519196">تم التعديل · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">تنظيم الشهادات</translation>
 <translation id="1524903662136734524">‏الإضافة من Drive</translation>
 <translation id="1526274304859009691">يمكنك تسجيل الدخول للوصول إلى الإضافات وغيرها من <ph name="DEVICE" /></translation>
@@ -802,6 +809,7 @@
 <translation id="1869433484041798909">زر وضع إشارة مرجعية</translation>
 <translation id="1871098866036088250">‏فتح في متصفّح Chrome</translation>
 <translation id="1871131409931646355">سجلّ التنزيل بالكامل</translation>
+<translation id="1871706713528993521">مربّع البحث والاختصارات</translation>
 <translation id="1872846000961079826">‏أثناء تغيير كلمة المرور، يتم إرسال محتوى صفحات كلمات المرور والمعلومات ذات الصلة إلى Google، ويمكن أن يراجعه فريق من المراجعين لتحسين جودة هذه الميزة</translation>
 <translation id="1873513359268939357">‏"تقويم Outlook"‏ (Outlook Calendar)</translation>
 <translation id="1873920700418191231">السماح بالأذونات مرة أخرى لـ <ph name="WEBSITE" /></translation>
@@ -1541,6 +1549,7 @@
 <translation id="268053382412112343">ال&amp;سجل</translation>
 <translation id="2683638487103917598">تم تصنيف المجلد</translation>
 <translation id="2690024944919328218">عرض خيارات اللغة</translation>
+<translation id="2691456337999647108">لا يمكن بث الفيديو المحمي</translation>
 <translation id="2692901429679246677">أزرق فيروزي</translation>
 <translation id="2694330288297637442">‏جارٍ تنفيذ المهمة. يمكنك طلب المساعدة من Gemini.</translation>
 <translation id="2695943520968279338">الاطّلاع على الإضافات</translation>
@@ -1916,6 +1925,7 @@
 <translation id="3088052000289932193">‏يستخدم الموقع الإلكتروني جهاز MIDI.</translation>
 <translation id="3088325635286126843">إ&amp;عادة تسمية...</translation>
 <translation id="3089137131053189723">تم محو البحث</translation>
+<translation id="3089311951553368322">تم إغلاق العرض الترويجي</translation>
 <translation id="3093714882666365141">عدم السماح للمواقع الإلكترونية بتثبيت معالِجات الدفع</translation>
 <translation id="3094521107841754472">‏تم تغيير السعر من ‎<ph name="PREVIOUS_PRICE" /> إلى ‎<ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">ما رأيك في تجربة التصميم الجديد عبر الإعدادات؟ يمكنك العودة إلى المظهر الكلاسيكي متى شئت.</translation>
@@ -2250,6 +2260,7 @@
 <translation id="3429174588714165399">إنشاء اختصار لهذه الصفحة</translation>
 <translation id="343084100869297747">سيتم تطبيق هذا الإعداد على "تطبيقات الويب المعزولة" تلقائيًا</translation>
 <translation id="3431715928297727378">‫"<ph name="WINDOW_TITLE" />" - تم إخلاء <ph name="MEMORY_VALUE" /></translation>
+<translation id="3433226814703931041">التبديل إلى الحساب المستخدَم على هاتفك</translation>
 <translation id="3434025015623587566">‏يحتاج "مدير كلمات المرور في Google" إلى مزيد من أذونات الوصول</translation>
 <translation id="3434512374684753970">الصوت والفيديو</translation>
 <translation id="3435738964857648380">أمن المعلومات</translation>
@@ -2353,6 +2364,7 @@
 <translation id="354949590254473526">‏إدخال عنوان URL لطلب بحث مخصص لنظام أسماء النطاقات</translation>
 <translation id="3549827561154008969">تم استئناف التنزيل.</translation>
 <translation id="3551320343578183772">إغلاق علامة التبويب</translation>
+<translation id="3552587109852915854">يستخدم جهازك اللوحي حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة. ولاستخدام ذلك الحساب على هذا الكمبيوتر، يجب إنشاء ملف شخصي في نافذة جديدة. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="3553442438687311630">Microsoft Authentication</translation>
 <translation id="3554493885489666172">تتم إدارة جهازك من قِبل <ph name="PROFILE_NAME" />. يمكن للمشرفين الوصول إلى البيانات في أي ملف شخصي على هذا الجهاز.</translation>
 <translation id="3555812735919707620">إزالة الإضافة</translation>
@@ -2806,6 +2818,7 @@
 <translation id="3980708588513986958">عرض المهارات وإدارتها</translation>
 <translation id="398095528354975981">إخفاء علامات التبويب هذه</translation>
 <translation id="3981760180856053153">نوع الحفظ الذي تم إدخاله غير صالح.</translation>
+<translation id="398335557938868146">تغيير الحساب</translation>
 <translation id="3983586614702900908">أجهزة من مورد غير معروف</translation>
 <translation id="3984135167056005094">عدم تضمين عنوان البريد الإلكتروني</translation>
 <translation id="398477389655464998">نسخ الرابط المؤدي إلى نص محدد</translation>
@@ -2931,6 +2944,7 @@
 <translation id="4135370802895537423">فتح الرابط في النافذة اليمنى</translation>
 <translation id="4137923333452716643">يجب تمييز النص الذي تريد عرضه في "وضع القراءة"</translation>
 <translation id="413915106327509564">‏<ph name="WINDOW_TITLE" /> - متصّل بجهاز HID</translation>
+<translation id="4142827529465076053">تم الاحتفاظ بـ "<ph name="PRESET_NAME" />"</translation>
 <translation id="4146026355784316281">افتح دائمًا باستخدام عرض النظام</translation>
 <translation id="4148957013307229264">جارٍ التثبيت...</translation>
 <translation id="4150201353443180367">عرض</translation>
@@ -3267,6 +3281,7 @@
 <translation id="4510195992002502722">تعذّر إرسال الملاحظات. جارٍ إعادة المحاولة...</translation>
 <translation id="4511344327646819192">لمنع الآخرين من استخدام كلمة مرورك، عليك تغييرها من خلال <ph name="WEBSITE" />.</translation>
 <translation id="4513946894732546136">ملاحظات</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{كلمة مرور واحدة}zero{‫# كلمة مرور}two{كلمتا مرور}few{‫# كلمات مرور}many{‫# كلمة مرور}other{‫# كلمة مرور}}</translation>
 <translation id="4516395361210407049">تمّت إعادة ضبط أزرار شريط الأدوات</translation>
 <translation id="4519331665958994620">السماح للمواقع الإلكترونية بطلب استخدام الكاميرا</translation>
 <translation id="452039078290142656">أجهزة غير معروفة من <ph name="VENDOR_NAME" /></translation>
@@ -3280,6 +3295,7 @@
 <translation id="4531451811601110068">يمكنك إعادة المحاولة أو التواصل مع مشرفك لطلب المساعدة</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{مفتاح مرور واحد}zero{‫{COUNT} مفتاح مرور}two{مفتاحا مرور ({COUNT})}few{‫{COUNT} مفاتيح مرور}many{‫{COUNT} مفتاح مرور}other{‫{COUNT} مفتاح مرور}}</translation>
 <translation id="4532646538815530781">تم السماح للموقع الإلكتروني هذا باستخدام مستشعرات الحركة.</translation>
+<translation id="4533776209722472459">الإبقاء على "<ph name="PRESET_NAME" />"</translation>
 <translation id="4533985347672295764">وقت وحدة المعالجة المركزية</translation>
 <translation id="4535127706710932914">الملف الشخصي التلقائي</translation>
 <translation id="4538417792467843292">حذف كلمة</translation>
@@ -3323,6 +3339,7 @@
 <translation id="4580596421317071374">يتم حفظ كلمات المرور في <ph name="GOOGLE_PASSWORD_MANAGER" /> على هذا الجهاز.</translation>
 <translation id="4582297591746054421">تقرأ المواقع الإلكترونية عادةً الحافظة لتتيح ميزات، مثل الحفاظ على صيغة النص الذي نسخته.</translation>
 <translation id="4582563038311694664">إعادة ضبط كل الإعدادات</translation>
+<translation id="458270732699112320">إنشاء ملف شخصي للحساب على جهاز آخر</translation>
 <translation id="4584094413232466841">‏هل أردت إزالة هذه المعلومات من ميزة "الملء التلقائي" في Chrome؟</translation>
 <translation id="4584770411839426377">نافذة</translation>
 <translation id="4584836561445313300">ستتمكن مؤسستك من الاطّلاع على أي بيانات تصفّح حالية وإدارتها، مثل كلمات المرور وغيرها</translation>
@@ -3447,6 +3464,7 @@
 <translation id="4710347732286177840">تحديد جزء من الشاشة لطرح أسئلة المتابعة</translation>
 <translation id="4711638718396952945">استعادة الإعدادات</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">التبديل إلى الحساب المستخدَم على جهازك اللوحي</translation>
 <translation id="4713409221649555176">حذف البيانات عند إغلاق جميع النوافذ</translation>
 <translation id="4714414859110184926">الوصول إلى مفاتيح المرور</translation>
 <translation id="4715398813921022332">تتعامل مع العديد من المهام، لذا فإنّ عملية تنزيل واحدة تغطي ميزات متعددة</translation>
@@ -3720,6 +3738,7 @@
 <translation id="4992066212339426712">إعادة الصوت</translation>
 <translation id="4994754230098574403">الإعداد</translation>
 <translation id="4995676741161760215">تفعيل. تم تفعيل الإضافة.</translation>
+<translation id="4996127101220660414">يستخدم هاتفك حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة. ويمكنك استخدام ذلك الحساب على هذا الكمبيوتر أيضًا. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="4996607983523315798">الرجوع إلى الحساب السابق</translation>
 <translation id="4997086284911172121">لا يتوفر اتصال بالإنترنت.</translation>
 <translation id="4999850761179946438">‏سؤال Gemini عن هذه الصورة</translation>
@@ -3866,6 +3885,7 @@
 <translation id="5163910114647549394">تم نقل علامة التبويب إلى نهاية شريط علامات التبويب.</translation>
 <translation id="5166614864040402649">يمكنك الرجوع إلى وضع "العرض جنبًا إلى جنب" من خلال فتح "الإعدادات" ثم "عرض" واختيار "اللوحة الجانبية".</translation>
 <translation id="5170568018924773124">العرض في المجلد</translation>
+<translation id="5170728736029349208">إنشاء ملف شخصي للحساب على جهازك اللوحي</translation>
 <translation id="5171045022955879922">‏البحث أو إدخال عنوان URL</translation>
 <translation id="5171343362375269016">ذاكرة مساحة التبديل</translation>
 <translation id="5173668317844998239">يمكنك إضافة بصمات الأصابع المحفوظة على مفتاح الأمان وحذفها.</translation>
@@ -4048,6 +4068,7 @@
 <translation id="5376169624176189338">انقر للرجوع إلى الوراء واضغط لمشاهدة السجل</translation>
 <translation id="5376931455988532197">الملف كبير جدًا</translation>
 <translation id="5379140238605961210">متابعة حظر الدخول إلى الميكروفون</translation>
+<translation id="5382844068579584645">نوفر لك تصاميم وبطاقات جديدة لهذه الصفحة تنسجم مع المظهر الذي اخترته. وستبقى التطبيقات المصغّرة في الأسفل كما هي.</translation>
 <translation id="5386856927586721327">‏بانتظار أسئلتك باستخدام <ph name="LENS_ICON" />"عدسة Google" حول محتوى شاشتك</translation>
 <translation id="5387116558048951800">تعديل <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">تم تغيير سياسة المؤسسة، وبموجب هذا التغيير، تمت إضافة زر "التجارب" إلى شريط الأدوات. انقر على الزرّ لفتح مربّع حوار لتفعيل التجارب.</translation>
@@ -4247,6 +4268,7 @@
 <translation id="5587592231724900065">تتحكّم إحدى الإضافات في هذا الإعداد</translation>
 <translation id="5588712142463367677">فلترة المواقع الإلكترونية على الصفحة</translation>
 <translation id="5591465468509111843">أحرف متباعدة جدًا</translation>
+<translation id="5592724290430498199">‫<ph name="FIRST_ITEM" />‏ · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">‏تم إيقاف الميكروفون في إعدادات نظام Mac</translation>
 <translation id="5594899180331219722">اختيار ملف</translation>
 <translation id="5595307023264033512">إجمالي مساحة التخزين التي تستخدمها المواقع الإلكترونية: <ph name="TOTAL_USAGE" /></translation>
@@ -4511,6 +4533,7 @@
   الأس العام (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> بت):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">السماح بحفظ البيانات</translation>
+<translation id="5915683862610989323">الجدولة لإعادة التشغيل لاحقًا</translation>
 <translation id="5916664084637901428">الإعداد مفعّل</translation>
 <translation id="59174027418879706">تم التفعيل</translation>
 <translation id="5922493635960054020">‏يؤدي ذلك إلى حظر الوصول إلى أداة تحسين JavaScript على المواقع الإلكترونية التي تتم زيارتها حديثًا. ويجب تفعيل ميزة "التصفّح الآمن" في هذه الحالة.</translation>
@@ -4727,6 +4750,7 @@
 <translation id="6155141482566063812">تتشارك علامة تبويب خلفية في شاشتك</translation>
 <translation id="6156323911414505561">عرض شريط الإشارات</translation>
 <translation id="6156863943908443225">ذاكرة التخزين المؤقت للنص البرمجي</translation>
+<translation id="6157917544115107235">‏قد يتطلب الأمر إعادة تحميل علامات التبويب الخاصة ببعض تطبيقات Google، مثل Gmail أو YouTube.</translation>
 <translation id="615930144153753547">السماح للمواقع الإلكترونية بعرض الصور</translation>
 <translation id="6160625263637492097">تقديم شهادات للمصادقة</translation>
 <translation id="6160887111111841751">ستظهر المعلومات المحفوظة هنا</translation>
@@ -4939,6 +4963,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{ما مِن بيانات}=1{خاصة بكل من <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /> ونطاق واحد آخر}two{خاصة بكل من <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /> ونطاقَين ({COUNT}) آخرَين}few{خاصة بكل من <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /> و{COUNT} نطاقات أخرى}many{خاصة بكل من <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /> و{COUNT} نطاقًا آخر}other{خاصة بكل من <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /> و{COUNT} نطاق آخر}}</translation>
 <translation id="6393156038355142111">اقتراح كلمة مرور قوية</translation>
 <translation id="6393550101331051049">المواقع الإلكترونية التي يُسمح لها بعرض المحتوى غير الآمن</translation>
+<translation id="6394271730634470150">الاختيار من هذه الشاشة</translation>
 <translation id="6394634179843537518">إضافة ملف</translation>
 <translation id="6395423953133416962">إرسال <ph name="BEGIN_LINK1" />معلومات النظام<ph name="END_LINK1" /> و<ph name="BEGIN_LINK2" />المقاييس<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">‏يجب إعادة تشغيل Chrome لبدء التصفّح باستخدام Gemini Enterprise</translation>
@@ -5288,6 +5313,7 @@
 <translation id="6756882635793733911">يمكنك طرح أسئلة حول أي محتوى يظهر على شاشتك</translation>
 <translation id="6757615605516049275">يُرجى فتح قفل "<ph name="TOKEN_NAME" />".</translation>
 <translation id="6760354150216532978">تحذير: يمكن لهذا الموقع الإلكتروني الاطّلاع على التعديلات التي تُجريها.</translation>
+<translation id="6760445870754327294">الجديد في صفحة "علامة تبويب جديدة"</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">غير مسموح بحفظ بيانات الموقع الإلكتروني على الجهاز فقط</translation>
 <translation id="6762861159308991328">يمكنك تغيير طريقة فتح الروابط في "إعدادات التطبيق".</translation>
@@ -5352,6 +5378,7 @@
 <translation id="6815787852028615386">هذا الملف مُخادع وقد يُجري تغييرات غير متوقعة على جهازك.</translation>
 <translation id="6816637904848970547">يمكن استخدام مفتاحَي السهمين المتجهَين للأعلى وللأسفل للتنقّل في القائمة.</translation>
 <translation id="6818198425579322765">لغة الصفحة المُراد ترجمتها</translation>
+<translation id="6819620738406509436">لبدء استخدام هذه الإضافة، يُرجى فتح قائمة الإضافات في شريط الأدوات والنقر على هذه الإضافة</translation>
 <translation id="6820107710950761542">يُرجى التواصل مع المشرف أو الاطّلاع على <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> للحصول على مزيد من المعلومات</translation>
 <translation id="6821439254917412979">إزالة تثبيت <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">نمط التركيز على نطاق صغير</translation>
@@ -5758,6 +5785,7 @@
 <translation id="7235873936132740888">عند النقر على أنواع معيَّنة من الروابط، يمكن للمواقع الإلكترونية تأدية مهام خاصة مثل إنشاء رسالة جديدة في برنامج البريد الإلكتروني الخاص بك أو إضافة أحداث جديدة إلى تقويمك على الإنترنت.</translation>
 <translation id="7237454422623102448">إعدادات النظام</translation>
 <translation id="7237820815228048635">للدخول إلى <ph name="EXAMPLE_DOMAIN_1" /> و<ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">مزامنة السجلّ للاطّلاع على علامات التبويب من الأجهزة الأخرى</translation>
 <translation id="7239401402533584029">تساعدك الميزة في كتابة أي محتوى على الويب مع تحسين المحتوى أو إضفاء لمسة إبداعية عليه</translation>
 <translation id="7241763419756062043">اختيار جودة البحث والتصفّح</translation>
 <translation id="7243092385765551741">هل تريد حذف مفتاح المرور؟</translation>
@@ -5881,6 +5909,7 @@
 <translation id="7364796246159120393">اختيار ملفّ</translation>
 <translation id="7365995455115045224">تم تثبيت علامة التبويب "<ph name="WINDOW_TITLE" />"</translation>
 <translation id="7366415735885268578">إضافة موقع إلكتروني</translation>
+<translation id="7368269419268714200">مشاركة هذه الشاشة لتحديد جزء منها</translation>
 <translation id="7368695150573390554">سيتم حذف أي بيانات متوفّرة بلا إنترنت.</translation>
 <translation id="736877393389250337">تعذَّر فتح <ph name="URL" /> في <ph name="ALTERNATIVE_BROWSER_NAME" />. يُرجى التواصل مع مشرف النظام.</translation>
 <translation id="7368927539449986686">تعديل محرّك البحث في المواقع الإلكترونية</translation>
@@ -6025,6 +6054,7 @@
 <translation id="7508707215237589321">هل تريد حذف "<ph name="CERT_NAME" />"؟</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{هل تريد إغلاق علامة التبويب وحذف المجموعة؟}=1{هل تريد إغلاق علامة التبويب وحذف المجموعة؟}two{هل تريد إغلاق علامتَي التبويب وحذف المجموعتين؟}few{هل تريد إغلاق علامات التبويب وحذف المجموعات؟}many{هل تريد إغلاق علامات التبويب وحذف المجموعات؟}other{هل تريد إغلاق علامات التبويب وحذف المجموعات؟}}</translation>
 <translation id="7509539379068593709">إلغاء تثبيت التطبيق</translation>
+<translation id="7511089201454813690">الاحتفاظ بصفحتي كما هي</translation>
 <translation id="7513438205469584978">‏تستنِد الاقتراحات إلى <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />نشاطك على Google<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">تنزيل</translation>
 <translation id="7515139121338932179">لمشاركة النافذة، استخدِم أداة اختيار النافذة في النظام</translation>
@@ -6032,6 +6062,7 @@
 <translation id="7517292544534877198">‏استخدام تشفير Google التلقائي لكلمات المرور في حسابك على Google</translation>
 <translation id="7517959947270534934">‏لا يمكن لأفراد عائلتك تلقّي كلمات المرور الآن. اطلب منهم تحديث تطبيق Chrome ومزامنة كلمات المرور لديهم.</translation>
 <translation id="7518079994230200553">لا يتوفّر هذا الخيار في الوقت الحالي.</translation>
+<translation id="7518369641379048523">تم التبديل إلى علامات التبويب العمودية</translation>
 <translation id="752021853309481824">للوصول إلى معلوماتك المحفوظة وغيرها على جميع أجهزتك، يُرجى تسجيل الدخول بالحساب <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">عرض الاختصارات</translation>
 <translation id="7521805955117875767">تم إخفاء شريط الإشارات بسبب عدم استخدامه مؤخرًا</translation>
@@ -6058,6 +6089,7 @@
 <translation id="7552196109089297786">‏تسجيل الخروج من Microsoft</translation>
 <translation id="7552846755917812628">جرّب النصائح التالية:</translation>
 <translation id="7554791636758816595">علامة تبويب جديدة</translation>
+<translation id="755673540429820145">تجربة الإعداد المسبق "<ph name="PRESET_NAME" />"</translation>
 <translation id="7561196759112975576">دائمًا</translation>
 <translation id="7563576896417108627">يمكنك تخصيص "<ph name="APP_NAME" />" والتحكّم فيه. ويتوفّر تحديث له.</translation>
 <translation id="756445078718366910">فتح نافذة المتصفح</translation>
@@ -6079,6 +6111,7 @@
 <translation id="7586498138629385861">‏سيستمر Chrome في العمل أثناء فتح تطبيقات Chrome.</translation>
 <translation id="7587297195142686341">‏يمكن لـ Gemini تسجيل الدخول نيابةً عنك</translation>
 <translation id="7589448773774086276">إضافة علامة التبويب الحالية إلى وضع تقسيم العرض الجديد</translation>
+<translation id="7592220421768782272">ما مِن تطبيقات مصغّرة</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (رمز الخطأ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">‏يمكنك فتح البحث من شريط قوائم Mac</translation>
 <translation id="7600054753482800821">&amp;إدارة محركات البحث والبحث في المواقع الإلكترونية</translation>
@@ -6106,6 +6139,7 @@
 <translation id="7620616707541471029">اختيار حساب للمتابعة</translation>
 <translation id="762200934554267613">السماح للمواقع الإلكترونية بطلب الوصول إلى التطبيقات والخدمات الأخرى على هذا الجهاز</translation>
 <translation id="7622768823216805500">تعمل المواقع الإلكترونية عادةً على تثبيت معالجات الدفع لتتيح ميزات التسوّق، مثل الدفع بسهولة.</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{إدخال واحد في ميزة "الملء التلقائي"}zero{‫# إدخال في ميزة "الملء التلقائي"}two{إدخالان في ميزة "الملء التلقائي"}few{‫# إدخالات في ميزة "الملء التلقائي"}many{‫# إدخالاً في ميزة "الملء التلقائي"}other{‫# إدخال في ميزة "الملء التلقائي"}}</translation>
 <translation id="7625568159987162309">عرض الأذونات والبيانات المُخزَّنة على المواقع</translation>
 <translation id="7625823789272218216">إضافة علامة تبويب جديدة على اليسار</translation>
 <translation id="762730429396410864">ضبط يدوي لمستوى أداء وحدة المعالجة المركزية الذي يتم إرساله إلى المواقع الإلكترونية</translation>
@@ -6192,6 +6226,7 @@
 <translation id="7716648931428307506">اختَر المكان الذي تريد حفظ كلمة المرور فيه.</translation>
 <translation id="7716781361494605745">‏عنوان URL لسياسة المرجع المصدق لـ Netscape</translation>
 <translation id="7719367874908701697">تكبير/تصغير الصفحة</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{عنصر واحد في قائمة القراءة}zero{‫# عنصر في قائمة القراءة}two{عنصران في قائمة القراءة}few{‫# عناصر في قائمة القراءة}many{‫# عنصرًا في قائمة القراءة}other{‫# عنصر في قائمة القراءة}}</translation>
 <translation id="7721105961977907890">عرض تفاصيل <ph name="WEBSITE" /></translation>
 <translation id="7721258531237831532">تفرض مؤسستك استخدام ملف شخصي</translation>
 <translation id="7724603315864178912">قص</translation>
@@ -6272,6 +6307,7 @@
 <translation id="7810202088502699111">تم منع عرض النوافذ المنبثقة في هذه الصفحة.</translation>
 <translation id="7810951505946824824">‏تم تطوير متصفِّح Chrome استنادًا إلى المشروع المفتوح المصدر Chromium وبرامج أخرى <ph name="BEGIN_HIGHLIGHT" />مفتوحة المصدر<ph name="END_HIGHLIGHT" />.</translation>
 <translation id="7811263553491007091">بإمكانك إعادة المحاولة أو اختيار أحد المظاهر أدناه المُنشأة سابقًا.</translation>
+<translation id="7811562792995120469">تم تسجيل الدخول حاليًا باستخدام <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">عليك النقر بزر الماوس الأيمن هنا واختيار "عرض علامات التبويب عموديًا"</translation>
 <translation id="7811986034759500329">ضبط في إعدادات النظام</translation>
 <translation id="7812170317334653156">‏تم إخفاء "تقويم Google"</translation>
@@ -6482,6 +6518,7 @@
 <translation id="803639495237134713">تخصيص اختصار لوحة المفاتيح</translation>
 <translation id="8036504271468642248">الجملة السابقة</translation>
 <translation id="8037117027592400564">قراءة جميع النصوص المنطوقة باستخدام الكلام المركب</translation>
+<translation id="8037262207035689217">تم التبديل إلى "<ph name="PRESET_NAME" />"</translation>
 <translation id="8037357227543935929">الطلب (تلقائي)</translation>
 <translation id="803771048473350947">ملف</translation>
 <translation id="8037801708772278989">كلمات المرور التي تم التحقق منها الآن</translation>
@@ -7204,6 +7241,7 @@
 <translation id="8805140816472474147">يُرجى تأكيد إعدادات المزامنة لبدء المزامنة.</translation>
 <translation id="8805255531353778052">تم إخلاء جزء كبير جدًا من مساحة التخزين</translation>
 <translation id="8805385115381080995">يكون التصفُّح أسرع لأنّ المواقع الإلكترونية قد لا تطلب منك إثبات أنّك مستخدِم حقيقي.</translation>
+<translation id="8806541647632154365">لبدء استخدام هذه الإضافة، يُرجى النقر على رمزها في شريط الأدوات أو اختيارها من قائمة الإضافات</translation>
 <translation id="8808478386290700967">السوق الإلكتروني</translation>
 <translation id="8808686172382650546">قط</translation>
 <translation id="8809147117840417135">أزرق مخضر فاتح</translation>
@@ -7262,6 +7300,7 @@
 <translation id="8871043459130124414">عدم تشغيل الإضافة إلّا بعد النقر عليها</translation>
 <translation id="8871696467337989339">إنك تستخدم علامة لا يستخدمها سطر الأوامر: <ph name="BAD_FLAG" />. سيؤثر ذلك بالسلب على الاستقرار والأمان.</translation>
 <translation id="8871974300055371298">إعدادات المحتوى</translation>
+<translation id="8872391180696784709">يستخدم جهاز آخر حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة، ويمكنك استخدام ذلك الحساب على هذا الكمبيوتر أيضًا. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="8872506776304248286">فتح في التطبيق</translation>
 <translation id="887292602123626481">مزيد من المعلومات حول محرّكات البحث التلقائية</translation>
 <translation id="8873075098103007382">تنظيم المهام من خلال مجموعات علامات التبويب</translation>
@@ -7341,6 +7380,7 @@
 <translation id="8970887620466824814">حدث خطأ.</translation>
 <translation id="8972513834460200407">‏يُرجى التحقق مع مشرف الشبكة للتأكد من عدم حظر جدار الحماية للتنزيلات من خوادم Google.</translation>
 <translation id="8973263196882835828">&amp;تفعيل ميزة "النسخ النصي التلقائي"</translation>
+<translation id="8973364424200579960">إنشاء ملف شخصي للحساب على هاتفك</translation>
 <translation id="8973557916016709913">إزالة مستوى التكبير أو التصغير</translation>
 <translation id="897414447285476047">ملف الوجهة غير مكتمل بسبب حدوث مشكلة في الاتصال.</translation>
 <translation id="8974261761101622391">البحث عن بديل للإضافة "<ph name="EXTENSION_NAME" />"</translation>
@@ -7467,6 +7507,7 @@
 <translation id="909554839118732438">إغلاق جميع النوافذ في وضع "التصفُّح المتخفي"</translation>
 <translation id="9095819602391364796">‏عدم السماح للمواقع الإلكترونية بالتحكُّم في أجهزة MIDI وإعادة برمجتها</translation>
 <translation id="9096776523567481218">غير مثبَّت على الجهاز</translation>
+<translation id="9097305144250507866">تم بلوغ الحد الأقصى لعدد علامات التبويب التي تمت مشاركتها</translation>
 <translation id="9099383880226822604">غابة مطيرة</translation>
 <translation id="9100765901046053179">الإعدادات المتقدمة</translation>
 <translation id="9100928301185810363">تم التركيز على مجموعة بلا اسم — <ph name="GROUP_CONTENTS" /></translation>
@@ -7503,6 +7544,7 @@
 <translation id="9133568201369135151">اكتمل جمع بيانات التشخيص. وتشتمل هذه البيانات على بعض معلوماتك الشخصية.</translation>
 <translation id="9133985615769429248">إذا كنت تشارك هذا الجهاز مع الآخرين، يمكنك استخدام ميزة "قفل الشاشة" لإثبات هويتك عند استخدام كلمة مرور محفوظة.</translation>
 <translation id="9134066738478820307">السماح للمواقع الإلكترونية باستخدام المعرّفات لتشغيل المحتوى المحمي</translation>
+<translation id="9137727811098628699">يستخدم جهاز آخر حسابًا مختلفًا يتضمّن المزيد من المعلومات المحفوظة. ولاستخدام ذلك الحساب على هذا الكمبيوتر، يجب إنشاء ملف شخصي في نافذة جديدة. وستظل علامات التبويب الحالية مفتوحة.</translation>
 <translation id="9137916601698928395">فتح الرابط كـ <ph name="USER" /></translation>
 <translation id="9138978632494473300">إضافة اختصارات إلى الأماكن التالية:</translation>
 <translation id="9140050311673642960">يمكنك التعمّق في تفاصيل محتوى جديد</translation>

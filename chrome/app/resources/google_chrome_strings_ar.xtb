@@ -872,6 +872,7 @@
 <translation id="93760716455950538">‏إعادة تشغيل نظام التشغيل ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{‏إلغاء مشاركة علامة التبويب مع "بحث Google"}zero{‏إلغاء مشاركة # علامة تبويب مع "بحث Google"}two{‏إلغاء مشاركة علامتَي تبويب مع "بحث Google"}few{‏إلغاء مشاركة # علامات تبويب مع "بحث Google"}many{‏إلغاء مشاركة # علامة تبويب مع "بحث Google"}other{‏إلغاء مشاركة # علامة تبويب مع "بحث Google"}}</translation>
 <translation id="945522503751344254">إرسال ملاحظات</translation>
+<translation id="977913350136942227">‏إغلاق "عدسة Google"</translation>
 <translation id="983803489796659991">تعذَّر تثبيت التطبيق لعدم وجود أي بيانات تجزئة للتطبيق في خادم التحديث.</translation>
 <translation id="989816563149873169">‏يعمل الاختصار <ph name="SHORTCUT" /> على التبديل بين الملفات الشخصية على Chrome.</translation>
 </translationbundle>
