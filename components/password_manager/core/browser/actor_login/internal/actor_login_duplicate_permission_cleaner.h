@@ -11,7 +11,6 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_permission_service.h"
@@ -28,8 +27,8 @@ class ActorLoginDuplicatePermissionCleaner
  public:
   ActorLoginDuplicatePermissionCleaner(
       const Credential& credential,
-      scoped_refptr<password_manager::PasswordStoreInterface> profile_store,
-      scoped_refptr<password_manager::PasswordStoreInterface> account_store,
+      password_manager::PasswordStoreInterface* profile_store,
+      password_manager::PasswordStoreInterface* account_store,
       ActorLoginPermissionService* permission_service);
 
   ~ActorLoginDuplicatePermissionCleaner() override;
@@ -54,8 +53,8 @@ class ActorLoginDuplicatePermissionCleaner
   // should not be removed.
   Credential credential_;
 
-  scoped_refptr<password_manager::PasswordStoreInterface> profile_store_;
-  scoped_refptr<password_manager::PasswordStoreInterface> account_store_;
+  raw_ptr<password_manager::PasswordStoreInterface> profile_store_ = nullptr;
+  raw_ptr<password_manager::PasswordStoreInterface> account_store_ = nullptr;
   raw_ptr<ActorLoginPermissionService> permission_service_ = nullptr;
 
   // Callbacks for when the password and federated cleanups are complete.

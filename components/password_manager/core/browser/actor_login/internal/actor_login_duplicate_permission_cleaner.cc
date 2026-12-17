@@ -64,12 +64,12 @@ bool ShouldSkipPasswordCredential(const PasswordForm& match,
 
 ActorLoginDuplicatePermissionCleaner::ActorLoginDuplicatePermissionCleaner(
     const Credential& credential,
-    scoped_refptr<password_manager::PasswordStoreInterface> profile_store,
-    scoped_refptr<password_manager::PasswordStoreInterface> account_store,
+    password_manager::PasswordStoreInterface* profile_store,
+    password_manager::PasswordStoreInterface* account_store,
     ActorLoginPermissionService* permission_service)
     : credential_(credential),
-      profile_store_(std::move(profile_store)),
-      account_store_(std::move(account_store)),
+      profile_store_(profile_store),
+      account_store_(account_store),
       permission_service_(permission_service) {}
 
 ActorLoginDuplicatePermissionCleaner::~ActorLoginDuplicatePermissionCleaner() =

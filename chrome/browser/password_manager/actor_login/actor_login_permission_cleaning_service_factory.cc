@@ -52,9 +52,11 @@ std::unique_ptr<KeyedService> ActorLoginPermissionCleaningServiceFactory::
   return std::make_unique<ActorLoginPermissionCleaningServiceImpl>(
       ActorLoginPermissionServiceFactory::GetForProfile(profile),
       ProfilePasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS),
+          profile, ServiceAccessType::EXPLICIT_ACCESS)
+          .get(),
       AccountPasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS));
+          profile, ServiceAccessType::EXPLICIT_ACCESS)
+          .get());
 }
 
 }  // namespace actor_login

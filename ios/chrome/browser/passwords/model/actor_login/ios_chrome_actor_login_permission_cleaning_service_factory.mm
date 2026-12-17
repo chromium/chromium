@@ -35,7 +35,9 @@ IOSChromeActorLoginPermissionCleaningServiceFactory::BuildServiceInstanceFor(
   return std::make_unique<ActorLoginPermissionCleaningServiceImpl>(
       IOSChromeActorLoginPermissionServiceFactory::GetForProfile(profile),
       IOSChromeProfilePasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS),
+          profile, ServiceAccessType::EXPLICIT_ACCESS)
+          .get(),
       IOSChromeAccountPasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS));
+          profile, ServiceAccessType::EXPLICIT_ACCESS)
+          .get());
 }

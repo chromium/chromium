@@ -86,6 +86,14 @@ class ActorLoginDuplicatePermissionCleanerTest : public testing::Test {
     store_.reset();
   }
 
+  void ShutdownAndDestroyStore() {
+    if (store_) {
+      store_->ShutdownOnUIThread();
+      task_environment_.RunUntilIdle();
+      store_.reset();
+    }
+  }
+
   affiliations::MockAffiliationService& mock_affiliation_service() {
     return mock_affiliation_service_;
   }
@@ -617,6 +625,33 @@ TEST_F(ActorLoginDuplicatePermissionCleanerTest,
   // Completing the in-flight `DeletePermission()` after service destruction
   // must be a no-op.
   std::move(delete_callback).Run(true);
+  task_environment().RunUntilIdle();
+
+  EXPECT_FALSE(done_callback_ran);
+}
+
+TEST_F(ActorLoginDuplicatePermissionCleanerTest,
+       ShutdownClearsStoreAndIgnoresPostShutdownCalls) {
+  const GURL kUrl("https://example.com/login");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+
+  Credential credential;
+  credential.request_origin = kOrigin;
+  credential.username = u"user1@gmail.com";
+  credential.type = CredentialType::kPassword;
+  credential.signon_realm = kOrigin.GetURL().spec();
+
+  EXPECT_CALL(*permission_service(), ListPermissions(kOrigin, _)).Times(0);
+
+  cleaning_service()->Shutdown();
+  // Destroy the store while `cleaning_service()` is still alive to verify
+  // `Shutdown()` clears its `raw_ptr`s before store destruction.
+  ShutdownAndDestroyStore();
+
+  bool done_callback_ran = false;
+  cleaning_service()->ClearConflictingPermissions(
+      credential, /*check_federated_credentials=*/true,
+      base::BindLambdaForTesting([&]() { done_callback_ran = true; }));
   task_environment().RunUntilIdle();
 
   EXPECT_FALSE(done_callback_ran);

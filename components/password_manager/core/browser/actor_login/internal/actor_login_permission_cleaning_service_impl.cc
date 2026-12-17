@@ -10,18 +10,17 @@
 #include "base/functional/bind.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_permission_service.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_duplicate_permission_cleaner.h"
-#include "components/password_manager/core/browser/password_store/password_store_interface.h"
 
 namespace actor_login {
 
 ActorLoginPermissionCleaningServiceImpl::
     ActorLoginPermissionCleaningServiceImpl(
         ActorLoginPermissionService* permission_service,
-        scoped_refptr<password_manager::PasswordStoreInterface> profile_store,
-        scoped_refptr<password_manager::PasswordStoreInterface> account_store)
+        password_manager::PasswordStoreInterface* profile_store,
+        password_manager::PasswordStoreInterface* account_store)
     : permission_service_(permission_service),
-      profile_store_(std::move(profile_store)),
-      account_store_(std::move(account_store)) {
+      profile_store_(profile_store),
+      account_store_(account_store) {
   CHECK(permission_service_);
 }
 
@@ -32,12 +31,19 @@ void ActorLoginPermissionCleaningServiceImpl::Shutdown() {
   // Clear any active cleaners immediately (implicitly cancelling ongoing jobs).
   weak_ptr_factory_.InvalidateWeakPtrs();
   active_cleaners_.clear();
+  profile_store_ = nullptr;
+  account_store_ = nullptr;
+  permission_service_ = nullptr;
 }
 
 void ActorLoginPermissionCleaningServiceImpl::ClearConflictingPermissions(
     const Credential& credential,
     bool check_federated_credentials,
     base::OnceClosure done_callback) {
+  if (!permission_service_) {
+    return;
+  }
+
   auto cleaner = std::make_unique<ActorLoginDuplicatePermissionCleaner>(
       credential, profile_store_, account_store_, permission_service_);
 

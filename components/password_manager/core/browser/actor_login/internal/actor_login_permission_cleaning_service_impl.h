@@ -12,7 +12,6 @@
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_permission_cleaning_service.h"
 #include "url/origin.h"
@@ -31,8 +30,8 @@ class ActorLoginPermissionCleaningServiceImpl
  public:
   ActorLoginPermissionCleaningServiceImpl(
       ActorLoginPermissionService* permission_service,
-      scoped_refptr<password_manager::PasswordStoreInterface> profile_store,
-      scoped_refptr<password_manager::PasswordStoreInterface> account_store);
+      password_manager::PasswordStoreInterface* profile_store,
+      password_manager::PasswordStoreInterface* account_store);
 
   ActorLoginPermissionCleaningServiceImpl(
       const ActorLoginPermissionCleaningServiceImpl&) = delete;
@@ -53,8 +52,8 @@ class ActorLoginPermissionCleaningServiceImpl
   void OnCleanerDone(ActorLoginDuplicatePermissionCleaner* cleaner);
 
   raw_ptr<ActorLoginPermissionService> permission_service_ = nullptr;
-  scoped_refptr<password_manager::PasswordStoreInterface> profile_store_;
-  scoped_refptr<password_manager::PasswordStoreInterface> account_store_;
+  raw_ptr<password_manager::PasswordStoreInterface> profile_store_ = nullptr;
+  raw_ptr<password_manager::PasswordStoreInterface> account_store_ = nullptr;
 
   std::set<std::unique_ptr<ActorLoginDuplicatePermissionCleaner>,
            base::UniquePtrComparator>
