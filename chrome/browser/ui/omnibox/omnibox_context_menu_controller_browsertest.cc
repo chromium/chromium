@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/omnibox/omnibox_context_menu_controller.h"
 
+#include <vector>
+
 #include "base/auto_reset.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -43,6 +45,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/contextual_search/input_state_model.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
@@ -60,9 +63,11 @@
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -86,6 +91,40 @@ size_t GetVisibleItemCount(const ui::SimpleMenuModel* menu_model) {
     }
   }
   return visible_count;
+}
+
+int FindCommandId(OmniboxContextMenuController& controller,
+                  ui::ElementIdentifier id) {
+  ui::SimpleMenuModel* model = controller.menu_model();
+  for (size_t i = 0; i < model->GetItemCount(); ++i) {
+    if (model->GetElementIdentifierAt(i) == id) {
+      return model->GetCommandIdAt(i);
+    }
+  }
+  return -1;
+}
+
+// `UpdateConfig()`, unlike `set_state_for_testing()`, keeps the allowed input
+// types across later state recomputation, e.g. when tab context is added.
+[[nodiscard]] bool UpdateComposeboxConfig(
+    content::WebContents* web_contents,
+    const std::vector<omnibox::InputType>& input_types,
+    const std::vector<omnibox::ToolMode>& tools = {}) {
+  auto* popup_ui =
+      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
+  auto* input_state_model =
+      popup_ui ? popup_ui->GetComposeboxInputStateModel() : nullptr;
+  if (!input_state_model) {
+    return false;
+  }
+  omnibox::SearchboxConfig config;
+  for (omnibox::InputType input_type : input_types) {
+    config.add_input_type_configs()->set_input_type(input_type);
+  }
+  for (omnibox::ToolMode tool : tools) {
+    config.add_tool_configs()->set_tool(tool);
+  }
+  return input_state_model->UpdateConfig(config);
 }
 
 void OpenClassicPopup(Profile* profile, OmniboxController* omnibox_controller) {
@@ -143,9 +182,12 @@ class OmniboxContextMenuControllerBrowserTest : public InProcessBrowserTest {
          {omnibox::kContextManagementInComposebox, {}},
          {omnibox::kContextManagementInOmnibox, {}},
          {contextual_tasks::kContextualTasks, {}}},
-        /*disabled_features=*/{omnibox::kAimServerEligibilityEnabled,
-                               omnibox::kAimFuseboxEligibilityCheckEnabled,
-                               contextual_tasks::kContextualTasksContext});
+        /*disabled_features=*/{
+            omnibox::kAimServerEligibilityEnabled,
+            omnibox::kAimFuseboxEligibilityCheckEnabled,
+            contextual_tasks::kContextualTasksContext,
+            // Keeps `UpdateConfig()` from adding the signed-out Drive row.
+            omnibox::kComposeboxDriveContextMenuOptionSigninPromo});
   }
 
   OmniboxContextMenuControllerBrowserTest(
@@ -241,16 +283,13 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
 
   auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB,
-                                    omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
-                                    omnibox::InputType::INPUT_TYPE_LENS_FILE};
-  test_state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
-                              omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(
+      UpdateComposeboxConfig(web_contents,
+                             {omnibox::InputType::INPUT_TYPE_BROWSER_TAB,
+                              omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                              omnibox::InputType::INPUT_TYPE_LENS_FILE},
+                             {omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                              omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH}));
 
   // TODO(crbug.com/458463536): Use proper web contents for the
   // aim popup.
@@ -298,12 +337,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
   auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   GURL url1(embedded_test_server()->GetURL("/title1.html"));
   ASSERT_TRUE(AddTabAtIndex(1, url1, ui::PAGE_TRANSITION_TYPED));
@@ -344,14 +379,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
                        MAYBE_ExecuteCommand) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
-  auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
-                                    omnibox::InputType::INPUT_TYPE_LENS_FILE};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      GetWebContents(), {omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                         omnibox::InputType::INPUT_TYPE_LENS_FILE}));
 
   auto owning_window = gfx::NativeWindow();
   TestOmniboxPopupFileSelector file_selector(owning_window);
@@ -363,25 +393,17 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
       SearchboxContextData::From(browser_window_interface);
   ASSERT_TRUE(searchbox_context_data);
 
-  auto find_command_id = [&](ui::ElementIdentifier id) {
-    ui::SimpleMenuModel* model = controller.menu_model();
-    for (size_t i = 0; i < model->GetItemCount(); ++i) {
-      if (model->GetElementIdentifierAt(i) == id) {
-        return model->GetCommandIdAt(i);
-      }
-    }
-    return -1;
-  };
-
   // Test Add Image.
-  int image_cmd = find_command_id(
+  int image_cmd = FindCommandId(
+      controller,
       OmniboxContextMenuController::kImageUploadMenuItemIdForTesting);
   ASSERT_NE(image_cmd, -1);
   controller.ExecuteCommand(image_cmd, 0);
   EXPECT_EQ(1, file_selector.open_file_upload_dialog_calls());
 
   // Test Add File.
-  int file_cmd = find_command_id(
+  int file_cmd = FindCommandId(
+      controller,
       OmniboxContextMenuController::kFileUploadMenuItemIdForTesting);
   ASSERT_NE(file_cmd, -1);
   controller.ExecuteCommand(file_cmd, 0);
@@ -397,12 +419,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
   auto* popup_web_contents = GetWebContents();
-  auto* popup_ui =
-      popup_web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      popup_web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   // Add a recent tab.
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -434,39 +452,20 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
 
 class OmniboxContextMenuControllerBrowserTestWithCommand
     : public OmniboxContextMenuControllerBrowserTest,
-      public testing::WithParamInterface<ui::ElementIdentifier> {
- protected:
-  int FindCommandId(OmniboxContextMenuController& controller) const {
-    ui::SimpleMenuModel* model = controller.menu_model();
-    for (size_t i = 0; i < model->GetItemCount(); ++i) {
-      if (model->GetElementIdentifierAt(i) == GetParam()) {
-        return model->GetCommandIdAt(i);
-      }
-    }
-    return -1;
-  }
-
-  void InitInputStateForUpload(content::WebContents* web_contents) {
-    auto* popup_ui =
-        web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-    ASSERT_TRUE(popup_ui);
-    omnibox::InputState test_state;
-    test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
-                                      omnibox::InputType::INPUT_TYPE_LENS_FILE};
-    popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
-  }
-};
+      public testing::WithParamInterface<ui::ElementIdentifier> {};
 
 IN_PROC_BROWSER_TEST_P(OmniboxContextMenuControllerBrowserTestWithCommand,
                        ExecuteCommand_AiModeOpen_ReopensOnCancel) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
-  InitInputStateForUpload(GetWebContents());
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      GetWebContents(), {omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                         omnibox::InputType::INPUT_TYPE_LENS_FILE}));
 
   auto owning_window = gfx::NativeWindow();
   TestOmniboxPopupFileSelector file_selector(owning_window);
   OmniboxContextMenuController controller(&file_selector, GetWebContents());
-  int command_id = FindCommandId(controller);
+  int command_id = FindCommandId(controller, GetParam());
   ASSERT_NE(command_id, -1);
 
   auto* omnibox_controller =
@@ -497,12 +496,14 @@ IN_PROC_BROWSER_TEST_P(OmniboxContextMenuControllerBrowserTestWithCommand,
                        ExecuteCommand_AiModeClosed_DoesNotReopenOnCancel) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
-  InitInputStateForUpload(GetWebContents());
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      GetWebContents(), {omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                         omnibox::InputType::INPUT_TYPE_LENS_FILE}));
 
   auto owning_window = gfx::NativeWindow();
   TestOmniboxPopupFileSelector file_selector(owning_window);
   OmniboxContextMenuController controller(&file_selector, GetWebContents());
-  int command_id = FindCommandId(controller);
+  int command_id = FindCommandId(controller, GetParam());
   ASSERT_NE(command_id, -1);
 
   auto* omnibox_controller =
@@ -1284,10 +1285,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
     auto* popup_ui = web_ui->GetController()->GetAs<OmniboxPopupUI>();
     auto* handler = popup_ui->composebox_handler();
     ASSERT_TRUE(handler);
-    omnibox::SearchboxConfig config;
-    config.add_input_type_configs()->set_input_type(
-        omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-    handler->input_state_model()->UpdateConfig(config);
+    ASSERT_TRUE(UpdateComposeboxConfig(
+        web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
     EXPECT_TRUE(handler->selected_tabs.empty());
 
     OmniboxContextMenuController controller(omnibox_popup_file_selector.get(),
@@ -1427,10 +1426,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   auto* popup_ui = web_ui->GetController()->GetAs<OmniboxPopupUI>();
   auto* handler = popup_ui->composebox_handler();
   ASSERT_TRUE(handler);
-  omnibox::SearchboxConfig config;
-  config.add_input_type_configs()->set_input_type(
-      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  handler->input_state_model()->UpdateConfig(config);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   // Helper lambda to get tab items from the menu.
   auto get_tab_items = [&]() {
@@ -1819,10 +1816,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerContextManagementBrowserTest,
   auto* popup_ui = web_ui->GetController()->GetAs<OmniboxPopupUI>();
   auto* handler = popup_ui->composebox_handler();
   ASSERT_TRUE(handler);
-  omnibox::SearchboxConfig config;
-  config.add_input_type_configs()->set_input_type(
-      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-  handler->input_state_model()->UpdateConfig(config);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   // Helper lambda to get the submenu parent item's label.
   auto get_submenu_label = [&]() {
@@ -1875,12 +1870,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerSingleTabItemBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupAimURL)));
   auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
   tabs::TabInterface* popup_tab = browser()->GetTabStripModel()->GetActiveTab();
 
   ui::UserDataFactory::ScopedOverride controller_override =
@@ -2304,12 +2295,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
   auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   GURL url1(embedded_test_server()->GetURL("/title1.html"));
   ASSERT_TRUE(AddTabAtIndex(1, url1, ui::PAGE_TRANSITION_TYPED));
@@ -2349,12 +2336,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxInlineTabsContextMenuBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
   auto* web_contents = GetWebContents();
-  auto* popup_ui =
-      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
-  ASSERT_TRUE(popup_ui);
-  omnibox::InputState test_state;
-  test_state.allowed_input_types = {omnibox::InputType::INPUT_TYPE_BROWSER_TAB};
-  popup_ui->GetComposeboxInputStateModel()->set_state_for_testing(test_state);
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
 
   GURL url1(embedded_test_server()->GetURL("/title1.html"));
   ASSERT_TRUE(AddTabAtIndex(1, url1, ui::PAGE_TRANSITION_TYPED));
