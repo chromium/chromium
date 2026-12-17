@@ -11,7 +11,6 @@ import {
   type GoogWebmcp,
   InvalidArgumentException,
   NoSuchFrameException,
-  type Script,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
 import {CdpErrorConstants} from '../../../utils/cdpErrorConstants.js';
@@ -23,6 +22,7 @@ import {
   type BrowsingContextStorage,
   BrowsingContextStorageEvents,
 } from '../context/BrowsingContextStorage.js';
+import {getBidiStackTrace} from '../log/logHelper.js';
 import type {EventManager} from '../session/EventManager.js';
 
 /** CDP error messages of the `WebMCP` domain. */
@@ -482,22 +482,6 @@ export class WebMcpProcessor {
       }
     }
   }
-}
-
-/**
- * Converts a CDP stack trace to a BiDi stack trace. The same as the private
- * helper of `LogManager`; the two can share one in `logHelper.ts`.
- */
-function getBidiStackTrace(
-  cdpStackTrace: Protocol.Runtime.StackTrace | undefined,
-): Script.StackTrace | undefined {
-  const callFrames = cdpStackTrace?.callFrames.map((callFrame) => ({
-    columnNumber: callFrame.columnNumber,
-    functionName: callFrame.functionName,
-    lineNumber: callFrame.lineNumber,
-    url: callFrame.url,
-  }));
-  return callFrames ? {callFrames} : undefined;
 }
 
 function toAnnotations(

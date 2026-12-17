@@ -23,23 +23,7 @@ import type {Realm} from '../script/Realm.js';
 import type {RealmStorage} from '../script/RealmStorage.js';
 import type {EventManager} from '../session/EventManager.js';
 
-import {getRemoteValuesText} from './logHelper.js';
-
-/** Converts CDP StackTrace object to BiDi StackTrace object. */
-function getBidiStackTrace(
-  cdpStackTrace: Protocol.Runtime.StackTrace | undefined,
-): Script.StackTrace | undefined {
-  const stackFrames = cdpStackTrace?.callFrames.map((callFrame) => {
-    return {
-      columnNumber: callFrame.columnNumber,
-      functionName: callFrame.functionName,
-      lineNumber: callFrame.lineNumber,
-      url: callFrame.url,
-    };
-  });
-
-  return stackFrames ? {callFrames: stackFrames} : undefined;
-}
+import {getBidiStackTrace, getRemoteValuesText} from './logHelper.js';
 
 function getLogLevel(consoleApiType: string): Log.Level {
   if ([Log.Level.Error, 'assert'].includes(consoleApiType)) {

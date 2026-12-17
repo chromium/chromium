@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import type {Protocol} from 'devtools-protocol';
+
 import type {Script} from '../../../protocol/protocol.js';
 import {assert} from '../../../utils/assert.js';
 
@@ -198,4 +200,20 @@ export function getRemoteValuesText(
       return stringFromArg(arg);
     })
     .join('\u0020');
+}
+
+/** Converts CDP StackTrace object to BiDi StackTrace object. */
+export function getBidiStackTrace(
+  cdpStackTrace: Protocol.Runtime.StackTrace | undefined,
+): Script.StackTrace | undefined {
+  const stackFrames = cdpStackTrace?.callFrames.map((callFrame) => {
+    return {
+      columnNumber: callFrame.columnNumber,
+      functionName: callFrame.functionName,
+      lineNumber: callFrame.lineNumber,
+      url: callFrame.url,
+    };
+  });
+
+  return stackFrames ? {callFrames: stackFrames} : undefined;
 }
