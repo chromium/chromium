@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  timestamp: "2026-12-17T07:11:46Z"
+  not_valid_until: "2026-12-17T07:48:34Z"
+  artifacts {
+    cipd {
+      package: "crowbar/chromium/infra/infra/3pp/cpython3/linux-amd64"
+      instance: "a6gHvfGmrMuYtsW611v3Wp24A00njxcWcD1VFOCsOiQC"
+    }
+  }
+}
 stages {
   input {
     condition: "host.is_linux() && host.arch == 'amd64'"
