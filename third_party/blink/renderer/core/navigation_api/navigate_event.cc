@@ -49,7 +49,7 @@
 #include "third_party/blink/renderer/core/scheduler/task_attribution_top_level_override_scope.h"
 #include "third_party/blink/renderer/core/scheduler/task_attribution_util.h"
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
-#include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
 #include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
@@ -469,10 +469,9 @@ void NavigateEvent::CommitNow() {
     return;
   }
 
-  if (auto* performance = DOMWindowPerformance::performance(*DomWindow())) {
-    performance->GetInteractionIdTracker().WillNavigateEventCommitNow(
-        dispatch_params_->interaction_id);
-  }
+  EventTiming::From(*DomWindow())
+      .GetInteractionIdTracker()
+      .WillNavigateEventCommitNow(dispatch_params_->interaction_id);
 
   intercept_state_ = InterceptState::kCommitted;
 

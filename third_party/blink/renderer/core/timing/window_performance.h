@@ -33,43 +33,32 @@
 
 #include <optional>
 
-#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_navigation_type.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/core/events/pointer_event.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/core/frame/performance_monitor.h"
 #include "third_party/blink/renderer/core/page/page_visibility_observer.h"
-#include "third_party/blink/renderer/core/timing/event_counts.h"
-#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
-#include "third_party/blink/renderer/core/timing/event_timing/responsiveness_metrics.h"
 #include "third_party/blink/renderer/core/timing/memory_info.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/core/timing/performance_entry.h"
-#include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_navigation.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
 #include "third_party/blink/renderer/core/timing/performance_timing.h"
-#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
-#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "ui/events/types/scroll_input_type.h"
-
-namespace viz {
-class FrameTimingDetails;
-}
 
 namespace blink {
 
 class AnimationFrameTimingInfo;
+class EventTiming;
 class InteractionContentfulPaint;
-class InteractiveDetector;
 class LocalDOMWindow;
 class Node;
 class PerformanceContainerTiming;
 class PerformanceElementTiming;
+class PerformanceEventTiming;
 class PerformanceSoftNavigation;
 class PerformanceTimingForReporting;
 class SoftNavigationContext;
@@ -79,7 +68,6 @@ class CORE_EXPORT WindowPerformance final : public Performance,
                                             public ExecutionContextClient,
                                             public PageVisibilityObserver {
   friend class WindowPerformanceTest;
-  friend class WindowPerformanceEventTimingSimTest;
 
  public:
   explicit WindowPerformance(LocalDOMWindow*);
@@ -122,29 +110,14 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   // ContainerTiming support is enabled
   bool IsContainerTimingEnabled();
 
-  void WillShowModalDialog();
+  EventTiming& GetEventTiming() { return *event_timing_; }
 
-  // EventTimingProcessingStart and EventTimingProcessingEnd are together used
-  // to measure the processing duration of a new Event Timing.
-  // There might be nested events being dispatched (e.g. `input` event nested
-  // inside a raw pointer event), but the RAII class `EventTiming` uses the
-  // stack to manage calling these functions (from constructor/destructor).
-  // This means that calls to End will be in LIFO order w.r.t. Start.
-  //
-  // Will create a `PerformanceEventTiming`, and if needed, requests the next
-  // presentation time to calculate the full |duration| to next paint.
-  //
-  // This method requires a DomWindow, a Frame, and an execution context; the
-  // caller must check for that.
-  // It will always return an instance of PerformanceEventTiming.
-  PerformanceEventTiming* EventTimingProcessingStart(const Event& event);
-  void EventTimingProcessingEnd(PerformanceEventTiming* entry,
-                                const Event& event);
+  // Notify observers that an event timing entry is ready and add it to the
+  // event timing buffer if needed.
+  void AddEventTiming(PerformanceEventTiming*);
 
-  void ReportEventTimingsWithoutNextPaint(base::TimeTicks fallback_time);
-
-  void OnPaintFinished(base::TimeTicks render_start_time,
-                       base::TimeTicks paint_time);
+  bool HasFirstInputTiming() const { return !!first_input_timing_; }
+  void AddFirstInputTiming(PerformanceEventTiming*);
 
   void AddElementTiming(PerformanceElementTiming*);
 
@@ -211,29 +184,8 @@ class CORE_EXPORT WindowPerformance final : public Performance,
 
   void Trace(Visitor*) const override;
 
-  InteractionIdTracker& GetInteractionIdTracker() {
-    return *interaction_id_tracker_;
-  }
-
-  ResponsivenessMetrics& GetResponsivenessMetrics() {
-    return *responsiveness_metrics_;
-  }
-
-  const Event* GetCurrentEventTimingEvent() { return current_event_.Get(); }
-
-  PerformanceEventTiming* GetTopMostEventTimingEntry() const {
-    if (active_event_timing_entries_.empty()) {
-      return nullptr;
-    }
-    return active_event_timing_entries_.front();
-  }
-
   void CreateNavigationTimingInstance(
       mojom::blink::ResourceTimingInfoPtr navigation_resource_timing);
-
-  void OnPageScroll();
-  bool IsAutoscrollActive();
-  void ResetAutoscroll() { autoscroll_active_ = false; }
 
  private:
   static std::pair<AtomicString, DOMWindow*> SanitizedAttribution(
@@ -243,97 +195,14 @@ class CORE_EXPORT WindowPerformance final : public Performance,
 
   void BuildJSONValue(V8ObjectBuilder&) const override;
 
-  void ReportAllPendingEventTimingsOnPageHidden();
-
-  void FlushEventTimingsOnPageHidden();
   void AddLongAnimationFrameEntry(PerformanceEntry*);
 
-  void OnPresentationPromiseResolved(
-      uint64_t presentation_index,
-      uint64_t expected_frame_source_id,
-      const viz::FrameTimingDetails& presentation_details);
-  // Report buffered events with presentation time following their registered
-  // order; stop as soon as seeing an event with pending presentation promise.
-  void TryFlushEventTimingQueue();
-  void FlushEventTiming(InteractiveDetector* interactive_detector,
-                        Member<PerformanceEventTiming> event_timing_entry,
-                        PerformanceEventTiming* primary_entry);
-
-  void TryReportAsFirstInputTiming(PerformanceEventTiming* event_timing_entry);
-
-  // Notify observer that an event timing entry is ready and add it to the event
-  // timing buffer if needed.
-  void ReportEventTimingToPerformanceTimeline(
-      PerformanceEventTiming* entry,
-      PerformanceEventTiming* primary_entry);
-
-  template <typename Callback>
-  void IterateEventTimingsByAnimationFrame(uint64_t frame_index,
-                                           Callback callback);
-
-  void ApplyContextMenuFallbackToPendingEvents(base::TimeTicks fallback_time);
-
-  // The last time the page visibility was changed.
-  base::TimeTicks last_hidden_timestamp_;
-
-  // The timestamp recorded right before the most recent modal dialog (e.g.
-  // alert() or window.print()) was shown. Used to stamp events that were
-  // already queued before the dialog opened when they begin processing
-  // afterward.
-  base::TimeTicks last_modal_dialog_timestamp_;
-
-  // Event Timing entries are grouped together by animation frame (or by task
-  // for cases where there is no next paint).
-  uint64_t current_frame_index_ = 1;
-  // This value tracks the last time we requested presentation time, in order to
-  // make sure we request at most once per animation frame, and only if at least
-  // one event in that group actually requires visual feedback
-  // (NeedsNextPaintMeasurement).
-  // TODO(crbug.com/40821329): Integration with PaintTimingMixin should remove
-  // the need to manually track this.
-  uint64_t last_presentation_requested_for_frame_index_ = 0;
-
-  // Store all event timing and latency related data, including
-  // PerformanceEventTiming, frame_index, keycode and pointerId.
-  // We use the data to calculate events latencies.
-  HeapVector<Member<PerformanceEventTiming>> event_timing_entries_;
-
-  HeapVector<Member<PerformanceEventTiming>> active_event_timing_entries_;
-
-  Member<EventCounts> event_counts_;
+  Member<EventTiming> event_timing_;
   mutable Member<PerformanceNavigation> navigation_;
   mutable Member<PerformanceTiming> timing_;
   mutable Member<PerformanceTimingForReporting> timing_for_reporting_;
-  base::TimeTicks pending_pointer_down_start_time_;
-  std::optional<base::TimeDelta> pending_pointer_down_processing_time_;
-  std::optional<base::TimeDelta> pending_pointer_down_time_to_next_paint_;
-
-  // Set to true when text selection causes scrolling in the page. Reset when
-  // the mouse button is released and autoscroll stops. Used to ignore
-  // recording interaction metrics for all the events during the text
-  // selection autoscroll.
-  // We do this because the interactions following a scroll can cause a lot of
-  // work to be done (intersection observers, etc.) but this doesn't
-  // necessarily result in a degraded user experience.
-  // When users are actively scrolling a page, it is much harder to visualize
-  // the latency for any one specific animation frame, not in the same way as a
-  // typical discrete interaction, which are measured in INP only.
-  // The interactions causing text selection autoscroll are generally rare and
-  // not typically "designed by the site UI". It's more of user agent or
-  // accessibility use case. We don't want any pages to fail INP because of
-  // these interactions.
-  bool autoscroll_active_ = false;
 
   std::optional<bool> container_timing_enabled_;
-
-  // Tracks logical user interactions and assigns interactionIds.
-  Member<InteractionIdTracker> interaction_id_tracker_;
-
-  // Calculate responsiveness metrics and record UKM for them.
-  Member<ResponsivenessMetrics> responsiveness_metrics_;
-
-  // The event we are currently processing.
-  WeakMember<const Event> current_event_;
 
   // Implements the "assign a new navigation id" algorithm described in
   // https://w3c.github.io/performance-timeline/

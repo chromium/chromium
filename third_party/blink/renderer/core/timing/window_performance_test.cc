@@ -202,7 +202,7 @@ class WindowPerformanceTest : public testing::Test,
   }
   void SimulateBeginMainFrameAndPaint() {
     base::TimeTicks now = base::TimeTicks::Now();
-    performance_->OnPaintFinished(now, now);
+    performance_->GetEventTiming().OnPaintFinished(now, now);
   }
   void SimulateJustPresentationTime(uint64_t frame_index,
                                     uint64_t expected_frame_source_id = 1,
@@ -211,7 +211,7 @@ class WindowPerformanceTest : public testing::Test,
     presentation_details.frame_id.source_id = actual_frame_source_id;
     presentation_details.presentation_feedback.timestamp =
         base::TimeTicks::Now();
-    performance_->OnPresentationPromiseResolved(
+    performance_->GetEventTiming().OnPresentationPromiseResolved(
         frame_index, expected_frame_source_id, presentation_details);
   }
 
@@ -296,7 +296,7 @@ class WindowPerformanceTest : public testing::Test,
 
   HeapVector<Member<PerformanceEventTiming>>*
   GetEventTimingEntriesStillWaitingForReporting() {
-    return &performance_->event_timing_entries_;
+    return &performance_->GetEventTiming().event_timing_entries_;
   }
 
   LocalFrame* GetFrame() const { return &page_holder_->GetFrame(); }
@@ -320,7 +320,9 @@ class WindowPerformanceTest : public testing::Test,
     performance_ = DOMWindowPerformance::performance(*window);
     performance_->time_origin_ = GetTimeOrigin();
     // Stop UKM sampling for testing.
-    performance_->GetResponsivenessMetrics().StopUkmSamplingForTesting();
+    performance_->GetEventTiming()
+        .GetResponsivenessMetrics()
+        .StopUkmSamplingForTesting();
   }
 
   ScriptState* GetScriptState() const {
@@ -340,7 +342,7 @@ class WindowPerformanceTest : public testing::Test,
   }
 
   uint64_t GetCurrentFrameIndex() const {
-    return performance_->current_frame_index_;
+    return performance_->GetEventTiming().current_frame_index_;
   }
 
   void ExpectUMACounts(int keyboard_count, int pointer_count) {
@@ -2257,11 +2259,11 @@ TEST_P(WindowPerformanceTest, ModalDialogFallbackPreservedWithoutNextPaint) {
   auto* event_p = CreateKeyboardEvent(
       event_type_names::kKeydown, base::TimeTicks::Now(), ui::DomCode::US_P);
   PerformanceEventTiming* entry_p =
-      performance_->EventTimingProcessingStart(*event_p);
+      performance_->GetEventTiming().OnProcessingStart(*event_p);
   ASSERT_TRUE(entry_p);
   FastForwardBy(base::Milliseconds(10));
   const base::TimeTicks dialog_time = base::TimeTicks::Now();
-  performance_->WillShowModalDialog();
+  performance_->GetEventTiming().WillShowModalDialog();
 
   // Both entries in current_frame_index_ must be stamped eagerly.
   for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
@@ -2279,7 +2281,7 @@ TEST_P(WindowPerformanceTest, ModalDialogFallbackPreservedWithoutNextPaint) {
 
   // Event finishes after the modal closes, and no subsequent paint occurs
   // (e.g. dirty state was already painted while context was paused).
-  performance_->EventTimingProcessingEnd(entry_p, *event_p);
+  performance_->GetEventTiming().OnProcessingEnd(entry_p, *event_p);
   FastForwardBy(base::Milliseconds(500));
   SimulateJustPresentationTime(frame_index);
 
@@ -2300,10 +2302,10 @@ TEST_P(WindowPerformanceTest,
   const base::TimeTicks queued_before_dialog = base::TimeTicks::Now();
   FastForwardBy(base::Milliseconds(10));
   const base::TimeTicks dialog_time = base::TimeTicks::Now();
-  performance_->WillShowModalDialog();
+  performance_->GetEventTiming().WillShowModalDialog();
 
   // Event created before the dialog opened but dispatched only after it closes
-  // gets stamped eagerly in EventTimingProcessingStart.
+  // gets stamped eagerly in OnProcessingStart.
   FastForwardBy(base::Milliseconds(500));
   auto* pre_dialog_event = CreateKeyboardEvent(
       event_type_names::kKeydown, queued_before_dialog, ui::DomCode::US_A);
@@ -2352,7 +2354,7 @@ TEST_P(WindowPerformanceTest, ModalDialogDoesNotAffectAlreadyPaintedFrame) {
   // A modal dialog opened in the next frame must not retroactively stamp the
   // already-painted frame.
   FastForwardBy(base::Milliseconds(10));
-  performance_->WillShowModalDialog();
+  performance_->GetEventTiming().WillShowModalDialog();
   EXPECT_TRUE(entry_a->NeedsNextPaintMeasurement());
   EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()->fallback_time.is_null());
 
@@ -2383,7 +2385,7 @@ class NestedRenderingModalEventListener final : public NativeEventListener {
       target_->setAttribute(html_names::kStyleAttr,
                             AtomicString("background-color: blue;"));
       LocalDOMWindow* window = target_->GetDocument().domWindow();
-      DOMWindowPerformance::performance(*window)->WillShowModalDialog();
+      EventTiming::From(*window).WillShowModalDialog();
       ScopedPagePauser pauser(window->GetIsolate());
       EXPECT_TRUE(window->IsContextPaused());
       viz::BeginFrameArgs args;
@@ -2432,9 +2434,8 @@ class WindowPerformanceEventTimingSimTest : public SimTest {
 
   const HeapVector<Member<PerformanceEventTiming>>&
   GetPendingEventTimingEntries(LocalDOMWindow* window = nullptr) {
-    return DOMWindowPerformance::performance(
-               *(window ? window : GetDocument().domWindow()))
-        ->event_timing_entries_;
+    return EventTiming::From(*(window ? window : GetDocument().domWindow()))
+        .event_timing_entries_;
   }
 
   PerformanceEventTiming* SendKeyDown(ui::DomCode dom_code,
@@ -2690,7 +2691,7 @@ TEST_P(InteractionIdTest, CompositionSingleKeydown) {
       event_type_names::kKeyup,
       base::TimeTicks::Now() - base::Milliseconds(270), ui::DomCode::US_B);
   auto* entry2_5 = SimulateEventDispatch(*event2_5, base::Milliseconds(100));
-  performance_->GetInteractionIdTracker().FlushAllEvents();
+  performance_->GetEventTiming().GetInteractionIdTracker().FlushAllEvents();
 
   EXPECT_THAT(entry1_2, testing::Not(IsInteraction()));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
@@ -2754,7 +2755,7 @@ TEST_P(InteractionIdTest, CompositionToFinalInput) {
   EXPECT_THAT(entry1_4, DifferentInteractionFrom(entry3_2));
   EXPECT_THAT(entry2_3, DifferentInteractionFrom(entry3_2));
 
-  performance_->GetInteractionIdTracker().FlushAllEvents();
+  performance_->GetEventTiming().GetInteractionIdTracker().FlushAllEvents();
 
   SimulateAllRenderingStages();
   CheckEntriesAreReportedToRendererUKM(
@@ -2805,7 +2806,7 @@ TEST_P(InteractionIdTest, CompositionToFinalInputMultipleKeyUps) {
   auto* entry3_2 = SimulateEventDispatch(*event3_2, base::Milliseconds(85));
   auto* event3_3 = CreateCompositionEvent(event_type_names::kCompositionend);
   auto* entry3_3 = SimulateEventDispatch(*event3_3, base::Milliseconds(1));
-  performance_->GetInteractionIdTracker().FlushAllEvents();
+  performance_->GetEventTiming().GetInteractionIdTracker().FlushAllEvents();
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_5));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_6));
@@ -2856,7 +2857,7 @@ TEST_P(InteractionIdTest, SmartSuggestion) {
       event_type_names::kKeyup,
       base::TimeTicks::Now() - base::Milliseconds(235), ui::DomCode::US_D);
   auto* entry3_3 = SimulateEventDispatch(*event3_3, base::Milliseconds(35));
-  performance_->GetInteractionIdTracker().FlushAllEvents();
+  performance_->GetEventTiming().GetInteractionIdTracker().FlushAllEvents();
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_4));
   EXPECT_THAT(entry1_1, SameInteractionAs(entry1_5));
 

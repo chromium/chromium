@@ -127,7 +127,7 @@
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
-#include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
@@ -533,9 +533,7 @@ void PaintLayerScrollableArea::UpdateScrollOffset(
   GetLayoutBox()->View()->ClearHitTestCache();
 
   if (LocalDOMWindow* current_window = frame->DomWindow()) {
-    WindowPerformance* window_performance =
-        DOMWindowPerformance::performance(*current_window);
-    window_performance->OnPageScroll();
+    EventTiming::From(*current_window).OnPageScroll();
   }
 
   // Inform the FrameLoader of the new scroll position, so it can be restored

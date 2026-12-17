@@ -176,6 +176,7 @@
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_skip_reason.h"
@@ -5071,9 +5072,7 @@ void WebFrameWidgetImpl::NotifyAutoscrollForSelectionInMainFrame(
     LocalFrame* local_root_frame = LocalRootImpl()->GetFrame();
     CHECK(local_root_frame);
     if (LocalDOMWindow* current_window = local_root_frame->DomWindow()) {
-      WindowPerformance* window_performance =
-          DOMWindowPerformance::performance(*current_window);
-      window_performance->ResetAutoscroll();
+      EventTiming::From(*current_window).ResetAutoscroll();
     }
   }
 }

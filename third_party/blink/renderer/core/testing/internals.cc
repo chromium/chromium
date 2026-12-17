@@ -174,6 +174,7 @@
 #include "third_party/blink/renderer/core/testing/union_types_test.h"
 #include "third_party/blink/renderer/core/timezone/timezone_controller.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
@@ -3887,9 +3888,9 @@ void Internals::setEventTimingBufferSize(unsigned int maxSize) {
 }
 
 void Internals::stopResponsivenessMetricsUkmSampling() {
-  WindowPerformance& perf =
-      *DOMWindowPerformance::performance(*document_->domWindow());
-  perf.GetResponsivenessMetrics().StopUkmSamplingForTesting();
+  EventTiming::From(*document_->domWindow())
+      .GetResponsivenessMetrics()
+      .StopUkmSamplingForTesting();
 }
 
 Vector<String> Internals::getCreatorScripts(HTMLImageElement* img) {

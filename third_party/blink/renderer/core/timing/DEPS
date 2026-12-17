@@ -19,7 +19,6 @@ specific_include_rules = {
         "+components/viz/common/frame_sinks/begin_frame_args.h",
     ],
     "window_performance.h": [
-        "+components/viz/common/frame_sinks/begin_frame_args.h",
         "+ui/events/types/scroll_input_type.h",
     ],
     "window_performance_test.cc": [
