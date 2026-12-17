@@ -55,8 +55,9 @@ static_library("browser_sources") {
     "third_party_credential_manager_impl.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//content/public/browser",
     "//content/public/common",
     "//net",
@@ -68,7 +69,7 @@ static_library("browser_sources") {
       "password_credential_response.h",
     ]
 
-    deps += [ "//third_party/jni_zero" ]
+    public_deps += [ "//third_party/jni_zero" ]
   }
 }
 

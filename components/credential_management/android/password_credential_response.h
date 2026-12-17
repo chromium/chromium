@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/component_export.h"
+#include "components/credential_management/android/jni_headers/PasswordCredentialResponse_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace credential_management {
@@ -45,21 +46,26 @@ struct COMPONENT_EXPORT(CREDENTIAL_MANAGEMENT) PasswordCredentialResponse {
 
 namespace jni_zero {
 template <>
-inline credential_management::PasswordCredentialResponse
-FromJniType<credential_management::PasswordCredentialResponse>(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_object) {
-  return credential_management::PasswordCredentialResponse::
-      FromJavaPasswordCredentialResponse(env, j_object);
-}
+struct FromJniTrait<credential_management::PasswordCredentialResponse,
+                    JPasswordCredentialResponse> {
+  static credential_management::PasswordCredentialResponse Convert(
+      JNIEnv* env,
+      JavaRef<JPasswordCredentialResponse> j_object) {
+    return credential_management::PasswordCredentialResponse::
+        FromJavaPasswordCredentialResponse(env, j_object);
+  }
+};
+
 template <>
-inline jni_zero::ScopedJavaLocalRef<jobject>
-ToJniType<credential_management::PasswordCredentialResponse>(
-    JNIEnv* env,
-    const credential_management::PasswordCredentialResponse& credential) {
-  return credential_management::PasswordCredentialResponse::Create(env,
-                                                                   credential);
-}
+struct ToJniTrait<JPasswordCredentialResponse,
+                  credential_management::PasswordCredentialResponse> {
+  static ScopedJavaLocalRef<JPasswordCredentialResponse> Convert(
+      JNIEnv* env,
+      const credential_management::PasswordCredentialResponse& credential) {
+    return credential_management::PasswordCredentialResponse::Create(
+        env, credential);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_CREDENTIAL_MANAGEMENT_ANDROID_PASSWORD_CREDENTIAL_RESPONSE_H_

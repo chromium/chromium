@@ -95,25 +95,17 @@ using permissions::PermissionDecisionAutoBlocker;
 namespace jni_zero {
 
 template <>
-GeolocationSetting FromJniType<GeolocationSetting>(
-    JNIEnv* env,
-    const JavaRef<jobject>& input) {
-  return GeolocationSetting{
-      .approximate = ToPermissionOption(static_cast<ContentSetting>(
-          Java_GeolocationSetting_approximate(env, input))),
-      .precise = ToPermissionOption(static_cast<ContentSetting>(
-          Java_GeolocationSetting_precise(env, input))),
-  };
-}
-
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<GeolocationSetting>(
-    JNIEnv* env,
-    const GeolocationSetting& input) {
-  return Java_GeolocationSetting_Constructor(
-      env, ToContentSetting(input.approximate),
-      ToContentSetting(input.precise));
-}
+struct FromJniTrait<GeolocationSetting, JGeolocationSetting> {
+  static GeolocationSetting Convert(JNIEnv* env,
+                                    JavaRef<JGeolocationSetting> input) {
+    return GeolocationSetting{
+        .approximate = ToPermissionOption(static_cast<ContentSetting>(
+            Java_GeolocationSetting_approximate(env, input))),
+        .precise = ToPermissionOption(static_cast<ContentSetting>(
+            Java_GeolocationSetting_precise(env, input))),
+    };
+  }
+};
 
 }  // namespace jni_zero
 

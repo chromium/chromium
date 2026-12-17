@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/android/scoped_java_ref.h"
+#include "components/embedder_support/android/util_jni/WebResourceResponseInfo_shared_jni.h"
 #include "third_party/jni_zero/default_conversions.h"
 
 namespace net {
@@ -51,14 +52,16 @@ class WebResourceResponse {
 
 namespace jni_zero {
 template <>
-inline std::unique_ptr<embedder_support::WebResourceResponse> FromJniType(
-    JNIEnv*,
-    const base::android::JavaRef<jobject>& obj) {
-  if (!obj) {
-    return nullptr;
+struct FromJniTrait<std::unique_ptr<embedder_support::WebResourceResponse>,
+                    JWebResourceResponseInfo> {
+  static std::unique_ptr<embedder_support::WebResourceResponse> Convert(
+      JavaRef<JWebResourceResponseInfo> obj) {
+    if (!obj) {
+      return nullptr;
+    }
+    return std::make_unique<embedder_support::WebResourceResponse>(obj);
   }
-  return std::make_unique<embedder_support::WebResourceResponse>(obj);
-}
+};
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_EMBEDDER_SUPPORT_ANDROID_UTIL_WEB_RESOURCE_RESPONSE_H_

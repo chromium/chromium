@@ -44,8 +44,11 @@ static_library("util") {
     "util/web_resource_response.cc",
     "util/web_resource_response.h",
   ]
-  deps = [
+  public_deps = [
     ":util_jni",
+    "//third_party/jni_zero",
+  ]
+  deps = [
     "//base",
     "//components/google/core/common",
     "//net",

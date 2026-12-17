@@ -13,6 +13,7 @@
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/time/time.h"
+#include "components/embedder_support/android/util_jni/InputStreamUtil_shared_jni.h"
 #include "third_party/jni_zero/default_conversions.h"
 
 namespace net {
@@ -88,14 +89,16 @@ class InputStream {
 
 namespace jni_zero {
 template <>
-inline std::unique_ptr<embedder_support::InputStream> FromJniType(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jstream) {
-  if (!jstream) {
-    return nullptr;
+struct FromJniTrait<std::unique_ptr<embedder_support::InputStream>,
+                    JInputStream> {
+  static std::unique_ptr<embedder_support::InputStream> Convert(
+      JavaRef<JInputStream> jstream) {
+    if (!jstream) {
+      return nullptr;
+    }
+    return std::make_unique<embedder_support::InputStream>(jstream);
   }
-  return std::make_unique<embedder_support::InputStream>(jstream);
-}
+};
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_EMBEDDER_SUPPORT_ANDROID_UTIL_INPUT_STREAM_H_

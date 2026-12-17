@@ -81,7 +81,8 @@ class JniDelegateImpl : public JniDelegate {
         env, GetOrCreateBridge(), web_contents.GetJavaWebContents(),
         is_auto_select_allowed, include_passwords, federations_array,
         base::android::ConvertUTF8ToJavaString(env, origin),
-        base::android::ToJniCallback<jobject>(std::move(completion_callback)));
+        base::android::ToJniCallback<JPasswordCredentialResponse>(
+            std::move(completion_callback)));
   }
 
   void Store(content::WebContents& web_contents,

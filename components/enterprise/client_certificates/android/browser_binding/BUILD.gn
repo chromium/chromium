@@ -17,13 +17,13 @@ source_set("browser_binding") {
   ]
   public_deps = [
     "//base",
+    "//components/enterprise/client_certificates/android:browser_binding_jni",
     "//device/fido",
+    "//third_party/jni_zero",
   ]
   deps = [
-    "//components/enterprise/client_certificates/android:browser_binding_jni",
     "//net",
     "//third_party/boringssl",
-    "//third_party/jni_zero",
   ]
 }
 

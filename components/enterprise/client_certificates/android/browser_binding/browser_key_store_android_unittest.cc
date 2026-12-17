@@ -35,12 +35,10 @@ constexpr std::array<device::PublicKeyCredentialParams::CredentialInfo, 1>
 using BrowserKeyStoreAndroidTest = ::testing::Test;
 
 TEST_F(BrowserKeyStoreAndroidTest, ConvertsBrowserKeyNullJavaRefToNullPtr) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> bk_java_null;
+  jni_zero::ScopedJavaLocalRef<JBrowserKey> bk_java_null;
 
   std::unique_ptr<BrowserKeyAndroid> bk_cxx =
-      jni_zero::FromJniType<std::unique_ptr<BrowserKeyAndroid>>(env,
-                                                                bk_java_null);
+      jni_zero::FromJniType<std::unique_ptr<BrowserKeyAndroid>>(bk_java_null);
 
   EXPECT_EQ(bk_cxx, nullptr);
 }
