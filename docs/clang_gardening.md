@@ -115,11 +115,11 @@ Both of them are building the latest version of clang, but they run different
 tests. The dry runs don't build chromium, and the ToT buildbots don't run the
 entire clang/rust test suites.
 
-Issues should be filed in the [Chromium > Tools >
-LLVM](https://g-issues.chromium.org/issues?q=status:open%20componentid:1457173)
+Issues should be filed in the [Chromium > Tools > LLVM >
+Gardening](https://g-issues.chromium.org/issues?q=status:open%20componentid:2383151)
 bug tracker component, and marked as blockers of the tracking bug for the next
 toolchain update. That bug should be named "roll clang and rust again", so that
-it can easily be found by a [search in the LLVM component](https://g-issues.chromium.org/issues?q=componentid:1457173%20%22roll%20clang%20and%20rust%20again%22).
+it can easily be found by a [search in the Gardening component](https://g-issues.chromium.org/issues?q=componentid:2383151%20%22roll%20clang%20and%20rust%20again%22).
 
 The roll bug should be filed as a P1 Process bug. Anything that blocks the roll
 should should be filed and treated as P1 bugs. Non-blocking issues should be
