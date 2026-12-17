@@ -359,6 +359,9 @@ TEST_F(OmniboxEverywherePrefsTest, ResetLocalStatePrefs) {
   local_state_.SetBoolean(kOmniboxEverywhereEphemeralModel, true);
   local_state_.SetFilePath(kLastTargetProfileDir,
                            base::FilePath(FILE_PATH_LITERAL("test_dir")));
+  local_state_.SetInteger(kTaskbarPinNudgeQueryCount, 5);
+  local_state_.SetBoolean(kTaskbarPinNudgeDismissed, true);
+  local_state_.SetInteger(kTaskbarPinNudgeIgnoreCount, 1);
 
   // Verify custom hotkey before reset.
   EXPECT_EQ(custom_hotkey, GetOmniboxEverywhereHotkey(&local_state_));
@@ -377,6 +380,9 @@ TEST_F(OmniboxEverywherePrefsTest, ResetLocalStatePrefs) {
   EXPECT_FALSE(local_state_.GetBoolean(kOmniboxEverywhereEphemeralModel));
 #endif
   EXPECT_EQ(base::FilePath(), local_state_.GetFilePath(kLastTargetProfileDir));
+  EXPECT_EQ(0, local_state_.GetInteger(kTaskbarPinNudgeQueryCount));
+  EXPECT_FALSE(local_state_.GetBoolean(kTaskbarPinNudgeDismissed));
+  EXPECT_EQ(0, local_state_.GetInteger(kTaskbarPinNudgeIgnoreCount));
 }
 
 TEST_F(OmniboxEverywherePrefsTest, IsBackgroundModeEnabled) {
