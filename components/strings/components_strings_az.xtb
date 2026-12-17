@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Səhifəni sonra yükləyin</translation>
 <translation id="1010225406377140704">Yeni keçid əldə etmək üçün göndərən şəxslə əlaqə saxlayın</translation>
 <translation id="1011206368273183593">Fayllar hazırlanır</translation>
+<translation id="1014131330798096362">Bu model düzgün e-poçt ünvanı domeninə uyğun gəlmir. İstifadəçilər daxil ola bilməyəcək və ya hesabdan çıxarıla bilər.</translation>
 <translation id="1014509239502131234">Geri qaytarılır</translation>
 <translation id="1015730422737071372">Əlavə detallar ilə təmin edin</translation>
 <translation id="1016671033299705843">Sürücülük vəsiqəsini təhlükəsiz şəkildə əlavə edin</translation>
@@ -2208,6 +2209,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reallıq</translation>
 <translation id="4671339777629075741">Zərf DL</translation>
+<translation id="4673368870541813206">Data veb-səhifə tərəfindən göndərilir</translation>
 <translation id="4675391562155186035">Giriş açarı • Chrome profiliniz</translation>
 <translation id="467662567472608290">Bu server <ph name="DOMAIN" /> domenini təsdiqləyə bilmir; təhlükəsizlik sertifikatında xətalar var. Buna yanlış konfiqurasiya və ya hücumçu tərəfindən bağlantının ələ keçirilməsi səbəb ola bilər.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> əlçatımlılıq tədbirlərinə cavab vermək istəyir</translation>
@@ -4475,6 +4477,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="8406071103346257942">parolları daxil etmək üçün ekran kilidindən istifadə etməyi dayandırın</translation>
 <translation id="8407618705357144341">Microsoft Entra-ya qoşulma:</translation>
 <translation id="8409413588194360210">ödəniş emalçıları</translation>
+<translation id="8410622133567216434">Müəyyən veb-saytlarda ziyarət etdiyiniz səhifələr tərəfindən göndərilən kontent (məsələn, arxa fon sorğuları, forma daxiletmələri və ya göstərişlər) təhlil üçün Google Cloud və ya üçüncü tərəflərə göndərilir. Təşkilatınızın siyasətlərinə əsasən, data həssas kontent üçün skan edilə və ya administrator tərəfindən nəzərdən keçirilmək üçün saxlanıla bilər.</translation>
 <translation id="8410956920192583322">Aylıq və ya 4 taksit</translation>
 <translation id="8412145213513410671">Qəzalar (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Eyni parolunu iki dəfə daxil etməlisiniz.</translation>

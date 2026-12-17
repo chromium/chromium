@@ -859,6 +859,7 @@ Google Chrome 無法復原你的設定。</translation>
 <translation id="93760716455950538">重新啟動 ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{取消與 Google 搜尋分享分頁}other{取消與 Google 搜尋分享 # 個分頁}}</translation>
 <translation id="945522503751344254">提供意見</translation>
+<translation id="977913350136942227">關閉 Google 智慧鏡頭</translation>
 <translation id="983803489796659991">更新伺服器沒有應用程式的任何雜湊資料，因此安裝失敗。</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> 可以切換不同的 Chrome 設定檔</translation>
 </translationbundle>

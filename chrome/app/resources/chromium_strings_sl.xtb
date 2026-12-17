@@ -41,6 +41,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="1330562121671411446">Zaznaj jezik</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. Odprto je anonimno ali izolirano okno. Po vnovičnem zagonu se ne bo znova odprlo.}one{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. V profilih je odprto # anonimno in izolirano okno. Po vnovičnem zagonu se ne bodo znova odprla.}two{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. V profilih sta odprti # anonimni in izolirani okni. Po vnovičnem zagonu se ne bodo znova odprla.}few{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. V profilih so odprta # anonimna in izolirana okna. Po vnovičnem zagonu se ne bodo znova odprla.}other{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. V profilih je odprtih # anonimnih in izoliranih oken. Po vnovičnem zagonu se ne bodo znova odprla.}}</translation>
 <translation id="1345251407431278948">Pripeto. Do slikovnega iskanja lahko znova dostopate z novim gumbom v orodni vrstici.</translation>
+<translation id="1371721670344140302">Če računa <ph name="USER_EMAIL" /> ne boste več uporabljali kot račun v Chromiumu, ne boste mogli nadaljevati, kjer ste končali v telefonu.</translation>
 <translation id="1383876407941801731">Išči</translation>
 <translation id="141901961143729572">Povejte svoje mnenje</translation>
 <translation id="1465192221147974788">Če želite deliti okno, v sistemskih nastavitvah omogočite snemanje zaslona za Chromium.</translation>
@@ -165,6 +166,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="2635452620547538388">Potrdite, da ste to vi, če želite podatke iz Chromiuma uporabljati in shranjevati v računu, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium}=1{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. Anonimno okno se ne bo znova odprlo.}one{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. # anonimno okno se ne bo znova odprlo.}two{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. # anonimni okni se ne bosta znova odprli.}few{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. # anonimna okna se ne bodo znova odprla.}other{Dodatna zaščita zahteva, da za uveljavitev posodobitve znova zaženete Chromium. # anonimnih oken se ne bo znova odprlo.}}</translation>
 <translation id="263863604136125912">Zagon Chromiuma</translation>
+<translation id="2640178793698001348">Če računa <ph name="USER_EMAIL" /> ne boste več uporabljali kot račun v Chromiumu, ne boste mogli nadaljevati, kjer ste končali v drugi napravi.</translation>
 <translation id="2648074677641340862">Napaka v operacijskem sistemu med namestitvijo. Znova prenesite Chromium.</translation>
 <translation id="2676569452213089702">Preprost dostop za uporabo Geminija v Chromiumu v napravi, tudi če je Chromium pomanjšan.</translation>
 <translation id="2711502716910134313">Zavihek v Chromiumu</translation>
@@ -258,6 +260,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="3728124580182886854">Povežite Chromium in druge Googlove storitve za osebno prilagajanje in druge namene</translation>
 <translation id="3729187154190517324">Poglobite iskanje tako, da dodate več zavihkov, datotek in orodij z gumbom »Dodajte zavihek in drugo«.</translation>
 <translation id="3751920144677881410">Z gumbom »Stransko podokno Iskanja« v orodni vrstici lahko znova odprete stransko podokno iskanja in med brskanjem postavljate vprašanja</translation>
+<translation id="3752825155028161026">Nadzirajte, kako se zgodovina brskanja uporablja z drugimi podatki v Googlovih storitvah. Če želite bolj osebno prilagojene izkušnje, vklopite dejavnost v spletu in aplikacijah ter vključite zgodovino in dejavnost v Chromiumu.</translation>
 <translation id="3788675262216168505">Upravljanje profilov v Chromiumu</translation>
 <translation id="3790262771324122253">Preberite, zakaj Chromium blokira nekatere prenose</translation>
 <translation id="3793196697433239004">Uporablja shrambo naprave. Chromium odstrani neuporabljene modele umetne inteligence po 45 dneh ali ko je v shrambi malo prostora</translation>
@@ -336,6 +339,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="4549180975214802957">S tem ko prijavite spletno mesto, za katero menite, da je škodljivo, izboljšate spletno varnost za vse.</translation>
 <translation id="4570813286784708942">Chromium je blokiral ta prenos, ker ste izklopili Varno brskanje in datoteke ni mogoče preveriti</translation>
 <translation id="4583692638088316420">Preizkusite Google Lens s Chromiumom v telefonu</translation>
+<translation id="4585792140112663256">Če želite v Chromiumu uporabljati oba računa, ustvarite nov profil.</translation>
 <translation id="4594305310729380060">V Upravitelja gesel v tej napravi</translation>
 <translation id="459535195905078186">Aplikacije za Chromium</translation>
 <translation id="4598116752460667024">Na seznamu poiščite poljubni postopek.</translation>
@@ -349,6 +353,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="4673151026126227699">Če delite tudi poročila o uporabi Chromiuma, so v teh poročilih vključeni URL-ji, ki jih obiščete.</translation>
 <translation id="4673710618874938871">Prijavljeni ste kot <ph name="USER_NAME" />, naročnina. Odpri meni računa</translation>
 <translation id="4677944499843243528">Videti je, da profil uporablja drug Chromiumov proces (<ph name="PROCESS_ID" />) v drugem računalniku (<ph name="HOST_NAME" />). Chromium je zaklenil profil, da se ne poškoduje. Če ste prepričani, da tega profila ne uporabljajo nobeni drugi procesi, ga lahko odklenete in znova zaženete Chromium.</translation>
+<translation id="4678301364380025386">Če računa <ph name="USER_EMAIL" /> ne boste več uporabljali v Chromiumu, ne boste mogli nadaljevati, kjer ste končali v tabličnem računalniku.</translation>
 <translation id="4680828127924988555">Prekliči namestitev</translation>
 <translation id="4708193446201257833">Ko ste prijavljeni, lahko v Chromiumu uporabljate svoja gesla in drugo iz računa Google. <ph name="SHORTCUT" /> lahko spremeni nastavitve Googlovih storitev.</translation>
 <translation id="4708774505295300557">Nekdo se je prijavil v Chromium v tem računalniku kot <ph name="ACCOUNT_EMAIL_LAST" />. Ustvarite nov uporabniški profil za Chromium, če želite, da bodo vaši podatki ločeni.</translation>
@@ -387,6 +392,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="5289287148052354622">Prenos aplikacije Chromium</translation>
 <translation id="5294316920224716406">Pri brskanju v anonimnem načinu vas bo Chromium opozoril pred nalaganjem spletnega mesta prek povezave, ki ni varna</translation>
 <translation id="5296581118566748922">Iskanje s Chromiumom</translation>
+<translation id="5296599232588824197">Če računa <ph name="USER_EMAIL" /> ne boste več uporabljali kot račun v Chromiumu, ne boste mogli nadaljevati, kjer ste končali v drugem računalniku.</translation>
 <translation id="5313228254328109263">Chromiumova notranja storitev za posodabljanje</translation>
 <translation id="5324450571874973775">Uporabljajte jih skupaj z drugimi funkcijami Geminija v Chromiumu</translation>
 <translation id="5346389065299425353">Poglobite iskanje tako, da dodate več zavihkov, datotek in orodij</translation>
@@ -538,6 +544,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="6637855549677695722">Ko boste naslednjič odprli Chromium v napravi <ph name="DEVICE_TYPE" />, bo prikazan poziv, da si zagotovite Chromiumove najboljše varnostne funkcije.</translation>
 <translation id="6637908313088374648">Chromium se zdaj zažene, ko se zažene Windows, tako da lahko takoj začnete brskati. To lahko izklopite v nastavitvah.</translation>
 <translation id="6644846457769259194">Posodabljanje naprave (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Ali želite račun v Chromiumu spremeniti nazaj na <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium potrebuje dovoljenje za dostop do fotoaparata zaradi ustvarjanja tridimenzionalnega zemljevida okolice.</translation>
 <translation id="6669284030132180248">Če v računu Google shranite tudi zaznamke, lahko v Chromiumu spremljate cene izdelkov in prejmete obvestilo, ko se cena zniža</translation>
 <translation id="6676384891291319759">Dostop do interneta</translation>
@@ -608,6 +615,7 @@ Novih zaznamkov ni mogoče shraniti v račun, dokler nekaterih ne izbrišete. Č
 <translation id="7252276985725323153">Takoj začnite brskati: Chromium se lahko zdaj zažene, ko se zažene Windows.</translation>
 <translation id="7274695763216404502">Pripeto. Slikovno iskanje lahko znova uporabite v orodni vrstici.</translation>
 <translation id="7288567540154601580">Zavihki in razširitve</translation>
+<translation id="7292471077214270524">Če računa <ph name="USER_EMAIL" /> ne boste več uporabljali kot račun v Chromiumu, ne boste mogli nadaljevati, kjer ste končali v drugih napravah.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium priporoča, da jo odstranite}one{Chromium priporoča, da jih odstranite}two{Chromium priporoča, da jih odstranite}few{Chromium priporoča, da jih odstranite}other{Chromium priporoča, da jih odstranite}}</translation>
 <translation id="7296334833518879294">Če želite deliti sistemski zvok, odprite sistemske nastavitve in za Chromium omogočite »Snemanje samo sistemskega zvoka«. Nato boste morali znova zagnati Chromium.</translation>
 <translation id="7299899569525778554">Iskanje v namiznem računalniku</translation>

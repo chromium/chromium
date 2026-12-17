@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Layisha ikhasi kamuva</translation>
 <translation id="1010225406377140704">Xhumana nomthumeli ukuze ucele ilinki entsha</translation>
 <translation id="1011206368273183593">Ilungiselela amafayela</translation>
+<translation id="1014131330798096362">Le phethini ayibonakali ifana nesizinda sekheli le-imeyili elivumelekile. Abasebenzisi kungenzeka bangakwazi ukungena ngemvume noma kungenzeka baphume.</translation>
 <translation id="1014509239502131234">Ukuguqula umphumela</translation>
 <translation id="1015730422737071372">Nikeza imininingwane engeziwe</translation>
 <translation id="1016671033299705843">Faka ilayisense yokushayela ngokuvikelekile</translation>
@@ -2209,6 +2210,7 @@ Ukuze ufihle okungakhethwa kukho kokukhokha kamuva, iya <ph name="BEGIN_LINK" />
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Into engekho ngokoqobo</translation>
 <translation id="4671339777629075741">Imvilophu ye-DL</translation>
+<translation id="4673368870541813206">Idatha ithunyelwa ikhasi lewebhusayithi</translation>
 <translation id="4675391562155186035">Ukhiye wokudlula • Iphrofayela yakho yeChrome</translation>
 <translation id="467662567472608290">Le seva ayikwazanga ukukhombisa ukuthi iyi-<ph name="DOMAIN" />; isitifiketi sayo sokuvikeleka siqukethe amaphutha. Lokhu kungahle kubangelwe ukulungisa okungafanele noma umhlaseli ozama ukufinyelela uxhumo lwakho.</translation>
 <translation id="4677585247300749148">I-<ph name="URL" /> ifuna ukuphendula kumicimbi efinyelelekayo</translation>
@@ -4476,6 +4478,7 @@ Imininingwane engeziwe:
 <translation id="8406071103346257942">yeka ukusebenzisa ukukhiya isikrini kwakho ukuze ugcwalise amaphasiwedi</translation>
 <translation id="8407618705357144341">Ukuxhumana neMicrosoft Entra:</translation>
 <translation id="8409413588194360210">izibambi zenkokhelo</translation>
+<translation id="8410622133567216434">Ikhontenti ethunyelwa amakhasi owavakashelayo kumawebhusayithi athile, njengezicelo zangemuva, okufakiwe kwamafomu, noma imiyalelo, ithunyelwa kuGoogle Cloud noma ezinkampanini ezingahlangene ngqo ukuze ihlaziywe. Ngokusekelwe kuzinqubomgomo zenhlangano yakho, idatha ingase iskenelwe ikhontenti ebucayi noma igcinwe ukuze ibuyekezwe ngumlawuli.</translation>
 <translation id="8410956920192583322">Ngenyanga noma ngezitolimende ezi-4</translation>
 <translation id="8412145213513410671">Ukuphahlazeka (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Kuzomele ufake umusho wokungena ofanayo kabili.</translation>

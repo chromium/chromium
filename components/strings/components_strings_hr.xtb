@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Učitaj stranicu kasnije</translation>
 <translation id="1010225406377140704">Obratite se pošiljatelju i zatražite novu vezu</translation>
 <translation id="1011206368273183593">Priprema datoteka</translation>
+<translation id="1014131330798096362">Čini se da se ovaj uzorak ne podudara s domenom važeće e-adrese. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
 <translation id="1014509239502131234">Poništavanje rezultata</translation>
 <translation id="1015730422737071372">Navedite dodatne pojedinosti</translation>
 <translation id="1016671033299705843">Sigurno dodajte vozačku dozvolu</translation>
@@ -2211,6 +2212,7 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtualna stvarnost</translation>
 <translation id="4671339777629075741">Omotnica DL</translation>
+<translation id="4673368870541813206">Web-stranica šalje podatke</translation>
 <translation id="4675391562155186035">Pristupni ključ • Vaš profil na Chromeu</translation>
 <translation id="467662567472608290">Poslužitelj nije mogao dokazati da je <ph name="DOMAIN" />; njegov sigurnosni certifikat sadrži pogreške. To može biti uzrokovano pogrešnom konfiguracijom ili napadom na vašu vezu.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> želi odgovoriti na događaje pristupačnosti</translation>
@@ -4479,6 +4481,7 @@ Dodatne pojedinosti:
 <translation id="8406071103346257942">prestane upotrebljavati zaključavanje zaslona za unos zaporki</translation>
 <translation id="8407618705357144341">Spajanje na platformi Microsoft Entra:</translation>
 <translation id="8409413588194360210">rukovatelji plaćanjem</translation>
+<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjetite na određenim web-lokacijama, kao što su zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na analizu Google Cloudu ili trećim stranama. U skladu s pravilima vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili pohraniti kako bi ih administrator mogao pregledati.</translation>
 <translation id="8410956920192583322">Mjesečno ili u četiri obroka</translation>
 <translation id="8412145213513410671">Padovi (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Morate dvaput unijeti istu zaporku.</translation>

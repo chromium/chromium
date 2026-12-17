@@ -96,6 +96,7 @@
 <translation id="1086486568852410168">Google Lens की मदद से खोजें</translation>
 <translation id="1090126737595388931">कोई पृष्ठभूमि ऐप्स  चालू नहीं है</translation>
 <translation id="109038914521989341">कृपया इस डेटा को कॉपी करने की वजह बताएं:</translation>
+<translation id="1092336815781089546">अपने पेज को फ़ोकस मोड पर स्विच करने के लिए, इसे बंद करें</translation>
 <translation id="1092750063697752984">आपके फ़ोन पर एक अलग खाते का इस्तेमाल किया जा रहा है, जिसमें ज़्यादा जानकारी सेव है. इस कंप्यूटर पर उस खाते का इस्तेमाल करने के लिए, एक नई विंडो में प्रोफ़ाइल बनाएं. आपके मौजूदा टैब खुले रहेंगे.</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” के बारे में पूछें</translation>
 <translation id="1095879482467973146">वेब पर Google Password Manager</translation>
@@ -1938,6 +1939,7 @@
 <translation id="3088052000289932193">साइट 'मिडी' की इस्तेमाल कर रही है</translation>
 <translation id="3088325635286126843">&amp;नाम बदलें...</translation>
 <translation id="3089137131053189723">खोज हटाई गई</translation>
+<translation id="3089311951553368322">प्रोमो को खारिज किया गया</translation>
 <translation id="3093714882666365141">साइटों को पेमेंट हैंडलर इंस्टॉल करने की अनुमति न दें</translation>
 <translation id="3094521107841754472">कीमत को <ph name="PREVIOUS_PRICE" /> से बदलकर <ph name="CURRENT_PRICE" /> कर दिया गया है.</translation>
 <translation id="3099754485438181407">सेटिंग में जाकर, नई स्टाइल आज़माएं. कभी भी क्लासिक लुक पर वापस स्विच किया जा सकता है.</translation>
@@ -2957,6 +2959,7 @@
 <translation id="4135370802895537423">लिंक को राइट व्यू में खोलें</translation>
 <translation id="4137923333452716643">रीडिंग मोड में जिस टेक्स्ट को खोलना है उसे हाइलाइट करें</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - एचआईडी डिवाइस कनेक्ट हो गया</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> को सेव किया गया</translation>
 <translation id="4146026355784316281">हमेशा सिस्‍टम व्‍यूअर से खोलें</translation>
 <translation id="4148957013307229264">इंस्‍टॉल हो रहा है...</translation>
 <translation id="4150201353443180367">डिसप्ले</translation>
@@ -4543,6 +4546,7 @@
   सार्वजनिक घातांक (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> बिट):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">साइट को डेटा सेव करने की अनुमति दें</translation>
+<translation id="5915683862610989323">बाद के लिए शेड्यूल करें</translation>
 <translation id="5916664084637901428">चालू है</translation>
 <translation id="59174027418879706">चालू किया गया</translation>
 <translation id="5922493635960054020">हाल ही में खोली गई साइटों पर JavaScript ऑप्टिमाइज़र का ऐक्सेस ब्लॉक करें. सुरक्षित ब्राउज़िंग की सुविधा चालू होना ज़रूरी है</translation>
@@ -6064,6 +6068,7 @@
 <translation id="7517292544534877198">अपने Google खाते में सेव किए गए पासवर्ड के लिए, Google के एन्क्रिप्ट (सुरक्षित) करने के डिफ़ॉल्ट तरीके का इस्तेमाल करें</translation>
 <translation id="7517959947270534934">आपके परिवार के सदस्य को अभी पासवर्ड नहीं मिल सकता. उन्हें Chrome अपडेट करने और अपना पासवर्ड सिंक करने के लिए कहें.</translation>
 <translation id="7518079994230200553">फ़िलहाल, यह विकल्प उपलब्ध नहीं है.</translation>
+<translation id="7518369641379048523">वर्टिकल टैब पर स्विच किया गया</translation>
 <translation id="752021853309481824">अपने सभी डिवाइसों पर सेव की गई जानकारी वगैरह ऐक्सेस करने के लिए, <ph name="EMAIL" /> के तौर पर साइन इन करें</translation>
 <translation id="752098910262610337">शॉर्टकट दिखाएं</translation>
 <translation id="7521805955117875767">आपके बुकमार्क बार को छिपा दिया गया है, क्योंकि आपने पिछले कुछ समय से इसका इस्तेमाल नहीं किया है</translation>
@@ -6520,6 +6525,7 @@
 <translation id="803639495237134713">कीबोर्ड शॉर्टकट को पसंद के मुताबिक बनाएं</translation>
 <translation id="8036504271468642248">पिछले वाक्य पर जाएं</translation>
 <translation id="8037117027592400564">संश्लेषित बोली का उपयोग करके बोला गया सभी लेख पढ़ें</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> पर स्विच किया गया</translation>
 <translation id="8037357227543935929">पूछें (डिफ़ॉल्ट)</translation>
 <translation id="803771048473350947">फ़ाइल</translation>
 <translation id="8037801708772278989">अभी-अभी जांच की गई</translation>

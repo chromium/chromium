@@ -128,6 +128,7 @@
 <translation id="1437543266176261764"><ph name="APP_NAME" /> တွင် ဖွင့်ထားသည်</translation>
 <translation id="1452651021404174820">စက်ပစ္စည်း ရွေးပါ</translation>
 <translation id="1455845192930279203">မည်သို့ပင်ဖြစ်စေ “<ph name="FILE_NAME" />” (<ph name="FILE_SIZE" />) ကို <ph name="DOWNLOAD_DOMAIN" /> မှ ဒေါင်းလုဒ်လုပ်လိုသလား။</translation>
+<translation id="1458392174670503936">Chrome ကို သင့်စိတ်ကြိုက်ပြင်ပြီး သင်နှင့်အတူထားပါ</translation>
 <translation id="1460751212339734034">အချိန်ကုန်သက်သာခြင်း၊ စာရိုက်ရသက်သာခြင်း</translation>
 <translation id="146522654774760805">စကားဝှက်များ၊ အော်တိုဖြည့်ခြင်း</translation>
 <translation id="1466383950273130737">Chrome ၏ ဘာသာစကား ရွေးပါ</translation>
@@ -861,6 +862,7 @@
 <translation id="4320177379694898372">အင်တာနက် ချိတ်ဆက်မှု မရှိ</translation>
 <translation id="4326079409704643112">သင်၏ Google Account ရှိ Chrome ဒေတာ သုံးရန်၊ သိမ်းရန် သင်ဖြစ်ကြောင်း အတည်ပြုပါ</translation>
 <translation id="4335835283689002019">ဘေးကင်းစွာဖွင့်ကြည့်ခြင်းကို ပိတ်ထားသည်</translation>
+<translation id="4340891501470176587">သင့်စက်အားလုံးတွင် ဝဘ်လိပ်စာ၊ စကားဝှက် စသည်တို့ကို ရယူရန် Chrome သို့ လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="4343250402091037179">ဝဘ်ဆိုက်တစ်ခု သို့မဟုတ် Chrome ၏ တစ်စိတ်တစ်ဒေသကို ရှာရန် လိပ်စာ ဘားတွင် ၎င်း၏ ဖြတ်လမ်းလင့်ခ် ရိုက်ထည့်ပြီးနောက် ဦးစားပေးလက်ကွက်ဖြတ်လမ်း ထည့်ပါ။</translation>
 <translation id="4351244548802238354">ဒိုင်ယာလော့ ပိတ်ရန်</translation>
 <translation id="4352287748243729941">သင့် <ph name="PROVIDER" /> စကားဝှက် သုံးမလား။</translation>

@@ -295,6 +295,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1285484354230578868">Przechowywanie danych na koncie Dysku Google</translation>
 <translation id="1286901453440314450">Certyfikaty niezaufane</translation>
 <translation id="1288235441231062220">Osiągnięto limit <ph name="MAX_CHARS" /> znaków</translation>
+<translation id="1291216973208695748">Prześlij dodatkowy komentarz</translation>
 <translation id="1293556467332435079">Pliki</translation>
 <translation id="12951065153783848">Twoim kontem zarządza organizacja</translation>
 <translation id="129553762522093515">Ostatnio zamknięte</translation>
@@ -6080,6 +6081,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7568014768212280234">Twoja grupa kart jest pełna, więc nowi użytkownicy nie mogą dołączyć za pomocą linku</translation>
 <translation id="756876171895853918">Dostosuj awatara</translation>
 <translation id="7568790562536448087">Aktualizowanie</translation>
+<translation id="7569074589409043705">Napisz opinię</translation>
 <translation id="7569983096843329377">Czarny</translation>
 <translation id="7573594921350120855">Strony zwykle używają kamery wideo na potrzeby komunikacji, na przykład czatu wideo</translation>
 <translation id="7576690715254076113">Sortuj</translation>

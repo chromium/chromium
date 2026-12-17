@@ -295,6 +295,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1285484354230578868">Store data in your Google Drive account</translation>
 <translation id="1286901453440314450">Distrusted certificates</translation>
 <translation id="1288235441231062220"><ph name="MAX_CHARS" /> character limit reached</translation>
+<translation id="1291216973208695748">Provide additional feedback</translation>
 <translation id="1293556467332435079">Files</translation>
 <translation id="12951065153783848">Your organisation manages your account</translation>
 <translation id="129553762522093515">Recently closed</translation>
@@ -6092,6 +6093,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7568014768212280234">Your tab group is full; new members can’t join with the link</translation>
 <translation id="756876171895853918">Customise avatar</translation>
 <translation id="7568790562536448087">Updating</translation>
+<translation id="7569074589409043705">Write feedback</translation>
 <translation id="7569983096843329377">Black</translation>
 <translation id="7573594921350120855">Sites usually use your video camera for communication features like video chatting</translation>
 <translation id="7576690715254076113">Collate</translation>

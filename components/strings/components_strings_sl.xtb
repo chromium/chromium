@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Naloži stran pozneje</translation>
 <translation id="1010225406377140704">Obrnite se na pošiljatelja in ga prosite za novo povezavo</translation>
 <translation id="1011206368273183593">Pripravljanje datotek</translation>
+<translation id="1014131330798096362">Videti je, da se ta vzorec ne ujema z veljavno domeno e-poštnega naslova. Uporabniki se morda ne bodo mogli prijaviti ali pa bodo morda odjavljeni.</translation>
 <translation id="1014509239502131234">Razveljavitev rezultata</translation>
 <translation id="1015730422737071372">Navedite dodatne podrobnosti</translation>
 <translation id="1016671033299705843">Varno dodajte vozniško dovoljenje</translation>
@@ -2212,6 +2213,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Navidezna resničnost</translation>
 <translation id="4671339777629075741">Kuverta DL</translation>
+<translation id="4673368870541813206">Spletna stran pošilja podatke</translation>
 <translation id="4675391562155186035">Ključ za dostop • vaš profil v Chromu</translation>
 <translation id="467662567472608290">Strežniku ni uspelo dokazati, da je <ph name="DOMAIN" />; njegovo varnostno potrdilo vsebuje napake. Razlog za to je lahko napačna konfiguracija ali napadalčevo prestrezanje povezave.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> se želi odzvati na dogodke funkcij za ljudi s posebnimi potrebami</translation>
@@ -4480,6 +4482,7 @@ Dodatne podrobnosti:
 <translation id="8406071103346257942">ustaviti uporabo zaklepanja zaslona za izpolnjevanje gesel.</translation>
 <translation id="8407618705357144341">Pridružitev Microsoft Entri:</translation>
 <translation id="8409413588194360210">rutine za obravnavo plačil</translation>
+<translation id="8410622133567216434">Vsebina, ki jo pošiljajo strani, ki jih obiščete na določenih spletnih mestih, kot so zahteve v ozadju, vnosi v obrazce ali pozivi, je poslana v Google Cloud ali drugim ponudnikom v analizo. Na podlagi pravilnikov vaše organizacije se podatki morda pregledujejo glede občutljive vsebine ali pa se shranijo, da jih pregleda skrbnik.</translation>
 <translation id="8410956920192583322">Mesečno ali v 4 obrokih</translation>
 <translation id="8412145213513410671">Zrušitve (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Dvakrat morate vnesti isto geslo.</translation>

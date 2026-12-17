@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Muat halaman nanti</translation>
 <translation id="1010225406377140704">Hubungi pengirim untuk meminta link baru</translation>
 <translation id="1011206368273183593">Menyiapkan file</translation>
+<translation id="1014131330798096362">Pola ini sepertinya tidak sesuai dengan domain alamat email yang valid. Pengguna mungkin tidak dapat login atau mungkin logout.</translation>
 <translation id="1014509239502131234">Urungkan hasil</translation>
 <translation id="1015730422737071372">Berikan detail tambahan</translation>
 <translation id="1016671033299705843">Tambahkan surat izin mengemudi dengan aman</translation>
@@ -2212,6 +2213,7 @@ Untuk menyembunyikan opsi bayar nanti, buka <ph name="BEGIN_LINK" />setelan pemb
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Data dikirim oleh halaman web</translation>
 <translation id="4675391562155186035">Kunci sandi • Profil Chrome Anda</translation>
 <translation id="467662567472608290">Server ini tidak dapat membuktikan bahwa ini adalah <ph name="DOMAIN" />; sertifikat keamanannya berisi kesalahan. Hal ini dapat disebabkan oleh kesalahan konfigurasi atau penyerang memotong sambungan Anda.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> ingin merespons peristiwa aksesibilitas</translation>
@@ -4478,6 +4480,7 @@ Untuk menyembunyikan opsi bayar nanti, buka <ph name="BEGIN_LINK" />setelan pemb
 <translation id="8406071103346257942">berhenti menggunakan kunci layar untuk mengisi sandi</translation>
 <translation id="8407618705357144341">Gabung ke Microsoft Entra:</translation>
 <translation id="8409413588194360210">pengendali pembayaran</translation>
+<translation id="8410622133567216434">Konten yang dikirimkan oleh halaman yang Anda kunjungi di situs tertentu, seperti permintaan latar belakang, entri formulir, atau perintah, akan diteruskan ke Google Cloud atau pihak ketiga untuk dianalisis. Berdasarkan kebijakan organisasi Anda, data dapat dipindai untuk mendeteksi konten sensitif atau disimpan untuk ditinjau oleh administrator.</translation>
 <translation id="8410956920192583322">Bulanan atau 4 kali cicilan</translation>
 <translation id="8412145213513410671">Ngadat (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Anda harus memasukkan frasa sandi yang sama dua kali.</translation>
