@@ -5,6 +5,7 @@
 package org.chromium.base;
 
 import android.app.PendingIntent;
+import android.app.assist.AssistContent;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -602,5 +603,30 @@ public class IntentUtils {
     public static void setForceIsTrustedIntentForTesting(boolean isTrusted) {
         sForceTrustedIntentForTesting = isTrusted;
         ResettersForTesting.register(() -> sForceTrustedIntentForTesting = false);
+    }
+
+    /**
+     * Clears extras, clip data, selector, and (on Android Q+) identifier from the intent attached
+     * to an {@link AssistContent} in place so internal launch parameters are not exposed via assist
+     * content.
+     *
+     * <p>Mutates the attached intent in place rather than calling {@link
+     * AssistContent#setIntent(Intent)}, because {@code setIntent()} sets {@link
+     * AssistContent#isAppProvidedIntent()} to {@code true}. Passes {@code (Bundle) null} to {@link
+     * Intent#replaceExtras(Bundle)} to drop the bundle reference without unparceling, avoiding
+     * {@link BadParcelableException} and avoiding mutating any shared bundle.
+     *
+     * @param outContent The {@link AssistContent} whose attached intent will be sanitized in place.
+     */
+    public static void sanitizeAssistContentIntent(AssistContent outContent) {
+        Intent intent = outContent.getIntent();
+        if (intent != null) {
+            intent.replaceExtras((Bundle) null);
+            intent.setClipData(null);
+            intent.setSelector(null);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                intent.setIdentifier(null);
+            }
+        }
     }
 }

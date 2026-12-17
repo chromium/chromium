@@ -563,9 +563,11 @@ public class ChromeActivityUnitTest {
                         /* isDeviceOwned= */ true, /* isProfileOwned= */ true);
         when(mEnterpriseInfo.getDeviceEnterpriseInfoSync()).thenReturn(enterpriseInfoState);
 
-        AssistContent result = new AssistContent();
-        chromeActivity.onProvideAssistContent(result);
+        AssistContent result =
+                ActivityAssistContentUnitTest.assertOnProvideAssistContentSanitizesIntent(
+                        chromeActivity);
 
+        assertEquals(Uri.parse(JUnitTestGURLs.GOOGLE_URL.getSpec()), result.getWebUri());
         assertNotNull(result.getStructuredData());
 
         JSONObject jsonObject =
@@ -575,6 +577,22 @@ public class ChromeActivityUnitTest {
         var contentUri = pageMetadata.getString("content_uri");
         assertTrue(isWorkProfile);
         assertEquals("content", Uri.parse(contentUri).getScheme());
+    }
+
+    @Test
+    public void testOnProvideAssistContent_clearsIntentExtrasWithoutTab() {
+        mActivityTab = null;
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        AssistContent result =
+                ActivityAssistContentUnitTest.assertOnProvideAssistContentSanitizesIntent(
+                        chromeActivity);
+        assertNull(result.getWebUri());
+        assertNull(result.getIntent().getData());
+        assertNull(result.getIntent().getType());
+
+        result.setWebUri(Uri.parse("https://example.com"));
+        chromeActivity.onProvideAssistContent(result);
+        assertNull(result.getWebUri());
     }
 
     @Test

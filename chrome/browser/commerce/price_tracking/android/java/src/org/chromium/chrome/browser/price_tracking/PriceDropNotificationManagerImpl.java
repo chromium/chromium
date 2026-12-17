@@ -8,6 +8,7 @@ import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.assist.AssistContent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -152,6 +153,12 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
                                 }
                             });
             finish();
+        }
+
+        @Override
+        public void onProvideAssistContent(AssistContent outContent) {
+            super.onProvideAssistContent(outContent);
+            IntentUtils.sanitizeAssistContentIntent(outContent);
         }
 
         private static void turnOffAlert(

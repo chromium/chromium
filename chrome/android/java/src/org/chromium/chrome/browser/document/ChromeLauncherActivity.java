@@ -8,6 +8,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.SearchManager;
+import android.app.assist.AssistContent;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -81,6 +82,12 @@ public class ChromeLauncherActivity extends Activity {
         dispatch();
         finish();
         TraceEvent.end("ChromeLauncherActivity.onCreate");
+    }
+
+    @Override
+    public void onProvideAssistContent(AssistContent outContent) {
+        super.onProvideAssistContent(outContent);
+        IntentUtils.sanitizeAssistContentIntent(outContent);
     }
 
     private void applyThemeOverlays() {

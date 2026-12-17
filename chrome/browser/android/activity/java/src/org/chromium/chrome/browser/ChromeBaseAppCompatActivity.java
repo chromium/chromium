@@ -8,6 +8,7 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 
 import android.app.Activity;
 import android.app.ActivityManager.TaskDescription;
+import android.app.assist.AssistContent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -39,6 +40,7 @@ import org.chromium.base.BundleUtils;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -414,6 +416,13 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
         // newConfig will have the default system locale so reapply the app locale override if
         // needed: https://crbug.com/40197440
         GlobalAppLocaleController.getInstance().maybeOverrideContextConfig(this);
+    }
+
+    @CallSuper
+    @Override
+    public void onProvideAssistContent(AssistContent outContent) {
+        super.onProvideAssistContent(outContent);
+        IntentUtils.sanitizeAssistContentIntent(outContent);
     }
 
     // Implementation of ModalDialogManagerHolder

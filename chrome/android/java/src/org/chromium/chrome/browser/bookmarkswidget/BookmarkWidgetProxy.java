@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.app.assist.AssistContent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -147,6 +148,12 @@ public class BookmarkWidgetProxy extends Activity {
     protected void onDestroy() {
         cancelPendingLaunch();
         super.onDestroy();
+    }
+
+    @Override
+    public void onProvideAssistContent(AssistContent outContent) {
+        super.onProvideAssistContent(outContent);
+        IntentUtils.sanitizeAssistContentIntent(outContent);
     }
 
     private void handleIntent(Intent intent) {

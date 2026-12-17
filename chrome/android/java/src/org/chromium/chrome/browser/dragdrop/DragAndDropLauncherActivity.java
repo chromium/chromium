@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.tabwindow.TabWindowManager.INVALID_WINDOW_ID;
 
 import android.app.Activity;
+import android.app.assist.AssistContent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -88,6 +89,12 @@ public class DragAndDropLauncherActivity extends Activity {
         }
 
         finish();
+    }
+
+    @Override
+    public void onProvideAssistContent(AssistContent outContent) {
+        super.onProvideAssistContent(outContent);
+        IntentUtils.sanitizeAssistContentIntent(outContent);
     }
 
     /**

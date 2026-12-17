@@ -242,6 +242,13 @@ public class ChromeBaseAppCompatActivityUnitTest {
     }
 
     @Test
+    public void testOnProvideAssistContent_clearsIntentExtras() {
+        ChromeBaseAppCompatActivity activity =
+                Robolectric.buildActivity(ChromeBaseAppCompatActivity.class).get();
+        ActivityAssistContentUnitTest.assertOnProvideAssistContentSanitizesIntent(activity);
+    }
+
+    @Test
     public void testNtpThemeObserver_respectsDynamicColorAndNtpCustomizationPredicates() {
         for (boolean applyDynamic : new boolean[] {false, true}) {
             for (boolean applyNtp : new boolean[] {false, true}) {

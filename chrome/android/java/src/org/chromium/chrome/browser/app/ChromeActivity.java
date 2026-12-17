@@ -2000,6 +2000,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             ThreadUtils.runOnUiThreadBlocking(() -> onProvideAssistContent(outContent));
             return;
         }
+        super.onProvideAssistContent(outContent);
         Tab tab = getActivityTab();
         // No information is provided in incognito mode and overview mode.
         if (tab != null && !tab.isOffTheRecord() && !isInOverviewMode()) {
@@ -2039,6 +2040,11 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                 }
             }
         } else {
+            Intent intent = outContent.getIntent();
+            if (intent != null) {
+                intent.setDataAndType(null, null);
+            }
+            outContent.setWebUri(null);
             PageContentProviderMetrics.recordUrlAttachedToAssistContent(false);
         }
     }

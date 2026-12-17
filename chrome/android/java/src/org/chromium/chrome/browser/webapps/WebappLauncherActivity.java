@@ -11,6 +11,7 @@ import static org.chromium.webapk.lib.common.WebApkConstants.EXTRA_SPLASH_PROVID
 import static org.chromium.webapk.lib.common.WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME;
 
 import android.app.Activity;
+import android.app.assist.AssistContent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -203,6 +204,12 @@ public class WebappLauncherActivity extends Activity {
         }
 
         launchInTab(this, intent);
+    }
+
+    @Override
+    public void onProvideAssistContent(AssistContent outContent) {
+        super.onProvideAssistContent(outContent);
+        IntentUtils.sanitizeAssistContentIntent(outContent);
     }
 
     /**

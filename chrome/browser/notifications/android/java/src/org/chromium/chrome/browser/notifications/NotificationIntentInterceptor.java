@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
+import android.app.assist.AssistContent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -205,6 +206,12 @@ public class NotificationIntentInterceptor {
                         .show();
             }
             return super.onTouchEvent(event);
+        }
+
+        @Override
+        public void onProvideAssistContent(AssistContent outContent) {
+            super.onProvideAssistContent(outContent);
+            IntentUtils.sanitizeAssistContentIntent(outContent);
         }
 
         private static boolean hasVisibleActivities() {
