@@ -100,15 +100,6 @@
         "benchmarks": {}
     },
     "4": {
-        "crossbench": {
-            "jetstream3-turbolev.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--js-flags=--turbolev",
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        },
         "benchmarks": {}
     },
     "5": {
@@ -129,14 +120,6 @@
             }
         },
         "crossbench": {
-            "speedometer3-turbolev.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--network=live",
-                    "--js-flags=--turbolev",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
             "speedometer3-turbolev_future.crossbench": {
                 "crossbench_name": "speedometer_3",
                 "arguments": [
