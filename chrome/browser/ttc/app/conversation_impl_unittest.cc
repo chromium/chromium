@@ -110,7 +110,11 @@ class FakeSessionController : public SessionController {
   void ProcessToolCallBatch(std::vector<PendingToolCall> tool_calls) override {
     for (PendingToolCall& tool_call : tool_calls) {
       last_request_ = tool_call.request.Clone();
-      std::move(tool_call.callback).Run(ToolResponse::Success());
+      if (defer_tool_responses_) {
+        pending_tool_callbacks_.push_back(std::move(tool_call.callback));
+      } else {
+        std::move(tool_call.callback).Run(ToolResponse::Success());
+      }
     }
   }
   std::vector<ToolDefinition> GetToolDefinitions() override {
@@ -185,6 +189,14 @@ class FakeSessionController : public SessionController {
     on_lifecycle_set_ = std::move(callback);
   }
 
+  void set_defer_tool_responses(bool defer) { defer_tool_responses_ = defer; }
+  ToolResponseCallback TakePendingToolCallback() {
+    CHECK(!pending_tool_callbacks_.empty());
+    ToolResponseCallback callback = std::move(pending_tool_callbacks_.front());
+    pending_tool_callbacks_.erase(pending_tool_callbacks_.begin());
+    return callback;
+  }
+
   void AddToolDefinition(const std::string& name) {
     tools_.emplace_back(
         actor::ToolDeclaration(name, /*description=*/"", base::DictValue(), {}),
@@ -211,6 +223,8 @@ class FakeSessionController : public SessionController {
   SessionLifecycle session_lifecycle_ = SessionLifecycle::kInitializing;
   base::RepeatingCallback<void(SessionLifecycle)> on_lifecycle_set_;
   FakeSessionJournal session_journal_;
+  bool defer_tool_responses_ = false;
+  std::vector<ToolResponseCallback> pending_tool_callbacks_;
   // Null, as in production while the debug tools are off.
   raw_ptr<DebugSink> debug_sink_ = nullptr;
 };
@@ -946,28 +960,29 @@ TEST_F(ConversationImplHotlTest, SinkSilencesModelAudio) {
 }
 
 TEST_F(ConversationImplHotlTest,
-       DropsAudioAndCompletesPlaybackWhenHotlSinkActive) {
+       DropsAudioAndCompletesPlaybackOnGenerationEndWhenHotlSinkActive) {
   ConversationImpl& conversation = CreateConversation();
   conversation.Start();
 
-  // Activate the HOTL sink before the model turn begins so the active sink
-  // completes playback reporting immediately upon turn start.
+  // Activate the HOTL sink before the model turn begins. Playback completion
+  // must wait for `kGenerationCompleted` so an active generation (such as a
+  // blocking tool call) is not interrupted on the backend.
   conversation.SetHotlAudioSink(base::DoNothing());
 
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/101))
-      .Times(1);
-
+  EXPECT_CALL(backend(), ReportPlaybackStatus).Times(0);
   conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
                                       /*generation_id=*/101);
 
   conversation.OnAudioOutput(samples_, /*sequence_number=*/1);
   EXPECT_FALSE(audio_controller().is_playing());
-
-  // Subsequent dropped chunks and turn-end transitions do not emit duplicate
-  // completion reports.
   conversation.OnAudioOutput(samples_, /*sequence_number=*/2);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Completion is sent once generation finishes, with no duplicate on turn end.
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/101))
+      .Times(1);
   conversation.OnModelTurnStateUpdate(
       ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/101);
   conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
@@ -1009,13 +1024,17 @@ TEST_F(ConversationImplHotlTest,
   EXPECT_EQ(sink_calls, 0);
   testing::Mock::VerifyAndClearExpectations(&backend());
 
-  // Rendering the remaining 100-frame chunk drains the queue and reports full
-  // playback completion (8334 us = 2 * 4167 us), then waits for the tail guard
-  // before activating the HOTL sink.
+  // Rendering the remaining 100-frame chunk drains the queue without reporting
+  // `playback_complete` while generation is still active, then waits for the
+  // tail guard before activating the HOTL sink.
   EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(8334),
-                                              /*playback_complete=*/true,
+                                              /*playback_complete=*/false,
                                               /*generation_id=*/102))
       .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus(testing::_,
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/102))
+      .Times(0);
   RenderFrames(100);
   EXPECT_FALSE(audio_controller().is_playing());
   EXPECT_THAT(GetDrainEndReasons(), testing::IsEmpty());
@@ -1035,13 +1054,19 @@ TEST_F(ConversationImplHotlTest,
   EXPECT_CALL(backend(), SendAudioChunk).Times(0);
   conversation.OnCapturedAudio(samples_, params_, 0.2f);
   EXPECT_EQ(sink_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
 
-  // Clearing the sink before the silenced turn ends still drops trailing
-  // chunks from that generation so playback does not resume mid-sentence.
+  // Clearing the sink without a tool response still drops trailing chunks from
+  // the suppressed turn so playback does not resume mid-sentence.
   conversation.SetHotlAudioSink(base::NullCallback());
   conversation.OnAudioOutput(chunk, /*sequence_number=*/4);
   EXPECT_FALSE(audio_controller().is_playing());
 
+  // Completion is reported once generation finishes (8334 us = 2 * 4167 us).
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(8334),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/102))
+      .Times(1);
   conversation.OnModelTurnStateUpdate(
       ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/102);
   conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
@@ -1074,6 +1099,14 @@ TEST_F(ConversationImplHotlTest,
   EXPECT_TRUE(audio_controller().is_playing());
 
   // Advance just before the drain cap: still draining, sink not active yet.
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
+                                              /*playback_complete=*/false,
+                                              /*generation_id=*/104))
+      .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus(testing::_,
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/104))
+      .Times(0);
   task_environment_.FastForwardBy(kHotlPlaybackDrainTimeout.Get() -
                                   base::Milliseconds(1));
   EXPECT_TRUE(audio_controller().is_playing());
@@ -1081,13 +1114,9 @@ TEST_F(ConversationImplHotlTest,
   conversation.OnCapturedAudio(samples_, params_, 0.1f);
   EXPECT_EQ(sink_calls, 0);
 
-  // Reaching the cap flushes the remaining audio and reports partial playback
-  // progress as complete, then waits for the tail guard before activating the
-  // HOTL sink.
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/104))
-      .Times(1);
+  // Reaching the cap flushes the remaining audio without reporting
+  // `playback_complete` while generation is still active, then waits for the
+  // tail guard before activating the HOTL sink.
   task_environment_.FastForwardBy(base::Milliseconds(1));
   EXPECT_FALSE(audio_controller().is_playing());
   EXPECT_THAT(GetDrainEndReasons(), testing::IsEmpty());
@@ -1103,6 +1132,50 @@ TEST_F(ConversationImplHotlTest,
 
   conversation.OnCapturedAudio(samples_, params_, 0.1f);
   EXPECT_EQ(sink_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Once generation completes, partial playback progress is reported complete.
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/104))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/104);
+}
+
+TEST_F(ConversationImplHotlTest,
+       DrainTimeoutAfterGenerationCompletedReportsPlaybackComplete) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/114);
+
+  const std::vector<int16_t> chunk(100, 1000);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/2);
+  RenderFrames(100);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/114);
+
+  conversation.SetHotlAudioSink(base::DoNothing());
+  EXPECT_TRUE(audio_controller().is_playing());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
+                                              /*playback_complete=*/false,
+                                              /*generation_id=*/114))
+      .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/114))
+      .Times(1);
+  task_environment_.FastForwardBy(kHotlPlaybackDrainTimeout.Get());
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  // Clearing the sink still drops trailing chunks for a turn whose playback
+  // completion was already reported.
+  conversation.SetHotlAudioSink(base::NullCallback());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/3);
+  EXPECT_FALSE(audio_controller().is_playing());
 }
 
 TEST_F(ConversationImplHotlTest, ZeroDrainTimeoutFlushesImmediately) {
@@ -1118,10 +1191,9 @@ TEST_F(ConversationImplHotlTest, ZeroDrainTimeoutFlushesImmediately) {
                              /*sequence_number=*/1);
   EXPECT_TRUE(audio_controller().is_playing());
 
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/105))
-      .Times(1);
+  // Flushing while generation is still active does not send `playback_complete`
+  // until generation finishes.
+  EXPECT_CALL(backend(), ReportPlaybackStatus).Times(0);
   int sink_calls = 0;
   conversation.SetHotlAudioSink(base::BindLambdaForTesting(
       [&](base::span<const int16_t>, const media::AudioParameters&) {
@@ -1132,6 +1204,33 @@ TEST_F(ConversationImplHotlTest, ZeroDrainTimeoutFlushesImmediately) {
 
   conversation.OnCapturedAudio(samples_, params_, 0.1f);
   EXPECT_EQ(sink_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/105))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/105);
+  conversation.SetHotlAudioSink(base::NullCallback());
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
+                                      /*generation_id=*/105);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // When generation has already completed, zero-drain flush reports completion
+  // immediately so the backend does not wait for flushed audio.
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/115);
+  conversation.OnAudioOutput(std::vector<int16_t>(100, 1000),
+                             /*sequence_number=*/1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/115);
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/115))
+      .Times(1);
+  conversation.SetHotlAudioSink(base::DoNothing());
+  EXPECT_FALSE(audio_controller().is_playing());
 }
 
 TEST_F(ConversationImplHotlTest,
@@ -1234,21 +1333,172 @@ TEST_F(ConversationImplHotlTest,
   task_environment_.FastForwardBy(kHotlPlaybackDrainTimeout.Get());
   EXPECT_TRUE(audio_controller().is_playing());
 
-  // Finishing chunk 1 and generation completes playback cleanly.
-  conversation.OnModelTurnStateUpdate(
-      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/108);
+  // Draining chunk 1 while generation is still active does not clear
+  // suppression, so trailing chunk 4 is also dropped until the turn ends.
+  RenderFrames(100);
+  EXPECT_FALSE(audio_controller().is_playing());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/4);
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  // Finishing generation completes playback cleanly.
   EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
                                               /*playback_complete=*/true,
                                               /*generation_id=*/108))
       .Times(1);
-  RenderFrames(100);
-  EXPECT_FALSE(audio_controller().is_playing());
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/108);
 
   // Next turn plays normally again.
   conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
                                       /*generation_id=*/108);
   conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
                                       /*generation_id=*/109);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  EXPECT_TRUE(audio_controller().is_playing());
+}
+
+TEST_F(ConversationImplHotlTest,
+       ToolResponseClearsAudioSuppressionInSameGeneration) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  session_controller_.set_defer_tool_responses(true);
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/116);
+  const std::vector<int16_t> chunk(100, 1000);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/2);
+
+  std::optional<ToolResponse> sent_response;
+  ToolRequest click_request;
+  click_request.name = "click";
+  std::vector<PendingToolCall> batch;
+  batch.emplace_back(std::move(click_request),
+                     base::BindLambdaForTesting([&](ToolResponse response) {
+                       sent_response = std::move(response);
+                     }));
+  conversation.OnToolCallBatch(std::move(batch));
+
+  conversation.SetHotlAudioSink(base::DoNothing());
+  // Dropping chunk 3 during drain marks the current utterance suppressed.
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/3);
+
+  // Draining chunks 1 and 2 and activating the sink does not complete playback
+  // while generation is still active.
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(8334),
+                                              /*playback_complete=*/false,
+                                              /*generation_id=*/116))
+      .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus(testing::_,
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/116))
+      .Times(0);
+  RenderFrames(100);
+  RenderFrames(100);
+  EXPECT_FALSE(audio_controller().is_playing());
+  task_environment_.FastForwardBy(kHotlPlaybackDrainTailGuard.Get());
+  EXPECT_THAT(GetDrainEndReasons(), testing::ElementsAre("drained"));
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Clearing the sink before the tool response is sent (for example, on a
+  // speech error) keeps suppressing late pre-tool audio.
+  conversation.SetHotlAudioSink(base::NullCallback());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/4);
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  // Sending the tool response clears suppression for the same generation so
+  // post-tool-response audio plays normally.
+  session_controller_.TakePendingToolCallback().Run(ToolResponse::Success());
+  ASSERT_TRUE(sent_response.has_value());
+  EXPECT_TRUE(sent_response->Ok());
+
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/5);
+  EXPECT_TRUE(audio_controller().is_playing());
+
+  // Completion is reported once generation finishes and chunk 5 drains
+  // (12501 us = 3 * 4167 us).
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(12501),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/116))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/116);
+  RenderFrames(100);
+  EXPECT_FALSE(audio_controller().is_playing());
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
+                                      /*generation_id=*/116);
+
+  // A stale tool response from an earlier generation does not unsuppress a
+  // newer turn.
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/117);
+  ToolRequest stale_request;
+  stale_request.name = "click";
+  std::vector<PendingToolCall> stale_batch;
+  stale_batch.emplace_back(std::move(stale_request), base::DoNothing());
+  conversation.OnToolCallBatch(std::move(stale_batch));
+  ToolResponseCallback stale_callback =
+      session_controller_.TakePendingToolCallback();
+
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/118);
+  conversation.SetHotlAudioSink(base::DoNothing());
+  conversation.SetHotlAudioSink(base::NullCallback());
+  std::move(stale_callback).Run(ToolResponse::Success());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  EXPECT_FALSE(audio_controller().is_playing());
+}
+
+TEST_F(ConversationImplHotlTest,
+       ClearingActiveSinkMidTurnKeepsSuppressingUntilTurnEnds) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  const std::vector<int16_t> chunk(100, 1000);
+
+  // Immediate sink activation during an active turn suppresses audio even if
+  // the sink is cleared (e.g. on a speech error) before any chunks arrive.
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/119);
+  conversation.SetHotlAudioSink(base::DoNothing());
+  conversation.SetHotlAudioSink(base::NullCallback());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/119))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/119);
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
+                                      /*generation_id=*/119);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // When a turn starts while HOTL is active, dropping its head suppresses the
+  // rest of the turn even after the sink clears so the tail does not play
+  // mid-sentence.
+  conversation.SetHotlAudioSink(base::DoNothing());
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/120);
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  conversation.SetHotlAudioSink(base::NullCallback());
+  conversation.OnAudioOutput(chunk, /*sequence_number=*/2);
+  EXPECT_FALSE(audio_controller().is_playing());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/120))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/120);
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
+                                      /*generation_id=*/120);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Subsequent turns play normally again.
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/121);
   conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
   EXPECT_TRUE(audio_controller().is_playing());
 }
@@ -1280,11 +1530,9 @@ TEST_F(ConversationImplHotlTest,
       }));
   EXPECT_THAT(GetDrainEndReasons(), testing::IsEmpty());
 
-  // The original drain deadline still triggers playback flush on schedule.
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/110))
-      .Times(1);
+  // The original drain deadline still triggers playback flush on schedule
+  // without sending `playback_complete` while generation is still active.
+  EXPECT_CALL(backend(), ReportPlaybackStatus).Times(0);
   task_environment_.FastForwardBy(kHotlPlaybackDrainTimeout.Get() - half_drain);
   EXPECT_FALSE(audio_controller().is_playing());
 
@@ -1305,6 +1553,14 @@ TEST_F(ConversationImplHotlTest,
   EXPECT_EQ(sink_a_calls, 0);
   EXPECT_EQ(sink_b_calls, 0);
   EXPECT_EQ(sink_c_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::TimeDelta(),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/110))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/110);
 }
 
 TEST_F(ConversationImplHotlTest, ZeroTailGuardActivatesImmediatelyAfterDrain) {
@@ -1325,16 +1581,21 @@ TEST_F(ConversationImplHotlTest, ZeroTailGuardActivatesImmediatelyAfterDrain) {
         ++sink_calls;
       }));
 
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/111))
-      .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus).Times(0);
   RenderFrames(100);
   EXPECT_THAT(GetDrainEndReasons(), testing::ElementsAre("drained"));
 
   EXPECT_CALL(backend(), SendAudioChunk).Times(0);
   conversation.OnCapturedAudio(samples_, params_, 0.1f);
   EXPECT_EQ(sink_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
+                                              /*playback_complete=*/true,
+                                              /*generation_id=*/111))
+      .Times(1);
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/111);
 }
 
 TEST_F(
@@ -1362,10 +1623,7 @@ TEST_F(
   conversation.SetMicMuted(false);
   conversation.OnCaptureMuted(/*muted=*/true, /*at_stream_start=*/false);
 
-  EXPECT_CALL(backend(), ReportPlaybackStatus(base::Microseconds(4167),
-                                              /*playback_complete=*/true,
-                                              /*generation_id=*/112))
-      .Times(1);
+  EXPECT_CALL(backend(), ReportPlaybackStatus).Times(0);
   RenderFrames(100);
   conversation.SetMicMuted(true);
   conversation.SetMicMuted(false);

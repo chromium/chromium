@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "chrome/browser/ttc/core/states.h"
 #include "components/ttc/app/public/conversation.h"
 #include "components/ttc/app/public/page_context_types.h"
+#include "components/ttc/app/public/tool_types.h"
 #include "components/ttc/app/ttc_backend.h"
 
 namespace media {
@@ -109,6 +111,12 @@ class ConversationImpl : public Conversation,
   bool IsHotlRoutingActive() const;
   void FinishHotlPlaybackDrain(std::string_view reason);
   void ActivatePendingHotlAudioSink(std::string_view reason);
+  static ToolResponse OnToolResponseSending(
+      base::WeakPtr<ConversationImpl> weak_this,
+      std::optional<int64_t> generation_id,
+      ToolResponse response);
+  void ClearAudioSuppressionForToolResponse(
+      std::optional<int64_t> generation_id);
   void OnSpeakerChanged(Speaker old_speaker, Speaker new_speaker);
   void SendPlaybackStatusReport(base::TimeDelta playback_progress,
                                 bool playback_complete,
@@ -136,14 +144,17 @@ class ConversationImpl : public Conversation,
   HotlAudioSinkCallback pending_hotl_audio_sink_;
   HotlDrainState hotl_drain_state_ = HotlDrainState::kIdle;
   base::OneShotTimer hotl_playback_drain_timer_;
-  // Tracks whether incoming model audio for the active turn was dropped during
-  // a pending drain so clearing the sink early does not resume playback
-  // mid-sentence on trailing chunks from that same turn.
+  // Tracks whether incoming model audio for the active turn was suppressed by
+  // HOTL routing so clearing the sink early (for example, on a speech error or
+  // drain cancellation) does not resume playback mid-sentence or over an open
+  // confirmation. Cleared when a matching tool response is sent, on turn
+  // boundaries, or on Stop().
   bool suppressed_current_turn_audio_ = false;
   AudioCaptureTapCallback audio_capture_tap_;
 
   base::ScopedObservation<AudioController, AudioController::Observer>
       audio_controller_observation_{this};
+  base::WeakPtrFactory<ConversationImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace ttc

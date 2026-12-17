@@ -30,6 +30,12 @@ void PlaybackStatusReporter::CompleteIfNeeded() {
   }
 }
 
+void PlaybackStatusReporter::OnPlaybackQueueCleared() {
+  if (state_ == State::kGenerationCompleted) {
+    CompletePlayback();
+  }
+}
+
 void PlaybackStatusReporter::OnPlaybackProgress(base::TimeDelta played_duration,
                                                 bool did_fully_drain_queue) {
   if (state_ == State::kPlaybackCompletedSent) {

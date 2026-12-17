@@ -11,6 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -43,14 +44,19 @@ class TtcHotlProtocolBrowserTest : public AppBrowserTestBase {
 
   void StartSession() {
     ON_CALL(*model_execution_session(), Send)
-        .WillByDefault([callback = playback_statuses_.GetRepeatingCallback()](
-                           const google::protobuf::MessageLite& message) {
-          proto::TtcClientFrame frame;
-          CHECK(frame.ParseFromString(message.SerializeAsString()));
-          if (frame.has_playback_status()) {
-            callback.Run(frame.playback_status());
-          }
-        });
+        .WillByDefault(
+            [playback_callback = playback_statuses_.GetRepeatingCallback(),
+             tool_callback = tool_responses_.GetRepeatingCallback()](
+                const google::protobuf::MessageLite& message) {
+              proto::TtcClientFrame frame;
+              CHECK(frame.ParseFromString(message.SerializeAsString()));
+              if (frame.has_playback_status()) {
+                playback_callback.Run(frame.playback_status());
+              }
+              if (frame.has_tool_response()) {
+                tool_callback.Run(frame.tool_response());
+              }
+            });
 
     StartSessionAndConnectBackend();
     RespondSessionStatus(proto::SessionStatusResponse::STATE_CONNECTED,
@@ -73,6 +79,8 @@ class TtcHotlProtocolBrowserTest : public AppBrowserTestBase {
     return playback_statuses_.Take();
   }
 
+  proto::ToolResponse TakeNextToolResponse() { return tool_responses_.Take(); }
+
   bool HasPlaybackStatuses() const { return playback_statuses_.IsReady(); }
 
   void RenderFrames(int frame_count) {
@@ -90,6 +98,8 @@ class TtcHotlProtocolBrowserTest : public AppBrowserTestBase {
  protected:
   const std::vector<int16_t> samples_{std::vector<int16_t>(480, 1000)};
   base::test::TestFuture<proto::PlaybackStatus> playback_statuses_{
+      base::test::TestFutureMode::kQueue};
+  base::test::TestFuture<proto::ToolResponse> tool_responses_{
       base::test::TestFutureMode::kQueue};
 };
 
@@ -141,9 +151,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(HasPlaybackStatuses());
 }
 
-IN_PROC_BROWSER_TEST_F(
-    TtcHotlProtocolShortDrainBrowserTest,
-    GenerationEndedAfterConfirmationDropsNewAudioAndCompletesOnDrainTimeout) {
+IN_PROC_BROWSER_TEST_F(TtcHotlProtocolShortDrainBrowserTest,
+                       GenerationAfterConfirmationDefersPlaybackCompletion) {
   StartSession();
   ASSERT_NE(conversation(), nullptr);
   ASSERT_NE(conversation()->audio_controller(), nullptr);
@@ -164,26 +173,30 @@ IN_PROC_BROWSER_TEST_F(
   SendServerAudio(samples_, /*sequence_number=*/3);
 
   // When the bounded drain timeout expires, remaining queued audio is flushed
-  // and playback completion is reported to the backend.
+  // without sending `playback_complete` before `GENERATION_COMPLETED`.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !conversation()->audio_controller()->is_playing(); }));
+  EXPECT_FALSE(HasPlaybackStatuses());
+
+  // Audio arriving after the drain timeout while HOTL is active is dropped.
+  SendServerAudio(samples_, /*sequence_number=*/4);
+  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
+  EXPECT_FALSE(HasPlaybackStatuses());
+
+  // Once generation completes, playback completion is reported to the backend.
+  RespondModelTurnState(proto::ModelTurnStateUpdate::GENERATION_COMPLETED,
+                        kGenerationId);
   proto::PlaybackStatus status = TakeNextPlaybackStatus();
   EXPECT_TRUE(status.playback_complete());
   EXPECT_EQ(status.generation_id(), kGenerationId);
-  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
 
-  // Audio arriving after the drain timeout is also dropped.
-  SendServerAudio(samples_, /*sequence_number=*/4);
-  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
-
-  RespondModelTurnState(proto::ModelTurnStateUpdate::GENERATION_COMPLETED,
-                        kGenerationId);
   RespondModelTurnState(proto::ModelTurnStateUpdate::TURN_COMPLETED,
                         kGenerationId);
   EXPECT_FALSE(HasPlaybackStatuses());
 }
 
-IN_PROC_BROWSER_TEST_F(
-    TtcHotlProtocolBrowserTest,
-    ConfirmationActiveBeforeTurnStartsCompletesPlaybackImmediately) {
+IN_PROC_BROWSER_TEST_F(TtcHotlProtocolBrowserTest,
+                       ConfirmationBeforeTurnStartsDefersPlaybackCompletion) {
   StartSession();
   ASSERT_NE(conversation(), nullptr);
   ASSERT_NE(conversation()->audio_controller(), nullptr);
@@ -194,18 +207,20 @@ IN_PROC_BROWSER_TEST_F(
   constexpr int64_t kGenerationId = 103;
   RespondModelTurnState(proto::ModelTurnStateUpdate::TURN_STARTED,
                         kGenerationId);
+  EXPECT_FALSE(HasPlaybackStatuses());
 
-  // Playback completion report is dispatched immediately upon turn start.
+  // Incoming audio for this turn is dropped without completing playback early.
+  SendServerAudio(samples_, /*sequence_number=*/1);
+  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
+  EXPECT_FALSE(HasPlaybackStatuses());
+
+  // Playback completion is reported once generation finishes.
+  RespondModelTurnState(proto::ModelTurnStateUpdate::GENERATION_COMPLETED,
+                        kGenerationId);
   proto::PlaybackStatus status = TakeNextPlaybackStatus();
   EXPECT_TRUE(status.playback_complete());
   EXPECT_EQ(status.generation_id(), kGenerationId);
 
-  // Incoming audio for this turn is dropped.
-  SendServerAudio(samples_, /*sequence_number=*/1);
-  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
-
-  RespondModelTurnState(proto::ModelTurnStateUpdate::GENERATION_COMPLETED,
-                        kGenerationId);
   RespondModelTurnState(proto::ModelTurnStateUpdate::TURN_COMPLETED,
                         kGenerationId);
   EXPECT_FALSE(HasPlaybackStatuses());
@@ -218,6 +233,61 @@ IN_PROC_BROWSER_TEST_F(
                         kNextGenerationId);
   SendServerAudio(samples_, /*sequence_number=*/1);
   EXPECT_TRUE(conversation()->audio_controller()->is_playing());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TtcHotlProtocolBrowserTest,
+    BlockingToolTurnDoesNotCompletePlaybackEarlyAndPlaysFollowUpAudio) {
+  StartSession();
+  ASSERT_NE(conversation(), nullptr);
+  ASSERT_NE(conversation()->audio_controller(), nullptr);
+
+  constexpr int64_t kGenerationId = 105;
+  RespondModelTurnState(proto::ModelTurnStateUpdate::TURN_STARTED,
+                        kGenerationId);
+
+  // Simulate a blocking tool call opening HOTL confirmation before
+  // `GENERATION_COMPLETED` arrives: Chrome must not send `playback_complete`
+  // early, which would interrupt the backend turn before the tool response
+  // arrives.
+  conversation()->SetHotlAudioSink(base::DoNothing());
+  SendServerAudio(samples_, /*sequence_number=*/1);
+  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
+  EXPECT_FALSE(HasPlaybackStatuses());
+
+  // Clearing the sink before the tool response is sent (for example, on a
+  // speech error) keeps suppressing audio for the active turn.
+  conversation()->SetHotlAudioSink(base::NullCallback());
+  SendServerAudio(samples_, /*sequence_number=*/2);
+  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
+
+  // Sending a tool response clears suppression so follow-up audio under the
+  // same generation ID plays normally.
+  proto::TtcServerFrame tool_frame;
+  proto::ToolCall* tool_call =
+      tool_frame.mutable_tool_call_batch()->add_tool_calls();
+  tool_call->set_call_id("call_1");
+  tool_call->set_name("unknown_tool");
+  tool_call->set_arguments_json("{}");
+  SimulateResponse(tool_frame);
+  EXPECT_EQ(TakeNextToolResponse().call_id(), "call_1");
+
+  SendServerAudio(samples_, /*sequence_number=*/3);
+  EXPECT_TRUE(conversation()->audio_controller()->is_playing());
+
+  RespondModelTurnState(proto::ModelTurnStateUpdate::GENERATION_COMPLETED,
+                        kGenerationId);
+  EXPECT_FALSE(HasPlaybackStatuses());
+
+  RenderFrames(samples_.size());
+  EXPECT_FALSE(conversation()->audio_controller()->is_playing());
+  proto::PlaybackStatus status = TakeNextPlaybackStatus();
+  EXPECT_TRUE(status.playback_complete());
+  EXPECT_EQ(status.generation_id(), kGenerationId);
+
+  RespondModelTurnState(proto::ModelTurnStateUpdate::TURN_COMPLETED,
+                        kGenerationId);
+  EXPECT_FALSE(HasPlaybackStatuses());
 }
 
 }  // namespace

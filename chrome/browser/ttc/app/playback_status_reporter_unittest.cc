@@ -190,6 +190,33 @@ TEST_F(TtcPlaybackStatusReporterTest, CompleteIfNeededSendsCompletion) {
   EXPECT_EQ(reports_.size(), 1u);
 }
 
+TEST_F(TtcPlaybackStatusReporterTest,
+       OnPlaybackQueueClearedOnlyReportsAfterGenerationEnds) {
+  PlaybackStatusReporter reporter(/*generation_id=*/33, MakeCallback());
+  reporter.OnPlaybackProgress(base::Milliseconds(70),
+                              /*did_fully_drain_queue=*/false);
+
+  // While generation is still in progress, `OnPlaybackQueueCleared()` is a
+  // no-op so an in-progress turn is not interrupted.
+  reporter.OnPlaybackQueueCleared();
+  EXPECT_TRUE(reports_.empty());
+  EXPECT_FALSE(reporter.is_playback_completed());
+
+  // Once generation completes while audio is still playing,
+  // `OnPlaybackQueueCleared()` sends the final report.
+  reporter.OnGenerationCompleted(/*is_playing=*/true);
+  EXPECT_TRUE(reports_.empty());
+
+  reporter.OnPlaybackQueueCleared();
+  ASSERT_EQ(reports_.size(), 1u);
+  EXPECT_EQ(reports_[0], (Report{base::Milliseconds(70), true, 33}));
+  EXPECT_TRUE(reporter.is_playback_completed());
+
+  // Calling `OnPlaybackQueueCleared()` again is a no-op.
+  reporter.OnPlaybackQueueCleared();
+  EXPECT_EQ(reports_.size(), 1u);
+}
+
 TEST_F(TtcPlaybackStatusReporterTest, RespectsReportIntervalFeatureParam) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(

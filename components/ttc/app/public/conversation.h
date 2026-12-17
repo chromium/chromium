@@ -56,8 +56,9 @@ class Conversation {
   // backend during a Human-on-the-Loop (HOTL) confirmation. While queued model
   // audio is playing, drops new model chunks and withholds mic frames from both
   // the backend and `sink` until playback drains or times out, flushes any
-  // remainder, reports playback complete, and activates `sink` after a brief
-  // tail guard. Passing a null callback restores normal routing.
+  // remainder, reports playback complete if generation has already completed,
+  // and activates `sink` after a brief tail guard. Passing a null callback
+  // restores normal routing.
   using HotlAudioSinkCallback =
       base::RepeatingCallback<void(base::span<const int16_t> pcm_data,
                                    const media::AudioParameters& params)>;

@@ -34,8 +34,14 @@ class PlaybackStatusReporter {
   void OnGenerationCompleted(bool is_playing);
   void OnInterrupted();
   void OnPlaybackError();
+  // Sends a final playback completion report if one has not already been sent.
   void CompleteIfNeeded();
+  // Called when the local playback queue is flushed. Sends a final playback
+  // completion report only if model generation has already completed for this
+  // turn, avoiding interrupting an in-progress generation.
+  void OnPlaybackQueueCleared();
 
+  int64_t generation_id() const { return generation_id_; }
   bool is_playback_completed() const {
     return state_ == State::kPlaybackCompletedSent;
   }

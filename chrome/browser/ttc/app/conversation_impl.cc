@@ -14,6 +14,7 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "chrome/browser/ttc/app/playback_status_reporter.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
@@ -21,6 +22,7 @@
 #include "components/actor/core/journal_details_builder.h"
 #include "components/ttc/app/public/error_codes.h"
 #include "components/ttc/app/public/session_journal.h"
+#include "components/ttc/app/public/tool_types.h"
 
 namespace ttc {
 
@@ -51,6 +53,7 @@ void ConversationImpl::Start() {
 }
 
 void ConversationImpl::Stop() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
   user_audio_end_signaller_.OnAudioInterrupted();
 
   audio_controller_observation_.Reset();
@@ -146,11 +149,14 @@ void ConversationImpl::SetHotlAudioSink(HotlAudioSinkCallback sink) {
 
   hotl_audio_sink_ = std::move(sink);
   audio_controller_->ClearPlaybackQueue();
-  // Notify the backend that playback is complete for any active model turn so
-  // it does not hang waiting for drained audio while we drop output during
-  // local confirmation. See Conversation::SetHotlAudioSink().
+  // If generation has already completed for the active turn, notify the backend
+  // that playback is complete so it does not hang waiting for flushed audio. Do
+  // not send completion while generation is still in progress (for example,
+  // during a blocking tool call), because reporting `playback_complete` before
+  // `kGenerationCompleted` interrupts the model turn on the backend.
   if (playback_status_reporter_) {
-    playback_status_reporter_->CompleteIfNeeded();
+    suppressed_current_turn_audio_ = true;
+    playback_status_reporter_->OnPlaybackQueueCleared();
   }
 }
 
@@ -164,7 +170,8 @@ void ConversationImpl::FinishHotlPlaybackDrain(std::string_view reason) {
   hotl_playback_drain_timer_.Stop();
   audio_controller_->ClearPlaybackQueue();
   if (playback_status_reporter_) {
-    playback_status_reporter_->CompleteIfNeeded();
+    suppressed_current_turn_audio_ = true;
+    playback_status_reporter_->OnPlaybackQueueCleared();
   }
 
   const base::TimeDelta tail_guard = kHotlPlaybackDrainTailGuard.Get();
@@ -189,9 +196,6 @@ void ConversationImpl::ActivatePendingHotlAudioSink(std::string_view reason) {
       "TtcHotlPlaybackDrainEnded",
       actor::JournalDetailsBuilder().Add("reason", reason).Build());
   audio_controller_->ClearPlaybackQueue();
-  if (playback_status_reporter_) {
-    playback_status_reporter_->CompleteIfNeeded();
-  }
 }
 
 void ConversationImpl::SetAudioCaptureTap(AudioCaptureTapCallback tap) {
@@ -338,13 +342,13 @@ void ConversationImpl::OnAudioOutput(base::span<const int16_t> audio_data,
   // Drop incoming model audio while a HOTL sink is draining or active, and keep
   // dropping trailing chunks for any turn whose playback was already suppressed
   // or completed.
-  if (pending_hotl_audio_sink_) {
+  if (IsHotlRoutingActive()) {
     if (playback_status_reporter_) {
       suppressed_current_turn_audio_ = true;
     }
     return;
   }
-  if (hotl_audio_sink_ || suppressed_current_turn_audio_ ||
+  if (suppressed_current_turn_audio_ ||
       (playback_status_reporter_ &&
        playback_status_reporter_->is_playback_completed())) {
     return;
@@ -387,14 +391,11 @@ void ConversationImpl::OnModelTurnStateUpdate(ModelTurnStateUpdate update,
   switch (update) {
     case ModelTurnStateUpdate::kTurnStarted:
       session_controller_->OnModelTurnStarted();
-      suppressed_current_turn_audio_ = false;
+      suppressed_current_turn_audio_ = IsHotlRoutingActive();
       playback_status_reporter_ = std::make_unique<PlaybackStatusReporter>(
           generation_id,
           base::BindRepeating(&ConversationImpl::SendPlaybackStatusReport,
                               base::Unretained(this)));
-      if (IsHotlRoutingActive()) {
-        playback_status_reporter_->CompleteIfNeeded();
-      }
       break;
     case ModelTurnStateUpdate::kGenerationCompleted:
       if (playback_status_reporter_) {
@@ -448,8 +449,40 @@ void ConversationImpl::SendPlaybackStatusReport(
                                  generation_id);
 }
 
+// static
+ToolResponse ConversationImpl::OnToolResponseSending(
+    base::WeakPtr<ConversationImpl> weak_this,
+    std::optional<int64_t> generation_id,
+    ToolResponse response) {
+  if (weak_this) {
+    weak_this->ClearAudioSuppressionForToolResponse(generation_id);
+  }
+  return response;
+}
+
+void ConversationImpl::ClearAudioSuppressionForToolResponse(
+    std::optional<int64_t> generation_id) {
+  if (IsHotlRoutingActive()) {
+    return;
+  }
+  if (generation_id.has_value() && playback_status_reporter_ &&
+      playback_status_reporter_->generation_id() == *generation_id) {
+    suppressed_current_turn_audio_ = false;
+  }
+}
+
 void ConversationImpl::OnToolCallBatch(
     std::vector<PendingToolCall> tool_calls) {
+  const std::optional<int64_t> generation_id =
+      playback_status_reporter_
+          ? std::optional<int64_t>(playback_status_reporter_->generation_id())
+          : std::nullopt;
+  for (PendingToolCall& tool_call : tool_calls) {
+    tool_call.callback =
+        base::BindOnce(&ConversationImpl::OnToolResponseSending,
+                       weak_ptr_factory_.GetWeakPtr(), generation_id)
+            .Then(std::move(tool_call.callback));
+  }
   session_controller_->ProcessToolCallBatch(std::move(tool_calls));
 }
 
