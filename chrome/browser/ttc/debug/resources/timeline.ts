@@ -37,6 +37,11 @@ const LANES: Lane[] = [
 // Space between the lane labels and the plot.
 const LABEL_PADDING = 16;
 const AXIS_HEIGHT = 20;
+const MIN_SPAN_MS = 3000;
+const MAX_SPAN_MS = 2 * 60 * 60 * 1000;
+const ZOOM_STEP = 1.5;
+// Fraction of the visible span moved by the pan buttons.
+const PAN_STEP = 0.5;
 const MIC_LEVEL_SCALE = 1.6;
 // How often the browser reports the mic level, and so how wide a bar of the
 // mic lane is: TtcDebugSession::kChunkDuration.
@@ -142,6 +147,16 @@ function timeAtX(clientX: number): number {
   return viewStart + (x - plotLeft) / plotWidth * state.viewSpanMs;
 }
 
+function formatSpan(ms: number): string {
+  const seconds = ms / 1000;
+  if (seconds < 60) {
+    return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
+  }
+  const minutes = seconds / 60;
+  return minutes < 60 ? `${minutes.toFixed(minutes < 10 ? 1 : 0)} min` :
+                        `${(minutes / 60).toFixed(1)} h`;
+}
+
 // Length of the range the view can pan over: the session so far (all of it
 // once it ended), or the visible span if the session is shorter.
 function totalMs(): number {
@@ -159,6 +174,62 @@ function maybeResumeLive() {
   if (isLive() && state.viewEndMs >= sessionNowMs() - 1) {
     setLive(true);
   }
+}
+
+function updateControls() {
+  const label = formatSpan(state.viewSpanMs);
+  const zoomLabel = $('zoom-label');
+  if (zoomLabel.textContent !== label) {
+    zoomLabel.textContent = label;
+  }
+  const total = totalMs();
+  const start = state.viewEndMs - state.viewSpanMs;
+  const atEnd = state.live || state.viewEndMs >= total - 1;
+  $<HTMLButtonElement>('zoom-in').disabled = state.viewSpanMs <= MIN_SPAN_MS;
+  $<HTMLButtonElement>('zoom-out').disabled = state.viewSpanMs >= MAX_SPAN_MS;
+  $<HTMLButtonElement>('pan-left').disabled = start <= 1;
+  $<HTMLButtonElement>('pan-right').disabled = atEnd;
+}
+
+// Shows the window starting at `startMs`.
+function scrollViewTo(startMs: number) {
+  setLive(false);
+  state.viewEndMs = startMs + state.viewSpanMs;
+  clampView();
+  maybeResumeLive();
+  markTimelineDirty();
+  updateControls();
+}
+
+// Zooms by `factor` (> 1 zooms out), keeping the right edge when following
+// the present and the center otherwise.
+function zoomBy(factor: number) {
+  const newSpan =
+      Math.min(MAX_SPAN_MS, Math.max(MIN_SPAN_MS, state.viewSpanMs * factor));
+  if (!state.live) {
+    const center = state.viewEndMs - state.viewSpanMs / 2;
+    state.viewEndMs = center + newSpan / 2;
+  }
+  state.viewSpanMs = newSpan;
+  clampView();
+  markTimelineDirty();
+  updateControls();
+}
+
+// Moves the view by `fraction` of its span; negative is earlier.
+function panBy(fraction: number) {
+  scrollViewTo(
+      state.viewEndMs - state.viewSpanMs + fraction * state.viewSpanMs);
+}
+
+// Shows the whole session.
+function fitAll() {
+  setLive(false);
+  state.viewSpanMs =
+      Math.min(MAX_SPAN_MS, Math.max(MIN_SPAN_MS, sessionNowMs() * 1.02));
+  state.viewEndMs = state.viewSpanMs;
+  markTimelineDirty();
+  updateControls();
 }
 
 export function setLive(live: boolean) {
@@ -541,6 +612,7 @@ export function drawTimeline() {
   drawMarkers(plotHeight);
   drawTimeAxis(plotHeight);
   ctx.restore();
+  updateControls();
 }
 
 function updateTooltip(e: MouseEvent) {
@@ -581,8 +653,8 @@ function updateTooltip(e: MouseEvent) {
   tooltip.style.top = `${e.clientY - card.top + 14}px`;
 }
 
-// Wires up drag to pan (mouse, pen or touch), hover and click-to-play. The
-// mouse wheel is left to scroll the page.
+// Wires up drag to pan (mouse, pen or touch), hover, click-to-play and the
+// zoom and pan buttons. The mouse wheel is left to scroll the page.
 export function initTimeline() {
   canvas = $<HTMLCanvasElement>('timeline');
   ctx = canvas.getContext('2d')!;
@@ -654,7 +726,14 @@ export function initTimeline() {
     $('tooltip').hidden = true;
   });
 
+  $('zoom-in').addEventListener('click', () => zoomBy(1 / ZOOM_STEP));
+  $('zoom-out').addEventListener('click', () => zoomBy(ZOOM_STEP));
+  $('pan-left').addEventListener('click', () => panBy(-PAN_STEP));
+  $('pan-right').addEventListener('click', () => panBy(PAN_STEP));
+  $('zoom-fit').addEventListener('click', () => fitAll());
+
   window.addEventListener('resize', () => {
     markTimelineDirty();
   });
+  updateControls();
 }

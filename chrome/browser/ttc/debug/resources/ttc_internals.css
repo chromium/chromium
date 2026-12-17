@@ -309,6 +309,16 @@ button:hover {
   padding: 0 10px;
 }
 
+.timeline-controls .icon {
+  font-size: 12px;
+}
+
+#zoom-label {
+  line-height: var(--control-height);
+  min-width: 56px;
+  text-align: center;
+}
+
 .card-header h2 {
   margin: 0;
 }

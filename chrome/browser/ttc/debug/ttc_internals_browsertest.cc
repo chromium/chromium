@@ -303,6 +303,43 @@ void RecordSampleSession(TtcDebugSession& session) {
   session.OnServerFrame(DebugSink::TurnComplete());
 }
 
+// The mouse wheel scrolls the page; the timeline is zoomed and panned with
+// its buttons.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, TimelineZoomsWithButtonsOnly) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  RecordSampleSession(*session);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  // The session has arrived once its transcript is shown.
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(), "document.querySelector('#transcript .line') !== null"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const label = () => document.getElementById('zoom-label').textContent;
+    const results = [label()];
+    const wheel = new WheelEvent(
+        'wheel', {deltaY: 120, bubbles: true, cancelable: true});
+    document.getElementById('timeline').dispatchEvent(wheel);
+    results.push(wheel.defaultPrevented, label());
+    document.getElementById('zoom-in').click();
+    results.push(label());
+    document.getElementById('zoom-out').click();
+    document.getElementById('zoom-out').click();
+    results.push(label());
+    // A short live session fits in the view: nothing to pan to.
+    results.push(document.getElementById('pan-left').disabled,
+                 document.getElementById('pan-right').disabled);
+    // Fit shows the whole (short) session: a span of a few seconds, with
+    // nothing to pan to.
+    document.getElementById('zoom-fit').click();
+    results.push(/^\d+(\.\d)? s$/.test(label()) && label() !== '45 s',
+                 document.getElementById('pan-left').disabled,
+                 document.getElementById('pan-right').disabled);
+    return results.join(',');
+  })())"),
+            "30 s,false,30 s,20 s,45 s,true,true,true,true,true");
+  service->EndSession(session);
+}
+
 // No card spills out of its box, from wide desktop windows down to phone
 // widths. Wide tables scroll inside their card instead. Checks overflow and
 // computed styles rather than pixel sizes, which depend on fonts and DPI.
