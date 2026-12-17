@@ -8,8 +8,10 @@
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_helper.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -116,7 +118,14 @@ TEST_F(BrowserWindowThemeObserverTest,
   // A notification from the real ThemeService must be translated into a
   // kBrowserTheme change.
   EXPECT_CALL(callback, Run(BrowserThemeChangeType::kBrowserTheme)).Times(1);
+  base::HistogramTester histogram_tester;
   theme_service()->NotifyThemeChanged();
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Window.ListenerObservation.ThemeChanged.Type",
+      BrowserThemeChangeType::kBrowserTheme, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ThemeChanged",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
 }
 
 TEST_F(BrowserWindowThemeObserverTest, DestroyedSubscriptionStopsCallbacks) {
@@ -206,9 +215,18 @@ TEST_P(BrowserWindowThemeObserverNativeThemeTest,
   // kNativeTheme change; with it disabled the observer must stay silent so
   // BrowserView is not notified twice (BrowserWidget still observes the native
   // theme directly).
+  base::HistogramTester histogram_tester;
   EXPECT_CALL(callback, Run(BrowserThemeChangeType::kNativeTheme))
       .Times(IsFeatureEnabled() ? 1 : 0);
   ui::NativeTheme::GetInstanceForNativeUi()->NotifyOnNativeThemeUpdated();
+  if (IsFeatureEnabled()) {
+    histogram_tester.ExpectUniqueSample(
+        "Browser.Window.ListenerObservation.ThemeChanged.Type",
+        BrowserThemeChangeType::kNativeTheme, 1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "Browser.Window.ListenerObservation.ThemeChanged.Type", 0);
+  }
 }
 
 TEST_P(BrowserWindowThemeObserverNativeThemeTest,
@@ -220,7 +238,14 @@ TEST_P(BrowserWindowThemeObserverNativeThemeTest,
       observer.RegisterThemeChangedCallback(callback.Get());
 
   EXPECT_CALL(callback, Run(BrowserThemeChangeType::kBrowserTheme)).Times(1);
+  base::HistogramTester histogram_tester;
   theme_service()->NotifyThemeChanged();
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Window.ListenerObservation.ThemeChanged.Type",
+      BrowserThemeChangeType::kBrowserTheme, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ThemeChanged",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
 }
 
 TEST_P(BrowserWindowThemeObserverNativeThemeTest,

@@ -1369,6 +1369,59 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Browser.Window.ListenerObservation.ActiveChanged.IsActive"
+    enum="Boolean" expires_after="2027-06-01">
+  <owner>musalmaan@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Recorded whenever BrowserActiveStateManager transitions a browser window
+    between active (true) and inactive (false). Tracks active-state transition
+    volume across the window listener-observation framework.
+  </summary>
+</histogram>
+
+<histogram
+    name="Browser.Window.ListenerObservation.DispatchDuration.{EventType}"
+    units="microseconds" expires_after="2027-06-01">
+  <owner>musalmaan@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    UI-thread duration spent fanning out {EventType} notifications to registered
+    window-scoped listener callbacks. Used to verify that listener-style
+    dispatching does not introduce main-thread regressions as consumers migrate.
+    Only reported for users with high-resolution clocks.
+  </summary>
+  <token key="EventType">
+    <variant name="ActiveChanged"
+        summary="BrowserActiveStateManager active-state transition"/>
+    <variant name="ThemeChanged"
+        summary="BrowserWindowThemeObserver theme change"/>
+    <variant name="ZoomChanged"
+        summary="BrowserWindowZoomObserver active-tab zoom change"/>
+  </token>
+</histogram>
+
+<histogram name="Browser.Window.ListenerObservation.ThemeChanged.Type"
+    enum="BrowserThemeChangeType" expires_after="2027-06-01">
+  <owner>musalmaan@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Recorded whenever BrowserWindowThemeObserver dispatches a theme change
+    notification to registered callbacks, bucketed by BrowserThemeChangeType.
+  </summary>
+</histogram>
+
+<histogram name="Browser.Window.ListenerObservation.ZoomChanged.Source"
+    enum="BrowserWindowZoomChangeSource" expires_after="2027-06-01">
+  <owner>musalmaan@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Recorded whenever BrowserWindowZoomObserver dispatches a zoom change
+    notification to registered callbacks, indicating whether the notification
+    was triggered by a zoom change on the active tab or by switching tabs.
+  </summary>
+</histogram>
+
 <histogram name="Browser.Window.ThemeChange.{Type}.Duration"
     units="microseconds" expires_after="2027-06-01">
   <owner>musalmaan@chromium.org</owner>

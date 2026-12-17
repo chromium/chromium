@@ -90,14 +90,19 @@ enum class ShowTranslateBubbleResult {
   kEditableFieldIsActive,
 };
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(BrowserThemeChangeType)
 enum class BrowserThemeChangeType {
   // User changes the browser theme.
-  kBrowserTheme,
+  kBrowserTheme = 0,
   // User changes the OS native theme.
-  kNativeTheme,
+  kNativeTheme = 1,
   // A web app sets a theme color at launch, or changes theme color.
-  kWebAppTheme
+  kWebAppTheme = 2,
+  kMaxValue = kWebAppTheme,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/browser/enums.xml:BrowserThemeChangeType)
 
 ////////////////////////////////////////////////////////////////////////////////
 // BrowserWindow interface

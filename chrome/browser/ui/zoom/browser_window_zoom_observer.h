@@ -36,6 +36,17 @@ class BrowserWindowZoomObserver : public zoom::ZoomObserver,
  public:
   DECLARE_USER_DATA(BrowserWindowZoomObserver);
 
+  // Source of a zoom change notification.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(BrowserWindowZoomChangeSource)
+  enum class ZoomChangeSource {
+    kActiveTabZoom = 0,
+    kActiveTabSwitch = 1,
+    kMaxValue = kActiveTabSwitch,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/browser/enums.xml:BrowserWindowZoomChangeSource)
+
   // Invoked when zoom changes on the active tab. `can_show_bubble` indicates
   // whether the change may trigger the zoom notification bubble.
   using ZoomChangedCallback = base::RepeatingCallback<void(bool)>;
@@ -73,7 +84,7 @@ class BrowserWindowZoomObserver : public zoom::ZoomObserver,
       const TabStripSelectionChange& selection) override;
 
  private:
-  void NotifyZoomChanged(bool can_show_bubble);
+  void NotifyZoomChanged(bool can_show_bubble, ZoomChangeSource source);
 
   const raw_ptr<BrowserWindowInterface> browser_;
   base::RepeatingCallbackList<void(bool)> zoom_changed_callbacks_;

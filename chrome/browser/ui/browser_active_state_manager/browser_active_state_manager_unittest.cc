@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -40,6 +42,8 @@ TEST_F(BrowserActiveStateManagerTest, StateChangeAndCallbacks) {
   auto inactive_sub =
       manager.RegisterDidBecomeInactive(inactive_callback.Get());
 
+  base::HistogramTester histogram_tester;
+
   EXPECT_CALL(active_callback, Run(&mock_browser_)).Times(1);
   manager.DidBecomeActive();
   EXPECT_TRUE(manager.IsActive());
@@ -55,4 +59,12 @@ TEST_F(BrowserActiveStateManagerTest, StateChangeAndCallbacks) {
   // Calling DidBecomeInactive while already inactive should do nothing extra.
   manager.DidBecomeInactive();
   EXPECT_FALSE(manager.IsActive());
+
+  histogram_tester.ExpectBucketCount(
+      "Browser.Window.ListenerObservation.ActiveChanged.IsActive", true, 1);
+  histogram_tester.ExpectBucketCount(
+      "Browser.Window.ListenerObservation.ActiveChanged.IsActive", false, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ActiveChanged",
+      base::TimeTicks::IsHighResolution() ? 2 : 0);
 }

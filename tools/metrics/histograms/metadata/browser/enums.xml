@@ -52,6 +52,16 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Runtime Cache Success"/>
 </enum>
 
+<!-- LINT.IfChange(BrowserThemeChangeType) -->
+
+<enum name="BrowserThemeChangeType">
+  <int value="0" label="Browser theme"/>
+  <int value="1" label="Native theme"/>
+  <int value="2" label="Web app theme"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/browser_window.h:BrowserThemeChangeType) -->
+
 <enum name="BrowserType">
   <int value="0" label="Unknown"/>
   <int value="1" label="Internet Explorer"/>
@@ -61,6 +71,15 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Chrome"/>
   <int value="6" label="Edge"/>
 </enum>
+
+<!-- LINT.IfChange(BrowserWindowZoomChangeSource) -->
+
+<enum name="BrowserWindowZoomChangeSource">
+  <int value="0" label="Active tab zoom change"/>
+  <int value="1" label="Active tab switch"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/zoom/browser_window_zoom_observer.h:BrowserWindowZoomChangeSource) -->
 
 <!-- LINT.IfChange(CfmArtemisLoggerResponse) -->
 

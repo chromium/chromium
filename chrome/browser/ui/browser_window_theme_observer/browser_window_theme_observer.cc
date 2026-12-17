@@ -7,7 +7,10 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/sequence_checker.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -61,7 +64,13 @@ BrowserWindowThemeObserver::RegisterThemeChangedCallback(
 void BrowserWindowThemeObserver::NotifyThemeChanged(
     BrowserThemeChangeType type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::UmaHistogramEnumeration(
+      "Browser.Window.ListenerObservation.ThemeChanged.Type", type);
+  base::ElapsedTimer timer;
   theme_changed_callbacks_.Notify(type);
+  base::UmaHistogramCustomMicrosecondsTimes(
+      "Browser.Window.ListenerObservation.DispatchDuration.ThemeChanged",
+      timer.Elapsed(), base::Microseconds(1), base::Seconds(1), 50);
 }
 
 void BrowserWindowThemeObserver::OnThemeChanged() {

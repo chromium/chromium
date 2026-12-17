@@ -8,7 +8,9 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -150,8 +152,15 @@ TEST_F(BrowserWindowZoomObserverTest, ZoomChangeOnActiveTabNotifies) {
   base::CallbackListSubscription subscription =
       zoom_observer().RegisterZoomChangedCallback(callback.Get());
 
+  base::HistogramTester histogram_tester;
   EXPECT_CALL(callback, Run(/*can_show_bubble=*/true)).Times(1);
   zoom_observer().OnZoomChanged(MakeZoomEvent(contents, true));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Window.ListenerObservation.ZoomChanged.Source",
+      BrowserWindowZoomObserver::ZoomChangeSource::kActiveTabZoom, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ZoomChanged",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
 }
 
 TEST_F(BrowserWindowZoomObserverTest, ZoomChangeOnBackgroundTabIsIgnored) {
@@ -163,8 +172,13 @@ TEST_F(BrowserWindowZoomObserverTest, ZoomChangeOnBackgroundTabIsIgnored) {
   base::CallbackListSubscription subscription =
       zoom_observer().RegisterZoomChangedCallback(callback.Get());
 
+  base::HistogramTester histogram_tester;
   EXPECT_CALL(callback, Run).Times(0);
   zoom_observer().OnZoomChanged(MakeZoomEvent(background, true));
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.ZoomChanged.Source", 0);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ZoomChanged", 0);
 }
 
 TEST_F(BrowserWindowZoomObserverTest, ActiveTabChangeNotifiesWithoutBubble) {
@@ -176,8 +190,15 @@ TEST_F(BrowserWindowZoomObserverTest, ActiveTabChangeNotifiesWithoutBubble) {
       zoom_observer().RegisterZoomChangedCallback(callback.Get());
 
   // Switching tabs refreshes zoom UI but must not pop the zoom bubble.
+  base::HistogramTester histogram_tester;
   EXPECT_CALL(callback, Run(/*can_show_bubble=*/false)).Times(1);
   tab_strip_model().ActivateTabAt(1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Window.ListenerObservation.ZoomChanged.Source",
+      BrowserWindowZoomObserver::ZoomChangeSource::kActiveTabSwitch, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Window.ListenerObservation.DispatchDuration.ZoomChanged",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
 }
 
 TEST_F(BrowserWindowZoomObserverTest, DestroyedSubscriptionStopsCallbacks) {

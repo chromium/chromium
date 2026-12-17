@@ -6,8 +6,11 @@
 
 #include <utility>
 
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/sequence_checker.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 
 DEFINE_USER_DATA(BrowserActiveStateManager);
@@ -42,7 +45,13 @@ void BrowserActiveStateManager::DidBecomeActive() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!is_active_) {
     is_active_ = true;
+    base::UmaHistogramBoolean(
+        "Browser.Window.ListenerObservation.ActiveChanged.IsActive", true);
+    base::ElapsedTimer timer;
     did_become_active_callback_list_.Notify(&browser_.get());
+    base::UmaHistogramCustomMicrosecondsTimes(
+        "Browser.Window.ListenerObservation.DispatchDuration.ActiveChanged",
+        timer.Elapsed(), base::Microseconds(1), base::Seconds(1), 50);
     base::RecordAction(base::UserMetricsAction("ActiveBrowserChanged"));
   }
 }
@@ -51,7 +60,13 @@ void BrowserActiveStateManager::DidBecomeInactive() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_active_) {
     is_active_ = false;
+    base::UmaHistogramBoolean(
+        "Browser.Window.ListenerObservation.ActiveChanged.IsActive", false);
+    base::ElapsedTimer timer;
     did_become_inactive_callback_list_.Notify(&browser_.get());
+    base::UmaHistogramCustomMicrosecondsTimes(
+        "Browser.Window.ListenerObservation.DispatchDuration.ActiveChanged",
+        timer.Elapsed(), base::Microseconds(1), base::Seconds(1), 50);
   }
 }
 

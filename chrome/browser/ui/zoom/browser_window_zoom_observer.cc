@@ -6,6 +6,10 @@
 
 #include <utility>
 
+#include "base/metrics/histogram_functions.h"
+#include "base/sequence_checker.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -63,7 +67,7 @@ void BrowserWindowZoomObserver::OnZoomChanged(
       browser_->GetTabStripModel()->GetActiveWebContents()) {
     return;
   }
-  NotifyZoomChanged(data.can_show_bubble);
+  NotifyZoomChanged(data.can_show_bubble, ZoomChangeSource::kActiveTabZoom);
   // Update zoom commands state (zoom in/out/reset enabled/disabled).
   chrome::BrowserCommandController::From(browser_)->ZoomStateChanged();
 }
@@ -107,11 +111,19 @@ void BrowserWindowZoomObserver::OnTabStripModelChanged(
   // Refresh zoom UI when the active tab changes.
   tabs::TabInterface* const new_tab = selection.new_state.active_tab();
   if (selection.active_tab_changed() && new_tab && new_tab->GetContents()) {
-    NotifyZoomChanged(/*can_show_bubble=*/false);
+    NotifyZoomChanged(/*can_show_bubble=*/false,
+                      ZoomChangeSource::kActiveTabSwitch);
   }
 }
 
-void BrowserWindowZoomObserver::NotifyZoomChanged(bool can_show_bubble) {
+void BrowserWindowZoomObserver::NotifyZoomChanged(bool can_show_bubble,
+                                                  ZoomChangeSource source) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::UmaHistogramEnumeration(
+      "Browser.Window.ListenerObservation.ZoomChanged.Source", source);
+  base::ElapsedTimer timer;
   zoom_changed_callbacks_.Notify(can_show_bubble);
+  base::UmaHistogramCustomMicrosecondsTimes(
+      "Browser.Window.ListenerObservation.DispatchDuration.ZoomChanged",
+      timer.Elapsed(), base::Microseconds(1), base::Seconds(1), 50);
 }
