@@ -1,0 +1,41 @@
+Tests event listener breakpoints on XHRs.
+Captured call stacks in no particular order:
+Call stack:
+    0) downloadEnd (event-listener-breakpoints-xhr.js:16)
+Reason: EventListener
+Event name: listener:loadend
+Event target: XMLHttpRequest
+
+Call stack:
+    0) downloadProgress (event-listener-breakpoints-xhr.js:24)
+Reason: EventListener
+Event name: listener:progress
+Event target: XMLHttpRequest
+
+Call stack:
+    0) loadCallback (event-listener-breakpoints-xhr.js:32)
+Reason: EventListener
+Event name: listener:load
+Event target: XMLHttpRequest
+
+Call stack:
+    0) uploadEnd (event-listener-breakpoints-xhr.js:20)
+Reason: EventListener
+Event name: listener:loadend
+Event target: XMLHttpRequestUpload
+
+Call stack:
+    0) uploadProgress (event-listener-breakpoints-xhr.js:28)
+Reason: EventListener
+Event name: listener:progress
+Event target: XMLHttpRequestUpload
+
+Call stack:
+    0) xhr.onreadystatechange (event-listener-breakpoints-xhr.js:12)
+    1) sendXHR (event-listener-breakpoints-xhr.js:44)
+    2) testFunction (event-listener-breakpoints-xhr.js:4)
+Reason: EventListener
+Event name: listener:readystatechange
+Event target: XMLHttpRequest
+
+
