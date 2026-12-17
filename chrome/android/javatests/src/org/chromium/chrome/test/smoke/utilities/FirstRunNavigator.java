@@ -29,6 +29,17 @@ public class FirstRunNavigator {
         IUi2Locator defaultSearchEngineNextButton =
                 Ui2Locators.withAnyResEntry(R.id.button_primary);
 
+        // Used in HistorySyncFirstRunFragment FRE page. history_sync_footer is pinned outside the
+        // ScrollView in all four history sync layouts (unlike history_sync_title), so it stays
+        // visible even if the buttons are scrolled off-screen.
+        final IUi2Locator historySyncFooter = Ui2Locators.withAnyResEntry(R.id.history_sync_footer);
+        final IUi2Locator historySyncDeclineButton =
+                Ui2Locators.withAnyResEntry(R.id.button_secondary);
+        // Combine into one locator so frePageDetectors stays at 6 entries, avoiding an extra 3s
+        // poll before urlBar and keeping waitUntilAnyVisible's retry budget unchanged.
+        final IUi2Locator defaultSearchEngineOrHistorySync =
+                Ui2Locators.withAnyResEntry(R.id.button_primary, R.id.history_sync_footer);
+
         // Url bar shown after the FRE is over.
         IUi2Locator urlBar = Ui2Locators.withAnyResEntry(R.id.url_bar);
 
@@ -46,7 +57,7 @@ public class FirstRunNavigator {
                     signinSkipButton,
                     signinContinueButton,
                     signinProgressSpinner,
-                    defaultSearchEngineNextButton,
+                    defaultSearchEngineOrHistorySync,
                     urlBar,
                 };
 
@@ -82,6 +93,16 @@ public class FirstRunNavigator {
             } else if (uiLocatorHelper.isOnScreen(signinProgressSpinner)) {
                 // Do nothing and wait.
                 Log.i(TAG, "Waiting for progress spinner");
+            } else if (uiLocatorHelper.isOnScreen(historySyncFooter)) {
+                // Check before defaultSearchEngineNextButton because history sync's accept button
+                // shares R.id.button_primary, so falling through would opt in. Guard on
+                // historySyncFooter instead of matching R.id.button_secondary directly because it
+                // is shared across DualControlLayout callers (e.g. DeviceLockView,
+                // LightweightFirstRunActivity). click() retries for 3s (covering MinorModeHelper's
+                // 1s delay before buttons are created) and throws if absent; like the other FRE
+                // screens here, this does not scroll when the button is off-screen.
+                Log.i(TAG, "Clicking through history sync via \"decline\"");
+                UiAutomatorUtils.getInstance().click(historySyncDeclineButton);
             } else if (uiLocatorHelper.isOnScreen(defaultSearchEngineNextButton)) {
                 // Just press next on choosing the default SE.
                 Log.i(TAG, "Clicking through search engine selection");
