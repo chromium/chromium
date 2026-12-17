@@ -16,6 +16,9 @@ interface Lane {
 const LANES: Lane[] = [
   {id: 'mic', label: 'Mic level', height: 70},
   {id: 'sent', label: 'Sent', height: 22},
+  {id: 'frames', label: 'Server frames', height: 40},
+  // Server audio as it arrived, not as it played: see drawEventMarks().
+  {id: 'out', label: 'Audio received', height: 70},
 ];
 // Space between the lane labels and the plot.
 const LABEL_PADDING = 16;
@@ -24,8 +27,22 @@ const MIC_LEVEL_SCALE = 1.6;
 // How often the browser reports the mic level, and so how wide a bar of the
 // mic lane is: TtcDebugSession::kChunkDuration.
 const MIC_LEVEL_INTERVAL_MS = 40;
+// How wide a bar of the audio received lane is, as session time.
+const OUTPUT_BAR_MS = 50;
 
 const MUTED_COLOR = 'rgba(95, 99, 104, 0.25)';
+const CONTEXT_SENT_COLOR = '#a142f4';
+const FRAME_COLORS: Record<string, string> = {
+  transcript: '#188038',
+  turn_complete: '#9334e6',
+  tool_call: '#12b5cb',
+  server_error: '#d93025',
+  interrupted: '#e37400',
+  session_status: '#5f6368',
+  go_away: '#d93025',
+  journal: '#bdc1c6',
+  other: '#80868b',
+};
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
@@ -175,8 +192,13 @@ function drawEventMarks() {
   const micHeight = lane('mic').height;
   const sentTop = laneTop('sent');
   const sentHeight = lane('sent').height;
+  const framesTop = laneTop('frames');
+  const framesHeight = lane('frames').height;
+  const outTop = laneTop('out');
+  const outHeight = lane('out').height;
   const barWidth =
       Math.max(1, MIC_LEVEL_INTERVAL_MS / state.viewSpanMs * plotWidth - 0.5);
+  const outBarWidth = Math.max(1, OUTPUT_BAR_MS / state.viewSpanMs * plotWidth);
 
   for (const event of state.events) {
     if (!isVisible(event.tMs)) {
@@ -200,6 +222,36 @@ function drawEventMarks() {
       case 'frame_dropped':
         ctx.fillStyle = '#d93025';
         ctx.fillRect(ex - 1, sentTop + 2, 2, sentHeight - 4);
+        break;
+      // One bar per chunk of server audio, when it arrived. The server sends
+      // faster than real time, and audio discarded on barge-in is still
+      // drawn; the turns' Reply buttons and the WAV export play what was
+      // kept.
+      case 'output_level': {
+        const h = Math.min(1, Math.sqrt(event.value) * MIC_LEVEL_SCALE) *
+            (outHeight - 4);
+        ctx.fillStyle = '#e8710a';
+        ctx.fillRect(
+            ex, outTop + outHeight - 2 - Math.max(1, h), outBarWidth,
+            Math.max(1, h));
+        break;
+      }
+      case 'server_frame': {
+        const kind = event.label.split(':')[0] || 'other';
+        const cy = framesTop + framesHeight / 2;
+        const size = kind === 'journal' ? 3 : 5;
+        ctx.fillStyle = FRAME_COLORS[kind] || FRAME_COLORS['other']!;
+        ctx.beginPath();
+        ctx.moveTo(ex, cy - size);
+        ctx.lineTo(ex + size, cy);
+        ctx.lineTo(ex, cy + size);
+        ctx.lineTo(ex - size, cy);
+        ctx.fill();
+        break;
+      }
+      case 'context_sent':
+        ctx.fillStyle = CONTEXT_SENT_COLOR;
+        ctx.fillRect(ex - 0.5, framesTop + 2, 1, framesHeight - 4);
         break;
       default:
         break;
