@@ -9,7 +9,7 @@
 #include "base/check_is_test.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/stringprintf.h"
@@ -236,8 +236,9 @@ bool QuickAnswersState::ShouldUseQuickAnswersTextAnnotator() {
          use_text_annotator_for_testing_;
 }
 
-bool QuickAnswersState::IsSupportedLanguage(std::string_view language) const {
-  return kSupportedLanguages.contains(language);
+bool QuickAnswersState::IsSupportedLanguage(
+    const base::i18n::LanguageTag& language) const {
+  return kSupportedLanguages.contains(language.language_subtag());
 }
 
 base::expected<QuickAnswersState::FeatureType, QuickAnswersState::Error>
@@ -286,12 +287,11 @@ QuickAnswersState::IsEligibleExpectedAs(
     return false;
   }
 
-  if (resolved_application_locale_.empty()) {
+  if (!resolved_application_locale_) {
     return base::unexpected(QuickAnswersState::Error::kUninitialized);
   }
 
-  return IsSupportedLanguage(base::i18n::GetLanguageSubtagUsingLanguageTag(
-      resolved_application_locale_));
+  return IsSupportedLanguage(*resolved_application_locale_);
 }
 
 base::expected<bool, QuickAnswersState::Error>
@@ -453,7 +453,9 @@ void QuickAnswersState::InitializeObserver(
 
   if (prefs_initialized_) {
     observer->OnPrefsInitialized();
-    observer->OnApplicationLocaleReady(resolved_application_locale_);
+    if (resolved_application_locale_) {
+      observer->OnApplicationLocaleReady(*resolved_application_locale_);
+    }
     observer->OnPreferredLanguagesChanged(preferred_languages_);
   }
 

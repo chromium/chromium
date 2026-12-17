@@ -47,6 +47,7 @@ source_set("quick_answers") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/common:constants",
     "//chromeos/components/quick_answers/public/cpp",
     "//chromeos/components/quick_answers/public/cpp:constants",
@@ -103,6 +104,7 @@ source_set("unit_tests") {
     ":quick_answers_state_unittest",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/common:constants",
     "//chromeos/components/magic_boost/public/cpp",
@@ -132,6 +134,7 @@ source_set("test_support") {
   deps = [
     ":quick_answers",
     "//base",
+    "//base/i18n:language_tag",
     "//chromeos/components/quick_answers/public/cpp",
     "//chromeos/components/quick_answers/public/cpp:prefs",
   ]
@@ -146,6 +149,7 @@ source_set("quick_answers_state_unittest") {
     ":quick_answers",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chromeos/components/magic_boost/public/cpp",
     "//chromeos/components/magic_boost/test:fake_magic_boost_state",

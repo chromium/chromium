@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
@@ -49,7 +50,8 @@ constexpr char kTestTranslationResult[] = "prueba";
 
 const IntentInfo& GetTestTranslationIntent() {
   static const base::NoDestructor<IntentInfo> val(
-      "test", IntentType::kTranslation, "es", "en");
+      "test", IntentType::kTranslation, base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("en"));
   return *val;
 }
 
@@ -129,9 +131,9 @@ TEST_F(TranslationResultLoaderTest, Success) {
   EXPECT_EQ(GetTestTranslationIntent().intent_text,
             translation_result->text_to_translate);
   EXPECT_EQ(kTestTranslationResult, translation_result->translated_text);
-  EXPECT_EQ(GetTestTranslationIntent().device_language,
+  EXPECT_EQ(GetTestTranslationIntent().device_language->tag_string(),
             translation_result->target_locale);
-  EXPECT_EQ(GetTestTranslationIntent().source_language,
+  EXPECT_EQ(GetTestTranslationIntent().source_language->tag_string(),
             translation_result->source_locale);
 }
 

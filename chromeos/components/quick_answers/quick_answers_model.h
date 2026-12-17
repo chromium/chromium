@@ -6,9 +6,11 @@
 #define CHROMEOS_COMPONENTS_QUICK_ANSWERS_QUICK_ANSWERS_MODEL_H_
 
 #include <compare>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/components/quick_answers/public/cpp/constants.h"
 #include "chromeos/components/quick_answers/utils/unit_conversion_constants.h"
@@ -171,10 +173,11 @@ struct DeviceProperties {
 struct IntentInfo {
   IntentInfo();
   IntentInfo(const IntentInfo& other);
-  IntentInfo(const std::string& intent_text,
-             IntentType intent_type,
-             std::string_view device_language = std::string_view(),
-             std::string_view source_language = std::string_view());
+  IntentInfo(
+      const std::string& intent_text,
+      IntentType intent_type,
+      std::optional<base::i18n::LanguageTag> device_language = std::nullopt,
+      std::optional<base::i18n::LanguageTag> source_language = std::nullopt);
   ~IntentInfo();
 
   // The text extracted from the selected_text associated with the intent.
@@ -184,11 +187,11 @@ struct IntentInfo {
   IntentType intent_type = IntentType::kUnknown;
 
   // Device language code.
-  std::string device_language;
+  std::optional<base::i18n::LanguageTag> device_language;
 
   // Source language for definition or translation query, should only be used
   // for definition or translation intents.
-  std::string source_language;
+  std::optional<base::i18n::LanguageTag> source_language;
 };
 
 // Extract information generated from |QuickAnswersRequest|.

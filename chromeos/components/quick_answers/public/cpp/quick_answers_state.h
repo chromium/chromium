@@ -6,9 +6,10 @@
 #define CHROMEOS_COMPONENTS_QUICK_ANSWERS_PUBLIC_CPP_QUICK_ANSWERS_STATE_H_
 
 #include <memory>
+#include <optional>
 #include <string>
-#include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
@@ -43,7 +44,8 @@ class QuickAnswersStateObserver : public base::CheckedObserver {
   virtual void OnSettingsEnabled(bool enabled) {}
   virtual void OnConsentStatusUpdated(
       quick_answers::prefs::ConsentStatus status) {}
-  virtual void OnApplicationLocaleReady(const std::string& locale) {}
+  virtual void OnApplicationLocaleReady(const base::i18n::LanguageTag& locale) {
+  }
   virtual void OnPreferredLanguagesChanged(
       const std::string& preferred_languages) {}
   virtual void OnEligibilityChanged(bool eligible) {}
@@ -172,9 +174,9 @@ class QuickAnswersState : chromeos::MagicBoostState::Observer {
 
   bool ShouldUseQuickAnswersTextAnnotator();
 
-  bool IsSupportedLanguage(std::string_view language) const;
+  bool IsSupportedLanguage(const base::i18n::LanguageTag& language) const;
 
-  const std::string& application_locale() const {
+  const std::optional<base::i18n::LanguageTag>& application_locale() const {
     return resolved_application_locale_;
   }
   const std::string& preferred_languages() const {
@@ -220,10 +222,8 @@ class QuickAnswersState : chromeos::MagicBoostState::Observer {
                            int nth_impression,
                            const base::TimeDelta duration);
 
-
-
   // The resolved application locale.
-  std::string resolved_application_locale_;
+  std::optional<base::i18n::LanguageTag> resolved_application_locale_;
 
   // The list of preferred languages, separated by comma.
   // (ex. "en-US,zh,fr").

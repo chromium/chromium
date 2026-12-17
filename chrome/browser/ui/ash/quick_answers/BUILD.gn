@@ -23,6 +23,7 @@ source_set("quick_answers") {
 
   deps = [
     "//ash",
+    "//base/i18n:language_tag",
     "//chrome/browser/ash/magic_boost",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/ui/ash/editor_menu:utils",
@@ -62,6 +63,7 @@ source_set("unit_tests") {
   deps = [
     ":quick_answers",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser/ui:settings_window_manager_chromeos",
     "//chrome/browser/ui/ash/quick_answers/test:mock_quick_answers_client",
@@ -79,6 +81,8 @@ source_set("unit_tests") {
     "//chromeos/components/quick_answers/public/cpp:prefs",
     "//chromeos/constants",
     "//chromeos/resources:strings",
+    "//components/language/core/browser",
+    "//components/prefs",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
@@ -101,6 +105,7 @@ source_set("browser_tests") {
   deps = [
     ":quick_answers",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser/ash/accessibility:test_support",
     "//chrome/browser/ui/ash/quick_answers/test:mock_quick_answers_client",
@@ -117,6 +122,8 @@ source_set("browser_tests") {
     "//chromeos/components/quick_answers/public/cpp:constants",
     "//chromeos/components/quick_answers/public/cpp:prefs",
     "//chromeos/resources:strings",
+    "//components/language/core/browser",
+    "//components/prefs",
     "//content/test:test_support",
     "//testing/gtest",
     "//ui/events:test_support",

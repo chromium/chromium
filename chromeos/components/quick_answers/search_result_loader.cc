@@ -4,12 +4,15 @@
 
 #include "chromeos/components/quick_answers/search_result_loader.h"
 
+#include <optional>
 #include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
+#include "base/types/optional_util.h"
 #include "chromeos/components/quick_answers/quick_answers_model.h"
 #include "chromeos/components/quick_answers/search_result_parsers/search_response_parser.h"
 #include "chromeos/services/assistant/public/shared/constants.h"
@@ -56,8 +59,9 @@ constexpr std::string_view kLanguageCodeKey = "languageCode";
 constexpr std::string_view kLanguageContextKey = "languageContext";
 constexpr std::string_view kRequestContextKey = "requestContext";
 
-std::string BuildSearchRequestPayload(const std::string& selected_text,
-                                      const std::string& device_language) {
+std::string BuildSearchRequestPayload(
+    const std::string& selected_text,
+    const base::i18n::LanguageTag* device_language) {
   base::DictValue payload;
 
   base::DictValue query;
@@ -71,7 +75,9 @@ std::string BuildSearchRequestPayload(const std::string& selected_text,
 
   base::DictValue request_context;
   base::DictValue language_context;
-  language_context.Set(kLanguageCodeKey, device_language);
+  language_context.Set(kLanguageCodeKey, device_language
+                                             ? device_language->tag_string()
+                                             : std::string_view());
   request_context.Set(kLanguageContextKey, std::move(language_context));
   payload.Set(kRequestContextKey, std::move(request_context));
 
@@ -97,7 +103,8 @@ void SearchResultLoader::BuildRequest(
       url, chromeos::assistant::kPayloadParamName,
       BuildSearchRequestPayload(
           preprocessed_output.query,
-          preprocessed_output.intent_info.device_language));
+          base::OptionalToPtr(
+              preprocessed_output.intent_info.device_language)));
 
   auto resource_request = std::make_unique<network::ResourceRequest>();
   resource_request->url = url;

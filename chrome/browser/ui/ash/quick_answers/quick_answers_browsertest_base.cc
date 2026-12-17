@@ -5,12 +5,16 @@
 #include "chrome/browser/ui/ash/quick_answers/quick_answers_browsertest_base.h"
 
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/constants/chromeos_switches.h"
+#include "components/language/core/browser/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
@@ -61,6 +65,9 @@ QuickAnswersBrowserTestBase::QuickAnswersBrowserTestBase() {
 QuickAnswersBrowserTestBase::~QuickAnswersBrowserTestBase() = default;
 
 void QuickAnswersBrowserTestBase::SetUpOnMainThread() {
+  chrome_test_utils::GetProfile(this)->GetPrefs()->SetLanguageTag(
+      language::prefs::kApplicationLocale,
+      base::i18n::GetKnownLanguageTag("en-US"));
   QuickAnswersState::Get()->SetEligibilityForTesting(true);
 }
 

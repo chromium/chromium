@@ -8,10 +8,13 @@
 #include <memory>
 #include <vector>
 
+#include "ash/session/session_controller_impl.h"
+#include "ash/shell.h"
 #include "ash/system/mahi/test/mock_mahi_media_app_events_proxy.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ash/magic_boost/magic_boost_controller.h"
@@ -34,9 +37,11 @@
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/constants/chromeos_switches.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/prefs/pref_service.h"
 #include "components/variations/service/test_variations_service.h"
 #include "content/public/browser/context_menu_params.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -99,6 +104,12 @@ class ReadWriteCardsManagerImplTest : public ChromeAshTestBase {
         test_variations_service_.get());
 
     ChromeAshTestBase::SetUp();
+
+    ash::Shell::Get()
+        ->session_controller()
+        ->GetPrimaryUserPrefService()
+        ->SetLanguageTag(language::prefs::kApplicationLocale,
+                         base::i18n::GetKnownLanguageTag("en-US"));
 
     CHECK(profile_manager_.SetUp());
     testing_profile_ =

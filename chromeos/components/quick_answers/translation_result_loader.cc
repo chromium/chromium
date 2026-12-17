@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
 #include "base/strings/utf_string_conversions.h"
@@ -49,8 +50,14 @@ std::string BuildTranslationRequestBody(const IntentInfo& intent_info) {
   query.Append(intent_info.intent_text);
   payload.Set(kQueryKey, std::move(query));
 
-  payload.Set(kSourceLanguageKey, intent_info.source_language);
-  payload.Set(kTargetLanguageKey, intent_info.device_language);
+  payload.Set(kSourceLanguageKey,
+              intent_info.source_language
+                  ? intent_info.source_language->tag_string()
+                  : std::string_view());
+  payload.Set(kTargetLanguageKey,
+              intent_info.device_language
+                  ? intent_info.device_language->tag_string()
+                  : std::string_view());
 
   return base::WriteJson(payload).value_or("");
 }
@@ -100,8 +107,14 @@ void TranslationResultLoader::ProcessParsedResponse(
   }
 
   translation_result->text_to_translate = intent_info.intent_text;
-  translation_result->source_locale = intent_info.source_language;
-  translation_result->target_locale = intent_info.device_language;
+  translation_result->source_locale =
+      intent_info.source_language
+          ? std::string(intent_info.source_language->tag_string())
+          : std::string();
+  translation_result->target_locale =
+      intent_info.device_language
+          ? std::string(intent_info.device_language->tag_string())
+          : std::string();
 
   std::unique_ptr<QuickAnswer> quick_answer = std::make_unique<QuickAnswer>();
   quick_answer->result_type = ResultType::kTranslationResult;

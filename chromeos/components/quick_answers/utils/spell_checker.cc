@@ -4,9 +4,10 @@
 
 #include "chromeos/components/quick_answers/utils/spell_checker.h"
 
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/check.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/language_tag_list_helper.h"
 #include "base/logging.h"
-#include "base/strings/string_split.h"
 #include "base/types/expected.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_prefs.h"
 #include "chromeos/constants/chromeos_features.h"
@@ -73,7 +74,8 @@ void SpellChecker::OnConsentStatusUpdated(prefs::ConsentStatus status) {
   CheckEligibilityAndUpdateLanguages(/*should_recreate_languages_list=*/false);
 }
 
-void SpellChecker::OnApplicationLocaleReady(const std::string& locale) {
+void SpellChecker::OnApplicationLocaleReady(
+    const base::i18n::LanguageTag& locale) {
   CheckEligibilityAndUpdateLanguages(/*should_recreate_languages_list=*/true);
 }
 
@@ -113,18 +115,19 @@ void SpellChecker::CheckEligibilityAndUpdateLanguages(
 
   // Add application language.
   std::set<std::string> languages;
-  languages.insert(base::i18n::GetLanguageSubtagUsingLanguageTag(
-      QuickAnswersState::Get()->application_locale()));
+  const auto& application_locale =
+      QuickAnswersState::Get()->application_locale();
+  CHECK(application_locale);
+  languages.insert(std::string(application_locale->language_subtag()));
 
   // Add preferred languages if supported.
-  auto preferred_languages_list =
-      base::SplitString(QuickAnswersState::Get()->preferred_languages(), ",",
-                        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  for (const std::string& locale : preferred_languages_list) {
-    auto language = base::i18n::GetLanguageSubtagUsingLanguageTag(locale);
-    if (QuickAnswersState::Get()->IsSupportedLanguage(language)) {
-      languages.insert(language);
-    }
+  for (const base::i18n::LanguageTag& tag :
+       base::i18n::GetLanguageTagListFromString(
+           QuickAnswersState::Get()->preferred_languages(),
+           [](const base::i18n::LanguageTag& tag) {
+             return QuickAnswersState::Get()->IsSupportedLanguage(tag);
+           })) {
+    languages.insert(std::string(tag.language_subtag()));
   }
 
   spellcheck_languages_.clear();

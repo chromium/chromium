@@ -6,7 +6,10 @@
 
 #include <cmath>
 #include <compare>
+#include <optional>
+#include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -75,13 +78,12 @@ IntentInfo::IntentInfo() = default;
 IntentInfo::IntentInfo(const IntentInfo& other) = default;
 IntentInfo::IntentInfo(const std::string& intent_text,
                        IntentType intent_type,
-                       std::string_view device_language,
-                       std::string_view source_language) {
-  this->intent_text = intent_text;
-  this->intent_type = intent_type;
-  this->device_language = std::string(device_language);
-  this->source_language = std::string(source_language);
-}
+                       std::optional<base::i18n::LanguageTag> device_language,
+                       std::optional<base::i18n::LanguageTag> source_language)
+    : intent_text(intent_text),
+      intent_type(intent_type),
+      device_language(std::move(device_language)),
+      source_language(std::move(source_language)) {}
 IntentInfo::~IntentInfo() = default;
 
 PreprocessedOutput::PreprocessedOutput() = default;

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/task_environment.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/components/quick_answers/quick_answers_model.h"
@@ -90,7 +91,8 @@ class IntentGeneratorTest : public QuickAnswersTestBase {
                        base::Unretained(this)));
 
     fake_quick_answers_state()->set_use_text_annotator_for_testing();
-    fake_quick_answers_state()->SetApplicationLocale("en");
+    fake_quick_answers_state()->SetApplicationLocale(
+        base::i18n::GetKnownLanguageTag("en"));
     fake_quick_answers_state()->SetPreferredLanguages("en");
   }
 
@@ -139,7 +141,8 @@ TEST_F(IntentGeneratorTest, TranslationIntent) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es");
   intent_generator_->GenerateIntent(request);
 
@@ -148,8 +151,10 @@ TEST_F(IntentGeneratorTest, TranslationIntent) {
   // Should generate translation intent.
   EXPECT_EQ(IntentType::kTranslation, intent_info_.intent_type);
   EXPECT_EQ("quick answers", intent_info_.intent_text);
-  EXPECT_EQ("es", intent_info_.device_language);
-  EXPECT_EQ("en", intent_info_.source_language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("es"),
+            intent_info_.device_language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"),
+            intent_info_.source_language);
 }
 
 TEST_F(IntentGeneratorTest, TranslationIntentWithSubtag) {
@@ -159,7 +164,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentWithSubtag) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es");
   intent_generator_->GenerateIntent(request);
 
@@ -168,9 +174,11 @@ TEST_F(IntentGeneratorTest, TranslationIntentWithSubtag) {
   // Should generate translation intent.
   EXPECT_EQ(IntentType::kTranslation, intent_info_.intent_type);
   EXPECT_EQ("quick answers", intent_info_.intent_text);
-  EXPECT_EQ("es", intent_info_.device_language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("es"),
+            intent_info_.device_language);
   // Should drop substag for source language.
-  EXPECT_EQ("en", intent_info_.source_language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"),
+            intent_info_.source_language);
 }
 
 TEST_F(IntentGeneratorTest, TranslationIntentSameLanguage) {
@@ -178,7 +186,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentSameLanguage) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en");
   intent_generator_->GenerateIntent(request);
 
@@ -195,7 +204,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentPreferredLocale) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es,en,zh");
   intent_generator_->GenerateIntent(request);
 
@@ -212,7 +222,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentPreferredLanguage) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es-MX,en-US,zh-CN");
   intent_generator_->GenerateIntent(request);
 
@@ -232,7 +243,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentTextLengthAboveThreshold) {
       "Search the world's information, including webpages, images, videos and "
       "more. Google has many special features to help you find exactly what "
       "you're looking ...";
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es");
   intent_generator_->GenerateIntent(request);
 
@@ -299,8 +311,9 @@ TEST_F(IntentGeneratorTest, TranslationIntentUnsupportedDeviceLanguage) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("unk");
-  fake_quick_answers_state()->SetPreferredLanguages("unk");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("und"));
+  fake_quick_answers_state()->SetPreferredLanguages("und");
   intent_generator_->GenerateIntent(request);
 
   FlushForTesting();
@@ -318,7 +331,8 @@ TEST_F(IntentGeneratorTest, TranslationIntentUnsupportedSourceLanguage) {
 
   QuickAnswersRequest request;
   request.selected_text = "quick answers";
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en");
   intent_generator_->GenerateIntent(request);
 
@@ -516,7 +530,8 @@ TEST_F(IntentGeneratorTest, TextAnnotationUnitIntentExtraCharsAboveThreshold) {
 }
 
 TEST_F(IntentGeneratorTest, TextAnnotationNonEnglishLanguage) {
-  fake_quick_answers_state()->SetApplicationLocale("es");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("es"));
   fake_quick_answers_state()->SetPreferredLanguages("es");
 
   std::unique_ptr<QuickAnswersRequest> quick_answers_request =
@@ -661,7 +676,8 @@ TEST_F(IntentGeneratorTest, ShouldTriggerForNonEnglishWordInDictionary) {
   // Should generate dictionary intent.
   EXPECT_EQ(IntentType::kDictionary, intent_info_.intent_type);
   EXPECT_EQ(kWord, intent_info_.intent_text);
-  EXPECT_EQ(kLanguage, intent_info_.source_language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("es"),
+            intent_info_.source_language);
 }
 
 TEST_F(IntentGeneratorTest,

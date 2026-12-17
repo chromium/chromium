@@ -4,6 +4,7 @@
 
 #include "chromeos/components/quick_answers/test/fake_quick_answers_state.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/observer_list.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_prefs.h"
 #include "chromeos/components/quick_answers/quick_answers_model.h"
@@ -16,7 +17,8 @@ void FakeQuickAnswersState::SetSettingsEnabled(bool settings_enabled) {
   AsyncWriteEnabled(settings_enabled);
 }
 
-void FakeQuickAnswersState::SetApplicationLocale(const std::string& locale) {
+void FakeQuickAnswersState::SetApplicationLocale(
+    const base::i18n::LanguageTag& locale) {
   if (resolved_application_locale_ == locale) {
     return;
   }

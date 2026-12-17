@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -23,6 +24,8 @@
 #include "chromeos/components/quick_answers/quick_answers_model.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
+#include "components/language/core/browser/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -55,6 +58,12 @@ class QuickAnswersControllerTest : public ChromeQuickAnswersTestBase {
   ~QuickAnswersControllerTest() override = default;
 
   // ChromeQuickAnswersTestBase:
+  void SetUpInitialPrefValues() override {
+    GetProfile()->GetPrefs()->SetLanguageTag(
+        language::prefs::kApplicationLocale,
+        base::i18n::GetKnownLanguageTag("en-US"));
+  }
+
   void SetUp() override {
     ChromeQuickAnswersTestBase::SetUp();
 

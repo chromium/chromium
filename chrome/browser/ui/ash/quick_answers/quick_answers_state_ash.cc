@@ -12,7 +12,6 @@
 #include "ash/shell.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/language_tag_matcher.h"
-#include "base/i18n/tag_converters.h"
 #include "chromeos/components/kiosk/kiosk_utils.h"
 #include "chromeos/components/quick_answers/public/cpp/constants.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_prefs.h"
@@ -235,32 +234,31 @@ void QuickAnswersStateAsh::UpdateUnitConversionEnabled() {
 }
 
 void QuickAnswersStateAsh::OnApplicationLocaleReady() {
-  auto locale = pref_change_registrar_->prefs()->GetString(
-      language::prefs::kApplicationLocale);
+  base::i18n::LanguageTag locale =
+      pref_change_registrar_->prefs()->GetLanguageTag(
+          language::prefs::kApplicationLocale);
 
-  if (locale.empty()) {
+  if (locale.IsUndefined()) {
     return;
   }
 
   // We should not directly use the pref locale, resolve the generic locale name
   // to one of the locally defined ones first.
-  std::optional<base::i18n::LanguageTag> locale_tag =
-      base::i18n::GetLanguageTagFromString(locale);
   std::optional<base::i18n::LanguageTag> matched =
-      locale_tag ? ui_l10n::GetPlatformLanguageMatcher().Match(*locale_tag)
-                 : std::nullopt;
+      ui_l10n::GetPlatformLanguageMatcher().Match(locale);
   // TODO(crbug.com/587867540): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(matched);
 
-  if (matched && resolved_application_locale_ == matched->tag_string()) {
+  if (resolved_application_locale_ == matched) {
     return;
   }
-  resolved_application_locale_ =
-      matched ? std::string(matched->tag_string()) : "";
+  resolved_application_locale_ = matched;
 
-  for (auto& observer : observers_) {
-    observer.OnApplicationLocaleReady(resolved_application_locale_);
+  if (resolved_application_locale_) {
+    for (auto& observer : observers_) {
+      observer.OnApplicationLocaleReady(*resolved_application_locale_);
+    }
   }
 
   MaybeNotifyEligibilityChanged();

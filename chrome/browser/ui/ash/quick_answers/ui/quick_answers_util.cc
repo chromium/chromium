@@ -4,7 +4,10 @@
 
 #include "chrome/browser/ui/ash/quick_answers/ui/quick_answers_util.h"
 
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include <optional>
+#include <string_view>
+
+#include "base/i18n/language_tag.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -92,10 +95,16 @@ GURL GetDetailsUrlForQuery(const std::string& query) {
                 base::EscapeUrlEncodedData(query, /*use_plus=*/true));
   }
   auto query_text = base::EscapeUrlEncodedData(*remainder, /*use_plus=*/true);
-  auto device_language = base::i18n::GetLanguageSubtagUsingLanguageTag(
-      QuickAnswersState::Get()->application_locale());
-  auto translate_url = base::StringPrintf(kGoogleTranslateUrlTemplate,
-                                          device_language, query_text);
+  const auto& application_locale =
+      QuickAnswersState::Get()->application_locale();
+  std::optional<base::i18n::LanguageTag> device_language =
+      application_locale
+          ? std::optional(application_locale->WithLanguageSubtagOnly())
+          : std::nullopt;
+  auto translate_url = base::StringPrintf(
+      kGoogleTranslateUrlTemplate,
+      device_language ? device_language->tag_string() : std::string_view(),
+      query_text);
   return GURL(translate_url);
 }
 

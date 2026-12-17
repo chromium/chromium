@@ -10,6 +10,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/path_service.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
@@ -71,7 +72,8 @@ TEST_F(SpellCheckerTest, ShouldNotSetupBeforePrefsInitialized) {
   EXPECT_FALSE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
 
   fake_quick_answers_state()->SetSettingsEnabled(true);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_FALSE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -87,7 +89,8 @@ TEST_F(SpellCheckerTest, ShouldNotSetupIfFeatureDisabled) {
   // `SetSettingsEnabled` must be after `AsyncSetConsentStatus` as
   // `AsyncSetConsentStatus` changes enabled state.
   fake_quick_answers_state()->SetSettingsEnabled(false);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_FALSE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -101,7 +104,8 @@ TEST_F(SpellCheckerTest, ShouldResetOnFeatureDisabled) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_TRUE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -120,7 +124,8 @@ TEST_F(SpellCheckerTest, ShouldSetupIfShouldShowUserConsent) {
   // We should show user consent UI if consent status is kUnknown.
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kUnknown);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_TRUE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -135,7 +140,8 @@ TEST_F(SpellCheckerTest, ShouldResetOnUserConsentRejected) {
   // We should show user consent UI if consent status is kUnknown.
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kUnknown);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_TRUE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -154,7 +160,8 @@ TEST_F(SpellCheckerTest, ShouldNotSetupWithUnsupportedApplicationLocale) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("zh");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("zh"));
   fake_quick_answers_state()->SetPreferredLanguages("zh,en");
 
   EXPECT_FALSE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -168,7 +175,8 @@ TEST_F(SpellCheckerTest, ShouldSetupWithSupportedApplicationLocale) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_TRUE(spell_checker()->GetSpellcheckLanguagesForTesting().size());
@@ -182,7 +190,8 @@ TEST_F(SpellCheckerTest, ShouldFilterCountryCodeOfApplicationLocale) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en-US");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en-US"));
   fake_quick_answers_state()->SetPreferredLanguages("en-US,en-GB");
 
   EXPECT_EQ(spell_checker()->GetSpellcheckLanguagesForTesting().size(), 1u);
@@ -198,7 +207,8 @@ TEST_F(SpellCheckerTest, ShouldSetupWithPreferredLanguages) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es");
 
   EXPECT_EQ(spell_checker()->GetSpellcheckLanguagesForTesting().size(), 2u);
@@ -226,7 +236,8 @@ TEST_F(SpellCheckerTest, ShouldFilterUnsupportedPreferredLanguages) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,zh,es");
 
   EXPECT_EQ(spell_checker()->GetSpellcheckLanguagesForTesting().size(), 2u);
@@ -251,7 +262,8 @@ TEST_F(SpellCheckerTest, ShouldUseQuickAnswersDictionaryDirectory) {
   fake_quick_answers_state()->SetSettingsEnabled(true);
   fake_quick_answers_state()->AsyncSetConsentStatus(
       prefs::ConsentStatus::kAccepted);
-  fake_quick_answers_state()->SetApplicationLocale("en");
+  fake_quick_answers_state()->SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   fake_quick_answers_state()->SetPreferredLanguages("en,es,it");
 
   // Wait for the dictionary directory to be created.

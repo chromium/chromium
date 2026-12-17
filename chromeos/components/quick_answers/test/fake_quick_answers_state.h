@@ -10,6 +10,10 @@
 #include "base/types/expected.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 // TODO(b/340628526): Put this under quick_answers namespace.
 
 class FakeQuickAnswersState : public QuickAnswersState {
@@ -22,7 +26,7 @@ class FakeQuickAnswersState : public QuickAnswersState {
   ~FakeQuickAnswersState() override;
 
   void SetSettingsEnabled(bool enabled);
-  void SetApplicationLocale(const std::string& locale);
+  void SetApplicationLocale(const base::i18n::LanguageTag& locale);
   void SetPreferredLanguages(const std::string& preferred_languages);
   void OnPrefsInitialized();
   void SetDefinitionEligible(bool eligible);

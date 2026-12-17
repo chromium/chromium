@@ -14,6 +14,10 @@
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/components/quick_answers/utils/spell_check_language.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
@@ -44,7 +48,7 @@ class SpellChecker : public QuickAnswersStateObserver {
   // QuickAnswersStateObserver:
   void OnSettingsEnabled(bool enabled) override;
   void OnConsentStatusUpdated(prefs::ConsentStatus status) override;
-  void OnApplicationLocaleReady(const std::string& locale) override;
+  void OnApplicationLocaleReady(const base::i18n::LanguageTag& locale) override;
   void OnPreferredLanguagesChanged(
       const std::string& preferred_languages) override;
   void OnEligibilityChanged(bool eligible) override;

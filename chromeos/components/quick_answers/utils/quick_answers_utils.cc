@@ -4,11 +4,14 @@
 
 #include "chromeos/components/quick_answers/utils/quick_answers_utils.h"
 
+#include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/strings/escape.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/optional_util.h"
 #include "chromeos/components/quick_answers/utils/unit_conversion_constants.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -31,17 +34,25 @@ constexpr char kDictionaryQueryKeywordDE[] = "Definieren";
 }  // namespace
 
 // Get the best dictionary query keyword based on the language.
-const char* GetDictionaryQueryKeyword(const std::string& language) {
-  if (language == "es")
+const char* GetDictionaryQueryKeyword(const base::i18n::LanguageTag* language) {
+  if (!language) {
+    return kDictionaryQueryKeyword;
+  }
+  if (*language == base::i18n::GetKnownLanguageTag("es")) {
     return kDictionaryQueryKeywordES;
-  if (language == "it")
+  }
+  if (*language == base::i18n::GetKnownLanguageTag("it")) {
     return kDictionaryQueryKeywordIT;
-  if (language == "fr")
+  }
+  if (*language == base::i18n::GetKnownLanguageTag("fr")) {
     return kDictionaryQueryKeywordFR;
-  if (language == "pt")
+  }
+  if (*language == base::i18n::GetKnownLanguageTag("pt")) {
     return kDictionaryQueryKeywordPT;
-  if (language == "de")
+  }
+  if (*language == base::i18n::GetKnownLanguageTag("de")) {
     return kDictionaryQueryKeywordDE;
+  }
 
   return kDictionaryQueryKeyword;
 }
@@ -59,7 +70,8 @@ const PreprocessedOutput PreprocessRequest(const IntentInfo& intent_info) {
     case IntentType::kDictionary:
       processed_output.query = base::StringPrintf(
           kDictionaryQueryRewriteTemplate,
-          GetDictionaryQueryKeyword(intent_info.source_language),
+          GetDictionaryQueryKeyword(
+              base::OptionalToPtr(intent_info.source_language)),
           intent_info.intent_text.c_str());
       break;
     case IntentType::kTranslation:
@@ -88,8 +100,12 @@ std::string BuildKpEntityTitleText(const std::string& average_score,
 }
 
 std::string BuildTranslationTitleText(const IntentInfo& intent_info) {
-  auto locale_name = l10n_util::GetDisplayNameForLocale(
-      intent_info.source_language, intent_info.device_language, true);
+  std::u16string locale_name =
+      (intent_info.source_language && intent_info.device_language)
+          ? l10n_util::GetDisplayNameForLocale(*intent_info.source_language,
+                                               *intent_info.device_language,
+                                               /*is_for_ui=*/true)
+          : std::u16string();
   return l10n_util::GetStringFUTF8(IDS_QUICK_ANSWERS_TRANSLATION_TITLE_TEXT,
                                    base::UTF8ToUTF16(intent_info.intent_text),
                                    locale_name);

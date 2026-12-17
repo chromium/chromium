@@ -7,6 +7,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/test/scoped_feature_list.h"
@@ -93,22 +94,26 @@ TEST(QuickAnswersStateTest, IsEligible) {
   quick_answers_state.AddObserver(&observer);
   EXPECT_FALSE(QuickAnswersState::IsEligible());
 
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   EXPECT_TRUE(QuickAnswersState::IsEligible());
   EXPECT_TRUE(observer.is_eligible());
 
-  quick_answers_state.SetApplicationLocale("ja");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("ja"));
   EXPECT_FALSE(QuickAnswersState::IsEligible());
   EXPECT_FALSE(observer.is_eligible());
 
-  quick_answers_state.SetApplicationLocale("en-US");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en-US"));
   EXPECT_TRUE(QuickAnswersState::IsEligible());
   EXPECT_TRUE(observer.is_eligible());
 }
 
 TEST(QuickAnswersStateTest, IsEligibleObserverInit) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   FakeObserver observer;
   quick_answers_state.AddObserver(&observer);
@@ -119,7 +124,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, IsEligibleFeatureType) {
   chromeos::test::FakeMagicBoostState magic_boost_state;
   magic_boost_state.SetAvailability(true);
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   EXPECT_FALSE(QuickAnswersState::IsEligibleAs(
       QuickAnswersState::FeatureType::kQuickAnswers));
@@ -129,7 +135,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, IsEligibleFeatureType) {
 
 TEST(QuickAnswersStateTest, IsEnabled) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   FakeObserver observer;
   quick_answers_state.AddObserver(&observer);
@@ -149,7 +156,8 @@ TEST(QuickAnswersStateTest, IsEnabled) {
 
 TEST(QuickAnswersStateTest, EnabledButNotEligible) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("ja");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("ja"));
   quick_answers_state.SetSettingsEnabled(true);
 
   EXPECT_FALSE(QuickAnswersState::IsEnabled());
@@ -162,7 +170,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, MagicBoostStateEligibilityChanged) {
   chromeos::test::FakeMagicBoostState magic_boost_state;
   magic_boost_state.SetAvailability(false);
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   FakeObserver observer;
   quick_answers_state.AddObserver(&observer);
@@ -194,7 +203,8 @@ TEST(QuickAnswersStateTest, EnabledButKiosk) {
   user_session_test_environment.LogIn(user->GetAccountId());
 
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
   quick_answers_state.AsyncSetConsentStatus(
       quick_answers::prefs::ConsentStatus::kAccepted);
@@ -204,7 +214,8 @@ TEST(QuickAnswersStateTest, EnabledButKiosk) {
 
 TEST(QuickAnswersStateTest, IsEnabledObserverInit) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
   quick_answers_state.AsyncSetConsentStatus(
       quick_answers::prefs::ConsentStatus::kAccepted);
@@ -220,7 +231,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, IsEnabledUnderMagicBoost) {
   magic_boost_state.SetMagicBoostEnabled(true);
 
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
   EXPECT_FALSE(QuickAnswersState::IsEnabledAs(
       QuickAnswersState::FeatureType::kQuickAnswers));
@@ -246,7 +258,8 @@ TEST(QuickAnswersStateTest, IsEnabledAsMagicBoostUnderQuickAnswers) {
             QuickAnswersState::GetFeatureType());
 
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
   quick_answers_state.AsyncSetConsentStatus(
       quick_answers::prefs::ConsentStatus::kAccepted);
@@ -257,7 +270,8 @@ TEST(QuickAnswersStateTest, IsEnabledAsMagicBoostUnderQuickAnswers) {
 
 TEST(QuickAnswersStateTest, IsEnabledGatedByConsentStatus) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
   quick_answers_state.AsyncSetConsentStatus(
       quick_answers::prefs::ConsentStatus::kAccepted);
@@ -276,7 +290,8 @@ TEST(QuickAnswersStateTest, GetConsentStatus) {
   FakeObserver observer;
   FakeQuickAnswersState quick_answers_state;
   quick_answers_state.AddObserver(&observer);
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetSettingsEnabled(true);
 
   EXPECT_EQ(base::unexpected(QuickAnswersState::Error::kUninitialized),
@@ -306,7 +321,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, GetConsentStatusUnderMagicBoost) {
   FakeObserver observer;
   FakeQuickAnswersState quick_answers_state;
   quick_answers_state.AddObserver(&observer);
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   ASSERT_EQ(QuickAnswersState::FeatureType::kHmr,
             QuickAnswersState::GetFeatureType());
 
@@ -330,7 +346,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, GetConsentStatusUnderMagicBoost) {
 TEST_F(QuickAnswersStateWithMagicBoostTest, PendingUnderMagicBoost) {
   chromeos::test::FakeMagicBoostState magic_boost_state;
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   magic_boost_state.SetAvailability(true);
   magic_boost_state.AsyncWriteHMREnabled(true);
@@ -350,7 +367,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, PendingUnderMagicBoost) {
 TEST_F(QuickAnswersStateWithMagicBoostTest, PendingNotEnabledUnderMagicBoost) {
   chromeos::test::FakeMagicBoostState magic_boost_state;
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   magic_boost_state.SetAvailability(true);
   magic_boost_state.AsyncWriteConsentStatus(
@@ -376,7 +394,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, PendingNotEnabledUnderMagicBoost) {
 
 TEST(QuickAnswersStateTest, IsIntentEligible) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   EXPECT_FALSE(QuickAnswersState::IsIntentEligible(Intent::kDefinition))
       << "Expect false if a respective intent eligible value is not "
@@ -407,7 +426,8 @@ TEST(QuickAnswersStateTest, IsIntentEligible) {
 
 TEST(QuickAnswersStateTest, IsIntentEligibleGatedByGlobalEligible) {
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
   quick_answers_state.SetDefinitionEligible(true);
   quick_answers_state.SetTranslationEligible(true);
   quick_answers_state.SetUnitConversionEligible(true);
@@ -420,7 +440,8 @@ TEST(QuickAnswersStateTest, IsIntentEligibleGatedByGlobalEligible) {
       << "Precondition: intent is eligible";
 
   quick_answers_state.SetSettingsEnabled(false);
-  quick_answers_state.SetApplicationLocale("ja");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("ja"));
   ASSERT_FALSE(QuickAnswersState::IsEligible())
       << "Precondition: feature itself is ineligible";
   EXPECT_FALSE(QuickAnswersState::IsIntentEligible(Intent::kDefinition))
@@ -436,7 +457,8 @@ TEST_F(QuickAnswersStateWithMagicBoostTest, IsIntentEligibleUnderMagicBoost) {
   magic_boost_state.SetAvailability(true);
 
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   quick_answers_state.SetDefinitionEligible(false);
   quick_answers_state.SetTranslationEligible(false);
@@ -472,7 +494,8 @@ TEST_P(QuickAnswersStatePrefsConversionTest, TestPrefsConversion) {
   magic_boost_state.SetAvailability(true);
   magic_boost_state.SetMagicBoostEnabled(test_case.magic_boost_enabled);
   FakeQuickAnswersState quick_answers_state;
-  quick_answers_state.SetApplicationLocale("en");
+  quick_answers_state.SetApplicationLocale(
+      base::i18n::GetKnownLanguageTag("en"));
 
   magic_boost_state.AsyncWriteHMREnabled(test_case.hmr_enabled);
   magic_boost_state.AsyncWriteConsentStatus(test_case.hmr_consent_status);

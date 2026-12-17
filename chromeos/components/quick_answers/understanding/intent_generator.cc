@@ -4,14 +4,17 @@
 
 #include "chromeos/components/quick_answers/understanding/intent_generator.h"
 
+#include <algorithm>
 #include <optional>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/i18n/break_iterator.h"
 #include "base/i18n/case_conversion.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
-#include "base/strings/string_split.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/language_tag_list_helper.h"
+#include "base/i18n/tag_converters.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/components/quick_answers/quick_answers_model.h"
@@ -44,7 +47,8 @@ constexpr int kDefinitionIntentAndSelectionLengthDiffThreshold = 2;
 // Set of invalid characters for definition annonations.
 constexpr char kInvalidCharactersSet[] = "()[]{}<>_&|!";
 
-constexpr char kEnglishLanguage[] = "en";
+constexpr base::i18n::LanguageTag kEnglishLanguageTag =
+    base::i18n::GetKnownLanguageTag("en");
 
 std::optional<IntentType> ExtractEntity(
     const std::string& selected_text,
@@ -97,18 +101,15 @@ IntentType RewriteIntent(const std::string& selected_text,
   return intent;
 }
 
-bool IsPreferredLanguage(std::string_view detected_language) {
-  auto preferred_languages_list =
-      base::SplitString(QuickAnswersState::Get()->preferred_languages(), ",",
-                        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-
-  for (const std::string& locale : preferred_languages_list) {
-    if (base::i18n::GetLanguageSubtagUsingLanguageTag(locale) ==
-        detected_language) {
-      return true;
-    }
-  }
-  return false;
+bool IsPreferredLanguage(const base::i18n::LanguageTag& detected_language) {
+  const base::i18n::LanguageTag detected_base =
+      detected_language.WithLanguageSubtagOnly();
+  return std::ranges::any_of(
+      base::i18n::GetLanguageTagListFromString(
+          QuickAnswersState::Get()->preferred_languages()),
+      [&](const base::i18n::LanguageTag& tag) {
+        return tag.WithLanguageSubtagOnly() == detected_base;
+      });
 }
 
 // TODO(b/169370175): There is an issue with text classifier that
@@ -118,11 +119,13 @@ bool ShouldSkipDefinition(const std::string& text) {
   // Skip definition annotations if English is not device language or user
   // preferred language (Currently the text classifier only works with English
   // words).
-  auto device_language = base::i18n::GetLanguageSubtagUsingLanguageTag(
-      QuickAnswersState::Get()->application_locale());
-  if (device_language != kEnglishLanguage &&
-      !IsPreferredLanguage(kEnglishLanguage))
+  const auto& application_locale =
+      QuickAnswersState::Get()->application_locale();
+  if ((!application_locale ||
+       application_locale->WithLanguageSubtagOnly() != kEnglishLanguageTag) &&
+      !IsPreferredLanguage(kEnglishLanguageTag)) {
     return true;
+  }
 
   DCHECK(text.length());
   // Skip the query for definition annotation if the selected text contains
@@ -229,10 +232,12 @@ void IntentGenerator::CheckSpellingCallback(const QuickAnswersRequest& request,
   // Thus we filter out the words containing digits. We still fallback to the
   // text classifier for unit conversion intent.
   if (correctness && !HasDigits(request.selected_text)) {
+    const auto& application_locale =
+        QuickAnswersState::Get()->application_locale();
     std::move(complete_callback_)
         .Run(IntentInfo(request.selected_text, IntentType::kDictionary,
-                        QuickAnswersState::Get()->application_locale(),
-                        language));
+                        application_locale,
+                        base::i18n::GetLanguageTagFromString(language)));
 
     // Record intent source type and language for dictionary intent.
     RecordDictionaryIntentSource(DictionaryIntentSource::kHunspell);
@@ -260,8 +265,11 @@ void IntentGenerator::LoadModelCallback(const QuickAnswersRequest& request,
         TextAnnotationRequest::New();
 
     text_annotation_request->text = request.selected_text;
-    text_annotation_request->default_locales =
+    const auto& application_locale =
         QuickAnswersState::Get()->application_locale();
+    CHECK(application_locale);
+    text_annotation_request->default_locales =
+        std::string(application_locale->tag_string());
     text_annotation_request->trigger_dictionary_on_beginner_words = true;
 
     text_classifier_->Annotate(
@@ -296,18 +304,21 @@ void IntentGenerator::AnnotationCallback(
       MaybeGenerateTranslationIntent(request);
       return;
     }
+    const auto& application_locale =
+        QuickAnswersState::Get()->application_locale();
     std::move(complete_callback_)
         .Run(IntentInfo(
             entity_str,
             RewriteIntent(request.selected_text, entity_str, *intent_type),
-            QuickAnswersState::Get()->application_locale()));
+            application_locale));
 
     // Record intent source type and language for dictionary intent.
     if (*intent_type == IntentType::kDictionary) {
       RecordDictionaryIntentSource(DictionaryIntentSource::kTextClassifier);
       // Record the English language since currently the text classifier only
       // works with English words.
-      RecordDictionaryIntentLanguage(kEnglishLanguage);
+      RecordDictionaryIntentLanguage(
+          std::string(kEnglishLanguageTag.tag_string()));
     }
     return;
   }
@@ -328,7 +339,7 @@ void IntentGenerator::MaybeGenerateTranslationIntent(
   // Don't generate translation intent if no device language is provided or the
   // length of selected text is above the threshold. Returns unknown intent
   // type.
-  if (QuickAnswersState::Get()->application_locale().empty() ||
+  if (!QuickAnswersState::Get()->application_locale() ||
       request.selected_text.length() > kTranslationTextLengthThreshold) {
     std::move(complete_callback_)
         .Run(IntentInfo(request.selected_text, IntentType::kUnknown));
@@ -348,22 +359,26 @@ void IntentGenerator::LanguageDetectorCallback(
     std::optional<std::string> detected_locale) {
   language_detector_.reset();
 
-  auto device_language = base::i18n::GetLanguageSubtagUsingLanguageTag(
-      QuickAnswersState::Get()->application_locale());
-  auto detected_language = detected_locale.has_value()
-                               ? base::i18n::GetLanguageSubtagUsingLanguageTag(
-                                     detected_locale.value())
-                               : std::string();
+  const auto& application_locale =
+      QuickAnswersState::Get()->application_locale();
+  std::optional<base::i18n::LanguageTag> detected_tag =
+      detected_locale.has_value()
+          ? base::i18n::GetLanguageTagFromString(detected_locale.value())
+          : std::nullopt;
 
   // Generate translation intent if the detected language is different to the
   // system language and is not one of the preferred languages.
   // Skip translation if the source or target languages are not supported.
-  if (!detected_language.empty() && detected_language != device_language &&
-      !IsPreferredLanguage(detected_language) &&
-      AreTranslationLanguagesSupported(detected_language, device_language)) {
+  if (application_locale && detected_tag && !detected_tag->IsUndefined() &&
+      detected_tag->WithLanguageSubtagOnly() !=
+          application_locale->WithLanguageSubtagOnly() &&
+      !IsPreferredLanguage(*detected_tag) &&
+      AreTranslationLanguagesSupported(detected_tag->language_subtag(),
+                                       application_locale->language_subtag())) {
     std::move(complete_callback_)
         .Run(IntentInfo(request.selected_text, IntentType::kTranslation,
-                        device_language, detected_language));
+                        application_locale->WithLanguageSubtagOnly(),
+                        detected_tag->WithLanguageSubtagOnly()));
     return;
   }
 

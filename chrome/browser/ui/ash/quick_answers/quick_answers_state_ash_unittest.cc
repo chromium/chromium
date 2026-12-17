@@ -4,10 +4,13 @@
 
 #include "chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.h"
 
+#include <optional>
+
 #include "ash/constants/ash_pref_names.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "base/check.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/ash/quick_answers/test/chrome_quick_answers_test_base.h"
@@ -50,7 +53,7 @@ class TestQuickAnswersStateObserver : public QuickAnswersStateObserver {
     consent_status_ = status;
   }
   void OnApplicationLocaleReady(
-      const std::string& application_locale) override {
+      const base::i18n::LanguageTag& application_locale) override {
     application_locale_ = application_locale;
   }
   void OnPreferredLanguagesChanged(
@@ -62,7 +65,9 @@ class TestQuickAnswersStateObserver : public QuickAnswersStateObserver {
 
   bool settings_enabled() const { return settings_enabled_; }
   ConsentStatus consent_status() const { return consent_status_; }
-  const std::string& application_locale() const { return application_locale_; }
+  const std::optional<base::i18n::LanguageTag>& application_locale() const {
+    return application_locale_;
+  }
   const std::string& preferred_languages() const {
     return preferred_languages_;
   }
@@ -72,7 +77,7 @@ class TestQuickAnswersStateObserver : public QuickAnswersStateObserver {
  private:
   bool settings_enabled_ = false;
   ConsentStatus consent_status_ = ConsentStatus::kUnknown;
-  std::string application_locale_;
+  std::optional<base::i18n::LanguageTag> application_locale_;
   std::string preferred_languages_;
   bool is_eligible_ = false;
   bool prefs_initialized_ = false;
@@ -128,13 +133,14 @@ class QuickAnswersStateAshEnabledTest : public QuickAnswersStateAshTest {
 TEST_F(QuickAnswersStateAshTest, InitObserver) {
   EXPECT_FALSE(QuickAnswersState::IsEnabled());
   EXPECT_EQ(QuickAnswersState::GetConsentStatus(), ConsentStatus::kUnknown);
-  EXPECT_EQ(QuickAnswersState::Get()->application_locale(), std::string());
+  EXPECT_FALSE(QuickAnswersState::Get()->application_locale().has_value());
 
   prefs()->SetBoolean(quick_answers::prefs::kQuickAnswersEnabled, true);
   prefs()->SetInteger(quick_answers::prefs::kQuickAnswersConsentStatus,
                       ConsentStatus::kAccepted);
-  const std::string application_locale = "en-US";
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  const auto application_locale = base::i18n::GetKnownLanguageTag("en-US");
+  prefs()->SetString(language::prefs::kApplicationLocale,
+                     std::string(application_locale.tag_string()));
 
   EXPECT_TRUE(QuickAnswersState::IsEnabled());
   EXPECT_EQ(QuickAnswersState::GetConsentStatus(), ConsentStatus::kAccepted);
@@ -246,13 +252,14 @@ TEST_F(QuickAnswersStateAshTest, UpdateUnitConversionEnabled) {
 TEST_F(QuickAnswersStateAshTest, NotifyApplicationLocaleReady) {
   QuickAnswersState::Get()->AddObserver(observer());
 
-  EXPECT_TRUE(QuickAnswersState::Get()->application_locale().empty());
-  EXPECT_TRUE(observer()->application_locale().empty());
+  EXPECT_FALSE(QuickAnswersState::Get()->application_locale().has_value());
+  EXPECT_FALSE(observer()->application_locale().has_value());
 
-  const std::string application_locale = "en-US";
+  const auto application_locale = base::i18n::GetKnownLanguageTag("en-US");
 
   // The observer class should get an notification when the pref value changes.
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  prefs()->SetString(language::prefs::kApplicationLocale,
+                     std::string(application_locale.tag_string()));
   EXPECT_EQ(QuickAnswersState::Get()->application_locale(), application_locale);
   EXPECT_EQ(observer()->application_locale(), application_locale);
 

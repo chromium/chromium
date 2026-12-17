@@ -64,6 +64,7 @@ source_set("unit_tests") {
     ":search",
     "//ash/public/cpp:test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser/ash/lobster",
     "//chrome/browser/ash/lobster:test_support",

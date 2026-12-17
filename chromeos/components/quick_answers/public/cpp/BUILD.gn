@@ -19,6 +19,7 @@ source_set("cpp") {
   deps = [
     ":constants",
     "//base",
+    "//base/i18n:language_tag",
     "//chromeos/components/kiosk",
     "//chromeos/components/magic_boost/public/cpp",
     "//chromeos/components/quick_answers/public/cpp:prefs",
