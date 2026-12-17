@@ -210,7 +210,7 @@ public final class ServiceTabLauncherTest {
                 () ->
                         ServiceTabLauncher.launchTab(
                                 0,
-                                ProfileManager.getLastUsedRegularProfile(),
+                                mActivityTestRule.getProfile(/* incognito= */ false),
                                 new GURL(targetUrl),
                                 WindowOpenDisposition.NEW_FOREGROUND_TAB,
                                 "",
@@ -256,7 +256,7 @@ public final class ServiceTabLauncherTest {
                 () ->
                         ServiceTabLauncher.launchTab(
                                 0,
-                                ProfileManager.getLastUsedRegularProfile(),
+                                mActivityTestRule.getProfile(/* incognito= */ false),
                                 new GURL(targetUrl),
                                 WindowOpenDisposition.NEW_FOREGROUND_TAB,
                                 "",
@@ -334,7 +334,7 @@ public final class ServiceTabLauncherTest {
         Origin initiatorOrigin = Origin.create(new GURL(INITIATOR_URL));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile regularProfile = ProfileManager.getLastUsedRegularProfile();
+                    Profile regularProfile = mActivityTestRule.getProfile(/* incognito= */ false);
                     Profile ephemeralCctProfile =
                             regularProfile.getOrCreateOffTheRecordProfile(
                                     OtrProfileId.createUnique("CCT:Ephemeral"));
@@ -417,8 +417,7 @@ public final class ServiceTabLauncherTest {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
                         Profile primaryIncognitoProfile =
-                                ProfileManager.getLastUsedRegularProfile()
-                                        .getOrCreatePrimaryOtrProfile();
+                                mActivityTestRule.getProfile(/* incognito= */ true);
                         ServiceTabLauncher.launchTab(
                                 0,
                                 primaryIncognitoProfile,

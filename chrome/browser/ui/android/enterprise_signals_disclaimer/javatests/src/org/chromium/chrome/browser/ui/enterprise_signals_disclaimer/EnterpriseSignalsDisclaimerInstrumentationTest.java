@@ -189,7 +189,7 @@ public class EnterpriseSignalsDisclaimerInstrumentationTest {
     private StartupEnterpriseSignalsDisclaimerController createController() {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    final var profile = ProfileManager.getLastUsedRegularProfile();
+                    final var profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     return new StartupEnterpriseSignalsDisclaimerController(
                             IdentityServicesProvider.get().getSigninManager(profile),
                             activity(),
@@ -358,7 +358,8 @@ public class EnterpriseSignalsDisclaimerInstrumentationTest {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         ManagedBrowserUtils.hasUserAcceptedAccountManagement(
-                                ProfileManager.getLastUsedRegularProfile(), account.getGaiaId()));
+                                mActivityTestRule.getProfile(/* incognito= */ false),
+                                account.getGaiaId()));
     }
 
     private void acceptDisclaimerForAccount(CoreAccountInfo account) {
