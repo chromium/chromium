@@ -261,6 +261,23 @@ TEST_F(CodecImageTest, FrontBufferRenderingFailsIfBackBufferRenderingFailed) {
   ASSERT_FALSE(i->RenderToFrontBuffer());
 }
 
+// FrameInfoHelper holds back later frames until a frame's info is reported, so
+// a failed front buffer update must still report it, as unknown.
+TEST_F(CodecImageTest, FailedFrontBufferUpdateReportsNoFrameInfo) {
+  auto i = NewImage(kTextureOwner);
+  EXPECT_CALL(*codec_buffer_wait_coordinator_->texture_owner(),
+              UpdateTexImage(false))
+      .WillOnce(Return(false));
+  EXPECT_CALL(*this, OnFrameInfoReady(Eq(std::nullopt), Eq(std::nullopt)));
+  EXPECT_FALSE(i->RenderToFrontBuffer());
+  testing::Mock::VerifyAndClearExpectations(this);
+
+  // The buffer stays in the front buffer and doesn't report frame info again.
+  EXPECT_CALL(*this, OnFrameInfoReady(_, _)).Times(0);
+  EXPECT_TRUE(i->RenderToFrontBuffer());
+  i = nullptr;
+}
+
 TEST_F(CodecImageTest, RenderToFrontBufferDoesNotBindTexture) {
   GLuint pre_bound_texture = 0;
   glGenTextures(1, &pre_bound_texture);

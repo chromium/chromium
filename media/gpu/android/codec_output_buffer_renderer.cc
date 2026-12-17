@@ -109,6 +109,12 @@ bool CodecOutputBufferRenderer::RenderToTextureOwnerFrontBuffer() {
   if (!codec_buffer_wait_coordinator_->texture_owner()->UpdateTexImage(
           /*discard=*/false)) {
     if (base::FeatureList::IsEnabled(kHandleUpdateTexImageFailures)) {
+      // The buffer stays in the front buffer, so this was the only chance to
+      // report its frame info. Report none, so that FrameInfoHelper doesn't
+      // hold back every later frame waiting for it.
+      if (frame_info_callback_) {
+        std::move(frame_info_callback_).Run(std::nullopt, std::nullopt);
+      }
       return false;
     }
   }
