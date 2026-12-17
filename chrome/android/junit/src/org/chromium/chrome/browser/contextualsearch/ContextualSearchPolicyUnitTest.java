@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -28,7 +29,8 @@ import org.chromium.components.user_prefs.UserPrefs;
 /** Tests for {@link ContextualSearchPolicy} verifying desktop disable logic. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ContextualSearchPolicyUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
@@ -70,29 +72,11 @@ public class ContextualSearchPolicyUnitTest {
     }
 
     @Test
-    public void testIsContextualSearchEnabled_Desktop_PrefEnabled() {
+    public void testIsContextualSearchEnabled_Desktop() {
+        // Desktop platforms short-circuit before reading Pref.CONTEXTUAL_SEARCH_ENABLED, so
+        // contextual search is always disabled regardless of the pref state (enabled, disabled,
+        // or uninitialized).
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        when(mPrefService.getString(Pref.CONTEXTUAL_SEARCH_ENABLED)).thenReturn("true");
-
-        assertFalse(ContextualSearchPolicy.isContextualSearchEnabled(mProfile));
-        assertTrue(ContextualSearchPolicy.isContextualSearchDisabled(mProfile));
-        assertFalse(ContextualSearchPolicy.isContextualSearchUninitialized(mProfile));
-    }
-
-    @Test
-    public void testIsContextualSearchEnabled_Desktop_PrefDisabled() {
-        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        when(mPrefService.getString(Pref.CONTEXTUAL_SEARCH_ENABLED)).thenReturn("false");
-
-        assertFalse(ContextualSearchPolicy.isContextualSearchEnabled(mProfile));
-        assertTrue(ContextualSearchPolicy.isContextualSearchDisabled(mProfile));
-        assertFalse(ContextualSearchPolicy.isContextualSearchUninitialized(mProfile));
-    }
-
-    @Test
-    public void testIsContextualSearchEnabled_Desktop_PrefUninitialized() {
-        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        when(mPrefService.getString(Pref.CONTEXTUAL_SEARCH_ENABLED)).thenReturn("");
 
         assertFalse(ContextualSearchPolicy.isContextualSearchEnabled(mProfile));
         assertTrue(ContextualSearchPolicy.isContextualSearchDisabled(mProfile));
