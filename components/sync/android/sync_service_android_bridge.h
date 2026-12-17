@@ -12,6 +12,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "components/sync/android/jni_headers/SyncService_shared_jni.h"
 #include "components/sync/service/sync_service_observer.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 
@@ -109,11 +110,11 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
 namespace jni_zero {
 
 template <>
-inline syncer::SyncService* FromJniType<syncer::SyncService*>(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
-  return syncer::SyncServiceAndroidBridge::FromJavaObject(obj);
-}
+struct FromJniTrait<syncer::SyncService*, JSyncService> {
+  static syncer::SyncService* Convert(JavaRef<JSyncService> obj) {
+    return syncer::SyncServiceAndroidBridge::FromJavaObject(obj);
+  }
+};
 
 }  // namespace jni_zero
 

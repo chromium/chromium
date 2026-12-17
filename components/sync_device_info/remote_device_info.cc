@@ -162,8 +162,8 @@ std::vector<RemoteDeviceInfo> GetRemoteDeviceInfoSortedList(
 #if BUILDFLAG(IS_ANDROID)
 namespace jni_zero {
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<syncer::RemoteDeviceInfo>(
+ScopedJavaLocalRef<JRemoteDeviceInfo>
+ToJniTrait<JRemoteDeviceInfo, syncer::RemoteDeviceInfo>::Convert(
     JNIEnv* env,
     const syncer::RemoteDeviceInfo& input) {
   return syncer::Java_RemoteDeviceInfo_Constructor(

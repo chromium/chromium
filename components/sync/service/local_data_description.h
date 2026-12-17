@@ -14,6 +14,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/scoped_java_ref.h"
+#include "components/sync/android/jni_headers/LocalDataDescription_shared_jni.h"
 #endif
 
 namespace syncer {
@@ -155,11 +156,13 @@ base::android::ScopedJavaLocalRef<jobject> ConvertToJavaLocalDataDescription(
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<syncer::LocalDataDescription>(
-    JNIEnv* env,
-    const syncer::LocalDataDescription& input) {
-  return syncer::ConvertToJavaLocalDataDescription(env, input);
-}
+struct ToJniTrait<JLocalDataDescription, syncer::LocalDataDescription> {
+  static ScopedJavaLocalRef<JLocalDataDescription> Convert(
+      JNIEnv* env,
+      const syncer::LocalDataDescription& input) {
+    return syncer::ConvertToJavaLocalDataDescription(env, input);
+  }
+};
 
 }  // namespace jni_zero
 #endif

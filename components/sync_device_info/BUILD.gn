@@ -61,7 +61,7 @@ static_library("sync_device_info") {
 
   if (is_android) {
     sources += [ "local_device_info_util_android.cc" ]
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_chromeos) {

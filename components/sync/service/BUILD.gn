@@ -136,8 +136,8 @@ static_library("service") {
       "../android/sync_service_android_bridge.cc",
       "../android/sync_service_android_bridge.h",
     ]
+    public_deps += [ "../android:jni_headers" ]
     deps += [
-      "../android:jni_headers",
       "//components/password_manager/core/browser:split_stores_and_local_upm",
     ]
   }

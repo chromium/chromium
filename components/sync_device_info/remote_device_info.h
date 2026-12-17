@@ -14,6 +14,7 @@
 #include "components/sync_device_info/device_info.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/sync_device_info/jni_headers/RemoteDeviceInfo_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -76,9 +77,11 @@ std::vector<RemoteDeviceInfo> GetRemoteDeviceInfoSortedList(
 namespace jni_zero {
 
 template <>
-ScopedJavaLocalRef<jobject> ToJniType<syncer::RemoteDeviceInfo>(
-    JNIEnv* env,
-    const syncer::RemoteDeviceInfo& input);
+struct ToJniTrait<JRemoteDeviceInfo, syncer::RemoteDeviceInfo> {
+  static ScopedJavaLocalRef<JRemoteDeviceInfo> Convert(
+      JNIEnv* env,
+      const syncer::RemoteDeviceInfo& input);
+};
 
 }  // namespace jni_zero
 #endif

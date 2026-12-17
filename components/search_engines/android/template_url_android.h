@@ -9,6 +9,7 @@
 
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
+#include "components/search_engines/android/jni_headers/TemplateUrl_shared_jni.h"
 #include "components/search_engines/template_url.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -22,24 +23,29 @@ TemplateURL* ToTemplateURL(
 
 namespace jni_zero {
 template <>
-inline TemplateURL* FromJniType<TemplateURL*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_template_url) {
-  return ToTemplateURL(env, j_template_url);
-}
+struct FromJniTrait<TemplateURL*, JTemplateUrl> {
+  static TemplateURL* Convert(JNIEnv* env,
+                              JavaRef<JTemplateUrl> j_template_url) {
+    return ToTemplateURL(env, j_template_url);
+  }
+};
 
 template <>
-inline const TemplateURL* FromJniType<const TemplateURL*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_template_url) {
-  return ToTemplateURL(env, j_template_url);
-}
+struct FromJniTrait<const TemplateURL*, JTemplateUrl> {
+  static const TemplateURL* Convert(JNIEnv* env,
+                                    JavaRef<JTemplateUrl> j_template_url) {
+    return ToTemplateURL(env, j_template_url);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
-                                             const TemplateURL* template_url) {
-  return CreateTemplateUrlAndroid(env, template_url);
-}
+struct ToJniTrait<JTemplateUrl, TemplateURL> {
+  static ScopedJavaLocalRef<JTemplateUrl> Convert(
+      JNIEnv* env,
+      const TemplateURL& template_url) {
+    return CreateTemplateUrlAndroid(env, &template_url);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_SEARCH_ENGINES_ANDROID_TEMPLATE_URL_ANDROID_H_
