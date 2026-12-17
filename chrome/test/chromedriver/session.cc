@@ -20,6 +20,7 @@
 #include "chrome/test/chromedriver/logging.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
 #include "chrome/test/chromedriver/net/timeout.h"
+#include "chrome/test/chromedriver/session_abort_controller.h"
 
 namespace {
 
@@ -256,6 +257,12 @@ void Session::HandleMessagesAndTerminateIfNecessary() {
   if (!session || !session->web_socket_url) {
     return;
   }
+
+  // Mark the session thread as busy. The command thread aborts the browser
+  // transport if session teardown starts while event handling blocks.
+  // The object keeps its own reference to the controller, because Terminate()
+  // can delete the session before this function returns.
+  ScopedSessionCommand scoped_session_command(session->abort_controller);
 
   Status status = session->chrome->Client()->HandleReceivedEvents();
 

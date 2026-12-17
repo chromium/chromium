@@ -9942,6 +9942,65 @@ class PureBidiTest(ChromeDriverBaseTestWithWebServer):
     )
     self.assertEqual('provided', response['result']['value'])
 
+  def testSessionEndDuringBlockedNavigation(self):
+    """Tests that session.end finishes while a blocked navigation holds the
+    session thread in HandleMessagesAndTerminateIfNecessary()."""
+    image_url = 'http://image.test/image'
+    target_url = 'http://target.test/'
+    conn = self.createWebSocketConnection()
+    conn.SendCommand(self.createSessionNewCommand())
+    # If ChromeDriver does not abort the blocked session thread, session.end
+    # waits and hits this timeout.
+    conn.SetTimeout(15)
+    context_id = self.getContextId(conn, 0)
+    # The intercepts provide the responses. Thus the test needs no servers for
+    # the two hosts.
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [image_url, target_url])
+
+    # The blocked image request keeps the load event of the first page
+    # pending.
+    conn.SendCommand(
+      {
+        'method': 'browsingContext.navigate',
+        'params': {
+          'context': context_id,
+          'url': 'data:text/html,<img src="%s">' % image_url,
+          'wait': 'none',
+        },
+      }
+    )
+    image_request = _WaitForBlockedRequest(
+      conn, 'network.beforeRequestSent', image_url
+    )
+    conn.PostCommand(
+      {
+        'method': 'browsingContext.navigate',
+        'params': {
+          'context': context_id,
+          'url': target_url,
+          'wait': 'complete',
+        },
+      }
+    )
+    _WaitForBlockedRequest(conn, 'network.beforeRequestSent', target_url)
+    # Let the load event of the first page fire while the navigation waits.
+    conn.SendCommand(
+      {
+        'method': 'network.provideResponse',
+        'params': {
+          'request': image_request,
+          'statusCode': 200,
+          'body': {'type': 'string', 'value': ''},
+        },
+      }
+    )
+    # Let ChromeDriver handle the load event and block the session thread.
+    time.sleep(1)
+    conn.SendCommand({'method': 'session.end', 'params': {}})
+    # Verify that the ended session's WebSocket is closed.
+    with self.assertRaises(chromedriver.WebSocketConnectionClosedException):
+      conn.SendCommand({'method': 'browsingContext.getTree', 'params': {}})
+
   def testStatusInActiveSession(self):
     conn = self.createWebSocketConnection()
     conn.SendCommand(self.createSessionNewCommand())

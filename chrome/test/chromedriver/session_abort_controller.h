@@ -10,9 +10,9 @@
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 
-// Lets the command thread wake a Classic command that blocks the session
-// thread in SyncWebSocket::ReceiveNextMessage(). The command thread and the
-// session thread share one instance for each session. All methods are
+// Lets the command thread wake a command or event-polling task that blocks the
+// session thread in SyncWebSocket::ReceiveNextMessage(). The command thread
+// and the session thread share one instance for each session. All methods are
 // thread-safe.
 //
 // The controller aborts the browser transport only if a command runs on the

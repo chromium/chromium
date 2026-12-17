@@ -1607,9 +1607,9 @@ void HttpHandler::AbortRunningCommand(const std::string& session_id) {
   if (it == session_thread_map_.end()) {
     return;
   }
-  // If a Classic command waits for a CDP message on the session thread, the
-  // Quit command cannot start. Abort the browser transport to wake that
-  // command. If the session thread is idle, the transport stays open and the
+  // If a command or event-polling task waits for a CDP message on the session
+  // thread, the Quit command cannot start. Abort the browser transport to wake
+  // that task. If the session thread is idle, the transport stays open and the
   // Quit command closes the browser gracefully.
   if (it->second->abort_controller()->AbortRunningCommand()) {
     VLOG(0) << "Aborted the running command of the session " << session_id

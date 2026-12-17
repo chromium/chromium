@@ -233,9 +233,9 @@ void ExecuteQuitAll(const Command& quit_command,
   base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
   for (auto iter = session_thread_map->begin();
        iter != session_thread_map->end(); ++iter) {
-    // Wake a Classic command that blocks the session thread. Without this,
-    // the Quit command waits in the task queue of that thread, and the
-    // shutdown reaches the timeout below.
+    // Wake a command or event-polling task that blocks the session thread.
+    // Without this, the Quit command waits in the task queue of that thread,
+    // and the shutdown reaches the timeout below.
     iter->second->abort_controller()->AbortRunningCommand();
     quit_command.Run(
         params, iter->first,

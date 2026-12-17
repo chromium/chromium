@@ -609,9 +609,9 @@ std::optional<BidiRouter::SessionEntry> BidiRouter::RemoveSession(
 
   if (session.pending_end_channel_id != 0) {
     // The session ended before the "session.end" command returned its result.
-    // This occurs if the teardown aborted a Classic command: that command
-    // deletes the session, and the Quit command finds no session. Send the
-    // response now, before the connections are closed.
+    // This occurs if the teardown aborted a command or event-polling task:
+    // that task deletes the session, and the Quit command finds no session.
+    // Send the response now, before the connections are closed.
     auto connection_it = connections_.find(session.pending_end_channel_id);
     if (connection_it != connections_.end()) {
       SendResponse(connection_it->second.key, session.pending_end_command_id,
