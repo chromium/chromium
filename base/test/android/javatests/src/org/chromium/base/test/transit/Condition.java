@@ -193,6 +193,8 @@ public abstract class Condition {
      * check().
      */
     public final ConditionStatus check() throws Exception {
+        onBeforeCheck();
+
         // If any Supplier is missing a value, the Condition can't be checked yet.
         ConditionStatus status = checkDependentSuppliers();
         if (status != null) {
@@ -202,6 +204,9 @@ public abstract class Condition {
         // Call the subclass' checkWithSuppliers().
         return checkWithSuppliers();
     }
+
+    /** Hook called at the start of {@link #check()}, before dependent suppliers are evaluated. */
+    void onBeforeCheck() {}
 
     private @Nullable ConditionStatus checkDependentSuppliers() {
         if (mDependentSuppliers == null) {

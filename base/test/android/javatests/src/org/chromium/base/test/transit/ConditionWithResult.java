@@ -31,8 +31,8 @@ public abstract class ConditionWithResult<ResultT> extends Condition
     }
 
     /**
-     * @return the result of the Condition (View, Activity, etc.), or null if the Condition is not
-     *     fulfilled.
+     * @return the result of the Condition (View, Activity, etc.), or null if no result was
+     *     supplied.
      * @throws AssertionError if any of:
      *     <pre>
      *     1) the Condition was neither bound to a ConditionalState nor to a Transition
@@ -63,11 +63,14 @@ public abstract class ConditionWithResult<ResultT> extends Condition
 
     // Condition implementation
     @Override
+    final void onBeforeCheck() {
+        mResult = null;
+    }
+
+    @Override
     protected final ConditionStatus checkWithSuppliers() throws Exception {
         ConditionStatusWithResult<ResultT> statusWithResult = resolveWithSuppliers();
-        if (statusWithResult.getResult() != null) {
-            mResult = statusWithResult.getResult();
-        }
+        mResult = statusWithResult.getResult();
         return statusWithResult.getStatus();
     }
 
