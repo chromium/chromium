@@ -186,9 +186,6 @@ build_webui("build") {
     "components/quick_start_pin.ts",
     "components/security_token_pin.ts",
     "components/throbber_notice.ts",
-
-    # Conditional
-    "debug/quick_start_debugger.ts",
   ]
 
   ts_files = [

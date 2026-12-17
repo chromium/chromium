@@ -188,9 +188,6 @@ constexpr char kArcPlaystoreCSSPath[] = "arc_support/playstore.css";
 constexpr char kArcPlaystoreJSPath[] = "arc_support/playstore.js";
 constexpr char kArcPlaystoreLogoPath[] = "arc_support/icon/playstore.svg";
 constexpr char kDebuggerMJSPath[] = "debug/debug.js";
-constexpr char kQuickStartDebuggerPath[] = "debug/quick_start_debugger.js";
-constexpr char kQuickStartDebuggerHtmlPath[] =
-    "debug/quick_start_debugger.html.js";
 
 constexpr char kProductLogoPath[] = "product-logo.png";
 constexpr char kTestAPIJsMPath[] = "test_api/test_api.js";
@@ -247,8 +244,6 @@ void AddDebuggerResources(content::WebUIDataSource* source) {
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   const bool dev_overlay_enabled =
       command_line->HasSwitch(switches::kShowOobeDevOverlay);
-  const bool quick_start_debugger_enabled =
-      command_line->HasSwitch(switches::kShowOobeQuickStartDebugger);
   // Enable for ChromeOS-on-linux for developers and test images.
   if (dev_overlay_enabled && base::SysInfo::IsRunningOnChromeOS()) {
     LOG(WARNING) << "OOBE Debug overlay can only be used on test images";
@@ -258,15 +253,6 @@ void AddDebuggerResources(content::WebUIDataSource* source) {
   source->AddResourcePath(kDebuggerMJSPath, dev_overlay_enabled
                                                 ? IDR_OOBE_DEBUG_DEBUG_JS
                                                 : IDR_OOBE_DEBUG_NO_DEBUG_JS);
-
-  source->AddResourcePath(kQuickStartDebuggerPath,
-                          quick_start_debugger_enabled
-                              ? IDR_OOBE_DEBUG_QUICK_START_DEBUGGER_JS
-                              : IDR_OOBE_DEBUG_NO_DEBUG_JS);
-  if (quick_start_debugger_enabled) {
-    source->AddResourcePath(kQuickStartDebuggerHtmlPath,
-                            IDR_OOBE_DEBUG_QUICK_START_DEBUGGER_HTML_JS);
-  }
 }
 
 void AddTestAPIResources(content::WebUIDataSource* source) {
@@ -788,8 +774,6 @@ void OobeUI::AddOobeComponents(const PrefService& local_state,
       base::MakeFixedFlatSet<std::string_view>({
           "debug/debug.js",
           "debug/no_debug.js",
-          "debug/quick_start_debugger.js",
-          "debug/quick_start_debugger.html.js",
           "components/oobe_vars/oobe_custom_vars.css.js",
           "components/oobe_vars/oobe_custom_vars_remora.css.js",
           "test_api/no_test_api.js",

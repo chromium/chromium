@@ -1019,10 +1019,6 @@ inline constexpr char kShowLoginDevOverlay[] = "show-login-dev-overlay";
 // testing. Limited to ChromeOS-on-linux and test images only.
 inline constexpr char kShowOobeDevOverlay[] = "show-oobe-dev-overlay";
 
-// Enables the QuickStart debugger in OOBE which mimics an Android phone.
-inline constexpr char kShowOobeQuickStartDebugger[] =
-    "show-oobe-quick-start-debugger";
-
 // Draws a circle at each touch point, similar to the Android OS developer
 // option "Show taps".
 inline constexpr char kShowTaps[] = "show-taps";
