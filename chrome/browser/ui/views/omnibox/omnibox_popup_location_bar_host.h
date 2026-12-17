@@ -63,6 +63,8 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   bool CompletedFirstVisuallyNonEmptyPaint() override;
   // No-op: the content fills LocationBarView, so it caches no content height.
   void ResetContentHeightForTabSwitch() override {}
+  // Blurs the omnibox, as `OnViewBlurred()` does, and clears views focus from
+  // the content.
   void DeactivateAndKillFocus() override;
   // Never defers: the content has no window of its own.
   bool DeferReshowPopup() override;
@@ -87,6 +89,14 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   // is deactivated (on Linux, once activation settles; see
   // `BlurIfWindowInactive()`).
   void OnViewBlurred(views::View* observed_view) override;
+  // Clears views focus that lands on the content while it's hidden.
+  void OnViewFocused(views::View* observed_view) override;
+
+  // Runs the task that `BlurForFocusLoss()` posts after a deactivation blurs
+  // the omnibox, so tests can set up the focus state it sees.
+  void StoreLocationBarForReactivationForTesting() {
+    StoreLocationBarForReactivation();
+  }
 
  private:
   // Returns the top-level widget of `LocationBarView`, or null if there is
@@ -95,8 +105,14 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   // Sizes the content to `LocationBarView`'s local bounds and keeps it above
   // the location bar's other children.
   void UpdateLayout();
+  // Blurs the omnibox if it's still focused while views focus is outside it.
+  void BlurIfFocusLeftOmnibox();
+  // Runs the Full popup's blur sequence for views focus leaving the omnibox.
+  void BlurForFocusLoss();
   // Clears views focus and stored focus from the content.
   void ClearFocusFromContent();
+  // Clears views focus from the content if it's still focused while hidden.
+  void ClearFocusFromHiddenContent();
   // True while views focus is on LocationBarView (the Full WebUI focus proxy
   // that `LocationBarView::FocusLocation()` moves through) or inside the
   // content, and false once focus has moved elsewhere (including to another
@@ -105,7 +121,8 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   bool IsViewsFocusInOmnibox() const;
   // Replaces `content_` as the stored focus view with `LocationBarView` after
   // a deactivation blurred the omnibox, so `FocusManager`'s restore on
-  // reactivation lands on `LocationBarView`.
+  // reactivation lands on `LocationBarView`. If the window was already
+  // reactivated, restores focus to `LocationBarView` instead.
   void StoreLocationBarForReactivation();
 #if BUILDFLAG(IS_LINUX)
   // Unless focus came back to the omnibox, blurs it once activation has

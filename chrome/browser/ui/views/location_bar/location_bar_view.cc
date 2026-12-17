@@ -88,6 +88,7 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_view.h"
+#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
@@ -1345,8 +1346,10 @@ void LocationBarView::SetPermissionPromptShowing(bool showing) {
 
 void LocationBarView::OnTabDraggingStatusChanged(bool is_dragging) {
   // The Views omnibox is blurred and refocused by `TabDragController`, which
-  // clears and restores this window's Views focus. The Full WebUI omnibox
-  // holds focus in its popup widget instead, so mirror that here.
+  // clears and restores this window's Views focus. That doesn't work for the
+  // Full WebUI omnibox: its popup widget holds focus outside this window, and
+  // the location bar host's content is hidden by the time focus is restored.
+  // So blur and refocus it here.
   if (is_dragging) {
     tab_drag_focused_web_contents_ = nullptr;
     content::WebContents* web_contents = GetWebContents();
@@ -1382,6 +1385,21 @@ void LocationBarView::RestoreFocusAfterTabDrag(
       !GetWidget() || GetWidget()->IsMinimized() ||
       GetOmniboxController()->edit_model()->has_focus()) {
     return;
+  }
+  // If the window is inactive, e.g. as the window the tab was dragged out into
+  // closes, focusing this view only stores it in the `FocusManager`, and
+  // `BrowserView` then restores the tab's stored focus on activation, which
+  // would focus the page. Store this view as the tab's focus too when the
+  // omnibox is hosted in the location bar. Check the top-level widget: in
+  // macOS fullscreen, this view lives in a non-activatable overlay widget.
+  // TODO(crbug.com/567944511): Consider this for the popup widget too, which
+  // reactivation doesn't refocus on Aura yet either.
+  if (omnibox::ShouldHostUnboundedOmniboxInLocationBar() &&
+      !GetWidget()->GetTopLevelWidget()->IsActive()) {
+    if (auto* focus_helper = ChromeWebContentsViewFocusHelper::FromWebContents(
+            web_contents.get())) {
+      focus_helper->SetStoredFocusView(this);
+    }
   }
   if (auto* focus_manager = GetFocusManager()) {
     focus_manager->SetFocusedViewWithReason(

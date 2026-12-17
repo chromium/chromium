@@ -766,14 +766,29 @@ class FullWebUIOmniboxInteractiveTestBase
                  CheckNativeOmniboxViewUnfocused());
   }
 
-  auto WaitForPopupReady() {
+  // Waits for the popup to be shown, in its popup widget or, when
+  // `IsPopupHostedInLocationBar()`, in the location bar.
+  auto WaitForPopupShown() {
+    if (IsPopupHostedInLocationBar()) {
+      return Steps(PollUntil(
+          [this]() {
+            OmniboxPopupWebUIBaseContent* content =
+                GetPopupWebUIContentForBrowser(browser());
+            return content && content->IsDrawn();
+          },
+          "WaitForPopupShownInLocationBar"));
+    }
     return Steps(
-        InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
-        InAnyContext(
-            InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
-        InSameContext(WaitForWebContentsReady(
-            kPopupWebView, GURL(chrome::kChromeUIOmniboxPopupURL))),
-        WaitForOmniboxFocus(true));
+        InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)));
+  }
+
+  auto WaitForPopupReady() {
+    return Steps(WaitForPopupShown(),
+                 InAnyContext(InstrumentNonTabWebView(kPopupWebView,
+                                                      GetActivePopupWebView())),
+                 InSameContext(WaitForWebContentsReady(
+                     kPopupWebView, GURL(chrome::kChromeUIOmniboxPopupURL))),
+                 WaitForOmniboxFocus(true));
   }
 
   auto WaitForWebUIInputValue(
@@ -1236,22 +1251,39 @@ class FullWebUIOmniboxInteractiveTestBase
     return host ? host->GetWebUIContent() : nullptr;
   }
 
+  // Returns whether the popup is hosted in the location bar (see
+  // `OmniboxPopupLocationBarHost`) rather than in a popup widget.
+  static bool IsPopupHostedInLocationBar() {
+    return omnibox::ShouldHostUnboundedOmniboxInLocationBar();
+  }
+
   // Returns `target_browser`'s popup widget, or null if there is none (it is
-  // destroyed on hide when `kOmniboxFullWebUIDestroyWidgetOnHide` is enabled).
+  // destroyed on hide when `kOmniboxFullWebUIDestroyWidgetOnHide` is enabled,
+  // and the location bar host has none).
   static views::Widget* GetPopupWidget(BrowserWindowInterface* target_browser) {
+    if (IsPopupHostedInLocationBar()) {
+      return nullptr;
+    }
     OmniboxPopupWebUIBaseContent* content =
         GetPopupWebUIContentForBrowser(target_browser);
     return content ? content->GetWidget() : nullptr;
   }
 
-  // Waits until the popup widget is hidden and the edit model has released
-  // logical omnibox focus.
+  // Waits until the popup is hidden and the edit model has released logical
+  // omnibox focus.
   auto WaitForPopupDismissed() {
     return PollUntil(
         [this]() -> bool {
           auto* widget = GetPopupWidget(browser());
           if (widget && widget->IsVisible()) {
             return false;
+          }
+          if (IsPopupHostedInLocationBar()) {
+            OmniboxPopupWebUIBaseContent* content =
+                GetPopupWebUIContentForBrowser(browser());
+            if (content && content->GetVisible()) {
+              return false;
+            }
           }
           auto* controller = GetOmniboxControllerForTest();
           return controller && !controller->edit_model()->has_focus();
@@ -3776,17 +3808,50 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       WaitForOmniboxFocus(true));
 }
 
+namespace {
+
+struct FocusRestoreTestParams {
+  bool webui_toolbar_enabled = false;
+  // Whether the popup is hosted in the location bar (see
+  // `OmniboxPopupLocationBarHost`) rather than in a popup widget.
+  bool host_popup_in_location_bar = false;
+};
+
+}  // namespace
+
 // Tests that the Full WebUI omnibox restores focus and selection the same way
 // the Views omnibox does: whenever Views focus is restored to the location bar
 // (tab switches, tab drags), the popup opens with the selection saved when the
 // omnibox was blurred.
 class FullWebUIOmniboxFocusRestoreInteractiveTest
-    : public FullWebUIOmniboxInteractiveTest {
+    : public FullWebUIOmniboxInteractiveTestBase,
+      public testing::WithParamInterface<FocusRestoreTestParams> {
  public:
   FullWebUIOmniboxFocusRestoreInteractiveTest() {
-    // The tab drag helpers below use the horizontal `TabStrip`, as
-    // `TabDragControllerTest` does.
-    tab_strip_feature_list_.InitAndDisableFeature(tabs::kTabStripUnification);
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {omnibox::internal::kWebUIOmniboxFullPopup,
+         {{"Omnibox_HostUnboundedInLocationBar",
+           GetParam().host_popup_in_location_bar ? "true" : "false"}}}};
+    std::vector<base::test::FeatureRef> disabled_features = {
+        omnibox::internal::kWebUIOmniboxPopup,
+        // See `FullWebUIOmniboxInteractiveTest`.
+        omnibox::kOmniboxEverywhere,
+        // The tab drag helpers below use the horizontal `TabStrip`, as
+        // `TabDragControllerTest` does.
+        tabs::kTabStripUnification};
+    if (IsWebUIToolbarEnabled()) {
+      enabled_features.push_back({features::kInitialWebUI, {}});
+      enabled_features.push_back({features::kWebUIToolbar, {}});
+    } else {
+      disabled_features.push_back(features::kWebUIToolbar);
+      disabled_features.push_back(features::kWebUILocationBar);
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+  }
+
+  bool IsWebUIToolbarEnabled() const {
+    return GetParam().webui_toolbar_enabled;
   }
 
  protected:
@@ -3827,13 +3892,11 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
 
   // Waits for the popup to be focused with `[start, end)` selected.
   auto WaitForRestoredSelection(int start, int end) {
-    return Steps(
-        UninstrumentWebContents(kPopupWebView),
-        InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
-        InAnyContext(
-            InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
-        WaitForOmniboxFocus(true),
-        InAnyContext(CheckWebUIInputSelection(start, end)));
+    return Steps(UninstrumentWebContents(kPopupWebView), WaitForPopupShown(),
+                 InAnyContext(InstrumentNonTabWebView(kPopupWebView,
+                                                      GetActivePopupWebView())),
+                 WaitForOmniboxFocus(true),
+                 InAnyContext(CheckWebUIInputSelection(start, end)));
   }
 
   // Returns false (after marking the test skipped) if tab dragging with a move
@@ -3856,9 +3919,14 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
   }
 
   // Presses on the tab at `tab_index` and drags it past the drag threshold.
+  // Returns null (after adding a failure) if the drag didn't start.
   TabDragController* StartTabDrag(int tab_index, gfx::Point* start_point) {
     TabStrip* tab_strip = BrowserView::GetBrowserViewForBrowser(browser())
                               ->horizontal_tab_strip_for_testing();
+    // `TabStrip::MaybeStartDrag()` doesn't start a drag while the tab strip
+    // animates, e.g. a tab that was just added. Finish any animation first,
+    // as `TabDragControllerTest` does.
+    tab_strip->StopAnimating();
     Tab* tab = tab_strip->tab_at(tab_index);
     *start_point = tab->GetBoundsInScreen().CenterPoint();
     ui::MouseEvent press(ui::EventType::kMousePressed, gfx::Point(),
@@ -3867,7 +3935,10 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
     tab_strip->MaybeStartDrag(tab, press, tab_strip->GetSelectionModel());
     TabDragController* controller =
         tab_strip->GetDragContext()->GetDragController();
-    EXPECT_TRUE(controller);
+    if (!controller) {
+      ADD_FAILURE() << "The tab drag didn't start.";
+      return nullptr;
+    }
     EXPECT_EQ(TabDragController::Liveness::kAlive,
               controller->Drag(*start_point + gfx::Vector2d(20, 0)));
     return controller;
@@ -3976,6 +4047,10 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
     // same way here.
     // TODO(crbug.com/567944511): Remove once Aura restores omnibox focus on
     // reactivation.
+    // The location bar host has no popup widget, and `FocusManager` restores
+    // focus to `LocationBarView` on reactivation (see
+    // `OmniboxPopupLocationBarHost::StoreLocationBarForReactivation()`), so
+    // it's left to restore focus on its own.
     RunTestSequence(
         PollUntil(
             [this]() {
@@ -3984,7 +4059,7 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
             "WaitForDraggedWindowClosed"),
         Do([this, expect_focus_restored]() {
           content::RunAllTasksUntilIdle();
-          if (!expect_focus_restored) {
+          if (!expect_focus_restored || IsPopupHostedInLocationBar()) {
             return;
           }
           auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
@@ -4012,16 +4087,24 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
   }
 
  private:
-  base::test::ScopedFeatureList tab_strip_feature_list_;
+  base::test::ScopedFeatureList feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         FullWebUIOmniboxFocusRestoreInteractiveTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "WebUIToolbarEnabled"
-                                             : "WebUIToolbarDisabled";
-                         });
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    FullWebUIOmniboxFocusRestoreInteractiveTest,
+    // The location bar host needs the Views location bar, so it isn't combined
+    // with the WebUI toolbar.
+    testing::Values(FocusRestoreTestParams{.webui_toolbar_enabled = false},
+                    FocusRestoreTestParams{.webui_toolbar_enabled = true},
+                    FocusRestoreTestParams{.webui_toolbar_enabled = false,
+                                           .host_popup_in_location_bar = true}),
+    [](const testing::TestParamInfo<FocusRestoreTestParams>& info) {
+      return base::StrCat(
+          {info.param.webui_toolbar_enabled ? "WebUIToolbarEnabled"
+                                            : "WebUIToolbarDisabled",
+           info.param.host_popup_in_location_bar ? "_LocationBarHost" : ""});
+    });
 
 // Verifies that switching away from a tab with a focused omnibox and back
 // restores focus and the exact selection.
@@ -4051,7 +4134,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
             browser_view->GetLocationBarView(),
             views::FocusManager::FocusChangeReason::kFocusRestore);
       }),
-      InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      WaitForPopupShown(),
       InAnyContext(
           InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
       WaitForOmniboxFocus(true), InAnyContext(CheckWebUIInputSelection(2, 7)));
@@ -4077,7 +4160,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
         location_bar_view->omnibox_view()->SetSelectionBounds(gfx::Range(0, 6));
         location_bar_view->OpenOmniboxPopup(/*query_zps=*/false);
       }),
-      InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      WaitForPopupShown(),
       InAnyContext(
           InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
       WaitForOmniboxFocus(true), InAnyContext(CheckWebUIInputSelection(0, 6)));
@@ -4104,7 +4187,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
             browser_view->GetLocationBarView(),
             views::FocusManager::FocusChangeReason::kFocusRestore);
       }),
-      InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      WaitForPopupShown(),
       InAnyContext(
           InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
       WaitForOmniboxFocus(true), WaitForWebUIInputValue(new_text),
@@ -4142,7 +4225,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
             browser_view->GetLocationBarView(),
             views::FocusManager::FocusChangeReason::kFocusRestore);
       }),
-      InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      WaitForPopupShown(),
       InAnyContext(
           InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
       WaitForOmniboxFocus(true),
@@ -4172,7 +4255,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
         BrowserWindow::FromBrowser(browser())->GetLocationBar()->FocusLocation(
             /*is_user_initiated=*/false, /*clear_focus_if_failed=*/false);
       }),
-      InAnyContext(WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      WaitForPopupShown(),
       InAnyContext(
           InstrumentNonTabWebView(kPopupWebView, GetActivePopupWebView())),
       WaitForOmniboxFocus(true), WaitForWebUIInputValue("chrome://version"),
@@ -4277,9 +4360,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
                   return GetPopupHandlerSelection() == gfx::Range(caret, caret);
                 },
                 "WaitForCaret")),
-      Steps(UninstrumentWebContents(kPopupWebView),
-            InAnyContext(
-                WaitForShow(OmniboxPopupPresenter::kRoundedResultsFrame)),
+      Steps(UninstrumentWebContents(kPopupWebView), WaitForPopupShown(),
             InAnyContext(InstrumentNonTabWebView(kPopupWebView,
                                                  GetActivePopupWebView())),
             WaitForOmniboxFocus(true), WaitForWebUIInputValue(full_url),
@@ -4365,6 +4446,106 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
       Steps(Do([]() { content::RunAllTasksUntilIdle(); }),
             WaitForEditModelFocus(false), WaitForPopupDismissed()),
       /*wait_for_dragged_webui=*/false, /*expect_focus_restored=*/false);
+}
+
+// Verifies that `OmniboxPopupView::Blur()` blurs the omnibox hosted in the
+// location bar and leaves nothing focused, as `OmniboxPopupHost::
+// DeactivateAndKillFocus()` documents.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
+                       PopupViewBlurLeavesNothingFocused) {
+  if (!IsPopupHostedInLocationBar()) {
+    GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
+  }
+  auto focus_manager = [this]() {
+    return BrowserView::GetBrowserViewForBrowser(browser())->GetFocusManager();
+  };
+  RunTestSequence(
+      SetUpTabsWithOmniboxSelection(2, 7),
+      CheckResult(
+          [this, focus_manager]() {
+            return GetPopupWebUIContentForBrowser(browser())->Contains(
+                focus_manager()->GetFocusedView());
+          },
+          true, "CheckContentFocused"),
+      Do([this]() {
+        BrowserWindow::FromBrowser(browser())
+            ->GetLocationBar()
+            ->GetOmniboxPopupView()
+            ->Blur();
+      }),
+      CheckEditModelFocus(false),
+      CheckResult(
+          [focus_manager]() { return !focus_manager()->GetFocusedView(); },
+          true, "CheckNothingFocused"),
+      CheckResult(
+          [focus_manager]() { return !focus_manager()->GetStoredFocusView(); },
+          true, "CheckNoStoredFocusView"),
+      WaitForPopupDismissed());
+}
+
+// Verifies that the omnibox hosted in the location bar is blurred when views
+// focus is cleared while a tab is pressed, even if no drag starts, so that
+// `LocationBarView` never blurs it (see
+// `OmniboxPopupLocationBarHost::OnViewBlurred()`).
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
+                       ClearingFocusWhileTabPressedBlursOmnibox) {
+  if (!IsPopupHostedInLocationBar()) {
+    GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
+  }
+  RunTestSequence(SetUpTabsWithOmniboxSelection(2, 7));
+
+  // Press on the tab without dragging it, so `TabDragController::IsActive()`
+  // but the window's tab drag status doesn't change.
+  TabStrip* tab_strip = BrowserView::GetBrowserViewForBrowser(browser())
+                            ->horizontal_tab_strip_for_testing();
+  // See `StartTabDrag()`.
+  tab_strip->StopAnimating();
+  Tab* tab = tab_strip->tab_at(1);
+  const gfx::Point point = tab->GetBoundsInScreen().CenterPoint();
+  ui::MouseEvent press(ui::EventType::kMousePressed, gfx::Point(), point,
+                       base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                       ui::EF_LEFT_MOUSE_BUTTON);
+  tab_strip->MaybeStartDrag(tab, press, tab_strip->GetSelectionModel());
+  TabDragController* controller =
+      tab_strip->GetDragContext()->GetDragController();
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(TabDragController::IsActive());
+
+  // The host defers the blur, expecting `LocationBarView` to blur the omnibox.
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->GetFocusManager()
+      ->ClearFocus();
+  EXPECT_TRUE(GetOmniboxControllerForTest()->edit_model()->has_focus());
+  controller->EndDrag(EndDragReason::kCancel);
+
+  RunTestSequence(WaitForEditModelFocus(false), WaitForPopupDismissed());
+}
+
+// Verifies that the omnibox hosted in the location bar doesn't leave views
+// focus on its hidden content when something restores focus to it, as
+// `TabDragController::RestoreFocus()` does after a drag that started once the
+// omnibox had lost focus (e.g. dragging a tab group header).
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
+                       RestoringFocusToHiddenContentClearsIt) {
+  if (!IsPopupHostedInLocationBar()) {
+    GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
+  }
+  RunTestSequence(SetUpTabsWithOmniboxSelection(2, 7));
+  views::FocusManager* focus_manager =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetFocusManager();
+  views::View* content = GetPopupWebUIContentForBrowser(browser());
+  ASSERT_TRUE(content->Contains(focus_manager->GetFocusedView()));
+
+  focus_manager->ClearFocus();
+  RunTestSequence(WaitForEditModelFocus(false), WaitForPopupDismissed());
+  ASSERT_FALSE(content->GetVisible());
+
+  focus_manager->SetFocusedView(content);
+  ASSERT_EQ(content, focus_manager->GetFocusedView());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return !content->Contains(focus_manager->GetFocusedView()); }));
+  EXPECT_FALSE(content->GetVisible());
+  EXPECT_FALSE(GetOmniboxControllerForTest()->edit_model()->has_focus());
 }
 
 // Verifies that opening multiple New Tab Pages (NTPs) consecutively focuses the
