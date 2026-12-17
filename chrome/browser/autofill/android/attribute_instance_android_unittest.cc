@@ -48,13 +48,11 @@ TEST_P(AttributeInstanceAndroidTest, DoubleConversion) {
 
   AttributeInstanceAndroid attribute_instance_android(attribute);
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
-      jni_zero::ToJniType<AttributeInstanceAndroid>(env,
-                                                    attribute_instance_android);
+  jni_zero::ScopedJavaLocalRef<JAttributeInstance> java_instance =
+      jni_zero::ToJniType<JAttributeInstance>(attribute_instance_android);
 
   AttributeInstanceAndroid converted_attribute_android =
-      jni_zero::FromJniType<AttributeInstanceAndroid>(env, java_instance);
+      jni_zero::FromJniType<AttributeInstanceAndroid>(java_instance);
 
   AttributeInstance converted_attribute =
       converted_attribute_android.ToAttributeInstance();

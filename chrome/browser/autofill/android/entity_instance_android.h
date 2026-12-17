@@ -14,6 +14,7 @@
 #include "chrome/browser/autofill/android/attribute_instance_android.h"
 #include "chrome/browser/autofill/android/entity_metadata_android.h"
 #include "chrome/browser/autofill/android/entity_type_android.h"
+#include "components/autofill/android/main_autofill_jni_headers/EntityInstance_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -80,20 +81,25 @@ struct EntityInstanceAndroid {
 
 namespace jni_zero {
 template <>
-inline autofill::EntityInstanceAndroid
-FromJniType<autofill::EntityInstanceAndroid>(JNIEnv* env,
-                                             const JavaRef<jobject>& j_object) {
-  return autofill::EntityInstanceAndroid::FromJavaEntityInstance(env, j_object);
-}
+struct FromJniTrait<autofill::EntityInstanceAndroid, JEntityInstance> {
+  static autofill::EntityInstanceAndroid Convert(
+      JNIEnv* env,
+      JavaRef<JEntityInstance> j_object) {
+    return autofill::EntityInstanceAndroid::FromJavaEntityInstance(env,
+                                                                   j_object);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::EntityInstanceAndroid>(
-    JNIEnv* env,
-    const autofill::EntityInstanceAndroid& entity_instance) {
-  return autofill::EntityInstanceAndroid::Create(
-      env, entity_instance, entity_instance.requires_reauth_to_see,
-      entity_instance.is_masked_server_entity);
-}
+struct ToJniTrait<JEntityInstance, autofill::EntityInstanceAndroid> {
+  static ScopedJavaLocalRef<JEntityInstance> Convert(
+      JNIEnv* env,
+      const autofill::EntityInstanceAndroid& entity_instance) {
+    return autofill::EntityInstanceAndroid::Create(
+        env, entity_instance, entity_instance.requires_reauth_to_see,
+        entity_instance.is_masked_server_entity);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_AUTOFILL_ANDROID_ENTITY_INSTANCE_ANDROID_H_

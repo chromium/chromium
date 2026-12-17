@@ -12,6 +12,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/autofill/android/attribute_type_android.h"
+#include "components/autofill/android/main_autofill_jni_headers/AttributeInstance_shared_jni.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_structured_address_component.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -65,21 +66,23 @@ struct AttributeInstanceAndroid {
 
 namespace jni_zero {
 template <>
-inline autofill::AttributeInstanceAndroid
-FromJniType<autofill::AttributeInstanceAndroid>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  return autofill::AttributeInstanceAndroid::FromJavaAttributeInstance(
-      env, j_object);
-}
+struct FromJniTrait<autofill::AttributeInstanceAndroid, JAttributeInstance> {
+  static autofill::AttributeInstanceAndroid Convert(
+      JNIEnv* env,
+      JavaRef<JAttributeInstance> j_object) {
+    return autofill::AttributeInstanceAndroid::FromJavaAttributeInstance(
+        env, j_object);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject>
-ToJniType<autofill::AttributeInstanceAndroid>(
-    JNIEnv* env,
-    const autofill::AttributeInstanceAndroid& attribute_instance) {
-  return autofill::AttributeInstanceAndroid::Create(env, attribute_instance);
-}
+struct ToJniTrait<JAttributeInstance, autofill::AttributeInstanceAndroid> {
+  static ScopedJavaLocalRef<JAttributeInstance> Convert(
+      JNIEnv* env,
+      const autofill::AttributeInstanceAndroid& attribute_instance) {
+    return autofill::AttributeInstanceAndroid::Create(env, attribute_instance);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_AUTOFILL_ANDROID_ATTRIBUTE_INSTANCE_ANDROID_H_

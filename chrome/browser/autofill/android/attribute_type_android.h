@@ -9,6 +9,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "components/autofill/android/main_autofill_jni_headers/AttributeType_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -50,18 +51,13 @@ struct AttributeTypeAndroid {
 
 namespace jni_zero {
 template <>
-inline autofill::AttributeTypeAndroid
-FromJniType<autofill::AttributeTypeAndroid>(JNIEnv* env,
-                                            const JavaRef<jobject>& j_object) {
-  return autofill::AttributeTypeAndroid::FromJavaAttributeType(env, j_object);
-}
-
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::AttributeTypeAndroid>(
-    JNIEnv* env,
-    const autofill::AttributeTypeAndroid& attribute_type) {
-  return autofill::AttributeTypeAndroid::Create(env, attribute_type);
-}
+struct ToJniTrait<JAttributeType, autofill::AttributeTypeAndroid> {
+  static ScopedJavaLocalRef<JAttributeType> Convert(
+      JNIEnv* env,
+      const autofill::AttributeTypeAndroid& attribute_type) {
+    return autofill::AttributeTypeAndroid::Create(env, attribute_type);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_AUTOFILL_ANDROID_ATTRIBUTE_TYPE_ANDROID_H_

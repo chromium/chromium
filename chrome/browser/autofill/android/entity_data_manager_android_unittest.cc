@@ -186,7 +186,7 @@ TEST_F(EntityDataManagerAndroidTest,
                                        /*is_eligible_for_wallet_storage=*/true,
                                        /*requires_reauth_to_see=*/false);
   entity_data_manager_android_->AddOrUpdateEntityInstance(
-      env(), jni_zero::ToJniType(env(), entity_android),
+      env(), jni_zero::ToJniType<JEntityInstance>(entity_android),
       /*description_string_ids=*/{}, /*accept_button_string_id=*/0,
       base::android::ToJavaByteArray(env(), raw_token), base::DoNothing());
   webdata_helper_.WaitUntilIdle();

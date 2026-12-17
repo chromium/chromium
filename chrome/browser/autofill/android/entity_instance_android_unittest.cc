@@ -172,12 +172,11 @@ TEST_F(EntityInstanceAndroidTest, DoubleConversion) {
       passport, /*is_enabled=*/true, /*is_eligible_for_wallet_storage=*/true,
       /*requires_reauth_to_see=*/true);
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
-      jni_zero::ToJniType<EntityInstanceAndroid>(env, entity_instance_android);
+  jni_zero::ScopedJavaLocalRef<JEntityInstance> java_instance =
+      jni_zero::ToJniType<JEntityInstance>(entity_instance_android);
 
   EntityInstanceAndroid converted_entity =
-      jni_zero::FromJniType<EntityInstanceAndroid>(env, java_instance);
+      jni_zero::FromJniType<EntityInstanceAndroid>(java_instance);
 
   EntityInstance converted_passport =
       converted_entity.ToEntityInstance(passport);
