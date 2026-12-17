@@ -230,7 +230,10 @@ enum class InputType {
   // Prompt suggested by a contextual cue (infobar banner or omnibox chip),
   // submitted without being edited.
   kContextualCue = 29,
-  kMaxValue = kContextualCue,
+  // Prompt auto-submitted when the user taps the Start Task actuation
+  // confirmation card.
+  kActuationConfirmationCard = 30,
+  kMaxValue = kActuationConfirmationCard,
 };
 // LINT.ThenChange(
 //   /ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h:IOSGeminiFirstPromptSubmissionMethod,

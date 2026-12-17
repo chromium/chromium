@@ -393,6 +393,25 @@ TEST_F(GeminiSessionHandlerTest, TestContextualCueInputTypeRecorded) {
       IOSGeminiFirstPromptSubmissionMethod::kContextualCue, 1);
 }
 
+// Tests that an actuation confirmation card prompt is recorded with its own
+// submission method.
+TEST_F(GeminiSessionHandlerTest,
+       TestActuationConfirmationCardInputTypeRecorded) {
+  [session_handler_
+      didSendQueryWithInputType:gemini::InputType::kActuationConfirmationCard
+       isNanoBananaToolSelected:NO
+            imagesAttachedCount:0
+                 longPressImage:NO
+            pageContextAttached:YES];
+
+  histogram_tester_.ExpectUniqueSample(
+      kFirstPromptSubmissionMethodHistogram,
+      IOSGeminiFirstPromptSubmissionMethod::kActuationConfirmationCard, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPromptSubmissionMethodHistogram,
+      IOSGeminiFirstPromptSubmissionMethod::kActuationConfirmationCard, 1);
+}
+
 // Tests that updateSessionWithClientID handles invalid client IDs gracefully.
 TEST_F(GeminiSessionHandlerTest, TestUpdateSessionWithInvalidClientID) {
   NSString* invalid_client_id = @"invalid_id_999";

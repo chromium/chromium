@@ -314,7 +314,8 @@ enum class IOSGeminiFirstPromptSubmissionMethod {
   kAppSwitcherSummarize = 27,
   kLivePrompt = 28,
   kContextualCue = 29,
-  kMaxValue = kContextualCue,
+  kActuationConfirmationCard = 30,
+  kMaxValue = kActuationConfirmationCard,
 };
 // LINT.ThenChange(
 //   /tools/metrics/histograms/metadata/ios/enums.xml:IOSGeminiFirstPromptSubmissionMethod,

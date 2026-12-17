@@ -107,6 +107,8 @@ IOSGeminiFirstPromptSubmissionMethod ConvertInputTypeToHistogramEnum(
       return IOSGeminiFirstPromptSubmissionMethod::kLivePrompt;
     case gemini::InputType::kContextualCue:
       return IOSGeminiFirstPromptSubmissionMethod::kContextualCue;
+    case gemini::InputType::kActuationConfirmationCard:
+      return IOSGeminiFirstPromptSubmissionMethod::kActuationConfirmationCard;
   }
 }
 
