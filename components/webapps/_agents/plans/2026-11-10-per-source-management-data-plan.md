@@ -244,7 +244,7 @@ ______________________________________________________________________
     and
     [/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs.cc](/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs.cc).
   - Delete `VerifyAppIdContainsAllUrls` from
-    [/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_browsertest.cc](/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_browsertest.cc).
+    [/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_unittest.cc](/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_unittest.cc).
   - Delete the `modified_config_map` loop from
     [/chrome/browser/web_applications/jobs/uninstall/remove_install_source_job.cc](/chrome/browser/web_applications/jobs/uninstall/remove_install_source_job.cc).
   - Remove unused `<algorithm>` include from
@@ -259,7 +259,7 @@ ______________________________________________________________________
   - Run
     `tools/autotest.py -C out/Debug chrome/browser/web_applications/commands/web_app_uninstall_command_unittest.cc chrome/browser/web_applications/externally_managed_app_manager_unittest.cc`.
   - Run
-    `tools/autotest.py -C out/Debug chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_browsertest.cc`.
+    `tools/autotest.py -C out/Debug chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_unittest.cc`.
   - Run `git cl format` and `git cl presubmit -u --force`.
 
 ______________________________________________________________________

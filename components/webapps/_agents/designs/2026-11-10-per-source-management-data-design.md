@@ -584,7 +584,7 @@ building `unit_tests` and `browser_tests` via `autoninja`.
     and user-app external-source assertions in
     [/chrome/browser/web_applications/externally_managed_app_manager_browsertest.cc](/chrome/browser/web_applications/externally_managed_app_manager_browsertest.cc).
     Delete `VerifyAppIdContainsAllUrls` from
-    [/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_browsertest.cc](/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_browsertest.cc).
+    [/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_unittest.cc](/chrome/browser/web_applications/user_uninstalled_preinstalled_web_app_prefs_unittest.cc).
   - Verify ChromeOS-only policy, ARC, and SWA callers via UTR or ChromeOS
     trybots.
 
