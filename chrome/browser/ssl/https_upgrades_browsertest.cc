@@ -804,6 +804,37 @@ class HttpsUpgradesBrowserTest
   base::SimpleTestClock test_clock_;
 };
 
+std::string HttpsUpgradesTestTypeToString(
+    testing::TestParamInfo<HttpsUpgradesTestType> input_type) {
+  switch (input_type.param) {
+    case HttpsUpgradesTestType::kHttpsFirstModeOnly:
+      return "HttpsFirstModeOnly";
+    case HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement:
+      return "HttpsFirstModeWithSiteEngagement";
+    case HttpsUpgradesTestType::kHttpsFirstModeForTypicallySecureUsers:
+      return "HttpsFirstModeForTypicallySecureUsers";
+    case HttpsUpgradesTestType::kAllAutoHFM:
+      return "AllAutoHFM";
+    case HttpsUpgradesTestType::kHttpsFirstModeIncognito:
+      return "HttpsFirstModeIncognito";
+    case HttpsUpgradesTestType::kHttpsFirstModeIsolatedMode:
+      return "HttpsFirstModeIsolatedMode";
+    case HttpsUpgradesTestType::kHttpsFirstBalancedMode:
+      return "HttpsFirstBalancedMode";
+    case HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection:
+      return "HttpsFirstModeAdvancedProtection";
+    case HttpsUpgradesTestType::kAll:
+      return "AllFeatures";
+    case HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi:
+      return "HttpsFirstBalancedModeWithOldUi";
+    case HttpsUpgradesTestType::kNone:
+      return "None";
+    case HttpsUpgradesTestType::
+        kHttpsFirstModeWithSiteEngagementWithoutBalancedMode:
+      return "kHttpsFirstModeWithSiteEngagementWithoutBalancedMode";
+  }
+}
+
 // HttpsUpgradesBrowserTest is NOT instantiated for unusual configurations like
 // kHttpsFirstModeWithSiteEngagementWithoutBalancedMode.
 INSTANTIATE_TEST_SUITE_P(
@@ -821,37 +852,102 @@ INSTANTIATE_TEST_SUITE_P(
         HttpsUpgradesTestType::kAll,
         HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi,
         HttpsUpgradesTestType::kNone),
-    // Map param to a human-readable string for better test output.
-    [](testing::TestParamInfo<HttpsUpgradesTestType> input_type)
-        -> std::string {
-      switch (input_type.param) {
-        case HttpsUpgradesTestType::kHttpsFirstModeOnly:
-          return "HttpsFirstModeOnly";
-        case HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement:
-          return "HttpsFirstModeWithSiteEngagement";
-        case HttpsUpgradesTestType::kHttpsFirstModeForTypicallySecureUsers:
-          return "HttpsFirstModeForTypicallySecureUsers";
-        case HttpsUpgradesTestType::kAllAutoHFM:
-          return "AllAutoHFM";
-        case HttpsUpgradesTestType::kHttpsFirstModeIncognito:
-          return "HttpsFirstModeIncognito";
-        case HttpsUpgradesTestType::kHttpsFirstModeIsolatedMode:
-          return "HttpsFirstModeIsolatedMode";
-        case HttpsUpgradesTestType::kHttpsFirstBalancedMode:
-          return "HttpsFirstBalancedMode";
-        case HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection:
-          return "HttpsFirstModeAdvancedProtection";
-        case HttpsUpgradesTestType::kAll:
-          return "AllFeatures";
-        case HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi:
-          return "HttpsFirstBalancedModeWithOldUi";
-        case HttpsUpgradesTestType::kNone:
-          return "None";
-        case HttpsUpgradesTestType::
-            kHttpsFirstModeWithSiteEngagementWithoutBalancedMode:
-          return "kHttpsFirstModeWithSiteEngagementWithoutBalancedMode";
-      }
-    });
+    &HttpsUpgradesTestTypeToString);
+
+// Narrower fixture aliases avoid launching browsers only to early-return for
+// non-applicable HttpsUpgradesTestType modes.
+using HttpsUpgradesFullHfmOrIncognitoBrowserTest = HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesFullHfmOrIncognitoBrowserTest,
+    ::testing::Values(HttpsUpgradesTestType::kHttpsFirstModeOnly,
+                      HttpsUpgradesTestType::kHttpsFirstModeIncognito,
+                      HttpsUpgradesTestType::kHttpsFirstModeIsolatedMode,
+                      HttpsUpgradesTestType::kAll),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesNonIncognitoBrowserTest = HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesNonIncognitoBrowserTest,
+    ::testing::Values(
+        HttpsUpgradesTestType::kHttpsFirstModeOnly,
+        HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement,
+        HttpsUpgradesTestType::kHttpsFirstModeForTypicallySecureUsers,
+        HttpsUpgradesTestType::kAllAutoHFM,
+        HttpsUpgradesTestType::kHttpsFirstBalancedMode,
+        HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection,
+        HttpsUpgradesTestType::kAll,
+        HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi,
+        HttpsUpgradesTestType::kNone),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest =
+    HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
+    ::testing::Values(
+        HttpsUpgradesTestType::kHttpsFirstModeOnly,
+        HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement,
+        HttpsUpgradesTestType::kHttpsFirstModeForTypicallySecureUsers,
+        HttpsUpgradesTestType::kAllAutoHFM,
+        HttpsUpgradesTestType::kHttpsFirstBalancedMode,
+        HttpsUpgradesTestType::kAll,
+        HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi,
+        HttpsUpgradesTestType::kNone),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesInterstitialAcrossSitesBrowserTest =
+    HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesInterstitialAcrossSitesBrowserTest,
+    ::testing::Values(HttpsUpgradesTestType::kHttpsFirstModeOnly,
+                      HttpsUpgradesTestType::kHttpsFirstModeIncognito,
+                      HttpsUpgradesTestType::kHttpsFirstModeIsolatedMode,
+                      HttpsUpgradesTestType::kHttpsFirstBalancedMode,
+                      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection,
+                      HttpsUpgradesTestType::kAll,
+                      HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesFullHfmPrefBrowserTest = HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesFullHfmPrefBrowserTest,
+    ::testing::Values(HttpsUpgradesTestType::kHttpsFirstModeOnly,
+                      HttpsUpgradesTestType::kAll),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesSiteEngagementBrowserTest = HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesSiteEngagementBrowserTest,
+    ::testing::Values(HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement,
+                      HttpsUpgradesTestType::kAllAutoHFM,
+                      HttpsUpgradesTestType::kAll),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesIncognitoOrIsolatedBrowserTest = HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesIncognitoOrIsolatedBrowserTest,
+    ::testing::Values(HttpsUpgradesTestType::kHttpsFirstModeIncognito,
+                      HttpsUpgradesTestType::kHttpsFirstModeIsolatedMode),
+    &HttpsUpgradesTestTypeToString);
+
+using HttpsUpgradesNoInterstitialAcrossSitesBrowserTest =
+    HttpsUpgradesBrowserTest;
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    HttpsUpgradesNoInterstitialAcrossSitesBrowserTest,
+    ::testing::Values(
+        HttpsUpgradesTestType::kHttpsFirstModeWithSiteEngagement,
+        HttpsUpgradesTestType::kHttpsFirstModeForTypicallySecureUsers,
+        HttpsUpgradesTestType::kAllAutoHFM,
+        HttpsUpgradesTestType::kNone),
+    &HttpsUpgradesTestTypeToString);
 
 // If the user navigates to an HTTP URL for a site that supports HTTPS, the
 // navigation should end up on the HTTPS version of the URL if upgrading is
@@ -1163,13 +1259,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 }
 
 // HTTPS-First Mode in Incognito should customize the interstitial.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesFullHfmOrIncognitoBrowserTest,
                        IncognitoInterstitialVariation) {
-  // This test only applies to fully-enabled HFM, HFM-in-Incognito and
-  // HFM-in-Isolated-Mode.
-  if (!IsHttpsFirstModePrefEnabled() && !IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModePrefEnabled() || IsIncognitoOrIsolatedBrowser());
 
   GURL http_url = http_server()->GetURL("bad-https.com", "/simple.html");
   GURL https_url = https_server()->GetURL("bad-https.com", "/simple.html");
@@ -1244,12 +1336,9 @@ MakeInterceptorForSiteEngagementHeuristic() {
 // interstitial. It should also record a separate histogram for Site Engagement
 // Heuristic if the interstitial isn't enabled.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoBrowserTest,
     MAYBE_UrlWithHttpScheme_BrokenSSL_SiteEngagementHeuristic_ShouldInterstitial) {
-  // HFM+SE is not enabled in Incognito or Isolated Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
@@ -1465,19 +1554,11 @@ IN_PROC_BROWSER_TEST_P(
 // Test that Site Engagement Heuristic doesn't enforce HTTPS on URLs with
 // non-default ports.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
     UrlWithHttpScheme_BrokenSSL_SiteEngagementHeuristic_ShouldIgnoreUrlsWithNonDefaultPorts) {
-  // HFM+SE is not enabled in Incognito or Isolated Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
-  // Advanced Protection users have HFM enabled unconditionally, which does not
-  // exempt non-default ports. This test assumes the heuristic decides whether
-  // to upgrade, which is not the case when AP is active.
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
@@ -1578,17 +1659,11 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
     PRE_UrlWithHttpScheme_BrokenSSL_ShouldInterstitial_TypicallySecureUser) {
-  // HFM-for-Typically-Secure-Users is not enabled in Incognito or Isolated
-  // Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
 
   content::WebContents* contents =
       GetBrowser()->GetTabStripModel()->GetActiveWebContents();
@@ -1683,17 +1758,11 @@ IN_PROC_BROWSER_TEST_P(
   UrlWithHttpScheme_BrokenSSL_ShouldInterstitial_TypicallySecureUser
 #endif
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
     MAYBE_UrlWithHttpScheme_BrokenSSL_ShouldInterstitial_TypicallySecureUser) {
-  // HFM-for-Typically-Secure-Users is not enabled in Incognito or Isolated
-  // Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
 
   // Advance the clock to one day after the last fallback event, which happened
   // on the 15th day.
@@ -1822,17 +1891,11 @@ IN_PROC_BROWSER_TEST_P(
 // Checks that navigation to a non-unique hostname doesn't display a typically
 // secure interstitial.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
     TypicallySecure_NonUniqueHostname_ShouldNotShowInterstitial) {
-  // HFM-for-Typically-Secure-Users is not enabled in Incognito or Isolated
-  // Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
@@ -1871,23 +1934,17 @@ IN_PROC_BROWSER_TEST_P(
 // non-unique URL should not count as a fallback navigation and should not
 // disable the Typically Secure heuristic.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
     TypicallySecure_NonUniqueHostnameFallbackShouldNotDisableTypicallySecureHeuristic) {
-  // HFM-for-Typically-Secure-Users is not enabled in Incognito or Isolated
-  // Mode.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
   HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
   auto url_loader_interceptor = MakeInterceptorForSiteEngagementHeuristic();
 
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
   SatisfyTypicallySecureHeuristicRequirements();
 
   // Before running the heuristic checks, also navigate to a non-unique
@@ -2066,12 +2123,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 // change such that the network error no longer triggers, reloading the tab
 // should continue the upgraded navigation, which will fail and trigger fallback
 // to HTTP. (Regression test for crbug.com/40809438.)
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
                        ExemptNetErrorOnUpgrade_ShouldNotFallback) {
-  // This test is only interesting when HTTPS-First Mode is enabled.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL http_url = http_server()->GetURL("bad-https.com", "/simple.html");
   GURL https_url = https_server()->GetURL("bad-https.com", "/simple.html");
@@ -2127,12 +2181,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 // Test that if one site redirects to a non-existent site, that we show the
 // regular net error page instead of the HTTPS-First Mode interstitial.
 // (Regression test for crbug.com/40809438.)
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
                        RedirectToNonexistentSite_ShouldNotInterstitial) {
-  // This test is only interesting when HTTPS-First Mode is enabled.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   std::string nonexistent_domain = "nonexistentsite.com";
   GURL nonexistent_http_url =
@@ -2178,12 +2229,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 // of the host would have resolved, such as for corp single-label hostnames.
 // (Regression test for crbug.com/40915602.)
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesFullHfmPrefBrowserTest,
     ExemptNetErrorOnUpgrade_NonUniqueHostname_ShouldFallback) {
-  // This test is only interesting when HTTPS-First Mode is fully enabled.
-  if (!IsHttpsFirstModePrefEnabled()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModePrefEnabled());
 
   GURL http_url = http_server()->GetURL("blorp", "/simple.html");
   GURL https_url = https_server()->GetURL("blorp", "/simple.html");
@@ -2221,13 +2269,10 @@ IN_PROC_BROWSER_TEST_P(
 // one-label hostname.
 // (Partial regression test for impact of crrev.com/c/5507613 on b/348330182.)
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesFullHfmPrefBrowserTest,
     ExemptNetErrorOnUpgrade_UniqueSingleLabelHostname_ShouldFallback) {
-  // This test is only interesting when HTTPS-First Strict Mode is enabled.
-  // Balanced Mode won't try to upgrade these requests at all.
-  if (!IsHttpsFirstModePrefEnabled() || IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModePrefEnabled());
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
 
   GURL http_url = http_server()->GetURL("cl", "/simple.html");
   GURL https_url = https_server()->GetURL("cl", "/simple.html");
@@ -3035,11 +3080,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 
 // Tests that clicking the "Learn More" link in the HTTPS-First Mode
 // interstitial opens a new tab for the help center article.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, InterstitialLearnMoreLink) {
-  // This test is only relevant to HTTPS-First Mode.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
+                       InterstitialLearnMoreLink) {
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL http_url = http_server()->GetURL("foo.com", "/close-socket");
   GURL https_url = https_server()->GetURL("foo.com", "/close-socket");
@@ -3086,12 +3129,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, InterstitialLearnMoreLink) {
 // later the server fixes their HTTPS support and the user successfully connects
 // over HTTPS, the allowlist entry is cleared (so HFM will kick in again for
 // that site).
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, BadHttpsFollowedByGoodHttps) {
-  // TODO(crbug.com/40248833): This test is flakey when only HTTPS Upgrades are
-  // enabled.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
+                       BadHttpsFollowedByGoodHttps) {
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL http_url = http_server()->GetURL("foo.com", "/close-socket");
   GURL bad_https_url = https_server()->GetURL("foo.com", "/close-socket");
@@ -3167,11 +3207,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, BadHttpsFollowedByGoodHttps) {
 
 // Tests that clicking the "Go back" button in the HTTPS-First Mode interstitial
 // navigates back to the previous page (about:blank in this case).
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, InterstitialGoBack) {
-  // This test is only relevant to HTTPS-First Mode.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
+                       InterstitialGoBack) {
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL http_url = http_server()->GetURL("foo.com", "/close-socket");
   GURL https_url = https_server()->GetURL("foo.com", "/close-socket");
@@ -3200,11 +3238,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, InterstitialGoBack) {
 
 // Tests that closing the tab of the HTTPS-First Mode interstitial counts as
 // not proceeding through the interstitial for metrics.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, CloseInterstitialTab) {
-  // This test is only relevant to HTTPS-First Mode.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
+                       CloseInterstitialTab) {
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL http_url = http_server()->GetURL("foo.com", "/close-socket");
   GURL https_url = https_server()->GetURL("foo.com", "/close-socket");
@@ -3390,12 +3426,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, PreferHstsOverHttpsFirstMode) {
 // Regression test for crbug.com/40806549. Previously, performing back/forward
 // navigations around the HTTPS-First Mode interstitial could cause history
 // entries to dropped.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesInterstitialAcrossSitesBrowserTest,
                        InterstitialFallbackMaintainsHistory) {
-  // This test only applies to HTTPS-First Mode.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+  ASSERT_TRUE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
 
   GURL good_https_url = https_server()->GetURL("site1.com", "/defaultresponse");
 
@@ -3551,12 +3584,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 // and HTTPS-First Mode For Site Engagement checks are skipped for hosts in the
 // allowlist.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesSiteEngagementBrowserTest,
     EnterpriseAllowlistDisablesHttpsFirstModeForSiteEngagament) {
-  // Skip this test when HTTPS-First Mode for Site Engagement isn't enabled.
-  if (!IsSiteEngagementHeuristicEnabled()) {
-    return;
-  }
+  ASSERT_TRUE(IsSiteEngagementHeuristicEnabled());
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
@@ -3814,21 +3844,12 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, crbug1431026) {
 
 // Tests that when the HTTPS-First Mode setting is toggled on or off, the
 // HTTP allowlist is cleared.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
-                       TogglingSettingClearsAllowlist) {
-  // The allowlist in an Incognito or Isolated Mode window is in-memory only,
-  // and is not cleared when the main profile's pref changes.
-  // TODO(crbug.com/40937027): Add a test to cover the Incognito allowlisting
-  // behavior explicitly.
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
-
-  // Advanced Protection users have HFM enabled regardless of the pref.
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
+IN_PROC_BROWSER_TEST_P(
+    HttpsUpgradesNonIncognitoNonAdvancedProtectionBrowserTest,
+    TogglingSettingClearsAllowlist) {
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
+  ASSERT_NE(https_upgrades_test_type(),
+            HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection);
 
   auto http_url = http_server()->GetURL("bad-https.com", "/simple.html");
   auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
@@ -3869,13 +3890,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 
 // Main window HTTP allowlist should not apply to Incognito window.
 // Regression test for crbug.com/40949400.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesIncognitoOrIsolatedBrowserTest,
                        IncognitoHasSeparateAllowlist) {
-  // This test only covers the cases of HFM-in-Incognito and
-  // HFM-in-Isolated-Mode.
-  if (!IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_TRUE(IsIncognitoOrIsolatedBrowser());
   // In a regular window, add a host to the HTTP allowlist.
   // Note: This is explicitly done with HTTPS-First Mode disabled as that is the
   // specific regression case for crbug.com/40949400, but HTTPS-First Mode and
@@ -3953,11 +3970,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 
 // Tests that URLs typed with an explicit http:// scheme that result in an
 // opt-out cause the url to be added to the allowlist.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesNoInterstitialAcrossSitesBrowserTest,
                        URLsTypedWithHttpSchemeNoUpgradesAllowlist) {
-  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+  ASSERT_FALSE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
   GURL http_url = http_server()->GetURL("foo.com", "/simple.html");
   GURL https_url = https_server()->GetURL("foo.com", "/simple.html");
   auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
@@ -3994,11 +4009,9 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 // the server to other hosts, only the host of the originally typed URL is
 // added to the allowlist. The exemption applies to the navigation as a whole,
 // but server-chosen redirect targets must not be persistently allowlisted.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesNoInterstitialAcrossSitesBrowserTest,
                        URLsTypedWithHttpSchemeAllowlistOnlyInitialHost) {
-  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
+  ASSERT_FALSE(IsHttpsFirstModeInterstitialEnabledAcrossSites());
   GURL final_url = http_server()->GetURL("baz.com", "/simple.html");
   GURL hop_url =
       http_server()->GetURL("bar.com", "/server-redirect?" + final_url.spec());
@@ -4608,11 +4621,9 @@ void HttpsUpgradesBrowserTest::EnableCaptivePortalDetection(
 // to HTTPS unless the interstitial is enabled. The captive portal's login
 // page supports https.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoBrowserTest,
     CaptivePortal_LoginPageWithValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled) {
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
   auto interceptor =
       MakeCaptivePortalInterceptor(/*login_page_has_valid_https=*/true);
 
@@ -4674,11 +4685,9 @@ IN_PROC_BROWSER_TEST_P(
 // CaptivePortal_LoginPageWithValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled
 // but the captive portal's login page serves bad SSL.
 IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
+    HttpsUpgradesNonIncognitoBrowserTest,
     CaptivePortal_LoginPageWithoutValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled) {
-  if (IsIncognitoOrIsolatedBrowser()) {
-    return;
-  }
+  ASSERT_FALSE(IsIncognitoOrIsolatedBrowser());
   auto interceptor =
       MakeCaptivePortalInterceptor(/*login_page_has_valid_https=*/true);
 
