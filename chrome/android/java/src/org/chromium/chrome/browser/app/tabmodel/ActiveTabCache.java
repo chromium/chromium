@@ -7,9 +7,12 @@ package org.chromium.chrome.browser.app.tabmodel;
 import static org.chromium.base.ThreadUtils.assertOnUiThread;
 
 import org.chromium.base.Callback;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -71,6 +74,15 @@ public class ActiveTabCache {
         mRegularTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ false);
         mIncognitoTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ true);
         mTabCache = TabCacheManager.create(CACHE_TAG, sessionStateCryptor);
+
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        if (prefs.readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0)
+                != PersistentStoreMigrationManagerImpl.MANAGER_VERSION) {
+            mTabCache.clearAll();
+            prefs.writeInt(
+                    ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                    PersistentStoreMigrationManagerImpl.MANAGER_VERSION);
+        }
 
         if (sessionStateCryptor == null) {
             clearActiveTab(/* incognito= */ true);

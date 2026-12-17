@@ -6,11 +6,15 @@ package org.chromium.chrome.browser.app.tabmodel;
 
 import static org.junit.Assert.assertEquals;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tabmodel.TabOrchestratorType;
 
@@ -19,6 +23,11 @@ import org.chromium.chrome.browser.tabmodel.TabOrchestratorType;
 public class TabCountTrackerUnitTest {
     private static final String WINDOW_TAG_1 = "window_1";
     private static final String WINDOW_TAG_2 = "window_2";
+    private static final String FILE_NAME = "tab_count_tracker";
+    private static final String VERSION_KEY = "version";
+    private static final String TABBED_REGULAR_KEY_1 = "Tabbed_" + WINDOW_TAG_1 + "_regular";
+    private static final String TABBED_INCOGNITO_KEY_1 = "Tabbed_" + WINDOW_TAG_1 + "_incognito";
+    private static final String TABBED_REGULAR_KEY_2 = "Tabbed_" + WINDOW_TAG_2 + "_regular";
 
     private TabCountTracker mTracker1;
     private TabCountTracker mTracker2;
@@ -178,5 +187,101 @@ public class TabCountTrackerUnitTest {
 
         assertEquals(0, mTracker1.getRestoredTabCount(false));
         assertEquals(0, mTracker2.getRestoredTabCount(false));
+    }
+
+    @Test
+    public void testVersionMismatch_MissingVersionKey_ClearsCountsAndStampsVersion() {
+        getSharedPreferences()
+                .edit()
+                .clear()
+                .putInt(TABBED_REGULAR_KEY_1, 4)
+                .putInt(TABBED_INCOGNITO_KEY_1, 2)
+                .apply();
+
+        TabCountTracker tracker = new TabCountTracker(WINDOW_TAG_1, TabOrchestratorType.TABBED);
+        assertEquals(0, getSharedPreferences().getInt(VERSION_KEY, 0));
+        assertEquals(4, getSharedPreferences().getInt(TABBED_REGULAR_KEY_1, 0));
+
+        assertEquals(0, tracker.getRestoredTabCount(false));
+        assertEquals(0, tracker.getRestoredTabCount(true));
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                getSharedPreferences().getInt(VERSION_KEY, 0));
+    }
+
+    @Test
+    public void testVersionMismatch_StaleVersion_ClearsCountsAndStampsVersion() {
+        getSharedPreferences()
+                .edit()
+                .clear()
+                .putInt(VERSION_KEY, PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1)
+                .putInt(TABBED_REGULAR_KEY_1, 5)
+                .putInt(TABBED_REGULAR_KEY_2, 3)
+                .apply();
+
+        TabCountTracker tracker1 = new TabCountTracker(WINDOW_TAG_1, TabOrchestratorType.TABBED);
+        TabCountTracker tracker2 = new TabCountTracker(WINDOW_TAG_2, TabOrchestratorType.TABBED);
+
+        assertEquals(0, tracker1.getRestoredTabCount(false));
+        assertEquals(0, tracker2.getRestoredTabCount(false));
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                getSharedPreferences().getInt(VERSION_KEY, 0));
+    }
+
+    @Test
+    public void testVersionMismatch_UpdateTabCount_ClearsStaleCountsAndStampsVersion() {
+        getSharedPreferences()
+                .edit()
+                .clear()
+                .putInt(VERSION_KEY, PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1)
+                .putInt(TABBED_REGULAR_KEY_1, 5)
+                .putInt(TABBED_REGULAR_KEY_2, 3)
+                .apply();
+
+        TabCountTracker tracker1 = new TabCountTracker(WINDOW_TAG_1, TabOrchestratorType.TABBED);
+        TabCountTracker tracker2 = new TabCountTracker(WINDOW_TAG_2, TabOrchestratorType.TABBED);
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1,
+                getSharedPreferences().getInt(VERSION_KEY, 0));
+
+        tracker1.updateTabCount(false, 2);
+
+        assertEquals(2, tracker1.getRestoredTabCount(false));
+        assertEquals(0, tracker2.getRestoredTabCount(false));
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                getSharedPreferences().getInt(VERSION_KEY, 0));
+    }
+
+    @Test
+    public void testVersionMatch_PreservesCountsAcrossConstruction() {
+        mTracker1.updateTabCount(false, 4);
+        mTracker1.updateTabCount(true, 1);
+        mTracker2.updateTabCount(false, 7);
+
+        TabCountTracker.cleanupWindow(WINDOW_TAG_1);
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                getSharedPreferences().getInt(VERSION_KEY, 0));
+
+        TabCountTracker reloadedTracker1 =
+                new TabCountTracker(WINDOW_TAG_1, TabOrchestratorType.TABBED);
+        TabCountTracker reloadedTracker2 =
+                new TabCountTracker(WINDOW_TAG_2, TabOrchestratorType.TABBED);
+        assertEquals(0, reloadedTracker1.getRestoredTabCount(false));
+        assertEquals(7, reloadedTracker2.getRestoredTabCount(false));
+
+        TabCountTracker.clearGlobalState();
+        reloadedTracker2.updateTabCount(false, 9);
+        assertEquals(
+                9,
+                new TabCountTracker(WINDOW_TAG_2, TabOrchestratorType.TABBED)
+                        .getRestoredTabCount(false));
+    }
+
+    private static SharedPreferences getSharedPreferences() {
+        return ContextUtils.getApplicationContext()
+                .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE);
     }
 }

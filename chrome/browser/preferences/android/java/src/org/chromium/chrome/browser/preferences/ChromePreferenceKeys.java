@@ -504,6 +504,10 @@ public final class ChromePreferenceKeys {
     /** The accounts Password Protection should protect. */
     public static final String PASSWORD_PROTECTION_ACCOUNTS = "Chrome.PasswordProtection.Accounts";
 
+    /** The version of the ActiveTabCache. */
+    public static final String TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION =
+            "Chrome.TabPersistence.ActiveTabCacheVersion";
+
     /** Represents the current authoritative store type for a given window. */
     public static final KeyPrefix TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE =
             new KeyPrefix("Chrome.TabPersistence.CurrentAuthoritativeStore.*");
@@ -1054,6 +1058,7 @@ public final class ChromePreferenceKeys {
                 TAB_DECLUTTER_DIALOG_IPH_DISMISS_COUNT,
                 TAB_OR_GROUP_TEARING_MAX_INSTANCES_FAILURE_START_TIME_MS,
                 TAB_OR_GROUP_TEARING_MAX_INSTANCES_FAILURE_COUNT,
+                TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
                 TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.pattern(),
                 TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.pattern(),
                 TAB_PERSISTENCE_STORE_MANAGER_VERSION,

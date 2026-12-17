@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.app.tabmodel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,7 +31,10 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
+import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateExtractor;
@@ -340,6 +345,52 @@ public class ActiveTabCacheUnitTest {
         assertFalse(getCacheFile(false).exists());
     }
 
+    @Test
+    public void testVersionMismatch_MissingVersion_ClearsCacheBeforePreload() {
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION);
+        assertVersionMismatchClearsCache();
+    }
+
+    @Test
+    public void testVersionMismatch_StaleVersion_ClearsCacheBeforePreload() {
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                        PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1);
+        assertVersionMismatchClearsCache();
+    }
+
+    @Test
+    public void testVersionMatch_PreservesCacheAcrossConstructionAndSecondWindow() {
+        initActiveTabCache(/* hasSessionStateCryptor= */ false);
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(7);
+        when(tab.isOffTheRecord()).thenReturn(false);
+        TabStateExtractor.setTabStateForTesting(7, createMockTabState());
+
+        mActiveTabCache.saveActiveTab(tab);
+        mExecutor.runAll();
+        assertTrue(getCacheFile(false).exists());
+
+        // Constructing a second window should not wipe the first window's entry.
+        new ActiveTabCache("window_tag_2", mTabModelSelector, /* sessionStateCryptor= */ null);
+        mExecutor.runAll();
+        assertTrue(getCacheFile(false).exists());
+
+        ActiveTabCache reloadedWindow1 =
+                new ActiveTabCache(WINDOW_TAG, mTabModelSelector, /* sessionStateCryptor= */ null);
+        mExecutor.runAll();
+        LoadedTabState loaded = reloadedWindow1.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        assertNotNull(loaded);
+        assertEquals(7, loaded.tabId);
+    }
+
     private void initActiveTabCache(boolean hasSessionStateCryptor) {
         mActiveTabCache =
                 new ActiveTabCache(
@@ -374,5 +425,23 @@ public class ActiveTabCacheUnitTest {
         ByteBuffer buffer = ByteBuffer.allocateDirect(10);
         when(tabState.contentsState.buffer()).thenReturn(buffer);
         return tabState;
+    }
+
+    private void assertVersionMismatchClearsCache() {
+        TabCache rawCache = TabCacheManager.create(CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+        rawCache.saveTabState(new TabCacheKey(WINDOW_TAG, false), 42, createMockTabState());
+        mExecutor.runAll();
+        assertTrue(getCacheFile(false).exists());
+
+        ActiveTabCache cache =
+                new ActiveTabCache(WINDOW_TAG, mTabModelSelector, /* sessionStateCryptor= */ null);
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+
+        mExecutor.runAll();
+        assertFalse(getCacheFile(false).exists());
+        assertNull(cache.getPreLoadedActiveTabOrLoad(/* incognito= */ false));
     }
 }
