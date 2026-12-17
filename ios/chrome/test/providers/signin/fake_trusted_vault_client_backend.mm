@@ -6,8 +6,14 @@
 
 #import <UIKit/UIKit.h>
 
+#import <optional>
+#import <utility>
+
 #import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/location.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 
 namespace {
@@ -98,6 +104,16 @@ void FakeTrustedVaultClientBackend::GetDegradedRecoverabilityStatus(
   }
 
   // Otherwise do nothing.
+}
+
+void FakeTrustedVaultClientBackend::GetIsEnrolled(
+    id<SystemIdentity> identity,
+    trusted_vault::SecurityDomainId security_domain_id,
+    GetIsEnrolledCallback completion) {
+  // Post asynchronously to preserve `GetIsEnrolled()`'s async callback contract
+  // and avoid re-entrant callbacks.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(completion), std::nullopt));
 }
 
 FakeTrustedVaultClientBackend::CancelDialogCallback

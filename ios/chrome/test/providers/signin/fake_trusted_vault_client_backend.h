@@ -26,6 +26,9 @@ class FakeTrustedVaultClientBackend final : public TrustedVaultClientBackend {
       id<SystemIdentity> identity,
       trusted_vault::SecurityDomainId security_domain_id,
       base::OnceCallback<void(bool)> completion) final;
+  void GetIsEnrolled(id<SystemIdentity> identity,
+                     trusted_vault::SecurityDomainId security_domain_id,
+                     GetIsEnrolledCallback completion) final;
   CancelDialogCallback Reauthentication(
       id<SystemIdentity> identity,
       trusted_vault::SecurityDomainId security_domain_id,

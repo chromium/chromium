@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/trusted_vault/model/ios_trusted_vault_client.h"
 
 #import <algorithm>
+#import <optional>
 #import <utility>
 #import <vector>
 
@@ -41,6 +42,23 @@ void SortByVersionAndRunCallback(
   std::ranges::stable_sort(sorted_keys, {},
                            &trusted_vault::TrustedVaultKeyAndVersion::version);
   std::move(callback).Run(sorted_keys);
+}
+
+// Adapts `TrustedVaultClientBackend::GetIsEnrolled()` results to
+// `TrustedVaultClient::IsEnrolled()`. Maps `std::nullopt` (unknown/error) to
+// `Staleness::kUnknown` with `false`, and confirmed results to
+// `Staleness::kFresh`.
+void ForwardIsEnrolledResult(
+    base::OnceCallback<void(bool, trusted_vault::TrustedVaultClient::Staleness)>
+        callback,
+    std::optional<bool> is_enrolled) {
+  if (!is_enrolled.has_value()) {
+    std::move(callback).Run(
+        false, trusted_vault::TrustedVaultClient::Staleness::kUnknown);
+    return;
+  }
+  std::move(callback).Run(*is_enrolled,
+                          trusted_vault::TrustedVaultClient::Staleness::kFresh);
 }
 
 }  // namespace
@@ -143,11 +161,18 @@ void IOSTrustedVaultClient::AddTrustedRecoveryMethod(
 void IOSTrustedVaultClient::IsEnrolled(
     const CoreAccountInfo& account_info,
     base::OnceCallback<void(bool, Staleness)> callback) {
-  // TODO(crbug.com/540854648): Implement for iOS.
-  NOTIMPLEMENTED();
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(std::move(callback), false, Staleness::kUnknown));
+  id<SystemIdentity> identity = IdentityForAccount(account_info);
+  if (!identity) {
+    // Preserve `TrustedVaultClient`'s async contract so callers do not receive
+    // re-entrant callbacks.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback), false, Staleness::kUnknown));
+    return;
+  }
+  backend_->GetIsEnrolled(
+      identity, security_domain_id_,
+      base::BindOnce(&ForwardIsEnrolledResult, std::move(callback)));
 }
 
 void IOSTrustedVaultClient::CanEnroll(const CoreAccountInfo& account_info,

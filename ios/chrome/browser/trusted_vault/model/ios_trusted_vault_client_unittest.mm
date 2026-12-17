@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
+#import <optional>
 #import <vector>
 
 #import "base/functional/callback.h"
@@ -15,6 +16,7 @@
 #import "base/test/gmock_callback_support.h"
 #import "base/test/test_future.h"
 #import "components/signin/public/identity_manager/account_info.h"
+#import "components/trusted_vault/trusted_vault_client.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/trusted_vault/trusted_vault_server_constants.h"
 #import "google_apis/gaia/core_account_id.h"
@@ -42,6 +44,7 @@ using ::base::test::TestFuture;
 using ::testing::_;
 using ::testing::ElementsAre;
 using ::testing::StrictMock;
+using Staleness = ::trusted_vault::TrustedVaultClient::Staleness;
 
 constexpr trusted_vault::SecurityDomainId kSecurityDomainId =
     trusted_vault::SecurityDomainId::kPasskeys;
@@ -76,6 +79,12 @@ class MockTrustedVaultClientBackend : public TrustedVaultClientBackend {
               (id<SystemIdentity> identity,
                trusted_vault::SecurityDomainId security_domain_id,
                base::OnceCallback<void(bool)> completion),
+              (override));
+  MOCK_METHOD(void,
+              GetIsEnrolled,
+              (id<SystemIdentity> identity,
+               trusted_vault::SecurityDomainId security_domain_id,
+               GetIsEnrolledCallback completion),
               (override));
   MOCK_METHOD(CancelDialogCallback,
               Reauthentication,
@@ -241,6 +250,67 @@ TEST_F(IOSTrustedVaultClientTest,
   client_->GetIsRecoverabilityDegraded(AccountInfoForIdentity(identity),
                                        future.GetCallback());
   EXPECT_TRUE(future.Get());
+}
+
+// Tests that `IsEnrolled()` asynchronously returns `false` and
+// `Staleness::kUnknown` without calling the backend when the identity is
+// unknown.
+TEST_F(IOSTrustedVaultClientTest, IsEnrolledWithMissingIdentity) {
+  FakeSystemIdentity* unknown_identity = [FakeSystemIdentity fakeIdentity1];
+  EXPECT_CALL(backend_, GetIsEnrolled).Times(0);
+
+  TestFuture<bool, Staleness> future;
+  client_->IsEnrolled(AccountInfoForIdentity(unknown_identity),
+                      future.GetCallback());
+  // `callback` should be posted asynchronously rather than run re-entrantly.
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_EQ(future.Get<1>(), Staleness::kUnknown);
+}
+
+// Tests that `IsEnrolled()` returns `false` and `Staleness::kFresh` when
+// `GetIsEnrolled()` reports `false`.
+TEST_F(IOSTrustedVaultClientTest, IsEnrolledWhenNotEnrolled) {
+  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  system_identity_manager_->AddIdentity(identity);
+
+  EXPECT_CALL(backend_, GetIsEnrolled(identity, kSecurityDomainId, _))
+      .WillOnce(RunOnceCallback<2>(std::optional<bool>(false)));
+
+  TestFuture<bool, Staleness> future;
+  client_->IsEnrolled(AccountInfoForIdentity(identity), future.GetCallback());
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_EQ(future.Get<1>(), Staleness::kFresh);
+}
+
+// Tests that `IsEnrolled()` returns `true` and `Staleness::kFresh` when
+// `GetIsEnrolled()` reports `true`.
+TEST_F(IOSTrustedVaultClientTest, IsEnrolledWhenEnrolled) {
+  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  system_identity_manager_->AddIdentity(identity);
+
+  EXPECT_CALL(backend_, GetIsEnrolled(identity, kSecurityDomainId, _))
+      .WillOnce(RunOnceCallback<2>(std::optional<bool>(true)));
+
+  TestFuture<bool, Staleness> future;
+  client_->IsEnrolled(AccountInfoForIdentity(identity), future.GetCallback());
+  EXPECT_TRUE(future.Get<0>());
+  EXPECT_EQ(future.Get<1>(), Staleness::kFresh);
+}
+
+// Tests that `IsEnrolled()` returns `false` and `Staleness::kUnknown` when
+// `GetIsEnrolled()` reports `std::nullopt`.
+TEST_F(IOSTrustedVaultClientTest, IsEnrolledWhenStatusUnknown) {
+  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  system_identity_manager_->AddIdentity(identity);
+
+  EXPECT_CALL(backend_, GetIsEnrolled(identity, kSecurityDomainId, _))
+      .WillOnce(RunOnceCallback<2>(std::nullopt));
+
+  TestFuture<bool, Staleness> future;
+  client_->IsEnrolled(AccountInfoForIdentity(identity), future.GetCallback());
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_EQ(future.Get<1>(), Staleness::kUnknown);
 }
 
 TEST_F(IOSTrustedVaultClientTest, ClearLocalDataForAccountWithMissingIdentity) {

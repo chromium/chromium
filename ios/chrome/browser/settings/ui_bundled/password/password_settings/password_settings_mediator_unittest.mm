@@ -76,6 +76,12 @@ class MockTrustedVaultClientBackend : public TrustedVaultClientBackend {
                trusted_vault::SecurityDomainId security_domain_id,
                base::OnceCallback<void(bool)> completion),
               (override));
+  MOCK_METHOD(void,
+              GetIsEnrolled,
+              (id<SystemIdentity> identity,
+               trusted_vault::SecurityDomainId security_domain_id,
+               GetIsEnrolledCallback completion),
+              (override));
   MOCK_METHOD(CancelDialogCallback,
               Reauthentication,
               (id<SystemIdentity> identity,

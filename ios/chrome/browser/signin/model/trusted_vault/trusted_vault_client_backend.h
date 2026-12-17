@@ -39,6 +39,7 @@ class TrustedVaultClientBackend : public KeyedService {
       const std::vector<trusted_vault::TrustedVaultKeyAndVersion>&)>;
   using CompletionBlock = void (^)(BOOL success, NSError* error);
   using GetPublicKeyCallback = base::OnceCallback<void(const PublicKey&)>;
+  using GetIsEnrolledCallback = base::OnceCallback<void(std::optional<bool>)>;
   using CancelDialogCallback =
       base::OnceCallback<void(BOOL animated, ProceduralBlock cancel_done)>;
   using UpdateGPMPinCompletionCallback =
@@ -79,6 +80,19 @@ class TrustedVaultClientBackend : public KeyedService {
       id<SystemIdentity> identity,
       trusted_vault::SecurityDomainId security_domain_id,
       base::OnceCallback<void(bool)> completion) = 0;
+
+  // Asynchronously checks whether `identity` has account-level enrollment in
+  // `security_domain_id` (not whether this device is registered or has local
+  // keys). `completion` is always invoked asynchronously with `true` if
+  // enrolled, `false` if not enrolled (including pre-enrolled domains), or
+  // `std::nullopt` if the enrollment status could not be determined. Calls may
+  // trigger an uncached network request, so callers are responsible for caching
+  // and throttling.
+  // TODO(crbug.com/540854648): Make pure virtual once downstream subclasses
+  // implement this method.
+  virtual void GetIsEnrolled(id<SystemIdentity> identity,
+                             trusted_vault::SecurityDomainId security_domain_id,
+                             GetIsEnrolledCallback completion);
 
   // Presents the trusted vault key reauthentication UI for `identity` for the
   // purpose of extending the set of keys returned via FetchKeys(). Once the
