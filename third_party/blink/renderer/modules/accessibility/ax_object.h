@@ -32,6 +32,7 @@
 
 #include <optional>
 #include <ostream>
+#include <string>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -54,6 +55,7 @@
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/accessibility/ax_common.h"
@@ -640,6 +642,15 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // If name_from_out is non-null, it will contain the source of the name.
   String ComputedName(
       ax::mojom::blink::NameFrom* name_from_out = nullptr) const;
+
+  // Returns the UTF-8 accessible name that `Serialize()` stores in
+  // `StringAttribute::kName` for an unignored node, including length truncation
+  // and only-child `InlineTextBox` omission. When provided, `name_from_out` and
+  // `name_objects_out` receive the name source and related objects from
+  // `GetName()`.
+  std::string SerializedName(
+      ax::mojom::blink::NameFrom* name_from_out = nullptr,
+      AXObjectVector* name_objects_out = nullptr) const;
 
   // Internal function used to determine whether the element supports deriving
   // its accessible name from its descendants. The result of calling |GetName|
@@ -1723,6 +1734,11 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Returns true if this node should use the aria role combobox menu button.
   bool ShouldUseComboboxMenuButtonRole() const;
+
+  // Returns true if this inline text box's `name` matches its parent
+  // `LayoutText`'s plain text as an only child and is therefore omitted from
+  // serialization.
+  bool ShouldOmitInlineTextBoxName(const StringView& name) const;
 
   // Returns the AXObject of the invoking element's target `popover` if their
   // details relation should be set up, and null otherwise.

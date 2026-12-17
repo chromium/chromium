@@ -1807,16 +1807,10 @@ void AXObject::SerializeInlineTextBox(ui::AXNodeData* node_data) const {
         ax::mojom::blink::IntListAttribute::kWordEnds, word_ends, node_data);
   }
 
-  DCHECK(parent_);
-  DCHECK(parent_->GetLayoutObject()->IsText());
-  if (IsOnlyChild()) {
-    auto* layout_text = To<LayoutText>(parent_->GetLayoutObject());
-    String visible_text = layout_text->PlainText();
-    if (name == visible_text) {
-      // The text of an only-child inline text box can be inferred directly
-      // from the parent. No need to serialize redundant data.
-      return;
-    }
+  if (ShouldOmitInlineTextBoxName(name)) {
+    // The text of an only-child inline text box can be inferred directly
+    // from the parent. No need to serialize redundant data.
+    return;
   }
 
   TruncateAndAddStringAttribute(node_data,
@@ -1912,28 +1906,21 @@ void AXObject::SerializeNameAndDescriptionAttributes(
     ui::AXNodeData* node_data) const {
   ax::mojom::blink::NameFrom name_from;
   AXObjectVector name_objects;
-  String name = GetName(name_from, &name_objects, nullptr);
+  std::string serialized_name = SerializedName(&name_from, &name_objects);
 
   if (name_from == ax::mojom::blink::NameFrom::kAttributeExplicitlyEmpty) {
     node_data->AddStringAttribute(ax::mojom::blink::StringAttribute::kName,
                                   std::string());
     node_data->SetNameFrom(
         ax::mojom::blink::NameFrom::kAttributeExplicitlyEmpty);
-  } else if (!name.empty()) {
-    DCHECK_NE(name_from, ax::mojom::blink::NameFrom::kProhibited);
-    int max_length = node_data->role == ax::mojom::blink::Role::kStaticText
-                         ? kMaxStaticTextLength
-                         : kMaxStringAttributeLength;
-    if (TruncateAndAddStringAttribute(node_data,
-                                      ax::mojom::blink::StringAttribute::kName,
-                                      name, max_length)) {
-      node_data->SetNameFrom(name_from);
-      AddIntListAttributeFromObjects(
-          ax::mojom::blink::IntListAttribute::kLabelledbyIds, name_objects,
-          node_data);
-    }
+  } else if (!serialized_name.empty()) {
+    node_data->AddStringAttribute(ax::mojom::blink::StringAttribute::kName,
+                                  serialized_name);
+    node_data->SetNameFrom(name_from);
+    AddIntListAttributeFromObjects(
+        ax::mojom::blink::IntListAttribute::kLabelledbyIds, name_objects,
+        node_data);
   } else if (name_from == ax::mojom::blink::NameFrom::kProhibited) {
-    DCHECK(name.empty());
     node_data->SetNameFrom(ax::mojom::blink::NameFrom::kProhibited);
   }
 
@@ -5190,6 +5177,43 @@ String AXObject::ComputedName(ax::mojom::blink::NameFrom* name_from_out) const {
   AXObjectVector name_objects;
   return GetName(name_from_out ? *name_from_out : name_from, &name_objects,
                  nullptr);
+}
+
+bool AXObject::ShouldOmitInlineTextBoxName(const StringView& name) const {
+  DCHECK_EQ(RoleValue(), ax::mojom::blink::Role::kInlineTextBox);
+  DCHECK(parent_);
+  DCHECK(parent_->GetLayoutObject()->IsText());
+  if (!IsOnlyChild()) {
+    return false;
+  }
+  auto* layout_text = To<LayoutText>(parent_->GetLayoutObject());
+  return name == layout_text->PlainText();
+}
+
+std::string AXObject::SerializedName(ax::mojom::blink::NameFrom* name_from_out,
+                                     AXObjectVector* name_objects_out) const {
+  ax::mojom::blink::NameFrom local_name_from;
+  ax::mojom::blink::NameFrom& name_from =
+      name_from_out ? *name_from_out : local_name_from;
+  String name = GetName(name_from, name_objects_out, nullptr);
+
+  if (RoleValue() == ax::mojom::blink::Role::kInlineTextBox) {
+    if (ShouldOmitInlineTextBoxName(name)) {
+      return std::string();
+    }
+    return TruncateString(name);
+  }
+
+  if (name_from == ax::mojom::blink::NameFrom::kAttributeExplicitlyEmpty ||
+      name.empty()) {
+    return std::string();
+  }
+
+  DCHECK_NE(name_from, ax::mojom::blink::NameFrom::kProhibited);
+  const uint32_t max_length = RoleValue() == ax::mojom::blink::Role::kStaticText
+                                  ? kMaxStaticTextLength
+                                  : kMaxStringAttributeLength;
+  return TruncateString(name, max_length);
 }
 
 bool AXObject::IsNameProhibited() const {

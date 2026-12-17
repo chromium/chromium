@@ -5,11 +5,14 @@
 #include "third_party/blink/renderer/modules/accessibility/inspector_accessibility_agent.h"
 
 #include <memory>
+#include <optional>
 #include <ranges>
+#include <string>
 
 #include "base/check.h"
 #include "base/no_destructor.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
@@ -30,7 +33,6 @@
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "ui/accessibility/ax_enums.mojom-blink.h"
 #include "ui/accessibility/ax_mode.h"
-#include "ui/accessibility/ax_node_data.h"
 
 namespace blink {
 
@@ -484,44 +486,47 @@ void InspectorAccessibilityAgent::CompleteQuery(
   if (root_ax_node)
     reachable.push_back(root_ax_node);
 
+  const std::optional<std::string> accessible_name_utf8 =
+      accessible_name.has_value() ? std::optional(accessible_name->Utf8())
+                                  : std::nullopt;
+  // Memoize display-lock ancestor walks across the traversal (previously scoped
+  // per node inside `AXObject::Serialize()`).
+  auto memoization_scope =
+      DisplayLockUtilities::CreateLockCheckMemoizationScope();
+
   while (!reachable.empty()) {
     AXObject* ax_object = reachable.back();
-    if (ax_object->IsDetached() ||
-        !ax_object->IsIncludedInTree()) {
-      reachable.pop_back();
+    reachable.pop_back();
+    if (ax_object->IsDetached() || !ax_object->IsIncludedInTree()) {
       continue;
     }
-    ui::AXNodeData node_data;
-    ax_object->Serialize(&node_data, ui::kAXModeInspector);
-    reachable.pop_back();
     const AXObject::AXObjectVector& children =
         ax_object->ChildrenIncludingIgnored();
     reachable.append_range(std::views::reverse(children));
 
-    const bool ignored = ax_object->IsIgnored();
-    // if querying by name: skip if name of current object does not match.
-    // For now, we need to handle names of ignored nodes separately, since they
-    // do not get a name assigned when serializing to AXNodeData.
-    if (ignored && accessible_name.has_value() &&
-        accessible_name.value() != ax_object->ComputedName()) {
-      continue;
-    }
-    if (!ignored && accessible_name.has_value() &&
-        accessible_name.value().Utf8() !=
-            node_data.GetStringAttribute(
-                ax::mojom::blink::StringAttribute::kName)) {
-      continue;
-    }
-
-    // if querying by role: skip if role of current object does not match.
+    // Check role before accessible name: computing the serialized role is much
+    // cheaper than accessible name calculation and skips non-matching roles.
     if (role.has_value() &&
-        role.value() != AXObject::RoleName(node_data.role)) {
+        *role !=
+            AXObject::RoleName(ax_object->ComputeFinalRoleForSerialization())) {
       continue;
     }
 
-    // both name and role are OK, so we can add current object to the result.
+    if (accessible_name.has_value()) {
+      // Ignored nodes do not receive a serialized name in `AXNodeData` unless
+      // focusable, so `queryAXTree` matches them against `ComputedName()`.
+      if (ax_object->IsIgnored()) {
+        if (*accessible_name != ax_object->ComputedName()) {
+          continue;
+        }
+      } else if (*accessible_name_utf8 != ax_object->SerializedName()) {
+        continue;
+      }
+    }
+
+    // Both name and role match, so add the current object to the result.
     nodes->push_back(BuildProtocolAXNodeForAXObject(
-        *ax_object, /* force_name_and_role */ true));
+        *ax_object, /*force_name_and_role=*/true));
   }
 
   callback->sendSuccess(std::move(nodes));
