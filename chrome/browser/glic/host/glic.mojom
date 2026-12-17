@@ -361,6 +361,8 @@ struct WebClientInitialState {
   bool enable_action_first_suggestions;
   // Current actuation locality for this instance's registered conversation.
   ActuationLocalityState actuation_locality;
+  // Whether `wake_transport_session` is enabled for the profile.
+  bool enable_wake_transport_session;
 };
 
 // @generate glic_api
@@ -1331,6 +1333,17 @@ interface WebClientHandler {
   // handler.
   CreateAiOverlayTools(
       pending_receiver<ai_overlay_dialog.mojom.AiOverlayTools> receiver);
+
+  // Wakes a stream_transport session for the opaque `session_id` on this
+  // profile.
+  // Calling this method when
+  // `WebClientInitialState.enable_wake_transport_session` is false (non-regular
+  // profile, ineligible provider, or disabled feature; immutable for the
+  // profile's lifetime) is a protocol violation and terminates the renderer
+  // (`ReportBadMessage`).
+  // On an enabled profile, returns true on success or false on failure (such
+  // as a signed-out profile or `TransportService::WakeSession()` failure).
+  WakeTransportSession(string session_id) => (bool success);
 
   // Creates a new tab. `url` must have a http or https protocol.
   // `tab_data` is null if the tab could not be created, which may happen if the

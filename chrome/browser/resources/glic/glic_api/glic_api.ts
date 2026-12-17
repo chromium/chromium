@@ -1424,8 +1424,10 @@ export declare interface GlicBrowserHost {
   isOnboardingCompleted?(): ObservableValue<boolean>;
 
   /**
-   * Returns the set of tools available from Chrome for this session.
-   * Only available when `HostCapability.CHROME_TOOLS` is supported by the host.
+   * Returns the host interface for executing Chrome tools or waking a transport
+   * session. Available when `HostCapability.CHROME_TOOLS` is supported by the
+   * host (desktop) or when waking transport sessions is enabled (desktop and
+   * Android).
    */
   tools?(): GlicToolsHost;
 
@@ -1662,22 +1664,26 @@ export declare interface ChromeToolExecutionResult {
 }
 
 /**
- * Interface providing access to Chrome tools.
+ * Interface providing access to Chrome tools and transport session waking.
  */
 export declare interface GlicToolsHost {
   /**
    * Returns the set of tools available from Chrome for this session.
    *
    * @return A Promise resolving to the list of available Chrome tools, or
-   *     undefined if tools are not supported.
+   *     undefined if `HostCapability.CHROME_TOOLS` is not supported.
    */
   getChromeTools?(): Promise<ChromeTool[]|undefined>;
 
   /**
-   * Asks the host to execute a previously declared tool by name.
+   * Asks the host to execute a tool by name.
    *
-   * @param toolName The name of the tool to invoke (matching a declared
-   *     ChromeTool).
+   * Accepts declared `ChromeTool` names when `HostCapability.CHROME_TOOLS` is
+   * supported, and `'wake_transport_session'` (with a `session_id` string
+   * argument) on desktop and Android when transport session waking is enabled.
+   *
+   * @param toolName The name of the tool to invoke (a declared `ChromeTool` or
+   *     `'wake_transport_session'`).
    * @param jsonArguments A JSON string containing the arguments for the tool.
    * @return A Promise resolving to a ChromeToolExecutionResult containing the
    *     result and scheduling.

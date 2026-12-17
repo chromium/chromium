@@ -8,7 +8,12 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/glic_api_test.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/stream_transport/transport_service_factory.h"
+#include "components/browser_actuator/public/features.h"
+#include "components/stream_transport/public/transport_service.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -26,8 +31,11 @@ class GlicChromeToolsDisabledBrowserTest : public GlicApiBrowserTest {
   GlicChromeToolsDisabledBrowserTest()
       : GlicApiBrowserTest(
             GlicTestJsPath("./glic_chrome_tools_browsertest.js")) {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kGlicDynamicChromeTools);
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{features::kGlicDynamicChromeTools,
+                               features::kGlicWakeTransportSession,
+                               browser_actuator::kBrowserActuator});
   }
 
  private:
@@ -46,8 +54,10 @@ class GlicChromeToolsBrowserTest : public GlicApiBrowserTest {
       : GlicApiBrowserTest(
             GlicTestJsPath("./glic_chrome_tools_browsertest.js")) {
 #if BUILDFLAG(IS_ANDROID)
-    scoped_feature_list_.InitAndEnableFeature(
-        features::kGlicDynamicChromeTools);
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kGlicDynamicChromeTools},
+        /*disabled_features=*/{features::kGlicWakeTransportSession,
+                               browser_actuator::kBrowserActuator});
 #endif
   }
 
@@ -56,6 +66,38 @@ class GlicChromeToolsBrowserTest : public GlicApiBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 #endif
 };
+
+class GlicChromeToolsWakeEnabledBrowserTest : public GlicApiBrowserTest {
+ public:
+  GlicChromeToolsWakeEnabledBrowserTest()
+      : GlicApiBrowserTest(
+            GlicTestJsPath("./glic_chrome_tools_browsertest.js")) {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kGlicWakeTransportSession,
+                              browser_actuator::kBrowserActuator},
+        /*disabled_features=*/{features::kGlicDynamicChromeTools});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicChromeToolsWakeEnabledBrowserTest,
+                       testExecuteWakeTransportSessionInvalidArguments) {
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+}
+
+IN_PROC_BROWSER_TEST_F(GlicChromeToolsWakeEnabledBrowserTest,
+                       testExecuteWakeTransportSessionSuccess) {
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+
+  stream_transport::TransportService* transport_service =
+      stream_transport::TransportServiceFactory::GetForProfile(GetProfile());
+  ASSERT_NE(transport_service, nullptr);
+  EXPECT_NE(transport_service->GetSession("browsertest_session_ok"), nullptr);
+}
 
 // Dynamic Chrome tools via AiOverlayTools are only supported on non-Android
 // platforms.
@@ -72,6 +114,27 @@ IN_PROC_BROWSER_TEST_F(GlicChromeToolsBrowserTest, testExecuteToolNotFound) {
 
 IN_PROC_BROWSER_TEST_F(GlicChromeToolsBrowserTest,
                        testExecuteToolInvalidArguments) {
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+}
+
+class GlicChromeToolsWakeDisabledBrowserTest : public GlicApiBrowserTest {
+ public:
+  GlicChromeToolsWakeDisabledBrowserTest()
+      : GlicApiBrowserTest(
+            GlicTestJsPath("./glic_chrome_tools_browsertest.js")) {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kGlicDynamicChromeTools,
+                              browser_actuator::kBrowserActuator},
+        /*disabled_features=*/{features::kGlicWakeTransportSession});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicChromeToolsWakeDisabledBrowserTest,
+                       testExecuteWakeTransportSessionDisabled) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }

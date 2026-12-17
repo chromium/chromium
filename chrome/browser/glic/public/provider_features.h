@@ -143,6 +143,10 @@ inline constexpr char kGlicNetworkWarmupUsePerformanceManagerParam[] =
     "use_performance_manager";
 glic::GlicNetworkWarmupFeatureParams PopulateNetworkWarmupFeatureParams(
     const base::Feature& feature);
+
+// Waking `stream_transport` sessions from the Glic web client. See
+// GlicFeature::kWakeTransportSession.
+BASE_DECLARE_FEATURE(kGlicWakeTransportSession);
 }  // namespace features
 
 #endif  // CHROME_BROWSER_GLIC_PUBLIC_PROVIDER_FEATURES_H_

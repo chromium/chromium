@@ -39,6 +39,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/actor/core/actor_features.h"
+#include "components/browser_actuator/public/features.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -883,6 +884,52 @@ TEST_F(GuestUtilMultiInstanceTest,
   EXPECT_TRUE(state->enable_action_first_suggestions);
 }
 
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_WakeTransportSessionDisabled) {
+  TestingProfile* profile = CreateTestingProfile();
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({}, {features::kGlicWakeTransportSession,
+                                       browser_actuator::kBrowserActuator});
+
+    auto state = mojom::WebClientInitialState::New();
+    PopulateGlobalClientInitialState(state.get(), profile);
+    EXPECT_FALSE(state->enable_wake_transport_session);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicWakeTransportSession},
+                                  {browser_actuator::kBrowserActuator});
+
+    auto state = mojom::WebClientInitialState::New();
+    PopulateGlobalClientInitialState(state.get(), profile);
+    EXPECT_FALSE(state->enable_wake_transport_session);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({browser_actuator::kBrowserActuator},
+                                  {features::kGlicWakeTransportSession});
+
+    auto state = mojom::WebClientInitialState::New();
+    PopulateGlobalClientInitialState(state.get(), profile);
+    EXPECT_FALSE(state->enable_wake_transport_session);
+  }
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_WakeTransportSessionEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicWakeTransportSession, browser_actuator::kBrowserActuator},
+      {});
+
+  TestingProfile* profile = CreateTestingProfile();
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_TRUE(state->enable_wake_transport_session);
+}
+
 TEST_F(GuestUtilTest, IsOriginAllowedGlicApiWildcardMatching) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
@@ -1306,14 +1353,15 @@ TEST_F(GuestUtilMultiInstanceTest,
   }
 }
 
-// The capture region (selection overlay), Chrome tools, and live mode are
-// consumer-only.
+// The capture region (selection overlay), Chrome tools, live mode, and waking
+// transport sessions are consumer-only.
 TEST_F(GuestUtilMultiInstanceTest,
        PopulateGlobalClientInitialState_NoConsumerOnlyCapabilitiesForGeic) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {features::kGeic, features::kGlicCaptureRegion,
-       features::kGlicDynamicChromeTools, features::kGlicLiveMode},
+       features::kGlicDynamicChromeTools, features::kGlicLiveMode,
+       features::kGlicWakeTransportSession, browser_actuator::kBrowserActuator},
       {});
   TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
       "https://business.gemini.google/home/cid/abc123");
@@ -1324,6 +1372,7 @@ TEST_F(GuestUtilMultiInstanceTest,
   PopulateGlobalClientInitialState(state.get(), profile);
 
   EXPECT_FALSE(state->enable_capture_region);
+  EXPECT_FALSE(state->enable_wake_transport_session);
   EXPECT_THAT(state->host_capabilities,
               Not(Contains(mojom::HostCapability::kChromeTools)));
   EXPECT_THAT(state->host_capabilities,

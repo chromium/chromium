@@ -58,13 +58,17 @@ function requireBoolean(args: Record<string, unknown>, key: string): boolean {
 
 class GlicToolsHostImpl implements GlicToolsHost {
   constructor(
-      private isAvailable: () => boolean,
-      private getToolsRemote: () => AiOverlayToolsRemote) {}
+      private isChromeToolsAvailable: () => boolean,
+      private isWakeTransportSessionAvailable: () => boolean,
+      private getToolsRemote: () => AiOverlayToolsRemote,
+      private getHandler: () => WebClientHandlerRemote | undefined) {}
 
   async getChromeTools(): Promise<ChromeTool[]|undefined> {
-    if (!this.isAvailable()) {
+    if (!this.isChromeToolsAvailable()) {
       return undefined;
     }
+    // Note: `'wake_transport_session'` is intentionally omitted here so it is
+    // not exposed to the LLM as a general model-callable tool.
     const parsedDefs = JSON.parse(kBuiltInToolDefinitions) as Array<{
                          functionDeclarations?: Array<{
                                                name: string,
@@ -116,6 +120,33 @@ class GlicToolsHostImpl implements GlicToolsHost {
     }
 
     try {
+      if (toolName === 'wake_transport_session') {
+        const handler = this.getHandler();
+        if (!this.isWakeTransportSessionAvailable() || !handler) {
+          return {
+            errorReason: ExecuteToolErrorReason.EXECUTION_FAILED,
+            scheduling: ChromeToolResponseScheduling.UNSPECIFIED,
+          };
+        }
+        const {success} = await handler.wakeTransportSession(
+            requireString(args, 'session_id'));
+        if (!success) {
+          console.error('Failed to wake transport session');
+          return {
+            errorReason: ExecuteToolErrorReason.EXECUTION_FAILED,
+            scheduling: ChromeToolResponseScheduling.UNSPECIFIED,
+          };
+        }
+        return SILENT_SUCCESS;
+      }
+
+      if (!this.isChromeToolsAvailable()) {
+        return {
+          errorReason: ExecuteToolErrorReason.EXECUTION_FAILED,
+          scheduling: ChromeToolResponseScheduling.UNSPECIFIED,
+        };
+      }
+
       switch (toolName) {
         case 'open_url': {
           const url = requireString(args, 'url');
@@ -258,13 +289,20 @@ class GlicToolsHostImpl implements GlicToolsHost {
 export class GlicBrowserHostTools implements Partial<GlicBrowserHost> {
   private handler?: WebClientHandlerRemote;
   private toolsRemote?: AiOverlayToolsRemote;
+  private chromeToolsEnabled = false;
+  private wakeTransportSessionEnabled = false;
   private readonly toolsInstance: GlicToolsHost = new GlicToolsHostImpl(
-      () => Boolean(this.handler), () => this.getOrCreateToolsRemote());
+      () => Boolean(this.handler) && this.chromeToolsEnabled,
+      () => Boolean(this.handler) && this.wakeTransportSessionEnabled,
+      () => this.getOrCreateToolsRemote(), () => this.handler);
 
   initialize(
       initialState: WebClientInitialState, handler?: WebClientHandlerRemote) {
-    if (!initialState.hostCapabilities.includes(
-            HostCapabilityMojo.kChromeTools) ||
+    this.chromeToolsEnabled =
+        initialState.hostCapabilities.includes(HostCapabilityMojo.kChromeTools);
+    this.wakeTransportSessionEnabled =
+        Boolean(initialState.enableWakeTransportSession);
+    if ((!this.chromeToolsEnabled && !this.wakeTransportSessionEnabled) ||
         !handler) {
       this.tools = undefined;
       return;

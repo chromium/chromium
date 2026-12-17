@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
 
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -49,6 +50,7 @@
 #include "chrome/browser/glic/host/glic_script_tool_rejection_handler.h"
 #include "chrome/browser/glic/host/glic_skills_manager.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
+#include "chrome/browser/glic/host/glic_transport_session_util.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
 #include "chrome/browser/glic/host/glic_web_client_responsiveness_monitor.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -1132,6 +1134,17 @@ class GlicWebClientHandler
     ai_overlay_tools_ =
         CreateAiOverlayToolsForGlic(profile_, std::move(receiver));
 #endif
+  }
+
+  void WakeTransportSession(const std::string& session_id,
+                            WakeTransportSessionCallback callback) override {
+    if (!CanWakeTransportSessionForGlic(*profile_)) {
+      receiver_.ReportBadMessage(
+          "Client should not call WakeTransportSession when it is not "
+          "supported.");
+      return;
+    }
+    std::move(callback).Run(WakeTransportSessionForGlic(*profile_, session_id));
   }
 
   void CreateGeminiEnterpriseHandler(

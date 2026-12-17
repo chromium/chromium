@@ -17,6 +17,7 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/browser_actuator/public/features.h"
 #include "components/skills/features.h"
 #include "pdf/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -468,8 +469,38 @@ TEST(GlicProviderSpecImplTest,
       features::kGlicExperimentalTriggeringScreenshot);
 }
 
+TEST(GlicProviderSpecImplTest, GeminiWakeTransportSessionRequiresFeatureFlags) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({}, {features::kGlicWakeTransportSession,
+                                       browser_actuator::kBrowserActuator});
+    EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kWakeTransportSession));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicWakeTransportSession},
+                                  {browser_actuator::kBrowserActuator});
+    EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kWakeTransportSession));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({browser_actuator::kBrowserActuator},
+                                  {features::kGlicWakeTransportSession});
+    EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kWakeTransportSession));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicWakeTransportSession,
+                                   browser_actuator::kBrowserActuator},
+                                  {});
+    EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kWakeTransportSession));
+  }
+}
+
 TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
   std::vector<base::test::FeatureRef> enabled_features = {
+      browser_actuator::kBrowserActuator,
+      features::kGlicWakeTransportSession,
       features::kGlicLiveMode,
       features::kGlicShareImage,
       features::kGlicExperimentalTriggering,

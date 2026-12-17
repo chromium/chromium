@@ -945,6 +945,53 @@ suite('GlicBrowserHostTools', () => {
         assertEquals(ExecuteToolErrorReason.EXECUTION_FAILED, res.errorReason);
         assertEquals(0, env.getCreateCalls());
       });
+
+  test(
+      'allows wake_transport_session with only enableWakeTransportSession',
+      async () => {
+        const wokenSessionIds: string[] = [];
+        let createCalls = 0;
+        const handler = {
+          createAiOverlayTools() {
+            createCalls++;
+          },
+          wakeTransportSession(sessionId: string) {
+            if (sessionId === 'fail') {
+              return Promise.resolve({success: false});
+            }
+            wokenSessionIds.push(sessionId);
+            return Promise.resolve({success: true});
+          },
+        } as unknown as WebClientHandlerRemote;
+
+        const hostTools = new GlicBrowserHostTools();
+        hostTools.initialize(
+            {
+              hostCapabilities: [],
+              enableWakeTransportSession: true,
+            } as unknown as WebClientInitialState,
+            handler);
+
+        assertTrue(Boolean(hostTools.tools));
+        const toolsHost = hostTools.tools!();
+        assertEquals(undefined, await toolsHost.getChromeTools!());
+
+        const chromeToolRes = await toolsHost.executeTool!('go_back', '{}');
+        assertEquals(
+            ExecuteToolErrorReason.EXECUTION_FAILED, chromeToolRes.errorReason);
+        assertEquals(0, createCalls);
+
+        const failRes = await toolsHost.executeTool!(
+            'wake_transport_session', JSON.stringify({session_id: 'fail'}));
+        assertEquals(
+            ExecuteToolErrorReason.EXECUTION_FAILED, failRes.errorReason);
+
+        const okRes = await toolsHost.executeTool!(
+            'wake_transport_session', JSON.stringify({session_id: 'sess_1'}));
+        assertEquals(undefined, okRes.errorReason);
+        assertEquals('{}', okRes.result);
+        assertDeepEquals(['sess_1'], wokenSessionIds);
+      });
 });
 
 interface PendingSubscribeCall {
