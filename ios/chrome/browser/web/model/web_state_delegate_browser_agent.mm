@@ -13,10 +13,10 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
-#import "components/content_settings/core/common/content_settings.h"
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
 #import "components/enterprise/client_certificates/ios/client_identity_ios.h"
 #import "components/prefs/pref_service.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper.h"
 #import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
 #import "ios/chrome/browser/context_menu/ui_bundled/context_menu_configuration_provider.h"
@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/permissions/model/geolocation_system_permission_infobar_delegate.h"
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
+#import "ios/chrome/browser/permissions/model/permissions_util.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
@@ -51,8 +52,8 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
-#import "ios/chrome/browser/supervised_user/model/supervised_user_capabilities.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
@@ -125,75 +126,6 @@ bool ShouldDropWindowRequests(web::WebState* active_web_state) {
   AppLauncherTabHelper* helper =
       AppLauncherTabHelper::FromWebState(active_web_state);
   return helper && helper->IsCallPromptLaunchPending();
-}
-
-// Returns true if a supervised user attempts to access the microphone or camera
-// content setting when a parent has explicitly set site settings controls to
-// block permissions.
-bool IsMicOrCameraAccessSubjectToParentalControls(
-    ProfileIOS* profile,
-    NSArray<NSNumber*>* permissions) {
-  if (!profile || !supervised_user::IsSubjectToParentalControls(profile)) {
-    return false;
-  }
-
-  scoped_refptr<HostContentSettingsMap> host_content_settings_map =
-      ios::HostContentSettingsMapFactory::GetForProfile(profile);
-  CHECK(host_content_settings_map);
-
-  ContentSetting default_mic_setting =
-      host_content_settings_map->GetDefaultContentSetting(
-          ContentSettingsType::MEDIASTREAM_MIC, /*provider_id=*/nullptr);
-  ContentSetting default_camera_setting =
-      host_content_settings_map->GetDefaultContentSetting(
-          ContentSettingsType::MEDIASTREAM_CAMERA, /*provider_id=*/nullptr);
-
-  return ([permissions containsObject:@(web::PermissionMicrophone)] &&
-          default_mic_setting == ContentSetting::CONTENT_SETTING_BLOCK) ||
-         ([permissions containsObject:@(web::PermissionCamera)] &&
-          default_camera_setting == ContentSetting::CONTENT_SETTING_BLOCK);
-}
-
-// Helper to determine the permission decision based on domain settings.
-// Returns std::nullopt if the decision should fall back to user prompt.
-std::optional<web::PermissionDecision> DetermineDomainLevelDecision(
-    HostContentSettingsMap* settings_map,
-    const GURL& url,
-    NSArray<NSNumber*>* permissions) {
-  if (!settings_map || !url.is_valid()) {
-    return std::nullopt;
-  }
-
-  bool has_explicit_allow = false;
-  bool has_unconfigured = false;
-
-  for (NSNumber* permission_number in permissions) {
-    web::Permission permission =
-        static_cast<web::Permission>(permission_number.unsignedIntegerValue);
-    ContentSettingsType type = ContentSettingsTypeForPermission(permission);
-    ContentSetting setting = settings_map->GetContentSetting(url, url, type);
-    switch (setting) {
-      case CONTENT_SETTING_BLOCK:
-        // Any explicit block denies immediately.
-        return web::PermissionDecisionDeny;
-      case CONTENT_SETTING_ALLOW:
-        has_explicit_allow = true;
-        break;
-      case CONTENT_SETTING_ASK:
-      case CONTENT_SETTING_DEFAULT:
-        has_unconfigured = true;
-        break;
-      case CONTENT_SETTING_SESSION_ONLY:
-      case CONTENT_SETTING_NUM_SETTINGS:
-        NOTREACHED();
-    }
-  }
-
-  if (has_explicit_allow && !has_unconfigured) {
-    return web::PermissionDecisionGrant;
-  }
-
-  return std::nullopt;
 }
 
 // Maps a `web::Permission` array to the corresponding
@@ -466,9 +398,17 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     const url::Origin& origin,
     web::WebStatePermissionDecisionHandler handler) {
   ProfileIOS* profile = ProfileIOS::FromBrowserState(source->GetBrowserState());
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      profile ? ios::HostContentSettingsMapFactory::GetForProfile(profile)
+              : nullptr;
+  signin::IdentityManager* identity_manager =
+      (profile && !profile->IsOffTheRecord())
+          ? IdentityManagerFactory::GetForProfile(profile)
+          : nullptr;
   // For supervised users, sites can be denied permission to access camera or
   // mic by default. In this case, we do not show the dialog.
-  if (IsMicOrCameraAccessSubjectToParentalControls(profile, permissions)) {
+  if (IsMicOrCameraAccessSubjectToParentalControls(
+          identity_manager, settings_map.get(), permissions)) {
     RecordPermissionRequestResolution(
         permissions, IOSPermissionRequestResolution::kBlockedBySupervisedUser);
     handler(web::PermissionDecisionDeny);
@@ -495,8 +435,6 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
   }
 
   if (IsDomainLevelSitePermissionsEnabled()) {
-    scoped_refptr<HostContentSettingsMap> settings_map =
-        ios::HostContentSettingsMapFactory::GetForProfile(profile);
     GURL url = source->GetLastCommittedURL();
 
     std::optional<web::PermissionDecision> decision =

@@ -23,6 +23,23 @@ source_set("origin_util") {
   deps = [ "//url" ]
 }
 
+source_set("util") {
+  sources = [
+    "permissions_util.h",
+    "permissions_util.mm",
+  ]
+  deps = [
+    ":permissions",
+    "//base",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/signin/public/identity_manager",
+    "//components/supervised_user/core/browser",
+    "//url",
+  ]
+  public_deps = [ "//ios/web/public/permissions" ]
+}
+
 source_set("infobar_delegate") {
   sources = [
     "permissions_infobar_delegate.h",
@@ -130,6 +147,7 @@ source_set("unit_tests") {
     "permissions_origin_util_unittest.mm",
     "permissions_tab_helper_unittest.mm",
     "permissions_unittest.mm",
+    "permissions_util_unittest.mm",
   ]
   deps = [
     ":infobar_delegate",
@@ -137,11 +155,14 @@ source_set("unit_tests") {
     ":origin_util",
     ":permissions",
     ":tab_helper",
+    ":util",
     "//base",
     "//base/test:test_support",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/signin/public/identity_manager",
     "//components/strings",
+    "//components/supervised_user/core/browser:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/content_settings/model",
     "//ios/chrome/browser/infobars/model",
@@ -151,6 +172,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/permissions/model:infobar_delegate",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/signin/model",
+    "//ios/chrome/browser/signin/model:test_support",
     "//ios/chrome/test:test_support",
     "//ios/web/public/permissions",
     "//ios/web/public/test",
