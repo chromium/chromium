@@ -5,8 +5,12 @@
 #include "third_party/blink/renderer/core/editing/commands/replace_selection_command.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_view_client.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -18,10 +22,14 @@
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/editing/visible_selection.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/exported/web_view_impl.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
@@ -1248,6 +1256,99 @@ TEST_F(ReplaceSelectionCommandTest,
   EXPECT_FALSE(command.Apply());
   EXPECT_TRUE(listener->invoked());
   EXPECT_FALSE(GetElementById("first"));
+}
+
+namespace {
+
+class AutoResizeCallbackWebViewClient final : public WebViewClient {
+ public:
+  void SetDidAutoResizeCallback(base::RepeatingClosure callback) {
+    callback_ = std::move(callback);
+  }
+
+  void DidAutoResize(const gfx::Size&) override {
+    if (callback_) {
+      callback_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure callback_;
+};
+
+}  // namespace
+
+// Before inserting the text, Blink updates the iframe's styles and layout to
+// see whether the destination span uses white-space: pre. The resize callback
+// changes the source text during that update. The command should still insert
+// the original "replacement text".
+TEST_F(ReplaceSelectionCommandTest,
+       TrivialReplaceWithParkableTextMutatedDuringTabSpanStyleUpdate) {
+  AutoResizeCallbackWebViewClient web_view_client;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize(nullptr, &web_view_client);
+  Document& main_document =
+      *web_view->MainFrameImpl()->GetFrame()->GetDocument();
+  main_document.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<iframe id='child' style='width: 10px; height: 10px; border: 0'>"
+      "</iframe>");
+  main_document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+
+  auto* iframe = To<HTMLIFrameElement>(
+      main_document.getElementById(AtomicString("child")));
+  ASSERT_TRUE(iframe);
+  auto* child_frame = To<LocalFrame>(iframe->ContentFrame());
+  ASSERT_TRUE(child_frame);
+  Document& child_document = *child_frame->GetDocument();
+  child_document.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<style>@media (min-width: 1px) {} #tab { white-space: pre-wrap; }"
+      "</style>"
+      "<div contenteditable><span id='tab'>a&#9;b</span></div>");
+  child_document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+
+  Element* tab_span = child_document.getElementById(AtomicString("tab"));
+  ASSERT_TRUE(tab_span);
+  auto* target_text = To<Text>(tab_span->firstChild());
+  ASSERT_TRUE(target_text);
+
+  child_frame->Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(target_text, 1)).Build(),
+      SetSelectionOptions());
+
+  DocumentFragment& fragment = *child_document.createDocumentFragment();
+  Text* replacement_text = Text::Create(child_document, "replacement text");
+  replacement_text->MakeParkable();
+  fragment.appendChild(replacement_text);
+
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      child_document, &fragment, /*options=*/0,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho,
+      InputEvent::InputType::kInsertReplacementText);
+
+  HeapVector<Member<Text>> clobber_nodes;
+  int layout_count = 0;
+  int min_size = 100;
+  web_view->EnableAutoResizeMode(gfx::Size(min_size, min_size),
+                                 gfx::Size(800, 800));
+  web_view_client.SetDidAutoResizeCallback(base::BindLambdaForTesting([&]() {
+    ++layout_count;
+    if (layout_count < 8) {
+      min_size += 10;
+      web_view->EnableAutoResizeMode(gfx::Size(min_size, min_size),
+                                     gfx::Size(800, 800));
+    } else if (layout_count == 8) {
+      replacement_text->setData("modified data");
+      for (int i = 0; i < 64; ++i) {
+        Text* filler = Text::Create(child_document, "clobbered text!!");
+        filler->MakeParkable();
+        clobber_nodes.push_back(filler);
+      }
+    }
+  }));
+
+  EXPECT_TRUE(command.Apply());
+  EXPECT_GE(layout_count, 8);
+  EXPECT_EQ("areplacement text\tb", target_text->data());
 }
 
 }  // namespace blink

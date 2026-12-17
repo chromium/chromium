@@ -647,6 +647,7 @@ void CompositeEditCommand::ReplaceTextInNode(
 Position CompositeEditCommand::ReplaceSelectedTextInNode(
     const String& text,
     PasswordEchoBehavior password_echo_behavior) {
+  const String replacement_text = text;
   const Position& start = EndingSelection().Start();
   const Position& end = EndingSelection().End();
   auto* text_node = DynamicTo<Text>(start.ComputeContainerNode());
@@ -655,7 +656,6 @@ Position CompositeEditCommand::ReplaceSelectedTextInNode(
     return Position();
   }
 
-  const String replacement_text = text;
   ReplaceTextInNode(text_node, start.OffsetInContainerNode(),
                     end.OffsetInContainerNode() - start.OffsetInContainerNode(),
                     replacement_text, password_echo_behavior);
