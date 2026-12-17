@@ -361,7 +361,6 @@ source_set("ui_bundled") {
     "//ios/components/webui:url_constants",
     "//ios/public/provider/chrome/browser/bwg:gemini_api",
     "//ios/public/provider/chrome/browser/cobalt:cobalt_api",
-    "//ios/public/provider/chrome/browser/fullscreen:fullscreen_api",
     "//ios/public/provider/chrome/browser/lens:lens_api",
     "//ios/public/provider/chrome/browser/signin:choice_api",
     "//ios/public/provider/chrome/browser/user_feedback:user_feedback_api",

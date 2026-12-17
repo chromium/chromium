@@ -49,7 +49,6 @@ source_set("ui_bundled") {
     "//ios/chrome/common/ui/elements",
     "//ios/chrome/common/ui/resources",
     "//ios/chrome/common/ui/util",
-    "//ios/public/provider/chrome/browser/fullscreen:fullscreen_api",
     "//ios/web/public",
     "//ui/base",
     "//ui/gfx",

@@ -1025,10 +1025,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // TODO(crbug.com/425651125): Re-enable once viewport-fit=cover is supported
 // with the `FullscreenBrowserAgent` implementation.
 - (void)DISABLED_testViewportFitCover {
-  if ([ChromeEarlGrey isFullscreenSmoothScrollingSupported]) {
-    EARL_GREY_TEST_SKIPPED(@"Smooth scrolling not supported.");
-  }
-
   _responses["/viewport-fit"] =
       "<!DOCTYPE html>"
       "<html>"
@@ -1410,11 +1406,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
   CGFloat expectedYOffset = 0;
-  BOOL usesContentInset = [ChromeEarlGrey isFullscreenSmoothScrollingSupported];
   if (@available(iOS 26, *)) {
-    usesContentInset = YES;
-  }
-  if (usesContentInset) {
     expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
     GREYAssertTrue(expectedYOffset < 0,
                    @"Top viewport inset should be non-zero");

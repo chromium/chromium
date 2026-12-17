@@ -27,7 +27,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/voice/ui_bundled",
     "//ios/chrome/common:timing",
     "//ios/chrome/common/ui/colors",
-    "//ios/public/provider/chrome/browser/fullscreen:fullscreen_api",
     "//ios/web/common",
     "//ios/web/public",
     "//ui/base",
