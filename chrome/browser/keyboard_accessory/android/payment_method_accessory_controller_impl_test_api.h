@@ -18,7 +18,6 @@ class PaymentMethodAccessoryControllerImplTestApi {
       PaymentMethodAccessoryControllerImpl* controller)
       : controller_(CHECK_DEREF(controller)) {}
 
-  AutofillDriver* GetDriver() { return controller_->GetDriver(); }
   const BrowserAutofillManager* GetAutofillManager() const {
     return controller_->GetAutofillManager();
   }

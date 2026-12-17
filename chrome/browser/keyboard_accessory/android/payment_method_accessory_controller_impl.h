@@ -16,6 +16,8 @@
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/valuables/valuables_data_manager.h"
 #include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
+#include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/foundations/scoped_autofill_managers_observation.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "url/origin.h"
@@ -57,8 +59,7 @@ class PaymentMethodAccessoryControllerImpl
       content::WebContents* web_contents,
       PaymentsDataManager* payments_data_manager,
       ValuablesDataManager* valuables_data_manager,
-      BrowserAutofillManager* af_manager,
-      AutofillDriver* af_driver);
+      BrowserAutofillManager* af_manager);
 
  private:
   friend class content::WebContentsUserData<PaymentMethodAccessoryControllerImpl>;
@@ -81,8 +82,7 @@ class PaymentMethodAccessoryControllerImpl
       content::WebContents* web_contents,
       PaymentsDataManager* payments_data_manager,
       ValuablesDataManager* valuables_data_manager,
-      BrowserAutofillManager* af_manager,
-      AutofillDriver* af_driver);
+      BrowserAutofillManager* af_manager);
 
   // Queries the `personal_data_manager_` for regular and virtual credit cards.
   // Virtual cards are (re-)created based on the enrollment status of the cards
@@ -101,9 +101,21 @@ class PaymentMethodAccessoryControllerImpl
   void OnCreditCardFetched(const FillTarget& target,
                            const CreditCard& credit_card);
 
-  // Applies the given `value` to the field of `target` if its frame is still
+  // Applies the given `value` to the field of `target` via
+  // `BrowserAutofillManager::FillOrPreviewField()` if its frame is still
   // focused and still shows the origin of `target`.
-  void ApplyToField(const FillTarget& target, const std::u16string& value);
+  void ApplyToField(const FillTarget& target,
+                    const std::u16string& value,
+                    FillingProduct filling_product,
+                    FieldType field_type_used);
+
+  // Routes a single-field fill through `autofill_manager` / `FormFiller`
+  // so centralized pre-filling validation (such as secure context checks) runs.
+  void FillField(BrowserAutofillManager& autofill_manager,
+                 const FieldGlobalId& field_id,
+                 const std::u16string& value,
+                 FillingProduct filling_product,
+                 FieldType field_type_used);
 
   // Gets promo code offers from personal data manager.
   std::vector<const AutofillOfferData*> GetPromoCodeOffers() const;
@@ -114,7 +126,6 @@ class PaymentMethodAccessoryControllerImpl
   // Gets Google Wallet loyalty cards from the valuables data manager.
   std::vector<LoyaltyCard> GetLoyaltyCards() const;
 
-  AutofillDriver* GetDriver();
   const BrowserAutofillManager* GetAutofillManager() const;
   BrowserAutofillManager* GetAutofillManager();
 
@@ -150,7 +161,6 @@ class PaymentMethodAccessoryControllerImpl
   }
 
   raw_ptr<BrowserAutofillManager> af_manager_for_testing_ = nullptr;
-  raw_ptr<AutofillDriver> af_driver_for_testing_ = nullptr;
 
   // The browser autofill manager associated with the last form fill.
   base::WeakPtr<BrowserAutofillManager> browser_autofill_manager_;

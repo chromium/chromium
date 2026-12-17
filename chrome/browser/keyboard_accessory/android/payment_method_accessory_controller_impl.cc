@@ -17,6 +17,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -33,6 +34,9 @@
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/data_model/payments/iban.h"
+#include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/filling/filling_product.h"
+#include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/scoped_autofill_managers_observation.h"
@@ -204,6 +208,53 @@ bool ShouldBlockIdBasedFillingInInsecureContext(
          !autofill_manager.client().IsContextSecure();
 }
 
+struct FillingMetadata {
+  FillingProduct product;
+  FieldType field_type;
+};
+
+// Maps a payment sheet item's suggestion type to the filling product and field
+// type passed to `BrowserAutofillManager::FillOrPreviewField()`.
+// `AccessorySuggestionType` is created in the browser by `GetSheetData()` and
+// round-tripped only through browser Java UI, so only types populated by
+// `GetSheetData()` (payment methods and Google Wallet loyalty cards) can reach
+// this controller.
+FillingMetadata GetFillingMetadata(AccessorySuggestionType type) {
+  switch (type) {
+    case AccessorySuggestionType::kCreditCardNumber:
+      return {FillingProduct::kCreditCard, CREDIT_CARD_NUMBER};
+    case AccessorySuggestionType::kCreditCardExpirationMonth:
+      return {FillingProduct::kCreditCard, CREDIT_CARD_EXP_MONTH};
+    case AccessorySuggestionType::kCreditCardExpirationYear:
+      // Matches `AddCardDetailsToUserInfo()`, which populates a 4-digit year.
+      return {FillingProduct::kCreditCard, CREDIT_CARD_EXP_4_DIGIT_YEAR};
+    case AccessorySuggestionType::kCreditCardNameFull:
+      return {FillingProduct::kCreditCard, CREDIT_CARD_NAME_FULL};
+    case AccessorySuggestionType::kCreditCardCvc:
+      return {FillingProduct::kCreditCard, CREDIT_CARD_VERIFICATION_CODE};
+    case AccessorySuggestionType::kIban:
+      return {FillingProduct::kIban, IBAN_VALUE};
+    case AccessorySuggestionType::kPromoCode:
+      return {FillingProduct::kMerchantPromoCode, MERCHANT_PROMO_CODE};
+    case AccessorySuggestionType::kLoyaltyCard:
+      return {FillingProduct::kLoyaltyCard, LOYALTY_MEMBERSHIP_ID};
+    case AccessorySuggestionType::kNameFull:
+    case AccessorySuggestionType::kCompanyName:
+    case AccessorySuggestionType::kAddressLine1:
+    case AccessorySuggestionType::kAddressLine2:
+    case AccessorySuggestionType::kZip:
+    case AccessorySuggestionType::kCity:
+    case AccessorySuggestionType::kState:
+    case AccessorySuggestionType::kCountry:
+    case AccessorySuggestionType::kPhoneNumber:
+    case AccessorySuggestionType::kEmailAddress:
+    case AccessorySuggestionType::kCredentialUsername:
+    case AccessorySuggestionType::kCredentialPassword:
+    case AccessorySuggestionType::kPasskey:
+      NOTREACHED();
+  }
+}
+
 }  // namespace
 
 PaymentMethodAccessoryControllerImpl::~PaymentMethodAccessoryControllerImpl() =
@@ -287,15 +338,16 @@ void PaymentMethodAccessoryControllerImpl::OnFillingTriggered(
     const AccessorySheetField& selection) {
   content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
   if (!rfh) {
-    return;  // Without focused frame, driver and manager will be undefined.
+    return;  // Without focused frame, the manager will be undefined.
   }
   if (focused_field_id.frame_token !=
       LocalFrameToken(rfh->GetFrameToken().value())) {
     return;  // The field's frame lost focus. Fill only into the focused frame.
   }
-  if (!GetDriver() || !GetAutofillManager()) {
-    // Even with a valid frame, driver or manager might be invalid. Log these
-    // cases to check how we can recover and fail gracefully so users can retry.
+  BrowserAutofillManager* autofill_manager = GetAutofillManager();
+  if (!autofill_manager) {
+    // Even with a valid frame, the manager might be invalid. Log these cases to
+    // check how we can recover and fail gracefully so users can retry.
     base::debug::DumpWithoutCrashing();
     return;
   }
@@ -303,13 +355,14 @@ void PaymentMethodAccessoryControllerImpl::OnFillingTriggered(
   // IBAN field or Credit card number fields have a GUID populated to allow
   // deobfuscation before filling.
   if (selection.id().empty()) {
-    GetDriver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                  mojom::ActionPersistence::kFill,
-                                  focused_field_id, selection.text_to_fill());
+    const FillingMetadata metadata =
+        GetFillingMetadata(selection.suggestion_type());
+    FillField(*autofill_manager, focused_field_id, selection.text_to_fill(),
+              metadata.product, metadata.field_type);
     return;
   }
 
-  if (ShouldBlockIdBasedFillingInInsecureContext(*GetAutofillManager())) {
+  if (ShouldBlockIdBasedFillingInInsecureContext(*autofill_manager)) {
     return;
   }
 
@@ -392,12 +445,15 @@ void PaymentMethodAccessoryControllerImpl::OnPaymentsDataChanged() {
 void PaymentMethodAccessoryControllerImpl::OnCreditCardFetched(
     const FillTarget& target,
     const CreditCard& credit_card) {
-  ApplyToField(target, credit_card.number());
+  ApplyToField(target, credit_card.number(), FillingProduct::kCreditCard,
+               CREDIT_CARD_NUMBER);
 }
 
 void PaymentMethodAccessoryControllerImpl::ApplyToField(
     const FillTarget& target,
-    const std::u16string& value) {
+    const std::u16string& value,
+    FillingProduct filling_product,
+    FieldType field_type_used) {
   content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
   if (!rfh || !target.field_id ||
       target.field_id.frame_token !=
@@ -408,11 +464,26 @@ void PaymentMethodAccessoryControllerImpl::ApplyToField(
     return;
   }
 
-  CHECK(GetDriver(), base::NotFatalUntil::M161);
+  BrowserAutofillManager* autofill_manager = GetAutofillManager();
+  if (!autofill_manager) {
+    return;
+  }
 
-  GetDriver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                mojom::ActionPersistence::kFill,
-                                target.field_id, value);
+  FillField(*autofill_manager, target.field_id, value, filling_product,
+            field_type_used);
+}
+
+void PaymentMethodAccessoryControllerImpl::FillField(
+    BrowserAutofillManager& autofill_manager,
+    const FieldGlobalId& field_id,
+    const std::u16string& value,
+    FillingProduct filling_product,
+    FieldType field_type_used) {
+  const FormStructure* form = autofill_manager.FindCachedFormById(field_id);
+  autofill_manager.FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      form ? form->global_id() : FormGlobalId(), field_id, value,
+      filling_product, field_type_used);
 }
 
 // static
@@ -420,15 +491,14 @@ void PaymentMethodAccessoryControllerImpl::CreateForWebContentsForTesting(
     content::WebContents* web_contents,
     PaymentsDataManager* payments_data_manager,
     ValuablesDataManager* valuables_data_manager,
-    BrowserAutofillManager* af_manager,
-    AutofillDriver* af_driver) {
+    BrowserAutofillManager* af_manager) {
   DCHECK(web_contents) << "Need valid WebContents to attach controller to!";
   DCHECK(!FromWebContents(web_contents)) << "Controller already attached!";
 
   web_contents->SetUserData(
       UserDataKey(), base::WrapUnique(new PaymentMethodAccessoryControllerImpl(
                          web_contents, payments_data_manager,
-                         valuables_data_manager, af_manager, af_driver)));
+                         valuables_data_manager, af_manager)));
 }
 
 PaymentMethodAccessoryControllerImpl::PaymentMethodAccessoryControllerImpl(
@@ -457,12 +527,10 @@ PaymentMethodAccessoryControllerImpl::PaymentMethodAccessoryControllerImpl(
     content::WebContents* web_contents,
     PaymentsDataManager* payments_data_manager,
     ValuablesDataManager* valuables_data_manager,
-    BrowserAutofillManager* af_manager,
-    AutofillDriver* af_driver)
+    BrowserAutofillManager* af_manager)
     : content::WebContentsUserData<PaymentMethodAccessoryControllerImpl>(
           *web_contents),
-      af_manager_for_testing_(af_manager),
-      af_driver_for_testing_(af_driver) {
+      af_manager_for_testing_(af_manager) {
   if (payments_data_manager) {
     paydm_observation_.Observe(payments_data_manager);
   }
@@ -546,16 +614,6 @@ std::vector<LoyaltyCard> PaymentMethodAccessoryControllerImpl::GetLoyaltyCards()
   }
 
   return valuables_data_manager()->GetLoyaltyCards();
-}
-
-AutofillDriver* PaymentMethodAccessoryControllerImpl::GetDriver() {
-  content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
-  if (!rfh) {
-    return nullptr;
-  }
-  return af_driver_for_testing_
-             ? af_driver_for_testing_.get()
-             : ContentAutofillDriver::GetForRenderFrameHost(rfh);
 }
 
 const BrowserAutofillManager*
@@ -657,7 +715,8 @@ bool PaymentMethodAccessoryControllerImpl::FetchIfIban(
                  base::expected<std::u16string,
                                 IbanAccessManager::FailureReason> result) {
                 if (controller && result.has_value()) {
-                  controller->ApplyToField(target, result.value());
+                  controller->ApplyToField(target, result.value(),
+                                           FillingProduct::kIban, IBAN_VALUE);
                 }
               },
               weak_ptr_factory_.GetWeakPtr(), std::move(target)));

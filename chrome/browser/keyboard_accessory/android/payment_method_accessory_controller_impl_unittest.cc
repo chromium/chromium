@@ -20,10 +20,8 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
-#include "components/autofill/content/browser/test_autofill_driver_injector.h"
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
-#include "components/autofill/content/browser/test_content_autofill_driver.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/core/browser/data_manager/payments/test_payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
@@ -38,7 +36,6 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/mock_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
-#include "components/autofill/core/browser/foundations/test_autofill_driver.h"
 #include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
 #include "components/autofill/core/browser/payments/constants.h"
 #include "components/autofill/core/browser/payments/credit_card_access_manager.h"
@@ -105,15 +102,20 @@ class MockCreditCardAccessManager : public CreditCardAccessManager {
               (override));
 };
 
-class MockAutofillDriver : public TestContentAutofillDriver {
+class MockBrowserAutofillManager : public TestBrowserAutofillManager {
  public:
-  using TestContentAutofillDriver::TestContentAutofillDriver;
+  using TestBrowserAutofillManager::TestBrowserAutofillManager;
+  ~MockBrowserAutofillManager() override = default;
+
   MOCK_METHOD(void,
-              ApplyFieldAction,
-              (mojom::FieldActionType action_type,
-               mojom::ActionPersistence action_persistence,
-               const FieldGlobalId& field,
-               const std::u16string&),
+              FillOrPreviewField,
+              (mojom::ActionPersistence action_persistence,
+               mojom::FieldActionType action_type,
+               const FormGlobalId& form_id,
+               const FieldGlobalId& field_id,
+               const std::u16string& value,
+               FillingProduct filling_product,
+               std::optional<FieldType> field_type_used),
               (override));
 };
 
@@ -136,7 +138,7 @@ class PaymentMethodAccessoryControllerTestBase
         .set_credit_card_access_manager(std::move(credit_card_access_manager));
     PaymentMethodAccessoryControllerImpl::CreateForWebContentsForTesting(
         web_contents(), &paydm(), &valuables_data_manager(),
-        &autofill_manager(), &autofill_driver());
+        &autofill_manager());
     controller()->RegisterFillingSourceObserver(filling_source_observer_.Get());
     paydm().SetPrefService(profile()->GetPrefs());
     paydm().SetSyncServiceForTest(&sync_service_);
@@ -162,11 +164,7 @@ class PaymentMethodAccessoryControllerTestBase
     return *autofill_client_injector_[web_contents()];
   }
 
-  testing::NiceMock<MockAutofillDriver>& autofill_driver() {
-    return *autofill_driver_injector_[web_contents()];
-  }
-
-  TestBrowserAutofillManager& autofill_manager() {
+  testing::NiceMock<MockBrowserAutofillManager>& autofill_manager() {
     return *autofill_manager_injector_[web_contents()];
   }
 
@@ -270,9 +268,7 @@ class PaymentMethodAccessoryControllerTestBase
   GURL url_;
   TestAutofillClientInjector<TestContentAutofillClient>
       autofill_client_injector_;
-  TestAutofillDriverInjector<testing::NiceMock<MockAutofillDriver>>
-      autofill_driver_injector_;
-  TestAutofillManagerInjector<TestBrowserAutofillManager>
+  TestAutofillManagerInjector<testing::NiceMock<MockBrowserAutofillManager>>
       autofill_manager_injector_;
   raw_ptr<testing::NiceMock<MockCreditCardAccessManager>>
       credit_card_access_manager_ = nullptr;
@@ -408,7 +404,7 @@ TEST_F(PaymentMethodAccessoryControllerTest_Insecure,
                          .renderer_id = FieldRendererId(123)};
 
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   controller()->OnFillingTriggered(field_id, field);
 }
 
@@ -446,6 +442,80 @@ TEST_F(PaymentMethodAccessoryControllerTest_Insecure,
 
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(1);
   controller()->OnFillingTriggered(field_id, field);
+}
+
+TEST_F(PaymentMethodAccessoryControllerTest,
+       FillsDirectFieldsViaAutofillManager) {
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id = FieldInMainFrame();
+  struct TestCase {
+    AccessorySuggestionType suggestion_type;
+    FillingProduct expected_product;
+    FieldType expected_field_type;
+  };
+  constexpr TestCase kCases[] = {
+      {AccessorySuggestionType::kCreditCardNumber, FillingProduct::kCreditCard,
+       CREDIT_CARD_NUMBER},
+      {AccessorySuggestionType::kCreditCardExpirationMonth,
+       FillingProduct::kCreditCard, CREDIT_CARD_EXP_MONTH},
+      {AccessorySuggestionType::kCreditCardExpirationYear,
+       FillingProduct::kCreditCard, CREDIT_CARD_EXP_4_DIGIT_YEAR},
+      {AccessorySuggestionType::kCreditCardNameFull,
+       FillingProduct::kCreditCard, CREDIT_CARD_NAME_FULL},
+      {AccessorySuggestionType::kCreditCardCvc, FillingProduct::kCreditCard,
+       CREDIT_CARD_VERIFICATION_CODE},
+      {AccessorySuggestionType::kPromoCode, FillingProduct::kMerchantPromoCode,
+       MERCHANT_PROMO_CODE},
+      {AccessorySuggestionType::kLoyaltyCard, FillingProduct::kLoyaltyCard,
+       LOYALTY_MEMBERSHIP_ID},
+  };
+  for (const TestCase& test_case : kCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "suggestion type "
+                 << std::to_underlying(test_case.suggestion_type));
+    EXPECT_CALL(
+        autofill_manager(),
+        FillOrPreviewField(
+            mojom::ActionPersistence::kFill,
+            mojom::FieldActionType::kReplaceAll, FormGlobalId(), field_id,
+            std::u16string(u"value"), test_case.expected_product,
+            std::optional<FieldType>(test_case.expected_field_type)));
+    controller()->OnFillingTriggered(
+        field_id, AccessorySheetField::Builder()
+                      .SetSuggestionType(test_case.suggestion_type)
+                      .SetDisplayText(u"value")
+                      .SetTextToFill(u"value")
+                      .SetSelectable(true)
+                      .Build());
+  }
+}
+
+TEST_F(PaymentMethodAccessoryControllerTest,
+       PassesCachedFormIdToFillOrPreviewField) {
+  test::AutofillUnitTestEnvironment autofill_test_environment;
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  FormData form = test::CreateFormDataForFrame(
+      test::GetFormData({
+          .fields = {{.role = CREDIT_CARD_VERIFICATION_CODE}},
+          .url = "https://example.com/",
+      }),
+      LocalFrameToken(*main_rfh()->GetFrameToken()));
+  autofill_manager().AddSeenForm(form, {CREDIT_CARD_VERIFICATION_CODE});
+  const FieldGlobalId field_id = form.fields().front().global_id();
+
+  EXPECT_CALL(autofill_manager(),
+              FillOrPreviewField(
+                  mojom::ActionPersistence::kFill,
+                  mojom::FieldActionType::kReplaceAll, form.global_id(),
+                  field_id, std::u16string(u"123"), FillingProduct::kCreditCard,
+                  std::optional<FieldType>(CREDIT_CARD_VERIFICATION_CODE)));
+  controller()->OnFillingTriggered(
+      field_id, AccessorySheetField::Builder()
+                    .SetSuggestionType(AccessorySuggestionType::kCreditCardCvc)
+                    .SetDisplayText(u"123")
+                    .SetTextToFill(u"123")
+                    .SetSelectable(true)
+                    .Build());
 }
 
 class PaymentMethodAccessoryControllerCardUnmaskTest
@@ -503,10 +573,12 @@ TEST_P(PaymentMethodAccessoryControllerCardUnmaskTest, CardUnmask) {
   FieldGlobalId field_id{.frame_token = LocalFrameToken(*rfh->GetFrameToken()),
                          .renderer_id = FieldRendererId(123)};
 
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               card.number()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, card.number(), FillingProduct::kCreditCard,
+                         std::optional<FieldType>(CREDIT_CARD_NUMBER)));
 
   controller()->OnFillingTriggered(field_id, field);
 }
@@ -536,7 +608,7 @@ TEST_F(PaymentMethodAccessoryControllerTest, IgnoresUnknownId) {
           .Build();
 
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   controller()->OnFillingTriggered(field_id, field);
 }
 
@@ -564,10 +636,12 @@ TEST_F(PaymentMethodAccessoryControllerTest,
           .SetSelectable(true)
           .Build());
 
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               card.number()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, card.number(), FillingProduct::kCreditCard,
+                         std::optional<FieldType>(CREDIT_CARD_NUMBER)));
   std::move(pending_fetch).Run(card);
 }
 
@@ -898,10 +972,12 @@ TEST_F(PaymentMethodAccessoryControllerTest, FetchLocalIban) {
         std::move(callback).Run(iban.value());
       });
 
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               iban.value()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, iban.value(), FillingProduct::kIban,
+                         std::optional<FieldType>(IBAN_VALUE)));
 
   controller()->OnFillingTriggered(field_id, field);
 }
@@ -946,10 +1022,12 @@ TEST_F(PaymentMethodAccessoryControllerTest, FillsCardAfterDeferredFetch) {
       DeferCardFetch(field_id, card);
   ASSERT_TRUE(pending_fetch);
 
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               card.number()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, card.number(), FillingProduct::kCreditCard,
+                         std::optional<FieldType>(CREDIT_CARD_NUMBER)));
   std::move(pending_fetch).Run(card);
 }
 
@@ -977,7 +1055,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
 
   EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   for (const FieldGlobalId& field_id :
        {empty_field_id, null_renderer_id, unfocused_frame_field_id}) {
     controller()->OnFillingTriggered(field_id, CardNumberField(card));
@@ -1004,7 +1082,7 @@ TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillCardAfterOriginChange) {
 
   OverrideMainFrameOrigin(field_id);
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   std::move(pending_fetch).Run(card);
 }
 
@@ -1023,7 +1101,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
   FocusWebContentsOnFrame(subframe);
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   std::move(pending_fetch).Run(card);
 }
 
@@ -1047,7 +1125,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
   content::RenderFrameHostTester::For(subframe)->Detach();
   ASSERT_EQ(web_contents()->GetFocusedFrame(), nullptr);
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   std::move(pending_fetch).Run(card);
 }
 
@@ -1065,7 +1143,7 @@ TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillIbanAfterOriginChange) {
 
   OverrideMainFrameOrigin(field_id);
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   std::move(pending_fetch).Run(iban.value());
 }
 
@@ -1091,14 +1169,18 @@ TEST_F(PaymentMethodAccessoryControllerTest,
   ASSERT_TRUE(pending_card_fetch);
   ASSERT_TRUE(pending_iban_fetch);
 
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, card_field_id,
-                               card.number()));
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, iban_field_id,
-                               iban.value()));
+  EXPECT_CALL(autofill_manager(),
+              FillOrPreviewField(mojom::ActionPersistence::kFill,
+                                 mojom::FieldActionType::kReplaceAll,
+                                 FormGlobalId(), card_field_id, card.number(),
+                                 FillingProduct::kCreditCard,
+                                 std::optional<FieldType>(CREDIT_CARD_NUMBER)));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         iban_field_id, iban.value(), FillingProduct::kIban,
+                         std::optional<FieldType>(IBAN_VALUE)));
   std::move(pending_card_fetch).Run(card);
   std::move(pending_iban_fetch).Run(iban.value());
 }
@@ -1127,12 +1209,15 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       DeferIbanFetch(field_id, iban, guid);
   ASSERT_TRUE(pending_iban_fetch);
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction(_, _, _, card.number()))
+  EXPECT_CALL(autofill_manager(),
+              FillOrPreviewField(_, _, _, _, card.number(), _, _))
       .Times(0);
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               iban.value()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, iban.value(), FillingProduct::kIban,
+                         std::optional<FieldType>(IBAN_VALUE)));
   std::move(pending_card_fetch).Run(card);
   std::move(pending_iban_fetch).Run(iban.value());
 }
@@ -1163,7 +1248,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       .WillOnce(testing::Return());
   controller()->OnFillingTriggered(field_id, CardNumberField(second_card));
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   std::move(pending_fetch).Run(card);
 }
 
@@ -1259,10 +1344,13 @@ TEST_F(PaymentMethodAccessoryControllerTest, FillLoyaltyCardNumber) {
   LoyaltyCardInfo loyalty_card_info(
       loyalty_card.merchant_name(), loyalty_card.program_logo(),
       base::UTF8ToUTF16(loyalty_card.loyalty_card_number()));
-  EXPECT_CALL(autofill_driver(),
-              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                               mojom::ActionPersistence::kFill, field_id,
-                               loyalty_card_info.value().text_to_fill()));
+  EXPECT_CALL(
+      autofill_manager(),
+      FillOrPreviewField(mojom::ActionPersistence::kFill,
+                         mojom::FieldActionType::kReplaceAll, FormGlobalId(),
+                         field_id, loyalty_card_info.value().text_to_fill(),
+                         FillingProduct::kLoyaltyCard,
+                         std::optional<FieldType>(LOYALTY_MEMBERSHIP_ID)));
 
   controller()->OnFillingTriggered(field_id, loyalty_card_info.value());
 }
@@ -1278,7 +1366,7 @@ TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillFieldOfUnfocusedFrame) {
       .renderer_id = FieldRendererId(123)};
   LoyaltyCard loyalty_card = test::CreateLoyaltyCard();
 
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   {
     SCOPED_TRACE("CVC");
     controller()->OnFillingTriggered(
@@ -1321,7 +1409,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       .renderer_id = FieldRendererId(123)};
 
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   controller()->OnFillingTriggered(
       field_id,
       AccessorySheetField::Builder()
@@ -1347,7 +1435,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       .renderer_id = FieldRendererId(123)};
 
   EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  EXPECT_CALL(autofill_manager(), FillOrPreviewField).Times(0);
   controller()->OnFillingTriggered(
       field_id,
       AccessorySheetField::Builder()
@@ -1438,8 +1526,7 @@ class PaymentMethodAccessoryControllerNoFocusedFrameTest
     NavigateAndCommit(GURL("https://example.com"));
     PaymentMethodAccessoryControllerImpl::CreateForWebContentsForTesting(
         web_contents(), /*payments_data_manager=*/nullptr,
-        /*valuables_data_manager=*/nullptr, /*af_manager=*/nullptr,
-        /*af_driver=*/nullptr);
+        /*valuables_data_manager=*/nullptr, /*af_manager=*/nullptr);
   }
 
   PaymentMethodAccessoryControllerImpl* controller() {
@@ -1449,7 +1536,7 @@ class PaymentMethodAccessoryControllerNoFocusedFrameTest
 };
 
 // The public entry points check for a focused frame before they ask for the
-// driver or the manager.
+// manager.
 TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
        PublicEntryPointsAreGuarded) {
   ASSERT_FALSE(web_contents()->GetFocusedFrame());
@@ -1467,15 +1554,9 @@ TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
           .Build());
 }
 
-// The next two tests call internal getters via test_api directly. No public
-// entry point reaches the getters without a focused frame (see the test above),
-// so these tests only pin that the getters themselves tolerate a missing frame.
-TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
-       GetDriverReturnsNull) {
-  ASSERT_FALSE(web_contents()->GetFocusedFrame());
-  EXPECT_FALSE(test_api(controller()).GetDriver());
-}
-
+// The next test calls the internal getter via test_api directly. No public
+// entry point reaches it without a focused frame (see the test above), so this
+// test only pins that the getter itself tolerates a missing frame.
 TEST_F(PaymentMethodAccessoryControllerNoFocusedFrameTest,
        GetAutofillManagerReturnsNull) {
   ASSERT_FALSE(web_contents()->GetFocusedFrame());
