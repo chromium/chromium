@@ -82,11 +82,15 @@
 #include "chromeos/ash/experiences/arc/arc_features.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
+#include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
 #include "chromeos/ash/experiences/arc/session/arc_session_runner.h"
 #include "chromeos/ash/experiences/arc/test/arc_util_test_support.h"
+#include "chromeos/ash/experiences/arc/test/fake_app_instance.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_platform_support.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_session.h"
+#include "chromeos/ash/experiences/arc/test/fake_intent_helper_host.h"
+#include "chromeos/ash/experiences/arc/test/fake_intent_helper_instance.h"
 #include "chromeos/ash/experiences/arc/video/gpu_arc_video_service_host.h"
 #include "chromeos/dbus/power/power_manager_client.h"
 #include "components/account_id/account_id.h"
@@ -447,27 +451,6 @@ class ArcSessionManagerTestBase : public testing::Test {
     session_manager_->CreateSession(
         account_id, user_manager::TestHelper::GetFakeUsernameHash(account_id),
         /*new_user=*/false, /*has_active_session=*/false);
-  }
-
-  // Helper method to simulate successful ARC OOBE provisioning for testing.
-  void SimulateOobeProvisioning() {
-    PrefService* const prefs = profile()->GetPrefs();
-    prefs->SetBoolean(prefs::kArcTermsAccepted, true);
-    prefs->SetBoolean(prefs::kArcProvisioningInitiatedFromOobe, true);
-
-    arc_session_manager()->SetProfile(profile());
-    arc_session_manager()->Initialize(
-        ConsentAuditorFactory::GetForProfile(profile()));
-    arc_session_manager()->RequestEnable();
-    arc_session_manager()->StartArcForTesting();
-
-    EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
-
-    arc::mojom::ArcSignInResultPtr result =
-        arc::mojom::ArcSignInResult::NewSuccess(
-            arc::mojom::ArcSignInSuccess::SUCCESS);
-    arc_session_manager()->OnProvisioningFinished(
-        ArcProvisioningResult(std::move(result)));
   }
 
  private:
@@ -1271,75 +1254,218 @@ TEST_F(ArcSessionManagerTest, PlayStoreSuppressed) {
   arc_session_manager()->Shutdown();
 }
 
-TEST_F(ArcSessionManagerTest, PostOobeProvisioningShutdown_4GbDevice) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(arc::kShutDownArcPostOobeProvisioning);
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ash::switches::kEnableArcVm);
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(4));
+constexpr char kOobeArcBootedHistogram[] =
+    "Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta.Unmanaged";
+constexpr char kOobeUiAvailableHistogram[] =
+    "Arc.UiAvailable.OobeProvisioning.TimeDelta.Unmanaged";
+constexpr char kAlreadyProvisionedUiAvailableHistogram[] =
+    "Arc.UiAvailable.AlreadyProvisioned.TimeDelta.Unmanaged";
+
+// Connects fake app and intent_helper instances on ArcBridgeService to exercise
+// ArcUiAvailabilityReporter end-to-end, disconnecting them on destruction.
+class ScopedFakeArcUiInstances {
+ public:
+  explicit ScopedFakeArcUiInstances(ArcAppListPrefs* app_list_prefs)
+      : app_instance_(app_list_prefs),
+        intent_helper_host_(
+            ArcServiceManager::Get()->arc_bridge_service()->intent_helper()) {
+    // Wait for ArcAppListPrefs to finish loading default apps and invoke
+    // StartPrefs(), which registers it as the `app()` ConnectionHolder host.
+    base::RunLoop run_loop;
+    app_list_prefs->SetDefaultAppsReadyCallback(run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  ScopedFakeArcUiInstances(const ScopedFakeArcUiInstances&) = delete;
+  ScopedFakeArcUiInstances& operator=(const ScopedFakeArcUiInstances&) = delete;
+
+  ~ScopedFakeArcUiInstances() { Disconnect(); }
+
+  void Connect() {
+    auto* bridge = ArcServiceManager::Get()->arc_bridge_service();
+    bridge->app()->SetInstance(&app_instance_);
+    bridge->intent_helper()->SetInstance(&intent_helper_instance_);
+  }
+
+  void Disconnect() {
+    auto* bridge = ArcServiceManager::Get()->arc_bridge_service();
+    bridge->app()->CloseInstance(&app_instance_);
+    bridge->intent_helper()->CloseInstance(&intent_helper_instance_);
+  }
+
+ private:
+  FakeAppInstance app_instance_;
+  FakeIntentHelperInstance intent_helper_instance_;
+  FakeIntentHelperHost intent_helper_host_;
+};
+
+class ArcSessionManagerPostOobeShutdownTest : public ArcSessionManagerTest {
+ public:
+  void SetUp() override {
+    ArcSessionManagerTest::SetUp();
+    base::CommandLine::ForCurrentProcess()->AppendSwitch(
+        ash::switches::kEnableArcVm);
+    ui_instances_.emplace(ArcAppListPrefs::Get(profile()));
+  }
+
+  void TearDown() override {
+    ui_instances_.reset();
+    ArcSessionManagerTest::TearDown();
+  }
+
+ protected:
+  void InitPostOobeConfig(base::ByteSize ram, bool feature_enabled = true) {
+    feature_list_.InitWithFeatureState(arc::kShutDownArcPostOobeProvisioning,
+                                       feature_enabled);
+    ram_override_.emplace(ram);
+  }
+
+  void SimulateOobeProvisioning(
+      base::OnceClosure before_provisioning_finished = base::DoNothing()) {
+    ash::FakeLoginDisplayHost login_display_host(
+        TestingBrowserProcess::GetGlobal()->local_state(),
+        /*multi_user_sign_in_policy_controller=*/nullptr);
+    profile()->GetPrefs()->SetBoolean(prefs::kArcTermsAccepted, true);
+
+    arc_session_manager()->SetProfile(profile());
+    arc_session_manager()->Initialize(
+        ConsentAuditorFactory::GetForProfile(profile()));
+    arc_session_manager()->RequestEnable();
+    // Advance mock clock across opt-in and provisioning so timing assertions
+    // verify the elapsed delta is measured from RequestEnable() (not StartArc).
+    task_environment().AdvanceClock(base::Seconds(5));
+    arc_session_manager()->StartArcForTesting();
+    task_environment().AdvanceClock(base::Seconds(10));
+
+    EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
+    std::move(before_provisioning_finished).Run();
+
+    arc::mojom::ArcSignInResultPtr result =
+        arc::mojom::ArcSignInResult::NewSuccess(
+            arc::mojom::ArcSignInSuccess::SUCCESS);
+    arc_session_manager()->OnProvisioningFinished(
+        ArcProvisioningResult(std::move(result)));
+  }
+
+  base::HistogramTester& histogram_tester() { return histogram_tester_; }
+  ScopedFakeArcUiInstances& ui_instances() { return *ui_instances_; }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<base::test::ScopedAmountOfPhysicalMemoryOverride> ram_override_;
+  base::HistogramTester histogram_tester_;
+  std::optional<ScopedFakeArcUiInstances> ui_instances_;
+};
+
+TEST_F(ArcSessionManagerPostOobeShutdownTest, Device4Gb) {
+  InitPostOobeConfig(base::GiB(4));
 
   SimulateOobeProvisioning();
 
-  // On 4GB device, provisioning initiated from OOBE shuts down ARCVM and
-  // transitions state to READY.
+  // On 4GB device, provisioning initiated from OOBE records the OOBE booted
+  // metric, drops the pending OobeProvisioning UI availability reporter, and
+  // immediately shuts down ARCVM to READY.
   EXPECT_EQ(ArcSessionManager::State::READY, arc_session_manager()->state());
+  histogram_tester().ExpectUniqueTimeSample(kOobeArcBootedHistogram,
+                                            base::Seconds(15), 1);
+  histogram_tester().ExpectTotalCount(kOobeUiAvailableHistogram, 0);
+  histogram_tester().ExpectTotalCount(kAlreadyProvisionedUiAvailableHistogram,
+                                      0);
 
-  // Subsequent user action (e.g. launching Play Store) activates ARCVM.
+  // Advance mock time while ARCVM is shut down, then activate on demand.
+  task_environment().FastForwardBy(base::Minutes(4));
   arc_session_manager()->AllowActivation(
       ArcSessionManager::AllowActivationReason::kUserLaunchAction);
   EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
 
-  arc_session_manager()->Shutdown();
+  // When UI instances connect after on-demand activation, neither an inflated
+  // OobeProvisioning sample nor an AlreadyProvisioned sample is emitted.
+  task_environment().FastForwardBy(base::Seconds(10));
+  ui_instances().Connect();
+  histogram_tester().ExpectTotalCount(kOobeUiAvailableHistogram, 0);
+  histogram_tester().ExpectTotalCount(kAlreadyProvisionedUiAvailableHistogram,
+                                      0);
 }
 
-TEST_F(ArcSessionManagerTest, PostOobeProvisioningShutdown_8GbDevice) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(arc::kShutDownArcPostOobeProvisioning);
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ash::switches::kEnableArcVm);
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(8));
+TEST_F(ArcSessionManagerPostOobeShutdownTest,
+       Device4GbUiAvailableBeforeShutdown) {
+  InitPostOobeConfig(base::GiB(4));
+
+  SimulateOobeProvisioning(
+      base::BindLambdaForTesting([&] { ui_instances().Connect(); }));
+  // Simulate ARCVM shutdown closing the mojo bridge instances.
+  ui_instances().Disconnect();
+
+  // When UI already became available before post-OOBE shutdown, both OOBE
+  // histograms are recorded once.
+  EXPECT_EQ(ArcSessionManager::State::READY, arc_session_manager()->state());
+  histogram_tester().ExpectUniqueTimeSample(kOobeArcBootedHistogram,
+                                            base::Seconds(15), 1);
+  histogram_tester().ExpectUniqueTimeSample(kOobeUiAvailableHistogram,
+                                            base::Seconds(15), 1);
+
+  // Later on-demand boot must not emit another UI availability sample.
+  task_environment().FastForwardBy(base::Minutes(4));
+  arc_session_manager()->AllowActivation(
+      ArcSessionManager::AllowActivationReason::kUserLaunchAction);
+  EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
+
+  task_environment().FastForwardBy(base::Seconds(10));
+  ui_instances().Connect();
+  histogram_tester().ExpectUniqueTimeSample(kOobeUiAvailableHistogram,
+                                            base::Seconds(15), 1);
+  histogram_tester().ExpectTotalCount(kAlreadyProvisionedUiAvailableHistogram,
+                                      0);
+}
+
+TEST_F(ArcSessionManagerPostOobeShutdownTest, Device8Gb) {
+  InitPostOobeConfig(base::GiB(8));
 
   SimulateOobeProvisioning();
 
-  // On 8GB device, ARCVM remains active after OOBE provisioning.
+  // On 8GB device, ARCVM remains active after OOBE provisioning and emits both
+  // ArcBooted and full OobeProvisioning UI availability.
   EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
+  histogram_tester().ExpectUniqueTimeSample(kOobeArcBootedHistogram,
+                                            base::Seconds(15), 1);
+  histogram_tester().ExpectTotalCount(kOobeUiAvailableHistogram, 0);
 
-  arc_session_manager()->Shutdown();
+  ui_instances().Connect();
+  histogram_tester().ExpectUniqueTimeSample(kOobeUiAvailableHistogram,
+                                            base::Seconds(15), 1);
+  histogram_tester().ExpectTotalCount(kAlreadyProvisionedUiAvailableHistogram,
+                                      0);
 }
 
-TEST_F(ArcSessionManagerTest, PostOobeProvisioningShutdown_FeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(arc::kShutDownArcPostOobeProvisioning);
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ash::switches::kEnableArcVm);
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(4));
+TEST_F(ArcSessionManagerPostOobeShutdownTest, FeatureDisabled) {
+  InitPostOobeConfig(base::GiB(4), /*feature_enabled=*/false);
 
   SimulateOobeProvisioning();
 
-  // When feature is disabled, ARCVM remains active even on 4GB device.
+  // When feature is disabled, ARCVM remains active even on 4GB device and keeps
+  // the OobeProvisioning UI availability reporter alive.
   EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
+  histogram_tester().ExpectUniqueTimeSample(kOobeArcBootedHistogram,
+                                            base::Seconds(15), 1);
 
-  arc_session_manager()->Shutdown();
+  ui_instances().Connect();
+  histogram_tester().ExpectUniqueTimeSample(kOobeUiAvailableHistogram,
+                                            base::Seconds(15), 1);
 }
 
-TEST_F(ArcSessionManagerTest, PostOobeProvisioningShutdown_ManagedUser) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(arc::kShutDownArcPostOobeProvisioning);
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ash::switches::kEnableArcVm);
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(4));
+TEST_F(ArcSessionManagerPostOobeShutdownTest, ManagedUser) {
+  InitPostOobeConfig(base::GiB(4));
   profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
 
   SimulateOobeProvisioning();
 
-  // For managed users, ARCVM remains active even on 4GB device.
+  // For managed users, ARCVM remains active even on 4GB device and still emits
+  // the OOBE ArcBooted metric.
   EXPECT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
-
-  arc_session_manager()->Shutdown();
+  static constexpr char kOobeArcBootedManagedHistogram[] =
+      "Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta.Managed";
+  histogram_tester().ExpectUniqueTimeSample(kOobeArcBootedManagedHistogram,
+                                            base::Seconds(15), 1);
 }
 
 TEST_F(ArcSessionManagerTest, InitiatedFromOobeIsResetOnOptOut) {

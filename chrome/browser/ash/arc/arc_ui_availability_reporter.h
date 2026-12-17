@@ -42,6 +42,10 @@ class ArcUiAvailabilityReporter {
   // Called when any tracked instance is connected.
   void MaybeReport();
 
+  // Records `Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta` using this
+  // reporter's start time when in `Mode::kOobeProvisioning`.
+  void ReportOobeArcBooted();
+
  private:
   const raw_ptr<Profile> profile_;
   const Mode mode_;

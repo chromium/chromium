@@ -193,6 +193,14 @@ void UpdateArcUiAvailableTime(const base::TimeDelta& elapsed_time,
                                base::Seconds(1), base::Minutes(5), 50);
 }
 
+void UpdateArcOobeProvisioningArcBootedTime(const base::TimeDelta& elapsed_time,
+                                            const Profile* profile) {
+  base::UmaHistogramCustomTimes(
+      GetHistogramNameByUserType(
+          "Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta", profile),
+      elapsed_time, base::Seconds(1), base::Minutes(5), 50);
+}
+
 void UpdatePlayStoreLaunchTime(const base::TimeDelta& elapsed_time) {
   base::UmaHistogramCustomTimes("Arc.PlayStoreLaunch.TimeDelta", elapsed_time,
                                 base::Milliseconds(10), base::Seconds(20), 50);

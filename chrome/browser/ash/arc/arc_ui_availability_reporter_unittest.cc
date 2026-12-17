@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_test.h"
 #include "chrome/test/base/testing_profile.h"
@@ -139,6 +140,27 @@ TEST_F(ArcUiAvailabilityReporterTest, InstanceRestartAllowed) {
   arc_bridge_service()->intent_helper()->SetInstance(intent_helper_instance());
   arc_bridge_service()->app()->SetInstance(app_instance());
   EXPECT_GE(ReadSingleStatistics(Mode::kInSessionProvisioning), 0);
+}
+
+// ReportOobeArcBooted() records the OOBE booted histogram only for
+// Mode::kOobeProvisioning.
+TEST_F(ArcUiAvailabilityReporterTest, ReportOobeArcBooted) {
+  base::HistogramTester histogram_tester;
+
+  ArcUiAvailabilityReporter already_provisioned(profile(),
+                                                Mode::kAlreadyProvisioned);
+  already_provisioned.ReportOobeArcBooted();
+  ArcUiAvailabilityReporter in_session(profile(), Mode::kInSessionProvisioning);
+  in_session.ReportOobeArcBooted();
+  histogram_tester.ExpectTotalCount(
+      "Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta.Unmanaged", 0);
+
+  ArcUiAvailabilityReporter oobe_reporter(profile(), Mode::kOobeProvisioning);
+  oobe_reporter.ReportOobeArcBooted();
+  histogram_tester.ExpectTotalCount(
+      "Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta.Unmanaged", 1);
+  histogram_tester.ExpectTotalCount(
+      "Arc.UiAvailable.OobeProvisioning.TimeDelta.Unmanaged", 0);
 }
 
 }  // namespace arc

@@ -127,4 +127,12 @@ void ArcUiAvailabilityReporter::MaybeReport() {
   connection_notifiers_.clear();
 }
 
+void ArcUiAvailabilityReporter::ReportOobeArcBooted() {
+  if (mode_ != Mode::kOobeProvisioning) {
+    return;
+  }
+  UpdateArcOobeProvisioningArcBootedTime(base::TimeTicks::Now() - start_ticks_,
+                                         profile_);
+}
+
 }  // namespace arc

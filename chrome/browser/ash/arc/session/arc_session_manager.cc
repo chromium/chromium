@@ -744,6 +744,10 @@ void ArcSessionManager::OnProvisioningFinished(
     // ImportantFileWriter's 10s timer if the session ends shortly after opt-in.
     prefs->CommitPendingWrite();
 
+    if (arc_ui_availability_reporter_) {
+      arc_ui_availability_reporter_->ReportOobeArcBooted();
+    }
+
     for (auto& observer : observer_list_) {
       observer.OnArcInitialStart();
     }
@@ -764,6 +768,9 @@ void ArcSessionManager::OnProvisioningFinished(
       // time.
       is_activation_delayed_ = true;
       is_post_oobe_shutdown_4gb_device_ = true;
+      // Drop any pending OobeProvisioning UI availability report so it is not
+      // emitted later with an inflated delta once ARCVM restarts on demand.
+      arc_ui_availability_reporter_.reset();
       ShutdownSession();
     }
 

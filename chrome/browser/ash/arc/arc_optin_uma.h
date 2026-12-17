@@ -278,6 +278,8 @@ void UpdatePlayAutoInstallRequestTime(const base::TimeDelta& elapsed_time,
 void UpdateArcUiAvailableTime(const base::TimeDelta& elapsed_time,
                               const std::string& mode,
                               const Profile* profile);
+void UpdateArcOobeProvisioningArcBootedTime(const base::TimeDelta& elapsed_time,
+                                            const Profile* profile);
 void UpdatePlayStoreLaunchTime(const base::TimeDelta& elapsed_time);
 void UpdateDeferredLaunchTime(const base::TimeDelta& elapsed_time);
 void UpdateOptinTosLoadResultUMA(bool success);

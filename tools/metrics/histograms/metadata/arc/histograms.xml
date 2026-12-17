@@ -2400,13 +2400,34 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram
+    name="Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta{ArcUserTypes}"
+    units="ms" expires_after="2027-04-11">
+  <owner>khmel@google.com</owner>
+  <owner>arc-performance@google.com</owner>
+  <summary>
+    Elapsed time from when ARC is opted in from OOBE to when ARC provisioning
+    finishes successfully (ARC booted and provisioned), recorded before any
+    post-OOBE ARCVM shutdown on 4GB devices. Not recorded on provisioning
+    failure or if Chrome restarts during OOBE provisioning before completion.
+    Unlike Arc.Provisioning.TimeDelta.Success, this covers OOBE-initiated
+    provisioning only and measures from the opt-in request rather than ARC
+    start. {ArcUserTypes}
+  </summary>
+  <token key="ArcUserTypes" variants="ArcUserTypes"/>
+</histogram>
+
 <histogram name="Arc.UiAvailable.OobeProvisioning.TimeDelta{ArcUserTypes}"
     units="ms" expires_after="2027-04-11">
   <owner>khmel@google.com</owner>
   <owner>arc-performance@google.com</owner>
   <summary>
-    Elapsed time from the when ARC++ is opted in from OOBE to when the ARC is
-    available for the user. {ArcUserTypes}
+    Elapsed time from when ARC++ is opted in from OOBE to when ARC is available
+    for the user. On 4GB unmanaged ARCVM devices with
+    ShutDownArcPostOobeProvisioning enabled, this histogram is not recorded if
+    ARCVM is shut down before UI becomes available; see
+    Arc.UiAvailable.OobeProvisioning.ArcBooted.TimeDelta for cross-RAM OOBE
+    coverage. {ArcUserTypes}
   </summary>
   <token key="ArcUserTypes" variants="ArcUserTypes">
     <variant name=""/>
