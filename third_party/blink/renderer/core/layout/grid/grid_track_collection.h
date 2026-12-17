@@ -27,13 +27,10 @@ class CORE_EXPORT TrackSpanProperties {
     kIsCollapsed = 1 << 6,
     kIsDependentOnAvailableSize = 1 << 7,
     kIsImplicit = 1 << 8,
-    kIsAutoRepeat = 1 << 9,
   };
 
   inline bool HasProperty(PropertyId id) const { return bitmask_ & id; }
-  inline void ResetType() {
-    bitmask_ &= kIsCollapsed | kIsImplicit | kIsAutoRepeat;
-  }
+  inline void ResetType() { bitmask_ &= kIsCollapsed | kIsImplicit; }
   inline void SetProperty(PropertyId id) { bitmask_ |= id; }
 
   inline TrackSpanProperties& operator|=(const TrackSpanProperties& other) {
@@ -48,11 +45,9 @@ class CORE_EXPORT TrackSpanProperties {
 struct CORE_EXPORT GridRange {
   bool IsCollapsed() const;
   bool IsImplicit() const;
-  bool IsAutoRepeat() const;
 
   void SetIsCollapsed();
   void SetIsImplicit();
-  void SetIsAutoRepeat();
 
   wtf_size_t begin_set_index;
   wtf_size_t repeater_index;

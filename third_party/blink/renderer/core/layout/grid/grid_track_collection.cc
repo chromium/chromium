@@ -56,20 +56,12 @@ bool GridRange::IsImplicit() const {
   return properties.HasProperty(TrackSpanProperties::kIsImplicit);
 }
 
-bool GridRange::IsAutoRepeat() const {
-  return properties.HasProperty(TrackSpanProperties::kIsAutoRepeat);
-}
-
 void GridRange::SetIsCollapsed() {
   properties.SetProperty(TrackSpanProperties::kIsCollapsed);
 }
 
 void GridRange::SetIsImplicit() {
   properties.SetProperty(TrackSpanProperties::kIsImplicit);
-}
-
-void GridRange::SetIsAutoRepeat() {
-  properties.SetProperty(TrackSpanProperties::kIsAutoRepeat);
 }
 
 GridRangeBuilder::GridRangeBuilder(const ComputedStyle& grid_style,
@@ -236,13 +228,6 @@ GridRangeVector GridRangeBuilder::FinalizeRanges(
       range.repeater_offset =
           (current_range_start_line - current_explicit_grid_line) %
           current_repeater_size;
-
-      const auto repeat_type =
-          explicit_tracks_.RepeatType(current_explicit_repeater_index);
-      if (repeat_type == GridTrackRepeater::RepeatType::kAutoFit ||
-          repeat_type == GridTrackRepeater::RepeatType::kAutoFill) {
-        range.SetIsAutoRepeat();
-      }
     } else {
       range.SetIsImplicit();
       if (!implicit_tracks_.RepeaterCount()) {

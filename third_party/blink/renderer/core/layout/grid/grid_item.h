@@ -215,16 +215,6 @@ struct CORE_EXPORT GridItemData : public GarbageCollected<GridItemData> {
     return GetTrackSpanProperties(track_direction)
         .HasProperty(TrackSpanProperties::kHasAutoMinimumTrack);
   }
-  bool IsSpanningFixedMinimumTrack(
-      GridTrackSizingDirection track_direction) const {
-    return GetTrackSpanProperties(track_direction)
-        .HasProperty(TrackSpanProperties::kHasFixedMinimumTrack);
-  }
-  bool IsSpanningFixedMaximumTrack(
-      GridTrackSizingDirection track_direction) const {
-    return GetTrackSpanProperties(track_direction)
-        .HasProperty(TrackSpanProperties::kHasFixedMaximumTrack);
-  }
 
   // Returns the track direction in this subgrid's coordinate system relative
   // to its parent grid's `track_direction`.
@@ -442,11 +432,7 @@ class CORE_EXPORT GridItems : public GarbageCollected<GridItems> {
       DCHECK_LE(current_index_, item_data_->size());
     }
 
-    bool operator==(const Iterator& other) {
-      return current_index_ == other.current_index_ &&
-             item_data_ == other.item_data_;
-    }
-    bool operator!=(const Iterator& other) { return !(*this == other); }
+    bool operator==(const Iterator& other) const = default;
 
     Iterator& operator++() {
       ++current_index_;
