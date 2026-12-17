@@ -5,8 +5,8 @@
 #include "components/wifi/wifi_service.h"
 
 #import <CoreWLAN/CoreWLAN.h>
-#import <SystemConfiguration/SystemConfiguration.h>
-#import <netinet/in.h>
+#import <Network/Network.h>
+#include <dispatch/dispatch.h>
 
 #include <map>
 #include <memory>
@@ -14,21 +14,84 @@
 #include <utility>
 
 #include "base/apple/foundation_util.h"
-#include "base/apple/scoped_cftyperef.h"
-#include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/synchronization/lock.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/task/single_thread_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/onc/onc_constants.h"
 #include "components/wifi/network_properties.h"
 #include "crypto/apple/keychain_v2.h"
 
 namespace wifi {
+
+namespace {
+
+// Thread-safe state shared between WiFiServiceMac and the nw_path_monitor
+// update block running on a background dispatch queue. Ref-counted so an
+// in-flight callback can outlive WiFiServiceMac teardown safely.
+class WifiPathMonitorState
+    : public base::RefCountedThreadSafe<WifiPathMonitorState> {
+ public:
+  WifiPathMonitorState() = default;
+
+  void Update(bool satisfied) {
+    bool should_signal = false;
+    {
+      base::AutoLock lock(lock_);
+      wifi_path_satisfied_ = satisfied;
+      if (!initial_update_received_) {
+        initial_update_received_ = true;
+        should_signal = true;
+      }
+    }
+    if (should_signal && initial_update_semaphore_) {
+      dispatch_semaphore_signal(initial_update_semaphore_);
+    }
+  }
+
+  bool IsWifiPathSatisfied() {
+    bool needs_wait = false;
+    {
+      base::AutoLock lock(lock_);
+      needs_wait = !initial_update_received_;
+    }
+    if (needs_wait && initial_update_semaphore_) {
+      // Wait briefly for the initial snapshot from Network.framework before
+      // reading the cached Wi-Fi path status.
+      dispatch_semaphore_wait(
+          initial_update_semaphore_,
+          dispatch_time(DISPATCH_TIME_NOW,
+                        kInitialPathUpdateTimeout.InNanoseconds()));
+    }
+    base::AutoLock lock(lock_);
+    return wifi_path_satisfied_;
+  }
+
+ private:
+  friend class base::RefCountedThreadSafe<WifiPathMonitorState>;
+  ~WifiPathMonitorState() = default;
+
+  static constexpr base::TimeDelta kInitialPathUpdateTimeout = base::Seconds(2);
+
+  // Initialized to 0 and signaled at most once (on the first update), so its
+  // value is always >= 0 at deallocation.
+  dispatch_semaphore_t __strong initial_update_semaphore_ =
+      dispatch_semaphore_create(0);
+  base::Lock lock_;
+  bool initial_update_received_ GUARDED_BY(lock_) = false;
+  bool wifi_path_satisfied_ GUARDED_BY(lock_) = false;
+};
+
+}  // namespace
 
 // Implementation of WiFiService for macOS.
 class WiFiServiceMac : public WiFiService {
@@ -111,7 +174,7 @@ class WiFiServiceMac : public WiFiService {
 
   // Populates |properties| from |network|.
   void NetworkPropertiesFromCWNetwork(const CWNetwork* network,
-                                      NetworkProperties* properties) const;
+                                      NetworkProperties* properties);
 
   // Returns onc::wifi::k{WPA|WEP}* security constant supported by the
   // |CWNetwork|.
@@ -120,8 +183,11 @@ class WiFiServiceMac : public WiFiService {
   // Converts |CWChannelBand| into Frequency constant.
   Frequency FrequencyFromCWChannelBand(CWChannelBand band) const;
 
+  // Starts the Wi-Fi nw_path_monitor if it has not been started yet.
+  void EnsurePathMonitorStarted();
+
   // Gets current |onc::connection_state| for given |network_guid|.
-  std::string GetNetworkConnectionState(const std::string& network_guid) const;
+  std::string GetNetworkConnectionState(const std::string& network_guid);
 
   // Updates |networks_| with the list of visible wireless networks.
   void UpdateNetworks();
@@ -150,6 +216,11 @@ class WiFiServiceMac : public WiFiService {
 
   // WLAN Notifications observer.
   id __strong wlan_observer_;
+
+  // Network.framework path monitor tracking Wi-Fi reachability.
+  nw_path_monitor_t __strong path_monitor_;
+  dispatch_queue_t __strong path_monitor_queue_;
+  scoped_refptr<WifiPathMonitorState> path_monitor_state_;
 
   // Observer to get notified when network(s) have changed (e.g. connect).
   NetworkGuidListCallback networks_changed_observer_;
@@ -188,7 +259,14 @@ void WiFiServiceMac::Initialize(
 void WiFiServiceMac::UnInitialize() {
   if (wlan_observer_) {
     [NSNotificationCenter.defaultCenter removeObserver:wlan_observer_];
+    wlan_observer_ = nil;
   }
+  if (path_monitor_) {
+    nw_path_monitor_cancel(path_monitor_);
+    path_monitor_ = nil;
+  }
+  path_monitor_queue_ = nil;
+  path_monitor_state_.reset();
   interface_ = nil;
 }
 
@@ -443,26 +521,48 @@ void WiFiServiceMac::GetConnectedNetworkSSID(std::string* ssid,
   *error = "";
 }
 
+void WiFiServiceMac::EnsurePathMonitorStarted() {
+  if (path_monitor_) {
+    return;
+  }
+
+  nw_path_monitor_t monitor =
+      nw_path_monitor_create_with_type(nw_interface_type_wifi);
+  if (!monitor) {
+    return;
+  }
+
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.chromium.components.wifi.path_monitor", DISPATCH_QUEUE_SERIAL);
+  if (!queue) {
+    nw_path_monitor_cancel(monitor);
+    return;
+  }
+
+  auto state = base::MakeRefCounted<WifiPathMonitorState>();
+  scoped_refptr<WifiPathMonitorState> callback_state = state;
+  nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) {
+    callback_state->Update(nw_path_get_status(path) ==
+                           nw_path_status_satisfied);
+  });
+  nw_path_monitor_set_queue(monitor, queue);
+  nw_path_monitor_start(monitor);
+
+  path_monitor_ = monitor;
+  path_monitor_queue_ = queue;
+  path_monitor_state_ = std::move(state);
+}
+
 std::string WiFiServiceMac::GetNetworkConnectionState(
-    const std::string& network_guid) const {
-  if (network_guid != GUIDFromSSID([interface_ ssid]))
+    const std::string& network_guid) {
+  if (network_guid != GUIDFromSSID([interface_ ssid])) {
     return onc::connection_state::kNotConnected;
+  }
 
   // Check whether WiFi network is reachable.
-  struct sockaddr_in local_wifi_address;
-  UNSAFE_TODO(bzero(&local_wifi_address, sizeof(local_wifi_address)));
-  local_wifi_address.sin_len = sizeof(local_wifi_address);
-  local_wifi_address.sin_family = AF_INET;
-  local_wifi_address.sin_addr.s_addr = htonl(IN_LINKLOCALNETNUM);
-  base::apple::ScopedCFTypeRef<SCNetworkReachabilityRef> reachability(
-      SCNetworkReachabilityCreateWithAddress(
-          kCFAllocatorDefault,
-          reinterpret_cast<const struct sockaddr*>(&local_wifi_address)));
-  SCNetworkReachabilityFlags flags = 0u;
-  if (SCNetworkReachabilityGetFlags(reachability.get(), &flags) &&
-      (flags & kSCNetworkReachabilityFlagsReachable) &&
-      (flags & kSCNetworkReachabilityFlagsIsDirect)) {
-    // Network is reachable, report is as |kConnected|.
+  EnsurePathMonitorStarted();
+  if (path_monitor_state_ && path_monitor_state_->IsWifiPathSatisfied()) {
+    // Network is reachable, report it as |kConnected|.
     return onc::connection_state::kConnected;
   }
   // Network is not reachable yet, so it must be |kConnecting|.
@@ -527,7 +627,7 @@ bool WiFiServiceMac::CheckError(NSError* ns_error,
 
 void WiFiServiceMac::NetworkPropertiesFromCWNetwork(
     const CWNetwork* network,
-    NetworkProperties* properties) const {
+    NetworkProperties* properties) {
   std::string network_guid = GUIDFromSSID(network.ssid);
 
   properties->connection_state = GetNetworkConnectionState(network_guid);

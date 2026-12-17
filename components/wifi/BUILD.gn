@@ -35,8 +35,8 @@ component("wifi") {
       "CryptoTokenKit.framework",
       "Foundation.framework",
       "LocalAuthentication.framework",
+      "Network.framework",
       "Security.framework",
-      "SystemConfiguration.framework",
     ]
   }
 
