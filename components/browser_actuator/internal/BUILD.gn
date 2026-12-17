@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/stream_transport/public/features.gni")
+
 source_set("features") {
   visibility = [
     ":*",
@@ -46,17 +48,11 @@ source_set("internal") {
   ]
 }
 
-source_set("transport_handler") {
-  visibility = [
-    ":*",
-    "//chrome/browser/browser_actuator:*",
-    "//components/browser_actuator/*",
-  ]
+source_set("transport_handler_headers") {
+  visibility = [ ":*" ]
 
   sources = [
-    "task_ingress_transport_handler.cc",
     "task_ingress_transport_handler.h",
-    "task_ingress_transport_handler_factory.cc",
     "task_ingress_transport_handler_factory.h",
   ]
 
@@ -64,7 +60,55 @@ source_set("transport_handler") {
     "//base",
     "//components/browser_actuator/internal/proto:task_ingress_proto",
     "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
   ]
+}
+
+# task_ingress_transport_handler_factory.cc is split from :transport_handler
+# into an internal source_set with `public = []` to isolate the dependency on
+# proto_extras, which otherwise propagates heavy `.harddeps` through `:internal`
+# and `//chrome/browser/browser_actuator` into `//chrome/browser:browser`.
+source_set("task_ingress_transport_handler_factory_impl") {
+  visibility = [ ":*" ]
+
+  public = []
+  sources = [ "task_ingress_transport_handler_factory.cc" ]
+
+  deps = [
+    ":transport_handler_headers",
+    "//base",
+    "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
+  ]
+
+  if (enable_stream_transport_payload_decoding) {
+    deps += [
+      "//components/browser_actuator/internal/proto:task_ingress_proto",
+      "//components/browser_actuator/internal/proto:task_ingress_proto_extras_to_value",
+      "//components/browser_actuator/public/proto:auto_password_change_proto",
+      "//components/browser_actuator/public/proto:auto_password_change_proto_extras_to_value",
+    ]
+  }
+}
+
+source_set("transport_handler") {
+  visibility = [
+    ":*",
+    "//chrome/browser/browser_actuator:*",
+    "//components/browser_actuator/*",
+  ]
+
+  sources = [ "task_ingress_transport_handler.cc" ]
+
+  public_deps = [
+    ":transport_handler_headers",
+    "//base",
+    "//components/browser_actuator/internal/proto:task_ingress_proto",
+    "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
+  ]
+
+  deps = [ ":task_ingress_transport_handler_factory_impl" ]
 }
 
 source_set("unit_tests") {
@@ -88,6 +132,7 @@ source_set("unit_tests") {
     "//components/browser_actuator/public/proto:logging_service_proto",
     "//components/browser_actuator/test_support:fake_task_client",
     "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
     "//components/stream_transport/public:payload_type_mapping",
     "//components/stream_transport/public:service",
     "//testing/gmock",

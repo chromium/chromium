@@ -5,6 +5,7 @@
 #include "components/browser_actuator/internal/task_ingress_transport_handler.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -13,11 +14,18 @@
 #include "base/types/expected.h"
 #include "components/browser_actuator/internal/proto/task_ingress.pb.h"
 #include "components/browser_actuator/internal/task_ingress_transport_handler_factory.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
 #include "components/stream_transport/public/transport_session.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include "base/base64.h"
+#include "base/values.h"
+#include "components/browser_actuator/public/proto/auto_password_change.pb.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace browser_actuator {
 namespace {
@@ -282,6 +290,271 @@ TEST_F(TaskIngressTransportHandlerFactoryTest,
 
   EXPECT_FALSE(factory_weak_ptr);
 }
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsUpstreamStartTaskWithAutoPasswordChange) {
+  AutoPasswordChangeTaskPayload apc_payload;
+  apc_payload.set_change_password_url(
+      "https://example.com/.well-known/change-password");
+  apc_payload.set_domain("example.com");
+
+  TaskIngressUpstreamPayload upstream;
+  StartTaskCommand* cmd = upstream.mutable_start_task();
+  cmd->set_use_case(TASK_USE_CASE_AUTO_PASSWORD_CHANGE);
+  cmd->set_client_id("test-client-guid");
+  cmd->set_tab_id(42);
+  cmd->set_execution_mode(TASK_EXECUTION_MODE_HEADLESS);
+  cmd->mutable_feature_payload()->set_type_url(base::StrCat(
+      {stream_transport::kTypeUrlPrefix, apc_payload.GetTypeName()}));
+  cmd->mutable_feature_payload()->set_value(apc_payload.SerializeAsString());
+
+  std::optional<base::DictValue> decoded = factory_.DecodePayloadForDiagnostics(
+      stream_transport::PayloadType::kTaskIngress,
+      stream_transport::MessageDirection::kUpstream,
+      base::StrCat({stream_transport::kTypeUrlPrefix, upstream.GetTypeName()}),
+      upstream.SerializeAsString());
+  ASSERT_TRUE(decoded.has_value());
+
+  const base::DictValue* start_task = decoded->FindDict("start_task");
+  ASSERT_NE(start_task, nullptr);
+  EXPECT_EQ(start_task->FindStr("use_case"),
+            "TASK_USE_CASE_AUTO_PASSWORD_CHANGE");
+  EXPECT_EQ(start_task->FindStr("client_id"), "test-client-guid");
+  EXPECT_EQ(start_task->FindInt("tab_id"), 42);
+  EXPECT_EQ(start_task->FindStr("execution_mode"),
+            "TASK_EXECUTION_MODE_HEADLESS");
+
+  const base::DictValue* feature_payload =
+      start_task->FindDict("feature_payload");
+  ASSERT_NE(feature_payload, nullptr);
+  EXPECT_EQ(
+      feature_payload->FindStr("type_url"),
+      "type.googleapis.com/browser_actuator.AutoPasswordChangeTaskPayload");
+  const base::DictValue* feature_value = feature_payload->FindDict("value");
+  ASSERT_NE(feature_value, nullptr);
+  EXPECT_EQ(feature_value->FindStr("change_password_url"),
+            "https://example.com/.well-known/change-password");
+  EXPECT_EQ(feature_value->FindStr("domain"), "example.com");
+}
+
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsUpstreamStartTaskWithEmptyTypeUrls) {
+  AutoPasswordChangeTaskPayload apc_payload;
+  apc_payload.set_domain("example.org");
+
+  TaskIngressUpstreamPayload upstream;
+  StartTaskCommand* cmd = upstream.mutable_start_task();
+  cmd->set_use_case(TASK_USE_CASE_AUTO_PASSWORD_CHANGE);
+  cmd->set_client_id("client-empty-type-url");
+  cmd->mutable_feature_payload()->set_value(apc_payload.SerializeAsString());
+
+  std::optional<base::DictValue> decoded = factory_.DecodePayloadForDiagnostics(
+      stream_transport::PayloadType::kTaskIngress,
+      stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+      upstream.SerializeAsString());
+  ASSERT_TRUE(decoded.has_value());
+
+  EXPECT_EQ(
+      decoded->FindStrByDottedPath("start_task.feature_payload.value.domain"),
+      "example.org");
+}
+
+TEST_F(
+    TaskIngressTransportHandlerFactoryTest,
+    DecodePayloadForDiagnosticsUpstreamFallsBackToBase64ForUnknownOrMalformedFeaturePayload) {
+  // 1. Unknown feature_payload type_url keeps Base64 fallback while preserving
+  // outer StartTaskCommand decoding.
+  {
+    TaskIngressUpstreamPayload upstream;
+    StartTaskCommand* cmd = upstream.mutable_start_task();
+    cmd->set_use_case(TASK_USE_CASE_AUTO_PASSWORD_CHANGE);
+    cmd->set_client_id("client-unknown-any");
+    cmd->mutable_feature_payload()->set_type_url(
+        "type.googleapis.com/other.CustomTaskPayload");
+    cmd->mutable_feature_payload()->set_value("opaque-custom-bytes");
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+            upstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindStrByDottedPath("start_task.client_id"),
+              "client-unknown-any");
+    EXPECT_EQ(decoded->FindStrByDottedPath("start_task.feature_payload.value"),
+              base::Base64Encode("opaque-custom-bytes"));
+  }
+
+  // 2. Malformed AutoPasswordChangeTaskPayload bytes keep Base64 fallback.
+  {
+    TaskIngressUpstreamPayload upstream;
+    StartTaskCommand* cmd = upstream.mutable_start_task();
+    cmd->set_use_case(TASK_USE_CASE_AUTO_PASSWORD_CHANGE);
+    cmd->mutable_feature_payload()->set_type_url(
+        "type.googleapis.com/browser_actuator.AutoPasswordChangeTaskPayload");
+    cmd->mutable_feature_payload()->set_value("not-a-valid-proto");
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+            upstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindStrByDottedPath("start_task.feature_payload.value"),
+              base::Base64Encode("not-a-valid-proto"));
+  }
+
+  // 3. Empty feature_payload type_url with unspecified use_case does not guess
+  // AutoPasswordChangeTaskPayload.
+  {
+    AutoPasswordChangeTaskPayload apc_payload;
+    apc_payload.set_domain("example.com");
+    std::string serialized_apc = apc_payload.SerializeAsString();
+
+    TaskIngressUpstreamPayload upstream;
+    StartTaskCommand* cmd = upstream.mutable_start_task();
+    cmd->set_use_case(TASK_USE_CASE_UNSPECIFIED);
+    cmd->mutable_feature_payload()->set_value(serialized_apc);
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+            upstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindDictByDottedPath("start_task.feature_payload.value"),
+              nullptr);
+    EXPECT_EQ(decoded->FindStrByDottedPath("start_task.feature_payload.value"),
+              base::Base64Encode(serialized_apc));
+  }
+}
+
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsDownstreamEvents) {
+  // 1. TaskStartedEvent with explicit ExpectedTypeUrl.
+  {
+    TaskIngressDownstreamPayload downstream;
+    downstream.mutable_task_started();
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kDownstream,
+            stream_transport::ExpectedTypeUrl(
+                stream_transport::PayloadType::kTaskIngress),
+            downstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_NE(decoded->FindDict("task_started"), nullptr);
+  }
+
+  // 2. WorklogUpdate with empty type_url.
+  {
+    TaskIngressDownstreamPayload downstream;
+    downstream.mutable_worklog_update()->set_step_description(
+        "Navigating to password settings");
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kDownstream, /*type_url=*/"",
+            downstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindStrByDottedPath("worklog_update.step_description"),
+              "Navigating to password settings");
+  }
+
+  // 3. TaskCompletedEvent.
+  {
+    TaskIngressDownstreamPayload downstream;
+    TaskCompletedEvent* completed = downstream.mutable_task_completed();
+    completed->set_status(TASK_COMPLETION_STATUS_FAILED);
+    completed->set_error_message("Task timed out");
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kDownstream,
+            stream_transport::ExpectedTypeUrl(
+                stream_transport::PayloadType::kTaskIngress),
+            downstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindStrByDottedPath("task_completed.status"),
+              "TASK_COMPLETION_STATUS_FAILED");
+    EXPECT_EQ(decoded->FindStrByDottedPath("task_completed.error_message"),
+              "Task timed out");
+  }
+}
+
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsRejectsMismatchedOrMalformedInputs) {
+  TaskIngressDownstreamPayload downstream;
+  downstream.mutable_task_started();
+  std::string serialized_downstream = downstream.SerializeAsString();
+
+  TaskIngressUpstreamPayload upstream;
+  upstream.mutable_start_task()->set_client_id("client-1");
+  std::string serialized_upstream = upstream.SerializeAsString();
+
+  // Unsupported PayloadType.
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kControl,
+                stream_transport::MessageDirection::kDownstream,
+                /*type_url=*/"", serialized_downstream),
+            std::nullopt);
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kActuation,
+                stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+                serialized_upstream),
+            std::nullopt);
+
+  // Mismatched type_url for downstream and upstream (including swapped
+  // direction type_url and missing kTypeUrlPrefix).
+  EXPECT_EQ(
+      factory_.DecodePayloadForDiagnostics(
+          stream_transport::PayloadType::kTaskIngress,
+          stream_transport::MessageDirection::kDownstream,
+          "type.googleapis.com/browser_actuator.TaskIngressUpstreamPayload",
+          serialized_downstream),
+      std::nullopt);
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kTaskIngress,
+                stream_transport::MessageDirection::kUpstream,
+                stream_transport::ExpectedTypeUrl(
+                    stream_transport::PayloadType::kTaskIngress),
+                serialized_upstream),
+            std::nullopt);
+  EXPECT_EQ(
+      factory_.DecodePayloadForDiagnostics(
+          stream_transport::PayloadType::kTaskIngress,
+          stream_transport::MessageDirection::kUpstream,
+          "browser_actuator.TaskIngressUpstreamPayload", serialized_upstream),
+      std::nullopt);
+
+  // Malformed serialized protobuf bytes.
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kTaskIngress,
+                stream_transport::MessageDirection::kDownstream,
+                /*type_url=*/"", "not-a-valid-proto"),
+            std::nullopt);
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kTaskIngress,
+                stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+                "not-a-valid-proto"),
+            std::nullopt);
+}
+#else
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsReturnsNulloptWhenDisabled) {
+  TaskIngressDownstreamPayload downstream;
+  downstream.mutable_task_started();
+  EXPECT_EQ(factory_.DecodePayloadForDiagnostics(
+                stream_transport::PayloadType::kTaskIngress,
+                stream_transport::MessageDirection::kDownstream,
+                /*type_url=*/"", downstream.SerializeAsString()),
+            std::nullopt);
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 }  // namespace
 }  // namespace browser_actuator

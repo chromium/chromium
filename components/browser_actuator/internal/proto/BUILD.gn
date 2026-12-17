@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/proto_extras/proto_extras.gni")
+import("//components/stream_transport/public/features.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 proto_library("task_ingress_proto") {
@@ -12,4 +14,23 @@ proto_library("task_ingress_proto") {
   sources = [ "task_ingress.proto" ]
   deps = [ "//third_party/protobuf:any_proto" ]
   proto_in_dir = "//"
+}
+
+# base::Value serialization for task ingress messages, used by
+# chrome://browser-actuator-internals to dump recorded sessions.
+# Disabled on official and 32-bit Android builds to avoid APK binary size
+# growth in the base module from generated ToValue() code.
+if (enable_stream_transport_payload_decoding) {
+  proto_extras("task_ingress_proto_extras") {
+    visibility = [
+      ":*",
+      "//components/browser_actuator/*",
+    ]
+    sources = [ "task_ingress.proto" ]
+    deps = [ ":task_ingress_proto" ]
+    extras_deps = [ "//components/proto_extras:any_proto_extras" ]
+    proto_in_dir = "//"
+    omit_stream_operators = true
+    omit_equality = true
+  }
 }

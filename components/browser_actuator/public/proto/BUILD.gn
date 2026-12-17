@@ -2,11 +2,31 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/proto_extras/proto_extras.gni")
+import("//components/stream_transport/public/features.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 proto_library("auto_password_change_proto") {
   sources = [ "auto_password_change.proto" ]
   proto_in_dir = "//"
+}
+
+# base::Value serialization for AutoPasswordChangeTaskPayload, used by
+# chrome://browser-actuator-internals to dump recorded sessions.
+# Disabled on official and 32-bit Android builds to avoid APK binary size
+# growth in the base module from generated ToValue() code.
+if (enable_stream_transport_payload_decoding) {
+  proto_extras("auto_password_change_proto_extras") {
+    visibility = [
+      ":*",
+      "//components/browser_actuator/*",
+    ]
+    sources = [ "auto_password_change.proto" ]
+    deps = [ ":auto_password_change_proto" ]
+    proto_in_dir = "//"
+    omit_stream_operators = true
+    omit_equality = true
+  }
 }
 
 proto_library("browser_actuator_flow_proto") {

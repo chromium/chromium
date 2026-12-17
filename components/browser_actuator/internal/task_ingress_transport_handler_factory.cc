@@ -16,8 +16,20 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "components/browser_actuator/internal/task_ingress_transport_handler.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_session.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include <optional>
+
+#include "base/notreached.h"
+#include "base/values.h"
+#include "components/browser_actuator/internal/proto/task_ingress.pb.h"
+#include "components/browser_actuator/internal/proto/task_ingress.to_value.h"
+#include "components/browser_actuator/public/proto/auto_password_change.pb.h"  // nogncheck
+#include "components/browser_actuator/public/proto/auto_password_change.to_value.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace browser_actuator {
 
@@ -61,6 +73,57 @@ TaskIngressTransportHandlerFactory::OnNewSession(
   return std::make_unique<TaskIngressTransportHandler>(session,
                                                        std::move(client));
 }
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+std::optional<base::DictValue>
+TaskIngressTransportHandlerFactory::DecodePayloadForDiagnostics(
+    stream_transport::PayloadType payload_type,
+    stream_transport::MessageDirection direction, std::string_view type_url,
+    std::string_view serialized_payload) const {
+  if (payload_type != stream_transport::PayloadType::kTaskIngress) {
+    return std::nullopt;
+  }
+
+  switch (direction) {
+    case stream_transport::MessageDirection::kDownstream: {
+      TaskIngressDownstreamPayload payload;
+      if (!stream_transport::MatchesTypeUrl(type_url, payload.GetTypeName()) ||
+          !payload.ParseFromString(serialized_payload)) {
+        return std::nullopt;
+      }
+      return ToValue(payload).TakeDict();
+    }
+    case stream_transport::MessageDirection::kUpstream: {
+      TaskIngressUpstreamPayload payload;
+      if (!stream_transport::MatchesTypeUrl(type_url, payload.GetTypeName()) ||
+          !payload.ParseFromString(serialized_payload)) {
+        return std::nullopt;
+      }
+      base::DictValue dict = ToValue(payload).TakeDict();
+      if (payload.has_start_task() &&
+          payload.start_task().has_feature_payload() &&
+          !payload.start_task().feature_payload().value().empty()) {
+        const auto& feature_payload = payload.start_task().feature_payload();
+        AutoPasswordChangeTaskPayload apc_payload;
+        const bool is_apc =
+            feature_payload.type_url().empty()
+                ? payload.start_task().use_case() ==
+                      TASK_USE_CASE_AUTO_PASSWORD_CHANGE
+                : stream_transport::MatchesTypeUrl(feature_payload.type_url(),
+                                                   apc_payload.GetTypeName());
+        if (is_apc && apc_payload.ParseFromString(feature_payload.value())) {
+          if (base::DictValue* feature_payload_dict =
+                  dict.FindDictByDottedPath("start_task.feature_payload")) {
+            feature_payload_dict->Set("value", ToValue(apc_payload).TakeDict());
+          }
+        }
+      }
+      return dict;
+    }
+  }
+  NOTREACHED();
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 void TaskIngressTransportHandlerFactory::RegisterSessionClient(
     std::string_view session_id,

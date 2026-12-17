@@ -14,8 +14,15 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler_factory.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include <optional>
+
+#include "base/values.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace browser_actuator {
 
@@ -42,6 +49,13 @@ class TaskIngressTransportHandlerFactory
       const override;
   std::unique_ptr<stream_transport::TransportHandler> OnNewSession(
       stream_transport::TransportSession* session) override;
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+  std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      stream_transport::PayloadType payload_type,
+      stream_transport::MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const override;
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
   // Binds `session_id` to `client` prior to initiating or accepting a session.
   void RegisterSessionClient(std::string_view session_id,
