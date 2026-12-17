@@ -2584,3 +2584,324 @@ class ChromeScrollJankStdlib(TestSuite):
         22,200,1,2,2,220,20
         """),
     )
+
+  def test_chrome_scroll_frame_info_v4_is_inertial(self):
+    return DiffTestBlueprint(
+      trace=TextProto(r"""
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          incremental_state_cleared: true
+          track_descriptor {
+            uuid: 10
+            process {
+              pid: 100
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 0
+          track_descriptor {
+            uuid: 11
+            parent_uuid: 10
+            name: "ScrollJankV4"
+          }
+        }
+        # 1001: Real-only non-inertial frame.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 101
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                real {
+                  first_event_latency_id: 1001
+                  total_raw_delta_pixels: 10.0
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 1500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1002: Real-only inertial frame with non-zero delta.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 102
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                real {
+                  first_event_latency_id: 1002
+                  total_raw_delta_pixels: 10.0
+                  max_abs_inertial_raw_delta_pixels: 5.0
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 2500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1003: Real-only inertial frame with zero delta (field present).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 103
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                real {
+                  first_event_latency_id: 1003
+                  total_raw_delta_pixels: 0.0
+                  max_abs_inertial_raw_delta_pixels: 0.0
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 3500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1004: Synthetic-only non-inertial frame.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 104
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                synthetic {
+                  first_event_latency_id: 1004
+                  has_inertial_input: false
+                }
+                first_scroll_update_type: SYNTHETIC_WITH_EXTRAPOLATED_INPUT_GENERATION_TIMESTAMP
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 4500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1005: Synthetic-only inertial (fling) frame.
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 5000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 105
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                synthetic {
+                  first_event_latency_id: 1005
+                  has_inertial_input: true
+                }
+                first_scroll_update_type: SYNTHETIC_WITH_EXTRAPOLATED_INPUT_GENERATION_TIMESTAMP
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 5500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1006: Synthetic-only frame from an older trace
+        # (has_inertial_input omitted).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 6000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 106
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                synthetic {
+                  first_event_latency_id: 1006
+                }
+                first_scroll_update_type: SYNTHETIC_WITHOUT_EXTRAPOLATED_INPUT_GENERATION_TIMESTAMP
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 6500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1007: Mixed frame (real non-inertial + synthetic inertial).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 7000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 107
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                real {
+                  first_event_latency_id: 1007
+                  total_raw_delta_pixels: 10.0
+                }
+                synthetic {
+                  first_event_latency_id: 10070
+                  has_inertial_input: true
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 7500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        # 1008: Mixed frame (real inertial + synthetic non-inertial).
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 8000
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_BEGIN
+            name: "ScrollJankV4"
+            [perfetto.protos.ChromeTrackEvent.scroll_jank_v4] {
+              result_id: 108
+              is_janky: false
+              damage_type: DAMAGING
+              vsync_interval_us: 16667000
+              updates {
+                real {
+                  first_event_latency_id: 1008
+                  total_raw_delta_pixels: 10.0
+                  max_abs_inertial_raw_delta_pixels: 4.0
+                }
+                synthetic {
+                  first_event_latency_id: 10080
+                  has_inertial_input: false
+                }
+                first_scroll_update_type: REAL
+              }
+            }
+          }
+        }
+        packet {
+          trusted_packet_sequence_id: 1
+          timestamp: 8500
+          track_event {
+            track_uuid: 11
+            categories: "input.scrolling"
+            type: TYPE_SLICE_END
+          }
+        }
+        """),
+      query="""
+        INCLUDE PERFETTO MODULE chrome.chrome_scrolls_v4;
+
+        SELECT
+          scroll_update_latency_id,
+          is_inertial
+        FROM chrome_scroll_frame_info_v4
+        ORDER BY scroll_update_latency_id ASC;
+        """,
+      out=Csv("""
+        "scroll_update_latency_id","is_inertial"
+        1001,0
+        1002,1
+        1003,1
+        1004,0
+        1005,1
+        1006,0
+        1007,1
+        1008,1
+        """),
+    )

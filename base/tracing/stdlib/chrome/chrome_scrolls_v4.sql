@@ -59,7 +59,9 @@ CREATE PERFETTO TABLE chrome_scroll_frame_info_v4 (
   -- Whether this frame is janky based on the
   -- `Event.ScrollJank.DelayedFramesPercentage4.FixedWindow` metric.
   is_janky BOOL,
-  -- Whether the corresponding scroll is inertial (fling).
+  -- Whether this frame contains any inertial (fling) scroll updates.
+  -- For traces recorded before `updates.synthetic.has_inertial_input` was
+  -- added, synthetic-only fling frames evaluate to FALSE.
   is_inertial BOOL,
   -- The position of the frame in a scroll (starting from 1).
   frame_index_in_scroll LONG,
@@ -334,7 +336,10 @@ SELECT
   results.upid,
   results.vsync_interval AS vsync_interval_dur,
   results.is_janky,
-  NOT results.real_max_abs_inertial_raw_delta_pixels IS NULL AS is_inertial,
+  (
+    results.real_max_abs_inertial_raw_delta_pixels IS NOT NULL
+    OR coalesce(results.synthetic_has_inertial_input, FALSE)
+  ) AS is_inertial,
   row_number() OVER (PARTITION BY coalesce(results.upid, -1), info.scroll_id ORDER BY results.ts) AS frame_index_in_scroll,
   -- Columns which are only relevant frames whose first scroll update is REAL.
   _if_real_first_scroll_update!(results.real_abs_total_raw_delta_pixels) AS real_abs_total_raw_delta_pixels,
