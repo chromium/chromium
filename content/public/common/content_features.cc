@@ -1625,28 +1625,6 @@ BASE_FEATURE(kWebauthnDisabledOnAuto,
 // Sets IO threads to kInteractive all the time.
 BASE_FEATURE(kIOThreadInteractiveThreadType, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Default amount of days after which the global navigation capturing IPH
-// guardrails are cleared from storage.
-const base::FeatureParam<int> kNavigationCapturingIPHGuardrailStorageDuration{
-    &kPwaNavigationCapturing, "link_capturing_guardrail_storage_duration", 30};
-
-BASE_FEATURE(kPwaNavigationCapturing, base::FEATURE_ENABLED_BY_DEFAULT);
-
-const base::FeatureParam<CapturingState>::Option kNavigationCapturingParams[] =
-    {{CapturingState::kReimplDefaultOn, "reimpl_default_on"},
-     {CapturingState::kReimplDefaultOff, "reimpl_default_off"},
-     {CapturingState::kReimplOnViaClientMode, "reimpl_on_via_client_mode"}};
-
-const base::FeatureParam<CapturingState> kNavigationCapturingDefaultState{
-    &kPwaNavigationCapturing, "link_capturing_state",
-    CapturingState::kReimplDefaultOn, &kNavigationCapturingParams};
-
-const base::FeatureParam<std::string> kForcedOffCapturingAppsOnFirstNavigation{
-    &kPwaNavigationCapturing, "initial_nav_forced_off_apps", ""};
-
-const base::FeatureParam<std::string> kForcedOffCapturingAppsUserSetting{
-    &kPwaNavigationCapturing, "user_settings_forced_off_apps", ""};
-
 // Enables overriding the default subframe process shutdown delay via the
 // "delay_seconds" field trial parameter. This allows for experimentation with
 // different timeout values for keeping subframe processes alive for potential

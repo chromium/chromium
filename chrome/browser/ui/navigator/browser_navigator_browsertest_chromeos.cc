@@ -124,7 +124,6 @@ class BrowserNavigatorLockedTestChromeOS
   BrowserNavigatorLockedTestChromeOS() {
     scoped_feature_list_.InitWithFeatureStates(
         {{features::kIsolatedWebApps, true},
-         {features::kPwaNavigationCapturing, true},
          {features::kUseUnifiedLockedStateController,
           is_unified_locked_state_controller_enabled_}});
   }

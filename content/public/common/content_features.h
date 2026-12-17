@@ -437,31 +437,6 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kWebauthnDisabledOnAuto);
 
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kIOThreadInteractiveThreadType);
 
-// Number of days to "store" IPH guardrails for navigation captured app launches
-// till they are cleared.
-CONTENT_EXPORT extern const base::FeatureParam<int>
-    kNavigationCapturingIPHGuardrailStorageDuration;
-
-// Enables user link capturing on all desktop platforms.
-CONTENT_EXPORT BASE_DECLARE_FEATURE(kPwaNavigationCapturing);
-enum class CapturingState {
-  kReimplDefaultOn = 2,
-  kReimplDefaultOff = 3,
-  kReimplOnViaClientMode = 4,
-};
-// If links should be captured by apps by default.
-CONTENT_EXPORT extern const base::FeatureParam<CapturingState>
-    kNavigationCapturingDefaultState;
-
-// Blocks navigation capturing from happening in apps listed here. This will
-// only 'block' the feature for the capturing app of the initial url, and not if
-// it happens after a redirection.
-CONTENT_EXPORT extern const base::FeatureParam<std::string>
-    kForcedOffCapturingAppsOnFirstNavigation;
-
-CONTENT_EXPORT extern const base::FeatureParam<std::string>
-    kForcedOffCapturingAppsUserSetting;
-
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kSubframeProcessShutdownDelay);
 CONTENT_EXPORT extern const base::FeatureParam<int>
     kSubframeProcessShutdownDelaySeconds;
