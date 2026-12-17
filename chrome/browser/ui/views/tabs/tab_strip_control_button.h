@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_CONTROL_BUTTON_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_CONTROL_BUTTON_H_
 
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -21,12 +23,6 @@ struct VectorIcon;
 class BrowserFrameView;
 class BrowserWindowInterface;
 
-enum class Edge {
-  kNone = 0,
-  kLeft,
-  kRight,
-};
-
 class TabStripControlButton : public views::LabelButton,
                               public views::MaskedTargeterDelegate {
   METADATA_HEADER(TabStripControlButton, views::LabelButton)
@@ -38,21 +34,7 @@ class TabStripControlButton : public views::LabelButton,
   TabStripControlButton(BrowserWindowInterface* browser_window_interface,
                         PressedCallback callback,
                         const gfx::VectorIcon& icon,
-                        Edge fixed_flat_edge = Edge::kNone,
-                        Edge animated_flat_edge = Edge::kNone);
-
-  TabStripControlButton(BrowserWindowInterface* browser_window_interface,
-                        PressedCallback callback,
-                        const std::u16string& text,
-                        Edge fixed_flat_edge = Edge::kNone,
-                        Edge animated_flat_edge = Edge::kNone);
-
-  TabStripControlButton(BrowserWindowInterface* browser_window_interface,
-                        PressedCallback callback,
-                        const gfx::VectorIcon& icon,
-                        const std::u16string& text,
-                        Edge fixed_flat_edge = Edge::kNone,
-                        Edge animated_flat_edge = Edge::kNone);
+                        const std::u16string& text = std::u16string());
 
   TabStripControlButton(const TabStripControlButton&) = delete;
   TabStripControlButton& operator=(const TabStripControlButton&) = delete;
@@ -64,9 +46,8 @@ class TabStripControlButton : public views::LabelButton,
   void SetBackgroundFrameActiveColorId(ui::ColorId new_color_id);
   void SetBackgroundFrameInactiveColorId(ui::ColorId new_color_id);
 
-  // Set custom ColorIds for the InkDrop hover and ripple effects.
+  // Set custom ColorId for the InkDrop hover effect.
   void SetInkdropHoverColorId(const ChromeColorIds new_color_id);
-  void SetInkdropRippleColorId(const ChromeColorIds new_color_id);
 
   // Updates the icon model.
   void SetVectorIcon(const gfx::VectorIcon& icon);
@@ -76,8 +57,6 @@ class TabStripControlButton : public views::LabelButton,
   virtual void UpdateIcon();
 
   virtual int GetCornerRadius() const;
-  virtual int GetFlatCornerRadius() const;
-  float GetScaledCornerRadius(float initial_radius, Edge edge) const;
 
   // Optionally set the left and right corner radius individually and update the
   // background. Both default to the value set in GetCornerRadius if not set.
@@ -90,11 +69,6 @@ class TabStripControlButton : public views::LabelButton,
   int GetRightCornerRadius() const {
     return right_corner_radius_.value_or(GetCornerRadius());
   }
-
-  Edge animated_flat_edge() { return animated_flat_edge_; }
-  float flat_edge_factor_for_testing() { return flat_edge_factor_; }
-
-  void SetFlatEdgeFactor(float factor);
 
   // Helper function for changing the state for HorizontalTabStripRegionView
   // tests.
@@ -157,18 +131,6 @@ class TabStripControlButton : public views::LabelButton,
   bool paint_transparent_for_custom_image_theme_ = false;
   bool paint_transparent_for_glass_ = false;
 
-  // Button edge which should always render without rounded corners.
-  Edge fixed_flat_edge_;
-
-  // Button edge which should sometimes render without rounded corners,
-  // depending on animation state.
-  Edge animated_flat_edge_;
-
-  // Corner radius multiplier on the corners adjacent to the animated flat
-  // edge, if any. Between 0-1, where corners will be flat at 0 and rounded at
-  // 1. Used for animating corner radius.
-  float flat_edge_factor_ = 1;
-
   // Browser that contains this button.
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
 
@@ -178,11 +140,9 @@ class TabStripControlButton : public views::LabelButton,
   ui::ColorId background_frame_active_color_id_;
   ui::ColorId background_frame_inactive_color_id_;
 
-  // ColorIds used for the InkDrop hover and ripple effects.
+  // ColorIds used for the InkDrop hover effect.
   ChromeColorIds inkdrop_hover_frame_active_color_id_;
   ChromeColorIds inkdrop_hover_frame_inactive_color_id_;
-  ChromeColorIds inkdrop_ripple_frame_active_color_id_;
-  ChromeColorIds inkdrop_ripple_frame_inactive_color_id_;
 
   // Optional radii for setting different edges on each side of the button.
   std::optional<int> left_corner_radius_;

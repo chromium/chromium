@@ -15,14 +15,8 @@
 
 NewTabButton::NewTabButton(PressedCallback callback,
                            const gfx::VectorIcon& icon,
-                           Edge fixed_flat_edge,
-                           Edge animated_flat_edge,
                            BrowserWindowInterface* browser)
-    : TabStripControlButton(browser,
-                            std::move(callback),
-                            icon,
-                            fixed_flat_edge,
-                            animated_flat_edge),
+    : TabStripControlButton(browser, std::move(callback), icon),
       browser_(browser) {
   set_context_menu_controller(this);
   SetProperty(views::kElementIdentifierKey, kNewTabButtonElementId);

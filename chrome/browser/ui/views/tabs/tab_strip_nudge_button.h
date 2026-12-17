@@ -24,7 +24,6 @@ class TabStripNudgeButton : public TabStripControlButton {
                       PressedCallback close_pressed_callback,
                       const std::u16string& initial_label_text,
                       const ui::ElementIdentifier& element_identifier,
-                      Edge flat_edge,
                       const gfx::VectorIcon& icon,
                       const bool show_close_button);
 
@@ -51,7 +50,6 @@ class TabStripNudgeButton : public TabStripControlButton {
  protected:
   // TabStripControlButton:
   int GetCornerRadius() const override;
-  int GetFlatCornerRadius() const override;
   void SetCloseButtonFocusBehavior(views::View::FocusBehavior focus_behavior);
   bool is_showing_nudge_ = false;
 

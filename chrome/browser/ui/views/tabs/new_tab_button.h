@@ -28,9 +28,7 @@ class NewTabButton : public TabStripControlButton,
  public:
   NewTabButton(PressedCallback callback,
                const gfx::VectorIcon& icon,
-               Edge fixed_flat_edge = Edge::kNone,
-               Edge animated_flat_edge = Edge::kNone,
-               BrowserWindowInterface* browser = nullptr);
+               BrowserWindowInterface* browser);
 
   NewTabButton(const NewTabButton&) = delete;
   NewTabButton& operator=(const NewTabButton&) = delete;

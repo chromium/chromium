@@ -251,7 +251,7 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
             features::IsRoundedIconsEnabled()
                 ? vector_icons::kAddWeight500CustomIcon
                 : vector_icons::kAddOldIcon,
-            Edge::kNone, Edge::kNone, browser);
+            browser);
 
     new_tab_button_ = AddChildView(std::move(tab_strip_control_button));
 

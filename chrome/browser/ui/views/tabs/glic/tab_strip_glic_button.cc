@@ -87,7 +87,6 @@ TabStripGlicButton::TabStripGlicButton(
                                       std::move(close_pressed_callback),
                                       GetLabelText(),
                                       kGlicNudgeButtonElementId,
-                                      Edge::kNone,
                                       gfx::VectorIcon::EmptyIcon(),
                                       /*show_close_button=*/true) {
   TabStripNudgeButton::UpdateIcon();

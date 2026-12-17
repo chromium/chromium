@@ -22,7 +22,6 @@
 
 namespace {
 constexpr int kTabStripNudgeCornerRadius = 10;
-constexpr int kTabStripNudgeFlatCornerRadius = 4;
 constexpr int kTabStripNudgeIconMargin = 6;
 constexpr int kTabStripNudgeLabelLeftMargin = 4;
 constexpr int kTabStripNudgeLabelRightMargin = 12;
@@ -46,15 +45,12 @@ TabStripNudgeButton::TabStripNudgeButton(
     PressedCallback close_pressed_callback,
     const std::u16string& label_text,
     const ui::ElementIdentifier& element_identifier,
-    Edge flat_edge,
     const gfx::VectorIcon& icon,
     const bool show_close_button)
     : TabStripControlButton(browser_window_interface,
                             std::move(pressed_callback),
                             icon,
-                            label_text,
-                            Edge::kNone,
-                            flat_edge) {
+                            label_text) {
   auto* const layout_manager =
       SetLayoutManager(std::make_unique<views::BoxLayout>());
   layout_manager->set_main_axis_alignment(
@@ -133,10 +129,6 @@ gfx::SlideAnimation* TabStripNudgeButton::GetExpansionAnimationForTesting() {
 
 int TabStripNudgeButton::GetCornerRadius() const {
   return kTabStripNudgeCornerRadius;
-}
-
-int TabStripNudgeButton::GetFlatCornerRadius() const {
-  return kTabStripNudgeFlatCornerRadius;
 }
 
 void TabStripNudgeButton::SetCloseButtonFocusBehavior(

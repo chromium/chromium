@@ -164,7 +164,7 @@ TabScrollButtonContainer::TabScrollButtonContainer(
       views::Button::PressedCallback(base::BindRepeating(
           &TabScrollButtonContainer::BeginScrollAnimation,
           base::Unretained(this), /*scroll_to_start=*/true)),
-      kKeyboardArrowLeftIcon, Edge::kNone, Edge::kNone));
+      kKeyboardArrowLeftIcon));
   start_scroll_button_->set_context_menu_controller(this);
   start_scroll_button_->SetProperty(views::kElementIdentifierKey,
                                     kStartScrollButton);
@@ -182,7 +182,7 @@ TabScrollButtonContainer::TabScrollButtonContainer(
       views::Button::PressedCallback(base::BindRepeating(
           &TabScrollButtonContainer::BeginScrollAnimation,
           base::Unretained(this), /*scroll_to_start=*/false)),
-      kKeyboardArrowRightIcon, Edge::kNone, Edge::kNone));
+      kKeyboardArrowRightIcon));
   end_scroll_button_->set_context_menu_controller(this);
   end_scroll_button_->SetProperty(views::kElementIdentifierKey,
                                   kEndScrollButton);

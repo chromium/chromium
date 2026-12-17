@@ -46,11 +46,8 @@ class ControlButtonHighlightPathGenerator
   SkPath GetHighlightPath(const views::View* view) override {
     gfx::Rect rect(view->GetContentsBounds());
 
-    SkPath path;
-    const SkScalar left_radius = control_button_->GetScaledCornerRadius(
-        control_button_->GetLeftCornerRadius(), Edge::kLeft);
-    const SkScalar right_radius = control_button_->GetScaledCornerRadius(
-        control_button_->GetRightCornerRadius(), Edge::kRight);
+    const SkScalar left_radius = control_button_->GetLeftCornerRadius();
+    const SkScalar right_radius = control_button_->GetRightCornerRadius();
     const SkVector radii[4] = {{left_radius,  left_radius},
                                {right_radius, right_radius},
                                {right_radius, right_radius},
@@ -72,39 +69,9 @@ TabStripControlButton::TabStripControlButton(
     BrowserWindowInterface* browser_window_interface,
     PressedCallback callback,
     const gfx::VectorIcon& icon,
-    Edge fixed_flat_edge,
-    Edge animated_flat_edge)
-    : TabStripControlButton(browser_window_interface,
-                            std::move(callback),
-                            icon,
-                            std::u16string(),
-                            fixed_flat_edge,
-                            animated_flat_edge) {}
-
-TabStripControlButton::TabStripControlButton(
-    BrowserWindowInterface* browser_window_interface,
-    PressedCallback callback,
-    const std::u16string& text,
-    Edge fixed_flat_edge,
-    Edge animated_flat_edge)
-    : TabStripControlButton(browser_window_interface,
-                            std::move(callback),
-                            gfx::VectorIcon::EmptyIcon(),
-                            text,
-                            fixed_flat_edge,
-                            animated_flat_edge) {}
-
-TabStripControlButton::TabStripControlButton(
-    BrowserWindowInterface* browser_window_interface,
-    PressedCallback callback,
-    const gfx::VectorIcon& icon,
-    const std::u16string& text,
-    Edge fixed_flat_edge,
-    Edge animated_flat_edge)
+    const std::u16string& text)
     : views::LabelButton(std::move(callback), text),
       icon_(icon),
-      fixed_flat_edge_(fixed_flat_edge),
-      animated_flat_edge_(animated_flat_edge),
       browser_window_interface_(browser_window_interface) {
   SetImageCentered(true);
   SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
@@ -121,10 +88,6 @@ TabStripControlButton::TabStripControlButton(
   inkdrop_hover_frame_active_color_id_ = kColorTabStripControlButtonInkDrop;
   inkdrop_hover_frame_inactive_color_id_ =
       kColorTabStripControlButtonInkDropFrameInactive;
-  inkdrop_ripple_frame_active_color_id_ =
-      kColorTabStripControlButtonInkDropRipple;
-  inkdrop_ripple_frame_inactive_color_id_ =
-      kColorTabStripControlButtonInkDropRippleFrameInactive;
 
   UpdateIcon();
   SetHorizontalAlignment(gfx::ALIGN_CENTER);
@@ -180,17 +143,6 @@ void TabStripControlButton::SetInkdropHoverColorId(
   UpdateInkDrop();
 }
 
-void TabStripControlButton::SetInkdropRippleColorId(
-    const ChromeColorIds new_color_id) {
-  if (inkdrop_ripple_frame_active_color_id_ == new_color_id &&
-      inkdrop_ripple_frame_inactive_color_id_ == new_color_id) {
-    return;
-  }
-  inkdrop_ripple_frame_active_color_id_ = new_color_id;
-  inkdrop_ripple_frame_inactive_color_id_ = new_color_id;
-  UpdateInkDrop();
-}
-
 void TabStripControlButton::SetVectorIcon(const gfx::VectorIcon& icon) {
   icon_ = icon;
   UpdateIcon();
@@ -225,37 +177,10 @@ int TabStripControlButton::GetCornerRadius() const {
   return TabStripControlButton::kButtonSize.width() / 2;
 }
 
-int TabStripControlButton::GetFlatCornerRadius() const {
-  return 0;
-}
-
-float TabStripControlButton::GetScaledCornerRadius(float initial_radius,
-                                                   Edge edge) const {
-  const int flat_corner_radius = GetFlatCornerRadius();
-  if (fixed_flat_edge_ == edge) {
-    return flat_corner_radius;
-  } else if (animated_flat_edge_ == edge) {
-    return ((initial_radius - flat_corner_radius) * flat_edge_factor_) +
-           flat_corner_radius;
-  } else {
-    return initial_radius;
-  }
-}
-
 void TabStripControlButton::SetLeftRightCornerRadii(int left, int right) {
   left_corner_radius_ = left;
   right_corner_radius_ = right;
   UpdateBackground();
-}
-
-void TabStripControlButton::SetFlatEdgeFactor(float factor) {
-  flat_edge_factor_ = factor;
-  UpdateBackground();
-  // The ink drop doesn't automatically pick up on rounded corner changes, so
-  // we need to manually notify it here.
-  // TODO(crbug.com/332937585): Clean up once this is no longer necessary or
-  // there is a better API for updating.
-  views::InkDrop::Get(this)->GetInkDrop()->HostSizeChanged(size());
 }
 
 void TabStripControlButton::AnimateToStateForTesting(
@@ -306,20 +231,10 @@ bool TabStripControlButton::GetHitTestMask(SkPath* mask) const {
   const SkScalar bottom_right_radius = GetRightCornerRadius();
   const SkScalar top_left_radius = extend_to_top ? 0.0f : bottom_left_radius;
   const SkScalar top_right_radius = extend_to_top ? 0.0f : bottom_right_radius;
-
-  const SkScalar scaled_bottom_left_radius =
-      GetScaledCornerRadius(bottom_left_radius, Edge::kLeft);
-  const SkScalar scaled_bottom_right_radius =
-      GetScaledCornerRadius(bottom_right_radius, Edge::kRight);
-  const SkScalar scaled_top_left_radius =
-      GetScaledCornerRadius(top_left_radius, Edge::kLeft);
-  const SkScalar scaled_top_right_radius =
-      GetScaledCornerRadius(top_right_radius, Edge::kRight);
-  const SkVector radii[4] = {
-      {scaled_top_left_radius, scaled_top_left_radius},
-      {scaled_top_right_radius, scaled_top_right_radius},
-      {scaled_bottom_right_radius, scaled_bottom_right_radius},
-      {scaled_bottom_left_radius, scaled_bottom_left_radius}};
+  const SkVector radii[4] = {{top_left_radius, top_left_radius},
+                             {top_right_radius, top_right_radius},
+                             {bottom_right_radius, bottom_right_radius},
+                             {bottom_left_radius, bottom_left_radius}};
 
   gfx::Rect rect = GetContentsBounds();
   if (extend_to_top) {
@@ -414,10 +329,8 @@ void TabStripControlButton::UpdateBackground() {
       paint_transparent_for_glass) {
     SetBackground(views::CreateSolidBackground(SK_ColorTRANSPARENT));
   } else {
-    const float right_corner_radius =
-        GetScaledCornerRadius(GetRightCornerRadius(), Edge::kRight);
-    const float left_corner_radius =
-        GetScaledCornerRadius(GetLeftCornerRadius(), Edge::kLeft);
+    const float right_corner_radius = GetRightCornerRadius();
+    const float left_corner_radius = GetLeftCornerRadius();
     SetBackground(views::CreateBackgroundFromPainter(
         views::Painter::CreateSolidRoundRectPainterWithVariableRadius(
             color_provider->GetColor(GetBackgroundColor()),
@@ -438,8 +351,8 @@ void TabStripControlButton::UpdateInkDrop() {
       this,
       frame_active ? inkdrop_hover_frame_active_color_id_
                    : inkdrop_hover_frame_inactive_color_id_,
-      frame_active ? inkdrop_ripple_frame_active_color_id_
-                   : inkdrop_ripple_frame_inactive_color_id_);
+      frame_active ? kColorTabStripControlButtonInkDropRipple
+                   : kColorTabStripControlButtonInkDropRippleFrameInactive);
   if (views::InkDrop::Get(this)->HasInkDrop()) {
     views::InkDrop::Get(this)->GetInkDrop()->HostViewThemeChanged();
   }

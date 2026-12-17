@@ -40,7 +40,6 @@ TabStripGlicActorTaskIcon::TabStripGlicActorTaskIcon(
                                              views::Button::PressedCallback(),
                                              std::u16string(),
                                              kGlicActorTaskIconElementId,
-                                             Edge::kNone,
                                              kCursorSparkIcon,
                                              /*show_close_button=*/false),
       browser_window_interface_(browser_window_interface),

@@ -26,7 +26,7 @@ class TabStripNudgeButtonTest : public ChromeViewsTestBase {
         base::BindRepeating(&TabStripNudgeButtonTest::MockButtonCallback,
                             base::Unretained(this)),
         l10n_util::GetStringUTF16(IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL),
-        kGlicNudgeButtonElementId, Edge::kRight, gfx::VectorIcon::EmptyIcon(),
+        kGlicNudgeButtonElementId, gfx::VectorIcon::EmptyIcon(),
         /*show_close_button=*/true);
   }
 

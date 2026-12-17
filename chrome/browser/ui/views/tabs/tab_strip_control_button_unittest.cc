@@ -9,6 +9,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/gfx/vector_icon_types.h"
 
 class TabStripController;
 
@@ -18,10 +19,10 @@ class TestTabStripControlButton : public TabStripControlButton {
  public:
   TestTabStripControlButton(BrowserWindowInterface* browser_window_interface,
                             PressedCallback callback,
-                            const std::u16string& text)
+                            const gfx::VectorIcon& icon)
       : TabStripControlButton(browser_window_interface,
                               std::move(callback),
-                              text) {}
+                              icon) {}
   bool IsFrameCondensed() const override { return condensed_; }
 
   void set_condensed(bool condensed) { condensed_ = condensed; }
@@ -36,7 +37,8 @@ class TabStripControlButtonTest : public ChromeViewsTestBase {
     ChromeViewsTestBase::SetUp();
 
     button_ = std::make_unique<TestTabStripControlButton>(
-        nullptr, base::BindLambdaForTesting([]() {}), u"");
+        nullptr, base::BindLambdaForTesting([]() {}),
+        gfx::VectorIcon::EmptyIcon());
     button_->SetBorder(
         views::CreateEmptyBorder(gfx::Insets::VH(kBorderThickness, 0)));
     button_->SetSize(button_->CalculatePreferredSize({}));
