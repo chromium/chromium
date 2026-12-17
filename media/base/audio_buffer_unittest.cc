@@ -23,7 +23,13 @@
 
 namespace media {
 
+namespace {
+
 constexpr int kSampleRate = 4800;
+constexpr ChannelLayout kStereoChannelLayout = CHANNEL_LAYOUT_STEREO;
+constexpr size_t kStereoChannels = 2;
+
+}  // namespace
 
 enum class ValueType { kNormal, kFloat };
 static void VerifyBusWithOffset(AudioBus* bus,
@@ -902,6 +908,24 @@ TEST(AudioBufferTest, TrimEmptyBuffer) {
   bus->Zero();
   buffer->ReadFrames(buffer->frame_count(), 0, 0, bus.get());
   VerifyBus(bus.get(), trim_start, 0, 0);
+
+  // Trim 10ms from the start via both `TrimStart()` and `TrimRange(0, ...)`.
+  buffer->TrimStart(trim_length);
+  EXPECT_EQ(frames - 2 * trim_length, buffer->frame_count());
+  EXPECT_EQ(start_time, buffer->timestamp());
+  EXPECT_EQ(duration - 2 * trim_duration, buffer->duration());
+
+  buffer->TrimRange(0, trim_length);
+  EXPECT_EQ(frames - 3 * trim_length, buffer->frame_count());
+  EXPECT_EQ(start_time, buffer->timestamp());
+  EXPECT_EQ(duration - 3 * trim_duration, buffer->duration());
+  buffer->ReadFrames(buffer->frame_count(), 0, 0, bus.get());
+  VerifyBus(bus.get(), buffer->frame_count(), 0, 0);
+
+  // Trim all remaining frames to 0.
+  buffer->TrimStart(buffer->frame_count());
+  EXPECT_EQ(0, buffer->frame_count());
+  EXPECT_EQ(base::TimeDelta(), buffer->duration());
 }
 
 TEST(AudioBufferTest, Trim) {
@@ -1206,55 +1230,151 @@ TEST(AudioBufferTest, PlanarChannelCast) {
   TestPlanarChannelCast<float>(kSampleFormatPlanarF32);
 }
 
-TEST(AudioBufferTest, TrimUpdatesPlanarChannelSpans) {
-  constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
-  constexpr size_t kChannels = 2;
+TEST(AudioBufferTest, TrimUpdatesDataSpans) {
   constexpr int kFrames = 100;
-  constexpr size_t kBytesPerSample = sizeof(float);
+  constexpr int kEndTrim = 20;
+  constexpr int kStartTrim = 10;
+  constexpr int kRangeStartTrim = 5;
+  constexpr int kRangeStart = 10;
+  constexpr int kRangeEnd = 30;
 
-  scoped_refptr<AudioBuffer> buffer = AudioBuffer::CreateBuffer(
-      kSampleFormatPlanarF32, kChannelLayout, kChannels, kSampleRate, kFrames);
+  for (SampleFormat format : {kSampleFormatPlanarF32, kSampleFormatS16}) {
+    SCOPED_TRACE(SampleFormatToString(format));
+    const bool is_planar = IsPlanar(format);
+    const size_t span_count = is_planar ? kStereoChannels : 1;
+    const size_t bytes_per_channel = SampleFormatToBytesPerChannel(format);
+    const size_t bytes_per_frame =
+        is_planar ? bytes_per_channel : kStereoChannels * bytes_per_channel;
 
-  EXPECT_EQ(100 * kBytesPerSample, buffer->planar_channel(0).size());
+    scoped_refptr<AudioBuffer> buffer = AudioBuffer::CreateBuffer(
+        format, kStereoChannelLayout, kStereoChannels, kSampleRate, kFrames);
 
-  buffer->TrimEnd(20);
-  EXPECT_EQ(80, buffer->frame_count());
-  EXPECT_EQ(80 * kBytesPerSample, buffer->planar_channel(0).size());
-  EXPECT_EQ(80 * kBytesPerSample, buffer->planar_channel(1).size());
+    auto get_span = [&](size_t i) {
+      return is_planar ? buffer->planar_channel(i) : buffer->interleaved_data();
+    };
 
-  buffer->TrimStart(10);
-  EXPECT_EQ(70, buffer->frame_count());
-  EXPECT_EQ(70 * kBytesPerSample, buffer->planar_channel(0).size());
-  EXPECT_EQ(70 * kBytesPerSample, buffer->planar_channel(1).size());
+    std::array<base::span<uint8_t>, kStereoChannels> initial;
+    for (size_t i = 0; i < span_count; ++i) {
+      initial[i] = get_span(i);
+    }
 
-  buffer->TrimRange(10, 30);
-  EXPECT_EQ(50, buffer->frame_count());
-  EXPECT_EQ(50 * kBytesPerSample, buffer->planar_channel(0).size());
-  EXPECT_EQ(50 * kBytesPerSample, buffer->planar_channel(1).size());
+    auto expect_spans = [&](int start_frames, int expected_frames) {
+      EXPECT_EQ(expected_frames, buffer->frame_count());
+      for (size_t i = 0; i < span_count; ++i) {
+        EXPECT_EQ(
+            initial[i]
+                .subspan(static_cast<size_t>(start_frames) * bytes_per_frame)
+                .data(),
+            get_span(i).data());
+        EXPECT_EQ(static_cast<size_t>(expected_frames) * bytes_per_frame,
+                  get_span(i).size());
+      }
+    };
+
+    int expected_start = 0;
+    int expected_frames = kFrames;
+    expect_spans(expected_start, expected_frames);
+
+    buffer->TrimEnd(kEndTrim);
+    expected_frames -= kEndTrim;
+    expect_spans(expected_start, expected_frames);
+
+    // `TrimStart()` and `TrimRange(0, ...)` advance pointers in place.
+    buffer->TrimStart(kStartTrim);
+    expected_start += kStartTrim;
+    expected_frames -= kStartTrim;
+    expect_spans(expected_start, expected_frames);
+
+    buffer->TrimRange(0, kRangeStartTrim);
+    expected_start += kRangeStartTrim;
+    expected_frames -= kRangeStartTrim;
+    expect_spans(expected_start, expected_frames);
+
+    // Interior `TrimRange()` keeps start pointers pinned.
+    buffer->TrimRange(kRangeStart, kRangeEnd);
+    expected_frames -= (kRangeEnd - kRangeStart);
+    expect_spans(expected_start, expected_frames);
+
+    // Trim all remaining frames to 0, and verify 0-frame trims stay safe.
+    buffer->TrimStart(buffer->frame_count());
+    expected_start += expected_frames;
+    expected_frames = 0;
+    expect_spans(expected_start, expected_frames);
+
+    buffer->TrimStart(0);
+    buffer->TrimEnd(0);
+    expect_spans(expected_start, expected_frames);
+  }
 }
 
-TEST(AudioBufferTest, TrimUpdatesInterleavedChannelSpans) {
-  constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
-  constexpr int kChannels = 2;
-  constexpr int kFrames = 100;
-  constexpr size_t kBytesPerFrame = kChannels * sizeof(float);
+// Makes sure `WrapOrCopyToAudioBus()` falls back to copying after an unaligned
+// `TrimStart()` and wraps in place once aligned again.
+TEST(AudioBufferTest, TrimStartWrapOrCopyToAudioBus) {
+  constexpr size_t kFrames = 100;
+  constexpr size_t kFramesPerAlignment =
+      AudioBus::kChannelAlignment / sizeof(float);
+  constexpr size_t kUnalignedTrim = 3;
+  static_assert(kUnalignedTrim < kFramesPerAlignment);
 
-  scoped_refptr<AudioBuffer> buffer = AudioBuffer::CreateBuffer(
-      kSampleFormatF32, kChannelLayout, kChannels, kSampleRate, kFrames);
+  scoped_refptr<AudioBuffer> buffer = MakeAudioBuffer<float>(
+      kSampleFormatPlanarF32, kStereoChannelLayout, kStereoChannels,
+      kSampleRate, 1.0f, 1.0f, kFrames, base::Milliseconds(10));
+  auto expected_bus = AudioBus::Create(kStereoChannels, kFrames);
+  buffer->ReadFrames(kFrames, 0, 0, expected_bus.get());
 
-  EXPECT_EQ(100 * kBytesPerFrame, buffer->interleaved_data().size());
+  // Unaligned `TrimStart()` forces a copy into an aligned `AudioBus`.
+  buffer->TrimStart(kUnalignedTrim);
+  ASSERT_FALSE(AudioBus::IsAligned(buffer->planar_channel(0).data()));
+  std::unique_ptr<AudioBus> copied_bus =
+      AudioBuffer::WrapOrCopyToAudioBus(buffer);
+  ASSERT_EQ(static_cast<int>(kFrames - kUnalignedTrim), copied_bus->frames());
+  for (int ch = 0; ch < static_cast<int>(kStereoChannels); ++ch) {
+    EXPECT_NE(copied_bus->channel(ch).data(),
+              buffer->planar_channel_cast<float>(ch).data());
+    EXPECT_TRUE(AudioBus::IsAligned(copied_bus->channel(ch).data()));
+    EXPECT_EQ(copied_bus->channel(ch),
+              expected_bus->channel(ch).subspan(kUnalignedTrim));
+  }
 
-  buffer->TrimEnd(20);
-  EXPECT_EQ(80, buffer->frame_count());
-  EXPECT_EQ(80 * kBytesPerFrame, buffer->interleaved_data().size());
+  // Trimming to an aligned offset lets `WrapOrCopyToAudioBus()` wrap in place
+  // and keep `buffer` alive after resetting our local reference.
+  buffer->TrimStart(kFramesPerAlignment - kUnalignedTrim);
+  ASSERT_TRUE(AudioBus::IsAligned(buffer->planar_channel(0).data()));
+  std::unique_ptr<AudioBus> wrapped_bus =
+      AudioBuffer::WrapOrCopyToAudioBus(buffer);
+  ASSERT_EQ(static_cast<int>(kFrames - kFramesPerAlignment),
+            wrapped_bus->frames());
+  for (int ch = 0; ch < static_cast<int>(kStereoChannels); ++ch) {
+    EXPECT_EQ(wrapped_bus->channel(ch).data(),
+              buffer->planar_channel_cast<float>(ch).data());
+  }
+  buffer.reset();
+  for (int ch = 0; ch < static_cast<int>(kStereoChannels); ++ch) {
+    EXPECT_EQ(wrapped_bus->channel(ch),
+              expected_bus->channel(ch).subspan(kFramesPerAlignment));
+  }
+}
 
-  buffer->TrimStart(10);
-  EXPECT_EQ(70, buffer->frame_count());
-  EXPECT_EQ(70 * kBytesPerFrame, buffer->interleaved_data().size());
+// Makes sure trim operations are no-ops on bitstream buffers.
+TEST(AudioBufferTest, TrimBitstreamBuffer) {
+  constexpr int kFrames = kSampleRate / 10;
+  constexpr int kTrimFrames = kSampleRate / 100;
+  constexpr base::TimeDelta kTimestamp = base::Milliseconds(25);
+  constexpr uint8_t kBitstreamData[] = {0x0b, 0x77, 0x01, 0x02};
 
-  buffer->TrimRange(10, 30);
-  EXPECT_EQ(50, buffer->frame_count());
-  EXPECT_EQ(50 * kBytesPerFrame, buffer->interleaved_data().size());
+  scoped_refptr<AudioBuffer> bitstream = AudioBuffer::CopyBitstreamFrom(
+      kSampleFormatAc3, kStereoChannelLayout, kStereoChannels, kSampleRate,
+      kFrames, kBitstreamData, kTimestamp);
+  const uint8_t* initial_ptr = bitstream->bitstream_data().data();
+  const base::TimeDelta initial_duration = bitstream->duration();
+
+  bitstream->TrimStart(kTrimFrames);
+  bitstream->TrimEnd(kTrimFrames);
+  bitstream->TrimRange(0, kTrimFrames);
+  EXPECT_EQ(kFrames, bitstream->frame_count());
+  EXPECT_EQ(initial_duration, bitstream->duration());
+  EXPECT_EQ(initial_ptr, bitstream->bitstream_data().data());
+  EXPECT_EQ(bitstream->bitstream_data(), base::span(kBitstreamData));
 }
 
 TEST(AudioBufferTest, InterleavedAccessors) {

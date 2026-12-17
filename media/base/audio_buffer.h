@@ -221,17 +221,22 @@ class MEDIA_EXPORT AudioBuffer
                   AudioBus* dest) const;
 
   // Trim an AudioBuffer by removing `frames_to_trim` frames from the start.
-  // Timestamp and duration are adjusted to reflect the fewer frames.
-  // Note that repeated calls to TrimStart() may result in timestamp() and
-  // duration() being off by a few microseconds due to rounding issues.
+  // `duration()` is adjusted to reflect the fewer frames; `timestamp()` is not
+  // modified.
+  // Note: invalidates previously obtained data spans and may break channel
+  //       alignment (causing `WrapOrCopyToAudioBus()` to fall back to copying
+  //       for `kSampleFormatPlanarF32` buffers).
   void TrimStart(int frames_to_trim);
 
   // Trim an AudioBuffer by removing `frames_to_trim` frames from the end.
-  // Duration is adjusted to reflect the fewer frames.
+  // `duration()` is adjusted to reflect the fewer frames.
+  // Note: invalidates previously obtained data spans.
   void TrimEnd(int frames_to_trim);
 
   // Trim an AudioBuffer by removing `end - start` frames from [`start`, `end`).
-  // Even if `start` is zero, timestamp() is not adjusted, only duration().
+  // Even if `start` is zero, `timestamp()` is not adjusted, only `duration()`.
+  // Note: invalidates previously obtained data spans, and when `start == 0`,
+  //       may break channel alignment (see `TrimStart()`).
   void TrimRange(int start, int end);
 
   // Return true if the buffer contains compressed bitstream.
@@ -340,6 +345,9 @@ class MEDIA_EXPORT AudioBuffer
   friend class base::RefCountedThreadSafe<AudioBuffer>;
 
   virtual ~AudioBuffer();
+
+  enum class TrimMode { kFromStart, kFromEnd };
+  void TrimFrames(int frames_to_trim, TrimMode mode);
 
   const SampleFormat sample_format_;
   const ChannelLayout channel_layout_;

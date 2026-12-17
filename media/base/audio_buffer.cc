@@ -649,18 +649,14 @@ void AudioBuffer::ReadFrames(int frames_to_copy,
 }
 
 void AudioBuffer::TrimStart(int frames_to_trim) {
-  CHECK_GE(frames_to_trim, 0);
-  CHECK_LE(frames_to_trim, adjusted_frame_count_);
-
-  if (IsBitstreamFormat()) {
-    DLOG(ERROR) << "Not allowed to trim an audio bitstream buffer.";
-    return;
-  }
-
-  TrimRange(0, frames_to_trim);
+  TrimFrames(frames_to_trim, TrimMode::kFromStart);
 }
 
 void AudioBuffer::TrimEnd(int frames_to_trim) {
+  TrimFrames(frames_to_trim, TrimMode::kFromEnd);
+}
+
+void AudioBuffer::TrimFrames(int frames_to_trim, TrimMode mode) {
   CHECK_GE(frames_to_trim, 0);
   CHECK_LE(frames_to_trim, adjusted_frame_count_);
 
@@ -673,30 +669,36 @@ void AudioBuffer::TrimEnd(int frames_to_trim) {
   adjusted_frame_count_ -= frames_to_trim;
   duration_ = CalculateDuration(adjusted_frame_count_, sample_rate_);
 
+  // Buffers from `CreateEmptyBuffer()` have no backing memory.
   if (channel_spans_.empty()) {
     return;
   }
 
   const size_t bytes_per_channel =
       SampleFormatToBytesPerChannel(sample_format_);
-  if (IsPlanar(sample_format_)) {
-    const size_t new_size = adjusted_frame_count_ * bytes_per_channel;
-    for (auto& channel : channel_spans_) {
-      channel = channel.first(new_size);
-    }
-    return;
+  size_t new_size =
+      static_cast<size_t>(adjusted_frame_count_) * bytes_per_channel;
+  if (!IsPlanar(sample_format_)) {
+    CHECK(IsInterleaved(sample_format_));
+    CHECK_EQ(channel_spans_.size(), 1u);
+    new_size *= channel_count_;
   }
 
-  CHECK(IsInterleaved(sample_format_));
-  const size_t new_size =
-      adjusted_frame_count_ * channel_count_ * bytes_per_channel;
-  channel_spans_[0] = channel_spans_[0].first(new_size);
+  for (auto& channel : channel_spans_) {
+    channel = mode == TrimMode::kFromStart ? channel.last(new_size)
+                                           : channel.first(new_size);
+  }
 }
 
 void AudioBuffer::TrimRange(int start, int end) {
   CHECK_GE(start, 0);
   CHECK_LE(end, adjusted_frame_count_);
   CHECK_LE(start, end);
+
+  if (start == 0) {
+    TrimStart(end);
+    return;
+  }
 
   if (IsBitstreamFormat()) {
     DLOG(ERROR) << "Not allowed to trim an audio bitstream buffer.";
