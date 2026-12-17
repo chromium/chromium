@@ -698,8 +698,9 @@ function updateTooltip(e: MouseEvent) {
   tooltip.style.top = `${e.clientY - card.top + 14}px`;
 }
 
-// Wires up drag to pan (mouse, pen or touch), hover, click-to-play and the
-// zoom and pan buttons. The mouse wheel is left to scroll the page.
+// Wires up drag to pan (mouse, pen or touch), hover, click-to-play, the zoom
+// and pan buttons and the scrollbar. The mouse wheel is left to scroll the
+// page.
 export function initTimeline() {
   canvas = $<HTMLCanvasElement>('timeline');
   ctx = canvas.getContext('2d')!;
@@ -776,9 +777,86 @@ export function initTimeline() {
   $('pan-left').addEventListener('click', () => panBy(-PAN_STEP));
   $('pan-right').addEventListener('click', () => panBy(PAN_STEP));
   $('zoom-fit').addEventListener('click', () => fitAll());
+  initScrollbar();
 
   window.addEventListener('resize', () => {
     markTimelineDirty();
   });
   updateControls();
+}
+
+// The scrollbar under the plot: drag the thumb, click or tap the track to page,
+// or use the arrow, Page Up/Down, Home and End keys.
+function initScrollbar() {
+  const track = $('timeline-scrollbar');
+  const thumb = $('timeline-thumb');
+  let thumbDrag: {pointerId: number, startX: number, startMs: number}|null =
+      null;
+
+  thumb.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0) {
+      return;
+    }
+    e.stopPropagation();
+    thumbDrag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startMs: state.viewEndMs - state.viewSpanMs,
+    };
+    thumb.setPointerCapture(e.pointerId);
+    thumb.classList.add('dragging');
+  });
+  thumb.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!thumbDrag || e.pointerId !== thumbDrag.pointerId) {
+      return;
+    }
+    const dx = e.clientX - thumbDrag.startX;
+    const {travel} = thumbGeometry();
+    scrollViewTo(
+        thumbDrag.startMs +
+        dx / Math.max(1, travel) * (totalMs() - state.viewSpanMs));
+  });
+  const endThumbDrag = (e: PointerEvent) => {
+    if (thumbDrag && e.pointerId === thumbDrag.pointerId) {
+      thumbDrag = null;
+      thumb.classList.remove('dragging');
+    }
+  };
+  thumb.addEventListener('pointerup', endThumbDrag);
+  thumb.addEventListener('pointercancel', endThumbDrag);
+
+  // Clicking the track pages towards the click, like a native scrollbar.
+  track.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0 || e.target !== track) {
+      return;
+    }
+    const thumbRect = thumb.getBoundingClientRect();
+    panBy(e.clientX < thumbRect.left ? -1 : 1);
+  });
+
+  track.addEventListener('keydown', (e: KeyboardEvent) => {
+    switch (e.key) {
+      case 'ArrowLeft':
+        panBy(-0.1);
+        break;
+      case 'ArrowRight':
+        panBy(0.1);
+        break;
+      case 'PageUp':
+        panBy(-1);
+        break;
+      case 'PageDown':
+        panBy(1);
+        break;
+      case 'Home':
+        scrollViewTo(0);
+        break;
+      case 'End':
+        scrollViewTo(totalMs());
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  });
 }

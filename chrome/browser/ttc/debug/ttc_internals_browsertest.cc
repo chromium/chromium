@@ -340,6 +340,59 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, TimelineZoomsWithButtonsOnly) {
   service->EndSession(session);
 }
 
+// Panning, the scrollbar and the axis stay within the session: the view
+// never starts before 0:00 or ends after the session.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, TimelineStaysWithinSession) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  service->SetTickClockForTesting(&clock_);
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  session->OnTransportStateChanged(true);
+  clock_.Advance(base::Seconds(120));
+  session->OnMicLevel(0.1f);
+  service->EndSession(session);
+  // Time goes on after the end; the page still shows the session as it ended.
+  clock_.Advance(base::Seconds(600));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('transport-chip').textContent === "
+      "'Session ended'"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((async () => {
+    const $ = id => document.getElementById(id);
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    const bar = $('timeline-scrollbar');
+    const view = () => [Number(bar.getAttribute('aria-valuenow')),
+                        Number(bar.getAttribute('aria-valuemax'))];
+    const results = [];
+    // An ended session shows its end: nothing later to pan to.
+    await frame();
+    let [now, max] = view();
+    results.push(now === max && max === 90000, $('pan-right').disabled);
+    // Panning earlier stops at 0:00.
+    for (let i = 0; i < 10 && !$('pan-left').disabled; ++i) {
+      $('pan-left').click();
+    }
+    await frame();
+    [now, max] = view();
+    results.push(now, $('pan-left').disabled, $('pan-right').disabled);
+    // Clicking the track right of the thumb pages later.
+    const rect = bar.getBoundingClientRect();
+    bar.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: rect.right - 2,
+      clientY: rect.top + rect.height / 2}));
+    await frame();
+    [now, max] = view();
+    results.push(now);
+    // The End key goes back to the end.
+    bar.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true}));
+    await frame();
+    [now, max] = view();
+    results.push(now === max, $('pan-right').disabled);
+    return results.join(',');
+  })())"),
+            "true,true,0,true,false,30000,true,true");
+}
+
 // No card spills out of its box, from wide desktop windows down to phone
 // widths. Wide tables scroll inside their card instead. Checks overflow and
 // computed styles rather than pixel sizes, which depend on fonts and DPI.
