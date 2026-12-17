@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/picture_in_picture/pip_child_dialog_observer_helper.h"
 
 #include <cmath>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -87,9 +88,14 @@ void PipChildDialogObserverHelper::OnWidgetBoundsChanged(
       std::abs(new_bounds.height() - expected_size.height()) > 1) {
     latest_user_desired_bounds_.set_size(new_bounds.size());
 
-    AnimateDialogsWaitingForResize();
     resizing_state_ = ResizingState::kNotSizedToChildren;
     resize_timer_.Stop();
+    base::WeakPtr<PipChildDialogObserverHelper> weak_self =
+        weak_factory_.GetWeakPtr();
+    AnimateDialogsWaitingForResize();
+    if (!weak_self) {
+      return;
+    }
   }
 
   // Notify the delegate of the updated user-desired bounds. We do this after
@@ -197,15 +203,46 @@ void PipChildDialogObserverHelper::AnimateDialogsWaitingForResize() {
     return;
   }
 
-  for (auto child_dialog : child_dialogs_waiting_for_resize_) {
-    // If the dialog is already visible, don't re-animate it.
-    if (child_dialog->GetLayer()->GetTargetOpacity() == 1.0f) {
+  // Snapshot only dialogs that still need to fade in as WeakPtrs because
+  // starting animations can synchronously recompute window occlusion and open
+  // or close child dialogs, mutating `child_dialogs_waiting_for_resize_` (or
+  // destroying `this`) mid-iteration. Filtering here avoids allocating during
+  // drags/resizes once dialogs have already faded in.
+  std::vector<base::WeakPtr<views::Widget>> dialogs_to_animate;
+  for (views::Widget* child_dialog : child_dialogs_waiting_for_resize_) {
+    if (child_dialog->GetLayer()->GetTargetOpacity() != 1.0f) {
+      dialogs_to_animate.push_back(child_dialog->GetWeakPtr());
+    }
+  }
+  if (dialogs_to_animate.empty()) {
+    return;
+  }
+
+  auto is_still_waiting = [this](const base::WeakPtr<views::Widget>& dialog) {
+    return dialog && child_dialogs_waiting_for_resize_.contains(dialog.get());
+  };
+
+  base::WeakPtr<PipChildDialogObserverHelper> weak_self =
+      weak_factory_.GetWeakPtr();
+  for (const base::WeakPtr<views::Widget>& child_dialog : dialogs_to_animate) {
+    if (!weak_self) {
+      return;
+    }
+    // If the dialog is no longer waiting or is already visible, skip it.
+    if (!is_still_waiting(child_dialog) ||
+        child_dialog->GetLayer()->GetTargetOpacity() == 1.0f) {
       continue;
     }
 
     // Enable visibility changed animations after resizing the
     // picture-in-picture window.
     child_dialog->SetVisibilityChangedAnimationsEnabled(true);
+    if (!weak_self) {
+      return;
+    }
+    if (!is_still_waiting(child_dialog)) {
+      continue;
+    }
     // Fade-in the child dialog now that the picture-in-picture window is the
     // correct size.
     views::AnimationBuilder()
@@ -213,6 +250,12 @@ void PipChildDialogObserverHelper::AnimateDialogsWaitingForResize() {
         .Once()
         .SetDuration(kChildDialogAnimationDuration)
         .SetOpacity(child_dialog->GetLayer(), 1.0f);
+    if (!weak_self) {
+      return;
+    }
+    if (!is_still_waiting(child_dialog)) {
+      continue;
+    }
     // Allow the view to process events.
     child_dialog->GetContentsView()->SetCanProcessEventsWithinSubtree(true);
   }
@@ -240,20 +283,51 @@ void PipChildDialogObserverHelper::FinishPendingResizeForChild() {
   // also should cancel the timer.
   CHECK_EQ(resizing_state_, ResizingState::kPendingResizeForChild);
 
+  base::WeakPtr<PipChildDialogObserverHelper> weak_self =
+      weak_factory_.GetWeakPtr();
   resizing_state_ = ResizingState::kResizeForChildInProgress;
   pip_widget_->SetBoundsConstrained(pending_bounds_);
+  if (!weak_self) {
+    return;
+  }
+
   // Give owners that position their own dialogs (e.g. the standalone host) a
   // chance to keep each visible dialog aligned with the resized window. The
   // Browser-backed frame view relies on its modal dialog host and uses the
-  // default no-op.
+  // default no-op. Snapshot as WeakPtrs because positioning can synchronously
+  // recompute occlusion or close dialogs/the PiP window.
+  std::vector<base::WeakPtr<views::Widget>> dialogs_to_position;
   for (views::Widget* child_dialog : child_dialog_observations_.sources()) {
     if (!invisible_child_dialogs_.contains(child_dialog)) {
-      delegate_->PositionChildDialog(child_dialog);
+      dialogs_to_position.push_back(child_dialog->GetWeakPtr());
     }
   }
+  for (const base::WeakPtr<views::Widget>& child_dialog : dialogs_to_position) {
+    if (!weak_self) {
+      return;
+    }
+    if (!child_dialog ||
+        !child_dialog_observations_.IsObservingSource(child_dialog.get()) ||
+        invisible_child_dialogs_.contains(child_dialog.get())) {
+      continue;
+    }
+    delegate_->PositionChildDialog(child_dialog.get());
+  }
+  if (!weak_self) {
+    return;
+  }
+
   delegate_->EnforceTucking();
+  if (!weak_self) {
+    return;
+  }
+
+  // Re-entrant child close/resize during the steps above may already have
+  // transitioned `resizing_state_` away from `kResizeForChildInProgress`.
+  if (resizing_state_ == ResizingState::kResizeForChildInProgress) {
+    resizing_state_ = ResizingState::kSizedToChildren;
+  }
   AnimateDialogsWaitingForResize();
-  resizing_state_ = ResizingState::kSizedToChildren;
 }
 
 void PipChildDialogObserverHelper::MaybeResizeForChildDialog(

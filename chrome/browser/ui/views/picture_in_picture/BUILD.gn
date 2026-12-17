@@ -162,6 +162,7 @@ source_set("unit_tests") {
     "document_pip_widget_delegate_unittest.cc",
     "picture_in_picture_bounds_change_animation_unittest.cc",
     "picture_in_picture_tucker_unittest.cc",
+    "pip_child_dialog_observer_helper_unittest.cc",
   ]
 
   deps = [
@@ -194,6 +195,7 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/blink/public/common:headers",
     "//ui/base",
+    "//ui/compositor",
     "//ui/display",
     "//ui/display:test_support",
     "//ui/events",
