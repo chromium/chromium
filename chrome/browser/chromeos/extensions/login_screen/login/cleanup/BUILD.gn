@@ -19,6 +19,8 @@ static_library("cleanup") {
     "extension_cleanup_handler.h",
     "files_cleanup_handler.cc",
     "files_cleanup_handler.h",
+    "notification_cleanup_handler.cc",
+    "notification_cleanup_handler.h",
     "pinned_apps_cleanup_handler.cc",
     "pinned_apps_cleanup_handler.h",
     "print_jobs_cleanup_handler.cc",
@@ -49,6 +51,8 @@ static_library("cleanup") {
     "//extensions/common",
     "//mojo/public/cpp/bindings",
     "//ui/base/clipboard",
+    "//ui/message_center",
+    "//ui/message_center/public/cpp",
 
     # TODO(crbug.com/556482973): Use //chrome/browser/ui/ash/shelf instead
     # after fixing cyclic dependency.
@@ -79,6 +83,7 @@ source_set("unit_tests") {
   sources = [
     "cleanup_manager_unittest.cc",
     "extension_cleanup_handler_unittest.cc",
+    "notification_cleanup_handler_unittest.cc",
     "print_jobs_cleanup_handler_unittest.cc",
   ]
 
@@ -115,6 +120,10 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//ui/message_center",
+    "//ui/message_center/public/cpp",
+    "//url",
   ]
 }
 
@@ -126,38 +135,48 @@ source_set("browser_tests") {
   sources = [
     "browser_cleanup_handler_browsertest.cc",
     "extension_cleanup_handler_browsertest.cc",
+    "notification_cleanup_handler_browsertest.cc",
     "pinned_apps_cleanup_handler_browsertest.cc",
     "web_app_cleanup_handler_browsertest.cc",
   ]
 
   deps = [
     ":cleanup",
+    "//ash:test_support",
     "//ash/constants",
     "//base",
     "//base/test:test_support",
     "//chrome/browser:browser_process",
     "//chrome/browser/ash/login",
+    "//chrome/browser/ash/login/lock:test_support",
     "//chrome/browser/ash/login/test:test_support",
     "//chrome/browser/ash/policy/core",
     "//chrome/browser/ash/policy/core:test_support",
     "//chrome/browser/ash/policy/test_support",
+    "//chrome/browser/chromeos/extensions/login_screen/login",
     "//chrome/browser/extensions",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/lifetime",
+    "//chrome/browser/notifications",
     "//chrome/browser/policy:extension_force_install_mixin",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/ash/shelf",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/web_applications:test_support",
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications:web_applications_test_support",
     "//chrome/common:constants",
     "//chromeos/ash/components/browser_context_helper",
+    "//chromeos/ash/components/settings",
     "//components/account_id",
     "//components/app_constants",
+    "//components/content_settings/core/common",
     "//components/policy:cloud_policy_proto_generated_compile",
     "//components/policy/core/common:common_constants",
     "//components/policy/core/common:test_support",
     "//components/prefs",
+    "//components/session_manager:base",
     "//components/session_manager/core",
     "//components/webapps/browser",
     "//components/webapps/common",
@@ -166,8 +185,12 @@ source_set("browser_tests") {
     "//extensions/browser",
     "//extensions/common",
     "//testing/gtest",
+    "//ui/base",
     "//ui/base:types",
     "//ui/base/mojom",
+    "//ui/gfx:animation_scale",
+    "//ui/message_center",
+    "//ui/message_center/public/cpp",
     "//url",
   ]
 }

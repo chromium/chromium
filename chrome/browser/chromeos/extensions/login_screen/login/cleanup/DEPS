@@ -28,6 +28,7 @@ include_rules = [
   "+chrome/browser/ui/browser_window/public/global_browser_collection.h",
   "+chrome/browser/web_applications",
   "+chrome/test",
+  "+ui/message_center/message_center.h",
 ]
 
 specific_include_rules = {
@@ -52,5 +53,18 @@ specific_include_rules = {
     "+chrome/browser/extensions/policy_test_utils.h",
     "+chrome/browser/policy/extension_force_install_mixin.h",
     "+chrome/common/chrome_paths.h",
-  ]
+  ],
+  "notification_cleanup_handler_unittest\\.cc": [
+    "+ui/message_center/message_center_observer.h",
+    "+ui/message_center/notification_blocker.h",
+  ],
+  "notification_cleanup_handler_browsertest\\.cc": [
+    "+chrome/browser/ash/login/lock/screen_locker_tester.h",
+    "+chrome/browser/chromeos/extensions/login_screen/login/shared_session_handler.h",
+    "+chrome/browser/notifications/notification_display_service.h",
+    "+chrome/browser/notifications/notification_display_service_factory.h",
+    "+chrome/browser/notifications/notification_handler.h",
+    "+chrome/browser/notifications/notification_permission_context.h",
+    "+chrome/browser/ui/tabs/tab_strip_model.h",
+  ],
 }
