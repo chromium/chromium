@@ -16982,6 +16982,27 @@
             ]
         }
     ],
+    "PolicyPageMojoMigration": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "ios",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "PolicyPageMojoMigration"
+                    ]
+                }
+            ]
+        }
+    ],
     "PopulateUnattachedAuraScreenInfo": [
         {
             "platforms": [

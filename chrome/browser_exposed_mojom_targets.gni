@@ -157,6 +157,7 @@ browser_exposed_mojom_targets = [
   "//components/password_manager/services/csv_password/public/mojom:mojom",
   "//components/payments/mojom:mojom",
   "//components/performance_manager/public/mojom:mojom",
+  "//components/policy/resources/webui/mojom:mojo_bindings",
   "//components/printing/common:mojo_interfaces",
   "//components/safe_browsing/content/common:interfaces",
   "//components/safe_browsing/core/common:interfaces",
