@@ -78,8 +78,6 @@
 
 namespace {
 
-constexpr char kApcDebuggingExtensionId[] = "bbnmkciocedkjdlapchelmdflhahacpa";
-
 #if BUILDFLAG(ENABLE_PDF)
 constexpr size_t kBytesPerMegabyte = 1'000'000;
 constexpr size_t kPdfUploadLimitBytes = 128 * kBytesPerMegabyte;
@@ -694,9 +692,6 @@ bool AiDataKeyedService::IsExtensionAllowlistedForData(
            "fiamdfnbelfkjlacoaeiclobkdmckaoa",
            // https://issues.chromium.org/427296150
            "mofldjifenhadohlkkngamgbifiofbnd",
-           // APC Debugging Extension.
-           // https://issues.chromium.org/555303047
-           kApcDebuggingExtensionId,
            // https://issues.chromium.org/566080608
            "akhddpkcbapcpnggmmkmgncjndcfjnko"});
   if (kHardcodedAllowlistedExtensions.contains(extension_id)) {
@@ -744,12 +739,6 @@ bool AiDataKeyedService::IsExtensionAllowlistedForActions(
 
 bool AiDataKeyedService::IsExtensionAllowlistedForStable(
     const std::string& extension_id) {
-  // APC debugging must work on the same Stable pages that users encounter.
-  if (extension_id == kApcDebuggingExtensionId) {
-    return true;
-  }
-
-  // Other extensions still require --experimental-ai-stable-channel.
   auto* command_line = base::CommandLine::ForCurrentProcess();
   if (!command_line->HasSwitch(::switches::kExperimentalAiStableChannel)) {
     return false;

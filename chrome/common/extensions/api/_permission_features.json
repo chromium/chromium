@@ -67,6 +67,15 @@
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
   },
+  "apcPrivate": {
+    "extension_types": ["extension"],
+    "channel": "stable",
+    "feature_flag": "ApiApcPrivateForTesting",
+    "component_extensions_auto_granted": false,
+    "allowlist": [
+      "C01350F1D6603DCC4F1340831ABBB089BF7E56E0"  // APC Debugging Extension
+    ]
+  },
   "autofillPrivate": {
     "channel": "trunk",
     "extension_types": ["extension", "platform_app"],

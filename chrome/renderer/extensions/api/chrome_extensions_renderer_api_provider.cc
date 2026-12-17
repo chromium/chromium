@@ -9,7 +9,7 @@
 #include "base/containers/fixed_flat_map.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/grit/renderer_resources_resources.h"
-#include "chrome/renderer/extensions/api/experimental_ai_data_hooks_delegate.h"
+#include "chrome/renderer/extensions/api/apc_private_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/extension_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/identity_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/notifications_native_handler.h"
@@ -111,9 +111,8 @@ void ChromeExtensionsRendererAPIProvider::AddBindingsSystemHooks(
                                   std::make_unique<DriverHooksDelegate>(
                                       bindings_system->messaging_service()));
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_BIDI_MAPPER)
-  bindings->RegisterHooksDelegate(
-      "experimentalAiData",
-      std::make_unique<ExperimentalAiDataHooksDelegate>());
+  bindings->RegisterHooksDelegate("apcPrivate",
+                                  std::make_unique<ApcPrivateHooksDelegate>());
   bindings->RegisterHooksDelegate(
       "extension", std::make_unique<extensions::ExtensionHooksDelegate>(
                        bindings_system->messaging_service()));

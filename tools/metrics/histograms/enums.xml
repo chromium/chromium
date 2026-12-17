@@ -15415,6 +15415,7 @@ from previous Chrome versions.
   <int value="82145100" label="(Obsolete) LacrosResourcesFileSharing:disabled"/>
   <int value="82303171" label="AccountIdMigration:disabled"/>
   <int value="82489049" label="AutofillSaveCardUiExperiment:enabled"/>
+  <int value="82556244" label="ApiApcPrivateForTesting:disabled"/>
   <int value="82915902" label="NtpSimplificationBookmarkBar:disabled"/>
   <int value="82922831" label="NtpHistoryClustersModuleDiscounts:enabled"/>
   <int value="82964287" label="AutofillAlwaysParsePlaceholders:enabled"/>
@@ -19279,6 +19280,7 @@ from previous Chrome versions.
   <int value="1216452475" label="SyncUSSAutofillProfile:disabled"/>
   <int value="1216488634" label="NavigationNetworkResponseQueue:enabled"/>
   <int value="1217488313" label="PermissionsAIP92:enabled"/>
+  <int value="1217545859" label="ApiApcPrivateForTesting:enabled"/>
   <int value="1217907443" label="spurious-power-button-keyboard-accel"/>
   <int value="1218064484" label="ImmersiveReadAnything:disabled"/>
   <int value="1219199527" label="InsertKeyToggleMode:enabled"/>

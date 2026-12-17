@@ -31,6 +31,7 @@ group("api_implementations") {
   public_deps = [
     "//chrome/browser/extensions/api/activity_log_private",
     "//chrome/browser/extensions/api/agent",
+    "//chrome/browser/extensions/api/apc_private",
     "//chrome/browser/extensions/api/browsing_data",
     "//chrome/browser/extensions/api/commands",
     "//chrome/browser/extensions/api/content_settings",

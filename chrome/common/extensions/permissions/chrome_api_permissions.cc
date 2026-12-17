@@ -64,6 +64,8 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
      "accessibilityServicePrivate", APIPermissionInfo::kFlagCannotBeOptional},
     {APIPermissionID::kAgentProvider, "agentProvider",
      APIPermissionInfo::kFlagCannotBeOptional},
+    {APIPermissionID::kApcPrivate, "apcPrivate",
+     APIPermissionInfo::kFlagCannotBeOptional},
     {APIPermissionID::kBookmark, "bookmarks"},
     {APIPermissionID::kBrailleDisplayPrivate, "brailleDisplayPrivate",
      APIPermissionInfo::kFlagCannotBeOptional},

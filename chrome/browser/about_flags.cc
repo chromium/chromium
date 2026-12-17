@@ -8912,6 +8912,12 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop,
      FEATURE_VALUE_TYPE(
          extensions_features::kBackForwardCacheForComponentExtensionFrames)},
+
+    {"enable-apc-debugging-for-testing",
+     flag_descriptions::kEnableApcDebuggingForTestingName,
+     flag_descriptions::kEnableApcDebuggingForTestingDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(extensions_features::kApiApcPrivateForTesting)},
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

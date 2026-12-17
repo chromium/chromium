@@ -2235,6 +2235,14 @@ inline constexpr char kEnableAiSubscriptionAvatarRingDescription[] =
     "Enables the AI subscription level decorative ring around the user's "
     "avatar.";
 
+inline constexpr char kEnableApcDebuggingForTestingName[] =
+    "Annotated Page Content (APC) internal debugging (for testing only)";
+inline constexpr char kEnableApcDebuggingForTestingDescription[] =
+    "For internal debugging and testing only (not for general use). Allows the "
+    "allowlisted Chrome Web Store APC Debugging Extension to inspect Annotated "
+    "Page Content snapshots, viewport screenshots, and live DOM nodes for "
+    "debugging.";
+
 inline constexpr char kEnableContentAnalysisClipboardCopyName[] =
     "Enable content analysis clipboard copy";
 inline constexpr char kEnableContentAnalysisClipboardCopyDescription[] =

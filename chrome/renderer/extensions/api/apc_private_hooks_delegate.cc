@@ -2,11 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/renderer/extensions/api/experimental_ai_data_hooks_delegate.h"
+#include "chrome/renderer/extensions/api/apc_private_hooks_delegate.h"
 
 #include <cstdint>
 #include <utility>
 
+#include "base/version_info/channel.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/features/feature_channel.h"
+#include "extensions/common/manifest.h"
 #include "extensions/renderer/bindings/api_signature.h"
 #include "extensions/renderer/extensions_renderer_client.h"
 #include "extensions/renderer/get_script_context.h"
@@ -19,9 +23,10 @@
 namespace extensions {
 namespace {
 
-constexpr char kGetNodeForDomNodeIdMethod[] =
-    "experimentalAiData.getNodeForDomNodeId";
-constexpr char kGetDomNodeIdMethod[] = "experimentalAiData.getDomNodeId";
+constexpr char kGetNodeForDomNodeIdMethod[] = "apcPrivate.getNodeForDomNodeId";
+constexpr char kGetDomNodeIdMethod[] = "apcPrivate.getDomNodeId";
+constexpr char kChannelNotAllowedError[] =
+    "API access not allowed on this channel.";
 constexpr char kIncognitoNotSupportedError[] =
     "Incognito profile not supported.";
 
@@ -31,6 +36,20 @@ RequestResult DenyAccess(v8::Isolate* isolate, const char* message) {
   isolate->ThrowException(
       v8::Exception::Error(gin::StringToV8(isolate, message)));
   return RequestResult(RequestResult::THROWN);
+}
+
+bool IsTrustedStableExtension(const Extension* extension) {
+  if (!extension) {
+    return false;
+  }
+  // Reject unpacked extensions so a local manifest key cannot spoof the
+  // allowlisted extension ID on Stable.
+  if (Manifest::IsUnpackedLocation(extension->location())) {
+    return false;
+  }
+  // Interactive Chrome Web Store installs and CWS policy force-installs both
+  // set FROM_WEBSTORE.
+  return extension->from_webstore();
 }
 
 v8::Local<v8::Value> ConvertNode(v8::Isolate* isolate,
@@ -72,7 +91,7 @@ v8::Local<v8::Value> ConvertNode(v8::Isolate* isolate,
 
 }  // namespace
 
-RequestResult ExperimentalAiDataHooksDelegate::HandleRequest(
+RequestResult ApcPrivateHooksDelegate::HandleRequest(
     const std::string& method_name,
     const APISignature* signature,
     v8::Local<v8::Context> context,
@@ -88,6 +107,10 @@ RequestResult ExperimentalAiDataHooksDelegate::HandleRequest(
   // Keep node access in regular profiles, just like APC snapshot capture.
   if (ExtensionsRendererClient::Get()->IsIncognitoProcess()) {
     return DenyAccess(isolate, kIncognitoNotSupportedError);
+  }
+  if (GetCurrentChannel() == version_info::Channel::STABLE &&
+      !IsTrustedStableExtension(script_context->extension())) {
+    return DenyAccess(isolate, kChannelNotAllowedError);
   }
 
   auto parsed = signature->ParseArgumentsToV8(context, *arguments, refs);

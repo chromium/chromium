@@ -11,13 +11,10 @@
 #include <vector>
 
 #include "base/types/expected.h"
-#include "base/values.h"
 #include "chrome/browser/ai/ai_data_keyed_service.h"
 #include "chrome/common/extensions/api/experimental_ai_data.h"
-#include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/screenshot_access.h"
-#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 
 namespace extensions {
 
@@ -102,54 +99,6 @@ class ExperimentalAiDataGetAiDataWithSpecifierFunction
 
   DECLARE_EXTENSION_FUNCTION("experimentalAiData.getAiDataWithSpecifier",
                              EXPERIMENTALAIDATA_PRIVATE_GETAIDATAWITHSPECIFIER)
-};
-
-// Returns a coordinated Annotated Page Content (APC) extraction, viewport
-// screenshot, or both to the allowlisted extension.
-class ExperimentalAiDataGetApcSnapshotFunction
-    : public ExperimentalAiDataApiFunction {
- public:
-  ExperimentalAiDataGetApcSnapshotFunction();
-
-  ExperimentalAiDataGetApcSnapshotFunction(
-      const ExperimentalAiDataGetApcSnapshotFunction&) = delete;
-  ExperimentalAiDataGetApcSnapshotFunction& operator=(
-      const ExperimentalAiDataGetApcSnapshotFunction&) = delete;
-
- protected:
-  ~ExperimentalAiDataGetApcSnapshotFunction() override;
-
-  // ExtensionFunction:
-  ResponseAction Run() override;
-
-  // Fetches page content and any requested screenshot. Virtual so unit tests
-  // can control completion, failures, and changes to the page during capture.
-  virtual void FetchSnapshot(
-      content::WebContents* web_contents,
-      const page_content_annotations::FetchPageContextOptions& options,
-      page_content_annotations::FetchPageContextResultCallback callback);
-
- private:
-  // Configures APC extraction and optional lossless viewport capture, then
-  // starts the fetch with asynchronous completion. Screenshot-only requests
-  // also extract APC for redaction.
-  void StartSnapshot(content::WebContents* web_contents,
-                     bool capture_apc,
-                     bool capture_screenshot,
-                     blink::mojom::AIPageContentOptionsPtr apc_options);
-
-  // Handles fetch errors or starts serialization on a worker thread.
-  void OnSnapshotFetched(
-      bool capture_apc,
-      bool capture_screenshot,
-      page_content_annotations::FetchPageContextResultCallbackArg result);
-
-  // Rechecks page validity and permissions before returning serialized data.
-  void OnSnapshotSerialized(
-      base::expected<base::ListValue, std::string> result);
-
-  DECLARE_EXTENSION_FUNCTION("experimentalAiData.getApcSnapshot",
-                             EXPERIMENTALAIDATA_GETAPCSNAPSHOT)
 };
 
 // Fetches the text surrounding the current selection in the target tab.

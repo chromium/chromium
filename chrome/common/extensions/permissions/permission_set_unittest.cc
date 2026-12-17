@@ -872,6 +872,7 @@ TEST(PermissionsTest, PermissionMessages) {
   skip.insert(APIPermissionID::kAccessibilityPrivate);
 #endif
   skip.insert(APIPermissionID::kAccessibilityServicePrivate);
+  skip.insert(APIPermissionID::kApcPrivate);
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
   skip.insert(APIPermissionID::kArcAppsPrivate);
 #endif

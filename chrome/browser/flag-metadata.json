@@ -3653,6 +3653,11 @@
     "expiry_milestone": 150
   },
   {
+    "name": "enable-apc-debugging-for-testing",
+    "owners": [ "aleventhal@google.com", "//chrome/browser/extensions/api/apc_private/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "enable-arabic-indic-digit-input",
     "owners": [ "johna@microsoft.com", "gerchiko@microsoft.com" ],
     "expiry_milestone": 180

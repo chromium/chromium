@@ -67,6 +67,10 @@ BASE_DECLARE_FEATURE(kApiContextualTasksPrivate);
 // journeys.
 BASE_DECLARE_FEATURE(kApiContextualTasksPrivateAba);
 
+// Controls the availability of the Annotated Page Content (apcPrivate) private
+// debugging API for the allowlisted APC Debugging Extension.
+BASE_DECLARE_FEATURE(kApiApcPrivateForTesting);
+
 // Controls the availability of the glicPrivate API.
 BASE_DECLARE_FEATURE(kApiGlicPrivate);
 
