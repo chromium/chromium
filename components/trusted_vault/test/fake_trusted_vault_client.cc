@@ -257,6 +257,17 @@ void FakeTrustedVaultClient::AddTrustedRecoveryMethod(
   }
 }
 
+void FakeTrustedVaultClient::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(bool, Staleness)> callback) {
+  ++is_enrolled_call_count_;
+  pending_responses_.push_back(base::BindOnce(std::move(callback), is_enrolled_,
+                                              is_enrolled_staleness_));
+  if (auto_complete_requests_) {
+    PostCompleteAllPendingRequests();
+  }
+}
+
 void FakeTrustedVaultClient::CanEnroll(
     const CoreAccountInfo& account_info,
     base::OnceCallback<void(bool)> callback) {

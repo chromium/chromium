@@ -61,6 +61,8 @@ class StandaloneTrustedVaultClient : public TrustedVaultClient {
                                 const std::vector<uint8_t>& public_key,
                                 int method_type_hint,
                                 base::OnceCallback<void(bool)> cb) override;
+  void IsEnrolled(const CoreAccountInfo& account_info,
+                  base::OnceCallback<void(bool, Staleness)> cb) override;
   void CanEnroll(const CoreAccountInfo& account_info,
                  base::OnceCallback<void(bool)> cb) override;
   void Enroll(

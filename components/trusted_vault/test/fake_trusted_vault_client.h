@@ -72,7 +72,8 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
 
   // If `auto_complete_requests` is set to true, `CompleteAllPendingRequests()`
   // will be invoked automatically (in a dedicated task) upon `FetchKeys()`,
-  // `GetIsRecoverabilityDegraded()`, `CanEnroll()`, and `Enroll()` calls.
+  // `GetIsRecoverabilityDegraded()`, `IsEnrolled()`, `CanEnroll()`, and
+  // `Enroll()` calls.
   explicit FakeTrustedVaultClient(bool auto_complete_requests = false);
   ~FakeTrustedVaultClient() override;
 
@@ -92,6 +93,9 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
     return get_is_recoverablity_degraded_call_count_;
   }
 
+  // Exposes the total number of calls to `IsEnrolled()`.
+  int is_enrolled_call_count() const { return is_enrolled_call_count_; }
+
   // Exposes the total number of calls to `CanEnroll()`.
   int can_enroll_call_count() const { return can_enroll_call_count_; }
 
@@ -103,14 +107,16 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
   std::vector<std::vector<uint8_t>> GetStoredKeys(const GaiaId& gaia_id) const;
 
   // Returns the number of pending `FetchKeys()`,
-  // `GetIsRecoverabilityDegraded()`, `CanEnroll()`, and `Enroll()` requests
-  // that will be completed by `CompleteAllPendingRequests()`.
+  // `GetIsRecoverabilityDegraded()`, `IsEnrolled()`, `CanEnroll()`, and
+  // `Enroll()` requests that will be completed by
+  // `CompleteAllPendingRequests()`.
   int GetPendingRequestCount() const {
     return static_cast<int>(pending_responses_.size());
   }
 
   // Mimics the completion of all `FetchKeys()`,
-  // `GetIsRecoverabilityDegraded()`, `CanEnroll()`, and `Enroll()` requests.
+  // `GetIsRecoverabilityDegraded()`, `IsEnrolled()`, `CanEnroll()`, and
+  // `Enroll()` requests.
   bool CompleteAllPendingRequests();
 
   // When set to true, implementation will start to report that recoverability
@@ -120,6 +126,13 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
   // Sets the success value for the callback of AddTrustedRecoveryMethod().
   void SetAddTrustedRecoveryMethodSuccess(bool success) {
     add_trusted_recovery_method_success_ = success;
+  }
+
+  // Sets the return value and `Staleness` for the callback of `IsEnrolled()`.
+  void SetIsEnrolled(bool is_enrolled,
+                     Staleness staleness = Staleness::kFresh) {
+    is_enrolled_ = is_enrolled;
+    is_enrolled_staleness_ = staleness;
   }
 
   // Sets the return value for the callback of `CanEnroll()`.
@@ -151,6 +164,8 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
       const std::vector<uint8_t>& public_key,
       int method_type_hint,
       base::OnceCallback<void(bool)> callback) override;
+  void IsEnrolled(const CoreAccountInfo& account_info,
+                  base::OnceCallback<void(bool, Staleness)> callback) override;
   void CanEnroll(const CoreAccountInfo& account_info,
                  base::OnceCallback<void(bool)> callback) override;
   void Enroll(const CoreAccountInfo& account_info,
@@ -185,12 +200,15 @@ class FakeTrustedVaultClient : public TrustedVaultClient {
   int fetch_count_ = 0;
   int keys_marked_as_stale_count_ = 0;
   int get_is_recoverablity_degraded_call_count_ = 0;
+  int is_enrolled_call_count_ = 0;
   int can_enroll_call_count_ = 0;
   int enroll_call_count_ = 0;
   int server_request_count_ = 0;
   std::vector<base::OnceClosure> pending_responses_;
   bool is_recovery_method_required_ = false;
   bool add_trusted_recovery_method_success_ = true;
+  bool is_enrolled_ = false;
+  Staleness is_enrolled_staleness_ = Staleness::kUnknown;
   bool can_enroll_ = true;
   bool enroll_success_ = true;
 

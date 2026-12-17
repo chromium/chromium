@@ -68,6 +68,22 @@ enum class TrustedVaultUserActionTriggerForUMA {
 // available trusted vault encryption keys.
 class TrustedVaultClient {
  public:
+  // Describes how current a value returned by an asynchronous
+  // `TrustedVaultClient` method is with respect to the server state.
+  enum class Staleness {
+    // The value reflects a confirmed server response (or current local state
+    // when no server check was required).
+    kFresh,
+    // The server check failed transiently (or was throttled); the accompanying
+    // value is the last known locally cached value and may be outdated.
+    kStale,
+    // The value could not be determined and no cached fallback is available
+    // (for example, a transient error on an uncached lookup, a missing
+    // identity, or an unimplemented platform). Callers must not rely on the
+    // accompanying value.
+    kUnknown,
+  };
+
   class Observer : public base::CheckedObserver {
    public:
     Observer() = default;
@@ -176,6 +192,19 @@ class TrustedVaultClient {
                                         const std::vector<uint8_t>& public_key,
                                         int method_type_hint,
                                         base::OnceCallback<void(bool)> cb) = 0;
+
+  // Asynchronously checks whether `account_info` is enrolled in the security
+  // domain. `cb` is always invoked asynchronously with the enrollment state and
+  // its `Staleness`: when `Staleness::kFresh`, the boolean is `true` if
+  // enrolled or `false` if not enrolled (including pre-enrolled domains for
+  // security domains that support pre-enrollment, such as `kChromeSync`); when
+  // `Staleness::kStale`, the boolean is the last known cached value; when
+  // `Staleness::kUnknown`, the status could not be determined (or is
+  // unsupported on this platform) and the boolean is `false`. Unlike
+  // `GetIsRecoverabilityDegraded()`, implementations may perform an uncached
+  // network request, so callers are responsible for caching and throttling.
+  virtual void IsEnrolled(const CoreAccountInfo& account_info,
+                          base::OnceCallback<void(bool, Staleness)> cb) = 0;
 
   // Asynchronously checks whether `account_info` can be enrolled in
   // the security domain without user interaction (e.g., for kChromeSync,

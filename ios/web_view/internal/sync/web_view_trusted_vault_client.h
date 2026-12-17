@@ -44,6 +44,8 @@ class WebViewTrustedVaultClient : public trusted_vault::TrustedVaultClient {
       const std::vector<uint8_t>& public_key,
       int method_type_hint,
       base::OnceCallback<void(bool)> callback) override;
+  void IsEnrolled(const CoreAccountInfo& account_info,
+                  base::OnceCallback<void(bool, Staleness)> callback) override;
   void CanEnroll(const CoreAccountInfo& account_info,
                  base::OnceCallback<void(bool)> callback) override;
   void Enroll(const CoreAccountInfo& account_info,

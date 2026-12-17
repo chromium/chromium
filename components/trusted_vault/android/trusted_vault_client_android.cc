@@ -13,7 +13,11 @@
 #include "base/android/jni_array.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notimplemented.h"
+#include "base/task/sequenced_task_runner.h"
 #include "components/sync/service/sync_service_utils.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "content/public/browser/browser_thread.h"
@@ -338,6 +342,18 @@ void TrustedVaultClientAndroid::AddTrustedRecoveryMethod(
 void TrustedVaultClientAndroid::ClearLocalDataForAccount(
     const CoreAccountInfo& account_info) {
   // Not relevant for Android implementation.
+}
+
+void TrustedVaultClientAndroid::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(bool, Staleness)> cb) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  CHECK(cb);
+  // TODO(crbug.com/540854648): Implement for Android and migrate
+  // `PasskeySecurityDomainChecker` to use `TrustedVaultClient`.
+  NOTIMPLEMENTED();
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(cb), false, Staleness::kUnknown));
 }
 
 void TrustedVaultClientAndroid::CanEnroll(const CoreAccountInfo& account_info,

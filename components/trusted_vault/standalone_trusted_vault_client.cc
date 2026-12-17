@@ -12,6 +12,9 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/notimplemented.h"
+#include "base/task/sequenced_task_runner.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/standalone_trusted_vault_frontend.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
@@ -88,6 +91,16 @@ void StandaloneTrustedVaultClient::AddTrustedRecoveryMethod(
     base::OnceCallback<void(bool)> cb) {
   frontend_->AddTrustedRecoveryMethod(gaia_id, security_domain_, public_key,
                                       method_type_hint, std::move(cb));
+}
+
+void StandaloneTrustedVaultClient::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(bool, Staleness)> cb) {
+  CHECK(cb);
+  // TODO(crbug.com/540854648): Implement for desktop.
+  NOTIMPLEMENTED();
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(cb), false, Staleness::kUnknown));
 }
 
 void StandaloneTrustedVaultClient::CanEnroll(

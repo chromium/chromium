@@ -140,6 +140,16 @@ void IOSTrustedVaultClient::AddTrustedRecoveryMethod(
   NOTREACHED();
 }
 
+void IOSTrustedVaultClient::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(bool, Staleness)> callback) {
+  // TODO(crbug.com/540854648): Implement for iOS.
+  NOTIMPLEMENTED();
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(callback), false, Staleness::kUnknown));
+}
+
 void IOSTrustedVaultClient::CanEnroll(const CoreAccountInfo& account_info,
                                       base::OnceCallback<void(bool)> callback) {
   // TODO(crbug.com/579292060): Implement for iOS.

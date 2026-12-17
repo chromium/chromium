@@ -14,11 +14,13 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/logging.h"
 #import "base/notimplemented.h"
 #import "base/notreached.h"
 #import "base/numerics/safe_conversions.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "google_apis/gaia/gaia_id.h"
@@ -215,6 +217,16 @@ void WebViewTrustedVaultClient::AddTrustedRecoveryMethod(
     base::OnceCallback<void(bool)> callback) {
   // Not used on iOS.
   NOTREACHED();
+}
+
+void WebViewTrustedVaultClient::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(bool, Staleness)> callback) {
+  // TODO(crbug.com/540854648): Implement for iOS WebView if needed.
+  NOTIMPLEMENTED();
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(callback), false, Staleness::kUnknown));
 }
 
 void WebViewTrustedVaultClient::CanEnroll(

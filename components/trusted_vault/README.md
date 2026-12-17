@@ -30,11 +30,15 @@ These types are relevant for all platforms:
     *   `GetIsRecoverabilityDegraded()` / `AddTrustedRecoveryMethod()`: Queries
         whether user action is needed to add a recovery factor, and enrolls new
         recovery factors using locally held domain keys.
-    *   `CanEnroll()` / `Enroll()`: Queries whether the account is eligible for
-        non-interactive enrollment into the security domain (e.g., for
-        `kChromeSync`, via a pre-generated Gaia password public key while still
-        in the pre-enrolled constant-key state), and performs enrollment by
-        registering the recovery factor and rotating the domain's shared key.
+    *   `IsEnrolled()` / `CanEnroll()` / `Enroll()`: `IsEnrolled()` queries
+        whether the account is enrolled in the security domain (returning a
+        `Staleness` value alongside the boolean to distinguish confirmed server
+        responses from stale cached values or unknown results). `CanEnroll()`
+        queries whether the account is eligible for non-interactive enrollment
+        into the security domain (e.g., for `kChromeSync`, via a pre-generated
+        Gaia password public key while still in the pre-enrolled constant-key
+        state), and `Enroll()` performs enrollment by registering the recovery
+        factor and rotating the domain's shared key.
     *   `Observer`: Notifies consumers when keys or degraded recoverability
         state change (`OnTrustedVaultKeysChanged`,
         `OnTrustedVaultRecoverabilityChanged`).
