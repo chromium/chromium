@@ -23,8 +23,11 @@ namespace pwc {
 // disable prerendering altogether (via IsPrerender2Supported()), so the
 // prerendered-main-frame coverage here is defense in depth for the case where
 // prerendering is somehow enabled, and this throttle does not rely on that
-// being disabled. Subframes and other frame trees are untouched. The throttle
-// is only added for navigations in a PrivilegedWebContents.
+// being disabled. Subframes and other frame trees are not held to the origin
+// allowlist, but still have nested-scheme (blob:, filesystem:) navigations
+// cancelled so they cannot unwrap to an allowlisted origin and share the
+// privileged main frame's process. The throttle is only added for navigations
+// in a PrivilegedWebContents.
 class PwcNavigationThrottle : public content::NavigationThrottle {
  public:
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
