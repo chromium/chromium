@@ -12,22 +12,31 @@ mojom("mojo_bindings") {
 
 source_set("shared") {
   sources = [
+    "actor_task_list_handler.cc",
+    "actor_task_list_handler.h",
     "task_mojom_conversion.cc",
     "task_mojom_conversion.h",
   ]
-  deps = [ "//base" ]
   public_deps = [
     ":mojo_bindings",
+    "//base",
     "//chrome/browser/actor/task_ui",
+    "//mojo/public/cpp/bindings",
   ]
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "task_mojom_conversion_unittest.cc" ]
+  sources = [
+    "actor_task_list_handler_unittest.cc",
+    "task_mojom_conversion_unittest.cc",
+  ]
   deps = [
     ":shared",
     "//base",
+    "//base/test:test_support",
+    "//chrome/browser/actor/task_ui/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//testing/gtest",
   ]
 }

@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Types shared by the WebUI surfaces that show actor tasks, such as the actor
-// task side panel and chrome://actor-internals/tasks-viewer. They mirror
-// `actor::ActorTaskUiModel`
+// Types and interfaces shared by the WebUI surfaces that show actor tasks, such
+// as the actor task side panel and chrome://actor-internals/tasks-viewer. The
+// types mirror `actor::ActorTaskUiModel`
 // (//chrome/browser/actor/task_ui/actor_task_ui_model.h), minus the
 // browser-internal IDs and handles (the actor task ID, the server task ID, and
 // the surface handle). These structs are read-only snapshots sent from the
@@ -101,4 +101,44 @@ struct Task {
   // Controls the task currently allows. Surfaces should offer only those set
   // to true.
   AllowedControls allowed_controls;
+};
+
+// Implemented in the browser process by each WebUI that shows actor tasks, and
+// called by the trusted WebUI renderer to bootstrap task-list communication.
+interface TaskListHandlerFactory {
+  // Binds `handler` and `client` for the calling page. Immediately sends an
+  // initial `TaskListClient.OnTasksSnapshot()` on `client` before any
+  // incremental updates.
+  CreateTaskListHandler(pending_remote<TaskListClient> client,
+                        pending_receiver<TaskListHandler> handler);
+};
+
+// Implemented in the browser process; called by a trusted WebUI renderer to
+// send user-initiated task controls. Each control acts on the task with `id`
+// and is a no-op if `id` is unknown or if the corresponding field in
+// `Task.allowed_controls` is false. Results arrive asynchronously as
+// `TaskListClient.OnTaskUpdated()` calls.
+interface TaskListHandler {
+  // Ends the task as cancelled.
+  Stop(int32 id);
+  // Pauses the task without giving the user its page.
+  Pause(int32 id);
+  // Gives the user control of the task's page, selects its tab, and brings
+  // its window to the front.
+  TakeOver(int32 id);
+  // Hands control back to the task after it was paused or taken over.
+  Resume(int32 id);
+};
+
+// Implemented in the trusted WebUI renderer; called by the browser process to
+// push the initial task list and all subsequent changes in strict FIFO order.
+interface TaskListClient {
+  // Sent once immediately after binding with all running and finished tasks,
+  // most recently started first.
+  OnTasksSnapshot(array<Task> tasks);
+  // Sent when the browser starts listing `task` or any field of `task` changes,
+  // including a new worklog entry.
+  OnTaskUpdated(Task task);
+  // Sent when the browser no longer lists the task with `id`.
+  OnTaskRemoved(int32 id);
 };

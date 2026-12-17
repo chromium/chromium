@@ -1,0 +1,205 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task_list_handler.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/test/run_until.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace actor_task {
+namespace {
+
+using ::actor::ActorTaskUiModel;
+using ::actor::FakeActorTaskUiModel;
+using Control = ActorTaskUiModel::Control;
+using Controls = ActorTaskUiModel::Controls;
+using Lifecycle = ActorTaskUiModel::Lifecycle;
+using TaskUiId = ActorTaskUiModel::TaskUiId;
+using TaskView = ActorTaskUiModel::TaskView;
+
+TaskView MakeTask(std::string title, Controls allowed_controls = {}) {
+  TaskView task;
+  task.title = std::move(title);
+  task.lifecycle = Lifecycle::kRunning;
+  task.allowed_controls = allowed_controls;
+  return task;
+}
+
+// Records what the handler sends to the page in call order.
+class FakeTaskListClient : public mojom::TaskListClient {
+ public:
+  enum class EventKind { kSnapshot, kUpdated, kRemoved };
+
+  mojo::PendingRemote<mojom::TaskListClient> BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  const std::vector<EventKind>& events() const { return events_; }
+  const std::vector<std::vector<mojom::TaskPtr>>& snapshots() const {
+    return snapshots_;
+  }
+  const std::vector<mojom::TaskPtr>& updates() const { return updates_; }
+  const std::vector<int32_t>& removed_ids() const { return removed_ids_; }
+
+  // mojom::TaskListClient:
+  void OnTasksSnapshot(std::vector<mojom::TaskPtr> tasks) override {
+    events_.push_back(EventKind::kSnapshot);
+    snapshots_.push_back(std::move(tasks));
+  }
+  void OnTaskUpdated(mojom::TaskPtr task) override {
+    events_.push_back(EventKind::kUpdated);
+    updates_.push_back(std::move(task));
+  }
+  void OnTaskRemoved(int32_t id) override {
+    events_.push_back(EventKind::kRemoved);
+    removed_ids_.push_back(id);
+  }
+
+ private:
+  mojo::Receiver<mojom::TaskListClient> receiver_{this};
+  std::vector<EventKind> events_;
+  std::vector<std::vector<mojom::TaskPtr>> snapshots_;
+  std::vector<mojom::TaskPtr> updates_;
+  std::vector<int32_t> removed_ids_;
+};
+
+class ActorTaskListHandlerTest : public testing::Test {
+ protected:
+  void BindHandler() {
+    handler_ = std::make_unique<ActorTaskListHandler>(
+        model_, client_.BindNewPipeAndPassRemote(),
+        handler_remote_.BindNewPipeAndPassReceiver());
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  FakeActorTaskUiModel model_;
+  FakeTaskListClient client_;
+  mojo::Remote<mojom::TaskListHandler> handler_remote_;
+  std::unique_ptr<ActorTaskListHandler> handler_;
+};
+
+TEST_F(ActorTaskListHandlerTest, SendsInitialTasksSnapshotInModelOrder) {
+  TaskView older = MakeTask("Older");
+  older.start_time = base::Time::Now() - base::Minutes(1);
+  model_.AddTask(std::move(older));
+  TaskView newer = MakeTask("Newer");
+  newer.start_time = base::Time::Now();
+  model_.AddTask(std::move(newer));
+
+  BindHandler();
+  client_.FlushForTesting();
+
+  ASSERT_EQ(client_.snapshots().size(), 1u);
+  const std::vector<mojom::TaskPtr>& tasks = client_.snapshots()[0];
+  const std::vector<TaskView> expected = model_.GetTasks();
+  ASSERT_EQ(tasks.size(), expected.size());
+  for (size_t i = 0; i < tasks.size(); ++i) {
+    EXPECT_EQ(tasks[i]->id, expected[i].id.value());
+    EXPECT_EQ(tasks[i]->title, expected[i].title);
+  }
+}
+
+TEST_F(ActorTaskListHandlerTest, SendsSnapshotBeforeSubsequentUpdates) {
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+
+  BindHandler();
+  model_.AppendWorklog(id, "Opened the airline site");
+  client_.FlushForTesting();
+
+  ASSERT_EQ(client_.events().size(), 2u);
+  EXPECT_EQ(client_.events()[0], FakeTaskListClient::EventKind::kSnapshot);
+  EXPECT_EQ(client_.events()[1], FakeTaskListClient::EventKind::kUpdated);
+  ASSERT_EQ(client_.snapshots().size(), 1u);
+  ASSERT_EQ(client_.snapshots()[0].size(), 1u);
+  EXPECT_TRUE(client_.snapshots()[0][0]->worklog.empty());
+  ASSERT_EQ(client_.updates().size(), 1u);
+  ASSERT_EQ(client_.updates()[0]->worklog.size(), 1u);
+  EXPECT_EQ(client_.updates()[0]->worklog[0]->text, "Opened the airline site");
+}
+
+TEST_F(ActorTaskListHandlerTest, SendsTaskUpdatesToClient) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  model_.AppendWorklog(id, "Opened the airline site");
+  client_.FlushForTesting();
+
+  ASSERT_EQ(client_.updates().size(), 2u);
+  EXPECT_EQ(client_.updates()[0]->id, id.value());
+  EXPECT_EQ(client_.updates()[0]->title, "Book a flight");
+  EXPECT_TRUE(client_.updates()[0]->worklog.empty());
+  ASSERT_EQ(client_.updates()[1]->worklog.size(), 1u);
+  EXPECT_EQ(client_.updates()[1]->worklog[0]->text, "Opened the airline site");
+}
+
+TEST_F(ActorTaskListHandlerTest, SendsTaskRemovalToClient) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  model_.RemoveTask(id);
+  client_.FlushForTesting();
+
+  EXPECT_EQ(client_.removed_ids(), std::vector<int32_t>{id.value()});
+}
+
+TEST_F(ActorTaskListHandlerTest, PassesControlsToModel) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+
+  handler_remote_->Stop(id.value());
+  handler_remote_->Pause(id.value());
+  handler_remote_->TakeOver(id.value());
+  handler_remote_->Resume(id.value());
+  handler_remote_.FlushForTesting();
+
+  EXPECT_EQ(model_.stop_call_count(id), 1);
+  EXPECT_EQ(model_.pause_call_count(id), 1);
+  EXPECT_EQ(model_.take_over_call_count(id), 1);
+  EXPECT_EQ(model_.resume_call_count(id), 1);
+}
+
+TEST_F(ActorTaskListHandlerTest, AllowedControlResultReachesClient) {
+  BindHandler();
+  const TaskUiId id =
+      model_.AddTask(MakeTask("Book a flight", Controls({Control::kStop})));
+  client_.FlushForTesting();
+  ASSERT_EQ(client_.updates().size(), 1u);
+
+  handler_remote_->Stop(id.value());
+  // The model applies the control in a posted task, then notifies the client.
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return client_.updates().size() == 2u; }));
+
+  EXPECT_EQ(client_.updates()[1]->id, id.value());
+  EXPECT_EQ(client_.updates()[1]->lifecycle, mojom::Lifecycle::kCancelled);
+}
+
+TEST_F(ActorTaskListHandlerTest, PassesUnknownIdToModel) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  const TaskUiId unknown_id = TaskUiId::FromUnsafeValue(id.value() + 1);
+
+  handler_remote_->Stop(unknown_id.value());
+  handler_remote_.FlushForTesting();
+
+  // The model, not the handler, ignores IDs it doesn't list.
+  EXPECT_EQ(model_.stop_call_count(unknown_id), 1);
+}
+
+}  // namespace
+}  // namespace actor_task
