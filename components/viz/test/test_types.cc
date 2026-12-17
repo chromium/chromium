@@ -20,6 +20,8 @@ const char* RendererTypeTestSuffix(RendererType type) {
       return "SkiaVulkan";
     case RendererType::kSkiaGraphiteDawn:
       return "SkiaGraphiteDawn";
+    case RendererType::kSkiaGraphiteVulkan:
+      return "SkiaGraphiteVulkan";
     case RendererType::kSoftware:
       return "Software";
   }
@@ -39,6 +41,9 @@ std::vector<RendererType> GetRendererTypes(bool include_software) {
 #if BUILDFLAG(ENABLE_SKIA_GRAPHITE_TESTS)
   types.push_back(RendererType::kSkiaGraphiteDawn);
 #endif  // BUILDFLAG(ENABLE_SKIA_GRAPHITE_TESTS)
+#if BUILDFLAG(ENABLE_SKIA_GRAPHITE_VULKAN_TESTS)
+  types.push_back(RendererType::kSkiaGraphiteVulkan);
+#endif  // BUILDFLAG(ENABLE_SKIA_GRAPHITE_VULKAN_TESTS)
   return types;
 }
 

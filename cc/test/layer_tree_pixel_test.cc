@@ -49,6 +49,7 @@ TestRasterType GetDefaultRasterType(viz::RendererType renderer_type) {
       return TestRasterType::kBitmap;
     case viz::RendererType::kSkiaVk:
     case viz::RendererType::kSkiaGraphiteDawn:
+    case viz::RendererType::kSkiaGraphiteVulkan:
       return TestRasterType::kGpu;
     default:
       return TestRasterType::kOneCopy;

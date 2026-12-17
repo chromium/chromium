@@ -768,6 +768,12 @@ LayerTreeTest::LayerTreeTest(viz::RendererType renderer_type,
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
     init_vulkan = true;
 #endif
+  } else if (renderer_type_ == viz::RendererType::kSkiaGraphiteVulkan) {
+    enabled_features.push_back(features::kSkiaGraphite);
+    enabled_features.push_back(features::kVulkan);
+    command_line->AppendSwitch(::switches::kEnableSkiaGraphite);
+    command_line->AppendSwitch(::switches::kSkiaGraphiteVulkanBackend);
+    init_vulkan = true;
   } else {
     disabled_features.push_back(features::kVulkan);
     disabled_features.push_back(features::kSkiaGraphite);

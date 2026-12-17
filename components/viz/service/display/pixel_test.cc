@@ -35,6 +35,7 @@
 #include "components/viz/test/test_in_process_context_provider.h"
 #include "gpu/command_buffer/service/gpu_switches.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "gpu/config/gpu_switches.h"
 #include "skia/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/gl_implementation.h"
@@ -95,6 +96,14 @@ PixelTest::PixelTest(RendererType type)
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
     init_vulkan = true;
 #endif
+  } else if (renderer_type_ == RendererType::kSkiaGraphiteVulkan) {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kSkiaGraphite, features::kVulkan},
+        /*disabled_features=*/{});
+    auto* command_line = base::CommandLine::ForCurrentProcess();
+    command_line->AppendSwitch(::switches::kEnableSkiaGraphite);
+    command_line->AppendSwitch(::switches::kSkiaGraphiteVulkanBackend);
+    init_vulkan = true;
   } else {
     // Ensure that we don't accidentally have vulkan or graphite enabled.
     scoped_feature_list_.InitWithFeatures(
@@ -128,6 +137,7 @@ void PixelTest::SetUp() {
     case RendererType::kSkiaGL:
     case RendererType::kSkiaVk:
     case RendererType::kSkiaGraphiteDawn:
+    case RendererType::kSkiaGraphiteVulkan:
       SetUpSkiaRenderer(GetSurfaceOrigin());
       break;
   }

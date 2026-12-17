@@ -14,6 +14,7 @@ enum class RendererType {
   kSkiaGL,
   kSkiaVk,
   kSkiaGraphiteDawn,
+  kSkiaGraphiteVulkan,
   kSoftware,
 };
 

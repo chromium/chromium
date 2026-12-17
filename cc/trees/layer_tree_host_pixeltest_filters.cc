@@ -37,6 +37,7 @@ class LayerTreeHostFiltersPixelTest
       case viz::RendererType::kSkiaVk:
         return "skia_vk";
       case viz::RendererType::kSkiaGraphiteDawn:
+      case viz::RendererType::kSkiaGraphiteVulkan:
         return "skia_graphite";
       case viz::RendererType::kSoftware:
         return "sw";

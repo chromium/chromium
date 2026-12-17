@@ -26,12 +26,14 @@
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/config/gpu_util.h"
 #include "gpu/ipc/service/gpu_watchdog_thread.h"
+#include "skia/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_utils.h"
 #include "ui/gl/init/gl_factory.h"
 
 #if BUILDFLAG(ENABLE_VULKAN)
+#include "gpu/command_buffer/service/vulkan_context_provider.h"
 #include "gpu/vulkan/init/vulkan_factory.h"
 #include "gpu/vulkan/vulkan_implementation.h"
 #endif
@@ -281,6 +283,11 @@ gpu::GraphiteSharedContext* TestGpuServiceHolder::GetGraphiteSharedContext()
 #if BUILDFLAG(SKIA_USE_DAWN)
   if (gpu_service_->dawn_context_provider()) {
     return gpu_service_->dawn_context_provider()->GetGraphiteSharedContext();
+  }
+#endif
+#if BUILDFLAG(SKIA_USE_GRAPHITE_VULKAN)
+  if (gpu_service_->vulkan_context_provider()) {
+    return gpu_service_->vulkan_context_provider()->GetGraphiteContext();
   }
 #endif
   return nullptr;

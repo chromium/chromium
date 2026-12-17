@@ -18,6 +18,7 @@ buildflag_header("buildflags") {
     "ENABLE_GL_BACKEND_TESTS=$enable_gl_backend_tests",
     "ENABLE_VULKAN_BACKEND_TESTS=$enable_vulkan_backend_tests",
     "ENABLE_SKIA_GRAPHITE_TESTS=$enable_skia_graphite_tests",
+    "ENABLE_SKIA_GRAPHITE_VULKAN_TESTS=$enable_skia_graphite_vulkan_tests",
     "IS_ANDROID_EMULATOR=$is_android_emulator",
   ]
 }
@@ -119,6 +120,7 @@ viz_static_library("test_support") {
     "//components/vrp_flags:buildflags",
     "//gpu/ipc:gl_in_process_context",
     "//media:media_buildflags",
+    "//skia:buildflags",
   ]
 
   if (enable_vulkan) {

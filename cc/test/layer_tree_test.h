@@ -82,6 +82,8 @@ class LayerTreeTest : public testing::Test, public TestHooks {
         return "Skia Vulkan";
       case viz::RendererType::kSkiaGraphiteDawn:
         return "Skia Graphite Dawn";
+      case viz::RendererType::kSkiaGraphiteVulkan:
+        return "Skia Graphite Vulkan";
       case viz::RendererType::kSoftware:
         return "Software";
     }
@@ -228,7 +230,8 @@ class LayerTreeTest : public testing::Test, public TestHooks {
     return renderer_type_ == viz::RendererType::kSkiaVk;
   }
   bool use_skia_graphite() const {
-    return renderer_type_ == viz::RendererType::kSkiaGraphiteDawn;
+    return renderer_type_ == viz::RendererType::kSkiaGraphiteDawn ||
+           renderer_type_ == viz::RendererType::kSkiaGraphiteVulkan;
   }
 
   const viz::RendererType renderer_type_;

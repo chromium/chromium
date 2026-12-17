@@ -303,6 +303,7 @@ GpuPreferences ParseGpuPreferences(const base::CommandLine* command_line) {
   }
   gpu_preferences.gr_context_type = ParseDefaultGrContextType(command_line);
   if (gpu_preferences.gr_context_type == GrContextType::kGraphiteDawn ||
+      gpu_preferences.gr_context_type == GrContextType::kGraphiteVulkan ||
       gpu_preferences.gr_context_type == GrContextType::kVulkan) {
     // Set the default fallback type to GL so that the tests can fall back to GL
     // without GpuDataManagerImplPrivate.

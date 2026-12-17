@@ -68,6 +68,7 @@ class PixelTest : public testing::Test {
       case RendererType::kSkiaVk:
         return "skia";
       case RendererType::kSkiaGraphiteDawn:
+      case RendererType::kSkiaGraphiteVulkan:
         return "graphite";
     }
   }
@@ -76,7 +77,8 @@ class PixelTest : public testing::Test {
     return renderer_type_ == RendererType::kSoftware;
   }
   bool is_skia_graphite() const {
-    return renderer_type_ == RendererType::kSkiaGraphiteDawn;
+    return renderer_type_ == RendererType::kSkiaGraphiteDawn ||
+           renderer_type_ == RendererType::kSkiaGraphiteVulkan;
   }
 
  protected:
