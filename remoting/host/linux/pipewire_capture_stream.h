@@ -82,8 +82,9 @@ class PipewireCaptureStream : public CaptureStream {
 
   // Invoked immediately before PipeWire frame-rate renegotiation so the desktop
   // resizer can snapshot scale and layout before GNOME Mutter switches modes.
-  // `expected_resolution` is set to the target resolution when performing a
-  // temporary resolution bounce; it is nullopt for active in-place updates.
+  // `expected_resolution` is set to the target resolution whenever capture
+  // restarts with a changed frame rate or performs a temporary resolution
+  // bounce; it is nullopt for active in-place updates.
   using FrameRateChangeCallback = base::RepeatingCallback<void(
       webrtc::ScreenId screen_id,
       std::optional<webrtc::DesktopSize> expected_resolution)>;

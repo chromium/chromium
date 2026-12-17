@@ -354,8 +354,19 @@ void PipewireCaptureStream::StartVideoCapture() {
   }
   capture_session_token_++;
   callback_proxy_->StartStream(capture_session_token_);
+  bool should_bounce = ShouldBounceResolutionForFrameRate();
+  bool rate_changed_since_last_start =
+      compositor_mode_.has_value() &&
+      compositor_mode_->frame_rate != max_frame_rate_;
+  webrtc::DesktopSize initial_size =
+      should_bounce ? ComputeBounceResolution(resolution_) : resolution_;
+  if (rate_changed_since_last_start) {
+    NotifyFrameRateChange(resolution_.is_empty()
+                              ? std::nullopt
+                              : std::make_optional(resolution_));
+  }
   bool started = stream_->StartScreenCastStream(
-      pipewire_node_, pipewire_fd_, resolution_.width(), resolution_.height(),
+      pipewire_node_, pipewire_fd_, initial_size.width(), initial_size.height(),
       false, callback_proxy_.get());
   if (!started) {
     LOG(ERROR) << "Failed to start PipeWire screencast stream.";
@@ -366,7 +377,14 @@ void PipewireCaptureStream::StartVideoCapture() {
   }
   video_capture_started_ = true;
   should_mark_current_frame_dirty_ = true;
-  compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
+  if (should_bounce) {
+    bounce_resolution_ = initial_size;
+    bounce_format_observed_ = false;
+    pending_resolution_restore_ = true;
+    StartResolutionRestoreTimer();
+  } else {
+    compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
+  }
   idle_frame_timer_.Start(FROM_HERE, kIdleFrameInterval, this,
                           &PipewireCaptureStream::OnIdleFrameTimer);
 }

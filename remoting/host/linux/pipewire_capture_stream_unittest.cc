@@ -1180,7 +1180,7 @@ TEST_F(PipewireCaptureStreamTest,
 }
 
 TEST_F(PipewireCaptureStreamTest,
-       FallbackMarksCompositorRateUnknownSoRevertStillBounces) {
+       FallbackUnconfirmedModeTriggersRebounceUntilLateConfirmation) {
   CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
   StartCaptureWithCallback();
 
@@ -1193,10 +1193,33 @@ TEST_F(PipewireCaptureStreamTest,
   EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/60);
   ExpectFallbackRestore();
 
-  // Reverting back to 30 FPS must still bounce because the compositor rate was
-  // marked unknown.
-  TriggerBounce(30);
-  ConfirmBounce(30);
+  // Stopping and restarting at 120 FPS must still bounce because 120 FPS was
+  // never confirmed.
+  StopStream();
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Fallback restores again, then a late matching confirmation commits 120 FPS
+  // without sending a duplicate resolution update.
+  ExpectFallbackRestore();
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/120);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Now stopping and restarting at 120 FPS connects directly at target size.
+  StopStream();
+  ExpectStartStream(kDefaultSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Trigger another unconfirmed fallback for 20 FPS, then verify reverting to
+  // 120 FPS still bounces because the compositor rate was marked unknown.
+  TriggerBounce(20);
+  ExpectFallbackRestore();
+
+  TriggerBounce(120);
+  ConfirmBounce(120);
 }
 
 struct FormatConfirmationCase {
@@ -1272,6 +1295,286 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<FormatConfirmationCase>& info) {
       return info.param.name;
     });
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterRateChangedWhileStoppedBouncesAndNotifies) {
+  constexpr webrtc::ScreenId kScreenId = 11;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  StopStream();
+  SetRateWhileStopped(30);
+
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize);
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterRateRevertedWhileStoppedSkipsBounceAndNotification) {
+  constexpr webrtc::ScreenId kScreenId = 11;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  EXPECT_CALL(on_frame_rate_change, Run(kScreenId, _));
+  TriggerBounce(30);
+  ConfirmBounce(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+
+  StopStream();
+  SetRateWhileStopped(60);
+  SetRateWhileStopped(30);
+
+  ExpectStartStream(kDefaultSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterRateAndResolutionChangedWhileStoppedNotifiesWithoutBounce) {
+  constexpr webrtc::ScreenId kScreenId = 11;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  StopStream();
+  SetRateWhileStopped(30);
+  const webrtc::DesktopSize kNewSize(1280, 720);
+  stream_->SetResolution(kNewSize);
+
+  // Pass the new target resolution so GnomeDesktopResizer expects `kNewSize`
+  // rather than the stale pre-stop monitor size.
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kNewSize);
+    ExpectStartStream(kNewSize);
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterStopDuringPendingBounceRebouncesAndNotifies) {
+  constexpr webrtc::ScreenId kScreenId = 11;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  EXPECT_CALL(on_frame_rate_change, Run(kScreenId, _));
+  TriggerBounce(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+
+  StopStream();
+
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize);
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterRateRevertedDuringPendingBounceCancelsTimerAndSkipsBounce) {
+  constexpr webrtc::ScreenId kScreenId = 11;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  // Stopping mid-bounce must cancel `pending_resolution_restore_` and its
+  // fallback timer; reverting to 60 FPS and restarting within 500 ms takes the
+  // non-bounce path, so any uncancelled timer would fire a stray
+  // UpdateScreenCastStreamResolution() during the trailing FastForwardBy.
+  EXPECT_CALL(on_frame_rate_change, Run(kScreenId, _));
+  TriggerBounce(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+
+  StopStream();
+  SetRateWhileStopped(60);
+
+  ExpectStartStream(kDefaultSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RestartAfterRateChangedWithUnassignedScreenIdBouncesWithoutNotify) {
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  StartCaptureWithCallback();
+
+  StopStream();
+  SetRateWhileStopped(30);
+
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetSharedMemoryFactoryDuringPendingBounceRebouncesAndDropsStaleFormat) {
+  constexpr webrtc::ScreenId kScreenId = 12;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  EXPECT_CALL(on_frame_rate_change, Run(kScreenId, _));
+  TriggerBounce(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+
+  // Queue a matching bounce format from session 1 without flushing.
+  proxy_observer_->OnFrameRateChanged(30);
+  proxy_observer_->OnFormatChanged(/*format=*/0, kBouncedSize.width(),
+                                   kBouncedSize.height(), /*frame_rate=*/0,
+                                   /*modifier=*/0);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+    EXPECT_CALL(*mock_stream_, SetSharedMemoryFactory(_));
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize);
+  }
+  stream_->SetSharedMemoryFactory(nullptr);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Flushing the queued session 1 format event must NOT restore session 2.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StartFailurePreservesPendingBounceAndNotifiesBeforeEachAttempt) {
+  constexpr webrtc::ScreenId kScreenId = 15;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  StopStream();
+  SetRateWhileStopped(30);
+
+  // First start attempt notifies the resizer right before StartScreenCastStream
+  // and cleans up on failure without arming the restore timer.
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize, /*result=*/false);
+    EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Retry notifies again, succeeds, and bounces as expected.
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize, /*result=*/true);
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+
+  // Verify a failed bounce start does not arm a stale restore timer that would
+  // fire during a subsequent non-bounce start within 500 ms.
+  StopStream();
+  SetRateWhileStopped(20);
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    ExpectStartStream(kBouncedSize, /*result=*/false);
+    EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+  }
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  SetRateWhileStopped(30);
+  ExpectStartStream(kDefaultSize, /*result=*/true);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       OnFormatChangedBeforeSetCallbackStillRestoresBounce) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+
+  ExpectStartStream(kDefaultSize);
+  stream_->StartVideoCapture();
+  StopStream();
+  SetRateWhileStopped(30);
+
+  // Start without SetCallback() ever called; bounce format confirmation must
+  // still restore the target resolution.
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+}
 
 }  // namespace
 }  // namespace remoting
