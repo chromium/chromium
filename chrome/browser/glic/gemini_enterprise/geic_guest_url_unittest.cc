@@ -78,6 +78,11 @@ TEST(GeicGuestUrlTest, MountRootWithoutCid) {
             GURL("https://gemini.cloud.google/work"));
   EXPECT_EQ(SkillsUrlForSpec("https://gemini.cloud.google/u/1/side-panel"),
             GURL("https://gemini.cloud.google/u/1"));
+  EXPECT_EQ(SkillsUrlForSpec("https://enterprise.gemini.google.com/side-panel"),
+            GURL("https://enterprise.gemini.google.com/"));
+  EXPECT_EQ(
+      SkillsUrlForSpec("https://enterprise.gemini.cloud.google/side-panel"),
+      GURL("https://enterprise.gemini.cloud.google/"));
 }
 
 TEST(GeicGuestUrlTest, OtherUrls) {
@@ -85,11 +90,9 @@ TEST(GeicGuestUrlTest, OtherUrls) {
   EXPECT_EQ(SkillsUrlForSpec(
                 "https://business.gemini.google/side-panel?location=us&hl=fr"),
             GURL("https://business.gemini.google/r/skills"));
-  EXPECT_EQ(SkillsUrlForSpec("https://enterprise.gemini.google.com/side-panel"),
-            GURL("https://enterprise.gemini.google.com/r/skills"));
   EXPECT_EQ(
-      SkillsUrlForSpec("https://enterprise.gemini.cloud.google/side-panel"),
-      GURL("https://enterprise.gemini.cloud.google/r/skills"));
+      SkillsUrlForSpec("https://enterprise.gemini.cloud.google.com/side-panel"),
+      GURL("https://enterprise.gemini.cloud.google.com/r/skills"));
 }
 
 TEST(GeicGuestUrlTest, EmptySpecReturnsUnset) {
@@ -110,22 +113,33 @@ TEST(GeicGuestUrlTest, PolicyAcceptsOnlyProductionHosts) {
   EXPECT_EQ(prod->url(), GURL("https://business.gemini.google/side-panel"));
   EXPECT_EQ(prod->source(), GuestUrlSource::kPolicy);
 
-  const char* const kAllowed[] = {
-      "https://business.gemini.google/",
-      "https://enterprise.gemini.google.com/",
-      "https://enterprise.gemini.cloud.google/",
-      "https://enterprise.gemini.cloud.google.com/",
-      "https://gemini.cloud.google/",
-      "https://vertexaisearch.cloud.google/",
-      "https://vertexaisearch.cloud.google.com/",
-      "https://vertexaisearch.gemini-us.google/",
-      "https://ucs-widget.corp.google.com/side-panel",
+  struct AllowedCase {
+    const char* input;
+    const char* expected;
   };
-  for (const char* spec : kAllowed) {
+  const AllowedCase kAllowed[] = {
+      {"https://business.gemini.google/", "https://business.gemini.google/"},
+      {"https://enterprise.gemini.google.com/",
+       "https://enterprise.gemini.google.com/side-panel"},
+      {"https://enterprise.gemini.cloud.google/",
+       "https://enterprise.gemini.cloud.google/side-panel"},
+      {"https://enterprise.gemini.cloud.google.com/",
+       "https://enterprise.gemini.cloud.google.com/"},
+      {"https://gemini.cloud.google/", "https://gemini.cloud.google/"},
+      {"https://vertexaisearch.cloud.google/",
+       "https://vertexaisearch.cloud.google/"},
+      {"https://vertexaisearch.cloud.google.com/",
+       "https://vertexaisearch.cloud.google.com/"},
+      {"https://vertexaisearch.gemini-us.google/",
+       "https://vertexaisearch.gemini-us.google/"},
+      {"https://ucs-widget.corp.google.com/side-panel",
+       "https://ucs-widget.corp.google.com/side-panel"},
+  };
+  for (const AllowedCase& test_case : kAllowed) {
     base::expected<GeicGuestUrl, GuestUrlError> result =
-        GeicGuestUrl::FromPolicy(spec);
-    ASSERT_TRUE(result.has_value()) << spec;
-    EXPECT_EQ(result->url(), GURL(spec));
+        GeicGuestUrl::FromPolicy(test_case.input);
+    ASSERT_TRUE(result.has_value()) << test_case.input;
+    EXPECT_EQ(result->url(), GURL(test_case.expected)) << test_case.input;
   }
 
   const char* const kDisallowed[] = {
@@ -525,6 +539,39 @@ TEST(GeicGuestUrlTest, CanonicalizeGuestUrlRewritesStandaloneLandingPaths) {
        "https://business.gemini.google/work/cid/abc123/side-panel?hl=en"},
       {"https://business.gemini.google/side-panel/?configId=abc123",
        "https://business.gemini.google/side-panel?configId=abc123"},
+      // Bare mount roots on identity-routed enterprise hosts.
+      {"https://enterprise.gemini.google.com",
+       "https://enterprise.gemini.google.com/side-panel"},
+      {"https://enterprise.gemini.google.com/",
+       "https://enterprise.gemini.google.com/side-panel"},
+      {"https://enterprise.gemini.google.com/u/1",
+       "https://enterprise.gemini.google.com/u/1/side-panel"},
+      {"https://enterprise.gemini.google.com/u/1/?hl=en",
+       "https://enterprise.gemini.google.com/u/1/side-panel?hl=en"},
+      {"https://enterprise.gemini.google.com/work",
+       "https://enterprise.gemini.google.com/work/side-panel"},
+      {"https://enterprise.gemini.google.com/work/",
+       "https://enterprise.gemini.google.com/work/side-panel"},
+      {"https://enterprise.gemini.google.com/work/u/2/",
+       "https://enterprise.gemini.google.com/work/u/2/side-panel"},
+      {"https://enterprise.gemini.cloud.google/",
+       "https://enterprise.gemini.cloud.google/side-panel"},
+      {"https://enterprise.gemini.cloud.google/?idp=my-idp#frag",
+       "https://enterprise.gemini.cloud.google/side-panel?idp=my-idp#frag"},
+      {"https://enterprise-autopush.gemini.google.com/",
+       "https://enterprise-autopush.gemini.google.com/side-panel"},
+      {"https://gemini.cloud.google/work",
+       "https://gemini.cloud.google/work/side-panel"},
+      {"https://gemini.cloud.google/work/",
+       "https://gemini.cloud.google/work/side-panel"},
+      {"https://gemini.cloud.google/work/u/1/",
+       "https://gemini.cloud.google/work/u/1/side-panel"},
+      {"https://gemini.google.com/work",
+       "https://gemini.google.com/work/side-panel"},
+      {"https://gemini-autopush.corp.google.com/work",
+       "https://gemini-autopush.corp.google.com/work/side-panel"},
+      {"https://gemini-autopush.corp.cloud.google/work/?hl=en",
+       "https://gemini-autopush.corp.cloud.google/work/side-panel?hl=en"},
   };
   for (const Case& test_case : kCases) {
     EXPECT_EQ(CanonicalizeGuestUrl(GURL(test_case.input)),
@@ -550,9 +597,23 @@ TEST(GeicGuestUrlTest,
       "https://business.gemini.google/work/cid/",
       "https://business.gemini.google/a/b/cid/abc123",
       "https://business.gemini.google/a/b/home/cid/abc123",
+      "https://enterprise.gemini.google.com/side-panel",
       "https://enterprise.gemini.google.com/cid/abc123/side-panel",
       "https://enterprise.gemini.google.com/cid/abc123/side-panel//",
+      "https://enterprise.gemini.google.com/admin/",
+      "https://enterprise.gemini.cloud.google.com/",
+      "https://enterprise-a.b.gemini.google.com/",
       "https://business.gemini.google/foo-side-panel/",
+      // Consumer Gemini bare roots and unrelated subpaths must not be
+      // rewritten.
+      "https://gemini.cloud.google/",
+      "https://gemini.cloud.google/u/1",
+      "https://gemini.google.com/",
+      "https://gemini.google.com/u/1",
+      "https://gemini-autopush.corp.google.com/",
+      "https://gemini-autopush.corp.cloud.google/",
+      "https://ucs-widget.corp.google.com/",
+      "https://ucs-widget.corp.google.com/work",
   };
   for (const char* spec : kUnchanged) {
     EXPECT_EQ(CanonicalizeGuestUrl(GURL(spec)), GURL(spec)) << spec;
@@ -661,9 +722,11 @@ TEST(GeicGuestUrlTest, GetClientTypeGeminiAgentMountUrlsWithoutCid) {
       "https://business.gemini.google/gemini-enterprise/side-panel/",
       "https://business.gemini.google/gemini-enterprise/u/2/side-panel",
       // Hosts whose root catch-all serves Gemini Agent at bare `/side-panel`.
+      "https://enterprise.gemini.google.com/",
       "https://enterprise.gemini.google.com/side-panel",
       "https://enterprise.gemini.google.com/side-panel/",
       "https://enterprise.gemini.google.com/home/cid/123",
+      "https://enterprise.gemini.cloud.google/",
       "https://enterprise.gemini.cloud.google/side-panel",
       "https://enterprise.gemini.cloud.google/side-panel/",
       "https://gemini.cloud.google/side-panel",
@@ -678,6 +741,13 @@ TEST(GeicGuestUrlTest, GetClientTypeGeminiAgentMountUrlsWithoutCid) {
     EXPECT_EQ(guest_url->GetClientType(), GeicGuestClientType::kGeminiAgent)
         << spec;
   }
+
+  base::expected<GeicGuestUrl, GuestUrlError> preprod_root =
+      GeicGuestUrl::FromFinch("https://enterprise-autopush.gemini.google.com/");
+  ASSERT_TRUE(preprod_root.has_value());
+  EXPECT_EQ(preprod_root->url(),
+            GURL("https://enterprise-autopush.gemini.google.com/side-panel"));
+  EXPECT_EQ(preprod_root->GetClientType(), GeicGuestClientType::kGeminiAgent);
 
   base::expected<GeicGuestUrl, GuestUrlError> switch_url =
       GeicGuestUrl::FromSwitch("https://gemini.google.com/work/u/0/side-panel",
@@ -756,7 +826,7 @@ TEST(GeicGuestUrlTest,
       "https://business.gemini.google",
       "https://business.gemini.google/",
       "https://business.gemini.google/?hl=en",
-      "https://enterprise.gemini.google.com/",
+      "https://gemini.cloud.google/",
   };
   for (const char* root_spec : kBareRoots) {
     base::expected<GeicGuestUrl, GuestUrlError> bare_root =
@@ -832,6 +902,33 @@ TEST(GeicGuestUrlTest,
   EXPECT_EQ(non_root_unrecognized->GetClientTypeForNavigation(
                 GURL("https://business.gemini.google/side-panel")),
             GeicGuestClientType::kUnrecognized);
+}
+
+TEST(GeicGuestUrlTest,
+     EnterpriseBareRootPolicyAndAuthPortalUrlsCanonicalizeAndDeriveSkills) {
+  base::expected<GeicGuestUrl, GuestUrlError> root =
+      GeicGuestUrl::FromPolicy("https://enterprise.gemini.google.com");
+  ASSERT_TRUE(root.has_value());
+  EXPECT_EQ(root->url(),
+            GURL("https://enterprise.gemini.google.com/side-panel"));
+  EXPECT_FALSE(root->IsBareRoot());
+  EXPECT_EQ(root->GetClientType(), GeicGuestClientType::kGeminiAgent);
+  EXPECT_EQ(root->SkillsUrl(), GURL("https://enterprise.gemini.google.com/"));
+
+  base::expected<GeicGuestUrl, GuestUrlError> byoid_portal =
+      GeicGuestUrl::FromPolicy(
+          "https://auth.cloud.google/signin/locations/global/workforcePools/"
+          "my-pool-1/providers/my-idp?continueUrl="
+          "https%3A%2F%2Fenterprise.gemini.cloud.google%2F");
+  ASSERT_TRUE(byoid_portal.has_value());
+  EXPECT_EQ(byoid_portal->url(),
+            GURL("https://enterprise.gemini.cloud.google/side-panel?"
+                 "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool-1%2F"
+                 "providers%2Fmy-idp"));
+  EXPECT_FALSE(byoid_portal->IsBareRoot());
+  EXPECT_EQ(byoid_portal->GetClientType(), GeicGuestClientType::kGeminiAgent);
+  EXPECT_EQ(byoid_portal->SkillsUrl(),
+            GURL("https://enterprise.gemini.cloud.google/"));
 }
 
 }  // namespace

@@ -213,6 +213,10 @@ class GlicProviderSpec {
   // Rewrites a guest navigation URL to its side-panel equivalent if needed,
   // or returns `url` unchanged (or an empty `GURL` if `url` is invalid).
   virtual GURL CanonicalizeGuestNavigationUrl(const GURL& url) const = 0;
+  // Whether guest query parameters (such as `hl`) should still be restored on
+  // a navigation to `url` even when `CanonicalizeGuestNavigationUrl(url)` did
+  // not rewrite `url`.
+  virtual bool ShouldRestoreGuestQueryParams(const GURL& url) const = 0;
   // Returns the Gemini Enterprise-specific spec, or `nullptr` for non-Gemini
   // Enterprise providers. The pointee is owned by this `GlicProviderSpec` and
   // lives as long as it does.

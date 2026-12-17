@@ -183,6 +183,10 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
     return url.is_valid() ? url : GURL();
   }
 
+  bool ShouldRestoreGuestQueryParams(const GURL& url) const override {
+    return false;
+  }
+
   const GeicSpec* GetGeicSpec() const override { return nullptr; }
 
   bool SupportsAnchoredEntryPoint() const override { return true; }
@@ -520,18 +524,16 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       return GURL();
     }
 
-    const url::Origin url_origin = url::Origin::Create(url);
-    const bool is_same_origin_as_guest =
-        guest_url_ &&
-        url_origin.IsSameOriginWith(url::Origin::Create(guest_url_->url()));
-    if (!geic::IsAllowedGeminiEnterpriseHost(url) &&
-        !geic::IsAllowedGeminiEnterprisePreProductionHost(url) &&
-        !is_same_origin_as_guest) {
+    const bool is_same_origin_as_guest = IsSameOriginAsGuest(url);
+    if (!IsAllowedOrSameOriginGuestHost(url, is_same_origin_as_guest)) {
       return url;
     }
 
     GURL canonical = geic::CanonicalizeGuestUrl(url);
-    if (!canonical.is_valid() || canonical == url) {
+    if (!canonical.is_valid()) {
+      return canonical;
+    }
+    if (canonical == url && !geic::IsSidePanelPath(canonical.path())) {
       return canonical;
     }
 
@@ -552,6 +554,12 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
     }
 
     return canonical;
+  }
+
+  bool ShouldRestoreGuestQueryParams(const GURL& url) const override {
+    return url.is_valid() &&
+           IsAllowedOrSameOriginGuestHost(url, IsSameOriginAsGuest(url)) &&
+           geic::IsSidePanelPath(url.path());
   }
 
   const GeicSpec* GetGeicSpec() const override { return this; }
@@ -729,6 +737,18 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   }
 
  private:
+  bool IsSameOriginAsGuest(const GURL& url) const {
+    return guest_url_ && url::Origin::Create(url).IsSameOriginWith(
+                             url::Origin::Create(guest_url_->url()));
+  }
+
+  bool IsAllowedOrSameOriginGuestHost(const GURL& url,
+                                      bool is_same_origin_as_guest) const {
+    return geic::IsAllowedGeminiEnterpriseHost(url) ||
+           geic::IsAllowedGeminiEnterprisePreProductionHost(url) ||
+           is_same_origin_as_guest;
+  }
+
   const std::optional<geic::GeicGuestUrl> guest_url_;
   const bool can_switch_between_gemini_providers_;
   const std::unique_ptr<GlicFreStore> fre_store_ =

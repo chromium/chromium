@@ -715,6 +715,53 @@ TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
             GURL("https://business.gemini.google/side-panel?csesidx=1&"
                  "idp=locations%2Fglobal%2FworkforcePools%2F"
                  "biz-pool%2Fproviders%2Fbiz-idp&configId=abc123"));
+
+  // Identity-routed enterprise hosts canonicalize bare root to `/side-panel`
+  // and preserve `?idp=` across same-origin `/cid/<cid>/side-panel` redirects.
+  auto enterprise_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url =
+           geic::GeicGuestUrl::FromPolicy(
+               "https://auth.cloud.google/signin/locations/global/"
+               "workforcePools/ent-pool/providers/ent-idp?"
+               "continueUrl=https%3A%2F%2Fenterprise.gemini.cloud.google")
+               .value()});
+  EXPECT_EQ(enterprise_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://enterprise.gemini.cloud.google/")),
+            GURL("https://enterprise.gemini.cloud.google/side-panel?"
+                 "idp=locations%2Fglobal%2FworkforcePools%2Fent-pool%2F"
+                 "providers%2Fent-idp"));
+  EXPECT_EQ(enterprise_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://enterprise.gemini.cloud.google/cid/ent-123/"
+                     "side-panel?csesidx=4")),
+            GURL("https://enterprise.gemini.cloud.google/cid/ent-123/"
+                 "side-panel?csesidx=4&idp=locations%2Fglobal%2F"
+                 "workforcePools%2Fent-pool%2Fproviders%2Fent-idp"));
+}
+
+TEST(GlicProviderSpecImplTest, ShouldRestoreGuestQueryParams) {
+  auto gemini_spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
+  EXPECT_FALSE(gemini_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://gemini.google.com/side-panel")));
+  EXPECT_FALSE(gemini_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://enterprise.gemini.google.com/cid/ent-123/side-panel")));
+
+  auto geic_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url = geic::GeicGuestUrl::FromPolicy(
+                        "https://enterprise.gemini.google.com/")
+                        .value()});
+  EXPECT_FALSE(geic_spec->ShouldRestoreGuestQueryParams(GURL("not a url")));
+  EXPECT_TRUE(geic_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://enterprise.gemini.google.com/side-panel")));
+  EXPECT_TRUE(geic_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://enterprise.gemini.google.com/cid/ent-123/side-panel")));
+  EXPECT_FALSE(geic_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://enterprise.gemini.google.com/")));
+  EXPECT_FALSE(geic_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://enterprise.gemini.google.com/cid/ent-123/settings")));
+  EXPECT_FALSE(geic_spec->ShouldRestoreGuestQueryParams(
+      GURL("https://login.corp.google.com/side-panel")));
 }
 
 TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {

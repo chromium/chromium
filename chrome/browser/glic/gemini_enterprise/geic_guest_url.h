@@ -48,6 +48,10 @@ enum class GuestUrlError {
   kInvalid,
 };
 
+// Returns true if `path` is a canonical Gemini Enterprise side-panel path
+// (`/side-panel` or `<prefix>/side-panel`).
+bool IsSidePanelPath(std::string_view path);
+
 // Rewrites standalone Gemini Enterprise landing URLs (e.g.
 // `/[<location>/]home/cid/<id>` or `/[work/][.../]cid/<id>`) to their
 // side-panel equivalents and strips a trailing slash from `.../side-panel/`

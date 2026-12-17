@@ -173,9 +173,13 @@ bool GlicGuestNavigationThrottle::MaybeCanonicalizeGuestNavigation(
   if (!IsOriginAllowedGlicApi(url::Origin::Create(url), profile)) {
     return false;
   }
-  const GURL canonical_url =
-      GetGlicProviderSpec(profile).CanonicalizeGuestNavigationUrl(url);
-  if (!canonical_url.is_valid() || canonical_url == url) {
+  const GlicProviderSpec& spec = GetGlicProviderSpec(profile);
+  const GURL canonical_url = spec.CanonicalizeGuestNavigationUrl(url);
+  if (!canonical_url.is_valid()) {
+    return false;
+  }
+  if (canonical_url == url &&
+      !spec.ShouldRestoreGuestQueryParams(canonical_url)) {
     return false;
   }
 

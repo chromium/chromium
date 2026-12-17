@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
@@ -35,14 +36,25 @@ constexpr std::string_view kWorkMountSegment = "work";
 constexpr std::string_view kGeminiEnterpriseMountSegment = "gemini-enterprise";
 constexpr std::string_view kUserMountSegment = "u";
 
-// Returns the client type for bare `/side-panel` from `host`. Kept separate
-// from `GetGeicSkillsPath()`'s `kGeminiAtWorkHostDefaultMounts` because
-// `SkillsUrl()` intentionally treats only `gemini.cloud.google` and
-// `gemini.google.com` as mountless/work hosts (preserving `/r/skills` on
-// `enterprise.gemini.{google.com,cloud.google}`), whereas bare `/side-panel`
-// routes root catch-all hosts (`enterprise.gemini.{google.com,cloud.google}`,
-// `gemini.cloud.google`) to Gemini Agent and `gemini.google.com` away from GE
-// Classic.
+// Returns true for single-label pre-production enterprise hosts such as
+// `enterprise-autopush.gemini.google.com`.
+bool IsPreProductionEnterpriseGoogleComHost(std::string_view host) {
+  static constexpr std::string_view kPrefix = "enterprise-";
+  static constexpr std::string_view kSuffix = ".gemini.google.com";
+  if (host.size() <= kPrefix.size() + kSuffix.size() ||
+      !host.starts_with(kPrefix) || !host.ends_with(kSuffix)) {
+    return false;
+  }
+  std::string_view label = host.substr(
+      kPrefix.size(), host.size() - kPrefix.size() - kSuffix.size());
+  return label.find('.') == std::string_view::npos;
+}
+
+// Returns the client type for bare `/side-panel` from `host`. Root catch-all
+// enterprise hosts (`enterprise.gemini.{google.com,cloud.google}`,
+// `enterprise-<env>.gemini.google.com`, and `gemini.cloud.google`) serve Gemini
+// Agent at bare `/side-panel`; `gemini.google.com` routes away from GE Classic;
+// remaining hosts default to GE Classic.
 GeicGuestClientType GetBareSidePanelClientType(std::string_view host) {
   static constexpr auto kBareSidePanelClientTypes =
       base::MakeFixedFlatMap<std::string_view, GeicGuestClientType>({
@@ -54,6 +66,9 @@ GeicGuestClientType GetBareSidePanelClientType(std::string_view host) {
   if (const GeicGuestClientType* client_type =
           base::FindOrNull(kBareSidePanelClientTypes, host)) {
     return *client_type;
+  }
+  if (IsPreProductionEnterpriseGoogleComHost(host)) {
+    return GeicGuestClientType::kGeminiAgent;
   }
   return GeicGuestClientType::kClassic;
 }
@@ -197,6 +212,38 @@ GURL FinalizeGuestUrl(const UnwrappedGuestUrl& unwrapped) {
   return guest_url;
 }
 
+// Returns the default mount path prefix (`""` or `"work"`) for identity-routed
+// enterprise hosts whose bare mount root serves the side panel, or
+// `std::nullopt` for hosts that use classic paths or arbitrary custom hosts.
+std::optional<std::string_view> GetDefaultEnterpriseMount(
+    std::string_view host) {
+  static constexpr auto kRootMountedHosts =
+      base::MakeFixedFlatSet<std::string_view>({
+          "enterprise.gemini.cloud.google",
+          "enterprise.gemini.google.com",
+      });
+  if (kRootMountedHosts.contains(host) ||
+      IsPreProductionEnterpriseGoogleComHost(host)) {
+    return "";
+  }
+
+  static constexpr auto kWorkMountedHosts =
+      base::MakeFixedFlatSet<std::string_view>({
+          "gemini-autopush.corp.cloud.google",
+          "gemini-autopush.corp.google.com",
+          "gemini-preprod.corp.cloud.google",
+          "gemini-preprod.corp.google.com",
+          "gemini-staging.corp.cloud.google",
+          "gemini-staging.corp.google.com",
+          "gemini.cloud.google",
+          "gemini.google.com",
+      });
+  if (kWorkMountedHosts.contains(host)) {
+    return "work";
+  }
+  return std::nullopt;
+}
+
 std::string GetGeicSkillsPath(const GURL& url,
                               std::string_view config_id_query) {
   // Transforms `/side-panel?configId=<configId>` into
@@ -214,16 +261,16 @@ std::string GetGeicSkillsPath(const GURL& url,
     return base::StrCat({cid_prefix, "/customize/skills"});
   }
 
-  // Default mount path prefix for known Gemini at Work hosts.
-  constexpr auto kGeminiAtWorkHostDefaultMounts =
-      base::MakeFixedFlatMap<std::string_view, std::string_view>({
-          {"gemini.cloud.google", ""},
-          {"gemini.google.com", "work"},
-      });
-  const std::string_view* default_mount =
-      base::FindOrNull(kGeminiAtWorkHostDefaultMounts, url.host());
+  // Default mount path prefix for identity-routed enterprise hosts. Note that
+  // `gemini.cloud.google` uses `""` for Skills fallback compatibility while its
+  // enterprise guest mount is `/work`.
+  std::optional<std::string_view> default_mount =
+      GetDefaultEnterpriseMount(url.host());
+  if (url.host() == "gemini.cloud.google") {
+    default_mount = "";
+  }
   // Transforms any other path into `/r/skills`.
-  if (!default_mount) {
+  if (!default_mount.has_value()) {
     return "/r/skills";
   }
 
@@ -266,6 +313,10 @@ GURL RemoveIgnoredGuestUrlKeyQueryParams(GURL url) {
 }
 
 }  // namespace
+
+bool IsSidePanelPath(std::string_view path) {
+  return path.ends_with(kSidePanelPath);
+}
 
 GURL CanonicalizeGuestUrl(const GURL& input_url) {
   if (!input_url.is_valid()) {
@@ -327,6 +378,27 @@ GURL CanonicalizeGuestUrl(const GURL& input_url) {
     GURL::Replacements replacements;
     replacements.SetPathStr(path.substr(0, path.size() - 1));
     return input_url.ReplaceComponents(replacements);
+  }
+
+  // Rewrite bare mount root paths on identity-routed enterprise hosts (never
+  // classic hosts such as `business.gemini.google` or consumer roots on
+  // `gemini.{google.com,cloud.google}`) to `<mount>/side-panel`.
+  if (std::optional<std::string_view> default_mount =
+          GetDefaultEnterpriseMount(input_url.host())) {
+    static const base::NoDestructor<re2::RE2> kRootMountedPattern(
+        R"(^((?:/work)?(?:/u/\d+)?)/?$)");
+    static const base::NoDestructor<re2::RE2> kWorkMountedPattern(
+        R"(^(/work(?:/u/\d+)?)/?$)");
+    const re2::RE2& pattern =
+        default_mount->empty() ? *kRootMountedPattern : *kWorkMountedPattern;
+    std::string_view mount_base;
+    if (re2::RE2::FullMatch(path, pattern, &mount_base)) {
+      const std::string side_panel_path =
+          base::StrCat({mount_base, kSidePanelPath});
+      GURL::Replacements replacements;
+      replacements.SetPathStr(side_panel_path);
+      return input_url.ReplaceComponents(replacements);
+    }
   }
 
   return input_url;
