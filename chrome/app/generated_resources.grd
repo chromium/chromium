@@ -8699,8 +8699,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_REOPENED" desc="Confirmation label shown briefly on a row in the Recently Closed widget on the New Tab Page right after the user clicks to reopen it.">
         Reopened
       </message>
-      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE" desc="Title for the Chrome shortcuts module on the New Tab Page.">
-        Chrome shortcuts
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE" desc="Title for the Chrome tools module on the New Tab Page, which provides quick access to Chrome pages such as Bookmarks, Reading list, Recent tabs, and History.">
+        Chrome tools
       </message>
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_BOOKMARKS" desc="Label for the Bookmarks tile in the Chrome shortcuts module on the New Tab Page.">
         Bookmarks
@@ -8720,8 +8720,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_PASSWORDS" desc="Label for the Passwords tile in the Chrome shortcuts module on the New Tab Page.">
         Passwords
       </message>
-      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_EDIT" desc="Label for the button and dialog title that let the user choose which shortcuts appear in the Chrome shortcuts module on the New Tab Page.">
-        Edit shortcuts
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_EDIT" desc="Label for the button and dialog title that let the user choose which tools appear in the Chrome tools module on the New Tab Page.">
+        Edit tools
       </message>
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_RESET" desc="Label for the button in the Chrome shortcuts edit dialog that restores the default shortcuts.">
         Reset
