@@ -43,9 +43,11 @@ source_set("action_chips") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/app:generated_resources",
     "//chrome/app:generated_resources_grit",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser/autocomplete",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/contextual_search",
@@ -54,6 +56,7 @@ source_set("action_chips") {
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
     "//chrome/common",
+    "//components/application_locale_storage",
     "//components/contextual_search:public",
     "//components/feature_engagement/public",
     "//components/omnibox/browser",
@@ -97,6 +100,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui:test_support",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
     "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_scoped_utils",
     "//components/contextual_search:prefs",
     "//components/omnibox/browser:fusebox_action_mojo_test_utils",
     "//components/omnibox/browser:test_support",

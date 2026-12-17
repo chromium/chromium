@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/scoped_browser_locale.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
@@ -146,6 +147,43 @@ TEST_F(NtpLoadTimeDataTest, BrowserPromosEnabledByDefault) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_EQ(dict.FindBool("browserPromosEnabled"), !BUILDFLAG(IS_ANDROID));
+}
+
+TEST_F(NtpLoadTimeDataTest,
+       SmallActionChipsEnabledDependsOnLocaleAndOverrides) {
+  for (const char* launched_locale : {"en-US", "en-GB"}) {
+    ScopedBrowserLocale locale(launched_locale);
+    base::DictValue dict = ntp::BuildLoadTimeData(
+        profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(dict.FindBool("ntpSmallActionChipsEnabled"), true)
+        << launched_locale;
+  }
+
+  {
+    ScopedBrowserLocale locale("fr");
+    base::DictValue dict = ntp::BuildLoadTimeData(
+        profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(dict.FindBool("ntpSmallActionChipsEnabled"), false);
+  }
+
+  {
+    ScopedBrowserLocale locale("fr");
+    base::test::ScopedFeatureList feature_list(
+        ntp_features::kNtpScaledActionChipsSmall);
+    base::DictValue dict = ntp::BuildLoadTimeData(
+        profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(dict.FindBool("ntpSmallActionChipsEnabled"), true);
+  }
+
+  {
+    ScopedBrowserLocale locale("en-US");
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        ntp_features::kNtpScaledActionChipsSmall);
+    base::DictValue dict = ntp::BuildLoadTimeData(
+        profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(dict.FindBool("ntpSmallActionChipsEnabled"), false);
+  }
 }
 
 TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {

@@ -13,13 +13,14 @@
 #include <vector>
 
 #include "base/functional/bind_internal.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/fake_tab_id_generator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/remote_suggestions_service_simple.h"
 #include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/scoped_browser_locale.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/in_memory_url_index.h"
@@ -362,9 +364,15 @@ class TabFixture {
 // The fixture to initialize the environment. The fields in this class
 // usually do not have to be touched in each test case.
 class EnvironmentFixture {
+ public:
+  explicit EnvironmentFixture(std::string locale = "en-US")
+      : scoped_locale_(std::move(locale)) {}
+
+ private:
   // private since there is no reason to make them accessible.
   content::BrowserTaskEnvironment env;
   content::RenderViewHostTestEnabler rvh_test_enabler;
+  ScopedBrowserLocale scoped_locale_;
 };
 
 // A fixture to set up the unit under test.
@@ -1101,8 +1109,9 @@ TEST(ActionChipGeneratorTest, NewEndpointOptOutFallsBackToStaticOnFailure) {
 
 std::vector<ActionChipPtr> GenerateActionChipsForEmptyRemoteResponse(
     const std::vector<base::test::FeatureRefAndParams>& enabled_features = {},
-    const std::vector<base::test::FeatureRef>& disabled_features = {}) {
-  EnvironmentFixture env;
+    const std::vector<base::test::FeatureRef>& disabled_features = {},
+    std::string locale = "en-US") {
+  EnvironmentFixture env(std::move(locale));
   base::HistogramTester histogram_tester;
   const GURL page_url("https://www.google.com/");
   const std::u16string page_title(u"Google");
@@ -1159,6 +1168,32 @@ TEST(ActionChipGeneratorTest,
                                     ntp_features::kNtpScaledActionChipsSmall}),
       ElementsAre(Eq(std::cref(GetStaticStarterChip())),
                   Eq(std::cref(GetStaticImageGenerationChip()))));
+}
+
+TEST(ActionChipGeneratorTest,
+     NewEndpointEmptyResponseFallsBackToStaticChipsByLocale) {
+  // Default en-GB uses scaled generators.
+  EXPECT_THAT(
+      GenerateActionChipsForEmptyRemoteResponse(/*enabled_features=*/{},
+                                                /*disabled_features=*/{},
+                                                /*locale=*/"en-GB"),
+      ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
+
+  // Non-en-US/en-GB defaults to pre-scaled generators.
+  EXPECT_THAT(
+      GenerateActionChipsForEmptyRemoteResponse(/*enabled_features=*/{},
+                                                /*disabled_features=*/{},
+                                                /*locale=*/"fr"),
+      ElementsAre(Eq(std::cref(GetStaticStarterChip())),
+                  Eq(std::cref(GetStaticImageGenerationChip()))));
+
+  // Explicit enable override works in non-en-US/en-GB locales.
+  EXPECT_THAT(
+      GenerateActionChipsForEmptyRemoteResponse(
+          /*enabled_features=*/{{ntp_features::kNtpScaledActionChips, {}}},
+          /*disabled_features=*/{},
+          /*locale=*/"fr"),
+      ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest, NewEndpointParseErrorFallsBackToStaticChips) {
@@ -1411,6 +1446,56 @@ TEST(ActionChipGeneratorTest, GenerateDynamicChipsWithSmallActionChipsEnabled) {
 
   // Capped at 6 by default kNtpMaxSmallChips limit.
   EXPECT_EQ(actual.size(), 6u);
+}
+
+TEST(ActionChipGeneratorTest, GenerateDynamicChipsMaxCountDependsOnLocale) {
+  auto run_with_locale = [](std::string locale, bool override_enable_small) {
+    EnvironmentFixture env(std::move(locale));
+    GeneratorFixture generator_fixture;
+
+    EXPECT_CALL(generator_fixture.mock_service(),
+                GetActionChipSuggestions(Eq(std::nullopt), Eq(std::nullopt), _,
+                                         _, _, _))
+        .WillOnce(WithArg<5>(
+            [&](base::OnceCallback<void(RemoteSuggestionsServiceSimple::
+                                            ActionChipSuggestionsResult&&)>
+                    callback) {
+              SearchSuggestionParser::SuggestResults suggestions;
+              for (int i = 1; i <= 7; ++i) {
+                suggestions.push_back(CreateSuggestion({
+                    .group_id = omnibox::GROUP_AI_MODE_CREATE_IMAGE_ACTION,
+                    .icon_type = omnibox::SuggestTemplateInfo::BANANA,
+                    .match_contents = base::StringPrintf("chip %d", i),
+                    .annotation = "",
+                    .suggestion =
+                        base::ASCIIToUTF16(base::StringPrintf("Query %d", i)),
+                    .preselected_tool = omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                }));
+              }
+              std::move(callback).Run(std::move(suggestions));
+              return nullptr;
+            }));
+
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {ntp_features::kNtpNextFeatures,
+         {{ntp_features::kNtpNextShowStaticTextParam.name, "false"}}}};
+    if (override_enable_small) {
+      enabled.push_back({ntp_features::kNtpScaledActionChipsSmall, {}});
+    }
+    base::test::ScopedFeatureList list;
+    list.InitWithFeaturesAndParameters(enabled, {});
+
+    base::RunLoop run_loop;
+    std::vector<ActionChipPtr> actual;
+    generator_fixture.GenerateActionChips(std::nullopt, run_loop, actual);
+    run_loop.Run();
+    return actual.size();
+  };
+
+  EXPECT_EQ(run_with_locale("en-US", /*override_enable_small=*/false), 6u);
+  EXPECT_EQ(run_with_locale("en-GB", /*override_enable_small=*/false), 6u);
+  EXPECT_EQ(run_with_locale("fr", /*override_enable_small=*/false), 3u);
+  EXPECT_EQ(run_with_locale("fr", /*override_enable_small=*/true), 6u);
 }
 
 TEST(ActionChipGeneratorTest, ParsesAimActionCorrectly) {

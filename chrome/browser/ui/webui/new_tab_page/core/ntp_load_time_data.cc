@@ -834,9 +834,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("addTabUploadDelayOnActionChipClick",
            add_tab_upload_delay_on_action_chip_click);
   dict.Set("actionChipsEnabled", action_chips::AreActionChipsEligible(profile));
-  dict.Set(
-      "ntpSmallActionChipsEnabled",
-      base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall));
+  dict.Set("ntpSmallActionChipsEnabled",
+           action_chips::IsScaledActionChipsSmallEnabled());
   dict.Set(
       "ntpSmallActionChipsUncappedWidthEnabled",
       base::FeatureList::IsEnabled(
