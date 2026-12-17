@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -299,9 +300,34 @@ public class LocationBarNavigatorUnitTest {
     }
 
     @Test
+    public void testLoadUrl_openInNewWindow_offTheRecord() {
+        doReturn(mTab).when(mLocationBarDataProvider).getTab();
+        doReturn(mActivity).when(mTab).getContext();
+        doReturn(1).when(mTab).getParentId();
+        doReturn(true).when(mTab).isOffTheRecord();
+        TabModel otrTabModel = mock(TabModel.class);
+        doReturn(otrTabModel).when(mTabModelSelector).getModel(true);
+
+        mNavigator.loadUrl(
+                new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)
+                        .setOpenInNewWindow(true)
+                        .build());
+
+        verify(mTabModelSelector).getModel(true);
+        verify(otrTabModel).addObserver(any());
+        verify(mMultiInstanceOrchestrator)
+                .openUrlInOtherWindow(
+                        eq(mActivity),
+                        any(),
+                        eq(1),
+                        /* preferNew= */ eq(true),
+                        /* isIncognito= */ eq(true));
+    }
+
+    @Test
     public void testLoadUrl_openInNewTab() {
         doReturn(mTab).when(mLocationBarDataProvider).getTab();
-        doReturn(false).when(mTab).isIncognitoBranded();
+        doReturn(false).when(mTab).isOffTheRecord();
 
         mNavigator.loadUrl(
                 new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)
@@ -322,9 +348,28 @@ public class LocationBarNavigatorUnitTest {
     }
 
     @Test
+    public void testLoadUrl_openInNewTab_offTheRecord() {
+        doReturn(mTab).when(mLocationBarDataProvider).getTab();
+        doReturn(true).when(mTab).isOffTheRecord();
+        TabModel otrTabModel = mock(TabModel.class);
+        doReturn(otrTabModel).when(mTabModelSelector).getModel(true);
+
+        mNavigator.loadUrl(
+                new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)
+                        .setOpenInNewTab(/* openInNewTab= */ true)
+                        .build());
+
+        verify(mTabModelSelector).getModel(true);
+        verify(otrTabModel).addObserver(any());
+        verify(mTabModelSelector)
+                .openNewTab(
+                        any(), eq(TabLaunchType.FROM_OMNIBOX), eq(mTab), /* incognito= */ eq(true));
+    }
+
+    @Test
     public void testLoadUrl_openInBackground() {
         doReturn(mTab).when(mLocationBarDataProvider).getTab();
-        doReturn(false).when(mTab).isIncognitoBranded();
+        doReturn(false).when(mTab).isOffTheRecord();
 
         mNavigator.loadUrl(
                 new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)

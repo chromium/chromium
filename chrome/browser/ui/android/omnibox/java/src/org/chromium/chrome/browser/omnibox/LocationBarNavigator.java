@@ -199,7 +199,7 @@ class LocationBarNavigator {
             // observer in time to receive the call to loadUrl, which happens synchronously in the
             // flow of openNewTab/openUrlInOtherWindow.
             if (tabModelSelector != null) {
-                TabModel tabModel = tabModelSelector.getModel(currentTab.isIncognitoBranded());
+                TabModel tabModel = tabModelSelector.getModel(currentTab.isOffTheRecord());
                 TabModelObserver modelObserver =
                         new TabModelObserver() {
                             @Override
@@ -222,7 +222,7 @@ class LocationBarNavigator {
                                         loadUrlParams,
                                         currentTab.getParentId(),
                                         /* preferNew= */ true,
-                                        currentTab.isIncognitoBranded());
+                                        currentTab.isOffTheRecord());
             }
         } else if (omniboxLoadUrlParams.openInNewTab && tabModelSelector != null) {
             @TabLaunchType
@@ -232,7 +232,7 @@ class LocationBarNavigator {
                             : TabLaunchType.FROM_OMNIBOX;
             Tab parentTab = omniboxLoadUrlParams.openInBackground ? null : currentTab;
             tabModelSelector.openNewTab(
-                    loadUrlParams, launchType, parentTab, currentTab.isIncognitoBranded());
+                    loadUrlParams, launchType, parentTab, currentTab.isOffTheRecord());
             processed = true;
         }
         if (!processed) {
