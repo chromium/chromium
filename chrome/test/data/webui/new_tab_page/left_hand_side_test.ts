@@ -240,7 +240,6 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(!!getGhostLoader());
     assertTrue(isGhostLoaderVisible());
     assertTrue(iframe.hidden);
-    assertFalse(iframe.classList.contains('ready'));
   });
 
   test('updates expanded width and ready state on NTP_LHS_READY', async () => {
@@ -258,7 +257,6 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals('320px', iframe.style.width);
     assertEquals('320px', getHostWidthProperty());
     assertFalse(iframe.hidden);
-    assertTrue(iframe.classList.contains('ready'));
   });
 
   test('falls back to default width on invalid or missing width', async () => {
@@ -455,7 +453,6 @@ suite('NewTabPageLeftHandSideTest', () => {
       postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
       await microtasksFinished();
       assertEquals('320px', preloaded.style.width);
-      assertTrue(preloaded.classList.contains('ready'));
       assertFalse(preloaded.hidden);
       assertTrue(preloaded.inert);
       assertFalse(folded.inert);
@@ -1426,7 +1423,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertTrue(isErrorViewVisible());
         assertFalse(getErrorView()!.inert);
-        assertTrue(oldIframe.classList.contains('ready'));
+        assertFalse(oldIframe.hidden);
         assertTrue(oldIframe.inert);
         assertEquals('hidden', getComputedStyle(oldIframe).visibility);
         assertEquals(

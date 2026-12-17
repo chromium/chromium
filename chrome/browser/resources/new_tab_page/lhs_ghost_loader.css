@@ -12,9 +12,6 @@
 
 /* NTP: stands in for lhspanel/lhs_panel.scss &Panel. */
 :host {
-  /* TODO(crbug.com/570203672): Remove this comment and the fallback colors
-   * once crrev.com/c/8687239 defines these colors. Until then, Search
-   * defaults apply. */
   --aim-loading-bar-base-color:
       var(--color-new-tab-page-threads-rail-loader-base);
   --aim-loading-bar-highlight-color:
@@ -32,15 +29,9 @@
 .ghost-icon,
 .ghost-label,
 .ghost-wordmark {
-  background: var(--aim-loading-bar-base-color, #e4e7ee);
+  background: var(--aim-loading-bar-base-color);
   overflow: hidden;
   position: relative;
-}
-
-:host([is-dark]) .ghost-icon,
-:host([is-dark]) .ghost-label,
-:host([is-dark]) .ghost-wordmark {
-  background: var(--aim-loading-bar-base-color, #25262e);
 }
 
 /* NTP: size from AIRY_ICON_SIZE in lhspanel/consts.tsx. */
@@ -141,11 +132,7 @@
   position: relative;
   overflow: hidden;
   width: var(--loading-bar-width, 100%);
-  background: var(--aim-loading-bar-base-color, #e4e7ee);
-}
-
-:host([is-dark]) .ghost-line {
-  background: var(--aim-loading-bar-base-color, #25262e);
+  background: var(--aim-loading-bar-base-color);
 }
 
 /* Search: loadingbar/loading_bar.scss &Gradient */
@@ -158,20 +145,9 @@
   background: linear-gradient(
     110deg,
     transparent 0%,
-    var(--aim-loading-bar-base-color, #e4e7ee) 20%,
-    var(--aim-loading-bar-highlight-color, #f2f3f5) 50%,
-    var(--aim-loading-bar-base-color, #e4e7ee) 80%,
-    transparent 100%
-  );
-}
-
-:host([is-dark]) .ghost-shimmer {
-  background: linear-gradient(
-    110deg,
-    transparent 0%,
-    var(--aim-loading-bar-base-color, #25262e) 20%,
-    var(--aim-loading-bar-highlight-color, #33394d) 50%,
-    var(--aim-loading-bar-base-color, #25262e) 80%,
+    var(--aim-loading-bar-base-color) 20%,
+    var(--aim-loading-bar-highlight-color) 50%,
+    var(--aim-loading-bar-base-color) 80%,
     transparent 100%
   );
 }

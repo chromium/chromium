@@ -106,16 +106,10 @@ export class LhsGhostLoaderElement extends CrLitElement {
   static override get properties() {
     return {
       hideLogo: {type: Boolean},
-      isDark: {
-        type: Boolean,
-        reflect: true,
-      },
     };
   }
 
   accessor hideLogo: boolean = false;
-  // Selects the dark fallback colors in lhs_ghost_loader.css.
-  accessor isDark: boolean = false;
   protected readonly ghostLoadingBars_: GhostLoadingBar[] = GHOST_LOADING_BARS;
   protected readonly shimmerDelaysMs_: GhostShimmerDelays =
       GHOST_SHIMMER_DELAYS;
