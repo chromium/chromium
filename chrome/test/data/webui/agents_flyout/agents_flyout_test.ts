@@ -72,44 +72,69 @@ suite('AgentsFlyoutApp', function() {
 
   test('NoAgents', async function() {
     await createApp([]);
-    assertTrue(!!app.shadowRoot.querySelector('#header'));
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
-    assertFalse(!!app.shadowRoot.querySelector('#shortcuts'));
   });
 
-  test('RendersConversationsAndShortcuts', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-    await createApp([createAgent({
-      conversations: [
-        createConversation({status: ConversationStatus.kOngoing}),
-        createConversation({status: ConversationStatus.kNeedsHumanInput}),
-        createConversation(
-            {status: ConversationStatus.kFinished, unseen: true}),
-        createConversation({status: ConversationStatus.kFailed, unseen: true}),
-      ],
-      shortcuts:
-          [{id: 'first', title: 'First'}, {id: 'second', title: 'Second'}],
-    })]);
-
-    const statuses = app.shadowRoot.querySelectorAll('.conversation .status');
-    assertEquals(4, statuses.length);
-    const expected: Array<[string, string]> = [
-      ['ongoing', 'statusOngoing'],
-      ['needs-human-input', 'statusNeedsHumanInput'],
-      ['finished', 'statusFinished'],
-      ['failed', 'statusFailed'],
+  function createConversationsWithEveryStatus(): Conversation[] {
+    return [
+      createConversation({status: ConversationStatus.kOngoing}),
+      createConversation({status: ConversationStatus.kNeedsHumanInput}),
+      createConversation({status: ConversationStatus.kFinished, unseen: true}),
+      createConversation({status: ConversationStatus.kFailed, unseen: true}),
     ];
-    for (const [i, [className, label]] of expected.entries()) {
-      assertTrue(statuses[i]!.classList.contains(className));
-      assertEquals(
-          loadTimeData.getString(label),
-          statuses[i]!.getAttribute('aria-label'));
-    }
+  }
 
-    const shortcuts = app.shadowRoot.querySelectorAll('.shortcut');
-    assertEquals(2, shortcuts.length);
-    assertEquals('First', shortcuts[0]!.textContent.trim());
-    assertEquals('Second', shortcuts[1]!.textContent.trim());
+  test('RendersStatusIcons', async function() {
+    await createApp(
+        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+    assertDeepEquals(
+        [
+          'spinner status ongoing',
+          'status needs-human-input',
+          'status finished',
+          'status failed',
+        ],
+        Array.from(
+            app.shadowRoot.querySelectorAll('.conversation .status'),
+            status => status.getAttribute('class')));
+  });
+
+  test('RendersStatusIconNames', async function() {
+    await createApp(
+        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+    assertDeepEquals(
+        [
+          null,
+          'cr:error-filled',
+          'agents-flyout:check-circle-filled',
+          'cr:cancel-filled',
+        ],
+        Array.from(
+            app.shadowRoot.querySelectorAll('.conversation .status'),
+            status => status.getAttribute('icon')));
+  });
+
+  test('RendersStatusLabels', async function() {
+    await createApp(
+        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+    assertDeepEquals(
+        [
+          loadTimeData.getString('statusOngoing'),
+          loadTimeData.getString('statusNeedsHumanInput'),
+          loadTimeData.getString('statusFinished'),
+          loadTimeData.getString('statusFailed'),
+        ],
+        Array.from(
+            app.shadowRoot.querySelectorAll('.conversation .label'),
+            label => label.textContent.trim()));
+  });
+
+  test('HidesStatusIconsFromAccessibility', async function() {
+    await createApp([createAgent()]);
+    assertEquals(
+        'true',
+        app.shadowRoot.querySelector('.conversation .status')!.getAttribute(
+            'aria-hidden'));
   });
 
   test('ScrollsLongConversationList', async function() {
@@ -117,7 +142,6 @@ suite('AgentsFlyoutApp', function() {
     for (let i = 0; i < 30; i++) {
       conversations.push(createConversation({id: `conversation${i}`}));
     }
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     await createApp([createAgent({conversations})]);
 
     const list = app.shadowRoot.querySelector<HTMLElement>('#conversations');
@@ -128,19 +152,8 @@ suite('AgentsFlyoutApp', function() {
     assertTrue(list.scrollHeight > list.clientHeight);
     assertEquals('auto', getComputedStyle(list).overflowY);
 
-    // The header and the shortcuts stay within the flyout, around the list.
     const appRect = app.getBoundingClientRect();
-    const header = app.shadowRoot.querySelector<HTMLElement>('#header');
-    const shortcuts = app.shadowRoot.querySelector<HTMLElement>('#shortcuts');
-    assertTrue(!!header);
-    assertTrue(!!shortcuts);
-    assertTrue(
-        header.getBoundingClientRect().bottom <=
-        list.getBoundingClientRect().top);
-    assertTrue(
-        list.getBoundingClientRect().bottom <=
-        shortcuts.getBoundingClientRect().top);
-    assertTrue(shortcuts.getBoundingClientRect().bottom <= appRect.bottom);
+    assertTrue(list.getBoundingClientRect().bottom <= appRect.bottom);
     assertTrue(appRect.height < 30 * list.firstElementChild!.clientHeight);
   });
 
@@ -170,33 +183,18 @@ suite('AgentsFlyoutApp', function() {
   });
 
   test('RefetchesAndShowsUIWhenVisible', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-    await createApp([createAgent({shortcuts: [{id: 'old', title: 'Old'}]})]);
+    await createApp(
+        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
     await handler.whenCalled('showUI');
-    assertEquals(
-        'Old', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
+    assertDeepEquals(['Old'], getTitles());
 
     handler.reset();
-    handler.setAgents([createAgent({shortcuts: [{id: 'new', title: 'New'}]})]);
+    handler.setAgents(
+        [createAgent({conversations: [createConversation({title: 'New'})]})]);
     document.dispatchEvent(new Event('visibilitychange'));
     await handler.whenCalled('getAgents');
     await handler.whenCalled('showUI');
-    assertEquals(
-        'New', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
-  });
-
-  test('SelectsAgentByExtensionId', async function() {
-    setExtensionId('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-
-    await createApp([
-      createAgent({shortcuts: [{id: 'a', title: 'A'}]}),
-      createAgent({
-        extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        shortcuts: [{id: 'b', title: 'B'}],
-      }),
-    ]);
-    assertEquals(
-        'B', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
+    assertDeepEquals(['New'], getTitles());
   });
 
   test('ShowsNoAgentForUnknownExtensionId', async function() {
@@ -207,7 +205,6 @@ suite('AgentsFlyoutApp', function() {
       createAgent({extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}),
     ]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
-    assertFalse(!!app.shadowRoot.querySelector('#shortcuts'));
   });
 
   test('ShowsOnlySelectedAgentConversations', async function() {
@@ -317,84 +314,23 @@ suite('AgentsFlyoutApp', function() {
         ['New', 'Also new', 'Old', 'No date', 'Invalid date'], getTitles());
   });
 
-  test('OmitsEmptyLists', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-    await createApp([createAgent({shortcuts: []})]);
-    assertTrue(!!app.shadowRoot.querySelector('#conversations'));
-    assertFalse(!!app.shadowRoot.querySelector('#shortcuts'));
-
-    app.remove();
-    handler.reset();
+  test('OmitsEmptyConversationList', async function() {
     await createApp([createAgent({conversations: []})]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
-    assertTrue(!!app.shadowRoot.querySelector('#shortcuts'));
   });
 
-  test('FormatsDates', async function() {
-    const today = new Date();
-    const otherDay = new Date(2020, 0, 15, 10, 30);
-    await createApp([createAgent({
-      conversations: [
-        createConversation({lastActivityTime: today}),
-        createConversation({lastActivityTime: otherDay}),
-      ],
-    })]);
-
-    const dates = app.shadowRoot.querySelectorAll('.date');
-    assertEquals(2, dates.length);
-    assertEquals(
-        today.toLocaleTimeString(
-            undefined, {hour: 'numeric', minute: '2-digit'}),
-        dates[0]!.textContent.trim());
-    assertEquals(
-        otherDay.toLocaleDateString(
-            undefined, {month: 'short', day: 'numeric'}),
-        dates[1]!.textContent.trim());
-  });
-
-  test('HidesInvalidDates', async function() {
-    await createApp([createAgent({
-      conversations: [
-        // The browser leaves the time unset if it is null or infinite.
-        createConversation({lastActivityTime: null}),
-        // An invalid Date.
-        createConversation({lastActivityTime: new Date(NaN)}),
-      ],
-    })]);
-    assertEquals(2, app.shadowRoot.querySelectorAll('.conversation').length);
-    assertEquals(0, app.shadowRoot.querySelectorAll('.date').length);
-  });
-
-  test('ClickingHeaderButtonsNotifiesHandler', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-    await createApp([createAgent()]);
-    app.shadowRoot.querySelector<HTMLElement>('#newConversation')!.click();
-    assertEquals(
-        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-        await handler.whenCalled('newConversation'));
-    app.shadowRoot.querySelector<HTMLElement>('#chatAboutTab')!.click();
-    assertEquals(
-        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-        await handler.whenCalled('chatAboutTab'));
-  });
-
-  test('ClickingItemsNotifiesHandler', async function() {
+  test('ClickingConversationNotifiesHandler', async function() {
     setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     await createApp([createAgent({
       conversations: [
         createConversation({id: 'c1'}),
         createConversation({id: 'c2'}),
       ],
-      shortcuts: [{id: 's1', title: 'S1'}, {id: 's2', title: 'S2'}],
     })]);
     app.shadowRoot.querySelectorAll<HTMLElement>('.conversation')[1]!.click();
     assertDeepEquals(
         ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'c2'],
         await handler.whenCalled('openConversation'));
-    app.shadowRoot.querySelectorAll<HTMLElement>('.shortcut')[0]!.click();
-    assertDeepEquals(
-        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 's1'],
-        await handler.whenCalled('openShortcut'));
   });
 
   test('ClickingConversationNotifiesHandlerWithItsAgent', async function() {
@@ -414,28 +350,12 @@ suite('AgentsFlyoutApp', function() {
         await handler.whenCalled('openConversation'));
   });
 
-  test('ClickingWithoutAgentDoesNothing', async function() {
-    await createApp([]);
-    app.shadowRoot.querySelector<HTMLElement>('#newConversation')!.click();
-    app.shadowRoot.querySelector<HTMLElement>('#chatAboutTab')!.click();
-    await microtasksFinished();
-    assertEquals(0, handler.getCallCount('newConversation'));
-    assertEquals(0, handler.getCallCount('chatAboutTab'));
-  });
-
   test('RendersUntrustedStringsAsText', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     const markup = '<img src="x" onerror="alert(1)">';
-    await createApp([createAgent({
-      conversations: [createConversation({title: markup, subtitle: markup})],
-      shortcuts: [{id: 'markup', title: markup}],
-    })]);
+    await createApp(
+        [createAgent({conversations: [createConversation({title: markup})]})]);
     assertEquals(
         markup, app.shadowRoot.querySelector('.title')!.textContent.trim());
-    assertEquals(
-        markup, app.shadowRoot.querySelector('.subtitle')!.textContent.trim());
-    assertEquals(
-        markup, app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
     assertFalse(!!app.shadowRoot.querySelector('img'));
   });
 });

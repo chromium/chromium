@@ -4,118 +4,107 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=//resources/cr_elements/cr_spinner_style_lit.css.js
+ * #include=cr-spinner-style-lit
  * #css_wrapper_metadata_end */
 
 :host {
+  /* TODO(crbug.com/597891133): Replace the hardcoded placeholder amber
+   * colors (here and in dark mode below) with a theme color token once one
+   * exists. */
+  --agents-flyout-needs-input-color: #f9ab00;
   color: var(--color-sys-on-surface);
   display: block;
   font-size: 13px;
   width: 320px;
 }
 
-#header {
-  display: flex;
-  gap: 8px;
-  padding: 12px;
-}
-
-#header:not(:last-child) {
-  border-bottom: 1px solid var(--color-sys-divider);
-}
-
-#header cr-button {
-  flex: 1;
-}
-
-ul {
-  list-style: none;
-  margin: 0;
-  padding: 8px 0;
+@media (prefers-color-scheme: dark) {
+  :host {
+    --agents-flyout-needs-input-color: #fdd663;
+  }
 }
 
 /* An agent can provide many conversations. Scroll them rather than letting the
  * flyout grow, since a flyout taller than the space below its anchor is
- * repositioned over the anchor. The header and shortcuts stay visible. */
+ * repositioned over the anchor. */
 #conversations {
+  list-style: none;
+  margin: 0;
   max-height: 320px;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-#conversations + #shortcuts {
-  border-top: 1px solid var(--color-sys-divider);
-}
-
-.conversation,
-.shortcut {
-  cursor: pointer;
-}
-
-.conversation:hover,
-.shortcut:hover {
-  background: var(--color-sys-state-hover);
+  padding: 12px 0;
 }
 
 .conversation {
   align-items: flex-start;
+  cursor: pointer;
   display: flex;
-  gap: 12px;
-  padding: 8px 16px;
+  gap: 16px;
+  padding: 8px 20px;
+}
+
+.conversation:hover {
+  background: var(--color-sys-state-hover);
 }
 
 .status {
-  border: 2px solid var(--color-sys-on-surface-subtle);
-  border-radius: 50%;
-  box-sizing: border-box;
+  --iron-icon-height: 20px;
+  --iron-icon-width: 20px;
   flex-shrink: 0;
-  height: 14px;
-  margin-top: 2px;
-  width: 14px;
 }
 
-.status.ongoing {
-  border-color: var(--color-sys-primary);
-  border-inline-end-color: transparent;
+.status.finished {
+  color: var(--color-sys-primary);
 }
 
 .status.needs-human-input {
-  background: var(--color-sys-primary);
-  border-color: var(--color-sys-primary);
+  color: var(--agents-flyout-needs-input-color);
 }
 
 .status.failed {
-  border-color: var(--color-sys-error);
+  color: var(--color-sys-error);
+}
+
+.status.ongoing {
+  --cr-spinner-color: var(--color-sys-primary);
+  --cr-spinner-size: 16px;
+  margin: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status.ongoing {
+    background-color: transparent;
+    border: 2px solid var(--color-sys-primary);
+    border-radius: 50%;
+    box-sizing: border-box;
+    mask-image: none;
+  }
 }
 
 .text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
 .title {
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
 }
 
-/* Agent-provided strings can be arbitrarily long, so truncate them to a
- * single line. */
+.label {
+  color: var(--color-sys-on-surface-subtle);
+  line-height: 20px;
+}
+
 .title,
-.subtitle,
-.shortcut {
+.label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.subtitle,
-.date {
-  color: var(--color-sys-on-surface-subtle);
-  font-size: 12px;
-}
-
-.date {
-  flex-shrink: 0;
-}
-
-.shortcut {
-  padding: 6px 16px;
 }

@@ -3,15 +3,16 @@
 // found in the LICENSE file.
 
 import '/strings.m.js';
-import '//resources/cr_elements/cr_button/cr_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
+import '//resources/cr_elements/icons.html.js';
+import './icons.html.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
-import {assert, assertNotReachedCase} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import type {Agent} from './agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from './agents_flyout.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -33,12 +34,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
 
   static override get properties() {
     return {
-      agent_: {type: Object},
       conversations_: {type: Array},
     };
   }
 
-  protected accessor agent_: Agent|null = null;
   protected accessor conversations_: FlyoutConversation[] = [];
 
   private eventTracker_: EventTracker = new EventTracker();
@@ -58,10 +57,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     // again whenever the page becomes visible.
     this.eventTracker_.add(document, 'visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        this.fetchAgent_();
+        this.fetchConversations_();
       }
     });
-    this.fetchAgent_();
+    this.fetchConversations_();
   }
 
   override disconnectedCallback() {
@@ -69,7 +68,7 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     this.eventTracker_.removeAll();
   }
 
-  private async fetchAgent_() {
+  private async fetchConversations_() {
     const requestId = ++this.fetchRequestId_;
     const handler = browserProxyFactory.getInstance().handler;
     const {agents} = await handler.getAgents();
@@ -80,11 +79,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     // Without it, the flyout shows the conversations of all agents.
     const extensionId =
         new URLSearchParams(window.location.search).get('extension_id');
-    this.agent_ = extensionId === null ?
-        null :
-        (agents.find(agent => agent.extensionId === extensionId) ?? null);
     this.conversations_ = getFlyoutConversations(
-        extensionId === null ? agents : (this.agent_ ? [this.agent_] : []));
+        extensionId === null ?
+            agents :
+            agents.filter(agent => agent.extensionId === extensionId));
     await this.updateComplete;
     if (requestId !== this.fetchRequestId_ || !this.isConnected) {
       return;
@@ -92,33 +90,11 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     handler.showUI();
   }
 
-  protected onNewConversationClick_() {
-    if (this.agent_) {
-      browserProxyFactory.getInstance().handler.newConversation(
-          this.agent_.extensionId);
-    }
-  }
-
-  protected onChatAboutTabClick_() {
-    if (this.agent_) {
-      browserProxyFactory.getInstance().handler.chatAboutTab(
-          this.agent_.extensionId);
-    }
-  }
-
   protected onConversationClick_(e: Event) {
     const item = this.conversations_[this.getIndex_(e)];
     assert(item);
     browserProxyFactory.getInstance().handler.openConversation(
         item.extensionId, item.conversation.id);
-  }
-
-  protected onShortcutClick_(e: Event) {
-    const shortcut = this.agent_?.shortcuts[this.getIndex_(e)];
-    if (this.agent_ && shortcut) {
-      browserProxyFactory.getInstance().handler.openShortcut(
-          this.agent_.extensionId, shortcut.id);
-    }
   }
 
   // Returns the index of the clicked list item, from its `data-index`.
@@ -156,20 +132,21 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     }
   }
 
-  // Returns whether `date` should be shown. The browser leaves a conversation's
-  // last activity time unset if it is null or infinite. A finite base::Time can
-  // still be outside the range of a JS Date, in which case it decodes to an
-  // invalid Date.
-  protected hasDate_(date: Date|null): date is Date {
-    return !!date && !Number.isNaN(date.getTime());
-  }
-
-  protected formatDate_(date: Date): string {
-    if (date.toDateString() === new Date().toDateString()) {
-      return date.toLocaleTimeString(
-          undefined, {hour: 'numeric', minute: '2-digit'});
+  // Returns the icon of `status`. Ongoing conversations show a spinner
+  // instead.
+  protected getStatusIcon_(status: ConversationStatus): string {
+    switch (status) {
+      case ConversationStatus.kOngoing:
+        assertNotReached();
+      case ConversationStatus.kNeedsHumanInput:
+        return 'cr:error-filled';
+      case ConversationStatus.kFinished:
+        return 'agents-flyout:check-circle-filled';
+      case ConversationStatus.kFailed:
+        return 'cr:cancel-filled';
+      default:
+        assertNotReachedCase(status);
     }
-    return date.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
   }
 }
 

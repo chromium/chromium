@@ -9096,22 +9096,16 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_FLYOUT_TITLE" desc="Placeholder title of the agents flyout shown from an agent's toolbar button." translateable="false">
           Agents
         </message>
-        <message name="IDS_AGENTS_FLYOUT_NEW_CONVERSATION" desc="Placeholder label of the agents flyout button that starts a new conversation with the agent." translateable="false">
-          New
-        </message>
-        <message name="IDS_AGENTS_FLYOUT_CHAT_ABOUT_TAB" desc="Placeholder label of the agents flyout button that starts a conversation with the agent about the current tab." translateable="false">
-          Chat about tab
-        </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_ONGOING" desc="Placeholder accessible label for a conversation in the agents flyout that the agent is still working on." translateable="false">
+        <message name="IDS_AGENTS_FLYOUT_STATUS_ONGOING" desc="Placeholder status label shown under a conversation in the agents flyout that the agent is still working on." translateable="false">
           Working on your task
         </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT" desc="Placeholder accessible label for a conversation in the agents flyout that is waiting for the user to respond." translateable="false">
+        <message name="IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT" desc="Placeholder status label shown under a conversation in the agents flyout that is waiting for the user to respond." translateable="false">
           Needs you
         </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_FINISHED" desc="Placeholder accessible label for a conversation in the agents flyout that the agent has completed." translateable="false">
+        <message name="IDS_AGENTS_FLYOUT_STATUS_FINISHED" desc="Placeholder status label shown under a conversation in the agents flyout that the agent has completed." translateable="false">
           Ready to review
         </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder accessible label for a conversation in the agents flyout that stopped because of an error." translateable="false">
+        <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder status label shown under a conversation in the agents flyout that stopped because of an error." translateable="false">
           Something went wrong
         </message>
         <!-- TODO(crbug.com/593046030): Make these strings translatable once final copy is ready. -->

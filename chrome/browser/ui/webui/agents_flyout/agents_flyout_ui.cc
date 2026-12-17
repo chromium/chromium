@@ -50,8 +50,6 @@ AgentsFlyoutUI::AgentsFlyoutUI(content::WebUI* web_ui)
 
   static constexpr webui::LocalizedString kStrings[] = {
       {"title", IDS_AGENTS_FLYOUT_TITLE},
-      {"newConversation", IDS_AGENTS_FLYOUT_NEW_CONVERSATION},
-      {"chatAboutTab", IDS_AGENTS_FLYOUT_CHAT_ABOUT_TAB},
       {"statusOngoing", IDS_AGENTS_FLYOUT_STATUS_ONGOING},
       {"statusNeedsHumanInput", IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT},
       {"statusFinished", IDS_AGENTS_FLYOUT_STATUS_FINISHED},
