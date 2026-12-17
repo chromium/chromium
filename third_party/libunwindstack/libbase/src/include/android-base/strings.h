@@ -18,6 +18,8 @@
 
 #include <ctype.h>
 
+#include <array>
+#include <concepts>
 #include <iterator>
 #include <numeric>
 #include <set>
@@ -31,6 +33,41 @@
 
 namespace android {
 namespace base {
+
+// Concatenate two or more string-like objects
+//
+// This implementation is faster and more efficient than using StringPrintf, std::stringstream,
+// sprintf, and std::format for string types. It's also faster than those functions for types that
+// are trivially convertible to strings (for example with std::to_chars or std::to_string).
+#if __cplusplus >= 202302L
+std::string StrCat(
+    std::string_view first,
+    std::string_view second,
+    const std::convertible_to<std::string_view> auto&... others)
+{
+    const std::array<std::string_view, sizeof...(others)> views{others...};
+
+    std::string::size_type sum = first.size() + second.size();
+    for (auto v : views) sum += v.size();
+
+    std::string ret;
+    ret.resize_and_overwrite(sum, [&](char* buf, size_t) {
+        first.copy(buf, first.size());
+        buf += first.size();
+        second.copy(buf, second.size());
+        buf += second.size();
+
+        for (auto v : views) {
+            v.copy(buf, v.size());
+            buf += v.size();
+        }
+
+        return sum;
+    });
+
+    return ret;
+}
+#endif  // __cplusplus >= 202302L
 
 // Splits a string into a vector of strings.
 //

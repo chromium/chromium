@@ -1,13 +1,4 @@
 upstream {
-  version: "android-17.0.0_r1"
-  artifacts {
-    git {
-      repository: "https://android.googlesource.com/platform/system/libbase"
-      commit: "fef4173e19d97cd4b4fc09a06bccbf800d0d3937"
-    }
-  }
-}
-upstream {
   version: "android-17.0.0_r2"
   not_valid_until: "2026-12-16T23:57:19-08:00"
   artifacts {

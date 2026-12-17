@@ -16,8 +16,6 @@
 
 #include "android-base/strings.h"
 
-#include "android-base/stringprintf.h"
-
 #include <stdlib.h>
 #include <string.h>
 
@@ -143,8 +141,13 @@ std::string ErrnoNumberAsString(int errnum) {
   char buf[100];
   buf[0] = '\0';
   int strerror_err = posix_strerror_r(errnum, buf, sizeof(buf));
-  if (strerror_err < 0) {
-    return StringPrintf("Failed to convert errno %d to string: %d", errnum, strerror_err);
+  if (strerror_err != 0) {
+    if (posix_strerror_r(strerror_err, buf, sizeof(buf)) == 0) {
+      return StrCat("Failed to convert errno ", std::to_string(errnum),
+                    " to string: ", buf);
+    }
+    return StrCat("Failed to convert errno ", std::to_string(errnum),
+                  " to string (error code: ", std::to_string(strerror_err), ")");
   }
   return buf;
 }

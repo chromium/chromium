@@ -1,9 +1,9 @@
 Name: libbase
 URL: https://android.googlesource.com/platform/system/libbase
-Version: android-17.0.0_r1
-Revision: fef4173e19d97cd4b4fc09a06bccbf800d0d3937
-Update Mechanism: Manual
-License: Apache-2.0
+Version: android-17.0.0_r2
+Revision: fb6ac5c11eca32643491c8132575f33418d7f545
+Update Mechanism: Autoroll
+License: Apache-2.0, BSD-3-Clause
 License File: src/NOTICE
 Shipped: yes
 Security Critical: yes
