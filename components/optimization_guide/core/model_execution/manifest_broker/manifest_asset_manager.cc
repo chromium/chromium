@@ -601,6 +601,9 @@ void ManifestAssetManager::OnDiskSpaceEvaluated() {
               "ManifestAssetManager::OnDiskSpaceEvaluated",
               perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (disk_space_status_->IsSufficientForOnDemandInstall()) {
+    logged_insufficient_disk_space_ = false;
+  }
   solution_factory().UpdateFreeDiskSpace(disk_space_status_->free_space());
   UpdateMidSessionLowDiskState(disk_space_status_->free_space());
   UpdateRegistrations();
@@ -772,31 +775,29 @@ bool ManifestAssetManager::ShouldRetain(const ComponentContext& context) const {
               OnDeviceModelControl::ModelInstallState::kInstalled);
 }
 
-bool ManifestAssetManager::ShouldRegisterNewVersion(
+ManifestAssetManager::InstallOrRetainDecision
+ManifestAssetManager::EvaluateNewVersionRegistration(
     const ComponentContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(disk_space_status_->IsFresh());
-  if (!disk_space_status_->IsSufficientForOnDemandInstall()) {
-    if (std::optional<base::ByteSize> free_space =
-            disk_space_status_->free_space()) {
-      base::UmaHistogramCounts100(
-          "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
-          "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
-          free_space->InGiB());
-    }
-    return false;
+  if (!asset_priorities().IsAtLeast(AssetPriority::kBestEffort,
+                                    context.asset_id())) {
+    return InstallOrRetainDecision::kDoNotInstall;
   }
-  return asset_priorities().IsAtLeast(AssetPriority::kBestEffort,
-                                      context.asset_id());
+  if (!disk_space_status_->IsSufficientForOnDemandInstall()) {
+    return InstallOrRetainDecision::kBlockedByDiskSpace;
+  }
+  return InstallOrRetainDecision::kInstallOrRetain;
 }
 
-bool ManifestAssetManager::ShouldInstallOrRetain(
+ManifestAssetManager::InstallOrRetainDecision
+ManifestAssetManager::EvaluateInstallOrRetain(
     const ComponentContext& context,
     const proto::OnDemandComponent* component) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(disk_space_status_->IsFresh());
   if (!component) {
-    return false;
+    return InstallOrRetainDecision::kDoNotInstall;
   }
 #if BUILDFLAG(CHROME_FOR_TESTING)
   // In Chrome for Testing the normal component update mechanism is disabled, so
@@ -809,7 +810,7 @@ bool ManifestAssetManager::ShouldInstallOrRetain(
   // the manifest and the actual filtering is done in
   // RequiredComponentsController, see
   // components/component_updater/required_components_controller.h.
-  return true;
+  return InstallOrRetainDecision::kInstallOrRetain;
 #else
   // TODO(crbug.com/573369512): Also check
   // `IsFreeDiskSpaceTooLowForOnDeviceModelInstall` (<= 5 GiB) here instead of
@@ -818,9 +819,11 @@ bool ManifestAssetManager::ShouldInstallOrRetain(
   // TODO(crbug.com/582363115): Reconcile `requested_version()` with actual
   // installation/download state from `ComponentUpdater` so registered but
   // uninstalled components do not bypass the install disk-space check.
-  return context.requested_version() == component->target_version()
-             ? ShouldRetain(context)
-             : ShouldRegisterNewVersion(context);
+  if (context.requested_version() == component->target_version()) {
+    return ShouldRetain(context) ? InstallOrRetainDecision::kInstallOrRetain
+                                 : InstallOrRetainDecision::kDoNotInstall;
+  }
+  return EvaluateNewVersionRegistration(context);
 #endif
 }
 
@@ -995,7 +998,20 @@ void ManifestAssetManager::UpdateRegistrations() {
       }
       continue;
     }
-    if (!ShouldInstallOrRetain(context, component)) {
+    const InstallOrRetainDecision decision =
+        EvaluateInstallOrRetain(context, component);
+    if (decision != InstallOrRetainDecision::kInstallOrRetain) {
+      if (decision == InstallOrRetainDecision::kBlockedByDiskSpace &&
+          !logged_insufficient_disk_space_) {
+        if (std::optional<base::ByteSize> free_space =
+                disk_space_status_->free_space()) {
+          logged_insufficient_disk_space_ = true;
+          base::UmaHistogramCounts100(
+              "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+              "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+              free_space->InGiB());
+        }
+      }
       if (context.NeedsCleanup()) {
         context.SetUninstalling(RecordUninstallReason(context, component));
         OnReadyComponentStateChanged();

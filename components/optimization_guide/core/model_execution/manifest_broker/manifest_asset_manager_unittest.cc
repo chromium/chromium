@@ -4228,5 +4228,97 @@ TEST_F(ManifestAssetManagerTest,
             OnDeviceModelEligibilityReason::kSuccess);
 }
 
+TEST_F(ManifestAssetManagerTest,
+       DiskSpaceWhenNotEnoughAvailableNotLoggedForUnrequestedAssets) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kOnDeviceModelUsageTracking,
+      {{"recent_use_period", "15d"}, {"retention_period", "30d"}});
+
+  base::HistogramTester histogram_tester;
+  DummyAsset unrequested_asset =
+      DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+  DummyAsset retain_only_asset =
+      DummyAsset::For("test").WithAssetId("classifier_component");
+  usage_tracker_.RaisePriority(retain_only_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  task_environment_.FastForwardBy(base::Days(16));
+  component_state_.SetFreeDiskSpace(base::GiB(19));
+
+  UpdateManifest(DummyManifest().Add(unrequested_asset).Add(retain_only_asset));
+  Startup();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(
+      component_state_.IsRegistered(unrequested_asset.ToInstallTarget()));
+  EXPECT_FALSE(
+      component_state_.IsRegistered(retain_only_asset.ToInstallTarget()));
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+      "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+      0);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       DiskSpaceWhenNotEnoughAvailableLoggedOncePerTransition) {
+  base::HistogramTester histogram_tester;
+  DummyAsset gpu_asset =
+      DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+  DummyAsset classifier_asset =
+      DummyAsset::For("test").WithAssetId("classifier_component");
+  usage_tracker_.RaisePriority(gpu_asset.use_case,
+                               UsageTracker::Priority::kBestEffort);
+  usage_tracker_.RaisePriority(classifier_asset.use_case,
+                               UsageTracker::Priority::kBestEffort);
+  component_state_.SetFreeDiskSpace(base::GiB(19));
+
+  UpdateManifest(DummyManifest().Add(gpu_asset).Add(classifier_asset));
+  Startup();
+  task_environment_.RunUntilIdle();
+
+  // Trigger repeated UpdateRegistrations() passes (including a stale disk space
+  // re-evaluation) while still insufficient.
+  const int disk_checks_before_recheck =
+      component_state_.free_disk_space_call_count();
+  manifest_broker_state_->SetUseCaseRequested(gpu_asset.use_case, true);
+  task_environment_.FastForwardBy(base::Seconds(11));
+  manifest_broker_state_->SetUseCaseRequested(classifier_asset.use_case, true);
+  task_environment_.RunUntilIdle();
+  EXPECT_GT(component_state_.free_disk_space_call_count(),
+            disk_checks_before_recheck);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+      "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+      19, 1);
+
+  // Disk space recovers to sufficient (>= 20 GiB).
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  UpdateManifest(DummyManifest().Add(gpu_asset).Add(classifier_asset));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(gpu_asset.ToInstallTarget()));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(classifier_asset.ToInstallTarget()));
+
+  // Disk space drops back below 20 GiB (Sufficient -> Insufficient transition)
+  // when a new target version is demanded.
+  component_state_.SetFreeDiskSpace(base::GiB(18));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  UpdateManifest(DummyManifest()
+                     .Add(gpu_asset.WithVersion("2.0.0.0"))
+                     .Add(classifier_asset.WithVersion("2.0.0.0")));
+  task_environment_.RunUntilIdle();
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+      "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+      2);
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+      "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+      18, 1);
+}
+
 }  // namespace
 }  // namespace optimization_guide

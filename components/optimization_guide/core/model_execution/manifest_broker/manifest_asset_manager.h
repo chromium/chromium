@@ -277,14 +277,24 @@ class ManifestAssetManager : public UsageTracker::Observer,
   void PollDiskSpaceForLowDiskRecovery();
   void OnLowDiskRecoveryPollEvaluated(std::optional<base::ByteSize> free_space);
 
+  // Decision returned by `EvaluateInstallOrRetain()` for an asset during
+  // `UpdateRegistrations()`.
+  enum class InstallOrRetainDecision {
+    kInstallOrRetain,
+    kBlockedByDiskSpace,
+    kDoNotInstall,
+  };
+
   // Policy predicates governing component installation, retention, and
   // foreground updates.
   // Assuming the component is already registered for (or has installed) the
   // target version, returns whether it should be retained rather than evicted.
   bool ShouldRetain(const ComponentContext& context) const;
-  bool ShouldRegisterNewVersion(const ComponentContext& context) const;
-  bool ShouldInstallOrRetain(const ComponentContext& context,
-                             const proto::OnDemandComponent* component) const;
+  InstallOrRetainDecision EvaluateNewVersionRegistration(
+      const ComponentContext& context) const;
+  InstallOrRetainDecision EvaluateInstallOrRetain(
+      const ComponentContext& context,
+      const proto::OnDemandComponent* component) const;
   // Returns whether `context` is already retained at `target_version` or has
   // enough free disk space to register and download on demand, ignoring usage
   // priority and power state. Returns `false` if `component` is null.
@@ -393,6 +403,9 @@ class ManifestAssetManager : public UsageTracker::Observer,
   base::OneShotTimer retry_timer_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<base::TimeTicks> scheduled_retry_time_
       GUARDED_BY_CONTEXT(sequence_checker_);
+
+  bool logged_insufficient_disk_space_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      false;
   PrefChangeRegistrar pref_change_registrar_;
   base::ScopedObservation<UsageTracker, UsageTracker::Observer>
       usage_tracker_observation_{this};
