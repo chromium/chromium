@@ -1940,6 +1940,18 @@ class CORE_EXPORT Document : public ContainerNode,
     return elements_with_interest_;
   }
 
+  // Schedules a deferred post-lifecycle accessibility issue check for
+  // `element`.
+  void ScheduleAccessibilityIssueCheck(Element& element);
+  // Returns true if any elements are pending deferred accessibility issue
+  // checks.
+  bool HasPendingAccessibilityIssueChecks() const {
+    return !pending_accessibility_issue_checks_.empty();
+  }
+  // Runs scheduled accessibility issue checks after layout and paint lifecycle
+  // updates have completed.
+  void FlushAccessibilityIssueChecks();
+
   MenuSafeTriangle* GetMenuSafeTriangle();
   void SetMenuSafeTriangle(MenuSafeTriangle*);
   // TODO(https://crbug.com/406566432): For now the menu stack is just the
@@ -3226,6 +3238,9 @@ class CORE_EXPORT Document : public ContainerNode,
   // The ordered list of elements that currently have interest (via
   // `interestfor`), in the order they were opened.
   HeapLinkedHashSet<Member<Element>> elements_with_interest_;
+
+  // Elements pending deferred post-lifecycle accessibility issue checks.
+  HeapLinkedHashSet<WeakMember<Element>> pending_accessibility_issue_checks_;
 
   // This flag is used to indicate whether the capture phase of event
   // dispatching can be skipped. When an event listener is added to this

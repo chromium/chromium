@@ -114,6 +114,7 @@
 #include "third_party/blink/renderer/core/animation/worklet_animation_controller.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_container_impl.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/core/core_probe_sink.h"
 #include "third_party/blink/renderer/core/css/css_font_selector.h"
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
@@ -157,6 +158,7 @@
 #include "third_party/blink/renderer/core/dom/document_resize_options.h"
 #include "third_party/blink/renderer/core/dom/document_type.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
+#include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/element_data_cache.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
@@ -170,6 +172,7 @@
 #include "third_party/blink/renderer/core/dom/focused_element_change_observer.h"
 #include "third_party/blink/renderer/core/dom/focusgroup_flags.h"
 #include "third_party/blink/renderer/core/dom/geometry_utils.h"
+#include "third_party/blink/renderer/core/dom/invoker_data.h"
 #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
 #include "third_party/blink/renderer/core/dom/live_node_list.h"
 #include "third_party/blink/renderer/core/dom/mutation_observer.h"
@@ -254,6 +257,7 @@
 #include "third_party/blink/renderer/core/html/forms/autofill_event.h"
 #include "third_party/blink/renderer/core/html/forms/email_input_type.h"
 #include "third_party/blink/renderer/core/html/forms/form_controller.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
@@ -301,6 +305,7 @@
 #include "third_party/blink/renderer/core/intersection_observer/element_intersection_observer_data.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer_controller.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer_entry.h"
+#include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/hit_test_result.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
@@ -518,6 +523,84 @@ bool CanBeSyntheticSelect(Element& element) {
   return !element.HasTagName(html_names::kSelectTag) &&
          (element.hasAttribute(html_names::kAriaExpandedAttr) ||
           element.hasAttribute(html_names::kAriaHaspopupAttr));
+}
+
+bool HasInspectorAuditsAgents(const Document& document) {
+  LocalFrame* frame = document.GetFrame();
+  CoreProbeSink* probe_sink = frame ? frame->GetProbeSink() : nullptr;
+  return probe_sink && probe_sink->HasInspectorAuditsAgents();
+}
+
+// Returns the conflicting popover-invoker attribute's local name
+// (`commandfor` or `popovertarget`) if `element` combines a popover
+// `interestfor` target with a click-triggered popover invoker without
+// explicitly overriding both `aria-expanded` and `aria-details`, or
+// `g_null_atom` otherwise.
+AtomicString GetConflictingPopoverInvokerAttributeForInterestFor(
+    Element& element) {
+  if (!element.isConnected() ||
+      !element.FastHasAttribute(html_names::kInterestforAttr)) {
+    return g_null_atom;
+  }
+  if (auto* invoker_data = element.GetInvokerData();
+      invoker_data && invoker_data->DidReportInterestForPopoverInvokerIssue()) {
+    return g_null_atom;
+  }
+
+  // Only popover `interestfor` targets receive implicit `aria-expanded` /
+  // `aria-details` mappings that can conflict with a popover invoker.
+  auto* interest_target = DynamicTo<HTMLElement>(
+      element.InterestForElement(Element::InterestForType::kExplicitOnly));
+  if (!interest_target || !interest_target->IsPopover()) {
+    return g_null_atom;
+  }
+
+  // If the author has explicitly set both `aria-expanded` and `aria-details`,
+  // they have overridden both conflicting implicit ARIA mappings.
+  const AtomicString& aria_expanded =
+      element.FastGetAttribute(html_names::kAriaExpandedAttr);
+  const bool has_explicit_aria_expanded =
+      !aria_expanded.IsNull() && !aria_expanded.empty() &&
+      !EqualIgnoringAsciiCase(aria_expanded, keywords::kUndefined);
+  if (has_explicit_aria_expanded &&
+      element.FastHasAttribute(html_names::kAriaDetailsAttr)) {
+    return g_null_atom;
+  }
+
+  auto* html_element = DynamicTo<HTMLElement>(element);
+  if (!html_element) {
+    return g_null_atom;
+  }
+  if (auto* command_for =
+          DynamicTo<HTMLElement>(html_element->commandForElement())) {
+    CommandEventType command = command_for->GetCommandEventType(
+        html_element->command(), html_element->GetExecutionContext());
+    if (command_for->IsPopover() &&
+        command_for->IsValidBuiltinPopoverCommand(command) &&
+        !element.IsDescendantOrShadowDescendantOf(command_for)) {
+      return html_names::kCommandforAttr.LocalName();
+    }
+  }
+  if (auto* form_control = DynamicTo<HTMLFormControlElement>(html_element)) {
+    if (HTMLElement* popover = form_control->popoverTargetElement().popover;
+        popover && !element.IsDescendantOrShadowDescendantOf(popover)) {
+      return html_names::kPopovertargetAttr.LocalName();
+    }
+  }
+  return g_null_atom;
+}
+
+void ReportInterestForOnPopoverInvokerIssue(
+    Element& element,
+    const AtomicString& conflicting_attr) {
+  LocalFrame* frame = element.GetDocument().GetFrame();
+  if (!frame || !frame->DomWindow()) {
+    return;
+  }
+  element.EnsureInvokerData().SetDidReportInterestForPopoverInvokerIssue();
+  AuditsIssue::ReportGenericIssue(
+      frame, mojom::blink::GenericIssueErrorType::kInterestForOnPopoverInvoker,
+      DOMNodeIds::IdForNode(&element), conflicting_attr);
 }
 
 bool HasSelectInTagName(Element& element) {
@@ -8300,6 +8383,83 @@ void Document::OnPrepareToStopParsing() {
       MilestoneForDelayedAsyncScript::kFinishedParsing);
 }
 
+void Document::ScheduleAccessibilityIssueCheck(Element& element) {
+  if (!GetFrame() || !GetFrame()->DomWindow()) {
+    return;
+  }
+  const bool was_empty = pending_accessibility_issue_checks_.empty();
+  pending_accessibility_issue_checks_.insert(&element);
+  if (LocalFrameView* view = View();
+      was_empty && !Parsing() && HasInspectorAuditsAgents(*this) && view) {
+    view->ScheduleAnimation();
+  }
+}
+
+void Document::FlushAccessibilityIssueChecks() {
+  if (pending_accessibility_issue_checks_.empty()) {
+    return;
+  }
+  // Defer checks until parsing completes so forward ID references resolve.
+  if (Parsing()) {
+    return;
+  }
+  // Reporting DevTools issues and creating an `AXContext` require an active
+  // document with a live window, view, layout tree, and its own AXObjectCache.
+  if (!IsActive() || !GetFrame() || !GetFrame()->DomWindow() || !View() ||
+      !GetLayoutView() || &AXObjectCacheOwner() != this) {
+    return;
+  }
+  // Avoid creating an `AXContext` and forcing style/AX work when DevTools is
+  // not attached. Pending elements remain queued until an audits agent enables
+  // and triggers a flush.
+  if (!HasInspectorAuditsAgents(*this)) {
+    return;
+  }
+  // Wait for layout and pre-paint to finish, and ensure lifecycle updates are
+  // permitted before creating an `AXContext` and updating accessibility.
+  if (Lifecycle().GetState() < DocumentLifecycle::kPrePaintClean ||
+      View()->ShouldThrottleRendering() || Lifecycle().LifecyclePostponed() ||
+      InvalidationDisallowed() || View()->IsUpdatingLifecycle()) {
+    return;
+  }
+
+  // Filter using cheap DOM checks first so an `AXContext` is only created when
+  // an element needs an accessibility-tree check.
+  HeapVector<std::pair<Member<Element>, AtomicString>> candidates;
+  for (Element* element : pending_accessibility_issue_checks_) {
+    if (!element->isConnected() || &element->GetDocument() != this) {
+      continue;
+    }
+    AtomicString conflicting_attr =
+        GetConflictingPopoverInvokerAttributeForInterestFor(*element);
+    if (!conflicting_attr.IsNull()) {
+      candidates.emplace_back(element, conflicting_attr);
+    }
+  }
+  pending_accessibility_issue_checks_.clear();
+
+  if (candidates.empty()) {
+    return;
+  }
+
+  // Plain-content `interestfor` popovers do not conflict with popover invokers;
+  // query accessibility to report only rich-hint popovers. Creating the first
+  // `AXContext` marks style dirty, so update lifecycle and AX state before
+  // querying.
+  AXContext ax_context(*this, ui::kAXModeBasic);
+  AXObjectCache& ax_cache = ax_context.GetAXObjectCache();
+  ax_cache.UpdateAXForAllDocuments();
+  if (!IsActive() || !ExistingAXObjectCache() ||
+      Lifecycle().GetState() < DocumentLifecycle::kPrePaintClean) {
+    return;
+  }
+  for (const auto& [element, conflicting_attr] : candidates) {
+    if (ax_cache.HasRichHintTargetPopover(*element)) {
+      ReportInterestForOnPopoverInvokerIssue(*element, conflicting_attr);
+    }
+  }
+}
+
 void Document::FinishedParsing() {
   TRACE_EVENT("blink", "Document::FinishedParsing",
               perfetto::Flow::FromPointer(this));
@@ -8312,6 +8472,12 @@ void Document::FinishedParsing() {
     if (auto* model_context = ModelContextSupplement::GetIfExists(*this)) {
       model_context->DidFinishParsing();
     }
+  }
+
+  if (LocalFrameView* view = View();
+      !pending_accessibility_issue_checks_.empty() &&
+      HasInspectorAuditsAgents(*this) && view) {
+    view->ScheduleAnimation();
   }
 
   // FIXME: DOMContentLoaded is dispatched synchronously, but this should be
@@ -9872,6 +10038,7 @@ void Document::Trace(Visitor* visitor) const {
   visitor->Trace(all_open_popovers_);
   visitor->Trace(all_open_dialogs_);
   visitor->Trace(elements_with_interest_);
+  visitor->Trace(pending_accessibility_issue_checks_);
   visitor->Trace(load_event_delay_timer_);
   visitor->Trace(plugin_loading_timer_);
   visitor->Trace(elem_sheet_);

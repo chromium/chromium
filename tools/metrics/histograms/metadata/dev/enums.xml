@@ -1362,6 +1362,7 @@ Called by update_protocol_commands_enum.py.-->
   <int value="120"
       label="ElementAccessibilityIssue::InteractiveContentMenuDescendant"/>
   <int value="121" label="ElementAccessibilityIssue::TextMenuDescendant"/>
+  <int value="122" label="GenericIssue::InterestForOnPopoverInvoker"/>
 </enum>
 
 <enum name="DevToolsIssuesPanelIssueExpanded">

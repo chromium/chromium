@@ -408,6 +408,7 @@ experimental domain Audits
       FormModelContextRequiredParameterMissingName
       FormModelContextParameterMissingName
       GeolocationPromptWithoutUserGesture
+      InterestForOnPopoverInvoker
 
   # Depending on the concrete errorType, different properties are set.
   type GenericIssueDetails extends object

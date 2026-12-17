@@ -70,6 +70,13 @@ class InvokerData final : public GarbageCollected<InvokerData>,
     suppress_next_focus_interest_ = suppress;
   }
 
+  bool DidReportInterestForPopoverInvokerIssue() const {
+    return did_report_interest_for_popover_invoker_issue_;
+  }
+  void SetDidReportInterestForPopoverInvokerIssue() {
+    did_report_interest_for_popover_invoker_issue_ = true;
+  }
+
   void Trace(Visitor* visitor) const override {
     visitor->Trace(invoked_popover_);
     visitor->Trace(active_interest_target_);
@@ -82,7 +89,8 @@ class InvokerData final : public GarbageCollected<InvokerData>,
   Element::InterestState interest_state_{Element::InterestState::kNoInterest};
   Member<HTMLElement> invoked_popover_;
   Member<Element> active_interest_target_;
-  bool suppress_next_focus_interest_{false};
+  bool suppress_next_focus_interest_ : 1 = false;
+  bool did_report_interest_for_popover_invoker_issue_ : 1 = false;
 };
 
 }  // namespace blink

@@ -4164,6 +4164,7 @@ TEST_F(AccessibilityTest, InterestForRichHintPrecedence) {
                 interestfor="richOpen">Inside rich</button>
       </div>
       <div id="richClosed" popover="manual"><a href="#">Rich closed</a></div>
+      <div id="plainTip" popover="hint">Plain tooltip</div>
       <div id="popOpen" popover="manual">Pop open</div>
       <div id="popClosed" popover="manual">Pop closed</div>
 
@@ -4175,6 +4176,10 @@ TEST_F(AccessibilityTest, InterestForRichHintPrecedence) {
               command="toggle-popover" interestfor="richOpen">C</button>
       <button id="cmdClosedInterest" commandfor="popOpen"
               command="show-popover" interestfor="richClosed">D</button>
+      <button id="popTargetPlainInterest" popovertarget="popOpen"
+              interestfor="plainTip">P1</button>
+      <button id="cmdPlainInterest" commandfor="popOpen"
+              command="toggle-popover" interestfor="plainTip">P2</button>
       <div id="containerPop" popover="manual">
         <button id="insideContainerPop" popovertarget="containerPop"
                 interestfor="richOpen">E</button>
@@ -4267,6 +4272,40 @@ TEST_F(AccessibilityTest, InterestForRichHintPrecedence) {
   EXPECT_FALSE(explicit_true.HasState(ax::mojom::blink::State::kCollapsed));
   EXPECT_FALSE(explicit_true.HasIntListAttribute(
       ax::mojom::blink::IntListAttribute::kDetailsIds));
+
+  // A plain-content interestfor popover does not get implicit aria-expanded or
+  // aria-details, so popovertarget and commandfor keep their expanded state
+  // and details relation.
+  const AXObject* pop_open = GetAXObjectByElementId("popOpen");
+  ASSERT_NE(nullptr, pop_open);
+  const std::vector<int32_t> pop_open_ids = {
+      static_cast<int32_t>(pop_open->AXObjectID())};
+  ui::AXNodeData pop_target_plain = serialize("popTargetPlainInterest");
+  EXPECT_FALSE(
+      pop_target_plain.HasState(ax::mojom::blink::State::kHasInterestFor));
+  EXPECT_TRUE(pop_target_plain.HasState(ax::mojom::blink::State::kExpanded));
+  EXPECT_EQ(pop_open_ids, pop_target_plain.GetIntListAttribute(
+                              ax::mojom::blink::IntListAttribute::kDetailsIds));
+  EXPECT_EQ(ax::mojom::blink::DetailsFrom::kPopoverTarget,
+            pop_target_plain.GetDetailsFrom());
+
+  ui::AXNodeData cmd_plain = serialize("cmdPlainInterest");
+  EXPECT_FALSE(cmd_plain.HasState(ax::mojom::blink::State::kHasInterestFor));
+  EXPECT_TRUE(cmd_plain.HasState(ax::mojom::blink::State::kExpanded));
+  EXPECT_EQ(pop_open_ids, cmd_plain.GetIntListAttribute(
+                              ax::mojom::blink::IntListAttribute::kDetailsIds));
+  EXPECT_EQ(ax::mojom::blink::DetailsFrom::kCommandfor,
+            cmd_plain.GetDetailsFrom());
+
+  // HasRichHintTargetPopover() matches rich vs. plain interestfor targets.
+  EXPECT_TRUE(GetAXObjectCache().HasRichHintTargetPopover(
+      *GetElementById("popTargetOpenInterest")));
+  EXPECT_TRUE(GetAXObjectCache().HasRichHintTargetPopover(
+      *GetElementById("cmdClosedInterest")));
+  EXPECT_FALSE(GetAXObjectCache().HasRichHintTargetPopover(
+      *GetElementById("popTargetPlainInterest")));
+  EXPECT_FALSE(GetAXObjectCache().HasRichHintTargetPopover(
+      *GetElementById("cmdPlainInterest")));
 }
 
 TEST_F(AccessibilityTest, InterestForPlainHintRedundantDescription) {

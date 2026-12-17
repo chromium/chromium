@@ -1,0 +1,64 @@
+Verifies DevTools issues for rich interestfor popovers combined with click-triggered popover invokers.
+--- Initial parse ---
+{
+    elementId : violate-popovertarget
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+{
+    elementId : violate-commandfor-toggle
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : commandfor
+}
+{
+    elementId : violate-commandfor-show
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : commandfor
+}
+{
+    elementId : violate-commandfor-hide
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : commandfor
+}
+{
+    elementId : violate-aria-expanded-only
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+--- Dynamic popovertarget added ---
+{
+    elementId : valid-interestfor
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+--- Repeated attribute updates (no duplicates) ---
+(none)
+--- Dynamic IDL commandForElement + interestForElement ---
+{
+    elementId : dynamic-idl-button
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : commandfor
+}
+--- Repeated command changes (no duplicates) ---
+(none)
+--- Enabling previously disabled button ---
+{
+    elementId : valid-disabled-button
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+--- Removing explicit aria-details override ---
+{
+    elementId : valid-explicit-aria-override
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+--- Added while Audits disabled ---
+(none)
+--- Flushed when Audits re-enabled ---
+{
+    elementId : delayed-audits-button
+    errorType : InterestForOnPopoverInvoker
+    violatingNodeAttribute : popovertarget
+}
+

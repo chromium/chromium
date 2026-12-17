@@ -431,6 +431,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   const AtomicString& ComputedRoleForNode(Node*) override;
   String ComputedNameForNode(Node*) override;
+  bool HasRichHintTargetPopover(const Element& invoker) override;
 
   void OnTouchAccessibilityHover(const gfx::Point&) override;
 

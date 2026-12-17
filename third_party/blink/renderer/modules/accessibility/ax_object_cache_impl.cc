@@ -7445,6 +7445,18 @@ String AXObjectCacheImpl::ComputedNameForNode(Node* node) {
   return obj ? obj->ComputedName() : "";
 }
 
+bool AXObjectCacheImpl::HasRichHintTargetPopover(const Element& invoker) {
+  // Accessibility tree must be updated before getting an object. See comment in
+  // `ComputedRoleForNode()` for explanation of disallow transition scope usage.
+  DocumentLifecycle::DisallowTransitionScope scoped(document_->Lifecycle());
+  if (IsDirty()) {
+    CommitAndSerializeAXUpdates(GetDocument(), /*force*/ true);
+  }
+  ScopedFreezeAXCache scoped_freeze_cache(*this);
+  AXObject* obj = Get(&invoker);
+  return obj && obj->GetRichHintTargetPopover();
+}
+
 void AXObjectCacheImpl::OnTouchAccessibilityHover(const gfx::Point& location) {
   DocumentLifecycle::DisallowTransitionScope disallow(document_->Lifecycle());
   AXObject* hit = Root()->AccessibilityHitTest(location);

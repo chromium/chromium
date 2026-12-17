@@ -222,6 +222,9 @@ class CORE_EXPORT AXObjectCache : public GarbageCollected<AXObjectCache> {
 
   virtual const AtomicString& ComputedRoleForNode(Node*) = 0;
   virtual String ComputedNameForNode(Node*) = 0;
+  // Returns true if `invoker` is an `interestfor` invoker targeting a rich
+  // (non-plain-content) hint popover.
+  virtual bool HasRichHintTargetPopover(const Element& invoker) = 0;
 
   virtual void OnTouchAccessibilityHover(const gfx::Point&) = 0;
 

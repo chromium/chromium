@@ -345,6 +345,7 @@ enum GenericIssueErrorType {
   kFormModelContextRequiredParameterMissingName,
   kFormModelContextParameterMissingName,
   kGeolocationPromptWithoutUserGesture,
+  kInterestForOnPopoverInvoker,
 };
 
 struct GenericIssueDetails {

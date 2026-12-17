@@ -1170,6 +1170,18 @@ void LocalFrameView::DidBeginMainFrame() {
     RunPostLifecycleSteps();
   }
   did_run_post_lifecycle_steps_before_commit_ = false;
+
+  HeapVector<Member<Document>> documents_to_check;
+  ForAllNonThrottledLocalFrameViews(
+      [&documents_to_check](LocalFrameView& frame_view) {
+        if (Document* document = frame_view.GetFrame().GetDocument();
+            document && document->HasPendingAccessibilityIssueChecks()) {
+          documents_to_check.push_back(document);
+        }
+      });
+  for (Document* document : documents_to_check) {
+    document->FlushAccessibilityIssueChecks();
+  }
 }
 
 void LocalFrameView::RunPostLifecycleSteps() {

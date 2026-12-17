@@ -351,6 +351,38 @@ namespace blink {
 
 namespace {
 
+// Returns true if changing `name` (an element-reflection attribute) on an
+// element with `interestfor` can affect accessibility issue checks.
+bool IsInterestForAccessibilityIssueReflectionAttr(const QualifiedName& name) {
+  return name == html_names::kCommandforAttr ||
+         name == html_names::kPopovertargetAttr ||
+         name == html_names::kAriaDetailsAttr;
+}
+
+// Returns true if changing `name` (a non-reflection attribute) on an element
+// with `interestfor` can affect accessibility issue checks.
+bool IsInterestForAccessibilityIssueOtherAttr(const QualifiedName& name) {
+  return name == html_names::kCommandAttr ||
+         name == html_names::kAriaExpandedAttr ||
+         name == html_names::kDisabledAttr || name == html_names::kHrefAttr;
+}
+
+void ScheduleInterestForAccessibilityIssueCheck(Element& element) {
+  const bool has_popover_invoker_attr =
+      element.FastHasAttribute(html_names::kCommandforAttr) ||
+      element.FastHasAttribute(html_names::kPopovertargetAttr);
+  if (!element.isConnected() ||
+      !element.FastHasAttribute(html_names::kInterestforAttr) ||
+      !has_popover_invoker_attr) {
+    return;
+  }
+  if (auto* invoker_data = element.GetInvokerData();
+      invoker_data && invoker_data->DidReportInterestForPopoverInvokerIssue()) {
+    return;
+  }
+  element.GetDocument().ScheduleAccessibilityIssueCheck(element);
+}
+
 class [[nodiscard]] DisplayLockStyleScope {
   STACK_ALLOCATED();
 
@@ -1507,6 +1539,12 @@ void Element::SetElementAttribute(const QualifiedName& name, Element* element) {
     result.stored_value->value->clear();
   }
   result.stored_value->value->insert(element);
+
+  if (name == html_names::kInterestforAttr ||
+      (IsInterestForAccessibilityIssueReflectionAttr(name) &&
+       FastHasAttribute(html_names::kInterestforAttr))) {
+    ScheduleInterestForAccessibilityIssueCheck(*this);
+  }
 
   if (isConnected()) {
     if (AXObjectCache* cache = GetDocument().ExistingAXObjectCache()) {
@@ -4076,7 +4114,16 @@ void Element::AttributeChanged(const AttributeModificationParams& params) {
         // ensure it doesn't have interest.
         ChangeInterestState(InterestForElement(), InterestState::kNoInterest);
       }
+      if (!params.new_value.IsNull()) {
+        ScheduleInterestForAccessibilityIssueCheck(*this);
+      }
+    } else if (IsInterestForAccessibilityIssueReflectionAttr(name) &&
+               FastHasAttribute(html_names::kInterestforAttr)) {
+      ScheduleInterestForAccessibilityIssueCheck(*this);
     }
+  } else if (IsInterestForAccessibilityIssueOtherAttr(name) &&
+             FastHasAttribute(html_names::kInterestforAttr)) {
+    ScheduleInterestForAccessibilityIssueCheck(*this);
   }
 }
 
@@ -4403,6 +4450,9 @@ Node::InsertionNotificationRequest Element::InsertedInto(
   }
 
   if (isConnected()) {
+    if (FastHasAttribute(html_names::kInterestforAttr)) {
+      ScheduleInterestForAccessibilityIssueCheck(*this);
+    }
     if (NodeRareData* rare_data = RareData()) {
       if (ElementIntersectionObserverData* observer_data =
               rare_data->IntersectionObserverData()) {

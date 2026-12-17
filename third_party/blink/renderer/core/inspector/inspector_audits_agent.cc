@@ -10,13 +10,16 @@
 #include "third_party/blink/public/platform/web_data.h"
 #include "third_party/blink/public/web/web_autofill_client.h"
 #include "third_party/blink/public/web/web_image.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/frame/display_cutout_client_impl.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
+#include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
 #include "third_party/blink/renderer/core/inspector/inspector_network_agent.h"
@@ -192,6 +195,17 @@ void InspectorAuditsAgent::InnerEnable() {
   if (Page* page = root ? root->GetPage() : nullptr) {
     DisplayCutoutClientImpl::MaybeReportMissingSafeAreaInsetTopIssue(
         root, page->MaxSafeAreaInsets());
+  }
+  if (inspected_frames_) {
+    for (LocalFrame* frame : *inspected_frames_) {
+      Document* document = frame->GetDocument();
+      if (!document || !document->HasPendingAccessibilityIssueChecks()) {
+        continue;
+      }
+      if (LocalFrameView* view = document->View()) {
+        view->ScheduleAnimation();
+      }
+    }
   }
 }
 

@@ -2679,6 +2679,9 @@ protocol::Audits::GenericIssueErrorType GenericIssueErrorTypeToProtocol(
         kGeolocationPromptWithoutUserGesture:
       return protocol::Audits::GenericIssueErrorTypeEnum::
           GeolocationPromptWithoutUserGesture;
+    case blink::mojom::GenericIssueErrorType::kInterestForOnPopoverInvoker:
+      return protocol::Audits::GenericIssueErrorTypeEnum::
+          InterestForOnPopoverInvoker;
   }
 }
 

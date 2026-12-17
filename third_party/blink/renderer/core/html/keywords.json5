@@ -207,6 +207,7 @@
     "false",
     "presentation",
     "true",
+    "undefined",
 
     // ol[type] https://html.spec.whatwg.org/C/#attr-ol-type and
     // symbolic predefined counter style
