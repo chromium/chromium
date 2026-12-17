@@ -80,6 +80,7 @@ source_set("ui") {
   deps = [
     ":actor_overlay_views",
     ":constants",
+    ":markdown_formatter",
     "//base",
     "//components/strings:components_strings",
     "//ios/chrome/app/strings",
@@ -124,6 +125,7 @@ source_set("unit_tests") {
     "actuation_intervention_view_controller_unittest.mm",
     "actuation_intervention_view_unittest.mm",
     "actuation_task_card_view_unittest.mm",
+    "actuation_worklog_item_view_unittest.mm",
     "actuation_worklog_view_controller_unittest.mm",
     "actuation_worklog_view_data_builders_unittest.mm",
     "actuation_worklog_view_unittest.mm",

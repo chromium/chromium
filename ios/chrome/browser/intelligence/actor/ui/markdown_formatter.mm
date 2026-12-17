@@ -109,11 +109,13 @@ void ApplyBold(NSAttributedString* parsed,
                   usingBlock:apply_bold];
 }
 
-// Applies the valid HTTP(S) links of `parsed` to `text`, in `bold_font`. Other
-// links, such as malformed or `javascript:` ones, are shown as plain text.
-// `text` must have the same string as `parsed`.
+// Applies `bold_font` to the valid HTTP(S) links of `parsed` in `text`, and
+// keeps their URL as `NSLinkAttributeName` if `link_style` is `kTappable`.
+// Other links, such as malformed or `javascript:` ones, are shown as plain
+// text. `text` must have the same string as `parsed`.
 void ApplyWebLinks(NSAttributedString* parsed,
                    UIFont* bold_font,
+                   MarkdownLinkStyle link_style,
                    NSMutableAttributedString* text) {
   CHECK([text.string isEqualToString:parsed.string]);
   void (^apply_web_link)(NSURL*, NSRange, BOOL*) =
@@ -122,11 +124,14 @@ void ApplyWebLinks(NSAttributedString* parsed,
         if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
           return;
         }
-        [text addAttributes:@{
-          NSLinkAttributeName : link,
-          NSFontAttributeName : bold_font,
+        [text addAttribute:NSFontAttributeName value:bold_font range:range];
+        switch (link_style) {
+          case MarkdownLinkStyle::kTappable:
+            [text addAttribute:NSLinkAttributeName value:link range:range];
+            break;
+          case MarkdownLinkStyle::kBoldTextOnly:
+            break;
         }
-                      range:range];
       };
   [parsed enumerateAttribute:NSLinkAttributeName
                      inRange:NSMakeRange(0, parsed.length)
@@ -206,7 +211,8 @@ void FormatListItems(NSMutableAttributedString* text,
 
 NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
                                                  UIFont* font,
-                                                 UIColor* text_color) {
+                                                 UIColor* text_color,
+                                                 MarkdownLinkStyle link_style) {
   CHECK(markdown);
   NSDictionary<NSAttributedStringKey, id>* attributes = @{
     NSFontAttributeName : font,
@@ -224,7 +230,7 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
                                              attributes:attributes];
   UIFont* bold_font = BoldVariant(font);
   ApplyBold(parsed, bold_font, text);
-  ApplyWebLinks(parsed, bold_font, text);
+  ApplyWebLinks(parsed, bold_font, link_style, text);
   FormatListItems(text, attributes);
   return text;
 }

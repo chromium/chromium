@@ -166,7 +166,7 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   cardView.attributedSubtitle = AttributedStringFromMarkdown(
       card.task ?: @"",
       [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline],
-      [UIColor colorNamed:kTextPrimaryColor]);
+      [UIColor colorNamed:kTextPrimaryColor], MarkdownLinkStyle::kTappable);
   cardView.attributedFootnote = FootnoteForCard(card);
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;

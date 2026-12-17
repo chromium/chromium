@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_accessory_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/markdown_formatter.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -117,6 +118,22 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   }
 }
 
+// Sets `text` on `label` in the label's font and color, rendered as Markdown
+// if `is_markdown` is true.
+void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
+  NSString* safe_text = text ?: @"";
+  label.attributedText =
+      is_markdown
+          ? AttributedStringFromMarkdown(safe_text, label.font, label.textColor,
+                                         MarkdownLinkStyle::kBoldTextOnly)
+          : [[NSAttributedString alloc]
+                initWithString:safe_text
+                    attributes:@{
+                      NSFontAttributeName : label.font,
+                      NSForegroundColorAttributeName : label.textColor,
+                    }];
+}
+
 }  // namespace
 
 @implementation ActuationWorklogItemView {
@@ -159,9 +176,9 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   _item = item;
   _config = ConfigForStyle(item.style);
 
+  [self updateFontsAndColors];
   [self updateContent];
   [self updateCardStyleAndLayout];
-  [self updateFontsAndColors];
   [self updateDotAppearance];
   [self setNeedsLayout];
 }
@@ -408,11 +425,15 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
 
 // Updates the string and images of subviews along with their visibility.
 - (void)updateContent {
-  _titleLabel.text = _item.title;
+  // Freeform text comes from the model, so it's formatted as Markdown. Other
+  // text is shown as is.
+  SetLabelText(_titleLabel, _item.title,
+               _item.style == ActuationWorklogItemStyle::kFreeform);
 
   BOOL showSubtitle = _config.shows_details && _item.subtitle.length > 0;
   _subtitleLabel.hidden = !showSubtitle;
-  _subtitleLabel.text = showSubtitle ? _item.subtitle : nil;
+  SetLabelText(_subtitleLabel, showSubtitle ? _item.subtitle : nil,
+               _config.freeform_subtitle);
 
   BOOL hasIcon = _config.shows_details && _item.icon;
   _iconView.image =

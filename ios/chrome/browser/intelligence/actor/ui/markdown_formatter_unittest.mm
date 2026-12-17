@@ -25,9 +25,13 @@ NSString* const kCvsTaskPlan =
 
 class MarkdownFormatterTest : public PlatformTest {
  protected:
-  // Returns `markdown` formatted in the fixture's font and color.
-  NSAttributedString* Format(NSString* markdown) {
-    return AttributedStringFromMarkdown(markdown, font_, text_color_);
+  // Returns `markdown` formatted in the fixture's font and color, with its
+  // links shown as `link_style`.
+  NSAttributedString* Format(
+      NSString* markdown,
+      MarkdownLinkStyle link_style = MarkdownLinkStyle::kTappable) {
+    return AttributedStringFromMarkdown(markdown, font_, text_color_,
+                                        link_style);
   }
 
   // Returns the style of the paragraph of `text` containing `substring`.
@@ -238,6 +242,20 @@ TEST_F(MarkdownFormatterTest, IndentsNestedBulletedItems) {
   EXPECT_NSEQ(@"\t1.\tFind:\n   • green\n   • cheap", text.string);
   EXPECT_NSEQ(nil, ParagraphStyleOf(text, @"green"));
   EXPECT_NSEQ(@[ @"green" ], BoldSubstrings(text));
+}
+
+// Tests that links are shown as bold text in the text color, without their
+// URL, with `kBoldTextOnly`.
+TEST_F(MarkdownFormatterTest, ShowsLinksAsBoldTextOnly) {
+  NSAttributedString* text = Format(@"[rei.com](https://www.rei.com)",
+                                    MarkdownLinkStyle::kBoldTextOnly);
+
+  EXPECT_NSEQ(@"rei.com", text.string);
+  EXPECT_NSEQ(@[ @"rei.com" ], BoldSubstrings(text));
+  EXPECT_EQ(0u, LinkSubstrings(text).count);
+  EXPECT_NSEQ(text_color_, [text attribute:NSForegroundColorAttributeName
+                                      atIndex:0
+                               effectiveRange:nullptr]);
 }
 
 // Tests that headings, quotes, code blocks and rules are shown as plain text,
