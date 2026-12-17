@@ -9,14 +9,21 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/strings/stringprintf.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/test/base/platform_browser_test.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
@@ -25,7 +32,13 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/range/range.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"  // nogncheck
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
+#endif
 
 namespace {
 
@@ -145,6 +158,23 @@ MATCHER_P(MatchesTab, expected_url, "") {
   return match;
 }
 
+// A helpful matcher for tabs having an expected URL and group membership.
+MATCHER_P2(MatchesTabInGroup, expected_url, expected_group, "") {
+  bool url_match = testing::ExplainMatchResult(MatchesTab(expected_url), arg,
+                                               result_listener);
+  if (!arg) {
+    return false;
+  }
+  const std::optional<tab_groups::TabGroupId> actual_group = arg->GetGroup();
+  bool group_match = testing::ExplainMatchResult(testing::Eq(expected_group),
+                                                 actual_group, result_listener);
+  if (!group_match) {
+    *result_listener << " Actual group: "
+                     << (actual_group ? actual_group->ToString() : "none");
+  }
+  return url_match && group_match;
+}
+
 class TabListInterfaceBrowserTest : public PlatformBrowserTest {
  public:
   TabListInterfaceBrowserTest() = default;
@@ -156,6 +186,13 @@ class TabListInterfaceBrowserTest : public PlatformBrowserTest {
   void SetUpOnMainThread() override {
     PlatformBrowserTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
+#if !BUILDFLAG(IS_ANDROID)
+    // On desktop, wait for TabGroupSyncService to finish initializing so
+    // TabStripModel-to-sync observations do not race tab group mutations;
+    // the WaitForTabGroupSyncServiceInitialized helper is desktop-only.
+    ASSERT_TRUE(tab_groups::WaitForTabGroupSyncServiceInitialized(
+        tab_groups::TabGroupSyncServiceFactory::GetForProfile(GetProfile())));
+#endif
   }
 
  protected:
@@ -171,6 +208,29 @@ class TabListInterfaceBrowserTest : public PlatformBrowserTest {
     CHECK(contents);
     EXPECT_TRUE(content::WaitForLoadStop(contents));
     return *tab;
+  }
+
+  // Navigates the initial tab and opens additional background tabs so there are
+  // `count` tabs with distinct URLs in order.
+  std::vector<GURL> SetupTabs(int count) {
+    CHECK_GE(count, 1);
+    TabListInterface* tab_list = GetTabListInterface();
+    CHECK(tab_list);
+
+    std::vector<GURL> urls;
+    urls.reserve(count);
+    for (int i = 0; i < count; ++i) {
+      urls.push_back(embedded_test_server()->GetURL(
+          base::StringPrintf("/title1.html?%d", i)));
+    }
+
+    tabs::TabInterface* initial_tab = tab_list->GetTab(0);
+    CHECK(initial_tab);
+    CHECK(content::NavigateToURL(initial_tab->GetContents(), urls[0]));
+    for (int i = 1; i < count; ++i) {
+      OpenTabAndWait(urls[i], /*index=*/-1, /*foreground=*/false);
+    }
+    return urls;
   }
 };
 
@@ -575,4 +635,306 @@ IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, Observer_OnTabMoved) {
   EXPECT_EQ(url1, event.tab_url);
   EXPECT_EQ(0, event.from_index);
   EXPECT_EQ(2, event.to_index);
+}
+
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, DuplicateTab) {
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  tabs::TabInterface* tab0 = tab_list->GetTab(0);
+  ASSERT_TRUE(tab0);
+  ASSERT_TRUE(content::NavigateToURL(tab0->GetContents(), url1));
+  OpenTabAndWait(url2);
+
+  EXPECT_EQ(2, tab_list->GetTabCount());
+
+  // Duplicate the first tab.
+  tabs::TabInterface* tab_to_duplicate = tab_list->GetTab(0);
+  ASSERT_TRUE(tab_to_duplicate);
+  tab_list->DuplicateTab(tab_to_duplicate->GetHandle());
+
+  // There should now be three tabs, with the duplicated tab inserted next to
+  // the original.
+  EXPECT_EQ(3, tab_list->GetTabCount());
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTab(url1), MatchesTab(url1),
+                                   MatchesTab(url2)));
+}
+
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, DiscardTab) {
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  tabs::TabInterface& background_tab =
+      OpenTabAndWait(url1, /*index=*/-1, /*foreground=*/false);
+  EXPECT_EQ(2, tab_list->GetTabCount());
+  EXPECT_EQ(0, tab_list->GetActiveIndex());
+
+  // Check that the second tab is not discarded (yet).
+  EXPECT_FALSE(background_tab.GetContents()->WasDiscarded());
+
+  // Discard the second tab.
+  content::WebContents* discarded_contents =
+      tab_list->DiscardTab(background_tab.GetHandle());
+
+  // The second tab should now be discarded.
+  ASSERT_TRUE(discarded_contents);
+  EXPECT_EQ(tab_list->GetTab(1)->GetContents(), discarded_contents);
+  EXPECT_TRUE(discarded_contents->WasDiscarded());
+}
+
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, AddTabsToGroup) {
+  std::vector<GURL> urls = SetupTabs(3);
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], std::nullopt),
+                                   MatchesTabInGroup(urls[1], std::nullopt),
+                                   MatchesTabInGroup(urls[2], std::nullopt)));
+
+  std::optional<tab_groups::TabGroupId> group_id = tab_list->AddTabsToGroup(
+      /*group_id=*/std::nullopt,
+      {tab_list->GetTab(0)->GetHandle(), tab_list->GetTab(2)->GetHandle()});
+  ASSERT_TRUE(group_id.has_value());
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], group_id),
+                                   MatchesTabInGroup(urls[2], group_id),
+                                   MatchesTabInGroup(urls[1], std::nullopt)));
+
+  // Note: `urls[1]` is now at index 2 after the `AddTabsToGroup` call above.
+  std::optional<tab_groups::TabGroupId> second_call_group_id =
+      tab_list->AddTabsToGroup(group_id, {tab_list->GetTab(2)->GetHandle()});
+  EXPECT_EQ(group_id, second_call_group_id);
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], group_id),
+                                   MatchesTabInGroup(urls[2], group_id),
+                                   MatchesTabInGroup(urls[1], group_id)));
+}
+
+// Test that calling AddTabsToGroup with a nonexistent ID is a no-op.
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest,
+                       AddTabsToGroup_NonexistentGroupID) {
+  std::vector<GURL> urls = SetupTabs(1);
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], std::nullopt)));
+
+  // Add the tab to a group then ungroup it. This is done to save the `group_id`
+  // which then points to a nonexistent tab group after the ungroup call.
+  std::optional<tab_groups::TabGroupId> group_id = tab_list->AddTabsToGroup(
+      /*group_id=*/std::nullopt, {tab_list->GetTab(0)->GetHandle()});
+  ASSERT_TRUE(group_id.has_value());
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], group_id)));
+
+  tab_list->Ungroup({tab_list->GetTab(0)->GetHandle()});
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], std::nullopt)));
+
+  // Trying to add the tab to the now invalid `group_id` should be a no-op.
+  std::optional<tab_groups::TabGroupId> second_call_group_id =
+      tab_list->AddTabsToGroup(group_id, {tab_list->GetTab(0)->GetHandle()});
+  EXPECT_FALSE(second_call_group_id.has_value());
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], std::nullopt)));
+}
+
+// TODO(crbug.com/597421840): Move TabListBridgeBrowserTest.Ungroup here once
+// Android keeps the relative order of multiple ungrouped tabs.
+
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, SetTabGroupVisualData) {
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  // Create a group out of the first and only tab.
+  std::optional<tab_groups::TabGroupId> group_id =
+      tab_list->CreateTabGroup({tab_list->GetTab(0)->GetHandle()});
+  ASSERT_TRUE(group_id.has_value());
+
+  // Change the visual data for the group.
+  tab_groups::TabGroupVisualData data(u"Title",
+                                      tab_groups::TabGroupColorId::kBlue);
+  tab_list->SetTabGroupVisualData(*group_id, data);
+
+  // The visual data changed.
+  std::optional<tab_groups::TabGroupVisualData> new_data =
+      tab_list->GetTabGroupVisualData(*group_id);
+  ASSERT_TRUE(new_data.has_value());
+  EXPECT_EQ(u"Title", new_data->title());
+  EXPECT_EQ(tab_groups::TabGroupColorId::kBlue, new_data->color());
+}
+
+// Tests moving a tab group to valid indices only.
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest, MoveGroupTo) {
+  std::vector<GURL> urls = SetupTabs(10);
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  std::optional<tab_groups::TabGroupId> first_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(0)->GetHandle(), tab_list->GetTab(1)->GetHandle(),
+           tab_list->GetTab(2)->GetHandle()});
+  ASSERT_TRUE(first_group_id.has_value());
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], first_group_id),
+                                   MatchesTabInGroup(urls[1], first_group_id),
+                                   MatchesTabInGroup(urls[2], first_group_id),
+                                   MatchesTabInGroup(urls[3], std::nullopt),
+                                   MatchesTabInGroup(urls[4], std::nullopt),
+                                   MatchesTabInGroup(urls[5], std::nullopt),
+                                   MatchesTabInGroup(urls[6], std::nullopt),
+                                   MatchesTabInGroup(urls[7], std::nullopt),
+                                   MatchesTabInGroup(urls[8], std::nullopt),
+                                   MatchesTabInGroup(urls[9], std::nullopt)));
+
+  // Move the tab group to the right by 1.
+  tab_list->MoveGroupTo(*first_group_id, 1);
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[3], std::nullopt),
+                                   MatchesTabInGroup(urls[0], first_group_id),
+                                   MatchesTabInGroup(urls[1], first_group_id),
+                                   MatchesTabInGroup(urls[2], first_group_id),
+                                   MatchesTabInGroup(urls[4], std::nullopt),
+                                   MatchesTabInGroup(urls[5], std::nullopt),
+                                   MatchesTabInGroup(urls[6], std::nullopt),
+                                   MatchesTabInGroup(urls[7], std::nullopt),
+                                   MatchesTabInGroup(urls[8], std::nullopt),
+                                   MatchesTabInGroup(urls[9], std::nullopt)));
+
+  // Group the tabs [6, 7] and [8, 9], then move `first_group_id` between them.
+  std::optional<tab_groups::TabGroupId> second_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(8)->GetHandle(), tab_list->GetTab(9)->GetHandle()});
+  std::optional<tab_groups::TabGroupId> third_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(6)->GetHandle(), tab_list->GetTab(7)->GetHandle()});
+  ASSERT_TRUE(second_group_id.has_value());
+  ASSERT_TRUE(third_group_id.has_value());
+  EXPECT_THAT(
+      tab_list->GetAllTabs(),
+      testing::ElementsAre(MatchesTabInGroup(urls[3], std::nullopt),
+                           MatchesTabInGroup(urls[0], first_group_id),
+                           MatchesTabInGroup(urls[1], first_group_id),
+                           MatchesTabInGroup(urls[2], first_group_id),
+                           MatchesTabInGroup(urls[4], std::nullopt),
+                           MatchesTabInGroup(urls[5], std::nullopt),
+                           MatchesTabInGroup(urls[6], third_group_id),
+                           MatchesTabInGroup(urls[7], third_group_id),
+                           MatchesTabInGroup(urls[8], second_group_id),
+                           MatchesTabInGroup(urls[9], second_group_id)));
+
+  tab_list->MoveGroupTo(*first_group_id, 5);
+  EXPECT_THAT(
+      tab_list->GetAllTabs(),
+      testing::ElementsAre(MatchesTabInGroup(urls[3], std::nullopt),
+                           MatchesTabInGroup(urls[4], std::nullopt),
+                           MatchesTabInGroup(urls[5], std::nullopt),
+                           MatchesTabInGroup(urls[6], third_group_id),
+                           MatchesTabInGroup(urls[7], third_group_id),
+                           MatchesTabInGroup(urls[0], first_group_id),
+                           MatchesTabInGroup(urls[1], first_group_id),
+                           MatchesTabInGroup(urls[2], first_group_id),
+                           MatchesTabInGroup(urls[8], second_group_id),
+                           MatchesTabInGroup(urls[9], second_group_id)));
+  EXPECT_EQ(gfx::Range(3, 5), tab_list->GetTabGroupTabIndices(*third_group_id));
+  EXPECT_EQ(gfx::Range(5, 8), tab_list->GetTabGroupTabIndices(*first_group_id));
+  EXPECT_EQ(gfx::Range(8, 10),
+            tab_list->GetTabGroupTabIndices(*second_group_id));
+}
+
+// Tests moving a tab group to the middle of another group, where the closest
+// valid index will be used. Two cases are covered here, while the remaining two
+// stay in TabListBridgeBrowserTest until Android matches desktop behavior.
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest,
+                       MoveGroupTo_MiddleOfGroup_Right) {
+  std::vector<GURL> urls = SetupTabs(10);
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  std::optional<tab_groups::TabGroupId> first_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(0)->GetHandle(), tab_list->GetTab(1)->GetHandle(),
+           tab_list->GetTab(2)->GetHandle()});
+  ASSERT_TRUE(first_group_id.has_value());
+
+  std::optional<tab_groups::TabGroupId> second_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(5)->GetHandle(), tab_list->GetTab(6)->GetHandle(),
+           tab_list->GetTab(7)->GetHandle(), tab_list->GetTab(8)->GetHandle(),
+           tab_list->GetTab(9)->GetHandle()});
+  ASSERT_TRUE(second_group_id.has_value());
+
+  // Attempt to move the tab group rightwards to index 4, but the closest valid
+  // index is 2 so the moved group will end up just to the left of the other
+  // group.
+  tab_list->MoveGroupTo(*first_group_id, 4);
+  EXPECT_THAT(
+      tab_list->GetAllTabs(),
+      testing::ElementsAre(MatchesTabInGroup(urls[3], std::nullopt),
+                           MatchesTabInGroup(urls[4], std::nullopt),
+                           MatchesTabInGroup(urls[0], first_group_id),
+                           MatchesTabInGroup(urls[1], first_group_id),
+                           MatchesTabInGroup(urls[2], first_group_id),
+                           MatchesTabInGroup(urls[5], second_group_id),
+                           MatchesTabInGroup(urls[6], second_group_id),
+                           MatchesTabInGroup(urls[7], second_group_id),
+                           MatchesTabInGroup(urls[8], second_group_id),
+                           MatchesTabInGroup(urls[9], second_group_id)));
+}
+
+// TODO(crbug.com/597421839): Move the MoveGroupTo_MiddleOfGroup_Right2 and
+// MoveGroupTo_MiddleOfGroup_Left cases from TabListBridgeBrowserTest here once
+// Android places the group on the same side of the other group as desktop.
+
+IN_PROC_BROWSER_TEST_F(TabListInterfaceBrowserTest,
+                       MoveGroupTo_MiddleOfGroup_Left2) {
+  std::vector<GURL> urls = SetupTabs(10);
+
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  std::optional<tab_groups::TabGroupId> first_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(1)->GetHandle(), tab_list->GetTab(2)->GetHandle(),
+           tab_list->GetTab(3)->GetHandle()});
+  ASSERT_TRUE(first_group_id.has_value());
+
+  std::optional<tab_groups::TabGroupId> second_group_id =
+      tab_list->AddTabsToGroup(
+          /*group_id=*/std::nullopt,
+          {tab_list->GetTab(6)->GetHandle(), tab_list->GetTab(7)->GetHandle(),
+           tab_list->GetTab(8)->GetHandle()});
+  ASSERT_TRUE(second_group_id.has_value());
+
+  // Attempt to move the tab group leftwards to index 3, but the closest valid
+  // index is 4 so the moved group will end up just to the right of the other
+  // group.
+  tab_list->MoveGroupTo(*second_group_id, 3);
+  EXPECT_THAT(tab_list->GetAllTabs(),
+              testing::ElementsAre(MatchesTabInGroup(urls[0], std::nullopt),
+                                   MatchesTabInGroup(urls[1], first_group_id),
+                                   MatchesTabInGroup(urls[2], first_group_id),
+                                   MatchesTabInGroup(urls[3], first_group_id),
+                                   MatchesTabInGroup(urls[6], second_group_id),
+                                   MatchesTabInGroup(urls[7], second_group_id),
+                                   MatchesTabInGroup(urls[8], second_group_id),
+                                   MatchesTabInGroup(urls[4], std::nullopt),
+                                   MatchesTabInGroup(urls[5], std::nullopt),
+                                   MatchesTabInGroup(urls[9], std::nullopt)));
 }

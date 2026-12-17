@@ -15,7 +15,6 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -269,35 +268,6 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetIndexOfTab) {
   EXPECT_EQ(-1, new_tab_list_interface->GetIndexOfTab(tab0->GetHandle()));
 }
 
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, DuplicateTab) {
-  const GURL url1("http://one.example");
-  const GURL url2("http://two.example");
-
-  // Open two tabs.
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url1, ui::mojom::WindowOpenDisposition::kCurrentTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url2, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  EXPECT_EQ(2, tab_list_interface->GetTabCount());
-
-  // Duplicate the first tab.
-  tabs::TabInterface* tab_to_duplicate = tab_list_interface->GetTab(0);
-  tab_list_interface->DuplicateTab(tab_to_duplicate->GetHandle());
-
-  // There should now be three tabs, with the duplicated tab inserted next to
-  // the original.
-  EXPECT_EQ(3, tab_list_interface->GetTabCount());
-  EXPECT_THAT(tab_list_interface->GetAllTabs(),
-              testing::ElementsAre(MatchesTab(url1), MatchesTab(url1),
-                                   MatchesTab(url2)));
-}
-
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, MoveTabToWindow) {
   const GURL url1("http://one.example");
   const GURL url2("http://two.example");
@@ -359,71 +329,12 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
       tab_groups::TabGroupId::CreateEmpty()));
 }
 
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, AddTabsToGroup) {
-  SetupTabs(browser(), 3);
-
-  TabStripModel* tab_strip_model = browser()->tab_strip_model();
-  ASSERT_TRUE(tab_strip_model);
-  EXPECT_EQ("0 1 2",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  auto group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(0)->GetHandle(),
-                                  tab_list_interface->GetTab(2)->GetHandle()});
-  ASSERT_TRUE(group_id.has_value());
-  EXPECT_EQ("0g0 2g0 1",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Note: The tab with WebContents ID of 1 is now at index 2 after the
-  // `AddTabsToGroup` call above.
-  auto second_call_group_id = tab_list_interface->AddTabsToGroup(
-      group_id, {tab_list_interface->GetTab(2)->GetHandle()});
-  EXPECT_EQ(group_id, second_call_group_id);
-  EXPECT_EQ("0g0 2g0 1g0",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-}
-
-// Test that calling AddTabsToGroup with a nonexistent ID is a no-op.
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
-                       AddTabsToGroup_NonexistentGroupID) {
-  // This test only needs one tab.
+                       SetTabGroupVisualData_NotifiesObserver) {
   TabStripModel* tab_strip_model = browser()->tab_strip_model();
   ASSERT_TRUE(tab_strip_model);
-
-  // Set the WebContents ID for the tab to its index.
-  SetID(tab_strip_model->GetWebContentsAt(0), 0);
-  EXPECT_EQ("0",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
   TabListInterface* tab_list_interface = TabListInterface::From(browser());
   ASSERT_TRUE(tab_list_interface);
-
-  // Add the tab to a group then ungroup it. This is done to save the `group_id`
-  // which then points to a nonexistent tab group after the ungroup call.
-  auto group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(0)->GetHandle()});
-  ASSERT_TRUE(group_id.has_value());
-  EXPECT_EQ("0g0",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  tab_list_interface->Ungroup({tab_list_interface->GetTab(0)->GetHandle()});
-  EXPECT_EQ("0",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Trying to add the tab to the now invalid `group_id` should be a no-op.
-  auto second_call_group_id = tab_list_interface->AddTabsToGroup(
-      group_id, {tab_list_interface->GetTab(0)->GetHandle()});
-  EXPECT_FALSE(second_call_group_id.has_value());
-  EXPECT_EQ("0",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, SetTabGroupVisualData) {
-  TabStripModel* tab_strip_model = browser()->tab_strip_model();
-  ASSERT_TRUE(tab_strip_model);
 
   // Create a group out of the first and only tab.
   tab_groups::TabGroupId group_id = tab_strip_model->AddToNewGroup({0});
@@ -440,17 +351,9 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, SetTabGroupVisualData) {
   tab_strip_model->AddObserver(&observer);
 
   // Change the visual data for the group via the bridge.
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
   tab_groups::TabGroupVisualData data(u"Title",
                                       tab_groups::TabGroupColorId::kBlue);
   tab_list_interface->SetTabGroupVisualData(group_id, data);
-
-  // The visual data changed.
-  std::optional<tab_groups::TabGroupVisualData> new_data =
-      tab_list_interface->GetTabGroupVisualData(group_id);
-  ASSERT_TRUE(new_data);
-  EXPECT_EQ(u"Title", new_data->title());
-  EXPECT_EQ(tab_groups::TabGroupColorId::kBlue, new_data->color());
 
   // The observer fired.
   EXPECT_EQ(1, observer.tab_group_changed_);
@@ -490,92 +393,8 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, Ungroup) {
             GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
 }
 
-// Tests moving a tab group to valid indices only.
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, MoveGroupTo) {
-  SetupTabs(browser(), 10);
-
-  TabStripModel* tab_strip_model = browser()->tab_strip_model();
-  ASSERT_TRUE(tab_strip_model);
-  ASSERT_EQ("0 1 2 3 4 5 6 7 8 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  auto first_group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(0)->GetHandle(),
-                                  tab_list_interface->GetTab(1)->GetHandle(),
-                                  tab_list_interface->GetTab(2)->GetHandle()});
-  ASSERT_TRUE(first_group_id.has_value());
-
-  EXPECT_EQ("0g0 1g0 2g0 3 4 5 6 7 8 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Move the tab group to the right by 1.
-  tab_list_interface->MoveGroupTo(*first_group_id, 1);
-  EXPECT_EQ("3 0g0 1g0 2g0 4 5 6 7 8 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Group the tabs with WebContents IDs [6 7] and [8 9], then move
-  // `first_group_id` between them.
-  auto second_group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(8)->GetHandle(),
-                                  tab_list_interface->GetTab(9)->GetHandle()});
-  auto third_group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(6)->GetHandle(),
-                                  tab_list_interface->GetTab(7)->GetHandle()});
-  EXPECT_EQ("3 0g0 1g0 2g0 4 5 6g1 7g1 8g2 9g2",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  tab_list_interface->MoveGroupTo(*first_group_id, 5);
-
-  // Note that `GetTabStripStateString` group annotation is meant to identify
-  // which tabs are in the same group, not the order of group IDs, hence the
-  // group ID checks below it.
-  EXPECT_EQ("3 4 5 6g0 7g0 0g1 1g1 2g1 8g2 9g2",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-  EXPECT_EQ(third_group_id, tab_strip_model->GetTabGroupForTab(3));
-  EXPECT_EQ(first_group_id, tab_strip_model->GetTabGroupForTab(5));
-  EXPECT_EQ(second_group_id, tab_strip_model->GetTabGroupForTab(8));
-}
-
 // Tests moving a tab group to the middle of another group, where the closest
-// valid index will be used. The below four tests cover all cases for this.
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
-                       MoveGroupTo_MiddleOfGroup_Right) {
-  SetupTabs(browser(), 10);
-
-  TabStripModel* tab_strip_model = browser()->tab_strip_model();
-  ASSERT_TRUE(tab_strip_model);
-  ASSERT_EQ("0 1 2 3 4 5 6 7 8 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  auto first_group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(0)->GetHandle(),
-                                  tab_list_interface->GetTab(1)->GetHandle(),
-                                  tab_list_interface->GetTab(2)->GetHandle()});
-  ASSERT_TRUE(first_group_id.has_value());
-
-  tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(5)->GetHandle(),
-                                  tab_list_interface->GetTab(6)->GetHandle(),
-                                  tab_list_interface->GetTab(7)->GetHandle(),
-                                  tab_list_interface->GetTab(8)->GetHandle(),
-                                  tab_list_interface->GetTab(9)->GetHandle()});
-  EXPECT_EQ("0g0 1g0 2g0 3 4 5g1 6g1 7g1 8g1 9g1",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Attempt to move the tab group rightwards to index 4, but the closest valid
-  // index is 2 so the moved group will end up just to the left of the other
-  // group.
-  tab_list_interface->MoveGroupTo(*first_group_id, 4);
-  EXPECT_EQ("3 4 0g0 1g0 2g0 5g1 6g1 7g1 8g1 9g1",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-}
-
+// valid index will be used.
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
                        MoveGroupTo_MiddleOfGroup_Right2) {
   SetupTabs(browser(), 10);
@@ -641,39 +460,6 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
   // group.
   tab_list_interface->MoveGroupTo(*group_id, 2);
   EXPECT_EQ("0 6g0 7g0 8g0 1g1 2g1 3g1 4 5 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
-                       MoveGroupTo_MiddleOfGroup_Left2) {
-  SetupTabs(browser(), 10);
-
-  TabStripModel* tab_strip_model = browser()->tab_strip_model();
-  ASSERT_TRUE(tab_strip_model);
-  ASSERT_EQ("0 1 2 3 4 5 6 7 8 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(1)->GetHandle(),
-                                  tab_list_interface->GetTab(2)->GetHandle(),
-                                  tab_list_interface->GetTab(3)->GetHandle()});
-
-  auto group_id = tab_list_interface->AddTabsToGroup(
-      /*group_id=*/std::nullopt, {tab_list_interface->GetTab(6)->GetHandle(),
-                                  tab_list_interface->GetTab(7)->GetHandle(),
-                                  tab_list_interface->GetTab(8)->GetHandle()});
-  ASSERT_TRUE(group_id.has_value());
-  EXPECT_EQ("0 1g0 2g0 3g0 4 5 6g1 7g1 8g1 9",
-            GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
-
-  // Attempt to move the tab group leftwards to index 3, but the closest valid
-  // index is 4 so the moved group will end up just to the right of the other
-  // group.
-  tab_list_interface->MoveGroupTo(*group_id, 3);
-  EXPECT_EQ("0 1g0 2g0 3g0 6g1 7g1 8g1 4 5 9",
             GetTabStripStateString(tab_strip_model, /*annotate_groups=*/true));
 }
 
@@ -892,37 +678,6 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
   EXPECT_EQ(observer.ReadEvent(Event::Type::TAB_CLOSE_CANCELLED).tab, tab);
 
   tab_strip_model.CloseAllTabs();
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, DiscardTab) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL("http://one.example"),
-      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-  EXPECT_EQ(2, tab_list_interface->GetTabCount());
-  EXPECT_EQ(0, tab_list_interface->GetActiveIndex());
-
-  // Check that the second tab is not discarded (yet).
-  auto* web_contents = tab_list_interface->GetTab(1)->GetContents();
-  EXPECT_NE(mojom::LifecycleUnitState::DISCARDED,
-            resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
-                web_contents)
-                ->GetTabState());
-
-  // Discard the second tab.
-  tabs::TabInterface* tab_to_discard = tab_list_interface->GetTab(1);
-  auto* discarded_contents =
-      tab_list_interface->DiscardTab(tab_to_discard->GetHandle());
-
-  // The second tab should now be discarded.
-  EXPECT_EQ(tab_list_interface->GetTab(1)->GetContents(), discarded_contents);
-  EXPECT_EQ(mojom::LifecycleUnitState::DISCARDED,
-            resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
-                discarded_contents)
-                ->GetTabState());
 }
 
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, MoveTabGroupToWindow) {
