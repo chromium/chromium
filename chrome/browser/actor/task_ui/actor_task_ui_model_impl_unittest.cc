@@ -270,6 +270,7 @@ TEST_F(ActorTaskUiModelImplTest, InterruptReasonBecomesUserRequest) {
     UserRequest::Kind kind;
   } kCases[] = {
       {kWaitingUserConfirmation, UserRequest::Kind::kConfirmation},
+      {kWaitingUserNavigationConfirmation, UserRequest::Kind::kConfirmation},
       {kWaitingUserInput, UserRequest::Kind::kReply},
       {kWaitingUserClarification, UserRequest::Kind::kReply},
       {kWaitingUserTakeOver, UserRequest::Kind::kActOnPage},

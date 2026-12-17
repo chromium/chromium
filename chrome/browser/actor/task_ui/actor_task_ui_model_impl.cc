@@ -93,6 +93,7 @@ UserRequest::Kind GetUserRequestKind(const ActorTask& task) {
   using enum ActorTask::InterruptReason;
   switch (*reason) {
     case kWaitingUserConfirmation:
+    case kWaitingUserNavigationConfirmation:
       return UserRequest::Kind::kConfirmation;
     case kWaitingUserInput:
     case kWaitingUserClarification:

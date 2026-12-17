@@ -215,7 +215,8 @@ class ActorTask : public base::SupportsUserData {
     kWaitingIrrelevantUserInput = 6,
     kWaitingUnsafeCounterAbuseVerdict = 7,
     kWaitingForExperimentalTriggeringConsent = 8,
-    kMaxValue = kWaitingForExperimentalTriggeringConsent,
+    kWaitingUserNavigationConfirmation = 9,
+    kMaxValue = kWaitingUserNavigationConfirmation,
   };
 
   State GetState() const;
