@@ -11,7 +11,6 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 
@@ -93,19 +92,6 @@ public class SearchEngineChoiceMetrics {
     /**
      * Records the search engine type before the user made a choice about which engine to use.
      *
-     * @deprecated Use {@link #recordSearchEngineTypeBeforeChoice(TemplateUrlService)} instead.
-     */
-    @Deprecated
-    public static void recordSearchEngineTypeBeforeChoice() {
-        // TODO(crbug.com/40254448): Remove once all callers pass TemplateUrlService.
-        recordSearchEngineTypeBeforeChoice(
-                TemplateUrlServiceFactory.getForProfile(
-                        ProfileManager.getLastUsedRegularProfile()));
-    }
-
-    /**
-     * Records the search engine type before the user made a choice about which engine to use.
-     *
      * @param templateUrlService The {@link TemplateUrlService} for the current profile.
      */
     public static void recordSearchEngineTypeBeforeChoice(TemplateUrlService templateUrlService) {
@@ -116,20 +102,6 @@ public class SearchEngineChoiceMetrics {
                 currentSearchEngineType,
                 SearchEngineType.SEARCH_ENGINE_MAX);
         setPreviousSearchEngineType(currentSearchEngineType);
-    }
-
-    /**
-     * Records the search engine type after the user chooses a different search engine.
-     *
-     * @return Whether the search engine was changed.
-     * @deprecated Use {@link #recordSearchEngineTypeAfterChoice(TemplateUrlService)} instead.
-     */
-    @Deprecated
-    public static boolean recordSearchEngineTypeAfterChoice() {
-        // TODO(crbug.com/40254448): Remove once all callers pass TemplateUrlService.
-        return recordSearchEngineTypeAfterChoice(
-                TemplateUrlServiceFactory.getForProfile(
-                        ProfileManager.getLastUsedRegularProfile()));
     }
 
     /**
