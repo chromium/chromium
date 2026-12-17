@@ -278,8 +278,9 @@ bool MimeHandlerStreamManager::IsExtensionHost(
     return false;
   }
 
-  return IsExtensionFrameTreeNodeId(parent_host,
-                                    render_frame_host->GetFrameTreeNodeId());
+  return IsExtensionFrameTreeNodeIdForUrl(
+      parent_host, render_frame_host->GetFrameTreeNodeId(),
+      render_frame_host->GetLastCommittedOrigin().GetURL());
 }
 
 std::optional<ExtensionId>

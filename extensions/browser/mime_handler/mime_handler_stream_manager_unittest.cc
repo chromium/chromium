@@ -84,6 +84,7 @@ constexpr char kPdfMimeType[] = "application/pdf";
 constexpr char kStreamUrl1[] = "stream://url1";
 constexpr char kHandlerUrl1[] = "https://handler_url1";
 constexpr char kExtensionId1[] = "extension_id1";
+constexpr char kExtensionUrl1[] = "chrome-extension://extension_id1/index.html";
 
 std::unique_ptr<StreamContainer> MakeStreamContainerWithAuthTokenHeader() {
   auto transferrable_loader = blink::mojom::TransferrableURLLoader::New();
@@ -738,9 +739,9 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHost) {
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
   ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
-  // `about_blank_host` should be considered an extension host, even if it isn't
-  // navigating to the original URL.
-  EXPECT_TRUE(manager->IsExtensionHost(about_blank_host));
+  // `about_blank_host` has not committed the registered handler extension
+  // origin, so it must not be treated as an extension host.
+  EXPECT_FALSE(manager->IsExtensionHost(about_blank_host));
 
   // Now, set the extension frame tree node ID to the actual extension frame
   // tree node ID, which will be the same ID as `about_blank_host` in real
@@ -748,9 +749,25 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHost) {
   manager->SetExtensionFrameTreeNodeIdForTesting(
       embedder_host, extension_host->GetFrameTreeNodeId());
 
+  const url::Origin extension_origin =
+      url::Origin::Create(GURL(kExtensionUrl1));
+
+  // Opaque (including with the handler's precursor) and wrong-extension origins
+  // must still be rejected.
+  content::OverrideLastCommittedOrigin(
+      extension_host, extension_origin.DeriveNewOpaqueOrigin());
+  EXPECT_FALSE(manager->IsExtensionHost(extension_host));
+  content::OverrideLastCommittedOrigin(
+      extension_host, url::Origin::Create(GURL(
+                          "chrome-extension://other_extension/index.html")));
+  EXPECT_FALSE(manager->IsExtensionHost(extension_host));
+
+  content::OverrideLastCommittedOrigin(extension_host, extension_origin);
   EXPECT_TRUE(manager->IsExtensionHost(extension_host));
 
-  // Unrelated hosts shouldn't be considered extension hosts.
+  // Unrelated hosts shouldn't be considered extension hosts, even with the
+  // registered extension's origin.
+  content::OverrideLastCommittedOrigin(other_host, extension_origin);
   EXPECT_FALSE(manager->IsExtensionHost(other_host));
 }
 
@@ -826,7 +843,9 @@ TEST_F(MimeHandlerStreamManagerTest, SameOriginChildOfExtensionHostIsNotRoot) {
       embedder_host, extension_host->GetFrameTreeNodeId(), extension_url));
 
   // The same-origin child is not -- its parent (the extension host) is not an
-  // embedder key.
+  // embedder key, even when the child has committed the handler's origin.
+  content::OverrideLastCommittedOrigin(same_origin_child,
+                                       url::Origin::Create(extension_url));
   EXPECT_FALSE(manager->IsExtensionHost(same_origin_child));
   EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
       extension_host, same_origin_child->GetFrameTreeNodeId(), extension_url));
@@ -855,6 +874,8 @@ TEST_F(MimeHandlerStreamManagerTest, IsContentHost) {
   // frame tree node ID is set to `stream_url_host`'s FrameTreeNodeId.
   SetExtensionAndContentFrames(embedder_host, extension_host,
                                stream_url_host->GetFrameTreeNodeId());
+  content::OverrideLastCommittedOrigin(
+      extension_host, url::Origin::Create(GURL(kExtensionUrl1)));
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
   ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
@@ -2958,9 +2979,7 @@ TEST_F(MimeHandlerStreamManagerTest, HostPrivilegeBypassWithPushState) {
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
 
   content::OverrideLastCommittedOrigin(
-      extension_host,
-      url::Origin::Create(GURL(
-          "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html")));
+      extension_host, url::Origin::Create(GURL(kExtensionUrl1)));
 
   // Initially, both extension and content frames should have host privileges.
   EXPECT_TRUE(manager->IsExtensionHost(extension_host));
@@ -2991,9 +3010,7 @@ TEST_F(MimeHandlerStreamManagerTest, AllowsFragmentNavigation) {
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
 
   content::OverrideLastCommittedOrigin(
-      extension_host,
-      url::Origin::Create(GURL(
-          "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html")));
+      extension_host, url::Origin::Create(GURL(kExtensionUrl1)));
 
   EXPECT_TRUE(manager->IsExtensionHost(extension_host));
   EXPECT_TRUE(manager->IsContentHost(content_host));

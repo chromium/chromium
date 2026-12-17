@@ -2,14 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "base/files/file_path.h"
 #include "base/path_service.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_paths.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/common/constants.h"
@@ -19,8 +23,38 @@
 #include "net/base/schemeful_site.h"
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "url/origin.h"
 
 namespace extensions {
+
+namespace {
+
+// Records the pre-commit IsolationInfo observed in ReadyToCommitNavigation()
+// for navigations targeting `extension_origin`.
+class PreCommitIsolationInfoObserver : public content::WebContentsObserver {
+ public:
+  PreCommitIsolationInfoObserver(content::WebContents* web_contents,
+                                 const url::Origin& extension_origin)
+      : content::WebContentsObserver(web_contents),
+        extension_origin_(extension_origin) {}
+
+  void ReadyToCommitNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    if (url::Origin::Create(navigation_handle->GetURL()) == extension_origin_) {
+      pre_commit_isolation_info_ = navigation_handle->GetIsolationInfo();
+    }
+  }
+
+  const std::optional<net::IsolationInfo>& pre_commit_isolation_info() const {
+    return pre_commit_isolation_info_;
+  }
+
+ private:
+  url::Origin extension_origin_;
+  std::optional<net::IsolationInfo> pre_commit_isolation_info_;
+};
+
+}  // namespace
 
 // Browser tests that verify the MIME handler frame and its descendants get
 // the extension origin as the partition root for IsolationInfo and
@@ -107,7 +141,16 @@ IN_PROC_BROWSER_TEST_F(MimeHandlerStoragePartitioningBrowserTest,
                        IsolationInfoPartitionedByExtension) {
   const Extension* extension = LoadMimeHandlerExtension();
   ASSERT_TRUE(extension);
+
+  PreCommitIsolationInfoObserver pre_commit_observer(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      extension->origin());
   ASSERT_TRUE(OpenPdfAndWaitForHandler());
+
+  ASSERT_TRUE(pre_commit_observer.pre_commit_isolation_info().has_value());
+  EXPECT_EQ(extension->origin(), pre_commit_observer.pre_commit_isolation_info()
+                                     .value()
+                                     .top_frame_origin());
 
   content::RenderFrameHost* extension_frame = FindExtensionFrame();
   ASSERT_TRUE(extension_frame)

@@ -3806,7 +3806,7 @@ class ChromeContentBrowserClientMimeHandlerFilePickerTest
 
  protected:
   static constexpr char kMimeHandlerViewerUrl[] =
-      "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewer.html";
+      "chrome-extension://extension_id1/viewer.html";
 
   content::RenderFrameHost* CreateChild(content::RenderFrameHost* parent,
                                         const std::string& name) {
@@ -3884,9 +3884,8 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
   ASSERT_TRUE(extension_host);
   content::RenderFrameHost* descendant =
       CreateChild(extension_host, "extension-descendant");
-  SetCommittedOrigin(
-      descendant,
-      GURL("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/inner.html"));
+  SetCommittedOrigin(descendant,
+                     GURL("chrome-extension://extension_id1/inner.html"));
 
   ChromeContentBrowserClient client;
   EXPECT_TRUE(client.IsCrossOriginSubframeAllowedToShowFilePicker(
@@ -3924,6 +3923,59 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
           "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/viewer.html"))));
 }
 
+// Tests that a non-extension origin on a registered MIME handler extension host
+// (e.g., an initial about:blank document inheriting the embedder's web origin)
+// is denied a file picker.
+TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
+       NonExtensionOriginOnExtensionHostDenied) {
+  const GURL embedder_url("https://example.test/document.pdf");
+  content::RenderFrameHost* extension_host =
+      CreateMimeHandlerExtensionHost(main_rfh(), embedder_url);
+  ASSERT_TRUE(extension_host);
+
+  ChromeContentBrowserClient client;
+  EXPECT_FALSE(client.IsCrossOriginSubframeAllowedToShowFilePicker(
+      extension_host, url::Origin::Create(embedder_url)));
+}
+
+// Tests that GetEffectiveTopFrameForPartitioning() matches the extension host
+// itself by FrameTreeNodeId before commit, while descendants require a
+// committed handler origin.
+TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
+       EffectiveTopFrameForPartitioning) {
+  const GURL embedder_url("https://example.test/document.pdf");
+  content::RenderFrameHost* extension_host =
+      CreateMimeHandlerExtensionHost(main_rfh(), embedder_url);
+  ASSERT_TRUE(extension_host);
+
+  ChromeContentBrowserClient client;
+  EXPECT_EQ(extension_host,
+            client.GetEffectiveTopFrameForPartitioning(extension_host));
+
+  content::RenderFrameHost* descendant =
+      CreateChild(extension_host, "uncommitted-descendant");
+  EXPECT_EQ(nullptr, client.GetEffectiveTopFrameForPartitioning(descendant));
+
+  SetCommittedOrigin(extension_host, GURL(kMimeHandlerViewerUrl));
+  EXPECT_EQ(extension_host,
+            client.GetEffectiveTopFrameForPartitioning(descendant));
+}
+
+// Tests that an unregistered extension origin committed on a MIME handler
+// extension host is denied a file picker.
+TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
+       WrongExtensionOriginOnExtensionHostDenied) {
+  const GURL other_extension_url(
+      "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/viewer.html");
+  content::RenderFrameHost* extension_host =
+      CreateMimeHandlerExtensionHost(main_rfh(), other_extension_url);
+  ASSERT_TRUE(extension_host);
+
+  ChromeContentBrowserClient client;
+  EXPECT_FALSE(client.IsCrossOriginSubframeAllowedToShowFilePicker(
+      extension_host, url::Origin::Create(other_extension_url)));
+}
+
 class ChromeContentBrowserClientMimeHandlerContainerPolicyTest
     : public ChromeContentBrowserClientMimeHandlerFilePickerTest {
  protected:
@@ -3939,17 +3991,51 @@ class ChromeContentBrowserClientMimeHandlerContainerPolicyTest
   }
 };
 
+// An ordinary top-level iframe without a MimeHandlerStreamManager does not
+// crash or receive the override.
+TEST_F(ChromeContentBrowserClientMimeHandlerContainerPolicyTest,
+       NoStreamManagerReturnsNullopt) {
+  const GURL handler_url(kMimeHandlerViewerUrl);
+  const url::Origin handler_origin = url::Origin::Create(handler_url);
+  ChromeContentBrowserClient client;
+
+  NavigateAndCommit(GURL("https://example.test/page"));
+  content::RenderFrameHost* ordinary_iframe =
+      CreateChild(main_rfh(), "ordinary");
+  EXPECT_EQ(std::nullopt,
+            GetContainerPolicyOverride(client, ordinary_iframe, handler_url,
+                                       handler_origin));
+}
+
+// An embedded (non-outermost-main-frame) MIME handler does not receive the
+// override.
+TEST_F(ChromeContentBrowserClientMimeHandlerContainerPolicyTest,
+       EmbeddedMimeHandlerReturnsNullopt) {
+  const GURL handler_url(kMimeHandlerViewerUrl);
+  const url::Origin handler_origin = url::Origin::Create(handler_url);
+  ChromeContentBrowserClient client;
+
+  content::RenderFrameHost* embedded_extension_host =
+      CreateMimeHandlerExtensionHost(
+          CreateChild(main_rfh(), "embedded-mime-handler"),
+          GURL("https://example.test/document.pdf"));
+  ASSERT_TRUE(embedded_extension_host);
+  EXPECT_EQ(std::nullopt,
+            GetContainerPolicyOverride(client, embedded_extension_host,
+                                       handler_url, handler_origin));
+}
+
 TEST_F(ChromeContentBrowserClientMimeHandlerContainerPolicyTest,
        RequiresRegisteredExtensionOrigin) {
-  const GURL handler_url =
-      extensions::Extension::GetBaseURLFromExtensionId("extension_id1")
-          .Resolve("viewer.html");
+  const GURL handler_url(kMimeHandlerViewerUrl);
   const url::Origin handler_origin = url::Origin::Create(handler_url);
-  content::RenderFrameHost* extension_host =
-      CreateMimeHandlerExtensionHost(main_rfh(), handler_url);
-  ASSERT_TRUE(extension_host);
-
   ChromeContentBrowserClient client;
+
+  // Create the extension host with an initial non-extension origin to verify
+  // pre-commit override handling before the handler origin commits.
+  content::RenderFrameHost* extension_host = CreateMimeHandlerExtensionHost(
+      main_rfh(), GURL("https://example.test/document.pdf"));
+  ASSERT_TRUE(extension_host);
 
   // Cross-origin `about:blank`, handler-origin `about:blank`, mismatched
   // non-opaque origins, and opaque origins do not receive the override.

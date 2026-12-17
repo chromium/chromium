@@ -9573,31 +9573,40 @@ bool ChromeContentBrowserClient::ShouldUseFirstPartyStorageKey(
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 }
 
-#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
-namespace {
-
-// Walks up from `render_frame_host` to the *outermost* MIME handler
-// extension frame, then verifies that frame's wrapper is the topmost
-// main frame of its frame tree (the OOPIF embedding the extension is
-// not itself iframed by a real web ancestor). Returns nullptr otherwise.
-//
-// There is no explicit pass-through branch for inner frames of the
-// MHV (about:blank subframes, same-origin chrome-extension
-// subframes): they are simply not registered as extension hosts with
-// the stream manager (only the wrapper-attached extension RFH is),
-// so the ancestor walk skips past them and lands on the outermost
-// MHV extension RFH. For theoretical nesting (one MHV embedding
-// another via its own wrapper), the loop's last match wins.
-content::RenderFrameHost* GetOutermostMimeHandlerExtensionFrame(
+content::RenderFrameHost*
+ChromeContentBrowserClient::GetEffectiveTopFrameForPartitioning(
     content::RenderFrameHost* render_frame_host) {
+#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
+  content::RenderFrameHost* parent_host = render_frame_host->GetParent();
+  if (!parent_host) {
+    return nullptr;
+  }
   auto* manager =
       extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
           render_frame_host);
   if (!manager) {
     return nullptr;
   }
+
+  // Walks up from `render_frame_host` to the *outermost* MIME handler
+  // extension frame, then verifies that frame's wrapper is the topmost
+  // main frame of its frame tree (the OOPIF embedding the extension is
+  // not itself iframed by a real web ancestor).
+  //
+  // `GetEffectiveTopFrameForPartitioning()` runs both before commit (while
+  // `render_frame_host` still has an uncommitted/initial origin) and after
+  // commit (for `BindRestrictedCookieManagerWithOrigin()` and
+  // `URLLoaderFactory` params). Match `render_frame_host` itself by
+  // FrameTreeNodeId, which is safe because `PdfNavigationThrottle` (via
+  // `ChromePdfStreamDelegate::ShouldAllowPdfFrameNavigation()`) blocks
+  // non-handler navigations in the extension frame slot, and require strict
+  // ancestors to have committed the registered extension origin.
   content::RenderFrameHost* extension_rfh = nullptr;
-  for (auto* rfh = render_frame_host; rfh; rfh = rfh->GetParent()) {
+  if (manager->IsExtensionFrameTreeNodeId(
+          parent_host, render_frame_host->GetFrameTreeNodeId())) {
+    extension_rfh = render_frame_host;
+  }
+  for (auto* rfh = parent_host; rfh; rfh = rfh->GetParent()) {
     if (manager->IsExtensionHost(rfh)) {
       extension_rfh = rfh;
     }
@@ -9616,16 +9625,6 @@ content::RenderFrameHost* GetOutermostMimeHandlerExtensionFrame(
     return nullptr;
   }
   return extension_rfh;
-}
-
-}  // namespace
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
-
-content::RenderFrameHost*
-ChromeContentBrowserClient::GetEffectiveTopFrameForPartitioning(
-    content::RenderFrameHost* render_frame_host) {
-#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
-  return GetOutermostMimeHandlerExtensionFrame(render_frame_host);
 #else
   return nullptr;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
@@ -9729,32 +9728,35 @@ ChromeContentBrowserClient::GetContainerPolicyOverrideForCommit(
     content::NavigationHandle& navigation_handle) {
 #if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
   content::RenderFrameHost* rfh = navigation_handle.GetRenderFrameHost();
+  if (!rfh) {
+    return std::nullopt;
+  }
   // Only the outermost MIME handler extension frame gets the override.
   // An MHV iframed inside a real HTML ancestor (e.g., `<iframe src=foo.pdf>`)
   // keeps the parent-derived `allow` policy: the embedding page is a real
   // web ancestor and its delegation choices stand.
-  if (!rfh || GetOutermostMimeHandlerExtensionFrame(rfh) != rfh) {
+  content::RenderFrameHost* parent_host = rfh->GetParent();
+  if (!parent_host || parent_host != parent_host->GetOutermostMainFrame()) {
+    return std::nullopt;
+  }
+  // Only apply the override to the initial commit of the registered handler
+  // extension's URL and origin; otherwise a non-handler or subsequent document
+  // in this frame could use permissions granted to the embedder.
+  auto* manager =
+      extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
+          rfh);
+  if (!manager) {
+    return std::nullopt;
+  }
+  content::FrameTreeNodeId frame_tree_node_id = rfh->GetFrameTreeNodeId();
+  if (manager->DidExtensionFrameFinishNavigation(parent_host) ||
+      !manager->IsExtensionFrameTreeNodeIdForUrl(
+          parent_host, frame_tree_node_id, navigation_handle.GetURL())) {
     return std::nullopt;
   }
   std::optional<url::Origin> commit_origin =
       navigation_handle.GetOriginToCommit();
-  if (!commit_origin) {
-    return std::nullopt;
-  }
-  // `GetOutermostMimeHandlerExtensionFrame()` only identifies the extension
-  // frame slot, not the document committing into it. Only apply the override to
-  // the initial commit of the registered handler extension's URL and origin;
-  // otherwise a non-handler or subsequent document in this frame could use
-  // permissions granted to the embedder.
-  content::RenderFrameHost* parent_host = rfh->GetParent();
-  content::FrameTreeNodeId frame_tree_node_id = rfh->GetFrameTreeNodeId();
-  auto* manager =
-      extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
-          rfh);
-  CHECK(manager);
-  if (manager->DidExtensionFrameFinishNavigation(parent_host) ||
-      !manager->IsExtensionFrameTreeNodeIdForUrl(
-          parent_host, frame_tree_node_id, navigation_handle.GetURL()) ||
+  if (!commit_origin ||
       !manager->IsExtensionFrameTreeNodeIdForUrl(
           parent_host, frame_tree_node_id, commit_origin->GetURL())) {
     return std::nullopt;

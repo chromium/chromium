@@ -155,12 +155,10 @@ class MimeHandlerStreamManager
       content::FrameTreeNodeId frame_tree_node_id,
       int64_t navigation_id) const;
 
-  // Returns true if `render_frame_host` is an extension host for a MIME
-  // handler. During a load, the initial RFH for the extension frame commits to
-  // the about:blank URL. Another RFH will then be chosen to host the extension.
-  // This returns true for both hosts. Depending on what navigation step the
-  // frame is on, callers can also check the last committed origin to
-  // differentiate between the hosts.
+  // Returns true if `render_frame_host` is the extension host for a MIME
+  // handler and its last committed origin belongs to the stream's registered
+  // handler extension. Returns false for uncommitted or initial `about:blank`
+  // hosts before the extension commits.
   bool IsExtensionHost(const content::RenderFrameHost* render_frame_host) const;
 
   // Returns true if `frame_tree_node_id` is the frame tree node ID for the

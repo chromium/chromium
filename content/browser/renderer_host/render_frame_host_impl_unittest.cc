@@ -2212,12 +2212,12 @@ TEST_F(RenderFrameHostImplMimeHandlerTest,
                 .top_frame_origin());
 }
 
-// During the extension frame's own navigation, `IsExtensionHost` matches
-// by frame tree node id (set before the navigation commits), so the
-// override fires with `effective_top == this` while
-// `GetLastCommittedOrigin()` still returns the initial about:blank
-// inherited from the embedder. The override must use the pending
-// `frame_origin` instead.
+// During the extension frame's own navigation,
+// `GetEffectiveTopFrameForPartitioning()` matches by frame tree node id (set
+// before the navigation commits), so the override fires with
+// `effective_top == this` while `GetLastCommittedOrigin()` still returns the
+// initial about:blank inherited from the embedder. The override must use the
+// pending `frame_origin` instead.
 TEST_F(RenderFrameHostImplMimeHandlerTest,
        IsolationInfoMimeHandlerSelfFramePendingCommit) {
   TestRenderFrameHost* embedder = CommitEmbedder(GURL(kEmbedderUrl));

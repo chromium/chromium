@@ -104,8 +104,7 @@ TEST_F(ChromePermissionsClientTest,
 #elif BUILDFLAG(ENABLE_EXTENSIONS)
 namespace {
 
-constexpr char kExtensionOrigin[] =
-    "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+constexpr char kExtensionOrigin[] = "chrome-extension://extension_id1";
 
 }  // namespace
 
