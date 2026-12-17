@@ -99,6 +99,7 @@ import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.I
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.ResolutionType;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
+import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteRequestType;
@@ -1081,7 +1082,8 @@ public class SearchActivityUnitTest {
         assertEquals(expectedRegularColor, mActivity.getWindow().getStatusBarColor());
 
         // Toggle the incognito state and check that the search box has the correct color scheme.
-        mDataProvider.initialize(mActivity, /* isIncognito= */ true);
+        mDataProvider.initialize(
+                mActivity, /* isIncognitoBranded= */ true, /* isOffTheRecord= */ true);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         int expectedIncognitoColor = mActivity.getColor(R.color.omnibox_dropdown_bg_incognito);
@@ -1098,7 +1100,8 @@ public class SearchActivityUnitTest {
         assertEquals(expectedIncognitoColor, mActivity.getWindow().getStatusBarColor());
 
         // Toggle to non-incognito and check that the search box has the correct color scheme.
-        mDataProvider.initialize(mActivity, /* isIncognito= */ false);
+        mDataProvider.initialize(
+                mActivity, /* isIncognitoBranded= */ false, /* isOffTheRecord= */ false);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         assertEquals(
@@ -1128,7 +1131,8 @@ public class SearchActivityUnitTest {
                 .setStatusBarColor(expectedRegularColor, /* forceLightIconColor= */ false);
         verify(mEdgeToEdgeSystemBarColorHelper).setNavigationBarColor(expectedRegularColor);
 
-        mDataProvider.initialize(mActivity, /* isIncognito= */ true);
+        mDataProvider.initialize(
+                mActivity, /* isIncognitoBranded= */ true, /* isOffTheRecord= */ true);
         mActivity.handleNewIntent(buildTestServiceIntent(IntentOrigin.HUB), false);
 
         int expectedIncognitoColor = mActivity.getColor(R.color.omnibox_dropdown_bg_incognito);
@@ -1384,5 +1388,26 @@ public class SearchActivityUnitTest {
         Intent resultIntent = mActivity.getIntent();
         assertEquals(Intent.ACTION_MAIN, resultIntent.getAction());
         assertFalse(resultIntent.hasExtra(SearchManager.QUERY));
+    }
+
+    @Test
+    public void searchBoxDataProvider_nonIncognitoBrandedOtrProfile() {
+        mDataProvider.initialize(
+                mActivity, /* isIncognitoBranded= */ false, /* isOffTheRecord= */ true);
+        assertFalse(mDataProvider.isIncognitoBranded());
+        assertEquals(
+                ChromeColors.getPrimaryBackgroundColor(mActivity, /* isIncognito= */ false),
+                mDataProvider.getPrimaryColor());
+        assertTrue(mDataProvider.isOffTheRecord());
+        assertTrue(mDataProvider.isIncognito());
+
+        mDataProvider.initialize(
+                mActivity, /* isIncognitoBranded= */ true, /* isOffTheRecord= */ true);
+        assertTrue(mDataProvider.isIncognitoBranded());
+        assertEquals(
+                ChromeColors.getPrimaryBackgroundColor(mActivity, /* isIncognito= */ true),
+                mDataProvider.getPrimaryColor());
+        assertTrue(mDataProvider.isOffTheRecord());
+        assertTrue(mDataProvider.isIncognito());
     }
 }

@@ -609,10 +609,10 @@ public class TabSearchOverlayCoordinator
 
         // If the profile supplier is null (rare), default to the non-incognito state as it is the
         // safest choice in terms of incognito agnostic wording.
-        boolean isIncognito =
-                mProfileSupplier.get() != null && mProfileSupplier.get().isOffTheRecord();
+        Profile profile = mProfileSupplier.get();
+        boolean isIncognitoBranded = profile != null && profile.isIncognitoBranded();
         int hintTextRes =
-                isIncognito
+                isIncognitoBranded
                         ? R.string.hub_search_empty_hint_incognito
                         : R.string.hub_search_empty_hint;
         locationBarCoordinator
@@ -846,7 +846,7 @@ public class TabSearchOverlayCoordinator
 
         // Find the currently selected tab inside this local group (or the first tab if none is
         // selected).
-        TabModel model = selector.getModel(mSearchBoxDataProvider.isIncognito());
+        TabModel model = selector.getModel(mSearchBoxDataProvider.isOffTheRecord());
         Tab tab = TabGroupUtils.getSelectedOrFirstTabInGroup(model, syncGroup.localId.tabGroupId);
         if (tab == null) return;
 
@@ -1167,15 +1167,14 @@ public class TabSearchOverlayCoordinator
      * not torn down between context switches, any profile-dependent changes must be added here.
      */
     private void onProfileChanged(Profile profile) {
-        // If the profile supplier is null (rare), default to the non-incognito state as it is the
-        // safest choice for coloring since some features still do not support incognito colors.
-        boolean isIncognito = profile != null && profile.isOffTheRecord();
-        mModel.set(TabSearchOverlayProperties.IS_INCOGNITO, isIncognito);
-        mSearchBoxDataProvider.initialize(mActivity, isIncognito);
+        boolean isIncognitoBranded = profile.isIncognitoBranded();
+        boolean isOffTheRecord = profile.isOffTheRecord();
+        mModel.set(TabSearchOverlayProperties.IS_INCOGNITO, isIncognitoBranded);
+        mSearchBoxDataProvider.initialize(mActivity, isIncognitoBranded, isOffTheRecord);
         if (mSearchUiCoordinator != null) {
-            mSearchUiCoordinator.setColorScheme(isIncognito);
+            mSearchUiCoordinator.setColorScheme(isIncognitoBranded);
         }
-        if (isIncognito) {
+        if (isOffTheRecord) {
             cancelPendingSearchMetrics();
             if (mSearchSessionLease != null) {
                 mSearchSessionLease.destroy();
@@ -1443,5 +1442,9 @@ public class TabSearchOverlayCoordinator
 
     @Nullable TextWatcher getUrlBarTextWatcherForTesting() {
         return mUrlBarTextWatcher;
+    }
+
+    SearchBoxDataProvider getSearchBoxDataProviderForTesting() {
+        return mSearchBoxDataProvider;
     }
 }

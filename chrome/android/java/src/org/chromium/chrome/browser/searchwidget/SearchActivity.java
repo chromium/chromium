@@ -325,7 +325,8 @@ public class SearchActivity extends AsyncInitializationActivity
     protected void triggerLayoutInflation() {
         enableHardwareAcceleration();
         boolean isIncognito = SearchActivityUtils.getIntentIncognitoStatus(getIntent());
-        mSearchBoxDataProvider.initialize(this, isIncognito);
+        mSearchBoxDataProvider.initialize(
+                this, /* isIncognitoBranded= */ isIncognito, /* isOffTheRecord= */ isIncognito);
 
         ViewGroup rootView = (ViewGroup) getWindow().getDecorView().getRootView();
         // Setting fitsSystemWindows to false ensures that the root view doesn't consume the

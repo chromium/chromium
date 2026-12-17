@@ -243,27 +243,7 @@ public class TabSearchOverlayCoordinatorUnitTest {
                 .removeSuggestionsChangeObserver(any());
         when(mDesktopWindowStateManager.getAppHeaderState()).thenReturn(mAppHeaderState);
 
-        mCoordinator =
-                new TabSearchOverlayCoordinator(
-                        mActivity,
-                        mWindowAndroid,
-                        mProfileSupplier,
-                        mSnackbarManager,
-                        ObservableSuppliers.createNonNull(mModalDialogManager),
-                        mActivityLifecycleDispatcher,
-                        mTabModelSelectorSupplier,
-                        mBackPressManager,
-                        ObservableSuppliers.createNonNull(mCompositorViewHolder),
-                        mTabGroupUiActionHandlerSupplier,
-                        mDesktopWindowStateManager,
-                        mTabObscuringHandler,
-                        mFuseboxControls);
-        mCoordinator.setSearchUiCoordinatorForTesting(mSearchUiCoordinator);
-
-        // Inflate the overlay and initialize member views.
-        mCoordinator.ensureInitialized();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        mPanelContainer = mCoordinator.getPanelContainerForTesting();
+        createAndInitializeCoordinator();
         assertNotNull(mPanelContainer);
         mScrim = mPanelContainer.findViewById(R.id.tab_search_overlay_scrim);
         mUrlBar = mPanelContainer.findViewById(R.id.url_bar);
@@ -880,6 +860,7 @@ public class TabSearchOverlayCoordinatorUnitTest {
         String url = "https://www.example.com/";
         Profile shuttingDownProfile = mock(Profile.class);
         when(shuttingDownProfile.isOffTheRecord()).thenReturn(true);
+        when(shuttingDownProfile.isIncognitoBranded()).thenReturn(true);
         when(shuttingDownProfile.shutdownStarted()).thenReturn(true);
         mProfileSupplier.set(shuttingDownProfile);
         TabModel incognitoModel = mock(TabModel.class);
@@ -2246,6 +2227,79 @@ public class TabSearchOverlayCoordinatorUnitTest {
         // Initializing the orchestrator afterwards must not trigger autocomplete query refresh.
         orchestrator.setTabStateInitializedForTesting(/* initialized= */ true);
         verify(mLocationBarCoordinator, never()).startAutocompleteForQuery(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testNonIncognitoBrandedOtrProfile_regularUiAndOtrDataBehavior() {
+        ArchivedTabModelOrchestrator orchestrator =
+                ArchivedTabModelOrchestrator.createForTesting(mProfile);
+        ArchivedTabModelOrchestrator.setInstanceForTesting(orchestrator);
+
+        // Start in a regular profile and show the overlay to acquire an archived-tab lease.
+        showOverlay();
+        assertNotNull(mCoordinator.getSearchSessionLeaseForTesting());
+        assertEquals(1, orchestrator.getLeaseCountForTesting());
+
+        // Switch to a non-Incognito-branded OTR profile.
+        TestProfile customOtrProfile = TestProfile.createCustomOtr("TestProfile::CustomOtr");
+        assertTrue(customOtrProfile.isOffTheRecord());
+        assertFalse(customOtrProfile.isIncognitoBranded());
+        clearInvocations(mSearchUiCoordinator, mUrlBarCoordinator);
+        mProfileSupplier.set(customOtrProfile);
+
+        // UI styling remains non-Incognito, while OTR data behavior releases the lease.
+        verify(mSearchUiCoordinator).setColorScheme(false);
+        assertFalse(mCoordinator.getModelForTesting().get(TabSearchOverlayProperties.IS_INCOGNITO));
+        ImageButton closeButton = mPanelContainer.findViewById(R.id.tab_search_close_button);
+        assertNotNull(closeButton);
+        assertEquals(
+                AppCompatResources.getColorStateList(
+                        mActivity, R.color.default_icon_color_tint_list),
+                closeButton.getImageTintList());
+        assertEquals(
+                AppCompatResources.getColorStateList(
+                        mActivity, R.color.tab_strip_close_bg_tint_list),
+                closeButton.getBackgroundTintList());
+        assertNull(mCoordinator.getSearchSessionLeaseForTesting());
+        assertEquals(0, orchestrator.getLeaseCountForTesting());
+        assertFalse(mCoordinator.getSearchBoxDataProviderForTesting().isIncognitoBranded());
+        assertTrue(mCoordinator.getSearchBoxDataProviderForTesting().isOffTheRecord());
+        assertTrue(mCoordinator.getSearchBoxDataProviderForTesting().isIncognito());
+
+        // Re-create the coordinator initialized with the non-Incognito-branded OTR profile.
+        mCoordinator.destroy();
+        clearInvocations(mSearchUiCoordinator, mUrlBarCoordinator);
+        createAndInitializeCoordinator();
+
+        verify(mUrlBarCoordinator)
+                .setUrlBarHintText(
+                        mActivity.getResources().getString(R.string.hub_search_empty_hint));
+        showOverlay();
+        assertNull(mCoordinator.getSearchSessionLeaseForTesting());
+        assertEquals(0, orchestrator.getLeaseCountForTesting());
+    }
+
+    private void createAndInitializeCoordinator() {
+        mCoordinator =
+                new TabSearchOverlayCoordinator(
+                        mActivity,
+                        mWindowAndroid,
+                        mProfileSupplier,
+                        mSnackbarManager,
+                        ObservableSuppliers.createNonNull(mModalDialogManager),
+                        mActivityLifecycleDispatcher,
+                        mTabModelSelectorSupplier,
+                        mBackPressManager,
+                        ObservableSuppliers.createNonNull(mCompositorViewHolder),
+                        mTabGroupUiActionHandlerSupplier,
+                        mDesktopWindowStateManager,
+                        mTabObscuringHandler,
+                        mFuseboxControls);
+        mCoordinator.setSearchUiCoordinatorForTesting(mSearchUiCoordinator);
+        mCoordinator.ensureInitialized();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        mPanelContainer = mCoordinator.getPanelContainerForTesting();
     }
 
     @Test
