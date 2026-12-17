@@ -246,16 +246,15 @@ inline constexpr char kChromeUIUntrustedNtpMicrosoftAuthHost[] =
 inline constexpr char kChromeUIUntrustedNtpMicrosoftAuthURL[] =
     "chrome-untrusted://ntp-microsoft-auth/";
 inline constexpr char kChromeUINTPTilesInternalsHost[] = "ntp-tiles-internals";
+inline constexpr char kChromeUIOmniboxEverywhereHost[] = "omnibox-everywhere";
+inline constexpr char kChromeUIOmniboxEverywhereURL[] =
+    "chrome://omnibox-everywhere/";
 inline constexpr char kChromeUIOmniboxInternalsAimEligibilityPage[] =
     "omnibox-internals/aim-eligibility";
 inline constexpr char kChromeUIOmniboxInternalsHost[] = "omnibox-internals";
 inline constexpr char kChromeUIOmniboxInternalsURL[] =
     "chrome://omnibox-internals/";
 inline constexpr char kChromeUIOmniboxPopupHost[] = "omnibox-popup.top-chrome";
-inline constexpr char kChromeUIOmniboxEverywhereHost[] =
-    "omnibox-everywhere.top-chrome";
-inline constexpr char kChromeUIOmniboxEverywhereURL[] =
-    "chrome://omnibox-everywhere.top-chrome/";
 inline constexpr char kChromeUIOmniboxPopupURL[] =
     "chrome://omnibox-popup.top-chrome/";
 inline constexpr char kChromeUIOmniboxPopupAimURL[] =

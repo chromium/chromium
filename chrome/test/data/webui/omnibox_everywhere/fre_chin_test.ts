@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
+import 'chrome://omnibox-everywhere/fre_chin.js';
 
-import {FreChinMode} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
-import type {FreChinElement} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
-import type {ShowHotkeyDropdownDetail} from 'chrome://omnibox-everywhere.top-chrome/fre_shortcut_shared.js';
+import {FreChinMode} from 'chrome://omnibox-everywhere/fre_chin.js';
+import type {FreChinElement} from 'chrome://omnibox-everywhere/fre_chin.js';
+import type {ShowHotkeyDropdownDetail} from 'chrome://omnibox-everywhere/fre_shortcut_shared.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';

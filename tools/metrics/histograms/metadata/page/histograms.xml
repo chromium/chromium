@@ -993,7 +993,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".ntp-microsoft-auth"/>
   <variant name=".ntp-tiles-internals"/>
   <variant name=".office-fallback"/>
-  <variant name=".omnibox-everywhere.top-chrome"/>
+  <variant name=".omnibox-everywhere"/>
   <variant name=".omnibox-popup.top-chrome"/>
   <variant name=".on-device-translation-internals"/>
   <variant name=".oobe"/>

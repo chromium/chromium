@@ -17,7 +17,7 @@ build_webui_tests("build") {
   ]
 
   ts_path_mappings = [
-    "chrome://omnibox-everywhere.top-chrome/*|" +
+    "chrome://omnibox-everywhere/*|" +
         rebase_path(
             "$root_gen_dir/chrome/browser/resources/omnibox_everywhere/tsc/*",
             target_gen_dir),

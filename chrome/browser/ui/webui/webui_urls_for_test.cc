@@ -338,7 +338,7 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
       "chrome://internals",
       // Note: Disabled because a DCHECK fires when directly visiting the URL.
       "chrome://managed-user-profile-notice",
-      "chrome://omnibox-everywhere.top-chrome",
+      "chrome://omnibox-everywhere",
       "chrome://omnibox-popup.top-chrome",
       "chrome://profile-customization",
 #if !BUILDFLAG(IS_CHROMEOS)
