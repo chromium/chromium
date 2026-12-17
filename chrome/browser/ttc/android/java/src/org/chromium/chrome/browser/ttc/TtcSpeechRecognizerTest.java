@@ -47,7 +47,10 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.ttc.TtcSpeechRecognizer.RecognizerSelection;
+import org.chromium.chrome.browser.ttc.TtcSpeechRecognizer.RecognizerType;
 import org.chromium.chrome.browser.ttc.TtcSpeechRecognizer.RestartReason;
+import org.chromium.chrome.browser.ttc.TtcSpeechRecognizer.UnavailableReason;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,10 +60,13 @@ import java.util.concurrent.TimeUnit;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.TIRAMISU)
 public class TtcSpeechRecognizerTest {
+    private static final String RECOGNIZER_HISTOGRAM = "Ttc.GetPointer.Speech.Android.Recognizer";
     private static final String RESTART_REASON_HISTOGRAM =
             "Ttc.GetPointer.Speech.Android.RestartReason";
     private static final String RESTARTS_PER_SESSION_HISTOGRAM =
             "Ttc.GetPointer.Speech.Android.RestartsPerSession";
+    private static final String UNAVAILABLE_HISTOGRAM =
+            "Ttc.GetPointer.Speech.Android.UnavailableReason";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -199,6 +205,8 @@ public class TtcSpeechRecognizerTest {
     public void testUnavailableWhenNoRecognizerOrSecurityException() {
         HistogramWatcher noRecognizerWatcher =
                 HistogramWatcher.newBuilder()
+                        .expectIntRecord(RECOGNIZER_HISTOGRAM, RecognizerType.NONE)
+                        .expectIntRecord(UNAVAILABLE_HISTOGRAM, UnavailableReason.NO_RECOGNIZER)
                         .expectNoRecords(RESTARTS_PER_SESSION_HISTOGRAM)
                         .build();
         TtcSpeechRecognizer missing =
@@ -220,6 +228,8 @@ public class TtcSpeechRecognizerTest {
         verify(failingRecognizer).destroy();
         HistogramWatcher secWatcher =
                 HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                UNAVAILABLE_HISTOGRAM, UnavailableReason.SECURITY_EXCEPTION)
                         .expectNoRecords(RESTARTS_PER_SESSION_HISTOGRAM)
                         .build();
         verify(secListener, never()).onUnavailable();
@@ -232,6 +242,8 @@ public class TtcSpeechRecognizerTest {
     public void testUnavailableWhenPipeFactoryReturnsNull() {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                UNAVAILABLE_HISTOGRAM, UnavailableReason.PIPE_CREATE_FAILED)
                         .expectNoRecords(RESTARTS_PER_SESSION_HISTOGRAM)
                         .build();
         SpeechRecognizer recognizer = mock(SpeechRecognizer.class);
@@ -281,6 +293,8 @@ public class TtcSpeechRecognizerTest {
     public void testUnavailableBeforeTiramisu() {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
+                        .expectIntRecord(RECOGNIZER_HISTOGRAM, RecognizerType.NONE)
+                        .expectIntRecord(UNAVAILABLE_HISTOGRAM, UnavailableReason.SDK_TOO_OLD)
                         .expectNoRecords(RESTARTS_PER_SESSION_HISTOGRAM)
                         .build();
         mRecognizer.start("en-US");
@@ -531,6 +545,60 @@ public class TtcSpeechRecognizerTest {
     }
 
     @Test
+    public void testRecordsRecognizerTypeOncePerStart() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(RECOGNIZER_HISTOGRAM, RecognizerType.ON_DEVICE_DEFAULT)
+                        .expectNoRecords(UNAVAILABLE_HISTOGRAM)
+                        .build();
+        when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
+        TtcSpeechRecognizer recognizer =
+                TtcSpeechRecognizer.createWithSelectionForTesting(
+                        mListener,
+                        () -> {
+                            SpeechRecognizer sr = mock(SpeechRecognizer.class);
+                            mCreatedRecognizers.add(sr);
+                            return new RecognizerSelection(sr, RecognizerType.ON_DEVICE_DEFAULT);
+                        },
+                        () -> mPipeWriter);
+
+        recognizer.start("en-US");
+        captureListener(latestRecognizer()).onEndOfSegmentedSession();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        recognizer.stop();
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordsUnavailableReasons() {
+        HistogramWatcher langWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        UNAVAILABLE_HISTOGRAM, UnavailableReason.LANGUAGE_UNAVAILABLE);
+        startAndCaptureListener().onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE);
+        langWatcher.assertExpected();
+
+        HistogramWatcher tooManyRequestsWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        UNAVAILABLE_HISTOGRAM, UnavailableReason.TOO_MANY_REQUESTS);
+        startAndCaptureListener().onError(SpeechRecognizer.ERROR_TOO_MANY_REQUESTS);
+        tooManyRequestsWatcher.assertExpected();
+
+        HistogramWatcher limitWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        UNAVAILABLE_HISTOGRAM, UnavailableReason.RESTART_LIMIT_REACHED);
+        RecognitionListener listener = startAndCaptureListener();
+        for (int i = 0; i <= TtcSpeechRecognizer.MAX_RESTARTS; i++) {
+            listener.onEndOfSegmentedSession();
+            ShadowLooper.idleMainLooper(
+                    TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+            if (i < TtcSpeechRecognizer.MAX_RESTARTS) {
+                listener = captureListener(latestRecognizer());
+            }
+        }
+        limitWatcher.assertExpected();
+    }
+
+    @Test
     public void testRecordsRestartReasonsAndSessionCountOnStop() {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -554,6 +622,7 @@ public class TtcSpeechRecognizerTest {
     public void testReentrantStopInOnUnavailableRecordsRestartsOnce() {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
+                        .expectIntRecord(UNAVAILABLE_HISTOGRAM, UnavailableReason.AUDIO_ERROR)
                         .expectIntRecord(RESTARTS_PER_SESSION_HISTOGRAM, 0)
                         .build();
         doAnswer(
@@ -572,8 +641,11 @@ public class TtcSpeechRecognizerTest {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
+                                RECOGNIZER_HISTOGRAM, RecognizerType.SPEECH_SERVICES_BY_GOOGLE)
+                        .expectIntRecord(
                                 RESTART_REASON_HISTOGRAM, RestartReason.END_OF_SEGMENTED_SESSION)
                         .expectIntRecord(RESTARTS_PER_SESSION_HISTOGRAM, 1)
+                        .expectIntRecord(UNAVAILABLE_HISTOGRAM, UnavailableReason.NO_RECOGNIZER)
                         .build();
         when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
         SpeechRecognizer initialSr = mock(SpeechRecognizer.class);

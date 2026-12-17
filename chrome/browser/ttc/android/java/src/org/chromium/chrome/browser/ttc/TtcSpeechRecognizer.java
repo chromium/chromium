@@ -59,6 +59,24 @@ class TtcSpeechRecognizer {
 
     // These values are persisted to logs. Entries should not be renumbered and numeric values
     // should never be reused.
+    // LINT.IfChange(TtcAndroidSpeechRecognizer)
+    @IntDef({
+        RecognizerType.SPEECH_SERVICES_BY_GOOGLE,
+        RecognizerType.ON_DEVICE_DEFAULT,
+        RecognizerType.NONE
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface RecognizerType {
+        int SPEECH_SERVICES_BY_GOOGLE = 0;
+        int ON_DEVICE_DEFAULT = 1;
+        int NONE = 2;
+        int NUM_ENTRIES = 3;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcAndroidSpeechRecognizer)
+
+    // These values are persisted to logs. Entries should not be renumbered and numeric values
+    // should never be reused.
     // LINT.IfChange(TtcAndroidSpeechRestartReason)
     @IntDef({
         RestartReason.END_OF_SEGMENTED_SESSION,
@@ -83,6 +101,62 @@ class TtcSpeechRecognizer {
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcAndroidSpeechRestartReason)
 
+    // These values are persisted to logs. Entries should not be renumbered and numeric values
+    // should never be reused.
+    // LINT.IfChange(TtcAndroidSpeechUnavailableReason)
+    @IntDef({
+        UnavailableReason.SDK_TOO_OLD,
+        UnavailableReason.NO_RECOGNIZER,
+        UnavailableReason.PIPE_CREATE_FAILED,
+        UnavailableReason.SECURITY_EXCEPTION,
+        UnavailableReason.RESTART_LIMIT_REACHED,
+        UnavailableReason.LANGUAGE_NOT_SUPPORTED,
+        UnavailableReason.LANGUAGE_UNAVAILABLE,
+        UnavailableReason.INSUFFICIENT_PERMISSIONS,
+        UnavailableReason.AUDIO_ERROR,
+        UnavailableReason.CLIENT_ERROR,
+        UnavailableReason.NETWORK_ERROR,
+        UnavailableReason.SERVER_ERROR,
+        UnavailableReason.TOO_MANY_REQUESTS,
+        UnavailableReason.OTHER_ERROR
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface UnavailableReason {
+        int SDK_TOO_OLD = 0;
+        int NO_RECOGNIZER = 1;
+        int PIPE_CREATE_FAILED = 2;
+        int SECURITY_EXCEPTION = 3;
+        int RESTART_LIMIT_REACHED = 4;
+        int LANGUAGE_NOT_SUPPORTED = 5;
+        int LANGUAGE_UNAVAILABLE = 6;
+        int INSUFFICIENT_PERMISSIONS = 7;
+        int AUDIO_ERROR = 8;
+        int CLIENT_ERROR = 9;
+        int NETWORK_ERROR = 10;
+        int SERVER_ERROR = 11;
+        int TOO_MANY_REQUESTS = 12;
+        int OTHER_ERROR = 13;
+        int NUM_ENTRIES = 14;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcAndroidSpeechUnavailableReason)
+
+    @VisibleForTesting
+    static final class RecognizerSelection {
+        final @Nullable SpeechRecognizer mRecognizer;
+        final @RecognizerType int mType;
+
+        RecognizerSelection(@Nullable SpeechRecognizer recognizer, @RecognizerType int type) {
+            mRecognizer = recognizer;
+            mType = type;
+        }
+    }
+
+    @VisibleForTesting
+    interface RecognizerFactory {
+        RecognizerSelection create();
+    }
+
     interface Listener {
         void onHypothesis(String text, boolean isFinal);
 
@@ -92,7 +166,7 @@ class TtcSpeechRecognizer {
     }
 
     private final Listener mListener;
-    private final Supplier<@Nullable SpeechRecognizer> mRecognizerFactory;
+    private final RecognizerFactory mRecognizerFactory;
     private final Supplier<@Nullable TtcAudioPipeWriter> mPipeFactory;
 
     private boolean mActive;
@@ -121,6 +195,31 @@ class TtcSpeechRecognizer {
             Listener listener,
             Supplier<@Nullable SpeechRecognizer> recognizerFactory,
             Supplier<@Nullable TtcAudioPipeWriter> pipeFactory) {
+        this(
+                listener,
+                (RecognizerFactory)
+                        () -> {
+                            SpeechRecognizer recognizer = recognizerFactory.get();
+                            return new RecognizerSelection(
+                                    recognizer,
+                                    recognizer != null
+                                            ? RecognizerType.SPEECH_SERVICES_BY_GOOGLE
+                                            : RecognizerType.NONE);
+                        },
+                pipeFactory);
+    }
+
+    static TtcSpeechRecognizer createWithSelectionForTesting(
+            Listener listener,
+            RecognizerFactory recognizerFactory,
+            Supplier<@Nullable TtcAudioPipeWriter> pipeFactory) {
+        return new TtcSpeechRecognizer(listener, recognizerFactory, pipeFactory);
+    }
+
+    private TtcSpeechRecognizer(
+            Listener listener,
+            RecognizerFactory recognizerFactory,
+            Supplier<@Nullable TtcAudioPipeWriter> pipeFactory) {
         mListener = listener;
         mRecognizerFactory = recognizerFactory;
         mPipeFactory = pipeFactory;
@@ -139,10 +238,11 @@ class TtcSpeechRecognizer {
         mLocale = locale;
         mRestartsRemaining = MAX_RESTARTS;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            postUnavailable();
+            recordRecognizerType(RecognizerType.NONE);
+            postUnavailable(UnavailableReason.SDK_TOO_OLD);
             return;
         }
-        startSession(locale);
+        startSession(locale, /* isRestart= */ false);
     }
 
     /** Feeds a 16 kHz mono 16-bit PCM chunk into the active pipe, if any. */
@@ -181,17 +281,21 @@ class TtcSpeechRecognizer {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private void startSession(String locale) {
+    private void startSession(String locale, boolean isRestart) {
         endSession();
-        SpeechRecognizer recognizer = mRecognizerFactory.get();
+        RecognizerSelection selection = mRecognizerFactory.create();
+        if (!isRestart) {
+            recordRecognizerType(selection.mType);
+        }
+        SpeechRecognizer recognizer = selection.mRecognizer;
         if (recognizer == null) {
-            postUnavailable();
+            postUnavailable(UnavailableReason.NO_RECOGNIZER);
             return;
         }
         TtcAudioPipeWriter pipeWriter = mPipeFactory.get();
         if (pipeWriter == null) {
             destroyRecognizer(recognizer);
-            postUnavailable();
+            postUnavailable(UnavailableReason.PIPE_CREATE_FAILED);
             return;
         }
 
@@ -203,7 +307,7 @@ class TtcSpeechRecognizer {
             mSessionStarted = true;
         } catch (SecurityException e) {
             endSession();
-            postUnavailable();
+            postUnavailable(UnavailableReason.SECURITY_EXCEPTION);
         }
     }
 
@@ -247,18 +351,22 @@ class TtcSpeechRecognizer {
         return intent;
     }
 
-    private static @Nullable SpeechRecognizer createDefaultRecognizer(Context context) {
+    private static RecognizerSelection createDefaultRecognizer(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return null;
+            return new RecognizerSelection(null, RecognizerType.NONE);
         }
         ComponentName service = findRecognitionService(context);
         if (service != null) {
-            return SpeechRecognizer.createSpeechRecognizer(context, service);
+            return new RecognizerSelection(
+                    SpeechRecognizer.createSpeechRecognizer(context, service),
+                    RecognizerType.SPEECH_SERVICES_BY_GOOGLE);
         }
         if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            return SpeechRecognizer.createOnDeviceSpeechRecognizer(context);
+            return new RecognizerSelection(
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(context),
+                    RecognizerType.ON_DEVICE_DEFAULT);
         }
-        return null;
+        return new RecognizerSelection(null, RecognizerType.NONE);
     }
 
     @VisibleForTesting
@@ -273,6 +381,11 @@ class TtcSpeechRecognizer {
         return null;
     }
 
+    private static void recordRecognizerType(@RecognizerType int type) {
+        RecordHistogram.recordEnumeratedHistogram(
+                "Ttc.GetPointer.Speech.Android.Recognizer", type, RecognizerType.NUM_ENTRIES);
+    }
+
     private void recordRestartsPerSession() {
         if (!mSessionStarted) {
             return;
@@ -282,22 +395,26 @@ class TtcSpeechRecognizer {
                 "Ttc.GetPointer.Speech.Android.RestartsPerSession", mTotalRestarts);
     }
 
-    private void postUnavailable() {
+    private void postUnavailable(@UnavailableReason int reason) {
         int generation = mGeneration;
         PostTask.postTask(
                 TaskTraits.UI_DEFAULT,
                 () -> {
                     if (mGeneration == generation) {
-                        notifyUnavailable();
+                        notifyUnavailable(reason);
                     }
                 });
     }
 
-    private void notifyUnavailable() {
+    private void notifyUnavailable(@UnavailableReason int reason) {
         if (!mActive) {
             return;
         }
         recordRestartsPerSession();
+        RecordHistogram.recordEnumeratedHistogram(
+                "Ttc.GetPointer.Speech.Android.UnavailableReason",
+                reason,
+                UnavailableReason.NUM_ENTRIES);
         mActive = false;
         mLocale = null;
         mListener.onUnavailable();
@@ -308,7 +425,7 @@ class TtcSpeechRecognizer {
             return;
         }
         if (mRestartsRemaining <= 0) {
-            notifyUnavailable();
+            notifyUnavailable(UnavailableReason.RESTART_LIMIT_REACHED);
             return;
         }
         int generation = mGeneration;
@@ -325,7 +442,7 @@ class TtcSpeechRecognizer {
                 TaskTraits.UI_DEFAULT,
                 () -> {
                     if (mActive && mGeneration == generation) {
-                        startSession(locale);
+                        startSession(locale, /* isRestart= */ true);
                     }
                 },
                 RESTART_DELAY_MS);
@@ -346,8 +463,32 @@ class TtcSpeechRecognizer {
                 scheduleRestart(RestartReason.ERROR_SERVER_DISCONNECTED);
                 return;
             default:
-                notifyUnavailable();
+                notifyUnavailable(toUnavailableReason(error));
                 return;
+        }
+    }
+
+    private static @UnavailableReason int toUnavailableReason(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                return UnavailableReason.LANGUAGE_NOT_SUPPORTED;
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                return UnavailableReason.LANGUAGE_UNAVAILABLE;
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                return UnavailableReason.INSUFFICIENT_PERMISSIONS;
+            case SpeechRecognizer.ERROR_AUDIO:
+                return UnavailableReason.AUDIO_ERROR;
+            case SpeechRecognizer.ERROR_CLIENT:
+                return UnavailableReason.CLIENT_ERROR;
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                return UnavailableReason.NETWORK_ERROR;
+            case SpeechRecognizer.ERROR_SERVER:
+                return UnavailableReason.SERVER_ERROR;
+            case SpeechRecognizer.ERROR_TOO_MANY_REQUESTS:
+                return UnavailableReason.TOO_MANY_REQUESTS;
+            default:
+                return UnavailableReason.OTHER_ERROR;
         }
     }
 

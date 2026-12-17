@@ -18,6 +18,16 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 
 <enums>
 
+<!-- LINT.IfChange(TtcAndroidSpeechRecognizer) -->
+
+<enum name="TtcAndroidSpeechRecognizer">
+  <int value="0" label="SpeechServicesByGoogle"/>
+  <int value="1" label="OnDeviceDefault"/>
+  <int value="2" label="None"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ttc/android/java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java:TtcAndroidSpeechRecognizer) -->
+
 <!-- LINT.IfChange(TtcAndroidSpeechRestartReason) -->
 
 <enum name="TtcAndroidSpeechRestartReason">
@@ -31,6 +41,27 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ttc/android/java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java:TtcAndroidSpeechRestartReason) -->
+
+<!-- LINT.IfChange(TtcAndroidSpeechUnavailableReason) -->
+
+<enum name="TtcAndroidSpeechUnavailableReason">
+  <int value="0" label="SdkTooOld"/>
+  <int value="1" label="NoRecognizer"/>
+  <int value="2" label="PipeCreateFailed"/>
+  <int value="3" label="SecurityException"/>
+  <int value="4" label="RestartLimitReached"/>
+  <int value="5" label="LanguageNotSupported"/>
+  <int value="6" label="LanguageUnavailable"/>
+  <int value="7" label="InsufficientPermissions"/>
+  <int value="8" label="AudioError"/>
+  <int value="9" label="ClientError"/>
+  <int value="10" label="NetworkError"/>
+  <int value="11" label="ServerError"/>
+  <int value="12" label="TooManyRequests"/>
+  <int value="13" label="OtherError"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ttc/android/java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java:TtcAndroidSpeechUnavailableReason) -->
 
 <!-- LINT.IfChange(TtcGetPointerAnswerSource) -->
 

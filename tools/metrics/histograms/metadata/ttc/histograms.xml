@@ -56,6 +56,20 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
   </summary>
 </histogram>
 
+<histogram name="Ttc.GetPointer.Speech.Android.Recognizer"
+    enum="TtcAndroidSpeechRecognizer" expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Which Android on-device speech recognizer backend was chosen for a TTC
+    session with speech capture enabled: Speech Services by Google, the device's
+    default on-device recognizer, or none. &quot;None&quot; covers devices
+    before Android 13 and devices on Android 13 or later with no recognizer
+    available. Recorded once when TtcSpeechRecognizer starts, and not when it
+    restarts its recognition session internally.
+  </summary>
+</histogram>
+
 <histogram name="Ttc.GetPointer.Speech.Android.RestartReason"
     enum="TtcAndroidSpeechRestartReason" expires_after="2027-03-07">
   <owner>jamescook@chromium.org</owner>
@@ -82,6 +96,16 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
     new recognizer fails to start. Recorded once when a session that started
     recognizing stops or becomes unavailable. Counts of 1000 or more go in the
     overflow bucket.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.Android.UnavailableReason"
+    enum="TtcAndroidSpeechUnavailableReason" expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Why the Android speech recognizer reported itself unavailable during a TTC
+    session. Recorded once when onUnavailable fires.
   </summary>
 </histogram>
 
