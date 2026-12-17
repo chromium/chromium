@@ -318,8 +318,11 @@ suite('MagicCursor', function() {
   function getCursorImageOpacity(): number {
     page.$.cursorImage.getAnimations()
         .filter(
-            (a): a is CSSTransition => a instanceof CSSTransition &&
-                a.transitionProperty === 'opacity')
+            (a):
+                a is CSSTransition => {
+                  return a instanceof CSSTransition &&
+                      a.transitionProperty === 'opacity';
+                })
         .forEach(a => a.finish());
     return (page.$.cursorImage.computedStyleMap().get('opacity') as
             CSSUnitValue)

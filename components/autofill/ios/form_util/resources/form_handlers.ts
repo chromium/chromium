@@ -1142,9 +1142,10 @@ function onTrackedScopeMutations(mutations: MutationRecord[]): void {
   if (hiddenFieldsCheckTimeout) {
     return;
   }
-  if (!mutations.some(
-          mutation => mutation.type === 'attributes' ||
-              hasRemovedObservedNode(mutation))) {
+  if (!mutations.some(mutation => {
+        return mutation.type === 'attributes' ||
+            hasRemovedObservedNode(mutation);
+      })) {
     return;
   }
   hiddenFieldsCheckTimeout = setTimeout(() => {

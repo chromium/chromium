@@ -1719,9 +1719,10 @@ suite('Extensions', function() {
             Array
                 .from(container.shadowRoot.querySelectorAll(
                     'webui-toolbar-extension'))
-                .find(
-                    el => el.getAttribute('data-key') ===
-                        'ExtensionsRequestAccessButton');
+                .find(el => {
+                  return el.getAttribute('data-key') ===
+                      'ExtensionsRequestAccessButton';
+                });
         assertTrue(!!requestAccessButton);
         const button = requestAccessButton.shadowRoot.querySelector(
             'toolbar-chip-button')!;

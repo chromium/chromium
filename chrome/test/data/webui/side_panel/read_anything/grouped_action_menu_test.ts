@@ -321,17 +321,19 @@ suite('GroupedActionMenuElement', () => {
 
   test('disabled item reflects state and ignores clicks', async () => {
     stubAnimationFrame();
-    const makeGroups = (disabled: boolean) => [{
-      items: [
-        {
-          title: 'Action 1',
-          data: undefined,
-          itemType: SettingsItemType.ACTION,
-          eventName: ToolbarEvent.TRANSLATION_REQUESTED,
-          disabled,
-        },
-      ],
-    }];
+    const makeGroups = (disabled: boolean) => {
+      return [{
+        items: [
+          {
+            title: 'Action 1',
+            data: undefined,
+            itemType: SettingsItemType.ACTION,
+            eventName: ToolbarEvent.TRANSLATION_REQUESTED,
+            disabled,
+          },
+        ],
+      }];
+    };
 
     menu.menuGroups = makeGroups(/*disabled=*/ true);
     await microtasksFinished();

@@ -219,13 +219,14 @@ export class DevToolsTracesHandler implements Partial<PageHandlerInterface> {
     const descriptorBytes =
         Uint8Array.fromBase64(response['descriptor'] as string);
     const descriptor = TrackEventDescriptor.decode(descriptorBytes);
-    const categories =
-        descriptor.availableCategories!.map(cat => ({
-                                              name: cat.name!,
-                                              isGroup: false,
-                                              description: cat.description!,
-                                              tags: cat.tags!,
-                                            }));
+    const categories = descriptor.availableCategories!.map(cat => {
+      return {
+        name: cat.name!,
+        isGroup: false,
+        description: cat.description!,
+        tags: cat.tags!,
+      };
+    });
     return {categories};
   }
 

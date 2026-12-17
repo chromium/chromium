@@ -287,19 +287,20 @@ export function computeTimelineLayout(
   assignLanes(clippedEvents, expandedEventIndex);
 
   const windowDurationMs = window.windowEndMs - window.windowStartMs;
-  const blocks: TimelineBlock[] = clippedEvents.map(
-      entry => ({
-        leftPercent: toWindowPercent(
-            entry.startMs - window.windowStartMs, windowDurationMs),
-        widthPercent:
-            toWindowPercent(entry.endMs - entry.startMs, windowDurationMs),
-        laneIndex: entry.laneIndex,
-        laneCount: entry.laneCount,
-        title: entry.title,
-        timeRange: entry.timeRange,
-        isExpanded: entry.isExpanded,
-        isPast: entry.isPast,
-      }));
+  const blocks: TimelineBlock[] = clippedEvents.map(entry => {
+    return {
+      leftPercent: toWindowPercent(
+          entry.startMs - window.windowStartMs, windowDurationMs),
+      widthPercent:
+          toWindowPercent(entry.endMs - entry.startMs, windowDurationMs),
+      laneIndex: entry.laneIndex,
+      laneCount: entry.laneCount,
+      title: entry.title,
+      timeRange: entry.timeRange,
+      isExpanded: entry.isExpanded,
+      isPast: entry.isPast,
+    };
+  });
 
   return {
     ticks: window.ticks,

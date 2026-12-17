@@ -176,9 +176,9 @@ suite('drag and drop', function() {
           // cr-lazy-list's content-visibility: auto chunk before
           // document.elementFromPoint() hit-testing runs (see
           // history_list_test.ts).
-          return new Promise<void>(
-              resolve => requestAnimationFrame(
-                  () => requestAnimationFrame(() => resolve())));
+          return new Promise<void>(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          });
         });
   });
 

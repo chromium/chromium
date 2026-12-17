@@ -622,10 +622,12 @@ suite('DrivePickerHostUntrustedAppTest', function() {
         const originalMatchMedia = window.matchMedia;
         const showPickerAndGetFeatures =
             async (isGlic: boolean, isDark: boolean) => {
-          window.matchMedia = (query: string) =>
-              ({
-                matches: isDark && query === '(prefers-color-scheme: dark)',
-              }) as MediaQueryList;
+          window.matchMedia = (query: string) => {
+            return ({
+                     matches:
+                         isDark && query === '(prefers-color-scheme: dark)',
+                   }) as MediaQueryList;
+          };
           capturedFeatures = [];
           const promise = realProxy.showPicker('tok', 'key', '', isGlic);
           await microtasksFinished();

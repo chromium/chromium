@@ -378,18 +378,28 @@ suite('FileSuggestion', () => {
           fileSuggestion.seeMoreText = 'Open Drive';
           fileSuggestion.files = [
             // 5 recent (1 hero = 60px + 8px gap + 4 rows = 150px => 218px)
-            ...Array.from({length: 5}, (_, i) => createWidgetFile(i, {
-                                         timeBucket: TimeBucket.kRecent,
-                                       })),
+            ...Array.from(
+                {length: 5},
+                (_, i) => {
+                  return createWidgetFile(i, {
+                    timeBucket: TimeBucket.kRecent,
+                  });
+                }),
             // 8 last week
-            ...Array.from({length: 8}, (_, i) => createWidgetFile(i + 5, {
-                                         timeBucket: TimeBucket.kLastWeek,
-                                       })),
+            ...Array.from(
+                {length: 8},
+                (_, i) => {
+                  return createWidgetFile(i + 5, {
+                    timeBucket: TimeBucket.kLastWeek,
+                  });
+                }),
             // 7 earlier this month (20 total)
             ...Array.from(
                 {length: 7},
-                (_, i) => createWidgetFile(
-                    i + 13, {timeBucket: TimeBucket.kEarlierThisMonth})),
+                (_, i) => {
+                  return createWidgetFile(
+                      i + 13, {timeBucket: TimeBucket.kEarlierThisMonth});
+                }),
           ];
           container.appendChild(fileSuggestion);
           await microtasksFinished();

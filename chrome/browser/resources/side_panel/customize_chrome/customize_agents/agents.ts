@@ -24,12 +24,13 @@ import {getHtml} from './agents.html.js';
 const AgentsElementBase = I18nMixinLit(CrLitElement);
 
 const HOVER_DELAY_STEP_MS = 100;
-const HOVER_DELAY_TICKS: SliderTick[] =
-    Array.from({length: 11}, (_, i) => ({
-                               value: i * HOVER_DELAY_STEP_MS,
-                               label: `${(i / 10).toFixed(1)}s`,
-                               ariaValue: i / 10,
-                             }));
+const HOVER_DELAY_TICKS: SliderTick[] = Array.from({length: 11}, (_, i) => {
+  return {
+    value: i * HOVER_DELAY_STEP_MS,
+    label: `${(i / 10).toFixed(1)}s`,
+    ariaValue: i / 10,
+  };
+});
 
 const POSITION_NAME_TO_ENUM: Record<string, AgentEntryPointPosition> = {
   'left-of-omnibox': AgentEntryPointPosition.kLeftOfOmnibox,

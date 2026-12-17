@@ -3764,9 +3764,11 @@ suite('GlicSelectionOverlayLayout', () => {
       let reply!: (response: {explanation: string}) => void;
       const fulfillment: ExplainFulfillmentInterface = {
         requestConsent: () => Promise.resolve({accepted: true}),
-        getExplanation: () => new Promise(resolve => {
-          reply = resolve;
-        }),
+        getExplanation: () => {
+          return new Promise(resolve => {
+            reply = resolve;
+          });
+        },
         onExplanationShown: () => {},
         openTabForSearch: () => {},
         askGemini: () => {},
@@ -3835,11 +3837,13 @@ suite('GlicSelectionOverlayLayout', () => {
         async () => {
           await loading;
           return {
-            create: () => ({
-              element: fakeCard(200),
-              interfaceName: GenericAssociatedInterface.$interfaceName,
-              remote: new GenericAssociatedInterfaceRemote(),
-            }),
+            create: () => {
+              return {
+                element: fakeCard(200),
+                interfaceName: GenericAssociatedInterface.$interfaceName,
+                remote: new GenericAssociatedInterfaceRemote(),
+              };
+            },
           };
         },
       ]]);

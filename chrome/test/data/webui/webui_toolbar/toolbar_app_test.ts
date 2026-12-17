@@ -843,23 +843,25 @@ suite('ToolbarAppTest', () => {
     app = document.createElement('toolbar-app');
     document.body.appendChild(app);
 
-    const createPinnedActionState = (action: PinnedToolbarAction) => ({
-      action,
-      highlighted: false,
-      enabled: true,
-      reorderable: true,
-      activated: false,
-      tooltip: '',
-      accessibilityText: '',
-      elementId: null,
-      icon: {handleId: 0n},
-      progressRing: null,
-      badgeNumber: null,
-      engagedIndicatorStyle:
-          PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
-      iconSizeDelta: 0,
-      isContextMenuVisible: false,
-    });
+    const createPinnedActionState = (action: PinnedToolbarAction) => {
+      return {
+        action,
+        highlighted: false,
+        enabled: true,
+        reorderable: true,
+        activated: false,
+        tooltip: '',
+        accessibilityText: '',
+        elementId: null,
+        icon: {handleId: 0n},
+        progressRing: null,
+        badgeNumber: null,
+        engagedIndicatorStyle:
+            PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
+        iconSizeDelta: 0,
+        isContextMenuVisible: false,
+      };
+    };
     // Waits for the next animation frame. Animation frame callbacks run in the
     // order they were requested, and ones requested while callbacks are running
     // run in the next frame, so this also waits for any layout the toolbar

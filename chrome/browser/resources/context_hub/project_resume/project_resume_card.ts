@@ -243,18 +243,19 @@ export class ProjectResumeCardElement extends CrLitElement {
     this.formattedActivityDate_ =
         formatActivityDate(this.card.lastActivityDate);
     this.resolvedPendingActions_ =
-        (this.card.pendingActions ||
-         []).map(action => ({
-                   text: action.text,
-                   typeLabel: getPendingActionTypeLabel(action.type),
-                   citations: resolveSourceReferences(action.sourceReferences),
-                 }));
-    this.resolvedHighlights_ =
-        (this.card.highlights || []).map(highlight => ({
-                                           text: highlight.text,
-                                           citations: resolveSourceReferences(
-                                               highlight.sourceReferences),
-                                         }));
+        (this.card.pendingActions || []).map(action => {
+          return {
+            text: action.text,
+            typeLabel: getPendingActionTypeLabel(action.type),
+            citations: resolveSourceReferences(action.sourceReferences),
+          };
+        });
+    this.resolvedHighlights_ = (this.card.highlights || []).map(highlight => {
+      return {
+        text: highlight.text,
+        citations: resolveSourceReferences(highlight.sourceReferences),
+      };
+    });
 
     const resources: ResolvedResource[] = [];
     for (const resource of this.card.resources || []) {

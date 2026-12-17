@@ -452,15 +452,16 @@ suite('ModuleHeaderV2', () => {
         {colSpan: 1, rowSpan: 2},
         {colSpan: 2, rowSpan: 2},
       ];
-      return spans.map(
-          ({colSpan, rowSpan}) => ({
-            colSpan,
-            rowSpan,
-            disabled: disabled.some(
-                span => span.colSpan === colSpan && span.rowSpan === rowSpan),
-            selected: selected !== null && selected.colSpan === colSpan &&
-                selected.rowSpan === rowSpan,
-          }));
+      return spans.map(({colSpan, rowSpan}) => {
+        return {
+          colSpan,
+          rowSpan,
+          disabled: disabled.some(
+              span => span.colSpan === colSpan && span.rowSpan === rowSpan),
+          selected: selected !== null && selected.colSpan === colSpan &&
+              selected.rowSpan === rowSpan,
+        };
+      });
     }
 
     async function openMenuWithResizeState(

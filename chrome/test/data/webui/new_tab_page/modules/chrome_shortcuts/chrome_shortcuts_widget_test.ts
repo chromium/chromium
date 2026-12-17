@@ -79,10 +79,9 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        ChromeShortcutsPageHandlerRemote,
-        mock => ChromeShortcutsProxyImpl.setInstance(
-            new ChromeShortcutsProxyImpl(mock)));
+    handler = installMock(ChromeShortcutsPageHandlerRemote, mock => {
+      ChromeShortcutsProxyImpl.setInstance(new ChromeShortcutsProxyImpl(mock));
+    });
   });
 
   async function createChromeShortcutsWidget(

@@ -300,10 +300,11 @@ export function computeContrastRatio(a: RgbColor, b: RgbColor): number {
 // distinct from `bg`.
 export function computeSurfaceDim(bg: RgbColor, fg: RgbColor): RgbColor {
   const fgBrighter = relativeLuminance(fg) > relativeLuminance(bg);
-  const isDistinct = (c: RgbColor): boolean =>
-      Math.max(
-          Math.abs(c.r - bg.r), Math.abs(c.g - bg.g), Math.abs(c.b - bg.b)) >=
-      4;
+  const isDistinct = (c: RgbColor): boolean => {
+    return Math.max(
+               Math.abs(c.r - bg.r), Math.abs(c.g - bg.g),
+               Math.abs(c.b - bg.b)) >= 4;
+  };
   const isValid = (c: RgbColor): boolean =>
       isDistinct(c) && computeContrastRatio(fg, c) >= MIN_WCAG_CONTRAST_RATIO;
 

@@ -77,8 +77,9 @@ const WIDTH_PROPERTY_REGEX =
  * targeting `element` itself, not its descendants or pseudo-elements.
  */
 export function elementHasRunningWidthTransition(element: Element): boolean {
-  return element.getAnimations().some(
-      animation => animation instanceof CSSTransition &&
-          WIDTH_PROPERTY_REGEX.test(animation.transitionProperty) &&
-          animation.playState === 'running');
+  return element.getAnimations().some(animation => {
+    return animation instanceof CSSTransition &&
+        WIDTH_PROPERTY_REGEX.test(animation.transitionProperty) &&
+        animation.playState === 'running';
+  });
 }

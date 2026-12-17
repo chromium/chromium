@@ -61,10 +61,11 @@ class GlicActorChatLinkoutFromHistoryBrowserTest extends ApiTestFixtureBase {
   async waitForOpenFromHistory(
       panelOpenings: SequencedSubscriber<PanelOpeningData>,
       expectedTurnId: string|undefined) {
-    const data = await panelOpenings.waitFor(
-        data => data.invocationSource ===
-                InvocationSource.HISTORY_PAGE_CRITICAL_ACTION_CHAT_LINKOUT &&
-            data.conversationInfo?.turnId === expectedTurnId);
+    const data = await panelOpenings.waitFor(data => {
+      return data.invocationSource ===
+          InvocationSource.HISTORY_PAGE_CRITICAL_ACTION_CHAT_LINKOUT &&
+          data.conversationInfo?.turnId === expectedTurnId;
+    });
     assertEquals(CONVERSATION_ID, data.conversationInfo?.conversationId);
   }
 
