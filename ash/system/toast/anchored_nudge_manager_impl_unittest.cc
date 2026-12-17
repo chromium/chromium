@@ -4,6 +4,8 @@
 
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
 
+#include <memory>
+#include <string>
 #include <string_view>
 
 #include "ash/constants/ash_features.h"
@@ -19,6 +21,7 @@
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/test/bind.h"
@@ -1532,6 +1535,68 @@ TEST_F(AnchoredNudgeManagerImplTest, NudgeClosedWhenAnchorWidgetClosed) {
   anchor_widget->CloseNow();
   nudge = GetShownNudge(id);
   EXPECT_FALSE(nudge);
+}
+
+// Tests that entering trusted pinned mode closes shown nudges and blocks new
+// nudges until unpinned.
+TEST_F(AnchoredNudgeManagerImplTest,
+       NudgeClosedAndBlocked_InTrustedPinnedMode) {
+  std::unique_ptr<views::Widget> widget = CreateFramelessTestWidget();
+  auto* anchor_view = widget->SetContentsView(std::make_unique<views::View>());
+
+  const std::string anchored_id("anchored_id");
+  auto anchored_data = CreateBaseNudgeData(anchored_id, anchor_view, u"Body");
+  GetAnchoredNudgeManager()->Show(anchored_data);
+
+  const std::string unanchored_id("unanchored_id");
+  auto unanchored_data =
+      CreateBaseNudgeData(unanchored_id, /*anchor_view=*/nullptr, u"Body");
+  unanchored_data.primary_button_text = u"Action";
+  GetAnchoredNudgeManager()->Show(unanchored_data);
+
+  ASSERT_TRUE(GetShownNudge(anchored_id));
+  ASSERT_TRUE(GetShownNudge(unanchored_id));
+
+  std::unique_ptr<aura::Window> pinned_window = CreateToplevelTestWindow();
+  PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  EXPECT_FALSE(GetShownNudge(anchored_id));
+  EXPECT_FALSE(GetShownNudge(unanchored_id));
+
+  // New nudges are blocked while in trusted pinned mode.
+  const std::string blocked_id("blocked_id");
+  auto blocked_data =
+      CreateBaseNudgeData(blocked_id, /*anchor_view=*/nullptr, u"Blocked");
+  GetAnchoredNudgeManager()->Show(blocked_data);
+  EXPECT_FALSE(GetShownNudge(blocked_id));
+
+  GetAnchoredNudgeManager()->Show(anchored_data);
+  EXPECT_FALSE(GetShownNudge(anchored_id));
+
+  // Unpinning allows nudges to be shown again.
+  UnpinWindow(pinned_window.get());
+  GetAnchoredNudgeManager()->Show(blocked_data);
+  EXPECT_TRUE(GetShownNudge(blocked_id));
+}
+
+// Tests that untrusted pinned mode leaves existing nudges open and allows new
+// ones.
+TEST_F(AnchoredNudgeManagerImplTest, NudgeAllowed_InUntrustedPinnedMode) {
+  const std::string id("id");
+  auto nudge_data = CreateBaseNudgeData(id, /*anchor_view=*/nullptr, u"Body");
+  GetAnchoredNudgeManager()->Show(nudge_data);
+  ASSERT_TRUE(GetShownNudge(id));
+
+  std::unique_ptr<aura::Window> pinned_window = CreateToplevelTestWindow();
+  PinWindow(pinned_window.get(), /*trusted=*/false);
+
+  EXPECT_TRUE(GetShownNudge(id));
+
+  const std::string second_id("second_id");
+  auto second_data =
+      CreateBaseNudgeData(second_id, /*anchor_view=*/nullptr, u"Body");
+  GetAnchoredNudgeManager()->Show(second_data);
+  EXPECT_TRUE(GetShownNudge(second_id));
 }
 
 }  // namespace ash

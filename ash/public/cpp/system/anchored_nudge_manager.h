@@ -25,7 +25,8 @@ class ASH_PUBLIC_EXPORT AnchoredNudgeManager {
   // Shows an anchored nudge, and sets its contents with the provided
   // `nudge_data`. It will persist until it is dismissed with `Cancel()`, it
   // times out, or its anchor view is deleted/hidden. It will not be created if
-  // the anchor view is invisible or does not have a widget.
+  // the anchor view is invisible or does not have a widget, or while a window
+  // is in trusted pinned mode.
 
   // TODO(b/285023559): Add and use a `ChainedCancelCallback` class instead of a
   // `RepeatingClosure` so we don't have to manually modify the provided

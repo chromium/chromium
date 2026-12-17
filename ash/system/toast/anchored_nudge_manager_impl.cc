@@ -14,10 +14,13 @@
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/system/toast/anchored_nudge.h"
+#include "ash/wm/screen_pinning_controller.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/containers/map_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "chromeos/ui/base/nudge_util.h"
+#include "chromeos/ui/base/window_pin_type.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animation_observer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
@@ -33,6 +36,14 @@
 namespace ash {
 
 namespace {
+
+// Returns true when a window is currently in trusted pinned mode.
+bool IsInTrustedPinnedMode() {
+  auto* screen_pinning_controller = Shell::Get()->screen_pinning_controller();
+  return screen_pinning_controller && screen_pinning_controller->IsPinned() &&
+         GetWindowPinType(screen_pinning_controller->pinned_window()) ==
+             chromeos::WindowPinType::kTrustedPinned;
+}
 
 // Returns the `base::TimeDelta` constant based on a `NudgeDuration` enum value.
 base::TimeDelta GetNudgeDuration(NudgeDuration duration) {
@@ -289,11 +300,13 @@ class AnchoredNudgeManagerImpl::NudgeWidgetObserver
 
 AnchoredNudgeManagerImpl::AnchoredNudgeManagerImpl() {
   Shell::Get()->session_controller()->AddObserver(this);
+  Shell::Get()->AddShellObserver(this);
 }
 
 AnchoredNudgeManagerImpl::~AnchoredNudgeManagerImpl() {
   CloseAllNudges();
 
+  Shell::Get()->RemoveShellObserver(this);
   Shell::Get()->session_controller()->RemoveObserver(this);
 }
 
@@ -301,8 +314,8 @@ void AnchoredNudgeManagerImpl::Show(AnchoredNudgeData& nudge_data) {
   std::string id = nudge_data.id;
   CHECK(!id.empty());
 
-  // If `pause_counter_` is greater than 0, no nudges should be shown.
-  if (pause_counter_ > 0) {
+  // Do not show nudges while paused or in trusted pinned mode.
+  if (pause_counter_ > 0 || IsInTrustedPinnedMode()) {
     return;
   }
 
@@ -476,6 +489,13 @@ void AnchoredNudgeManagerImpl::PauseOrResumeDismissTimer(const std::string& id,
 void AnchoredNudgeManagerImpl::OnSessionStateChanged(
     session_manager::SessionState state) {
   CloseAllNudges();
+}
+
+void AnchoredNudgeManagerImpl::OnPinnedStateChanged(
+    aura::Window* pinned_window) {
+  if (IsInTrustedPinnedMode()) {
+    CloseAllNudges();
+  }
 }
 
 // TODO(b/296948349): Replace this with a new `GetNudge(id)` function as this

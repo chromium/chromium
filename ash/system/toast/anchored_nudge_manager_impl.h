@@ -15,9 +15,14 @@
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/public/cpp/system/anchored_nudge_data.h"
 #include "ash/public/cpp/system/anchored_nudge_manager.h"
+#include "ash/shell_observer.h"
 #include "ash/system/toast/anchored_nudge.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
+
+namespace aura {
+class Window;
+}  // namespace aura
 
 namespace ui {
 class ImplicitAnimationObserver;
@@ -35,7 +40,8 @@ class ScopedNudgePause;
 
 // Class managing anchored nudge requests.
 class ASH_EXPORT AnchoredNudgeManagerImpl : public AnchoredNudgeManager,
-                                            public SessionObserver {
+                                            public SessionObserver,
+                                            public ShellObserver {
  public:
   AnchoredNudgeManagerImpl();
   AnchoredNudgeManagerImpl(const AnchoredNudgeManagerImpl&) = delete;
@@ -57,6 +63,9 @@ class ASH_EXPORT AnchoredNudgeManagerImpl : public AnchoredNudgeManager,
 
   // SessionObserver:
   void OnSessionStateChanged(session_manager::SessionState state) override;
+
+  // ShellObserver:
+  void OnPinnedStateChanged(aura::Window* pinned_window) override;
 
   std::u16string_view GetNudgeBodyTextForTest(const std::string& id);
   views::View* GetNudgeAnchorViewForTest(const std::string& id);
@@ -107,7 +116,8 @@ class ASH_EXPORT AnchoredNudgeManagerImpl : public AnchoredNudgeManager,
                            bool is_primary_button);
 
   // Closes all `shown_nudges_` immediately. Used for shutdown, when a scoped
-  // nudge pause is activated, or when the session state changes.
+  // nudge pause is activated, when the session state changes, or when entering
+  // trusted pinned mode.
   void CloseAllNudges();
 
   // Pauses or resumes the dismiss timer corresponding to `nudge_id`.
