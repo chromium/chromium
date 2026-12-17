@@ -47,10 +47,10 @@ suite('emoji-search-gif', () => {
       'If matching, search should return emoji, emoticon, and GIF results.',
       async () => {
         emojiSearch.setSearchQuery('face');
-        await waitForCondition(
-            () => findInEmojiPicker(
-                'emoji-search', 'emoji-group[category="emoji"]'),
-            'wait for search result to render');
+        await waitForCondition(() => {
+          return findInEmojiPicker(
+              'emoji-search', 'emoji-group[category="emoji"]');
+        }, 'wait for search result to render');
         const emojiResults =
             findInEmojiPicker(
                 'emoji-search',
@@ -104,10 +104,10 @@ suite('emoji-search-gif', () => {
       'User does not load more GIFs if they have not scrolled down far enough',
       async () => {
         emojiSearch.setSearchQuery('face');
-        await waitForCondition(
-            () => findInEmojiPicker(
-                'emoji-search', 'emoji-group[category="gif"]'),
-            'wait for search result to render');
+        await waitForCondition(() => {
+          return findInEmojiPicker(
+              'emoji-search', 'emoji-group[category="gif"]');
+        }, 'wait for search result to render');
 
         const gifResults1 =
             findInEmojiPicker('emoji-search', 'emoji-group[category="gif"]')!
@@ -143,12 +143,12 @@ suite('emoji-search-gif', () => {
 
     scrollToBottom();
 
-    await waitForCondition(
-        () => findInEmojiPicker(
-                  'emoji-search', 'emoji-group[category="gif"]')!.shadowRoot!
-                  .querySelectorAll('emoji-image')
-                  .length === 12,
-        'wait for scroll and new gifs to render');
+    await waitForCondition(() => {
+      return findInEmojiPicker(
+                 'emoji-search', 'emoji-group[category="gif"]')!.shadowRoot!
+                 .querySelectorAll('emoji-image')
+                 .length === 12;
+    }, 'wait for scroll and new gifs to render');
 
     const gifResults2 =
         findInEmojiPicker('emoji-search', 'emoji-group[category="gif"]')!
@@ -170,12 +170,12 @@ suite('emoji-search-gif', () => {
 
     scrollToBottom();
 
-    await waitForCondition(
-        () => findInEmojiPicker(
-                  'emoji-search', 'emoji-group[category="gif"]')!.shadowRoot!
-                  .querySelectorAll('emoji-image')
-                  .length === 12,
-        'wait for scroll and new emoji to render');
+    await waitForCondition(() => {
+      return findInEmojiPicker(
+                 'emoji-search', 'emoji-group[category="gif"]')!.shadowRoot!
+                 .querySelectorAll('emoji-image')
+                 .length === 12;
+    }, 'wait for scroll and new emoji to render');
 
     const gifResults2 =
         findInEmojiPicker('emoji-search', 'emoji-group[category="gif"]')!

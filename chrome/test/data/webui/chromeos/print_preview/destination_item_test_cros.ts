@@ -55,10 +55,9 @@ suite('DestinationItemTestCros', function() {
          severity: PrinterStatusSeverity.ERROR,
        }],
        timestamp: 0,
-     }]
-        .forEach(
-            status => nativeLayerCros.addPrinterStatusToMap(
-                status.printerId, status));
+     }].forEach(status => {
+      nativeLayerCros.addPrinterStatusToMap(status.printerId, status);
+    });
   }
 
   // Mocks calls to window.matchMedia, returning false by default.

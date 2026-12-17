@@ -47,16 +47,16 @@ suite('emoji-picker-extension', () => {
         rightChevron!.click();
 
         await flush();
-        await waitForCondition(
-            () => !isGroupButtonActive(firstEmoticonTabInFirstPage) &&
-                isGroupButtonActive(firstEmoticonTabInSecondPage),
-            'Wait for correct group to be active');
+        await waitForCondition(() => {
+          return !isGroupButtonActive(firstEmoticonTabInFirstPage) &&
+              isGroupButtonActive(firstEmoticonTabInSecondPage);
+        }, 'Wait for correct group to be active');
         leftChevron!.click();
         await flush();
-        await waitForCondition(
-            () => !isGroupButtonActive(firstEmoticonTabInSecondPage) &&
-                isGroupButtonActive(firstEmoticonTabInFirstPage),
-            'Wait for second group to be active');
+        await waitForCondition(() => {
+          return !isGroupButtonActive(firstEmoticonTabInSecondPage) &&
+              isGroupButtonActive(firstEmoticonTabInFirstPage);
+        }, 'Wait for second group to be active');
       });
 
   test(
@@ -72,10 +72,10 @@ suite('emoji-picker-extension', () => {
         const emoticonTestGroupId = '20';
         emojiPicker.scrollToGroup(emoticonTestGroupId);
 
-        await waitForCondition(
-            () => isCategoryButtonActive(emoticonCategoryButton) &&
-                !isCategoryButtonActive(emojiCategoryButton),
-            'Wait for correct group to be active');
+        await waitForCondition(() => {
+          return isCategoryButtonActive(emoticonCategoryButton) &&
+              !isCategoryButtonActive(emojiCategoryButton);
+        }, 'Wait for correct group to be active');
       });
 
   test(
@@ -84,10 +84,10 @@ suite('emoji-picker-extension', () => {
       async () => {
         const emoticonTestGroupId = '20';
         emojiPicker.scrollToGroup(emoticonTestGroupId);
-        const emoticonTabButton = await waitForCondition(
-            () => findInEmojiPicker(
-                `.tab[data-group='${emoticonTestGroupId}']`, 'cr-button'),
-            'Wait for emoticon button to become active.');
+        const emoticonTabButton = await waitForCondition(() => {
+          return findInEmojiPicker(
+              `.tab[data-group='${emoticonTestGroupId}']`, 'cr-button');
+        }, 'Wait for emoticon button to become active.');
 
         await waitForCondition(
             () => isGroupButtonActive(emoticonTabButton),
@@ -100,10 +100,10 @@ suite('emoji-picker-extension', () => {
     const emoticonTestGroupId = '20';
 
     emojiPicker.scrollToGroup(emoticonTestGroupId);
-    await waitForCondition(
-        () => leftChevron!.style.display === 'flex' &&
-            rightChevron!.style.display === 'flex',
-        'When scrolling to the next page, the chevron display needs to be updated.');
+    await waitForCondition(() => {
+      return leftChevron!.style.display === 'flex' &&
+          rightChevron!.style.display === 'flex';
+    }, 'When scrolling to the next page, the chevron display needs to be updated.');
   });
 
   // TODO(crbug.com/562245704): Flaky on ChromeOS.
@@ -134,10 +134,10 @@ suite('emoji-picker-extension', () => {
             () => emojiGroups.scrollTop === targetScroll,
             'Wait for scrolling to complete');
 
-        await waitForCondition(
-            () => (findInEmojiPicker('emoji-search') as EmojiSearch)
-                      .searchNotEmpty() === false,
-            'wait for search results empty');
+        await waitForCondition(() => {
+          return (findInEmojiPicker('emoji-search') as EmojiSearch)
+                     .searchNotEmpty() === false;
+        }, 'wait for search results empty');
 
         assertFalse((findInEmojiPicker('emoji-search') as EmojiSearch)
                         .searchNotEmpty());
@@ -149,10 +149,10 @@ suite('emoji-picker-extension', () => {
         const emojiGroupButton = findInEmojiPicker(
             '#tabs', 'emoji-group-button:last-of-type', 'cr-icon-button');
         emojiGroupButton!.focus();
-        await waitForCondition(
-            () => findInEmojiPicker(
-                '#tabs', 'emoji-group-button:last-of-type:focus-within'),
-            'Wait for correct tab to be focused');
+        await waitForCondition(() => {
+          return findInEmojiPicker(
+              '#tabs', 'emoji-group-button:last-of-type:focus-within');
+        }, 'Wait for correct tab to be focused');
         // wait for any potential smooth scrolling to take place
         await timeout(400);
 
@@ -173,10 +173,10 @@ suite('emoji-picker-extension', () => {
         const emojiGroupButton = findInEmojiPicker(
             '#tabs', 'text-group-button:last-of-type', 'cr-button');
         emojiGroupButton!.focus();
-        await waitForCondition(
-            () => findInEmojiPicker(
-                '#tabs', 'text-group-button:last-of-type:focus-within'),
-            'Wait for correct group to be focused');
+        await waitForCondition(() => {
+          return findInEmojiPicker(
+              '#tabs', 'text-group-button:last-of-type:focus-within');
+        }, 'Wait for correct group to be focused');
         // wait for any potential smooth scrolling to take place
         await timeout(400);
 

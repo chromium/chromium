@@ -1129,12 +1129,14 @@ suite('<settings-internet-page>', () => {
         async () => {
           document.body.style.direction = languageDirection;
           await navigateToApnSubpage();
-          const getCreateCustomApnTooltip = () =>
-              internetPage.shadowRoot!.querySelector<PaperTooltipElement>(
-                  '#createCustomApnTooltip');
-          const getDiscoverMoreApnsTooltip = () =>
-              internetPage.shadowRoot!.querySelector<PaperTooltipElement>(
-                  '#discoverMoreApnsTooltip');
+          const getCreateCustomApnTooltip = () => {
+            return internetPage.shadowRoot!.querySelector<PaperTooltipElement>(
+                '#createCustomApnTooltip');
+          };
+          const getDiscoverMoreApnsTooltip = () => {
+            return internetPage.shadowRoot!.querySelector<PaperTooltipElement>(
+                '#discoverMoreApnsTooltip');
+          };
 
           const createCustomApnButton = queryCreateCustomApnButton();
           assertTrue(!!createCustomApnButton);

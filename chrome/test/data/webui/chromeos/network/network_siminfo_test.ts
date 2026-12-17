@@ -91,9 +91,10 @@ suite('NetworkSiminfoTest', () => {
    */
   async function verifyExistsAndClickOpensDialog(elementId: string):
       Promise<void> {
-    const getSimLockDialogElement = () =>
-        simInfo.shadowRoot!.querySelector<SimLockDialogsElement>(
-            'sim-lock-dialogs');
+    const getSimLockDialogElement = () => {
+      return simInfo.shadowRoot!.querySelector<SimLockDialogsElement>(
+          'sim-lock-dialogs');
+    };
 
     // Element should exist.
     const element: CrButtonElement|CrToggleElement|null =
@@ -119,9 +120,10 @@ suite('NetworkSiminfoTest', () => {
   }
 
   test('Set focus after dialog close', async () => {
-    const getSimLockDialogs = () =>
-        simInfo.shadowRoot!.querySelector<SimLockDialogsElement>(
-            'sim-lock-dialogs');
+    const getSimLockDialogs = () => {
+      return simInfo.shadowRoot!.querySelector<SimLockDialogsElement>(
+          'sim-lock-dialogs');
+    };
     const getSimLockButton = () =>
         simInfo.shadowRoot!.querySelector<CrToggleElement>('#simLockButton');
     const getUnlockPinButton = () =>

@@ -47,74 +47,70 @@ suite('GooglePhotosPhotosByAlbumIdElementTest', function() {
     googlePhotosPhotosByAlbumIdElement = null;
   });
 
-  [true, false].forEach(
-      (dismissFromUser: boolean) =>
-          test('displays error when selected album fails to load', async () => {
-            personalizationStore.setReducersEnabled(true);
+  [true, false].forEach((dismissFromUser: boolean) => {
+    test('displays error when selected album fails to load', async () => {
+      personalizationStore.setReducersEnabled(true);
 
-            const album: GooglePhotosAlbum = {
-              id: '1',
-              title: 'foo',
-              photoCount: 1,
-              preview: 'foo.com',
-              timestamp: {internalValue: BigInt('1')},
-              isShared: false,
-            };
+      const album: GooglePhotosAlbum = {
+        id: '1',
+        title: 'foo',
+        photoCount: 1,
+        preview: 'foo.com',
+        timestamp: {internalValue: BigInt('1')},
+        isShared: false,
+      };
 
-            // Set values returned by |wallpaperProvider|.
-            wallpaperProvider.setGooglePhotosAlbums([album]);
-            wallpaperProvider.setGooglePhotosPhotosByAlbumId(album.id, null);
+      // Set values returned by |wallpaperProvider|.
+      wallpaperProvider.setGooglePhotosAlbums([album]);
+      wallpaperProvider.setGooglePhotosPhotosByAlbumId(album.id, null);
 
-            // Initialize Google Photos data in the |personalizationStore|.
-            await fetchGooglePhotosEnabled(
-                wallpaperProvider, personalizationStore);
-            await fetchGooglePhotosAlbums(
-                wallpaperProvider, personalizationStore);
+      // Initialize Google Photos data in the |personalizationStore|.
+      await fetchGooglePhotosEnabled(wallpaperProvider, personalizationStore);
+      await fetchGooglePhotosAlbums(wallpaperProvider, personalizationStore);
 
-            // Initialize |googlePhotosPhotosByAlbumIdElement|.
-            googlePhotosPhotosByAlbumIdElement = initElement(
-                GooglePhotosPhotosByAlbumIdElement, {hidden: false});
-            await waitAfterNextRender(googlePhotosPhotosByAlbumIdElement);
+      // Initialize |googlePhotosPhotosByAlbumIdElement|.
+      googlePhotosPhotosByAlbumIdElement =
+          initElement(GooglePhotosPhotosByAlbumIdElement, {hidden: false});
+      await waitAfterNextRender(googlePhotosPhotosByAlbumIdElement);
 
-            // Select |album| and expect an |error|.
-            personalizationStore.expectAction(
-                PersonalizationActionName.SET_ERROR);
-            googlePhotosPhotosByAlbumIdElement.setAttribute(
-                'album-id', album.id);
-            const {error} =
-                await personalizationStore.waitForAction(
-                    PersonalizationActionName.SET_ERROR) as SetErrorAction;
+      // Select |album| and expect an |error|.
+      personalizationStore.expectAction(PersonalizationActionName.SET_ERROR);
+      googlePhotosPhotosByAlbumIdElement.setAttribute('album-id', album.id);
+      const {error} =
+          await personalizationStore.waitForAction(
+              PersonalizationActionName.SET_ERROR) as SetErrorAction;
 
-            // Verify |error| expectations.
-            assertEquals(
-                error.message,
-                'Couldn’t load images. Check your network connection or try loading the images again.');
-            assertEquals(error.dismiss?.message, 'Try again');
-            assertNotEquals(error.dismiss?.callback, undefined);
+      // Verify |error| expectations.
+      assertEquals(
+          error.message,
+          'Couldn’t load images. Check your network connection or try loading the images again.');
+      assertEquals(error.dismiss?.message, 'Try again');
+      assertNotEquals(error.dismiss?.callback, undefined);
 
-            wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-            // Simulate dismissal of |error| conditionally |fromUser| and verify
-            // expected interactions with wallpaper provider.
-            error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
-            await new Promise<void>(resolve => setTimeout(resolve));
-            assertEquals(
-                wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'),
-                dismissFromUser ? 1 : 0);
+      // Simulate dismissal of |error| conditionally |fromUser| and verify
+      // expected interactions with wallpaper provider.
+      error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'),
+          dismissFromUser ? 1 : 0);
 
-            wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-            // Simulate hiding |googlePhotosPhotosByAlbumIdElement| and verify
-            // the |error| is dismissed though not |fromUser|.
-            const dismissCallbackPromise = new Promise<boolean>(resolve => {
-              personalizationStore.data.error!.dismiss!.callback = resolve;
-            });
-            googlePhotosPhotosByAlbumIdElement.hidden = true;
-            assertFalse(await dismissCallbackPromise);
-            await new Promise<void>(resolve => setTimeout(resolve));
-            assertEquals(
-                wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'), 0);
-          }));
+      // Simulate hiding |googlePhotosPhotosByAlbumIdElement| and verify
+      // the |error| is dismissed though not |fromUser|.
+      const dismissCallbackPromise = new Promise<boolean>(resolve => {
+        personalizationStore.data.error!.dismiss!.callback = resolve;
+      });
+      googlePhotosPhotosByAlbumIdElement.hidden = true;
+      assertFalse(await dismissCallbackPromise);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'), 0);
+    });
+  });
 
   test('displays photos for the selected album id', async () => {
     const album: GooglePhotosAlbum = {
@@ -461,14 +457,16 @@ suite('GooglePhotosPhotosByAlbumIdElementTest', function() {
       isShared: false,
     };
     const photos: GooglePhotosPhoto[] =
-        Array.from({length: photosCount}, (_, i) => ({
-                                            id: `id-${i}`,
-                                            dedupKey: `dedupKey-${i}`,
-                                            name: `name-${i}`,
-                                            date: '',
-                                            url: createSvgDataUrl(`svg-${i}`),
-                                            location: `location-${i}`,
-                                          }));
+        Array.from({length: photosCount}, (_, i) => {
+          return {
+            id: `id-${i}`,
+            dedupKey: `dedupKey-${i}`,
+            name: `name-${i}`,
+            date: '',
+            url: createSvgDataUrl(`svg-${i}`),
+            location: `location-${i}`,
+          };
+        });
 
     // Initialize |googlePhotosPhotosByAlbumIdElement|.
     googlePhotosPhotosByAlbumIdElement =

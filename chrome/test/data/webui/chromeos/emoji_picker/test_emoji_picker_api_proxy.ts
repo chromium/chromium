@@ -250,11 +250,12 @@ export class TestEmojiPickerApiProxy extends EmojiPickerApiProxy {
   formatTenorGifResults(gifResults: PaginatedGifResponses, query: string) {
     return {
       next: gifResults.next,
-      results: gifResults.results.map(
-          (result) => ({
-            ...result,
-            contentDescription: query + ' ' + result.contentDescription,
-          })),
+      results: gifResults.results.map((result) => {
+        return {
+          ...result,
+          contentDescription: query + ' ' + result.contentDescription,
+        };
+      }),
     };
   }
 

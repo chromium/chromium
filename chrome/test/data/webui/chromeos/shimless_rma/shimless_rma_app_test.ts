@@ -451,11 +451,13 @@ suite('shimlessRMAAppTest', function() {
         {
           bubbles: true,
           composed: true,
-          detail: () => Promise.resolve({
-            stateResult: {state: State.kUpdateOs, error: RmadErrorCode.kOk},
-            canExit: false,
-            canGoBack: false,
-          }),
+          detail: () => {
+            return Promise.resolve({
+              stateResult: {state: State.kUpdateOs, error: RmadErrorCode.kOk},
+              canExit: false,
+              canGoBack: false,
+            });
+          },
         },
         ));
     await flushTasks();
@@ -489,14 +491,16 @@ suite('shimlessRMAAppTest', function() {
         {
           bubbles: true,
           composed: true,
-          detail: () => Promise.resolve({
-            stateResult: {
-              state: State.kCheckCalibration,
-              error: RmadErrorCode.kOk,
-              canExit: false,
-              canGoBack: false,
-            },
-          }),
+          detail: () => {
+            return Promise.resolve({
+              stateResult: {
+                state: State.kCheckCalibration,
+                error: RmadErrorCode.kOk,
+                canExit: false,
+                canGoBack: false,
+              },
+            });
+          },
         },
         ));
     await flushTasks();
@@ -546,12 +550,14 @@ suite('shimlessRMAAppTest', function() {
         {
           bubbles: true,
           composed: true,
-          detail: () => Promise.resolve({
-            stateResult: {
-              state: State.kWPDisableComplete,
-              error: RmadErrorCode.kExpectReboot,
-            },
-          }),
+          detail: () => {
+            return Promise.resolve({
+              stateResult: {
+                state: State.kWPDisableComplete,
+                error: RmadErrorCode.kExpectReboot,
+              },
+            });
+          },
         },
         ));
     await flushTasks();
@@ -572,12 +578,14 @@ suite('shimlessRMAAppTest', function() {
         {
           bubbles: true,
           composed: true,
-          detail: () => Promise.resolve({
-            stateResult: {
-              state: State.kWPDisableComplete,
-              error: RmadErrorCode.kExpectShutdown,
-            },
-          }),
+          detail: () => {
+            return Promise.resolve({
+              stateResult: {
+                state: State.kWPDisableComplete,
+                error: RmadErrorCode.kExpectShutdown,
+              },
+            });
+          },
         },
         ));
     await flushTasks();

@@ -300,9 +300,10 @@ suite('ApnListItemTest', function() {
         assertFalse(subLabel.hasAttribute('hidden'));
         assertEquals(apnListItem.i18n('apnAutoDetected'), subLabel.innerText);
 
-        const getDetailsButton = () =>
-            apnListItem.shadowRoot!.querySelector<HTMLButtonElement>(
-                '#detailsButton')!;
+        const getDetailsButton = () => {
+          return apnListItem.shadowRoot!.querySelector<HTMLButtonElement>(
+              '#detailsButton')!;
+        };
 
         let apnDetailsClickedEvent = eventToPromise<CustomEvent<ApnEventData>>(
             'show-apn-detail-dialog', window);
@@ -362,11 +363,13 @@ suite('ApnListItemTest', function() {
         getThreeDotsMenu().querySelector<HTMLButtonElement>('#disableButton')!;
     const getRemoveButton = () =>
         getThreeDotsMenu().querySelector<HTMLButtonElement>('#removeButton')!;
-    const createApn = () => createTestApnWithOverridenValues({
-      accessPointName: 'name1',
-      id: '1',
-      state: ApnState.kEnabled,
-    });
+    const createApn = () => {
+      return createTestApnWithOverridenValues({
+        accessPointName: 'name1',
+        id: '1',
+        state: ApnState.kEnabled,
+      });
+    };
 
     apnListItem.shouldDisallowDisablingRemoving = true;
     apnListItem.apn = createApn();
@@ -407,11 +410,13 @@ suite('ApnListItemTest', function() {
     await openThreeDotMenu();
     const getEnableButton = () =>
         getThreeDotsMenu().querySelector<HTMLButtonElement>('#enableButton')!;
-    const createApn = () => createTestApnWithOverridenValues({
-      accessPointName: 'name1',
-      id: '1',
-      state: ApnState.kDisabled,
-    });
+    const createApn = () => {
+      return createTestApnWithOverridenValues({
+        accessPointName: 'name1',
+        id: '1',
+        state: ApnState.kDisabled,
+      });
+    };
 
     apnListItem.shouldDisallowEnabling = true;
     apnListItem.apn = createApn();

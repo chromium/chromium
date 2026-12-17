@@ -118,10 +118,9 @@ suite('PrinterStatusTest', function() {
          severity: PrinterStatusSeverity.ERROR,
        }],
        timestamp: 0,
-     }]
-        .forEach(
-            status => nativeLayerCros.addPrinterStatusToMap(
-                status.printerId, status));
+     }].forEach(status => {
+      nativeLayerCros.addPrinterStatusToMap(status.printerId, status);
+    });
   }
 
   function createDestination(

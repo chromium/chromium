@@ -1936,9 +1936,11 @@ suite('<settings-internet-detail-subpage>', () => {
       await flushTasks();
       const getCrLink = () =>
           internetDetailPage.shadowRoot!.querySelector('#apnSubpageButton');
-      const getApn = () => getCrLink() ?
-          getCrLink()!.shadowRoot!.querySelector('#subLabel') :
-          null;
+      const getApn = () => {
+        return getCrLink() ?
+            getCrLink()!.shadowRoot!.querySelector('#subLabel') :
+            null;
+      };
       assertTrue(!!getApn());
       assertEquals(apnName, getApn()!.textContent.trim());
 
@@ -2099,10 +2101,11 @@ suite('<settings-internet-detail-subpage>', () => {
               }],
             });
             await flushTasks();
-            const getSuppressTextMessagesToggle = () =>
-                internetDetailPage.shadowRoot!.querySelector(
-                    '#suppressTextMessagesToggle');
-              assertTrue(!!getSuppressTextMessagesToggle());
+            const getSuppressTextMessagesToggle = () => {
+              return internetDetailPage.shadowRoot!.querySelector(
+                  '#suppressTextMessagesToggle');
+            };
+            assertTrue(!!getSuppressTextMessagesToggle());
 
           });
 
@@ -2158,9 +2161,10 @@ suite('<settings-internet-detail-subpage>', () => {
           mojoApi.setManagedPropertiesForTest(cellularNetwork);
           internetDetailPage.init('cellular_guid', 'Cellular', 'cellular');
           await flushTasks();
-          const getSuppressTextMessagesToggle = () =>
-              internetDetailPage.shadowRoot!.querySelector(
-                  '#suppressTextMessagesToggle');
+          const getSuppressTextMessagesToggle = () => {
+            return internetDetailPage.shadowRoot!.querySelector(
+                '#suppressTextMessagesToggle');
+          };
           assertNull(getSuppressTextMessagesToggle());
           mojoApi.setDeviceStateForTest({
             ...getDefaultDeviceStateProps(),

@@ -154,9 +154,10 @@ suite('<os-settings-languages-page-v2>', () => {
       const items = languagesList.querySelectorAll<HTMLElement>('.list-item');
       const domRepeat = languagesList.querySelector('dom-repeat');
       assertTrue(!!domRepeat);
-      const item = Array.from(items).find(
-          (el) => domRepeat.itemForElement(el) &&
-              (domRepeat.itemForElement(el).language.code === 'no'));
+      const item = Array.from(items).find((el) => {
+        return domRepeat.itemForElement(el) &&
+            (domRepeat.itemForElement(el).language.code === 'no');
+      });
       assertTrue(!!item);
 
       // Opens the menu and selects Remove.
@@ -180,9 +181,10 @@ suite('<os-settings-languages-page-v2>', () => {
       const items = languagesList.querySelectorAll<HTMLElement>('.list-item');
       const domRepeat = languagesList.querySelector('dom-repeat');
       assertTrue(!!domRepeat);
-      const item = Array.from(items).find(
-          (el) => domRepeat.itemForElement(el) &&
-              domRepeat.itemForElement(el).language.code === 'sw');
+      const item = Array.from(items).find((el) => {
+        return domRepeat.itemForElement(el) &&
+            domRepeat.itemForElement(el).language.code === 'sw';
+      });
       assertTrue(!!item);
 
       // Opens the menu and selects Remove.
@@ -210,9 +212,10 @@ suite('<os-settings-languages-page-v2>', () => {
       const items = languagesList.querySelectorAll<HTMLElement>('.list-item');
       const domRepeat = languagesList.querySelector('dom-repeat');
       assertTrue(!!domRepeat);
-      const item = Array.from(items).find(
-          (el) => domRepeat.itemForElement(el) &&
-              domRepeat.itemForElement(el).language.code === 'en-US');
+      const item = Array.from(items).find((el) => {
+        return domRepeat.itemForElement(el) &&
+            domRepeat.itemForElement(el).language.code === 'en-US';
+      });
       assertTrue(!!item);
 
       // Opens the menu and selects Remove.
@@ -238,9 +241,10 @@ suite('<os-settings-languages-page-v2>', () => {
       const items = languagesList.querySelectorAll<HTMLElement>('.list-item');
       const domRepeat = languagesList.querySelector('dom-repeat');
       assertTrue(!!domRepeat);
-      const item = Array.from(items).find(
-          (el) => domRepeat.itemForElement(el) &&
-              domRepeat.itemForElement(el).language.code === 'en-US');
+      const item = Array.from(items).find((el) => {
+        return domRepeat.itemForElement(el) &&
+            domRepeat.itemForElement(el).language.code === 'en-US';
+      });
       assertTrue(!!item);
 
       // Opens the menu and selects Remove.
@@ -266,9 +270,10 @@ suite('<os-settings-languages-page-v2>', () => {
       const items = languagesList.querySelectorAll<HTMLElement>('.list-item');
       const domRepeat = languagesList.querySelector('dom-repeat');
       assertTrue(!!domRepeat);
-      const item = Array.from(items).find(
-          (el) => domRepeat.itemForElement(el) &&
-              domRepeat.itemForElement(el).language.code === 'sw');
+      const item = Array.from(items).find((el) => {
+        return domRepeat.itemForElement(el) &&
+            domRepeat.itemForElement(el).language.code === 'sw';
+      });
       assertTrue(!!item);
 
       // Opens the menu and selects Remove.
@@ -350,9 +355,10 @@ suite('<os-settings-languages-page-v2>', () => {
 
       // Add 'en' to have more than one translate-target language.
       languageHelper.enableLanguage('en');
-      const isTranslateTarget = (languageState: LanguageState) =>
-          languageHelper.convertLanguageCodeForTranslate(
-              languageState.language.code) === targetLanguageCode;
+      const isTranslateTarget = (languageState: LanguageState) => {
+        return languageHelper.convertLanguageCodeForTranslate(
+                   languageState.language.code) === targetLanguageCode;
+      };
       const translateTargets =
           languagesPage.get('languages.enabled').filter(isTranslateTarget);
       assertGT(translateTargets.length, 1);

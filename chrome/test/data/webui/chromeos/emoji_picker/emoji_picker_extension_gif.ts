@@ -129,14 +129,14 @@ export function gifTestSuite(category: string) {
           const expectedString =
               groupElements[0]!.emoji[0]!.base.visualContent!.url.preview;
           const expectedName = groupElements[0]!.emoji[0]!.base.name;
-          const buttonClickPromise = new Promise<void>(
-              (resolve) => emojiPicker.addEventListener(
-                  EMOJI_IMG_BUTTON_CLICK, (event) => {
-                    assertEquals(
-                        expectedString, event.detail.visualContent.url.preview);
-                    assertEquals(expectedName, event.detail.name);
-                    resolve();
-                  }));
+          const buttonClickPromise = new Promise<void>((resolve) => {
+            emojiPicker.addEventListener(EMOJI_IMG_BUTTON_CLICK, (event) => {
+              assertEquals(
+                  expectedString, event.detail.visualContent.url.preview);
+              assertEquals(expectedName, event.detail.name);
+              resolve();
+            });
+          });
           firstButton.click();
           await flush();
           await waitWithTimeout(
@@ -209,16 +209,16 @@ export function gifTestSuite(category: string) {
           rightChevron!.click();
 
           await flush();
-          await waitForCondition(
-              () => !isGroupButtonActive(firstGifTabInFirstPage) &&
-                  isGroupButtonActive(firstGifTabInSecondPage),
-              'wait for active tab to switch');
+          await waitForCondition(() => {
+            return !isGroupButtonActive(firstGifTabInFirstPage) &&
+                isGroupButtonActive(firstGifTabInSecondPage);
+          }, 'wait for active tab to switch');
           leftChevron!.click();
           await flush();
-          await waitForCondition(
-              () => !isGroupButtonActive(firstGifTabInSecondPage) &&
-                  isGroupButtonActive(firstGifTabInFirstPage),
-              'wait for active tab to switch back');
+          await waitForCondition(() => {
+            return !isGroupButtonActive(firstGifTabInSecondPage) &&
+                isGroupButtonActive(firstGifTabInFirstPage);
+          }, 'wait for active tab to switch back');
         });
 
     test('Trending should display GIFs.', async () => {
@@ -338,11 +338,10 @@ export function gifTestSuite(category: string) {
 
           scrollToBottom();
 
-          await waitForCondition(
-              () =>
-                  group?.shadowRoot?.querySelectorAll('emoji-image').length ===
-                  12,
-              'Wait for emoji picker to scroll and render new gifs.');
+          await waitForCondition(() => {
+            return group?.shadowRoot?.querySelectorAll('emoji-image').length ===
+                12;
+          }, 'Wait for emoji picker to scroll and render new gifs.');
 
           const gifResults2 = group.shadowRoot!.querySelectorAll('emoji-image');
           assertEquals(gifResults2.length, 12);
@@ -466,13 +465,13 @@ export function gifTestSuite(category: string) {
       scrollToBottom();
 
       // Wait for Emoji Picker to scroll and render new GIFs.
-      await waitForCondition(
-          () => findInEmojiPicker(
-                    subcategoryGroupSelector(
-                        category, emojiPicker.activeInfiniteGroupId!))
-                    ?.shadowRoot?.querySelectorAll('emoji-image')
-                    .length === 12,
-          'wait for emoji picker to scroll and render new gifs');
+      await waitForCondition(() => {
+        return findInEmojiPicker(
+                   subcategoryGroupSelector(
+                       category, emojiPicker.activeInfiniteGroupId!))
+                   ?.shadowRoot?.querySelectorAll('emoji-image')
+                   .length === 12;
+      }, 'wait for emoji picker to scroll and render new gifs');
 
       const gifResults2 = findInEmojiPicker(subcategoryGroupSelector(
           category,

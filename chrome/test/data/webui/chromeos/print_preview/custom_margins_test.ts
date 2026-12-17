@@ -392,18 +392,21 @@ suite('CustomMarginsTest', function() {
     return testControlTextbox(
                controls[0]!, keys[0]!, currentValue, input, invalid,
                newValuePts)
-        .then(
-            () => testControlTextbox(
-                controls[1]!, keys[1]!, currentValue, input, invalid,
-                newValuePts))
-        .then(
-            () => testControlTextbox(
-                controls[2]!, keys[2]!, currentValue, input, invalid,
-                newValuePts))
-        .then(
-            () => testControlTextbox(
-                controls[3]!, keys[3]!, currentValue, input, invalid,
-                newValuePts));
+        .then(() => {
+          return testControlTextbox(
+              controls[1]!, keys[1]!, currentValue, input, invalid,
+              newValuePts);
+        })
+        .then(() => {
+          return testControlTextbox(
+              controls[2]!, keys[2]!, currentValue, input, invalid,
+              newValuePts);
+        })
+        .then(() => {
+          return testControlTextbox(
+              controls[3]!, keys[3]!, currentValue, input, invalid,
+              newValuePts);
+        });
   }
 
   // Test that setting the margin controls with their textbox inputs updates
@@ -440,14 +443,16 @@ suite('CustomMarginsTest', function() {
               .then(() => testAllTextboxes(controls, newMargin1, '.', true))
               .then(() => testAllTextboxes(controls, newMargin1, value2, false))
               .then(() => testAllTextboxes(controls, newMargin2, value3, false))
-              .then(
-                  () => testControlTextbox(
-                      controls[0]!, keys[0]!, newMargin3, '100', false,
-                      maxTopMargin))
-              .then(
-                  () => testControlTextbox(
-                      controls[0]!, keys[0]!, maxTopMargin, '1,000', false,
-                      maxTopMargin));
+              .then(() => {
+                return testControlTextbox(
+                    controls[0]!, keys[0]!, newMargin3, '100', false,
+                    maxTopMargin);
+              })
+              .then(() => {
+                return testControlTextbox(
+                    controls[0]!, keys[0]!, maxTopMargin, '1,000', false,
+                    maxTopMargin);
+              });
         });
       });
 
@@ -484,34 +489,40 @@ suite('CustomMarginsTest', function() {
           return testAllTextboxes(
                      controls, defaultMarginPts, newMargin1, false,
                      newMargin1Pts)
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin1Pts, 'abc', true, newMargin1Pts))
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin1Pts, '50,2abc', true, newMargin1Pts))
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin1Pts, '10,   2', true, newMargin1Pts))
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin1Pts, ',', true, newMargin1Pts))
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin1Pts, newMargin2, false,
-                      newMargin2Pts))
-              .then(
-                  () => testAllTextboxes(
-                      controls, newMargin2Pts, newMargin3, false,
-                      newMargin3Pts))
-              .then(
-                  () => testControlTextbox(
-                      controls[0]!, keys[0]!, newMargin3Pts, '1.000.000', false,
-                      maxTopMargin))
-              .then(
-                  () => testControlTextbox(
-                      controls[0]!, keys[0]!, maxTopMargin, '1.000', false,
-                      maxTopMargin));
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin1Pts, 'abc', true, newMargin1Pts);
+              })
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin1Pts, '50,2abc', true, newMargin1Pts);
+              })
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin1Pts, '10,   2', true, newMargin1Pts);
+              })
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin1Pts, ',', true, newMargin1Pts);
+              })
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin1Pts, newMargin2, false, newMargin2Pts);
+              })
+              .then(() => {
+                return testAllTextboxes(
+                    controls, newMargin2Pts, newMargin3, false, newMargin3Pts);
+              })
+              .then(() => {
+                return testControlTextbox(
+                    controls[0]!, keys[0]!, newMargin3Pts, '1.000.000', false,
+                    maxTopMargin);
+              })
+              .then(() => {
+                return testControlTextbox(
+                    controls[0]!, keys[0]!, maxTopMargin, '1.000', false,
+                    maxTopMargin);
+              });
         });
       });
 

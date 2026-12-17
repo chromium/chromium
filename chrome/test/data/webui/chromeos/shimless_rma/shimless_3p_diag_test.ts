@@ -400,8 +400,10 @@ suite('shimless3pDiagTest', function() {
   for (const [name, dialogAction] of [
            [
              'InstallInstallableByButton',
-             () => clickButton(
-                 '#shimless3pDiagFindInstallableDialogInstallButton'),
+             () => {
+               return clickButton(
+                   '#shimless3pDiagFindInstallableDialogInstallButton');
+             },
            ],
            [
              'InstallInstallableByEnter',
@@ -447,8 +449,10 @@ suite('shimless3pDiagTest', function() {
   for (const [name, dialogAction] of [
            [
              'DontAcceptByButton',
-             () => clickButton(
-                 '#shimless3pDiagReviewPermissionDialogCancelButton'),
+             () => {
+               return clickButton(
+                   '#shimless3pDiagReviewPermissionDialogCancelButton');
+             },
            ],
            [
              'DontAcceptByCancel',
@@ -504,8 +508,10 @@ suite('shimless3pDiagTest', function() {
   for (const [name, dialogAction] of [
            [
              'AcceptByButton',
-             () => clickButton(
-                 '#shimless3pDiagReviewPermissionDialogAcceptButton'),
+             () => {
+               return clickButton(
+                   '#shimless3pDiagReviewPermissionDialogAcceptButton');
+             },
            ],
            [
              'AcceptByEnter',

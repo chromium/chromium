@@ -650,9 +650,10 @@ suite('<settings-multidevice-page>', () => {
   test('Disabling features never requires authentication', async () => {
     const Feature = MultiDeviceFeature;
 
-    const disableFeatureFn = (feature: MultiDeviceFeature) =>
-        simulateFeatureStateChangeRequest(
-            feature, false /* enabled */, false /* authRequired */);
+    const disableFeatureFn = (feature: MultiDeviceFeature) => {
+      return simulateFeatureStateChangeRequest(
+          feature, false /* enabled */, false /* authRequired */);
+    };
 
     await disableFeatureFn(Feature.BETTER_TOGETHER_SUITE);
     await disableFeatureFn(Feature.INSTANT_TETHERING);
@@ -665,13 +666,15 @@ suite('<settings-multidevice-page>', () => {
         const Feature = MultiDeviceFeature;
         const FeatureState = MultiDeviceFeatureState;
 
-        const enableFeatureWithoutAuthFn = (feature: MultiDeviceFeature) =>
-            simulateFeatureStateChangeRequest(
-                feature, true /* enabled */, false /* authRequired */);
+        const enableFeatureWithoutAuthFn = (feature: MultiDeviceFeature) => {
+          return simulateFeatureStateChangeRequest(
+              feature, true /* enabled */, false /* authRequired */);
+        };
 
-        const enableFeatureWithAuthFn = (feature: MultiDeviceFeature) =>
-            simulateFeatureStateChangeRequest(
-                feature, true /* enabled */, true /* authRequired */);
+        const enableFeatureWithAuthFn = (feature: MultiDeviceFeature) => {
+          return simulateFeatureStateChangeRequest(
+              feature, true /* enabled */, true /* authRequired */);
+        };
 
         // Start out with SmartLock being disabled by the user. This means that
         // the first attempt to enable BETTER_TOGETHER_SUITE below will not

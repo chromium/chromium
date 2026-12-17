@@ -122,9 +122,10 @@ suite('ApnSelectionDialog', () => {
     // Button state should not be announced when dialog opens initially.
     // Announcement should only be made when the enabled state changes
     // from disabled to enabled.
-    const getActionButtonEnabledA11yText = (): HTMLElement|null =>
-        apnSelectionDialog.shadowRoot!.querySelector<HTMLElement>(
-            '#actionButtonEnabledA11yText');
+    const getActionButtonEnabledA11yText = (): HTMLElement|null => {
+      return apnSelectionDialog.shadowRoot!.querySelector<HTMLElement>(
+          '#actionButtonEnabledA11yText');
+    };
     assertFalse(!!getActionButtonEnabledA11yText());
 
     const apnList = [apn1 as ApnProperties, apn2 as ApnProperties];

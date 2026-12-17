@@ -718,67 +718,64 @@ suite('ApnListTest', () => {
        [customApnDefaultAttachDisabled],
      ],
    }].forEach(scenario => {
-    scenario.apnTypesOfDatabaseApn.forEach(
-        (discoveredApnTypes) =>
-            scenario.customApnLists.forEach((customApnList) => {
-              test(
-                  'When existing custom APNs are ' +
-                      JSON.stringify(customApnList) +
-                      ' and the single database APN has the APN types of ' +
-                      JSON.stringify(discoveredApnTypes) + ', the APN should ' +
-                      (scenario.shouldShowApn ? 'be shown' : 'not be shown'),
-                  async () => {
-                    const testDbApn: ApnProperties = {
-                      accessPointName: 'apn',
-                      username: 'username',
-                      password: 'password',
-                      authentication: ApnAuthenticationType.kAutomatic,
-                      ipType: ApnIpType.kAutomatic,
-                      name: 'name',
-                      apnTypes: discoveredApnTypes,
-                      id: 'id',
-                      source: ApnSource.kModb,
-                      state: ApnState.kEnabled,
-                      language: null,
-                      localizedName: null,
-                      attach: null,
-                    };
-                    let apnSelectionDialog = apnList.shadowRoot!.querySelector(
-                        'apn-selection-dialog');
-                    apnList.guid = 'fake-guid';
-                    assertFalse(!!apnSelectionDialog);
-                    apnList.openApnSelectionDialog();
-                    await flushTasks();
-                    apnSelectionDialog = apnList.shadowRoot!.querySelector(
-                        'apn-selection-dialog');
-                    assertTrue(!!apnSelectionDialog);
-                    assertEquals(apnList.guid, apnSelectionDialog.guid);
-                    assertEquals(0, apnSelectionDialog.apnList.length);
+    scenario.apnTypesOfDatabaseApn.forEach((discoveredApnTypes) => {
+      scenario.customApnLists.forEach((customApnList) => {
+        test(
+            'When existing custom APNs are ' + JSON.stringify(customApnList) +
+                ' and the single database APN has the APN types of ' +
+                JSON.stringify(discoveredApnTypes) + ', the APN should ' +
+                (scenario.shouldShowApn ? 'be shown' : 'not be shown'),
+            async () => {
+              const testDbApn: ApnProperties = {
+                accessPointName: 'apn',
+                username: 'username',
+                password: 'password',
+                authentication: ApnAuthenticationType.kAutomatic,
+                ipType: ApnIpType.kAutomatic,
+                name: 'name',
+                apnTypes: discoveredApnTypes,
+                id: 'id',
+                source: ApnSource.kModb,
+                state: ApnState.kEnabled,
+                language: null,
+                localizedName: null,
+                attach: null,
+              };
+              let apnSelectionDialog =
+                  apnList.shadowRoot!.querySelector('apn-selection-dialog');
+              apnList.guid = 'fake-guid';
+              assertFalse(!!apnSelectionDialog);
+              apnList.openApnSelectionDialog();
+              await flushTasks();
+              apnSelectionDialog =
+                  apnList.shadowRoot!.querySelector('apn-selection-dialog');
+              assertTrue(!!apnSelectionDialog);
+              assertEquals(apnList.guid, apnSelectionDialog.guid);
+              assertEquals(0, apnSelectionDialog.apnList.length);
 
-                    apnList.managedCellularProperties =
-                        getManagedCellularProperties(
-                            /* apnList= */ getManagedApnList(),
-                            /* customApnList= */ undefined,
-                            /* connectedApn= */ undefined);
-                    assertEquals(0, apnSelectionDialog.apnList.length);
+              apnList.managedCellularProperties = getManagedCellularProperties(
+                  /* apnList= */ getManagedApnList(),
+                  /* customApnList= */ undefined,
+                  /* connectedApn= */ undefined);
+              assertEquals(0, apnSelectionDialog.apnList.length);
 
-                    apnList.managedCellularProperties =
-                        getManagedCellularProperties(
-                            /* apnList= */ getManagedApnList([testDbApn]),
-                            /* customApnList= */ customApnList,
-                            /* connectedApn= */ undefined);
+              apnList.managedCellularProperties = getManagedCellularProperties(
+                  /* apnList= */ getManagedApnList([testDbApn]),
+                  /* customApnList= */ customApnList,
+                  /* connectedApn= */ undefined);
 
-                    assertEquals(
-                        scenario.shouldShowApn,
-                        apnSelectionDialog.apnList.length === 1,
-                        'APN should be displayed');
-                    if (scenario.shouldShowApn) {
-                      assertTrue(!!apnSelectionDialog.apnList[0]);
-                      assertTrue(OncMojo.apnMatch(
-                          testDbApn, apnSelectionDialog.apnList[0]));
-                    }
-                  });
-            }));
+              assertEquals(
+                  scenario.shouldShowApn,
+                  apnSelectionDialog.apnList.length === 1,
+                  'APN should be displayed');
+              if (scenario.shouldShowApn) {
+                assertTrue(!!apnSelectionDialog.apnList[0]);
+                assertTrue(
+                    OncMojo.apnMatch(testDbApn, apnSelectionDialog.apnList[0]));
+              }
+            });
+      });
+    });
 
     test('ShouldDisallowApnModification is set', async () => {
       apnList.managedCellularProperties = getManagedCellularProperties(

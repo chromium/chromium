@@ -125,73 +125,74 @@ suite('GooglePhotosAlbumsElementTest', function() {
   });
 
 
-  [true, false].forEach(
-      (dismissFromUser:
-           boolean) => test('displays error when albums fail to load', async () => {
-        // Set values returned by |wallpaperProvider|.
-        wallpaperProvider.setGooglePhotosAlbums(null);
-        wallpaperProvider.setGooglePhotosSharedAlbums(null);
+  [true, false].forEach((dismissFromUser: boolean) => {
+    test('displays error when albums fail to load', async () => {
+      // Set values returned by |wallpaperProvider|.
+      wallpaperProvider.setGooglePhotosAlbums(null);
+      wallpaperProvider.setGooglePhotosSharedAlbums(null);
 
-        // Initialize |googlePhotosAlbumsElement|.
-        googlePhotosAlbumsElement =
-            initElement(GooglePhotosAlbumsElement, {hidden: false});
-        await waitAfterNextRender(googlePhotosAlbumsElement);
+      // Initialize |googlePhotosAlbumsElement|.
+      googlePhotosAlbumsElement =
+          initElement(GooglePhotosAlbumsElement, {hidden: false});
+      await waitAfterNextRender(googlePhotosAlbumsElement);
 
-        // Initialize Google Photos data in the |personalizationStore| and
-        // expect an |error|.
-        personalizationStore.expectAction(PersonalizationActionName.SET_ERROR);
-        await fetchGooglePhotosEnabled(wallpaperProvider, personalizationStore);
-        await fetchGooglePhotosAlbums(wallpaperProvider, personalizationStore);
-        await fetchGooglePhotosSharedAlbums(
-            wallpaperProvider, personalizationStore);
-        const {error} =
-            await personalizationStore.waitForAction(
-                PersonalizationActionName.SET_ERROR) as SetErrorAction;
+      // Initialize Google Photos data in the |personalizationStore| and
+      // expect an |error|.
+      personalizationStore.expectAction(PersonalizationActionName.SET_ERROR);
+      await fetchGooglePhotosEnabled(wallpaperProvider, personalizationStore);
+      await fetchGooglePhotosAlbums(wallpaperProvider, personalizationStore);
+      await fetchGooglePhotosSharedAlbums(
+          wallpaperProvider, personalizationStore);
+      const {error} =
+          await personalizationStore.waitForAction(
+              PersonalizationActionName.SET_ERROR) as SetErrorAction;
 
-        // Verify |error| expectations.
-        assertEquals(
-            error.message,
-            'Couldn’t load images. Check your network connection or try loading the images again.');
-        assertEquals(error.dismiss?.message, 'Try again');
-        assertNotEquals(error.dismiss?.callback, undefined);
+      // Verify |error| expectations.
+      assertEquals(
+          error.message,
+          'Couldn’t load images. Check your network connection or try loading the images again.');
+      assertEquals(error.dismiss?.message, 'Try again');
+      assertNotEquals(error.dismiss?.callback, undefined);
 
-        wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-        // Simulate dismissal of |error| conditionally |fromUser| and verify
-        // expected interactions with wallpaper provider.
-        error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
-        await new Promise<void>(resolve => setTimeout(resolve));
-        assertEquals(
-            wallpaperProvider.getCallCount('fetchGooglePhotosAlbums'),
-            dismissFromUser ? 1 : 0);
+      // Simulate dismissal of |error| conditionally |fromUser| and verify
+      // expected interactions with wallpaper provider.
+      error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosAlbums'),
+          dismissFromUser ? 1 : 0);
 
-        wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-        // Simulate hiding |googlePhotosAlbumsElement| and verify the
-        // |error| is dismissed though not |fromUser|.
-        const dismissCallbackPromise = new Promise<boolean>(resolve => {
-          personalizationStore.data.error!.dismiss!.callback = resolve;
-        });
-        googlePhotosAlbumsElement.hidden = true;
-        assertFalse(await dismissCallbackPromise);
-        await new Promise<void>(resolve => setTimeout(resolve));
-        assertEquals(
-            wallpaperProvider.getCallCount('fetchGooglePhotosAlbums'), 0);
-      }));
+      // Simulate hiding |googlePhotosAlbumsElement| and verify the
+      // |error| is dismissed though not |fromUser|.
+      const dismissCallbackPromise = new Promise<boolean>(resolve => {
+        personalizationStore.data.error!.dismiss!.callback = resolve;
+      });
+      googlePhotosAlbumsElement.hidden = true;
+      assertFalse(await dismissCallbackPromise);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosAlbums'), 0);
+    });
+  });
 
   test('displays placeholders until albums are present', async () => {
     // Prepare Google Photos data.
     const photosCount = 5;
-    const albums: GooglePhotosAlbum[] = Array.from(
-        {length: photosCount},
-        (_, i) => ({
-          id: `id-${i}`,
-          title: `title-${i}`,
-          photoCount: 1,
-          preview: createSvgDataUrl(`svg-${i}`),
-          timestamp: {internalValue: BigInt(`${photosCount - i}`)},
-          isShared: false,
-        }));
+    const albums: GooglePhotosAlbum[] =
+        Array.from({length: photosCount}, (_, i) => {
+          return {
+            id: `id-${i}`,
+            title: `title-${i}`,
+            photoCount: 1,
+            preview: createSvgDataUrl(`svg-${i}`),
+            timestamp: {internalValue: BigInt(`${photosCount - i}`)},
+            isShared: false,
+          };
+        });
 
     // Initialize |googlePhotosAlbumsElement|.
     googlePhotosAlbumsElement =

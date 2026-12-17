@@ -58,10 +58,10 @@ suite('<emoji-picker>', () => {
         'wait for groups to render so they can be scrolled to');
     thirdButton!.click();
 
-    await waitForCondition(
-        () => isGroupButtonActive(thirdButton) &&
-            !isGroupButtonActive(firstButton),
-        'wait for scroll to happen and buttons to update');
+    await waitForCondition(() => {
+      return isGroupButtonActive(thirdButton) &&
+          !isGroupButtonActive(firstButton);
+    }, 'wait for scroll to happen and buttons to update');
 
     const newScroll = emojiGroups.scrollTop;
     assertGT(newScroll, initialScroll);
@@ -86,10 +86,10 @@ suite('<emoji-picker>', () => {
             'wait for emoji-group to render');
         emojiButton.click();
 
-        const recentlyUsed = await waitForCondition(
-            () => findEmojiFirstButton(
-                '[data-group="emoji-history"] > emoji-group'),
-            'wait for recently used to exists');
+        const recentlyUsed = await waitForCondition(() => {
+          return findEmojiFirstButton(
+              '[data-group="emoji-history"] > emoji-group');
+        }, 'wait for recently used to exists');
 
         // check text is correct.
         const recentText = recentlyUsed.innerText;
@@ -105,10 +105,10 @@ suite('<emoji-picker>', () => {
             'wait for emoji group to render');
         emojiButton.click();
 
-        await waitForCondition(
-            () => findEmojiFirstButton(
-                '[data-group="emoji-history"] > emoji-group'),
-            'wait until recently used exists');
+        await waitForCondition(() => {
+          return findEmojiFirstButton(
+              '[data-group="emoji-history"] > emoji-group');
+        }, 'wait until recently used exists');
 
         await (waitForCondition(async () => {
           const clipboardtext = await navigator.clipboard.readText();
@@ -118,10 +118,10 @@ suite('<emoji-picker>', () => {
 
   test('recently-used should have variants for variant emoji', async () => {
     emojiPicker.updateIncognitoState(false);
-    const emojiButton = (await waitForCondition(
-        () => findInEmojiPicker(
-            '[data-group="0"] > emoji-group', 'button[data-index="2"]'),
-        'wait for emoji group to render'));
+    const emojiButton = (await waitForCondition(() => {
+      return findInEmojiPicker(
+          '[data-group="0"] > emoji-group', 'button[data-index="2"]');
+    }, 'wait for emoji group to render'));
     emojiButton.click();
 
     // wait until emoji exists in recently used section.
@@ -138,16 +138,16 @@ suite('<emoji-picker>', () => {
       'recently-used should have no variants for non-variant emoji',
       async () => {
         emojiPicker.updateIncognitoState(false);
-        const emojiButton = (await waitForCondition(
-            () => findInEmojiPicker(
-                '[data-group="0"] > emoji-group', 'button[data-index="0"]'),
-            'ensure all emoji rendered'));
+        const emojiButton = (await waitForCondition(() => {
+          return findInEmojiPicker(
+              '[data-group="0"] > emoji-group', 'button[data-index="0"]');
+        }, 'ensure all emoji rendered'));
         emojiButton.click();
 
-        const recentlyUsed = (await waitForCondition(
-            () => findEmojiFirstButton(
-                '[data-group="emoji-history"] > emoji-group'),
-            'wait for recently used to contain correct emoji'));
+        const recentlyUsed = (await waitForCondition(() => {
+          return findEmojiFirstButton(
+              '[data-group="emoji-history"] > emoji-group');
+        }, 'wait for recently used to contain correct emoji'));
 
         // check variants class is not applied
         assertFalse(recentlyUsed.classList.contains('has-variants'));
@@ -172,10 +172,10 @@ suite('<emoji-picker>', () => {
 
   test('recently used should be empty after clearing', async () => {
     emojiPicker.updateIncognitoState(false);
-    const emojiButton = (await waitForCondition(
-        () => findInEmojiPicker(
-            '[data-group="0"] > emoji-group', 'button[data-index="1"]'),
-        'ensure all emoji rendered'));
+    const emojiButton = (await waitForCondition(() => {
+      return findInEmojiPicker(
+          '[data-group="0"] > emoji-group', 'button[data-index="1"]');
+    }, 'ensure all emoji rendered'));
     emojiButton.click();
 
     (await waitForCondition(
@@ -193,10 +193,10 @@ suite('<emoji-picker>', () => {
     findInEmojiPicker('.group', '#clear-recents')!.click();
 
     // Expect no more history.
-    await waitForCondition(
-        () => findInEmojiPicker('[data-group="emoji-history"] > emoji-group')!
-                  .classList.contains('hidden'),
-        'history failed to disappear');
+    await waitForCondition(() => {
+      return findInEmojiPicker('[data-group="emoji-history"] > emoji-group')!
+          .classList.contains('hidden');
+    }, 'history failed to disappear');
   });
 
 
@@ -209,11 +209,11 @@ suite('<emoji-picker>', () => {
     };
 
     setup(async () => {
-      firstEmojiButton = (await waitForCondition(
-                             () => findInEmojiPicker(
-                                 '[data-group="0"] > emoji-group',
-                                 '.emoji-button-container:nth-child(3)'),
-                             'ensure all emoji are rendered')) as EmojiButton;
+      firstEmojiButton = (await waitForCondition(() => {
+                           return findInEmojiPicker(
+                               '[data-group="0"] > emoji-group',
+                               '.emoji-button-container:nth-child(3)');
+                         }, 'ensure all emoji are rendered')) as EmojiButton;
 
       // right click and wait for variants to appear.
       const variantsPromise = waitForEvent(emojiPicker, EMOJI_VARIANTS_SHOWN);
@@ -244,11 +244,11 @@ suite('<emoji-picker>', () => {
     });
 
     test('opening different variants should close first variants', async () => {
-      const emojiButton2 = await waitForCondition(
-                               () => findInEmojiPicker(
-                                   '[data-group="0"] > emoji-group',
-                                   '.emoji-button-container:nth-child(4)'),
-                               'ensure all emoji are rendered') as EmojiButton;
+      const emojiButton2 = await waitForCondition(() => {
+                             return findInEmojiPicker(
+                                 '[data-group="0"] > emoji-group',
+                                 '.emoji-button-container:nth-child(4)');
+                           }, 'ensure all emoji are rendered') as EmojiButton;
 
       // right click on second emoji button
       dispatchMouseEvent(emojiButton2.querySelector('button')!, 2);
@@ -273,11 +273,11 @@ suite('<emoji-picker>', () => {
 
     test('opening large variants (twice) should not overflow', async () => {
       const coupleEmojiButton =
-          (await waitForCondition(
-              () => findInEmojiPicker(
-                  '[data-group="0"] > emoji-group',
-                  '.emoji-button-container:nth-child(5)'),
-              'ensure all emoji are rendered')) as EmojiButton;
+          (await waitForCondition(() => {
+            return findInEmojiPicker(
+                '[data-group="0"] > emoji-group',
+                '.emoji-button-container:nth-child(5)');
+          }, 'ensure all emoji are rendered')) as EmojiButton;
 
       // listen for emoji variants event.
       const variantsPromise = waitForEvent(emojiPicker, EMOJI_VARIANTS_SHOWN);

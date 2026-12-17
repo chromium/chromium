@@ -110,11 +110,11 @@ suite('fakeNetworkHealthProviderTestSuite', function() {
         'wifiGuid');
     return provider.getObserveNetworkStatePromiseForTesting()
         .then(() => wifiResolver.promise)
-        .then(
-            () => provider!.observeNetwork(
-                ethernetNetworkStateObserverRemote as
-                    NetworkStateObserverRemote,
-                'ethernetGuid'))
+        .then(() => {
+          provider!.observeNetwork(
+              ethernetNetworkStateObserverRemote as NetworkStateObserverRemote,
+              'ethernetGuid');
+        })
         .then(() => ethernetResolver.promise);
   });
 });

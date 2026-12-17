@@ -54,9 +54,10 @@ suite('connectivityCardTestSuite', function() {
     routineController.setFakeSupportedRoutines(supportedRoutines);
     // Configure default routine results. Results can also be set in individual
     // tests as needed.
-    supportedRoutines.forEach(
-        routine => routineController.setFakeStandardRoutineResult(
-            routine, StandardRoutineResult.kTestPassed));
+    supportedRoutines.forEach(routine => {
+      routineController.setFakeStandardRoutineResult(
+          routine, StandardRoutineResult.kTestPassed);
+    });
 
     setSystemRoutineControllerForTesting(routineController);
   });
@@ -163,11 +164,10 @@ suite('connectivityCardTestSuite', function() {
   });
 
   test('TestsRunAutomaticallyWhenPageIsActive', () => {
-    return initializeConnectivityCard('ethernetGuid', true)
-        .then(
-            () => assertEquals(
-                TestSuiteStatus.RUNNING,
-                connectivityCardElement!.testSuiteStatus));
+    return initializeConnectivityCard('ethernetGuid', true).then(() => {
+      assertEquals(
+          TestSuiteStatus.RUNNING, connectivityCardElement!.testSuiteStatus);
+    });
   });
 
   test('CardIpConfigurationDrawerInitializedCorrectly', () => {
@@ -199,20 +199,23 @@ suite('connectivityCardTestSuite', function() {
   test('TestsRestartWhenGuidChanges', () => {
     provider.setFakeNetworkState('wifiGuid', [fakeWifiNetwork]);
     return initializeConnectivityCard('ethernetGuid', true)
-        .then(
-            () => assertEquals(
-                TestSuiteStatus.RUNNING,
-                connectivityCardElement!.testSuiteStatus))
+        .then(() => {
+          assertEquals(
+              TestSuiteStatus.RUNNING,
+              connectivityCardElement!.testSuiteStatus);
+        })
         .then(() => stopTests())
-        .then(
-            () => assertEquals(
-                TestSuiteStatus.NOT_RUNNING,
-                connectivityCardElement!.testSuiteStatus))
+        .then(() => {
+          assertEquals(
+              TestSuiteStatus.NOT_RUNNING,
+              connectivityCardElement!.testSuiteStatus);
+        })
         .then(() => changeActiveGuid('wifiGuid'))
-        .then(
-            () => assertEquals(
-                TestSuiteStatus.RUNNING,
-                connectivityCardElement!.testSuiteStatus));
+        .then(() => {
+          assertEquals(
+              TestSuiteStatus.RUNNING,
+              connectivityCardElement!.testSuiteStatus);
+        });
   });
 
   test('RoutineStatusBadgeIsVisible', async () => {

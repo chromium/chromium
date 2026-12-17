@@ -29,9 +29,10 @@ suite('CrComponentsBluetoothIconTest', function() {
   test('Correct icon is shown', async function() {
     const getDefaultImage = () =>
         bluetoothIcon.shadowRoot!.querySelector('#image');
-    const getDeviceIcon = () =>
-        bluetoothIcon.shadowRoot!.querySelector<IronIconElement>(
-            '#deviceTypeIcon');
+    const getDeviceIcon = () => {
+      return bluetoothIcon.shadowRoot!.querySelector<IronIconElement>(
+          '#deviceTypeIcon');
+    };
     const device = createDefaultBluetoothDevice(
         /*id=*/ '12//345&6789',
         /*publicName=*/ 'BeatsX',

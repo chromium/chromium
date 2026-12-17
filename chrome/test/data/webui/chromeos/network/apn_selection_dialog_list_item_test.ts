@@ -54,12 +54,14 @@ suite('ApnSelectionDialogListItem', () => {
       accessPointName: 'apn1',
     });
     await flushTasks();
-    const getFriendlyApnName = () =>
-        apnSelectionDialogListItem.shadowRoot!.querySelector<HTMLSpanElement>(
-            '#friendlyApnName')!;
-    const getSecondaryApnName = () =>
-        apnSelectionDialogListItem.shadowRoot!.querySelector<HTMLSpanElement>(
-            '#secondaryApnName')!;
+    const getFriendlyApnName = () => {
+      return apnSelectionDialogListItem.shadowRoot!
+          .querySelector<HTMLSpanElement>('#friendlyApnName')!;
+    };
+    const getSecondaryApnName = () => {
+      return apnSelectionDialogListItem.shadowRoot!
+          .querySelector<HTMLSpanElement>('#secondaryApnName')!;
+    };
     assertEquals(
         getFriendlyApnName().innerText,
         apnSelectionDialogListItem.apn.accessPointName);

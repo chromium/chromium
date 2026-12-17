@@ -737,13 +737,15 @@ suite('<settings-privacy-hub-geolocation-subpage>', () => {
 
     assertEquals(4, systemServices.length);
 
-    const timeZoneString = (tz: string) =>
-        ('Blocked. Time zone is currently set to ' + tz +
-         ' and can only be updated manually.');
+    const timeZoneString = (tz: string) => {
+      return 'Blocked. Time zone is currently set to ' + tz +
+          ' and can only be updated manually.';
+    };
 
-    const sunsetScheduleString = (interval: string) =>
-        'Blocked. Schedule is currently set to ' + interval +
-        ' and can only be updated manually.';
+    const sunsetScheduleString = (interval: string) => {
+      return 'Blocked. Schedule is currently set to ' + interval +
+          ' and can only be updated manually.';
+    };
 
     assertEquals(
         timeZoneString('Test Time Zone'),

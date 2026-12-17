@@ -338,9 +338,10 @@ export class FakeBluetoothConfig implements CrosBluetoothConfigInterface {
   completeDisconnect(success: boolean): void {
     assertTrue(!!this.pendingDisconnectRequest);
     if (success) {
-      const device = this.systemProperties.pairedDevices.find(
-          d => d.deviceProperties.id ===
-              this.pendingDisconnectRequest!.deviceId);
+      const device = this.systemProperties.pairedDevices.find(d => {
+        return d.deviceProperties.id ===
+            this.pendingDisconnectRequest!.deviceId;
+      });
       device!.deviceProperties.connectionState =
           DeviceConnectionState.kNotConnected;
       this.updatePairedDevice(device!);

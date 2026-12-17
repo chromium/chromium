@@ -33,14 +33,17 @@ suite('<os-settings-bluetooth-page>', () => {
 
   test('Show bluetooth pairing UI', async () => {
     await init();
-    const getBluetoothPairingUi = () => bluetoothPage.shadowRoot!.querySelector(
-        'os-settings-bluetooth-pairing-dialog');
+    const getBluetoothPairingUi = () => {
+      return bluetoothPage.shadowRoot!.querySelector(
+          'os-settings-bluetooth-pairing-dialog');
+    };
     const bluetoothSummary = bluetoothPage.shadowRoot!.querySelector(
         'os-settings-bluetooth-summary');
 
-    const getPairNewDevice = () =>
-        bluetoothPage.shadowRoot!.querySelector<HTMLButtonElement>(
-            '#pairNewDevice');
+    const getPairNewDevice = () => {
+      return bluetoothPage.shadowRoot!.querySelector<HTMLButtonElement>(
+          '#pairNewDevice');
+    };
 
     assertTrue(!!bluetoothSummary);
     assertNull(getBluetoothPairingUi());

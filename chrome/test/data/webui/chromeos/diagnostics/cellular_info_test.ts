@@ -98,65 +98,75 @@ suite('cellularInfoTestSuite', function() {
   test('CellularNetworkTechnologyTranslated', () => {
     return initializeCellularInfo((fakeCellularNetwork as Network))
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'CDMA1XRTT'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyCdma1xrttLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyCdma1xrttLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'EDGE'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyEdgeLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyEdgeLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'EVDO'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyEvdoLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyEvdoLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'GPRS'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyGprsLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyGprsLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'GSM'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyGsmLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyGsmLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'HSPA'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyHspaLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyHspaLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'HSPAPlus'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyHspaPlusLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyHspaPlusLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'LTE'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyLteLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyLteLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'LTEAdvanced'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyLteAdvancedLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyLteAdvancedLabel'));
+        })
         .then(() => setNetworkTechnology(/*networkTechnology=*/ 'UMTS'))
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'),
-                cellularInfoElement!.i18n('networkTechnologyUmtsLabel')))
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'),
+              cellularInfoElement!.i18n('networkTechnologyUmtsLabel'));
+        })
         // When typeProperties have not been set yet display empty string.
         .then(() => {
           assert(cellularInfoElement);
@@ -164,9 +174,10 @@ suite('cellularInfoTestSuite', function() {
               Object.assign({}, fakeCellularNetwork, {typeProperties: null});
           return flushTasks();
         })
-        .then(
-            () => assertDataPointHasExpectedHeaderAndValue(
-                cellularInfoElement, '#technology',
-                cellularInfoElement!.i18n('networkTechnologyLabel'), ''));
+        .then(() => {
+          assertDataPointHasExpectedHeaderAndValue(
+              cellularInfoElement, '#technology',
+              cellularInfoElement!.i18n('networkTechnologyLabel'), '');
+        });
   });
 });

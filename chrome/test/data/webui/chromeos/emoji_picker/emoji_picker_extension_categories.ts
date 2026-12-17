@@ -136,13 +136,13 @@ export function categoryTestSuite(category: string) {
               item => item.category === category && !item.isHistory);
           const expectedString = groupElements[0]!.emoji[0]!.base.string;
           const expectedName = groupElements[0]!.emoji[0]!.base.name;
-          const buttonClickPromise = new Promise<void>(
-              (resolve) => emojiPicker.addEventListener(
-                  EMOJI_TEXT_BUTTON_CLICK, (event) => {
-                    assertEquals(expectedString, event.detail.text);
-                    assertEquals(expectedName, event.detail.name);
-                    resolve();
-                  }));
+          const buttonClickPromise = new Promise<void>((resolve) => {
+            emojiPicker.addEventListener(EMOJI_TEXT_BUTTON_CLICK, (event) => {
+              assertEquals(expectedString, event.detail.text);
+              assertEquals(expectedName, event.detail.name);
+              resolve();
+            });
+          });
           firstButton.click();
           await flush();
           await waitWithTimeout(
@@ -186,13 +186,12 @@ export function categoryTestSuite(category: string) {
           const recentlyUsedButton = await waitForCondition(
               () => findEmojiFirstButton(historyGroupSelector(category)),
               'Wait for history element to render');
-          const buttonClickPromise = new Promise<void>(
-              (resolve) => emojiPicker.addEventListener(
-                  EMOJI_TEXT_BUTTON_CLICK, (event) => {
-                    assertEquals(
-                        emojiButton!.innerHTML.trim(), event.detail.text);
-                    resolve();
-                  }));
+          const buttonClickPromise = new Promise<void>((resolve) => {
+            emojiPicker.addEventListener(EMOJI_TEXT_BUTTON_CLICK, (event) => {
+              assertEquals(emojiButton!.innerHTML.trim(), event.detail.text);
+              resolve();
+            });
+          });
 
           recentlyUsedButton.click();
           await waitWithTimeout(

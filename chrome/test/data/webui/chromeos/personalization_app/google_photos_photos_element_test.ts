@@ -216,56 +216,56 @@ suite('GooglePhotosPhotosElementTest', function() {
     assertEquals(getActiveElement(googlePhotosPhotosElement), photoEls?.[2]);
   });
 
-  [true, false].forEach(
-      (dismissFromUser:
-           boolean) => test('displays error when photos fail to load', async () => {
-        // Set values returned by |wallpaperProvider|.
-        wallpaperProvider.setGooglePhotosPhotos(null);
+  [true, false].forEach((dismissFromUser: boolean) => {
+    test('displays error when photos fail to load', async () => {
+      // Set values returned by |wallpaperProvider|.
+      wallpaperProvider.setGooglePhotosPhotos(null);
 
-        // Initialize |googlePhotosPhotosElement|.
-        googlePhotosPhotosElement =
-            initElement(GooglePhotosPhotosElement, {hidden: false});
-        await waitAfterNextRender(googlePhotosPhotosElement);
+      // Initialize |googlePhotosPhotosElement|.
+      googlePhotosPhotosElement =
+          initElement(GooglePhotosPhotosElement, {hidden: false});
+      await waitAfterNextRender(googlePhotosPhotosElement);
 
-        // Initialize Google Photos data in the |personalizationStore| and
-        // expect an |error|.
-        personalizationStore.expectAction(PersonalizationActionName.SET_ERROR);
-        await fetchGooglePhotosEnabled(wallpaperProvider, personalizationStore);
-        await fetchGooglePhotosPhotos(wallpaperProvider, personalizationStore);
-        const {error} =
-            await personalizationStore.waitForAction(
-                PersonalizationActionName.SET_ERROR) as SetErrorAction;
+      // Initialize Google Photos data in the |personalizationStore| and
+      // expect an |error|.
+      personalizationStore.expectAction(PersonalizationActionName.SET_ERROR);
+      await fetchGooglePhotosEnabled(wallpaperProvider, personalizationStore);
+      await fetchGooglePhotosPhotos(wallpaperProvider, personalizationStore);
+      const {error} =
+          await personalizationStore.waitForAction(
+              PersonalizationActionName.SET_ERROR) as SetErrorAction;
 
-        // Verify |error| expectations.
-        assertEquals(
-            error.message,
-            'Couldn’t load images. Check your network connection or try loading the images again.');
-        assertEquals(error.dismiss?.message, 'Try again');
-        assertNotEquals(error.dismiss?.callback, undefined);
+      // Verify |error| expectations.
+      assertEquals(
+          error.message,
+          'Couldn’t load images. Check your network connection or try loading the images again.');
+      assertEquals(error.dismiss?.message, 'Try again');
+      assertNotEquals(error.dismiss?.callback, undefined);
 
-        wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-        // Simulate dismissal of |error| conditionally |fromUser| and verify
-        // expected interactions with wallpaper provider.
-        error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
-        await new Promise<void>(resolve => setTimeout(resolve));
-        assertEquals(
-            wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'),
-            dismissFromUser ? 1 : 0);
+      // Simulate dismissal of |error| conditionally |fromUser| and verify
+      // expected interactions with wallpaper provider.
+      error.dismiss?.callback?.(/*fromUser=*/ dismissFromUser);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'),
+          dismissFromUser ? 1 : 0);
 
-        wallpaperProvider.reset();
+      wallpaperProvider.reset();
 
-        // Simulate hiding |googlePhotosPhotosElement| and verify the
-        // |error| is dismissed though not |fromUser|.
-        const dismissCallbackPromise = new Promise<boolean>(resolve => {
-          personalizationStore.data.error!.dismiss!.callback = resolve;
-        });
-        googlePhotosPhotosElement.hidden = true;
-        assertFalse(await dismissCallbackPromise);
-        await new Promise<void>(resolve => setTimeout(resolve));
-        assertEquals(
-            wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'), 0);
-      }));
+      // Simulate hiding |googlePhotosPhotosElement| and verify the
+      // |error| is dismissed though not |fromUser|.
+      const dismissCallbackPromise = new Promise<boolean>(resolve => {
+        personalizationStore.data.error!.dismiss!.callback = resolve;
+      });
+      googlePhotosPhotosElement.hidden = true;
+      assertFalse(await dismissCallbackPromise);
+      await new Promise<void>(resolve => setTimeout(resolve));
+      assertEquals(
+          wallpaperProvider.getCallCount('fetchGooglePhotosPhotos'), 0);
+    });
+  });
 
   test('displays photos', async () => {
     const photos: GooglePhotosPhoto[] = [
@@ -532,14 +532,16 @@ suite('GooglePhotosPhotosElementTest', function() {
     // Prepare Google Photos data.
     const photosCount = 5;
     const photos: GooglePhotosPhoto[] =
-        Array.from({length: photosCount}, (_, i) => ({
-                                            id: `id-${i}`,
-                                            dedupKey: `dedupKey-${i}`,
-                                            name: `name-${i}`,
-                                            date: '',
-                                            url: createSvgDataUrl(`url-${i}`),
-                                            location: `location-${i}`,
-                                          }));
+        Array.from({length: photosCount}, (_, i) => {
+          return {
+            id: `id-${i}`,
+            dedupKey: `dedupKey-${i}`,
+            name: `name-${i}`,
+            date: '',
+            url: createSvgDataUrl(`url-${i}`),
+            location: `location-${i}`,
+          };
+        });
 
     // Initialize |googlePhotosPhotosElement|.
     googlePhotosPhotosElement =
@@ -860,9 +862,10 @@ suite('GooglePhotosPhotosElementTest', function() {
 
     assertDeepEquals(
         ['Friday, July 16, 2021home2', 'Friday, July 16, 2021home3'],
-        expectedAriaDescriptionIds.map(
-            id => googlePhotosPhotosElement?.shadowRoot?.getElementById(id)
-                      ?.innerText),
+        expectedAriaDescriptionIds.map(id => {
+          return googlePhotosPhotosElement?.shadowRoot?.getElementById(id)
+              ?.innerText;
+        }),
         'expected aria descriptions not found');
   });
 });

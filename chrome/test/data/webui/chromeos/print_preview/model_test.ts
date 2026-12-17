@@ -124,9 +124,10 @@ suite('ModelTest', function() {
     let promise =
         testStickySetting('collate', 'isCollateEnabled')
             .then(() => testStickySetting('color', 'isColorEnabled'))
-            .then(
-                () => testStickySetting(
-                    'cssBackground', 'isCssBackgroundEnabled'))
+            .then(() => {
+              return testStickySetting(
+                  'cssBackground', 'isCssBackgroundEnabled');
+            })
             .then(() => testStickySetting('dpi', 'dpi'))
             .then(() => testStickySetting('duplex', 'isDuplexEnabled'))
             .then(

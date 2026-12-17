@@ -211,9 +211,11 @@ suite('NetworkIpConfigTest', () => {
                 });
         flush();
 
-        const getIpAddress = () =>
-            ipConfig.shadowRoot!.querySelector('network-property-list-mojo')!
-                .shadowRoot!.querySelector('cr-input')!.value;
+        const getIpAddress = () => {
+          return ipConfig.shadowRoot!
+              .querySelector('network-property-list-mojo')!.shadowRoot!
+              .querySelector('cr-input')!.value;
+        };
         assertEquals(ipAddress, getIpAddress());
 
         ipConfig.managedProperties =

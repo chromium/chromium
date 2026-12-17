@@ -36,8 +36,10 @@ suite('CrComponentsBluetoothPairingRequestCodePageTest', function() {
   test(
       'Message, input length, button states and initial focus',
       async function() {
-        const getInput = () => bluetoothPairingRequestCodePage.shadowRoot!
-                                   .querySelector<CrInputElement>('#pin');
+        const getInput = () => {
+          return bluetoothPairingRequestCodePage.shadowRoot!
+              .querySelector<CrInputElement>('#pin');
+        };
         const getPairButtonState = () => {
           const basePage =
               bluetoothPairingRequestCodePage.shadowRoot!.querySelector(

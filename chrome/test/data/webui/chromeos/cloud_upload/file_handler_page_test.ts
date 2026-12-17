@@ -236,99 +236,101 @@ suite('<file-handler-page>', () => {
    * file button triggers the right `respondWithLocalTaskAndClose` mojo request
    * when the Office PWA is installed.
    */
-  [0, 1, 2, 3, 4].forEach(
-      taskPosition => test(
-          `Open file with local task ${taskPosition} when Office PWA installed`,
-          async () => {
-            const numTasks = 5;
-            await setUp({
-              fileNames: ['file.docx'],
-              officeWebAppInstalled: true,
-              installOfficeWebAppResult: false,
-              odfsMounted: false,
-              dialogSpecificArgs: {
-                fileHandlerDialogArgs: {
-                  localTasks: createTasks(numTasks),
-                  showGoogleWorkspaceTask: true,
-                  showMicrosoftOfficeTask: true,
-                },
+  [0, 1, 2, 3, 4].forEach(taskPosition => {
+    test(
+        `Open file with local task ${taskPosition} when Office PWA installed`,
+        async () => {
+          const numTasks = 5;
+          await setUp({
+            fileNames: ['file.docx'],
+            officeWebAppInstalled: true,
+            installOfficeWebAppResult: false,
+            odfsMounted: false,
+            dialogSpecificArgs: {
+              fileHandlerDialogArgs: {
+                localTasks: createTasks(numTasks),
+                showGoogleWorkspaceTask: true,
+                showMicrosoftOfficeTask: true,
               },
-            });
-            const accordionCard =
-                fileHandlerPageApp.$<AccordionTopCardElement>('#accordion');
-            const localTaskCard = fileHandlerPageApp.$('#id' + taskPosition);
-            const actionButton =
-                fileHandlerPageApp.$<CrButtonElement>('.action-button');
-            assertEquals(fileHandlerPageApp.cloudProviderCards.length, 2);
-            assertEquals(fileHandlerPageApp.localHandlerCards.length, numTasks);
-            // The accordion is initially collapsed and the task card is hidden.
-            assertFalse(accordionCard.expanded);
-            assertEquals(localTaskCard.style.display, 'none');
-            // Expand the accordion first and select the local task.
-            accordionCard.click();
-            assertTrue(accordionCard.expanded);
-            assertNotEquals(localTaskCard.style.display, 'none');
-            assertTrue(actionButton.disabled);
-            localTaskCard.click();
-            assertFalse(actionButton.disabled);
-            actionButton.click();
-            await testHandler.whenCalled('respondWithLocalTaskAndClose');
-            assertEquals(
-                1, testHandler.getCallCount('respondWithLocalTaskAndClose'));
-            assertDeepEquals(
-                [taskPosition],
-                testHandler.getArgs('respondWithLocalTaskAndClose'));
-          }));
+            },
+          });
+          const accordionCard =
+              fileHandlerPageApp.$<AccordionTopCardElement>('#accordion');
+          const localTaskCard = fileHandlerPageApp.$('#id' + taskPosition);
+          const actionButton =
+              fileHandlerPageApp.$<CrButtonElement>('.action-button');
+          assertEquals(fileHandlerPageApp.cloudProviderCards.length, 2);
+          assertEquals(fileHandlerPageApp.localHandlerCards.length, numTasks);
+          // The accordion is initially collapsed and the task card is hidden.
+          assertFalse(accordionCard.expanded);
+          assertEquals(localTaskCard.style.display, 'none');
+          // Expand the accordion first and select the local task.
+          accordionCard.click();
+          assertTrue(accordionCard.expanded);
+          assertNotEquals(localTaskCard.style.display, 'none');
+          assertTrue(actionButton.disabled);
+          localTaskCard.click();
+          assertFalse(actionButton.disabled);
+          actionButton.click();
+          await testHandler.whenCalled('respondWithLocalTaskAndClose');
+          assertEquals(
+              1, testHandler.getCallCount('respondWithLocalTaskAndClose'));
+          assertDeepEquals(
+              [taskPosition],
+              testHandler.getArgs('respondWithLocalTaskAndClose'));
+        });
+  });
 
   /**
    * For each created local task, test that clicking that task and then the open
    * file button triggers the right `respondWithLocalTaskAndClose` mojo request
    * when the Office PWA is not installed.
    */
-  [0, 1, 2, 3, 4].forEach(
-      taskPosition => test(
-          `Open file with local task ${
-              taskPosition} when Office PWA not installed`,
-          async () => {
-            const numTasks = 5;
-            await setUp({
-              fileNames: ['file.docx'],
-              officeWebAppInstalled: false,
-              installOfficeWebAppResult: false,
-              odfsMounted: false,
-              dialogSpecificArgs: {
-                fileHandlerDialogArgs: {
-                  localTasks: createTasks(numTasks),
-                  showGoogleWorkspaceTask: true,
-                  showMicrosoftOfficeTask: true,
-                },
+  [0, 1, 2, 3, 4].forEach(taskPosition => {
+    test(
+        `Open file with local task ${
+            taskPosition} when Office PWA not installed`,
+        async () => {
+          const numTasks = 5;
+          await setUp({
+            fileNames: ['file.docx'],
+            officeWebAppInstalled: false,
+            installOfficeWebAppResult: false,
+            odfsMounted: false,
+            dialogSpecificArgs: {
+              fileHandlerDialogArgs: {
+                localTasks: createTasks(numTasks),
+                showGoogleWorkspaceTask: true,
+                showMicrosoftOfficeTask: true,
               },
-            });
-            const accordionCard =
-                fileHandlerPageApp.$<AccordionTopCardElement>('#accordion');
-            const localTaskCard = fileHandlerPageApp.$('#id' + taskPosition);
-            const actionButton =
-                fileHandlerPageApp.$<CrButtonElement>('.action-button');
-            assertEquals(fileHandlerPageApp.cloudProviderCards.length, 2);
-            assertEquals(fileHandlerPageApp.localHandlerCards.length, numTasks);
-            // The accordion is initially collapsed and the task card is hidden.
-            assertFalse(accordionCard.expanded);
-            assertEquals(localTaskCard.style.display, 'none');
-            // Expand the accordion first and select the local task.
-            accordionCard.click();
-            assertTrue(accordionCard.expanded);
-            assertNotEquals(localTaskCard.style.display, 'none');
-            assertTrue(actionButton.disabled);
-            localTaskCard.click();
-            assertFalse(actionButton.disabled);
-            actionButton.click();
-            await testHandler.whenCalled('respondWithLocalTaskAndClose');
-            assertEquals(
-                1, testHandler.getCallCount('respondWithLocalTaskAndClose'));
-            assertDeepEquals(
-                [taskPosition],
-                testHandler.getArgs('respondWithLocalTaskAndClose'));
-          }));
+            },
+          });
+          const accordionCard =
+              fileHandlerPageApp.$<AccordionTopCardElement>('#accordion');
+          const localTaskCard = fileHandlerPageApp.$('#id' + taskPosition);
+          const actionButton =
+              fileHandlerPageApp.$<CrButtonElement>('.action-button');
+          assertEquals(fileHandlerPageApp.cloudProviderCards.length, 2);
+          assertEquals(fileHandlerPageApp.localHandlerCards.length, numTasks);
+          // The accordion is initially collapsed and the task card is hidden.
+          assertFalse(accordionCard.expanded);
+          assertEquals(localTaskCard.style.display, 'none');
+          // Expand the accordion first and select the local task.
+          accordionCard.click();
+          assertTrue(accordionCard.expanded);
+          assertNotEquals(localTaskCard.style.display, 'none');
+          assertTrue(actionButton.disabled);
+          localTaskCard.click();
+          assertFalse(actionButton.disabled);
+          actionButton.click();
+          await testHandler.whenCalled('respondWithLocalTaskAndClose');
+          assertEquals(
+              1, testHandler.getCallCount('respondWithLocalTaskAndClose'));
+          assertDeepEquals(
+              [taskPosition],
+              testHandler.getArgs('respondWithLocalTaskAndClose'));
+        });
+  });
 
   /** Test that the accordion doesn't show when there are no local tasks.*/
   test('No accordion when no local task', async () => {
@@ -357,36 +359,37 @@ suite('<file-handler-page>', () => {
    * shown. Note that (false,false) is not a valid configuration and is hence
    * excluded from the array.
    */
-  [[true, true], [true, false], [false, true]].forEach(
-      showPredefinedTasks => test(
-          `Show predefined tasks with params = ${showPredefinedTasks}`,
-          async () => {
-            const [showMicrosoftOfficeTask, showGoogleWorkspaceTask] =
-                showPredefinedTasks;
-            await setUp({
-              fileNames: ['file.docx'],
-              officeWebAppInstalled: false,
-              installOfficeWebAppResult: false,
-              odfsMounted: false,
-              dialogSpecificArgs: {
-                fileHandlerDialogArgs: {
-                  localTasks: createTasks(1),
-                  showMicrosoftOfficeTask: showMicrosoftOfficeTask!,
-                  showGoogleWorkspaceTask: showGoogleWorkspaceTask!,
-                },
+  [[true, true], [true, false], [false, true]].forEach(showPredefinedTasks => {
+    test(
+        `Show predefined tasks with params = ${showPredefinedTasks}`,
+        async () => {
+          const [showMicrosoftOfficeTask, showGoogleWorkspaceTask] =
+              showPredefinedTasks;
+          await setUp({
+            fileNames: ['file.docx'],
+            officeWebAppInstalled: false,
+            installOfficeWebAppResult: false,
+            odfsMounted: false,
+            dialogSpecificArgs: {
+              fileHandlerDialogArgs: {
+                localTasks: createTasks(1),
+                showMicrosoftOfficeTask: showMicrosoftOfficeTask!,
+                showGoogleWorkspaceTask: showGoogleWorkspaceTask!,
               },
-            });
-            const cloudProviderCardsCount =
-                (!showGoogleWorkspaceTask || !showMicrosoftOfficeTask) ? 1 : 2;
-            assertEquals(
-                fileHandlerPageApp.cloudProviderCards.length,
-                cloudProviderCardsCount);
-            assertEquals(fileHandlerPageApp.localHandlerCards.length, 1);
-            assertEquals(
-                !!fileHandlerPageApp.$('#onedrive'), showMicrosoftOfficeTask);
-            assertEquals(
-                !!fileHandlerPageApp.$('#drive'), showGoogleWorkspaceTask);
-          }));
+            },
+          });
+          const cloudProviderCardsCount =
+              (!showGoogleWorkspaceTask || !showMicrosoftOfficeTask) ? 1 : 2;
+          assertEquals(
+              fileHandlerPageApp.cloudProviderCards.length,
+              cloudProviderCardsCount);
+          assertEquals(fileHandlerPageApp.localHandlerCards.length, 1);
+          assertEquals(
+              !!fileHandlerPageApp.$('#onedrive'), showMicrosoftOfficeTask);
+          assertEquals(
+              !!fileHandlerPageApp.$('#drive'), showGoogleWorkspaceTask);
+        });
+  });
 
   /**
    * Test that any selected local task gets unselected if the accordion gets

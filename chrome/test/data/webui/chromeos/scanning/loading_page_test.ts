@@ -104,8 +104,10 @@ suite('loadingPageTest', function() {
   test('jellyColors_NoScannersSvg', async () => {
     assert(loadingPage);
     const dynamicSvg = 'svg/illo_no_scanner.svg#illo_no_scanner';
-    const getNoScannersVisual = (): SVGUseElement => strictQuery(
-        '#noScannersDiv > svg > use', loadingPage!.shadowRoot, SVGUseElement);
+    const getNoScannersVisual = (): SVGUseElement => {
+      return strictQuery(
+          '#noScannersDiv > svg > use', loadingPage!.shadowRoot, SVGUseElement);
+    };
 
     // Setup UI to display no scanners div.
     loadingPage.appState = AppState.NO_SCANNERS;
@@ -122,8 +124,10 @@ suite('loadingPageTest', function() {
     assert(loadingPage);
     const dynamicSvg = 'svg/illo_loading_scanner.svg#illo_loading_scanner';
 
-    const getLoadingVisual = (): SVGUseElement => strictQuery(
-        '#loadingDiv > svg > use', loadingPage!.shadowRoot, SVGUseElement);
+    const getLoadingVisual = (): SVGUseElement => {
+      return strictQuery(
+          '#loadingDiv > svg > use', loadingPage!.shadowRoot, SVGUseElement);
+    };
 
     // Setup UI to display no scanners div.
     loadingPage.appState = AppState.NO_SCANNERS;

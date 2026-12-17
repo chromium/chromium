@@ -381,14 +381,15 @@ export class GoogleDriveSettings implements GoogleDriveSettingsInterface {
     offlineStorageButton.click();
 
     // Click the confirm button on the confirmation dialog.
-    const getConfirmationButton = () =>
-        querySelectorShadow(
-            this.googleDriveSubpage_.shadowRoot!,
-            [
-              'settings-drive-confirmation-dialog',
-              '.action-button',
-            ])! as CrButtonElement |
-        null;
+    const getConfirmationButton = () => {
+      return querySelectorShadow(
+                 this.googleDriveSubpage_.shadowRoot!,
+                 [
+                   'settings-drive-confirmation-dialog',
+                   '.action-button',
+                 ])! as CrButtonElement |
+          null;
+    };
     await assertAsync(() => getConfirmationButton() !== null, 10000000);
     getConfirmationButton()!.click();
 

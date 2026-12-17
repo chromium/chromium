@@ -145,9 +145,10 @@ suite('<os-settings-bluetooth-device-detail-subpage>', () => {
     init();
     bluetoothConfig.setBluetoothEnabledState(/*enabled=*/ true);
 
-    const getManagedIcon = () =>
-       bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+    const getManagedIcon = () => {
+      return bluetoothDeviceDetailPage.shadowRoot!.querySelector(
           '#managedIcon');
+    };
 
     const device = createDefaultBluetoothDevice(
         /*id=*/ '12345/6789&',
@@ -500,9 +501,10 @@ suite('<os-settings-bluetooth-device-detail-subpage>', () => {
     const getBluetoothDeviceBatteryInfo = () =>
         bluetoothDeviceDetailPage.shadowRoot!.querySelector('#batteryInfo');
 
-    const getNonAudioOutputDeviceMessage = () =>
-        bluetoothDeviceDetailPage.shadowRoot!.querySelector(
-            '#nonAudioOutputDeviceMessage');
+    const getNonAudioOutputDeviceMessage = () => {
+      return bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+          '#nonAudioOutputDeviceMessage');
+    };
 
     bluetoothConfig.setBluetoothEnabledState(/*enabled=*/ true);
 
@@ -609,9 +611,10 @@ suite('<os-settings-bluetooth-device-detail-subpage>', () => {
         init();
         bluetoothConfig.setBluetoothEnabledState(/*enabled=*/ true);
 
-        const getChangeDeviceNameDialog = () =>
-            bluetoothDeviceDetailPage.shadowRoot!.querySelector(
-                '#changeDeviceNameDialog');
+        const getChangeDeviceNameDialog = () => {
+          return bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+              '#changeDeviceNameDialog');
+        };
 
         const device1 = createDefaultBluetoothDevice(
             /*id=*/ '12//345&6789',

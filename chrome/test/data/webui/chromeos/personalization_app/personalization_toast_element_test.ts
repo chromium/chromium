@@ -32,26 +32,26 @@ suite('PersonalizationToastTest', function() {
     assertEquals('', personalizationToastElement.innerHTML);
   });
 
-  [true, false].forEach(
-      (overrideDismissMessage:
-           boolean) => test('visible when error is present', async () => {
-        personalizationStore.data.error = {message: 'There was an error'};
-        if (overrideDismissMessage) {
-          personalizationStore.data.error.dismiss = {message: 'Overridden'};
-        }
-        personalizationStore.notifyObservers();
-        await waitAfterNextRender(personalizationToastElement);
-        assertTrue(!!personalizationToastElement.shadowRoot!.getElementById(
-            'container'));
-        assertEquals(
-            personalizationStore.data.error.message,
-            personalizationToastElement.shadowRoot!.querySelector(
-                                                       'p')!.innerText);
-        assertEquals(
-            overrideDismissMessage ? 'Overridden' : 'Dismiss',
-            personalizationToastElement.shadowRoot!.querySelector(
-                                                       'cr-button')!.innerText);
-      }));
+  [true, false].forEach((overrideDismissMessage: boolean) => {
+    test('visible when error is present', async () => {
+      personalizationStore.data.error = {message: 'There was an error'};
+      if (overrideDismissMessage) {
+        personalizationStore.data.error.dismiss = {message: 'Overridden'};
+      }
+      personalizationStore.notifyObservers();
+      await waitAfterNextRender(personalizationToastElement);
+      assertTrue(!!personalizationToastElement.shadowRoot!.getElementById(
+          'container'));
+      assertEquals(
+          personalizationStore.data.error.message,
+          personalizationToastElement.shadowRoot!.querySelector(
+                                                     'p')!.innerText);
+      assertEquals(
+          overrideDismissMessage ? 'Overridden' : 'Dismiss',
+          personalizationToastElement.shadowRoot!.querySelector(
+                                                     'cr-button')!.innerText);
+    });
+  });
 
   test('dispatches a dismiss action when dismiss is clicked', async () => {
     personalizationStore.data.error = {message: 'There was an error'};

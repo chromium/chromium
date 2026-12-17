@@ -366,25 +366,25 @@ suite('GooglePhotosCollectionElementTest', function() {
 
   [GooglePhotosEnablementState.kDisabled, GooglePhotosEnablementState.kEnabled,
    GooglePhotosEnablementState.kError]
-      .forEach(
-          enabled => test(
-              'Redirects when Google Photos access is disabled.', async () => {
-                googlePhotosCollectionElement = await displayElement(enabled);
+      .forEach(enabled => {
+        test('Redirects when Google Photos access is disabled.', async () => {
+          googlePhotosCollectionElement = await displayElement(enabled);
 
-                // Mock `PersonalizationRouter.reloadAtWallpaper()`.
-                let didCallReloadAtWallpaper = false;
-                PersonalizationRouterElement.reloadAtWallpaper = () => {
-                  didCallReloadAtWallpaper = true;
-                };
+          // Mock `PersonalizationRouter.reloadAtWallpaper()`.
+          let didCallReloadAtWallpaper = false;
+          PersonalizationRouterElement.reloadAtWallpaper = () => {
+            didCallReloadAtWallpaper = true;
+          };
 
-                // Select Google Photos collection.
-                googlePhotosCollectionElement.setAttribute(
-                    'path', Paths.GOOGLE_PHOTOS_COLLECTION);
-                await waitAfterNextRender(googlePhotosCollectionElement);
+          // Select Google Photos collection.
+          googlePhotosCollectionElement.setAttribute(
+              'path', Paths.GOOGLE_PHOTOS_COLLECTION);
+          await waitAfterNextRender(googlePhotosCollectionElement);
 
-                // Verify redirect expecations.
-                assertEquals(
-                    didCallReloadAtWallpaper,
-                    enabled === GooglePhotosEnablementState.kDisabled);
-              }));
+          // Verify redirect expectations.
+          assertEquals(
+              didCallReloadAtWallpaper,
+              enabled === GooglePhotosEnablementState.kDisabled);
+        });
+      });
 });

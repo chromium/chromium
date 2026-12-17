@@ -927,21 +927,22 @@ suite('does not respond to re-selecting the current wallpaper', () => {
 
   // Check with both |dedupKey| absent and present for backwards compatibility
   // with older clients that do not support the latter.
-  [undefined, '2d0d1595-14af-4471-b2db-b9c8eae3a491'].forEach(
-      dedupKey => test('re-selects Google Photos wallpaper', async () => {
-        const image: GooglePhotosPhoto = {
-          id: '9bd1d7a3-f995-4445-be47-53c5b58ce1cb',
-          dedupKey: dedupKey === undefined ? null : dedupKey,
-          name: 'foo',
-          date: '',
-          url: 'foo.com',
-          location: 'home',
-        };
-        // Reset the history of actions and prior states, but keep the current
-        // state.
-        personalizationStore.reset(personalizationStore.data);
-        await testReselectWallpaper(image);
-      }));
+  [undefined, '2d0d1595-14af-4471-b2db-b9c8eae3a491'].forEach(dedupKey => {
+    test('re-selects Google Photos wallpaper', async () => {
+      const image: GooglePhotosPhoto = {
+        id: '9bd1d7a3-f995-4445-be47-53c5b58ce1cb',
+        dedupKey: dedupKey === undefined ? null : dedupKey,
+        name: 'foo',
+        date: '',
+        url: 'foo.com',
+        location: 'home',
+      };
+      // Reset the history of actions and prior states, but keep the current
+      // state.
+      personalizationStore.reset(personalizationStore.data);
+      await testReselectWallpaper(image);
+    });
+  });
 
   test('re-selects default image', async () => {
     // Reset the history of actions and prior states, but keep the current
@@ -974,8 +975,10 @@ suite('updates default image', () => {
         'wallpaper.local.images is not array');
     assertTrue(
         personalizationStore.data.wallpaper.local.images.every(
-            (image: FilePath|DefaultImageSymbol) => isNonEmptyFilePath(image) &&
-                !!personalizationStore.data.wallpaper.local.data[image.path]),
+            (image: FilePath|DefaultImageSymbol) => {
+              return isNonEmptyFilePath(image) &&
+                  !!personalizationStore.data.wallpaper.local.data[image.path];
+            }),
         'every image is file path with data');
 
     await getDefaultImageThumbnail(wallpaperProvider, personalizationStore);

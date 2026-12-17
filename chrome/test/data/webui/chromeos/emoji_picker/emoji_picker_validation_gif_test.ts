@@ -240,10 +240,10 @@ suite('emoji-picker-validation-gif', () => {
 
         scrollToBottom();
 
-        await waitForCondition(
-            () => group?.shadowRoot?.querySelectorAll('emoji-image').length ===
-                12,
-            'wait for emoji picker to scroll and render new Gifs');
+        await waitForCondition(() => {
+          return group?.shadowRoot?.querySelectorAll('emoji-image').length ===
+              12;
+        }, 'wait for emoji picker to scroll and render new Gifs');
 
         const gifResults2 = group.shadowRoot!.querySelectorAll('emoji-image');
         assertEquals(gifResults2.length, 12);

@@ -475,8 +475,10 @@ suite('scanPreviewTest', function() {
     assert(scanPreview);
     const dynamicSvg = 'svg/illo_ready_to_scan.svg#illo_ready_to_scan';
 
-    const getReadyToScanVisual = (): SVGUseElement => strictQuery(
-        '#readyToScanSvg > use', scanPreview!.shadowRoot, SVGUseElement);
+    const getReadyToScanVisual = (): SVGUseElement => {
+      return strictQuery(
+          '#readyToScanSvg > use', scanPreview!.shadowRoot, SVGUseElement);
+    };
 
     // Mock media query state for light mode.
     await setFakePrefersColorSchemeDark(false);

@@ -42,8 +42,10 @@ suite('WallpaperCollectionsElementTest', function() {
     if (!isTimeOfDayWallpaperEnabled) {
       personalizationStore.data.wallpaper.backdrop.collections =
           personalizationStore.data.wallpaper.backdrop.collections!.filter(
-              collection => collection.id !==
-                  loadTimeData.getString('timeOfDayWallpaperCollectionId'));
+              collection => {
+                return collection.id !==
+                    loadTimeData.getString('timeOfDayWallpaperCollectionId');
+              });
     }
     personalizationStore.data.wallpaper.backdrop.images =
         personalizationStore.data.wallpaper.backdrop.collections!.reduce(
@@ -401,9 +403,10 @@ suite('WallpaperCollectionsElementTest', function() {
       // switched to correct id and type image_online.
       expectedTiles.push(
           ...personalizationStore.data.wallpaper.backdrop.collections!
-              .filter(
-                  collection => collection.id !==
-                      loadTimeData.getString('timeOfDayWallpaperCollectionId'))
+              .filter(collection => {
+                return collection.id !==
+                    loadTimeData.getString('timeOfDayWallpaperCollectionId');
+              })
               .map(collection => ({id: collection.id, type: 'image_online'})));
 
       assertDeepEquals(expectedTiles, tiles, 'tiles expected to match');
@@ -422,12 +425,14 @@ suite('WallpaperCollectionsElementTest', function() {
     // Needs a lot of collections to reproduce the error - there must be more
     // wallpaper collections than tiles that fit on the screen.
     const generatedCollections: WallpaperCollection[] =
-        Array.from({length: 20}, (i: number) => ({
-                                   id: `generated_collection_${i}`,
-                                   name: `Generated Collection ${i}`,
-                                   descriptionContent: '',
-                                   previews: [createSvgDataUrl(`${i}`)],
-                                 }));
+        Array.from({length: 20}, (i: number) => {
+          return {
+            id: `generated_collection_${i}`,
+            name: `Generated Collection ${i}`,
+            descriptionContent: '',
+            previews: [createSvgDataUrl(`${i}`)],
+          };
+        });
     wallpaperProvider.setCollections([
       ...wallpaperProvider.collections!,
       ...generatedCollections,

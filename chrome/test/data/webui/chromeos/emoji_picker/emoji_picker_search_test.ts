@@ -50,10 +50,10 @@ suite('emoji-search', () => {
       'If matching, search should return both emoji and emoticon results.',
       async () => {
         emojiSearch.setSearchQuery('face');
-        await waitForCondition(
-            () => findInEmojiPicker(
-                'emoji-search', 'emoji-group[category="emoji"]'),
-            'wait for search results to enter');
+        await waitForCondition(() => {
+          return findInEmojiPicker(
+              'emoji-search', 'emoji-group[category="emoji"]');
+        }, 'wait for search results to enter');
         const emojiResults =
             findInEmojiPicker(
                 'emoji-search',
@@ -76,13 +76,13 @@ suite('emoji-search', () => {
             'wait for search to render');
         const enterEvent = new KeyboardEvent(
             'keydown', {cancelable: true, key: 'Enter', keyCode: 13});
-        const buttonClickPromise = new Promise<void>(
-            (resolve) => emojiPicker.addEventListener(
-                EMOJI_TEXT_BUTTON_CLICK, (event) => {
-                  assertEquals('🧟', event.detail.text);
-                  assertEquals('zombie', event.detail.name?.trim());
-                  resolve();
-                }));
+        const buttonClickPromise = new Promise<void>((resolve) => {
+          emojiPicker.addEventListener(EMOJI_TEXT_BUTTON_CLICK, (event) => {
+            assertEquals('🧟', event.detail.text);
+            assertEquals('zombie', event.detail.name?.trim());
+            resolve();
+          });
+        });
         emojiSearch.onSearchKeyDown(enterEvent);
         await waitWithTimeout(
             buttonClickPromise, 1000,
@@ -100,12 +100,12 @@ suite('emoji-search', () => {
         const enterEvent = new KeyboardEvent(
             'keydown', {cancelable: true, key: 'Enter', keyCode: 13});
 
-        const buttonClickPromise = new Promise<void>(
-            (resolve) => emojiPicker.addEventListener(
-                EMOJI_TEXT_BUTTON_CLICK, (event) => {
-                  assertEquals('=^.^=', event.detail.text);
-                  resolve();
-                }));
+        const buttonClickPromise = new Promise<void>((resolve) => {
+          emojiPicker.addEventListener(EMOJI_TEXT_BUTTON_CLICK, (event) => {
+            assertEquals('=^.^=', event.detail.text);
+            resolve();
+          });
+        });
 
         emojiSearch.onSearchKeyDown(enterEvent);
         await waitWithTimeout(

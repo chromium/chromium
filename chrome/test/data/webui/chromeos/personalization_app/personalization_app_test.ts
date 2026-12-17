@@ -319,15 +319,14 @@ suite('wallpaper subpage', () => {
       const collections =
           subpage.shadowRoot?.querySelector('wallpaper-collections');
 
-      const onlineTileToClick = await waitUntil(
-          () =>
-              Array
-                  .from(
-                      collections!.shadowRoot!.querySelectorAll<
-                          WallpaperGridItemElement>(
-                          'wallpaper-grid-item[aria-disabled=\'false\'][data-online]'))
-                  .find(tile => tile.primaryText === 'Test Collection 2'),
-          'waiting for online tile with title Test Collection 2 to load');
+      const onlineTileToClick = await waitUntil(() => {
+        return Array
+            .from(
+                collections!.shadowRoot!.querySelectorAll<
+                    WallpaperGridItemElement>(
+                    'wallpaper-grid-item[aria-disabled=\'false\'][data-online]'))
+            .find(tile => tile.primaryText === 'Test Collection 2');
+      }, 'waiting for online tile with title Test Collection 2 to load');
 
       const previewImgs =
           onlineTileToClick.shadowRoot!.querySelectorAll<HTMLImageElement>(
@@ -339,10 +338,10 @@ suite('wallpaper subpage', () => {
           'collection preview loads via chrome://image');
       onlineTileToClick.click();
 
-      const wallpaperImages = await waitUntil(
-          () => subpage.shadowRoot?.querySelector<WallpaperImagesElement>(
-              'wallpaper-images'),
-          'failed selecting wallpaper-images');
+      const wallpaperImages = await waitUntil(() => {
+        return subpage.shadowRoot?.querySelector<WallpaperImagesElement>(
+            'wallpaper-images');
+      }, 'failed selecting wallpaper-images');
 
       assertFalse(wallpaperImages.hidden, 'wallpaper images now visible');
       assertGT(
@@ -352,12 +351,11 @@ suite('wallpaper subpage', () => {
           wallpaperImages.offsetHeight, 0,
           'wallpaper-images should have visible height');
 
-      const gridItem = await waitUntil(
-          () =>
-              wallpaperImages.shadowRoot
-                  ?.querySelector<WallpaperGridItemElement>(
-                      'wallpaper-grid-item:not([placeholder]):nth-of-type(2)'),
-          'failed waiting for grid items to load');
+      const gridItem = await waitUntil(() => {
+        return wallpaperImages.shadowRoot
+            ?.querySelector<WallpaperGridItemElement>(
+                'wallpaper-grid-item:not([placeholder]):nth-of-type(2)');
+      }, 'failed waiting for grid items to load');
 
       const wallpaperImg = gridItem.shadowRoot!.querySelector<HTMLImageElement>(
           'img[is="cr-auto-img"]');
@@ -372,11 +370,15 @@ suite('wallpaper subpage', () => {
           'fake_attribution_fake_collection_id_2_asset_id_41_line_0';
 
       await waitUntil(
-          () => textContainer.querySelector('#imageTitle')
-                    ?.textContent?.trim() === expectedImageTitle,
-          () => 'failed waiting for expected image title ' +
-              `${expectedImageTitle} after selecting wallpaper. ` +
-              `html:\n${textContainer.outerHTML}`,
+          () => {
+            return textContainer.querySelector('#imageTitle')
+                       ?.textContent?.trim() === expectedImageTitle;
+          },
+          () => {
+            return 'failed waiting for expected image title ' +
+                `${expectedImageTitle} after selecting wallpaper. ` +
+                `html:\n${textContainer.outerHTML}`;
+          },
           /*intervalMs=*/ 500,
           /*timeoutMs=*/ 3001);
 
@@ -398,12 +400,12 @@ suite('wallpaper subpage', () => {
     async function openGooglePhotos(): Promise<GooglePhotosCollectionElement> {
       const subpage = getWallpaperSubpage();
 
-      const googlePhotosTile = await waitUntil(
-          () => subpage.shadowRoot?.querySelector('wallpaper-collections')
-                    ?.shadowRoot?.querySelector<WallpaperGridItemElement>(
-                        'wallpaper-grid-item[aria-disabled=\'false\']' +
-                        '[data-google-photos]'),
-          'failed waiting for google photos tile to load');
+      const googlePhotosTile = await waitUntil(() => {
+        return subpage.shadowRoot?.querySelector('wallpaper-collections')
+            ?.shadowRoot?.querySelector<WallpaperGridItemElement>(
+                'wallpaper-grid-item[aria-disabled=\'false\']' +
+                '[data-google-photos]');
+      }, 'failed waiting for google photos tile to load');
       googlePhotosTile.click();
 
       return await waitUntil(
@@ -420,10 +422,10 @@ suite('wallpaper subpage', () => {
 
       albumsTabButton.click();
 
-      return await waitUntil(
-          () => googlePhotosCollection.shadowRoot?.querySelector(
-              'google-photos-albums'),
-          'failed to find albums');
+      return await waitUntil(() => {
+        return googlePhotosCollection.shadowRoot?.querySelector(
+            'google-photos-albums');
+      }, 'failed to find albums');
     }
 
     async function openGooglePhotosSharedAlbumById(
@@ -432,13 +434,12 @@ suite('wallpaper subpage', () => {
 
       const ariaLabel = `${albumId} Shared`;
 
-      const sharedAlbumToClick = await waitUntil(
-          () =>
-              googlePhotosAlbums.shadowRoot
-                  ?.querySelector<WallpaperGridItemElement>(
-                      `wallpaper-grid-item[aria-disabled='false'][aria-label='${
-                          ariaLabel}']`),
-          'failed to get shared album');
+      const sharedAlbumToClick = await waitUntil(() => {
+        return googlePhotosAlbums.shadowRoot
+            ?.querySelector<WallpaperGridItemElement>(
+                `wallpaper-grid-item[aria-disabled='false'][aria-label='${
+                    ariaLabel}']`);
+      }, 'failed to get shared album');
       sharedAlbumToClick.click();
     }
 
@@ -499,9 +500,11 @@ suite('wallpaper subpage', () => {
           /^Daily Refresh\: fake_google_photos_photo_id_\d$/;
       await waitUntil(
           () => dailyRefreshRegex.test(imageTitle.textContent.trim()),
-          () => 'Expected Daily refresh text to match regex ' +
-              `${dailyRefreshRegex.source} but received:\n` +
-              `${imageTitle.outerHTML}`,
+          () => {
+            return 'Expected Daily refresh text to match regex ' +
+                `${dailyRefreshRegex.source} but received:\n` +
+                `${imageTitle.outerHTML}`;
+          },
           /*intervalMs=*/ 500,
           /*timeoutMs=*/ 3001);
 
@@ -544,17 +547,21 @@ suite('sea pen', () => {
   async function getSeaPenRouter(): Promise<SeaPenRouterElement> {
     const subpage = getWallpaperSubpage();
     const seaPenTile = await waitUntil(
-        () => subpage.shadowRoot?.querySelector('wallpaper-collections')
-                  ?.shadowRoot?.querySelector<WallpaperGridItemElement>(
-                      'wallpaper-grid-item[aria-disabled=\'false\']' +
-                      '[data-sea-pen]'),
+        () => {
+          return subpage.shadowRoot?.querySelector('wallpaper-collections')
+              ?.shadowRoot?.querySelector<WallpaperGridItemElement>(
+                  'wallpaper-grid-item[aria-disabled=\'false\']' +
+                  '[data-sea-pen]');
+        },
         'waiting for sea-pen-tile',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
     seaPenTile.click();
     const seaPenRouter = await waitUntil(
-        () => getRouter().shadowRoot?.querySelector<SeaPenRouterElement>(
-            'sea-pen-router')!,
+        () => {
+          return getRouter().shadowRoot?.querySelector<SeaPenRouterElement>(
+              'sea-pen-router')!;
+        },
         'waiting for sea-pen-router',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -565,18 +572,22 @@ suite('sea pen', () => {
       Promise<SeaPenTemplateQueryElement> {
     const seaPenRouter = SeaPenRouterElement.instance();
     const templates = await waitUntil(
-        () => seaPenRouter.shadowRoot?.querySelector('sea-pen-templates')
-                  ?.shadowRoot?.querySelectorAll<WallpaperGridItemElement>(
-                      'wallpaper-grid-item[data-sea-pen-image]'),
+        () => {
+          return seaPenRouter.shadowRoot?.querySelector('sea-pen-templates')
+              ?.shadowRoot?.querySelectorAll<WallpaperGridItemElement>(
+                  'wallpaper-grid-item[data-sea-pen-image]');
+        },
         'waiting for sea-pen-tile',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
     templates[templateIndex]!.click();
 
     return await waitUntil(
-        () =>
-            seaPenRouter.shadowRoot?.querySelector<SeaPenTemplateQueryElement>(
-                'sea-pen-template-query')!,
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenTemplateQueryElement>(
+                  'sea-pen-template-query')!;
+        },
         'waiting for sea-pen-template-query',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -635,16 +646,16 @@ suite('sea pen', () => {
       seaPenTemplateQuery.shadowRoot?.getElementById('searchButton')!.click();
 
       // Presses thumbs up feedback button.
-      const seaPenImages = await waitUntil(
-          () => seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
-              'sea-pen-images'),
-          'waiting for sea-pen-images');
+      const seaPenImages = await waitUntil(() => {
+        return seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
+            'sea-pen-images');
+      }, 'waiting for sea-pen-images');
 
-      const feedbacks = await waitUntil(
-          () => Array.from(
-              seaPenImages.shadowRoot!.querySelectorAll<SeaPenFeedbackElement>(
-                  'sea-pen-feedback')),
-          'waiting for thumbnails load');
+      const feedbacks = await waitUntil(() => {
+        return Array.from(
+            seaPenImages.shadowRoot!.querySelectorAll<SeaPenFeedbackElement>(
+                'sea-pen-feedback'));
+      }, 'waiting for thumbnails load');
       assertTrue(!!feedbacks, 'feedbacks should exist');
 
       const thumbsUpButton =
@@ -692,20 +703,20 @@ suite('sea pen', () => {
   test('show more option chips', async () => {
     const seaPenRouter = await getSeaPenRouter();
 
-    const closeIntroductionButton = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector('sea-pen-introduction-dialog')
-                  ?.shadowRoot?.querySelector<HTMLElement>('#close'),
-        'wait for close button to load');
+    const closeIntroductionButton = await waitUntil(() => {
+      return seaPenRouter.shadowRoot
+          ?.querySelector('sea-pen-introduction-dialog')
+          ?.shadowRoot?.querySelector<HTMLElement>('#close');
+    }, 'wait for close button to load');
     closeIntroductionButton.click();
 
     const seaPenTemplateQuery = await getSeaPenTemplateQuery(6);
     assertTrue(!!seaPenTemplateQuery, 'Characters template should show up');
 
-    const seaPenChips = await waitUntil(
-        () => seaPenTemplateQuery.shadowRoot?.querySelectorAll<HTMLElement>(
-            '#template > .chip-container > .chip-text'),
-        'waiting for chips');
+    const seaPenChips = await waitUntil(() => {
+      return seaPenTemplateQuery.shadowRoot?.querySelectorAll<HTMLElement>(
+          '#template > .chip-container > .chip-text');
+    }, 'waiting for chips');
     assertEquals(
         3, seaPenChips.length,
         'there should be 3 chips in the Characters template');
@@ -715,24 +726,24 @@ suite('sea pen', () => {
         () => seaPenTemplateQuery.shadowRoot?.querySelector('sea-pen-options'),
         'waiting for sea-pen-options to load');
 
-    let options = await waitUntil(
-        () => seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
-            '.option'),
-        'waiting for options to load');
+    let options = await waitUntil(() => {
+      return seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
+          '.option');
+    }, 'waiting for options to load');
     const numOptionsInitiallyShown = options.length;
     assertTrue(numOptionsInitiallyShown > 0, 'some options are shown');
 
-    const expandButton = await waitUntil(
-        () => seaPenOptions.shadowRoot?.querySelector<CrButtonElement>(
-            '#expandButton'),
-        'wait for expand button');
+    const expandButton = await waitUntil(() => {
+      return seaPenOptions.shadowRoot?.querySelector<CrButtonElement>(
+          '#expandButton');
+    }, 'wait for expand button');
     assertTrue(!!expandButton, 'expand button should show up');
 
     expandButton.click();
-    options = await waitUntil(
-        () => seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
-            '.option'),
-        'waiting for options to load');
+    options = await waitUntil(() => {
+      return seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
+          '.option');
+    }, 'waiting for options to load');
     assertLE(
         numOptionsInitiallyShown, options.length,
         'more options should show up after clicking expand button');
@@ -756,16 +767,16 @@ suite('sea pen', () => {
 
       {
         // Selects an image.
-        const seaPenImages = await waitUntil(
-            () => seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
-                'sea-pen-images'),
-            'waiting for sea-pen-images');
+        const seaPenImages = await waitUntil(() => {
+          return seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
+              'sea-pen-images');
+        }, 'waiting for sea-pen-images');
 
-        const thumbnailsToClick = await waitUntil(
-            () => Array.from(seaPenImages.shadowRoot!.querySelectorAll<
-                             WallpaperGridItemElement>(
-                'wallpaper-grid-item[aria-disabled=\'false\'][data-sea-pen-image]')),
-            'waiting for thumbnails load');
+        const thumbnailsToClick = await waitUntil(() => {
+          return Array.from(seaPenImages.shadowRoot!.querySelectorAll<
+                            WallpaperGridItemElement>(
+              'wallpaper-grid-item[aria-disabled=\'false\'][data-sea-pen-image]'));
+        }, 'waiting for thumbnails load');
         assertTrue(!!thumbnailsToClick, 'thumbnails should show up');
 
         thumbnailsToClick[i]!.click();
@@ -804,9 +815,11 @@ suite('sea pen', () => {
       {
         // Verifies the image is visible in recent images.
         const recentImages = await waitUntil(
-            () => seaPenRouter.shadowRoot
-                      ?.querySelector<SeaPenRecentWallpapersElement>(
-                          'sea-pen-recent-wallpapers'),
+            () => {
+              return seaPenRouter.shadowRoot
+                  ?.querySelector<SeaPenRecentWallpapersElement>(
+                      'sea-pen-recent-wallpapers');
+            },
             'waiting for sea-pen-recent-wallpapers',
             /*intervalMs=*/ 500,
             /*timeoutMs=*/ 3001);
@@ -824,17 +837,17 @@ suite('sea pen', () => {
         assertTrue(!!menuButton, 'menu button exists');
         menuButton.click();
 
-        const aboutButton = await waitUntil(
-            () => recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
-                'wallpaper-grid-item[aria-selected=true] ~ cr-action-menu .wallpaper-info-option'),
-            'waiting for about wallpaper button');
+        const aboutButton = await waitUntil(() => {
+          return recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
+              'wallpaper-grid-item[aria-selected=true] ~ cr-action-menu .wallpaper-info-option');
+        }, 'waiting for about wallpaper button');
         assertTrue(!!aboutButton, 'about wallpaper button exists');
         aboutButton.click();
 
-        const dialog = await waitUntil(
-            () => recentImages.shadowRoot?.querySelector<CrDialogElement>(
-                'cr-dialog'),
-            'waiting for about wallpaper dialog');
+        const dialog = await waitUntil(() => {
+          return recentImages.shadowRoot?.querySelector<CrDialogElement>(
+              'cr-dialog');
+        }, 'waiting for about wallpaper dialog');
         assertTrue(!!dialog, 'about wallpaper dialog exists');
 
         const promptInfo =
@@ -852,9 +865,11 @@ suite('sea pen', () => {
   test('selects recent image', async () => {
     const seaPenRouter = await getSeaPenRouter();
     const recentImages = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector<SeaPenRecentWallpapersElement>(
-                      'sea-pen-recent-wallpapers'),
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenRecentWallpapersElement>(
+                  'sea-pen-recent-wallpapers');
+        },
         'waiting for sea-pen-recent-wallpapers',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -880,17 +895,17 @@ suite('sea pen', () => {
       assertTrue(!!menuButton);
       menuButton.click();
 
-      const aboutButton = await waitUntil(
-          () => recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
-              'wallpaper-grid-item[aria-selected=true] ~ cr-action-menu .wallpaper-info-option'),
-          'waiting for about wallpaper button');
+      const aboutButton = await waitUntil(() => {
+        return recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
+            'wallpaper-grid-item[aria-selected=true] ~ cr-action-menu .wallpaper-info-option');
+      }, 'waiting for about wallpaper button');
       assertTrue(!!aboutButton, 'about wallpaper button exists');
       aboutButton.click();
 
-      const dialog = await waitUntil(
-          () => recentImages.shadowRoot?.querySelector<CrDialogElement>(
-              'cr-dialog'),
-          'waiting for about wallpaper dialog');
+      const dialog = await waitUntil(() => {
+        return recentImages.shadowRoot?.querySelector<CrDialogElement>(
+            'cr-dialog');
+      }, 'waiting for about wallpaper dialog');
       assertTrue(!!dialog, 'about wallpaper dialog exists');
 
       const promptInfo =
@@ -909,11 +924,15 @@ suite('sea pen', () => {
           /*timeoutMs=*/ 3001);
       assertTrue(!!textContainer, 'wallpaper text container exists');
       await waitUntil(
-          () => promptText?.includes(
-              textContainer.querySelector('#imageTitle')?.textContent?.trim()!),
-          () => 'failed waiting for expected image title ' +
-              'after selecting wallpaper. ' +
-              `html:\n${textContainer.outerHTML}`,
+          () => {
+            const imageTitle = textContainer.querySelector('#imageTitle');
+            return promptText?.includes(imageTitle?.textContent?.trim()!);
+          },
+          () => {
+            return 'failed waiting for expected image title ' +
+                'after selecting wallpaper. ' +
+                `html:\n${textContainer.outerHTML}`;
+          },
           /*intervalMs=*/ 500,
           /*timeoutMs=*/ 3001);
     }
@@ -928,18 +947,18 @@ suite('sea pen', () => {
       seaPenTemplateQuery.shadowRoot?.getElementById('inspire')!.click();
     }
 
-    const seaPenImages = await waitUntil(
-        () => seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
-            'sea-pen-images'),
-        'waiting for sea-pen-images');
+    const seaPenImages = await waitUntil(() => {
+      return seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
+          'sea-pen-images');
+    }, 'waiting for sea-pen-images');
 
     {
       // Selects an image.
-      const thumbnailsToClick = await waitUntil(
-          () => Array.from(seaPenImages.shadowRoot!.querySelectorAll<
-                           WallpaperGridItemElement>(
-              'wallpaper-grid-item[aria-disabled=\'false\'][data-sea-pen-image]')),
-          'waiting for thumbnails load');
+      const thumbnailsToClick = await waitUntil(() => {
+        return Array.from(seaPenImages.shadowRoot!.querySelectorAll<
+                          WallpaperGridItemElement>(
+            'wallpaper-grid-item[aria-disabled=\'false\'][data-sea-pen-image]'));
+      }, 'waiting for thumbnails load');
       assertTrue(!!thumbnailsToClick, 'thumbnails should show up');
 
       thumbnailsToClick[0]!.click();
@@ -967,9 +986,11 @@ suite('sea pen', () => {
     loadTimeData.overrideValues({isSeaPenTextInputEnabled: true});
     const seaPenRouter = await getSeaPenRouter();
     const recentImages = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector<SeaPenRecentWallpapersElement>(
-                      'sea-pen-recent-wallpapers'),
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenRecentWallpapersElement>(
+                  'sea-pen-recent-wallpapers');
+        },
         'waiting for sea-pen-recent-wallpapers',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -980,31 +1001,30 @@ suite('sea pen', () => {
             '.recent-image-container:not([hidden])'));
     assertTrue(images.length > 0, 'there should be at least 1 recent image');
 
-    const targetRecentImage = images.find(
-        (image) =>
-            (image).querySelector('.menu-icon-button')?.ariaDescription ===
-            'test template query');
+    const targetRecentImage = images.find((image) => {
+      return (image).querySelector('.menu-icon-button')?.ariaDescription ===
+          'test template query';
+    });
     assertTrue(!!targetRecentImage, 'target recent image should be available');
 
-    const menuButton = await waitUntil(
-        () => (targetRecentImage)
-                  .querySelector<CrIconButtonElement>('.menu-icon-button'),
-        'wait for menu button');
+    const menuButton = await waitUntil(() => {
+      return (targetRecentImage)
+          .querySelector<CrIconButtonElement>('.menu-icon-button');
+    }, 'wait for menu button');
     assertTrue(!!menuButton, 'menu button should be available');
     menuButton.click();
 
-    const createMoreButton = await waitUntil(
-        () => (targetRecentImage)
-                  .querySelector<HTMLButtonElement>('.create-more-option'),
-        'wait for create more button');
+    const createMoreButton = await waitUntil(() => {
+      return (targetRecentImage)
+          .querySelector<HTMLButtonElement>('.create-more-option');
+    }, 'wait for create more button');
     assertTrue(!!createMoreButton, 'create more button exists');
     createMoreButton.click();
 
-    const seaPenTemplateQuery = await waitUntil(
-        () =>
-            seaPenRouter.shadowRoot?.querySelector<SeaPenTemplateQueryElement>(
-                'sea-pen-template-query'),
-        'waiting for sea-pen-template-query');
+    const seaPenTemplateQuery = await waitUntil(() => {
+      return seaPenRouter.shadowRoot?.querySelector<SeaPenTemplateQueryElement>(
+          'sea-pen-template-query');
+    }, 'waiting for sea-pen-template-query');
     assertTrue(!!seaPenTemplateQuery, 'template query element exists');
 
     assertEquals(
@@ -1018,8 +1038,10 @@ suite('sea pen', () => {
         'routed to Airbrushed template results page');
 
     const seaPenImages = await waitUntil(
-        () => seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
-            'sea-pen-images'),
+        () => {
+          return seaPenRouter.shadowRoot?.querySelector<SeaPenImagesElement>(
+              'sea-pen-images');
+        },
         'waiting for sea-pen-images',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -1030,9 +1052,11 @@ suite('sea pen', () => {
     loadTimeData.overrideValues({isSeaPenTextInputEnabled: true});
     const seaPenRouter = await getSeaPenRouter();
     const recentImages = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector<SeaPenRecentWallpapersElement>(
-                      'sea-pen-recent-wallpapers'),
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenRecentWallpapersElement>(
+                  'sea-pen-recent-wallpapers');
+        },
         'waiting for sea-pen-recent-wallpapers',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -1043,30 +1067,30 @@ suite('sea pen', () => {
             '.recent-image-container:not([hidden])'));
     assertTrue(images.length > 0, 'there should be at least 1 recent image');
 
-    const targetRecentImage = images.find(
-        (image) =>
-            (image).querySelector('.menu-icon-button')?.ariaDescription ===
-            'test free text query');
+    const targetRecentImage = images.find((image) => {
+      return (image).querySelector('.menu-icon-button')?.ariaDescription ===
+          'test free text query';
+    });
     assertTrue(!!targetRecentImage, 'target recent image should be available');
 
-    const menuButton = await waitUntil(
-        () => (targetRecentImage)
-                  .querySelector<CrIconButtonElement>('.menu-icon-button'),
-        'wait for menu button');
+    const menuButton = await waitUntil(() => {
+      return (targetRecentImage)
+          .querySelector<CrIconButtonElement>('.menu-icon-button');
+    }, 'wait for menu button');
     assertTrue(!!menuButton, 'menu button should be available');
     menuButton.click();
 
-    const createMoreButton = await waitUntil(
-        () => (targetRecentImage)
-                  .querySelector<HTMLButtonElement>('.create-more-option'),
-        'wait for create more button');
+    const createMoreButton = await waitUntil(() => {
+      return (targetRecentImage)
+          .querySelector<HTMLButtonElement>('.create-more-option');
+    }, 'wait for create more button');
     assertTrue(!!createMoreButton, 'create more button exists');
     createMoreButton.click();
 
-    const seaPenInputQuery = await waitUntil(
-        () => seaPenRouter.shadowRoot?.querySelector<SeaPenInputQueryElement>(
-            'sea-pen-input-query'),
-        'waiting for sea-pen-input-query');
+    const seaPenInputQuery = await waitUntil(() => {
+      return seaPenRouter.shadowRoot?.querySelector<SeaPenInputQueryElement>(
+          'sea-pen-input-query');
+    }, 'waiting for sea-pen-input-query');
     assertTrue(!!seaPenInputQuery, 'input query element exists');
 
     const inputPrompt = seaPenInputQuery.shadowRoot
@@ -1080,14 +1104,16 @@ suite('sea pen', () => {
         window.location.href.endsWith(SeaPenPaths.FREEFORM),
         'routed to Freeform page');
 
-    const seaPenFreeform = await waitUntil(
-        () => seaPenRouter.shadowRoot?.querySelector<SeaPenFreeformElement>(
-            'sea-pen-freeform'),
-        'waiting for sea-pen-freeform');
+    const seaPenFreeform = await waitUntil(() => {
+      return seaPenRouter.shadowRoot?.querySelector<SeaPenFreeformElement>(
+          'sea-pen-freeform');
+    }, 'waiting for sea-pen-freeform');
 
     const seaPenImages = await waitUntil(
-        () => seaPenFreeform.shadowRoot?.querySelector<SeaPenImagesElement>(
-            'sea-pen-images'),
+        () => {
+          return seaPenFreeform.shadowRoot?.querySelector<SeaPenImagesElement>(
+              'sea-pen-images');
+        },
         'waiting for sea-pen-images',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -1121,9 +1147,11 @@ suite('sea pen', () => {
   test('delete recent image', async () => {
     const seaPenRouter = await getSeaPenRouter();
     let recentImages = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector<SeaPenRecentWallpapersElement>(
-                      'sea-pen-recent-wallpapers'),
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenRecentWallpapersElement>(
+                  'sea-pen-recent-wallpapers');
+        },
         'waiting for sea-pen-recent-wallpapers',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -1141,26 +1169,30 @@ suite('sea pen', () => {
         cr-icon-button`);
     menuButton!.click();
 
-    const deleteButton = await waitUntil(
-        () => recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
-            'wallpaper-grid-item ~ cr-action-menu .delete-wallpaper-option'),
-        'waiting for delete wallpaper button');
+    const deleteButton = await waitUntil(() => {
+      return recentImages.shadowRoot?.querySelector<HTMLButtonElement>(
+          'wallpaper-grid-item ~ cr-action-menu .delete-wallpaper-option');
+    }, 'waiting for delete wallpaper button');
     assertTrue(!!deleteButton, 'delete wallpaper button exists');
     deleteButton.click();
 
     recentImages = await waitUntil(
-        () => seaPenRouter.shadowRoot
-                  ?.querySelector<SeaPenRecentWallpapersElement>(
-                      'sea-pen-recent-wallpapers'),
+        () => {
+          return seaPenRouter.shadowRoot
+              ?.querySelector<SeaPenRecentWallpapersElement>(
+                  'sea-pen-recent-wallpapers');
+        },
         'waiting for sea-pen-recent-wallpapers',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
     await waitUntil(
-        () => numImages - 1 ===
-            recentImages.shadowRoot
-                ?.querySelectorAll<HTMLElement>(
-                    '.recent-image-container:not([hidden])')
-                ?.length,
+        () => {
+          return numImages - 1 ===
+              recentImages.shadowRoot
+                  ?.querySelectorAll<HTMLElement>(
+                      '.recent-image-container:not([hidden])')
+                  ?.length;
+        },
         'a recent image has been deleted',
         /*intervalMs=*/ 500,
         /*timeoutMs=*/ 3001);
@@ -1179,10 +1211,10 @@ suite('sea pen', () => {
 
     setTransitionsEnabled(true);
 
-    const seaPenChips = await waitUntil(
-        () => seaPenTemplateQuery.shadowRoot?.querySelectorAll<HTMLElement>(
-            '#template > .chip-container > .chip-text'),
-        'waiting for chips');
+    const seaPenChips = await waitUntil(() => {
+      return seaPenTemplateQuery.shadowRoot?.querySelectorAll<HTMLElement>(
+          '#template > .chip-container > .chip-text');
+    }, 'waiting for chips');
     assertEquals(
         3, seaPenChips.length,
         'there should be 3 chips in the Characters template');
@@ -1195,28 +1227,28 @@ suite('sea pen', () => {
         () => seaPenTemplateQuery.shadowRoot?.querySelector('sea-pen-options'),
         'waiting for sea-pen-options to load');
 
-    const options = await waitUntil(
-        () => seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
-            '.option'),
-        'waiting for options to load');
+    const options = await waitUntil(() => {
+      return seaPenOptions.shadowRoot?.querySelectorAll<CrButtonElement>(
+          '.option');
+    }, 'waiting for options to load');
     // Select "cherries" option.
     options[3]!.click();
 
-    await waitUntil(
-        () => seaPenChips[1]
-                  ?.shadowRoot?.querySelector('#chipText')
-                  ?.textContent === 'cherries',
-        'chip text changed to the selected option');
+    await waitUntil(() => {
+      return seaPenChips[1]
+                 ?.shadowRoot?.querySelector('#chipText')
+                 ?.textContent === 'cherries';
+    }, 'chip text changed to the selected option');
 
     // Switch to Classic Art template using breadcrumb.
     const breadcrumb =
         getRouter().shadowRoot?.querySelector('personalization-breadcrumb');
     assertTrue(!!breadcrumb, 'personalization-breadcrumb should be found');
 
-    const dropdownIcon = await waitUntil(
-        () => breadcrumb.shadowRoot?.querySelector<HTMLElement>(
-            '#seaPenDropdown'),
-        'SeaPen breadcrumb drop down icon available');
+    const dropdownIcon = await waitUntil(() => {
+      return breadcrumb.shadowRoot?.querySelector<HTMLElement>(
+          '#seaPenDropdown');
+    }, 'SeaPen breadcrumb drop down icon available');
     dropdownIcon.click();
 
     let dropdownMenu = await waitUntil(
@@ -1230,10 +1262,10 @@ suite('sea pen', () => {
 
     const classicArtDefaultPrompt =
         'A painting of a field of flowers in the avant-garde style';
-    await waitUntil(
-        () => getSeaPenTemplatePrompt(seaPenTemplateQuery) ===
-            classicArtDefaultPrompt,
-        'default prompt of Classic Art template should display');
+    await waitUntil(() => {
+      return getSeaPenTemplatePrompt(seaPenTemplateQuery) ===
+          classicArtDefaultPrompt;
+    }, 'default prompt of Classic Art template should display');
 
     // Switch to Dreamscapes template using breadcrumb.
     dropdownIcon.click();
@@ -1250,10 +1282,10 @@ suite('sea pen', () => {
 
     const dreamscapeDefaultPrompt =
         'A surreal bicycle made of flowers in pink and purple';
-    await waitUntil(
-        () => getSeaPenTemplatePrompt(seaPenTemplateQuery) ===
-            dreamscapeDefaultPrompt,
-        'default prompt of Dreamscape template should display');
+    await waitUntil(() => {
+      return getSeaPenTemplatePrompt(seaPenTemplateQuery) ===
+          dreamscapeDefaultPrompt;
+    }, 'default prompt of Dreamscape template should display');
   });
 });
 
@@ -1458,10 +1490,10 @@ suite('dynamic color', () => {
           await themeProvider.getStaticColor() as {staticColor: SkColor};
       assertGT(value, 0, 'static color is positive numeric value');
 
-      await waitUntil(
-          () => !seenButtonColors.has(
-              getComputedStyle(lightButton).backgroundColor),
-          'failed waiting for button background color to change');
+      await waitUntil(() => {
+        return !seenButtonColors.has(
+            getComputedStyle(lightButton).backgroundColor);
+      }, 'failed waiting for button background color to change');
       seenButtonColors.add(getComputedStyle(lightButton).backgroundColor);
     }
 

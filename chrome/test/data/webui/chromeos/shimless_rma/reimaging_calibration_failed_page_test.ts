@@ -145,9 +145,9 @@ suite('reimagingCalibrationFailedPageTest', function() {
     service.startCalibration = (components: CalibrationComponentStatus[]) => {
       const expectedComponents = 5;
       assertEquals(expectedComponents, components.length);
-      components.forEach(
-          (component: CalibrationComponentStatus) => assertEquals(
-              CalibrationStatus.kCalibrationComplete, component.status));
+      components.forEach((component: CalibrationComponentStatus) => {
+        assertEquals(CalibrationStatus.kCalibrationComplete, component.status);
+      });
       ++startCalibrationCalls;
       return resolver.promise;
     };

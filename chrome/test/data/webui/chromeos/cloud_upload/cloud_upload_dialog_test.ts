@@ -402,127 +402,129 @@ suite('<cloud-upload>', () => {
    * Tests that the cancel button should show the cancel dialog on each page
    * except the last page, when there is no cancel button.
    */
-  [1, 2, 3, 4].forEach(
-      page => test(`Close button on page ${page}`, async () => {
-        const officeWebAppInstalled = false;
-        const odfsMounted = false;
-        await setUp({
-          fileNames: ['file.docx'],
-          officeWebAppInstalled,
-          installOfficeWebAppResult: true,
-          odfsMounted,
-          dialogSpecificArgs: {
-            oneDriveSetupDialogArgs: {
-              setOfficeAsDefaultHandler: true,
-            },
+  [1, 2, 3, 4].forEach(page => {
+    test(`Close button on page ${page}`, async () => {
+      const officeWebAppInstalled = false;
+      const odfsMounted = false;
+      await setUp({
+        fileNames: ['file.docx'],
+        officeWebAppInstalled,
+        installOfficeWebAppResult: true,
+        odfsMounted,
+        dialogSpecificArgs: {
+          oneDriveSetupDialogArgs: {
+            setOfficeAsDefaultHandler: true,
           },
-        });
+        },
+      });
 
-        // Go to the specified page.
-        if (page > 1) {
-          await doWelcomePage(officeWebAppInstalled, odfsMounted);
-        }
-        if (page > 2) {
-          await doPWAInstallPage();
-        }
+      // Go to the specified page.
+      if (page > 1) {
+        await doWelcomePage(officeWebAppInstalled, odfsMounted);
+      }
+      if (page > 2) {
+        await doPWAInstallPage();
+      }
 
-        if (page > 3) {
-          await doSignInPage();
-          // No cancel button should be shown on the last page.
-          assertEquals(cloudUploadApp.$('.cancel-button'), null);
-          return;
-        }
+      if (page > 3) {
+        await doSignInPage();
+        // No cancel button should be shown on the last page.
+        assertEquals(cloudUploadApp.$('.cancel-button'), null);
+        return;
+      }
 
-        // Bring up the cancel dialog with a Cancel click.
-        cloudUploadApp.$('.cancel-button').click();
-        const cancelDialog =
-            cloudUploadApp.$<SetupCancelDialogElement>('setup-cancel-dialog');
-        assertTrue(cancelDialog.open);
+      // Bring up the cancel dialog with a Cancel click.
+      cloudUploadApp.$('.cancel-button').click();
+      const cancelDialog =
+          cloudUploadApp.$<SetupCancelDialogElement>('setup-cancel-dialog');
+      assertTrue(cancelDialog.open);
 
-        // Dismiss the cancel dialog with a Continue click.
-        cancelDialog.$('.action-button').click();
-        assertFalse(cancelDialog.open);
+      // Dismiss the cancel dialog with a Continue click.
+      cancelDialog.$('.action-button').click();
+      assertFalse(cancelDialog.open);
 
-        // Bring up the cancel dialog with a Cancel click.
-        cloudUploadApp.$('.cancel-button').click();
-        assertTrue(cancelDialog.open);
-        assertEquals(
-            0, testHandler.getCallCount('respondWithUserActionAndClose'));
+      // Bring up the cancel dialog with a Cancel click.
+      cloudUploadApp.$('.cancel-button').click();
+      assertTrue(cancelDialog.open);
+      assertEquals(
+          0, testHandler.getCallCount('respondWithUserActionAndClose'));
 
-        // Cancel setup with Cancel click.
-        cancelDialog.$('.cancel-button').click();
-        await testHandler.whenCalled('respondWithUserActionAndClose');
-        assertEquals(
-            1, testHandler.getCallCount('respondWithUserActionAndClose'));
-        assertDeepEquals(
-            [UserAction.kCancel],
-            testHandler.getArgs('respondWithUserActionAndClose'));
-      }));
+      // Cancel setup with Cancel click.
+      cancelDialog.$('.cancel-button').click();
+      await testHandler.whenCalled('respondWithUserActionAndClose');
+      assertEquals(
+          1, testHandler.getCallCount('respondWithUserActionAndClose'));
+      assertDeepEquals(
+          [UserAction.kCancel],
+          testHandler.getArgs('respondWithUserActionAndClose'));
+    });
+  });
 
   /**
    * Tests that an Escape keydown should show the cancel dialog on each page
    * except the last page, where the setup is cancelled directly.
    */
-  [1, 2, 3, 4].forEach(
-      page => test(`Escape on page ${page}`, async () => {
-        const officeWebAppInstalled = false;
-        const odfsMounted = false;
-        await setUp({
-          fileNames: ['file.docx'],
-          officeWebAppInstalled,
-          installOfficeWebAppResult: true,
-          odfsMounted,
-          dialogSpecificArgs: {
-            oneDriveSetupDialogArgs: {
-              setOfficeAsDefaultHandler: true,
-            },
+  [1, 2, 3, 4].forEach(page => {
+    test(`Escape on page ${page}`, async () => {
+      const officeWebAppInstalled = false;
+      const odfsMounted = false;
+      await setUp({
+        fileNames: ['file.docx'],
+        officeWebAppInstalled,
+        installOfficeWebAppResult: true,
+        odfsMounted,
+        dialogSpecificArgs: {
+          oneDriveSetupDialogArgs: {
+            setOfficeAsDefaultHandler: true,
           },
-        });
+        },
+      });
 
-        // Go to the specified page.
-        if (page > 1) {
-          await doWelcomePage(officeWebAppInstalled, odfsMounted);
-        }
-        if (page > 2) {
-          await doPWAInstallPage();
-        }
+      // Go to the specified page.
+      if (page > 1) {
+        await doWelcomePage(officeWebAppInstalled, odfsMounted);
+      }
+      if (page > 2) {
+        await doPWAInstallPage();
+      }
 
-        const cancelDialog =
-            cloudUploadApp.$<SetupCancelDialogElement>('setup-cancel-dialog');
+      const cancelDialog =
+          cloudUploadApp.$<SetupCancelDialogElement>('setup-cancel-dialog');
 
-        if (page > 3) {
-          await doSignInPage();
-          // Escape on the last page should not bring up the cancel dialog, but
-          // it instead directly cancels the setup.
-          document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-          await whenCheck(cancelDialog, () => !cancelDialog.open);
-        } else {
-          // Bring up the cancel dialog with an Escape keydown.
-          document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-          await whenCheck(cancelDialog, () => cancelDialog.open);
+      if (page > 3) {
+        await doSignInPage();
+        // Escape on the last page should not bring up the cancel dialog, but
+        // it instead directly cancels the setup.
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await whenCheck(cancelDialog, () => !cancelDialog.open);
+      } else {
+        // Bring up the cancel dialog with an Escape keydown.
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await whenCheck(cancelDialog, () => cancelDialog.open);
 
-          // Dismiss the cancel dialog with an Escape keydown.
-          document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-          await whenCheck(cancelDialog, () => !cancelDialog.open);
+        // Dismiss the cancel dialog with an Escape keydown.
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await whenCheck(cancelDialog, () => !cancelDialog.open);
 
-          // Bring up the cancel dialog with an Escape keydown.
-          document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-          await whenCheck(cancelDialog, () => cancelDialog.open);
-          assertEquals(
-              0, testHandler.getCallCount('respondWithUserActionAndClose'));
-
-          // Cancel setup with Cancel click.
-          cancelDialog.$('.cancel-button').click();
-        }
-
-        // Check the setup was cancelled.
-        await testHandler.whenCalled('respondWithUserActionAndClose');
+        // Bring up the cancel dialog with an Escape keydown.
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+        await whenCheck(cancelDialog, () => cancelDialog.open);
         assertEquals(
-            1, testHandler.getCallCount('respondWithUserActionAndClose'));
-        assertDeepEquals(
-            [UserAction.kCancel],
-            testHandler.getArgs('respondWithUserActionAndClose'));
-      }));
+            0, testHandler.getCallCount('respondWithUserActionAndClose'));
+
+        // Cancel setup with Cancel click.
+        cancelDialog.$('.cancel-button').click();
+      }
+
+      // Check the setup was cancelled.
+      await testHandler.whenCalled('respondWithUserActionAndClose');
+      assertEquals(
+          1, testHandler.getCallCount('respondWithUserActionAndClose'));
+      assertDeepEquals(
+          [UserAction.kCancel],
+          testHandler.getArgs('respondWithUserActionAndClose'));
+    });
+  });
 
   /**
    * Test that completing the Setup flow from the OneDrive Upload Page triggers

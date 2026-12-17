@@ -51,9 +51,10 @@ suite('CrComponentsBluetoothPairingDeviceSelectionPageTest', function() {
         deviceSelectionPage.shadowRoot!.querySelector('iron-list');
     const getDeviceListTitle = () =>
         deviceSelectionPage.shadowRoot!.querySelector('#deviceListTitle');
-    const getDeviceListItems = () =>
-        deviceSelectionPage.shadowRoot!.querySelectorAll(
-            'bluetooth-pairing-device-item');
+    const getDeviceListItems = () => {
+      return deviceSelectionPage.shadowRoot!.querySelectorAll(
+          'bluetooth-pairing-device-item');
+    };
     const getBasePage = () =>
         deviceSelectionPage.shadowRoot!.querySelector('bluetooth-base-page');
     assertTrue(getBasePage()!.showScanProgress);
@@ -70,9 +71,10 @@ suite('CrComponentsBluetoothPairingDeviceSelectionPageTest', function() {
         deviceSelectionPage.i18nAdvanced('bluetoothPairingLearnMoreLabel')
             .toString());
 
-    const getLearnMoreDescription = () =>
-        deviceSelectionPage.shadowRoot!.querySelector(
-            '#learn-more-description');
+    const getLearnMoreDescription = () => {
+      return deviceSelectionPage.shadowRoot!.querySelector(
+          '#learn-more-description');
+    };
     assertFalse(!!getLearnMoreDescription());
 
     deviceSelectionPage.shouldOmitLinks = true;
@@ -171,9 +173,10 @@ suite('CrComponentsBluetoothPairingDeviceSelectionPageTest', function() {
   test('Last selected item is focused', async function() {
     const getDeviceList = () =>
         deviceSelectionPage.shadowRoot!.querySelector('iron-list');
-    const getDeviceListItems = () =>
-        deviceSelectionPage.shadowRoot!.querySelectorAll(
-            'bluetooth-pairing-device-item');
+    const getDeviceListItems = () => {
+      return deviceSelectionPage.shadowRoot!.querySelectorAll(
+          'bluetooth-pairing-device-item');
+    };
 
     const device1 = createDefaultBluetoothDevice(
         'deviceId1',

@@ -71,14 +71,14 @@ export class FakeProfile implements ESimProfileInterface {
     this.fakeEuicc_.notifyProfileListChangedForTest();
     // Simulate a delay in response. This is necessary because a few tests
     // require UI to be in installing state.
-    return new Promise(
-        resolve => setTimeout(
-            () => resolve({
-              result: this.profileInstallResult_ ?
-                  this.profileInstallResult_ :
-                  ProfileInstallResult.kSuccess,
-            }),
-            0));
+    return new Promise(resolve => {
+      setTimeout(() => {
+        resolve({
+          result: this.profileInstallResult_ ? this.profileInstallResult_ :
+                                               ProfileInstallResult.kSuccess,
+        });
+      }, 0);
+    });
   }
 
   setProfileInstallResultForTest(result: ProfileInstallResult) {

@@ -145,17 +145,19 @@ export function initialiseEmojiPickerForTest(
 
   // Set default incognito state to False.
   setIncognito(incognito);
-  EmojiPickerApp.configs = () => ({
-    dataUrls: {
-      emoji: [
-        '/emoji_test_ordering_start.json',
-        '/emoji_test_ordering_remaining.json',
-      ],
-      emoticon: ['/emoticon_test_ordering.json'],
-      symbol: ['/symbol_test_ordering.json'],
-      gif: [],
-    },
-  });
+  EmojiPickerApp.configs = () => {
+    return {
+      dataUrls: {
+        emoji: [
+          '/emoji_test_ordering_start.json',
+          '/emoji_test_ordering_remaining.json',
+        ],
+        emoticon: ['/emoticon_test_ordering.json'],
+        symbol: ['/symbol_test_ordering.json'],
+        gif: [],
+      },
+    };
+  };
 
   // Reset DOM state.
   assert(window.trustedTypes);
@@ -196,11 +198,12 @@ export function initialiseEmojiPickerForTest(
   const findSearchGroup = (category: string) =>
       findInEmojiPicker('emoji-search', `emoji-group[category="${category}"]`);
 
-  const expectEmojiButton = (text: string, getGroup = () => findGroup('0')) =>
-      waitForCondition(() => {
-        const group = getGroup();
-        return group ? findEmojiButtonByText(text, group) : null;
-      }, `wait for emoji ${text} to render`);
+  const expectEmojiButton = (text: string, getGroup = () => findGroup('0')) => {
+    return waitForCondition(() => {
+      const group = getGroup();
+      return group ? findEmojiButtonByText(text, group) : null;
+    }, `wait for emoji ${text} to render`);
+  };
 
   const expectEmojiButtons =
       (texts: string[], getGroup?: () => HTMLElement | null) =>
@@ -250,13 +253,15 @@ export function initialiseEmojiPickerForTest(
   };
 
   // Wait until emoji data is loaded before executing tests.
-  const createReadyPromise = () => new Promise<void>((resolve) => {
-    emojiPicker.addEventListener(EMOJI_PICKER_READY, () => {
-      flush();
-      resolve();
+  const createReadyPromise = () => {
+    return new Promise<void>((resolve) => {
+      emojiPicker.addEventListener(EMOJI_PICKER_READY, () => {
+        flush();
+        resolve();
+      });
+      document.body.appendChild(emojiPicker);
     });
-    document.body.appendChild(emojiPicker);
-  });
+  };
 
   const reload = async () => {
     emojiPicker.remove();

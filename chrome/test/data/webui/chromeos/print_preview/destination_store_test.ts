@@ -371,14 +371,14 @@ suite('DestinationStoreTest', function() {
   });
 
   /** Tests that the SAVE_TO_DRIVE_CROS destination is loaded on Chrome OS. */
-  test(
-      'LoadSaveToDriveCros', function() {
-        return setInitialSettings(false).then(() => {
-          assertTrue(!!destinationStore.destinations().find(
-              destination => destination.id ===
-                  GooglePromotedDestinationId.SAVE_TO_DRIVE_CROS));
-        });
-      });
+  test('LoadSaveToDriveCros', function() {
+    return setInitialSettings(false).then(() => {
+      assertTrue(!!destinationStore.destinations().find(destination => {
+        return destination.id ===
+            GooglePromotedDestinationId.SAVE_TO_DRIVE_CROS;
+      }));
+    });
+  });
 
   // Tests that the SAVE_TO_DRIVE_CROS destination is not loaded on Chrome OS
   // when saving to Google Drive is disabled.
@@ -386,9 +386,10 @@ suite('DestinationStoreTest', function() {
     initialSettings.isDriveMounted =
         false;  // This setting disables saving to Google Drive.
     return setInitialSettings(false).then(() => {
-      assertFalse(!!destinationStore.destinations().find(
-          destination => destination.id ===
-              GooglePromotedDestinationId.SAVE_TO_DRIVE_CROS));
+      assertFalse(!!destinationStore.destinations().find(destination => {
+        return destination.id ===
+            GooglePromotedDestinationId.SAVE_TO_DRIVE_CROS;
+      }));
     });
   });
 

@@ -32,25 +32,26 @@ suite('WallpaperSubpageElementTest', function() {
     PersonalizationRouterElement.instance = routerOriginal;
   });
 
-  [Paths.COLLECTIONS, Paths.GOOGLE_PHOTOS_COLLECTION].forEach(
-      path => test('shows or hides Google Photos collection', async () => {
-        loadTimeData.overrideValues({isGooglePhotosIntegrationEnabled: true});
-        wallpaperSubpage = initElement(WallpaperSubpageElement, {path: path});
-        personalizationStore.notifyObservers();
-        await waitAfterNextRender(wallpaperSubpage);
+  [Paths.COLLECTIONS, Paths.GOOGLE_PHOTOS_COLLECTION].forEach(path => {
+    test('shows or hides Google Photos collection', async () => {
+      loadTimeData.overrideValues({isGooglePhotosIntegrationEnabled: true});
+      wallpaperSubpage = initElement(WallpaperSubpageElement, {path: path});
+      personalizationStore.notifyObservers();
+      await waitAfterNextRender(wallpaperSubpage);
 
-        // Wallpaper Selected is displayed.
-        const wallpaperSelected =
-            wallpaperSubpage.shadowRoot!.querySelector('wallpaper-selected');
-        assertTrue(!!wallpaperSelected);
+      // Wallpaper Selected is displayed.
+      const wallpaperSelected =
+          wallpaperSubpage.shadowRoot!.querySelector('wallpaper-selected');
+      assertTrue(!!wallpaperSelected);
 
-        // Check whether Google Photos collection is displayed.
-        const googlePhotosCollections =
-            wallpaperSubpage.shadowRoot!.querySelector(
-                'google-photos-collection');
-        assertEquals(
-            !!googlePhotosCollections, path === Paths.GOOGLE_PHOTOS_COLLECTION);
-      }));
+      // Check whether Google Photos collection is displayed.
+      const googlePhotosCollections =
+          wallpaperSubpage.shadowRoot!.querySelector(
+              'google-photos-collection');
+      assertEquals(
+          !!googlePhotosCollections, path === Paths.GOOGLE_PHOTOS_COLLECTION);
+    });
+  });
 
   test('hides Google Photos collection for ineligible users', async () => {
     loadTimeData.overrideValues({isGooglePhotosIntegrationEnabled: false});

@@ -45,13 +45,15 @@ suite('<settings-google-drive-subpage>', function() {
    */
   const clickConfirmationDialogButton =
       async(selector: string): Promise<void> => {
-    const getButton = () => querySelectorShadow(
-                                page.shadowRoot!,
-                                [
-                                  'settings-drive-confirmation-dialog',
-                                  selector,
-                                ]) as CrButtonElement |
-        null;
+    const getButton = () => {
+      return querySelectorShadow(
+                 page.shadowRoot!,
+                 [
+                   'settings-drive-confirmation-dialog',
+                   selector,
+                 ]) as CrButtonElement |
+          null;
+    };
 
     // Ensure some dialog is showing.
     await assertAsync(
@@ -66,10 +68,11 @@ suite('<settings-google-drive-subpage>', function() {
         () => page.dialogType === ConfirmationDialogType.NONE, 5000);
   };
 
-  const getClearOfflineStorageTooltipText = (): string =>
-      page.shadowRoot!
-          .querySelector<PaperTooltipElement>(
-              '#cleanUpStorageTooltip')!.textContent.trim();
+  const getClearOfflineStorageTooltipText = (): string => {
+    return page.shadowRoot!
+        .querySelector<PaperTooltipElement>(
+            '#cleanUpStorageTooltip')!.textContent.trim();
+  };
 
   setup(async () => {
     const handler = TestMock.fromClass(GoogleDrivePageHandlerRemote);
@@ -195,19 +198,19 @@ suite('<settings-google-drive-subpage>', function() {
       await assertAsync(() => !clearOfflineStorageButton.disabled);
 
       clearOfflineStorageButton.click();
-      await assertAsync(
-          () => page.dialogType ===
-              ConfirmationDialogType.BULK_PINNING_CLEAN_UP_STORAGE,
-          5000);
+      await assertAsync(() => {
+        return page.dialogType ===
+            ConfirmationDialogType.BULK_PINNING_CLEAN_UP_STORAGE;
+      }, 5000);
       await clickConfirmationDialogButton('.cancel-button');
       assertEquals(
           testBrowserProxy.handler.getCallCount('clearPinnedFiles'), 0);
 
       clearOfflineStorageButton.click();
-      await assertAsync(
-          () => page.dialogType ===
-              ConfirmationDialogType.BULK_PINNING_CLEAN_UP_STORAGE,
-          5000);
+      await assertAsync(() => {
+        return page.dialogType ===
+            ConfirmationDialogType.BULK_PINNING_CLEAN_UP_STORAGE;
+      }, 5000);
       await clickConfirmationDialogButton('.action-button');
       await assertAsync(
           () =>
@@ -311,10 +314,10 @@ suite('<settings-google-drive-subpage>', function() {
           bulkPinningToggle.click();
 
           // Wait for the clisting files dialog to appear and then close it.
-          await assertAsync(
-              () => page.dialogType ===
-                  ConfirmationDialogType.BULK_PINNING_LISTING_FILES,
-              5000);
+          await assertAsync(() => {
+            return page.dialogType ===
+                ConfirmationDialogType.BULK_PINNING_LISTING_FILES;
+          }, 5000);
           await clickConfirmationDialogButton('.cancel-button');
 
           // Assert the bulk pinning pref was not enabled and the toggle was not
@@ -442,10 +445,10 @@ suite('<settings-google-drive-subpage>', function() {
           // Wait for the confirmation dialog to appear and assert the toggle
           // hasn't been enabled when the dialog is visible, then click the
           // "Cancel" button.
-          await assertAsync(
-              () => page.dialogType ===
-                  ConfirmationDialogType.BULK_PINNING_NOT_ENOUGH_SPACE,
-              5000);
+          await assertAsync(() => {
+            return page.dialogType ===
+                ConfirmationDialogType.BULK_PINNING_NOT_ENOUGH_SPACE;
+          }, 5000);
           await assertAsync(() => !bulkPinningToggle.checked);
           await clickConfirmationDialogButton('.cancel-button');
 
@@ -488,10 +491,10 @@ suite('<settings-google-drive-subpage>', function() {
           // Wait for the confirmation dialog to appear and assert the toggle
           // hasn't been enabled when the dialog is visible, then click the
           // "Cancel" button.
-          await assertAsync(
-              () => page.dialogType ===
-                  ConfirmationDialogType.BULK_PINNING_UNEXPECTED_ERROR,
-              5000);
+          await assertAsync(() => {
+            return page.dialogType ===
+                ConfirmationDialogType.BULK_PINNING_UNEXPECTED_ERROR;
+          }, 5000);
           await assertAsync(() => !bulkPinningToggle.checked);
           await clickConfirmationDialogButton('.cancel-button');
 
@@ -537,9 +540,10 @@ suite('<settings-google-drive-subpage>', function() {
 
       // Wait until the page has the right content cache size and the offline
       // storage button is disabled.
-      await assertAsync(
-          () => page.contentCacheSize === '100 MB' &&
-              clearOfflineStorageButton.disabled);
+      await assertAsync(() => {
+        return page.contentCacheSize === '100 MB' &&
+            clearOfflineStorageButton.disabled;
+      });
       assertEquals(
           'Can’t clean up storage while file sync is on',
           getClearOfflineStorageTooltipText());
@@ -571,10 +575,10 @@ suite('<settings-google-drive-subpage>', function() {
 
           // Wait for the confirmation dialog to appear and click the "Turn off"
           // button.
-          await assertAsync(
-              () => page.dialogType ===
-                  ConfirmationDialogType.BULK_PINNING_DISABLE,
-              5000);
+          await assertAsync(() => {
+            return page.dialogType ===
+                ConfirmationDialogType.BULK_PINNING_DISABLE;
+          }, 5000);
           await clickConfirmationDialogButton('.action-button');
 
           assertFalse(
