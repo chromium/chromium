@@ -9,7 +9,7 @@ import 'chrome://new-tab-page/lazy_load.js';
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {Doodle, LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
-import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, ThreadsRailLoadError, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -1001,6 +1001,10 @@ suite('NewTabPageLeftHandSideTest', () => {
         errorView.getAttribute('aria-label'));
     assertEquals('261px', errorView.style.width);
 
+    assertEquals(
+        1,
+        metrics.count(
+            'NewTabPage.ThreadsRail.LoadError', ThreadsRailLoadError.OFFLINE));
     assertEquals(0, windowProxy.getCallCount('setTimeout'));
     assertEquals(0, windowProxy.getCallCount('ensureLazyLoaded'));
     assertFalse(!!getExpandedIframe());
@@ -1032,6 +1036,10 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(
         1,
         metrics.count(
+            'NewTabPage.ThreadsRail.LoadError', ThreadsRailLoadError.TIMEOUT));
+    assertEquals(
+        1,
+        metrics.count(
             'NewTabPage.ThreadsRail.GhostLoaderShownDuration',
             EXPANDED_LHS_LOAD_TIMEOUT_MS));
     assertEquals(1, windowProxy.getCallCount('clearTimeout'));
@@ -1049,6 +1057,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertEquals(0, windowProxy.getCallCount('setTimeout'));
         assertTrue(isGhostLoaderVisible());
         assertFalse(!!getErrorView());
+        assertEquals(0, metrics.count('NewTabPage.ThreadsRail.LoadError'));
 
         windowProxy.setResultFor('now', 500);
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY});
@@ -1077,6 +1086,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertEquals(0, windowProxy.getCallCount('setTimeout'));
         assertTrue(isGhostLoaderVisible());
         assertFalse(!!getErrorView());
+        assertEquals(0, metrics.count('NewTabPage.ThreadsRail.LoadError'));
       });
 
   test('cancels load timeout when iframe is ready', async () => {
@@ -1114,6 +1124,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(1, windowProxy.getCallCount('clearTimeout'));
     assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
     assertFalse(!!getErrorView());
+    assertEquals(0, metrics.count('NewTabPage.ThreadsRail.LoadError'));
   });
 
   test('cancels load timeout when disconnected', async () => {
@@ -1192,6 +1203,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     retryButton.click();
     await microtasksFinished();
 
+    assertEquals(
+        1, metrics.count('NewTabPage.ThreadsRail.LoadErrorRetried', true));
     assertFalse(!!getErrorView());
     assertTrue(isGhostLoaderVisible());
     assertEquals(
@@ -1235,6 +1248,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     retryButton.click();
     await microtasksFinished();
 
+    assertEquals(
+        1, metrics.count('NewTabPage.ThreadsRail.LoadErrorRetried', true));
     assertFalse(!!getErrorView());
     assertTrue(isGhostLoaderVisible());
     const newIframe = getExpandedIframe();
@@ -1263,8 +1278,15 @@ suite('NewTabPageLeftHandSideTest', () => {
     retryButton.click();
     await microtasksFinished();
 
+    assertEquals(
+        1, metrics.count('NewTabPage.ThreadsRail.LoadErrorRetried', true));
     assertTrue(isErrorViewVisible());
     assertFalse(!!getExpandedIframe());
+    assertEquals(
+        1,
+        metrics.count(
+            'NewTabPage.ThreadsRail.LoadError', ThreadsRailLoadError.OFFLINE));
+    assertEquals(1, metrics.count('NewTabPage.ThreadsRail.LoadError'));
     assertEquals(
         ensureLazyLoadedCalls, windowProxy.getCallCount('ensureLazyLoaded'));
   });
@@ -1298,6 +1320,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(!!getErrorView());
         const newIframe = getExpandedIframe();
         assertTrue(!!newIframe);
+        assertEquals(1, metrics.count('NewTabPage.ThreadsRail.LoadError'));
       });
 
   test(
@@ -1346,6 +1369,11 @@ suite('NewTabPageLeftHandSideTest', () => {
     await expandLeftHandSide();
     assertTrue(isErrorViewVisible());
     assertFalse(!!getGhostLoader());
+    assertEquals(
+        2,
+        metrics.count(
+            'NewTabPage.ThreadsRail.LoadError', ThreadsRailLoadError.OFFLINE));
+    assertEquals(2, metrics.count('NewTabPage.ThreadsRail.LoadError'));
     assertFalse(!!getExpandedIframe());
   });
 
@@ -1373,6 +1401,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertFalse(expanded.hidden);
         assertFalse(expanded.inert);
+        assertEquals(0, metrics.count('NewTabPage.ThreadsRail.LoadError'));
       });
 
   test(

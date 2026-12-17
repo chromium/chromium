@@ -19,12 +19,27 @@ import {loadTimeData} from './i18n_setup.js';
 import type {IframeElement} from './iframe.js';
 import {getCss} from './left_hand_side.css.js';
 import {getHtml} from './left_hand_side.html.js';
-import {recordBoolean, recordDuration, recordThreadsRailExpandedAction, ThreadsRailExpandedAction} from './metrics_utils.js';
+import {recordBoolean, recordDuration, recordEnumeration, recordThreadsRailExpandedAction, ThreadsRailExpandedAction} from './metrics_utils.js';
 import type {Doodle} from './new_tab_page.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
 
+// LINT.IfChange(NTPThreadsRailLoadError)
+/**
+ * Why the expanded LHS error view was shown. This enum must match the
+ * numbering for NTPThreadsRailLoadError in enums.xml. These values are
+ * persisted to logs. Entries should not be renumbered, removed or reused.
+ */
+export enum ThreadsRailLoadError {
+  // The browser was offline when the rail was expanded.
+  OFFLINE = 0,
+  // The expanded iframe did not post NTP_LHS_READY within
+  // threadsRailLoadTimeoutMs_ of the ghost loader being shown.
+  TIMEOUT = 1,
+  MAX_VALUE = TIMEOUT,
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NTPThreadsRailLoadError)
 type NtpLhsThemeKey = keyof NtpLhsThemePalette;
 
 interface NtpLhsSetThemeMessage {
@@ -191,7 +206,7 @@ export class LeftHandSideElement extends CrLitElement {
   protected accessor expandedWidth_: number = DEFAULT_EXPANDED_LHS_WIDTH_PX;
   protected accessor isExpanded_: boolean = false;
   protected accessor isExpandedReady_: boolean = false;
-  // Whether the expanded iframe failed to load (offline or timeout), in
+  // Whether the expanded iframe failed to load (see ThreadsRailLoadError), in
   // which case the error view replaces the ghost loader until the user retries
   // or closes the error view.
   protected accessor loadError_: boolean = false;
@@ -506,6 +521,7 @@ export class LeftHandSideElement extends CrLitElement {
   // Shows the expanded LHS iframe if it finished loading while the error view
   // was up; otherwise reloads it when the user clicks "Try again" while online.
   protected onRetryLoad_() {
+    recordBoolean('NewTabPage.ThreadsRail.LoadErrorRetried', true);
     this.updateLoadError_();
   }
 
@@ -513,8 +529,18 @@ export class LeftHandSideElement extends CrLitElement {
   // of the ghost loader when the expanded iframe is not ready and the browser
   // is offline, and clears it otherwise.
   private updateLoadError_() {
-    this.loadError_ =
+    const isOfflineError =
         !this.isExpandedReady_ && !WindowProxy.getInstance().onLine;
+    if (isOfflineError && !this.loadError_) {
+      this.recordLoadError_(ThreadsRailLoadError.OFFLINE);
+    }
+    this.loadError_ = isOfflineError;
+  }
+
+  private recordLoadError_(reason: ThreadsRailLoadError) {
+    recordEnumeration(
+        'NewTabPage.ThreadsRail.LoadError', reason,
+        ThreadsRailLoadError.MAX_VALUE + 1);
   }
 
   private startLoadTimeout_() {
@@ -522,6 +548,7 @@ export class LeftHandSideElement extends CrLitElement {
     this.loadTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
       // Any in-flight iframe stays mounted so it can finish loading in the
       // background and appear immediately when the user retries.
+      this.recordLoadError_(ThreadsRailLoadError.TIMEOUT);
       this.loadError_ = true;
     }, this.threadsRailLoadTimeoutMs_);
   }
