@@ -9,9 +9,7 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/public/event_constants.h"
-#import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/send_tab_to_self/metrics_util.h"
@@ -25,7 +23,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_view_controller.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -70,8 +67,6 @@
 #import "third_party/ocmock/gtest_support.h"
 
 @interface LocationBarCoordinator (Testing) <URLDragDataSource>
-- (BOOL)shouldShowAIHubNewFeatureBadge;
-- (void)locationBarDidTapAIHubNewBadge;
 - (web::WebState*)webState;
 @end
 
@@ -231,72 +226,6 @@ TEST_F(LocationBarCoordinatorTest, Stops) {
 TEST_F(LocationBarCoordinatorTest, RemoveLastWebState) {
   browser_->GetWebStateList()->CloseWebStateAt(
       0, WebStateList::ClosingReason::kDefault);
-}
-
-// Tests that invoking delegate calls triggers the proper interaction with the
-// feature_engagement::Tracker for displaying and dismissing the AI Hub badge.
-TEST_F(LocationBarCoordinatorTest, TriggersAIHubNewBadge) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kAIHubNewBadge, kPageActionMenu}, {});
-
-  feature_engagement::test::MockTracker* tracker =
-      static_cast<feature_engagement::test::MockTracker*>(
-          feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
-
-  [coordinator_ start];
-
-  // Checking if the badge should show should trigger the help UI.
-  EXPECT_CALL(*tracker, ShouldTriggerHelpUI(testing::_))
-      .WillOnce(testing::Return(true));
-  EXPECT_TRUE([coordinator_ shouldShowAIHubNewFeatureBadge]);
-
-  // Tapping the badge should dismiss the IPH and log the event.
-  EXPECT_CALL(*tracker,
-              Dismissed(testing::Ref(feature_engagement::kIPHiOSAIHubNewBadge)))
-      .Times(1);
-  EXPECT_CALL(
-      *tracker,
-      NotifyUsedEvent(testing::Ref(feature_engagement::kIPHiOSAIHubNewBadge)))
-      .Times(1);
-  [coordinator_ locationBarDidTapAIHubNewBadge];
-
-  [coordinator_ stop];
-}
-
-// Tests that calling shouldShowAIHubNewFeatureBadge multiple times only calls
-// ShouldTriggerHelpUI once, and locationBarDidTapAIHubNewBadge only dismisses
-// the badge once all active window counts are decremented.
-TEST_F(LocationBarCoordinatorTest, MultipleTriggersAIHubNewBadge) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kAIHubNewBadge, kPageActionMenu}, {});
-
-  feature_engagement::test::MockTracker* tracker =
-      static_cast<feature_engagement::test::MockTracker*>(
-          feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
-
-  [coordinator_ start];
-
-  // First call should trigger the help UI.
-  EXPECT_CALL(*tracker, ShouldTriggerHelpUI(testing::_))
-      .Times(1)
-      .WillOnce(testing::Return(true));
-  EXPECT_TRUE([coordinator_ shouldShowAIHubNewFeatureBadge]);
-
-  // Second call should return YES immediately without hitting the tracker again
-  // because hasTriggeredAIHubNewBadge is now YES.
-  EXPECT_TRUE([coordinator_ shouldShowAIHubNewFeatureBadge]);
-
-  // Tapping the badge should dismiss the IPH and log the event.
-  EXPECT_CALL(*tracker,
-              Dismissed(testing::Ref(feature_engagement::kIPHiOSAIHubNewBadge)))
-      .Times(1);
-  EXPECT_CALL(
-      *tracker,
-      NotifyUsedEvent(testing::Ref(feature_engagement::kIPHiOSAIHubNewBadge)))
-      .Times(1);
-  [coordinator_ locationBarDidTapAIHubNewBadge];
-
-  [coordinator_ stop];
 }
 
 // Test that `locationBarCanSendTabToSelf` returns NO when there is no active

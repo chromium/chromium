@@ -736,14 +736,6 @@ void RecordGeminiRegenerateButtonTapped(gemini::RegenerateOptionType option) {
   base::UmaHistogramEnumeration(kRegenerateButtonTappedHistogram, option);
 }
 
-void RecordAIHubNewBadgeTapped() {
-  base::RecordAction(base::UserMetricsAction("MobileAIHubNewBadgeTapped"));
-}
-
-void RecordAIHubIconTapped() {
-  base::RecordAction(base::UserMetricsAction("MobileAIHubIconTapped"));
-}
-
 void RecordGeminiPromptSent(bool is_nano_banana_enabled,
                             int images_attached_count,
                             bool long_press_image_included,

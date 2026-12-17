@@ -21,10 +21,8 @@
 #import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
-#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/intelligence/page_action_menu/ui/page_action_menu_entrypoint_view.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_presentation_type.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
@@ -180,9 +178,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
   // The location bar button to access Lens.
   LensOverlayEntrypointButton* _lensOverlayPlaceholderView;
-
-  // The location bar button to access the page action menu.
-  PageActionMenuEntrypointView* _pageActionMenuEntrypointView;
 
   // The placeholder view that holds the DSE icon.
   UIImageView* _defaultSearchEngineIconView;
@@ -363,14 +358,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   }
   if (self.readerModeChipView) {
     [self.locationBarSteadyView setReaderModeChipView:self.readerModeChipView];
-  }
-
-  if (IsPageActionMenuEnabled()) {
-    _pageActionMenuEntrypointView = [[PageActionMenuEntrypointView alloc] init];
-    [_pageActionMenuEntrypointView
-               addTarget:self
-                  action:@selector(handlePageActionMenuEntrypointTapped)
-        forControlEvents:UIControlEventTouchUpInside];
   }
 
   if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
@@ -1145,32 +1132,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   }
 }
 
-- (void)handlePageActionMenuEntrypointTapped {
-  if (_pageActionMenuEntrypointView.newBadgeVisible) {
-    RecordAIHubNewBadgeTapped();
-    [self.delegate locationBarDidTapAIHubNewBadge];
-    _pageActionMenuEntrypointView.newBadgeVisible = NO;
-  }
-  if (IsDirectBWGEntryPoint()) {
-    [self.geminiHandler
-        startGeminiEntryFlowWithStartupState:
-            [[GeminiStartupState alloc]
-                initWithEntryPoint:gemini::EntryPoint::DirectOmniboxBadge]
-                          baseViewController:self
-                    showSnackbarOnCompletion:YES
-                                  completion:nil];
-  } else {
-    RecordAIHubIconTapped();
-    [self.pageActionMenuHandler showPageActionMenu];
-  }
-}
-
-- (void)updateAIHubNewBadgeVisibility {
-  if (_placeholderType == LocationBarPlaceholderType::kPageActionMenu) {
-    [self updatePlaceholderView];
-  }
-}
-
 // Creates and shows the LVF input selection UI.
 - (void)openLensViewFinder {
   TriggerHapticFeedbackForSelectionChange();
@@ -1205,30 +1166,18 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 - (void)updatePlaceholderView {
   switch (_placeholderType) {
     case LocationBarPlaceholderType::kNone:
-      [self.locationBarSteadyView setPlaceholderView:nil type:_placeholderType];
+      [self.locationBarSteadyView setPlaceholderView:nil];
       break;
     case LocationBarPlaceholderType::kPlusButton:
-      [self.locationBarSteadyView setPlaceholderView:_plusButton
-                                                type:_placeholderType];
+      [self.locationBarSteadyView setPlaceholderView:_plusButton];
       break;
     case LocationBarPlaceholderType::kLensOverlay:
-      [self.locationBarSteadyView setPlaceholderView:_lensOverlayPlaceholderView
-                                                type:_placeholderType];
-      break;
-    case LocationBarPlaceholderType::kPageActionMenu:
-      CHECK(IsPageActionMenuEnabled());
       [self.locationBarSteadyView
-          setPlaceholderView:_pageActionMenuEntrypointView
-                        type:_placeholderType];
-      if (!_pageActionMenuEntrypointView.newBadgeVisible) {
-        _pageActionMenuEntrypointView.newBadgeVisible =
-            [self.delegate shouldShowAIHubNewFeatureBadge];
-      }
+          setPlaceholderView:_lensOverlayPlaceholderView];
       break;
     case LocationBarPlaceholderType::kDefaultSearchEngineIcon:
       [self.locationBarSteadyView
-          setPlaceholderView:_defaultSearchEngineIconView
-                        type:_placeholderType];
+          setPlaceholderView:_defaultSearchEngineIconView];
       break;
   }
 }

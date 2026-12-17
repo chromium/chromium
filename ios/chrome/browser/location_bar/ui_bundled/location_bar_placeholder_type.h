@@ -11,8 +11,6 @@ enum class LocationBarPlaceholderType {
   kNone,
   // Lens overlay button.
   kLensOverlay,
-  // Page action menu entry point.
-  kPageActionMenu,
   // Default search engine icon (on NTP).
   kDefaultSearchEngineIcon,
   // The multimodal AIM plus button (on NTP).

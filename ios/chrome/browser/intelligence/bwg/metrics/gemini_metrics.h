@@ -710,12 +710,6 @@ void RecordGeminiNewChatButtonTapped();
 // Records that the user tapped the regenerate button in the Gemini floaty.
 void RecordGeminiRegenerateButtonTapped(gemini::RegenerateOptionType option);
 
-// Records that the AI Hub new badge was tapped.
-void RecordAIHubNewBadgeTapped();
-
-// Records that the AI Hub icon was tapped.
-void RecordAIHubIconTapped();
-
 // Records that the user sent a prompt in a Gemini session. Includes parameters
 // for histogram metrics.
 void RecordGeminiPromptSent(bool is_nano_banana_enabled,

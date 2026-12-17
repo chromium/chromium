@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/highlight_utils.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_content_size_delegate.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_metrics.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_placeholder_type.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -361,19 +360,9 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
         IsPageActionMenuEnabled();
   } else {
     // `_readerModeChipShouldBeVisible` is false when Reader mode is inactive.
-    // The contextual panel entrypoint can only be visible if it wants to be
-    // visible and if one of these conditions is verified:
-    // 1. The contextual panel has a loud moment (animating to large entrypoint)
-    // OR
-    // 2. The badge view (e.g. Translate) is already visible OR
-    // 3. The contextual panel item is NOT the Reader Mode availability
-    // contextual chip OR
-    // 4. The placeholder type is NOT the page action menu placeholder.
+    // The contextual panel entrypoint is visible if it wants to be visible.
     contextualPanelEntrypointShouldBeVisibleFinal =
-        _contextualPanelEntrypointShouldBeVisible &&
-        (_contextualPanelCurrentlyAnimating || badgeViewShouldBeVisibleFinal ||
-         _contextualPanelItemType != ContextualPanelItemType::ReaderModeItem ||
-         _placeholderType != LocationBarPlaceholderType::kPageActionMenu);
+        _contextualPanelEntrypointShouldBeVisible;
   }
 
   // Finally the placeholder is visible if the badge view, and contextual panel

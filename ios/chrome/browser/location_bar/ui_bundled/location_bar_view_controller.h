@@ -60,12 +60,6 @@ class Tracker;
 // if it should currently be displayed.
 - (void)displayContextualPanelEntrypointView:(BOOL)display;
 
-// Handles AI Hub "New" badge being tapped in the location bar.
-- (void)locationBarDidTapAIHubNewBadge;
-
-// Decides if AI Hub new badge should show.
-- (BOOL)shouldShowAIHubNewFeatureBadge;
-
 // Notifies the delegate about a tap on the Hide Toolbar context menu action.
 - (void)locationBarHideToolbarTapped;
 
@@ -227,9 +221,6 @@ enum class CustomLeadingViewType;
 
 // Records the lens overlay entrypoint availability in the location bar.
 - (void)recordLensOverlayAvailability;
-
-// Updates the visibility of the AI Hub "New" feature badge.
-- (void)updateAIHubNewBadgeVisibility;
 
 // Moves the focus of VoiceOver to the steady view.
 - (void)focusSteadyViewForVoiceOver;

@@ -665,10 +665,8 @@ const CGFloat kCustomLeadingViewAnimationDuration = 0.3;
   [self updateAccessibility];
 }
 
-- (void)setPlaceholderView:(UIView*)placeholderView
-                      type:(LocationBarPlaceholderType)placeholderType {
+- (void)setPlaceholderView:(UIView*)placeholderView {
   if (_badgesContainerView.placeholderView != placeholderView) {
-    _badgesContainerView.placeholderType = placeholderType;
     _badgesContainerView.placeholderView = placeholderView;
   }
   [self updateAccessibility];
