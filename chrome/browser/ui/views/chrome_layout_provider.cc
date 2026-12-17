@@ -92,13 +92,13 @@ gfx::Insets ChromeLayoutProvider::GetInsetsMetric(int metric) const {
     case INSETS_ACTION_APP_MENU_ITEM:
       return gfx::Insets::VH(0, 24);
     case INSETS_ACTION_APP_MENU_SEARCH_BAR_MARGIN:
-      return gfx::Insets::TLBR(0, 12, 6, 12);
+      return gfx::Insets::VH(7, 12);
     case INSETS_ACTION_APP_MENU_BLOCK_MARGIN:
-      return gfx::Insets::TLBR(0, 12, 8, 12);
+      return gfx::Insets::TLBR(0, 12, 10, 12);
     case INSETS_ACTION_APP_MENU_HEADER:
       return gfx::Insets::VH(0, 12);
     case INSETS_ACTION_APP_MENU_FOOTER_MARGIN:
-      return gfx::Insets::TLBR(4, 12, 6, 12);
+      return gfx::Insets::VH(6, 12);
     case INSETS_ACTION_APP_MENU_FOOTER_BOTTOM_CONTAINER:
       return gfx::Insets::TLBR(0, 0, 4, 0);
     case INSETS_ACTION_APP_MENU_FOOTER_BUTTON:
@@ -265,13 +265,15 @@ int ChromeLayoutProvider::GetDistanceMetric(int metric) const {
       return 8;
     case DISTANCE_ACTION_APP_MENU_FOOTER_SEPARATOR_BOTTOM_MARGIN:
     case DISTANCE_ACTION_APP_MENU_CONTAINER_VERTICAL_PADDING:
-    case DISTANCE_ACTION_APP_MENU_HEADER_BOTTOM_MARGIN:
       return 4;
+    case DISTANCE_ACTION_APP_MENU_HEADER_BOTTOM_MARGIN:
+      return 5;
     case DISTANCE_ACTION_APP_MENU_CONTAINER_MARGIN:
     case DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN:
       return 12;
-    case DISTANCE_ACTION_APP_MENU_FOOTER_BUTTON_BETWEEN_CHILD_SPACING:
     case DISTANCE_ACTION_APP_MENU_HEADER_VERTICAL_MARGIN:
+      return 9;
+    case DISTANCE_ACTION_APP_MENU_FOOTER_BUTTON_BETWEEN_CHILD_SPACING:
     case DISTANCE_ACTION_APP_MENU_BLOCK_ROW_SPACING:
     case DISTANCE_ACTION_APP_MENU_SEARCH_SEPARATOR_BOTTOM_MARGIN:
     case DISTANCE_ACTION_APP_MENU_SEARCH_ICON_TEXT_SPACING:

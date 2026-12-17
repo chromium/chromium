@@ -4957,6 +4957,92 @@ TEST_F(MenuControllerTest, BorderFollowsHighlightedFootnote) {
   EXPECT_EQ(container->GetInsets(), insets_with_footnote);
 }
 
+// `SubmenuView::set_suppress_top_border_inset(true)` removes the container's
+// top vertical border inset when the border is created or recreated.
+TEST_F(MenuControllerTest, BorderFollowsSuppressedTopInset) {
+  CreateMenu({.show = false});
+  SubmenuView* const submenu = menu_item()->GetSubmenu();
+  submenu->set_suppress_top_border_inset(true);
+  CreateMenu();
+
+  MenuScrollViewContainer* const container = submenu->GetScrollViewContainer();
+  ASSERT_TRUE(container);
+  const gfx::Insets insets_with_suppressed_top = container->GetInsets();
+
+  submenu->set_suppress_top_border_inset(false);
+  container->OnThemeChanged();
+  const gfx::Insets insets_with_default_top = container->GetInsets();
+  EXPECT_GT(insets_with_default_top.top(), insets_with_suppressed_top.top());
+  EXPECT_EQ(insets_with_default_top.bottom(),
+            insets_with_suppressed_top.bottom());
+
+  submenu->set_suppress_top_border_inset(true);
+  container->OnThemeChanged();
+  EXPECT_EQ(container->GetInsets(), insets_with_suppressed_top);
+}
+
+TEST_F(MenuControllerTest, BubbleBorderFollowsSuppressedTopInset) {
+  CreateMenu({.show = false});
+  SubmenuView* const root_submenu = menu_item()->GetSubmenu();
+  root_submenu->set_suppress_top_border_inset(true);
+  CreateMenu({.position = MenuAnchorPosition::kBubbleRight});
+
+  MenuScrollViewContainer* const container =
+      root_submenu->GetScrollViewContainer();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->HasBubbleBorder());
+  const gfx::Insets insets_with_suppressed_top = container->GetInsets();
+  const int suppressed_top_inset = container->top_border_inset();
+  EXPECT_EQ(insets_with_suppressed_top.top() -
+                container->outside_border_insets().top(),
+            suppressed_top_inset);
+
+  root_submenu->set_suppress_top_border_inset(false);
+  container->OnThemeChanged();
+  const gfx::Insets insets_with_default_top = container->GetInsets();
+  const int default_top_inset = container->top_border_inset();
+  EXPECT_GT(insets_with_default_top.top(), insets_with_suppressed_top.top());
+  EXPECT_GT(default_top_inset, suppressed_top_inset);
+  EXPECT_EQ(
+      insets_with_default_top.top() - container->outside_border_insets().top(),
+      default_top_inset);
+
+  // Child submenu bubble positioning accounts for `top_border_inset()`.
+  MenuItemView* const sub_item = menu_item()->AppendSubMenu(5, u"Submenu");
+  sub_item->CreateSubmenu();
+  SubmenuView* const child_submenu = sub_item->GetSubmenu();
+  sub_item->AppendMenuItem(6, u"SubRow");
+  menu_item()->ChildrenChanged();
+
+  ShowSubmenu(root_submenu, [&](auto& params) {
+    params.bounds = gfx::Rect(100, 100, 200, 30);
+    params.bounds.Inset(-root_submenu->GetScrollViewContainer()->GetInsets());
+  });
+  MenuScrollViewContainer* const sub_container =
+      child_submenu->GetScrollViewContainer();
+  ASSERT_TRUE(sub_container);
+  // `AppendSubMenu` above creates `sub_container` eagerly once `menu_item()`
+  // has a controller, so recreate its border after toggling the flag.
+  child_submenu->set_suppress_top_border_inset(true);
+  const MenuBoundsOptions options = {
+      .monitor_bounds = gfx::Rect(0, 0, 2000, 2000),
+      .menu_anchor = MenuAnchorPosition::kBubbleRight};
+  SetUpMenuControllerForCalculateBounds(options, sub_item);
+  sub_container->OnThemeChanged();
+  ASSERT_TRUE(sub_container->HasBubbleBorder());
+  const int sub_suppressed_top_inset = sub_container->top_border_inset();
+  const gfx::Rect sub_bounds_suppressed =
+      CalculateBubbleMenuBoundsWithoutInsets(options, sub_item);
+
+  child_submenu->set_suppress_top_border_inset(false);
+  sub_container->OnThemeChanged();
+  const int sub_default_top_inset = sub_container->top_border_inset();
+  EXPECT_GT(sub_default_top_inset, sub_suppressed_top_inset);
+  const gfx::Rect sub_bounds_default =
+      CalculateBubbleMenuBoundsWithoutInsets(options, sub_item);
+  EXPECT_GT(sub_bounds_suppressed.y(), sub_bounds_default.y());
+}
+
 // Tests that updating an empty menu's children, while the "empty item"
 // placeholder is selected correctly transfers selection to the parent.
 TEST_F(MenuControllerTest, RemoveEmptyMenuMenuItemWhileSelected) {

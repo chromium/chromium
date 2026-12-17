@@ -187,11 +187,12 @@ enum ChromeDistanceMetric {
   // Height of a medium Action App Menu item row (e.g.
   // Notifications).
   DISTANCE_ACTION_APP_MENU_MEDIUM_ITEM_HEIGHT,
-  // Height of a large Action App Menu item row (e.g. App Info).
+  // Height of a large Action App Menu item row (e.g. App Info, Zoom).
   DISTANCE_ACTION_APP_MENU_LARGE_ITEM_HEIGHT,
-  // Height of an extra-large Action App Menu item row (e.g. Zoom).
+  // Height of an extra-large Action App Menu item row (e.g. Profile).
   DISTANCE_ACTION_APP_MENU_EXTRA_LARGE_ITEM_HEIGHT,
-  // Height of an expanded Action App Menu item row (e.g. Profile).
+  // Height of an expanded Action App Menu item row (e.g. two-line search
+  // results).
   DISTANCE_ACTION_APP_MENU_EXPANDED_ITEM_HEIGHT,
   // Width of a entry in the Action App Menu.
   DISTANCE_ACTION_APP_MENU_BLOCK_ENTRY_WIDTH,

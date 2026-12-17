@@ -217,6 +217,16 @@ class VIEWS_EXPORT SubmenuView : public View,
 
   void SetBorderColorId(std::optional<ui::ColorId> color_id);
 
+  // Controls whether the menu container suppresses its default top vertical
+  // border inset so content at the top of the menu can provide its own top
+  // padding. Applies when the menu container's border is created; callers using
+  // this on rounded menus must keep painted content clear of the rounded top
+  // corners.
+  bool suppress_top_border_inset() const { return suppress_top_border_inset_; }
+  void set_suppress_top_border_inset(bool suppress) {
+    suppress_top_border_inset_ = suppress;
+  }
+
  protected:
   // View method. Overridden to schedule a paint. We do this so that when
   // scrolling occurs, everything is repainted correctly.
@@ -313,6 +323,8 @@ class VIEWS_EXPORT SubmenuView : public View,
   PrefixSelector prefix_selector_{this, this};
 
   std::optional<ui::ColorId> border_color_id_;
+
+  bool suppress_top_border_inset_ = false;
 
   // The visible children in the order `Layout()` stacked them top to bottom,
   // for O(log N) hit-testing in large menus. Empty if any visible child has a

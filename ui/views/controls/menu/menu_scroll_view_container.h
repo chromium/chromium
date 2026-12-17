@@ -75,6 +75,10 @@ class VIEWS_EXPORT MenuScrollViewContainer : public View {
 
   gfx::Insets outside_border_insets() const { return outside_border_insets_; }
 
+  // Returns the vertical inset inside `outside_border_insets_` at the top of a
+  // bubble menu (the outer border stroke if drawn plus any top padding).
+  int top_border_inset() const { return top_border_inset_; }
+
  protected:
   // View override.
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
@@ -147,6 +151,10 @@ class VIEWS_EXPORT MenuScrollViewContainer : public View {
 
   // Whether the menu uses ash system UI layout.
   const bool use_ash_system_ui_layout_;
+
+  // Vertical inset inside `outside_border_insets_` at the top of a bubble
+  // menu. Set in CreateBubbleBorder().
+  int top_border_inset_ = 0;
 
   std::optional<ui::ColorId> border_color_id_;
 };

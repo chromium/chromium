@@ -3995,12 +3995,8 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
     menu_size.set_height(std::min(
         menu_size.height(), monitor_bounds.height() + border_insets.height()));
 
-    const int corner_radius = menu_config.CornerRadiusForMenu(this);
     y = anchor_bounds.y() - border_insets.top() -
-        (use_ash_system_ui_layout_
-             ? menu_config.vertical_touchable_menu_item_padding
-             : menu_config.rounded_menu_vertical_border_size.value_or(
-                   corner_radius));
+        scroll_view_container->top_border_inset();
     auto y_min = monitor_bounds.y() - border_insets.top();
     auto y_max =
         monitor_bounds.bottom() + border_insets.bottom() - menu_size.height();

@@ -595,9 +595,11 @@ void MenuScrollViewContainer::CreateDefaultBorder() {
                     : menu_config.nonrounded_menu_vertical_border_size;
   const int horizontal_inset = menu_config.menu_horizontal_border_size;
   const bool has_footnote = !!GetFootnote();
-  auto insets =
-      gfx::Insets::TLBR(vertical_inset, horizontal_inset,
-                        has_footnote ? 0 : vertical_inset, horizontal_inset);
+  const bool suppress_top_border_inset =
+      content_view_->suppress_top_border_inset();
+  auto insets = gfx::Insets::TLBR(
+      suppress_top_border_inset ? 0 : vertical_inset, horizontal_inset,
+      has_footnote ? 0 : vertical_inset, horizontal_inset);
 
   if (!menu_config.use_outer_border) {
     SetBorder(CreateEmptyBorder(insets));
@@ -619,6 +621,9 @@ void MenuScrollViewContainer::CreateDefaultBorder() {
   SkColor color = color_provider
                       ? color_provider->GetColor(ui::kColorMenuBorder)
                       : gfx::kPlaceholderColor;
+  if (suppress_top_border_inset) {
+    insets.set_top(views::RoundRectPainter::kBorderWidth);
+  }
   if (has_footnote) {
     insets.set_bottom(views::RoundRectPainter::kBorderWidth);
   }
@@ -677,9 +682,13 @@ void MenuScrollViewContainer::CreateBubbleBorder() {
       // Omit any portion of the bubble border insets that are inside the
       // border, lest we double-count them.
       border_thickness;
+  if (content_view_->suppress_top_border_inset()) {
+    additional_insets_.set_top(0);
+  }
   if (GetFootnote()) {
     additional_insets_.set_bottom(0);
   }
+  top_border_inset_ = border_thickness.top() + additional_insets_.top();
 
   background_rounded_corners_ = bubble_border->rounded_corners();
 

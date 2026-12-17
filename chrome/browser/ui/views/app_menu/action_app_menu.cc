@@ -1245,23 +1245,14 @@ void ActionAppMenu::PopulateSearchBar(views::MenuItemView* view_parent,
   search_item->set_children_use_full_width(true);
   search_item->set_vertical_margin(0);
   search_item->SetIsPinned(true);
-
-  const auto* provider = ChromeLayoutProvider::Get();
-  // The search bar applies its own insets
-  // (`INSETS_ACTION_APP_MENU_SEARCH_BAR_MARGIN`), whose top margin assumes the
-  // menu's top border sits directly above it. When a notification header sits
-  // above the search bar instead, add the difference so the gap above the
-  // search field matches the gap below it to the divider.
-  gfx::Insets margins;
-  if (has_notification_header_) {
-    const gfx::Insets search_bar_margins =
-        provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_SEARCH_BAR_MARGIN);
-    margins.set_top(search_bar_margins.bottom() - search_bar_margins.top());
+  // When the search bar sits at the top of the menu, suppress the container's
+  // top border inset so the search field provides its own top padding.
+  if (!has_notification_header_) {
+    view_parent->GetSubmenu()->set_suppress_top_border_inset(true);
   }
 
-  auto search_bar = std::make_unique<AppMenuSearchBarView>();
-  search_bar->SetProperty(views::kMarginsKey, margins);
-  search_bar_ = search_item->AddChildView(std::move(search_bar));
+  search_bar_ =
+      search_item->AddChildView(std::make_unique<AppMenuSearchBarView>());
 
   search_query_changed_subscription_ =
       search_bar_->AddQueryChangedCallback(base::BindRepeating(
