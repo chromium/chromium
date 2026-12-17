@@ -337,6 +337,11 @@ ChromeAutofillClientIOS::GetPersonalContextFirstRunService() {
   return IOSPersonalContextFirstRunServiceFactory::GetForProfile(profile_);
 }
 
+PersonalContextNoticeTracker*
+ChromeAutofillClientIOS::GetPersonalContextNoticeTracker() {
+  return &personal_context_notice_tracker_;
+}
+
 AutocompleteHistoryManager*
 ChromeAutofillClientIOS::GetAutocompleteHistoryManager() {
   return autocomplete_history_manager_;

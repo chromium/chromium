@@ -754,6 +754,14 @@ inline constexpr char kAutofillBrandingIconAnimationRemainingCount[] =
 inline constexpr char kAutofillBrandingIconDisplayCount[] =
     "ios.autofill.branding.display_count";
 
+// Profile pref (non-synced, cleared on sign-out) recording whether the Ambient
+// Autofill notice was explicitly acknowledged ("OK" or "Settings") on iOS. Used
+// to distinguish post-fix explicit acknowledgments from pre-fix dismissals.
+// TODO(crbug.com/595765896): Use for any re-show migration or remove once
+// resolved.
+inline constexpr char kAmbientAutofillNoticeExplicitlyAcknowledged[] =
+    "ios.autofill.ambient_autofill_notice_explicitly_acknowledged";
+
 // A boolean used for the automatically open tab groups from other devices
 // setting.
 inline constexpr char kAutomaticallyOpenTabGroupsEnabled[] =

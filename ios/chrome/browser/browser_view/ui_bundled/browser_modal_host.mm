@@ -1291,7 +1291,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)dismissAmbientAutofillNotice {
-  [_ambientAutofillNoticeCoordinator markNoticeShown];
   [_ambientAutofillNoticeCoordinator stop];
   _ambientAutofillNoticeCoordinator = nil;
 }

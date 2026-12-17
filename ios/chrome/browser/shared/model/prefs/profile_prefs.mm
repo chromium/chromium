@@ -623,6 +623,12 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 
   registry->RegisterBooleanPref(prefs::kUniversalOptOutErrorToastShown, false);
 
+  // Records explicit post-fix Ambient Autofill notice acknowledgments on iOS;
+  // cleared on sign-out alongside the other Personal Context notice prefs.
+  registry->RegisterBooleanPref(
+      prefs::kAmbientAutofillNoticeExplicitlyAcknowledged, false,
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+
   signin::RegisterAccountSwitchingPromoProfilePrefs(registry);
 
   // Register deprecated prefs.
