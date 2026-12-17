@@ -2529,6 +2529,41 @@ TEST_F(MenuControllerTest, RepostEventReleasesPressedLockAndAllowsReopen) {
   EXPECT_EQ(1, menu_controller_delegate()->on_menu_closed_called());
 }
 
+// Showing the menu may synchronously delete the MenuButton that opened it.
+// Code should defer deletion, but Run() should tolerate it.
+TEST_F(MenuControllerTest, ButtonDeletedWhileShowingMenu) {
+  class WillShowMenuDelegate : public test::TestMenuDelegate {
+   public:
+    explicit WillShowMenuDelegate(base::OnceClosure on_show)
+        : on_show_(std::move(on_show)) {}
+    void WillShowMenu(MenuItemView* menu) override {
+      if (on_show_) {
+        std::move(on_show_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_show_;
+  };
+
+  CreateMenu({.show = false});
+  auto* button = owner()->SetContentsView(
+      std::make_unique<MenuButton>(Button::PressedCallback(), u"Menu Button"));
+  ViewTracker button_tracker(button);
+  // Delete the button while showing the menu (unsupported, see above).
+  WillShowMenuDelegate delegate(base::BindLambdaForTesting(
+      [&] { owner()->SetContentsView(std::make_unique<View>()); }));
+  auto menu_item = std::make_unique<MenuItemView>(&delegate);
+  menu_item->AppendMenuItem(1, u"One");
+  menu_item->SetController(menu_controller());
+
+  menu_controller()->Run(owner(), button->button_controller(), menu_item.get(),
+                         gfx::Rect(), MenuAnchorPosition::kTopLeft);
+  EXPECT_FALSE(button_tracker.view());
+  EXPECT_TRUE(showing());
+  menu_controller()->Cancel(MenuController::ExitType::kAll);
+}
+
 // Tests that an asynchronous menu reposts touch events that occur outside of
 // the bounds of the menu, and that the menu closes.
 TEST_F(MenuControllerTest, AsynchronousTouchEventRepostEvent) {
