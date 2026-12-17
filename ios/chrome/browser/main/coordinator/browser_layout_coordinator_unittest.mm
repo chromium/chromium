@@ -868,16 +868,16 @@ TEST_F(BrowserLayoutCoordinatorTest,
   [coordinator stop];
 }
 
-// Tests that in the status band, the tab strip is fully faded out once
-// fullscreen fully collapses, even when the collapse range is shorter than the
-// tab strip's distance to the top (e.g. with a small toolbar collapse range).
+// Tests that in the status band, the tab strip fades out as fullscreen
+// collapses, even with a short toolbar collapse range, as the status band is
+// part of the fullscreen range.
 TEST_F(BrowserLayoutCoordinatorTest,
-       StatusBandTabStripFadesOutWithinShortFullscreenRange) {
-  constexpr CGFloat kFullscreenRange = 20;
+       StatusBandTabStripFadesOutWhenFullscreenCollapses) {
+  constexpr CGFloat kToolbarRange = 20;
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
-  TopToolbarRangeObserver short_toolbar_observer{0, kFullscreenRange};
+  TopToolbarRangeObserver short_toolbar_observer{0, kToolbarRange};
   base::ScopedObservation<FullscreenBrowserAgent,
                           FullscreenBrowserAgentObserver>
       short_toolbar_observation{&short_toolbar_observer};
@@ -889,9 +889,15 @@ TEST_F(BrowserLayoutCoordinatorTest,
   BrowserLayoutViewController* view_controller = coordinator.viewController;
   UIViewController* tab_strip = view_controller.tabStripViewController;
   ASSERT_NE(tab_strip, nil);
-  ASSERT_LT(kFullscreenRange, CGRectGetMinY(tab_strip.view.frame));
+  const CGFloat tab_strip_top = CGRectGetMinY(tab_strip.view.frame);
+  ASSERT_LT(kToolbarRange, tab_strip_top);
+  EXPECT_EQ(agent->max_insets().top - agent->min_insets().top,
+            kStatusBandBottom + kToolbarRange);
 
-  agent->InvalidateInsetRange();
+  SetFullscreenOffset(view_controller, tab_strip_top / 2);
+  EXPECT_GT(tab_strip.view.alpha, 0);
+  EXPECT_LT(tab_strip.view.alpha, 1);
+
   [view_controller updateForFullscreenProgress:0];
   EXPECT_EQ(tab_strip.view.alpha, 0);
 

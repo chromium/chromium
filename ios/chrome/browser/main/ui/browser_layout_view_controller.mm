@@ -252,15 +252,12 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 
   // When offset >= fadeDistance, the tab strip is fully hidden (or covered by
   // status bar area). When offset == 0, the tab strip is fully visible.
-  // Interpolate alpha from 0 to 1 as offset goes from fadeDistance to 0.
+  // Interpolate alpha from 0 to 1 as offset goes from fadeDistance to 0. In the
+  // status band, the fullscreen range includes the whole band (see
+  // `-fullscreenObscuredTopInsetMax`), so it's never shorter than `topInset`
+  // and the strip always finishes fading out.
   CGFloat fadeDistance =
       topInset > 0 ? topInset : TabStripCollectionViewConstants.height;
-  // In the status band, cap at the fullscreen collapse range so the strip still
-  // finishes fading out when the range is smaller than `topInset` (e.g. with a
-  // smaller toolbar delta).
-  if (_statusBandActive && _fullscreenViewportInsetRange > 0) {
-    fadeDistance = std::min(fadeDistance, _fullscreenViewportInsetRange);
-  }
   CGFloat clampedOffset = std::clamp(offset, 0.0, fadeDistance);
   CGFloat alpha = 1.0 - (clampedOffset / fadeDistance);
   _fadingStatusBarView.alpha = alpha;
