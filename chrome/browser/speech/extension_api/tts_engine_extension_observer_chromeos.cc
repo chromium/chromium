@@ -17,6 +17,7 @@
 #include "content/public/browser/service_process_host.h"
 #include "content/public/browser/tts_controller.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/process_manager.h"
 #include "extensions/common/permissions/permissions_data.h"
 
 namespace {
@@ -27,10 +28,20 @@ using ::ash::AccessibilityNotificationType;
 }  // namespace
 
 void TtsEngineExtensionObserverChromeOS::
-    UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
-        content::BrowserContext* context,
-        bool increment) {
-  extensions::ProcessManager* pm = extensions::ProcessManager::Get(context);
+    UpdateGoogleSpeechSynthesisKeepAliveCount(content::BrowserContext* context,
+                                              bool increment) {
+  // Deal with profiles that are non-off the record and otr. For a given
+  // extension load/unload, we only ever get called for one of the two potential
+  // profile types.
+  Profile* profile = Profile::FromBrowserContext(context);
+  if (!profile) {
+    return;
+  }
+
+  extensions::ProcessManager* pm = extensions::ProcessManager::Get(
+      profile->HasPrimaryOTRProfile()
+          ? profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)
+          : profile);
   const auto& worker_ids = pm->GetServiceWorkersForExtension(
       extension_misc::kGoogleSpeechSynthesisExtensionId);
   if (worker_ids.empty()) {
@@ -73,23 +84,6 @@ void TtsEngineExtensionObserverChromeOS::
       }
     }
   }
-}
-
-void TtsEngineExtensionObserverChromeOS::
-    UpdateGoogleSpeechSynthesisKeepAliveCount(content::BrowserContext* context,
-                                              bool increment) {
-  // Deal with profiles that are non-off the record and otr. For a given
-  // extension load/unload, we only ever get called for one of the two potential
-  // profile types.
-  Profile* profile = Profile::FromBrowserContext(context);
-  if (!profile)
-    return;
-
-  UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
-      profile->HasPrimaryOTRProfile()
-          ? profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)
-          : profile,
-      increment);
 }
 
 void TtsEngineExtensionObserverChromeOS::

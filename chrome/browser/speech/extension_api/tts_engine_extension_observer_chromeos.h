@@ -72,9 +72,6 @@ class TtsEngineExtensionObserverChromeOS
  private:
   // Methods used to update the keep alive count for the Google TTS extension
   // service worker.
-  void UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
-      content::BrowserContext* context,
-      bool increment);
   void UpdateGoogleSpeechSynthesisKeepAliveCount(
       content::BrowserContext* context,
       bool increment);
