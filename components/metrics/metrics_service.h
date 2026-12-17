@@ -572,12 +572,22 @@ class MetricsService {
 
   // Closes out the current log after adding any last information. |async|
   // determines whether finalizing the log will be done in a background thread.
-  // |log_stored_callback| will be run (on the main thread) after the finalized
-  // log is stored.
+  // |log_stored_callback| will be run (on the main thread) after finalization
+  // completes, with a boolean indicating whether the finalized log was stored
+  // (false if discarded due to opt-out or purge while in flight).
   void CloseCurrentLog(
       bool async,
       MetricsLogsEventManager::CreateReason reason,
-      base::OnceClosure log_stored_callback = base::DoNothing());
+      base::OnceCallback<void(bool)> log_stored_callback = base::DoNothing());
+
+  // Stores an asynchronously finalized log in |log_store()| if recording is
+  // still active and |generation| matches |recording_generation_|; otherwise
+  // discards it and invokes |done_callback| with false.
+  void StoreAsyncFinalizedLog(uint64_t generation,
+                              MetricsLog::LogType log_type,
+                              MetricsLogsEventManager::CreateReason reason,
+                              base::OnceCallback<void(bool)> done_callback,
+                              FinalizedLog finalized_log);
 
   // Stores the |finalized_log| in |log_store()|.
   void StoreFinalizedLog(MetricsLog::LogType log_type,
@@ -605,8 +615,10 @@ class MetricsService {
   void OnFinalLogInfoCollectionDone();
 
   // Called via a callback after a periodic ongoing log (created through the
-  // MetricsRotationScheduler) was stored in |log_store()|.
-  void OnAsyncPeriodicOngoingLogStored();
+  // MetricsRotationScheduler) finished async finalization. |log_stored| is
+  // false if the log was discarded because recording was stopped or purged
+  // while finalization was in flight.
+  void OnAsyncPeriodicOngoingLogStored(bool log_stored);
 
   // Prepares the initial stability log, which is only logged when the previous
   // run of Chrome crashed.  This log contains any stability metrics left over
@@ -716,8 +728,8 @@ class MetricsService {
   bool provider_metrics_task_scheduled_ = false;
 
   // Monotonically incremented on DisableRecording() and Purge() so in-flight
-  // independent logs from before a stop or purge are discarded even if
-  // recording is re-enabled before they finish.
+  // async periodic and independent logs from before a stop or purge are
+  // discarded even if recording is re-enabled before they finish.
   uint64_t recording_generation_ = 0;
 
   // Indicates whether or not there is currently a periodic ongoing log being

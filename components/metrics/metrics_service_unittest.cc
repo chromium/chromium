@@ -288,6 +288,28 @@ class DeferredIndependentMetricsProvider : public MetricsProvider {
   base::OnceCallback<void(bool)> pending_done_callback_;
 };
 
+class CapturingMetricsServiceClient : public TestMetricsServiceClient {
+ public:
+  void CollectFinalMetricsForLog(base::OnceClosure done_callback) override {
+    pending_callback_ = std::move(done_callback);
+  }
+
+  bool HasPendingCallback() const { return !pending_callback_.is_null(); }
+  void RunPendingCallback() { std::move(pending_callback_).Run(); }
+
+ private:
+  base::OnceClosure pending_callback_;
+};
+
+class CountingDidCreateMetricsProvider : public TestMetricsProvider {
+ public:
+  void OnDidCreateMetricsLog() override { ++did_create_calls_; }
+  int did_create_calls() const { return did_create_calls_; }
+
+ private:
+  int did_create_calls_ = 0;
+};
+
 class MetricsServiceTest : public testing::Test {
  public:
   MetricsServiceTest()
@@ -2504,6 +2526,143 @@ TEST_F(MetricsServiceTest, StopAndDiscardLogsFollowedByPurgeClearsAllState) {
   EXPECT_TRUE(GetLocalState()
                   ->GetString(prefs::kStabilitySavedSystemProfileHash)
                   .empty());
+}
+
+TEST_F(MetricsServiceTest, InFlightAsyncPeriodicLogDiscardedOnOptOut) {
+  EnableMetricsReporting();
+  CapturingMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  auto provider = std::make_unique<CountingDidCreateMetricsProvider>();
+  CountingDidCreateMetricsProvider* provider_ptr = provider.get();
+  service.RegisterMetricsProvider(std::move(provider));
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  ASSERT_EQ(TestMetricsService::INIT_TASK_DONE, service.state());
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_TRUE(client.HasPendingCallback());
+
+  // Trigger OnFinalLogInfoCollectionDone(), which posts the async log
+  // finalization task to ThreadPool.
+  client.RunPendingCallback();
+
+  // Stop and purge before the ThreadPool reply runs on the main thread.
+  service.Stop();
+  service.Purge();
+  const int did_create_before_reply = provider_ptr->did_create_calls();
+
+  // Let the background finalization task and its main-thread reply run.
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_FALSE(service.has_unsent_logs());
+  EXPECT_FALSE(service.LogStoreForTest()->has_staged_log());
+  EXPECT_EQ(did_create_before_reply, provider_ptr->did_create_calls());
+}
+
+TEST_F(MetricsServiceTest,
+       InFlightAsyncPeriodicLogDiscardedAfterStopAndStart) {
+  EnableMetricsReporting();
+  CapturingMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  auto provider = std::make_unique<CountingDidCreateMetricsProvider>();
+  CountingDidCreateMetricsProvider* provider_ptr = provider.get();
+  service.RegisterMetricsProvider(std::move(provider));
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_TRUE(client.HasPendingCallback());
+
+  // Start async periodic log finalization on ThreadPool.
+  client.RunPendingCallback();
+
+  // Stop and immediately re-enable recording (without Purge()) before the
+  // ThreadPool reply runs, verifying DisableRecording() alone invalidates the
+  // in-flight log and EnableRecording() defers OnDidCreateMetricsLog() until
+  // the stale background snapshot finishes.
+  service.Stop();
+  const int did_create_before_start = provider_ptr->did_create_calls();
+  service.Start();
+  EXPECT_EQ(did_create_before_start, provider_ptr->did_create_calls());
+  const size_t log_count_before_reply =
+      service.LogStoreForTest()->ongoing_log_count();
+
+  // Let the stale pre-stop ThreadPool reply run; it must be discarded without
+  // adding to the log store, while invoking the deferred
+  // OnDidCreateMetricsLog() for the replacement log now that recording is
+  // active.
+  task_environment_.RunUntilIdle();
+
+  EXPECT_TRUE(service.recording_active());
+  EXPECT_EQ(log_count_before_reply,
+            service.LogStoreForTest()->ongoing_log_count());
+  EXPECT_EQ(did_create_before_start + 1, provider_ptr->did_create_calls());
+
+  // Verify the rotation scheduler recovers after re-opt-in and produces a new
+  // periodic log on the next interval.
+  service.Purge();
+  task_environment_.FastForwardBy(client.GetUploadInterval());
+  ASSERT_TRUE(client.HasPendingCallback());
+  client.RunPendingCallback();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(service.has_unsent_logs());
+}
+
+TEST_F(MetricsServiceTest, InFlightAsyncPeriodicLogDiscardedOnPurge) {
+  EnableMetricsReporting();
+  CapturingMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  auto provider = std::make_unique<CountingDidCreateMetricsProvider>();
+  CountingDidCreateMetricsProvider* provider_ptr = provider.get();
+  service.RegisterMetricsProvider(std::move(provider));
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_TRUE(client.HasPendingCallback());
+
+  // Start async periodic log finalization on ThreadPool.
+  client.RunPendingCallback();
+
+  // Purge while recording remains active (e.g. OnClonedInstallDetected()),
+  // verifying Purge() alone invalidates the in-flight log.
+  service.Purge();
+  ASSERT_TRUE(service.recording_active());
+  const int did_create_before_reply = provider_ptr->did_create_calls();
+
+  // Let the stale pre-purge ThreadPool reply run; it must be discarded without
+  // storing, while still invoking OnDidCreateMetricsLog() for the replacement
+  // log that was opened with call_providers=false.
+  task_environment_.RunUntilIdle();
+
+  EXPECT_TRUE(service.recording_active());
+  EXPECT_FALSE(service.has_unsent_logs());
+  EXPECT_FALSE(service.LogStoreForTest()->has_staged_log());
+  EXPECT_EQ(did_create_before_reply + 1, provider_ptr->did_create_calls());
+
+  // Verify the rotation scheduler recovers and produces a new periodic log on
+  // the next interval.
+  task_environment_.FastForwardBy(client.GetUploadInterval());
+  ASSERT_TRUE(client.HasPendingCallback());
+  client.RunPendingCallback();
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(service.has_unsent_logs());
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

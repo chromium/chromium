@@ -556,7 +556,7 @@ void MetricsService::EnableRecording() {
   }
 
   if (!current_log_) {
-    OpenNewLog();
+    OpenNewLog(/*call_providers=*/!pending_ongoing_log_);
   }
 
   // If recording is being re-enabled after an opt-out earlier in the session,
@@ -1174,7 +1174,7 @@ void MetricsService::StartInitTask() {
 void MetricsService::CloseCurrentLog(
     bool async,
     MetricsLogsEventManager::CreateReason reason,
-    base::OnceClosure log_stored_callback) {
+    base::OnceCallback<void(bool)> log_stored_callback) {
   if (!current_log_) {
     return;
   }
@@ -1242,9 +1242,10 @@ void MetricsService::CloseCurrentLog(
                        std::move(log_histogram_writer), std::move(current_log),
                        /*truncate_events=*/true, std::move(close_time),
                        std::move(current_app_version), std::move(signing_key));
-    auto reply_task = base::BindOnce(&MetricsService::StoreFinalizedLog,
-                                     self_ptr_factory_.GetWeakPtr(), log_type,
-                                     reason, std::move(log_stored_callback));
+    auto reply_task = base::BindOnce(
+        &MetricsService::StoreAsyncFinalizedLog,
+        self_ptr_factory_.GetWeakPtr(), recording_generation_, log_type, reason,
+        std::move(log_stored_callback));
 
 #if !BUILDFLAG(IS_ANDROID)
     // Prevent the browser from shutting down while creating the log in the
@@ -1273,9 +1274,28 @@ void MetricsService::CloseCurrentLog(
         std::move(log_histogram_writer), std::move(current_log),
         /*truncate_events=*/true, std::move(close_time),
         std::move(current_app_version), std::move(signing_key));
-    StoreFinalizedLog(log_type, reason, std::move(log_stored_callback),
-                      std::move(finalized_log));
+    StoreFinalizedLog(
+        log_type, reason,
+        base::BindOnce(std::move(log_stored_callback), /*log_stored=*/true),
+        std::move(finalized_log));
   }
+}
+
+void MetricsService::StoreAsyncFinalizedLog(
+    uint64_t generation,
+    MetricsLog::LogType log_type,
+    MetricsLogsEventManager::CreateReason reason,
+    base::OnceCallback<void(bool)> done_callback,
+    FinalizedLog finalized_log) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!recording_active() || generation != recording_generation_) {
+    std::move(done_callback).Run(/*log_stored=*/false);
+    return;
+  }
+  StoreFinalizedLog(
+      log_type, reason,
+      base::BindOnce(std::move(done_callback), /*log_stored=*/true),
+      std::move(finalized_log));
 }
 
 void MetricsService::StoreFinalizedLog(
@@ -1444,7 +1464,7 @@ void MetricsService::OnFinalLogInfoCollectionDone() {
   DCHECK(!pending_ongoing_log_);
   pending_ongoing_log_ = true;
 
-  base::OnceClosure log_stored_callback =
+  base::OnceCallback<void(bool)> log_stored_callback =
       base::BindOnce(&MetricsService::OnAsyncPeriodicOngoingLogStored,
                      self_ptr_factory_.GetWeakPtr());
   CloseCurrentLog(/*async=*/true,
@@ -1453,8 +1473,17 @@ void MetricsService::OnFinalLogInfoCollectionDone() {
   OpenNewLog(/*call_providers=*/false);
 }
 
-void MetricsService::OnAsyncPeriodicOngoingLogStored() {
+void MetricsService::OnAsyncPeriodicOngoingLogStored(bool log_stored) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   pending_ongoing_log_ = false;
+
+  // Do not re-schedule if metrics were turned off while finalizing the log.
+  if (!recording_active()) {
+    CHECK(!log_stored);
+    rotation_scheduler_->Stop();
+    rotation_scheduler_->RotationFinished();
+    return;
+  }
 
   // Call OnDidCreateMetricsLog() after storing a log instead of directly after
   // opening a log. Otherwise, the async log that was created would potentially
@@ -1462,26 +1491,22 @@ void MetricsService::OnAsyncPeriodicOngoingLogStored() {
   // log.
   delegating_provider_.OnDidCreateMetricsLog();
 
-  // Trim and store unsent logs, including the log that was just closed, so that
-  // they're not lost in case of a crash before upload time. However, the
-  // in-memory log store is unchanged. I.e., logs that are trimmed will still be
-  // available in memory. This is to give the log that was just created a chance
-  // to be sent in case it is trimmed. After uploading (whether successful or
-  // not), the log store is trimmed and stored again, and at that time, the
-  // in-memory log store will be updated.
-  log_store()->TrimAndPersistUnsentLogs(/*overwrite_in_memory_store=*/false);
-
-  // Do not re-schedule if metrics were turned off while finalizing the log.
-  if (!recording_active()) {
-    rotation_scheduler_->Stop();
-    rotation_scheduler_->RotationFinished();
-  } else {
-    // Only re-schedule |rotation_scheduler_| *after* the log was stored to
-    // ensure that only one log is created asynchronously at a time.
+  if (log_stored) {
+    // Trim and store unsent logs, including the log that was just closed, so
+    // that they're not lost in case of a crash before upload time. However, the
+    // in-memory log store is unchanged. I.e., logs that are trimmed will still
+    // be available in memory. This is to give the log that was just created a
+    // chance to be sent in case it is trimmed. After uploading (whether
+    // successful or not), the log store is trimmed and stored again, and at
+    // that time, the in-memory log store will be updated.
+    log_store()->TrimAndPersistUnsentLogs(/*overwrite_in_memory_store=*/false);
     reporting_service_.Start();
-    rotation_scheduler_->RotationFinished();
     HandleIdleSinceLastTransmission(true);
   }
+
+  // Only re-schedule |rotation_scheduler_| *after* the log was stored to
+  // ensure that only one log is created asynchronously at a time.
+  rotation_scheduler_->RotationFinished();
 }
 
 bool MetricsService::PrepareInitialStabilityLog(
