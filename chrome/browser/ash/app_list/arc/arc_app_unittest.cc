@@ -2539,6 +2539,116 @@ TEST_P(ArcPlayStoreAppTest, PaiStarterOnError) {
   EXPECT_EQ(++pai_request_expected, app_instance()->start_pai_request_count());
 }
 
+TEST_P(ArcPlayStoreAppTest, PaiStarterResetsPendingOnDisconnect) {
+  if (GetArcState() == ArcState::ARC_WITHOUT_PLAY_STORE) {
+    return;
+  }
+
+  arc::ArcSessionManager* const session_manager = arc::ArcSessionManager::Get();
+  ASSERT_NE(nullptr, session_manager);
+  arc::ArcPaiStarter* const pai_starter = session_manager->pai_starter();
+  ASSERT_NE(nullptr, pai_starter);
+  EXPECT_FALSE(pai_starter->started());
+
+  bool pai_started = false;
+  pai_starter->AddOnStartCallback(
+      base::BindOnce(&OnPaiStartedCallback, &pai_started));
+
+  // Simulate an in-flight PAI request whose response is dropped when ARC shuts
+  // down (e.g. post-OOBE ARCVM shutdown on 4GB devices).
+  app_instance()->set_defer_pai_response(true);
+  SendPlayStoreApp();
+  EXPECT_FALSE(pai_starter->started());
+  EXPECT_FALSE(pai_started);
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+
+  // A duplicate Play Store ready event while the request is in flight must not
+  // send a second PAI request.
+  SendPlayStoreApp();
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+
+  // Disconnecting ARC clears `pending_` and invalidates the in-flight callback.
+  // A late response from the closed instance must be ignored rather than
+  // hitting CHECK(pending_) or marking PAI as started.
+  arc_app_test()->StopArcInstance();
+  auto stale_callback = app_instance()->TakePendingPaiCallback();
+  ASSERT_FALSE(stale_callback.is_null());
+  std::move(stale_callback).Run(arc::mojom::PaiFlowState::SUCCEEDED);
+  EXPECT_FALSE(pai_starter->started());
+  EXPECT_FALSE(pai_started);
+
+  // Reconnecting ARC and making Play Store ready again should retry PAI on the
+  // new AppInstance rather than staying stuck in the pending state.
+  arc_app_test()->RestartArcInstance();
+  SendPlayStoreApp();
+  EXPECT_TRUE(pai_starter->started());
+  EXPECT_TRUE(pai_started);
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+}
+
+TEST_P(ArcPlayStoreAppTest, PaiStarterStopsRetryTimerOnDisconnect) {
+  if (GetArcState() == ArcState::ARC_WITHOUT_PLAY_STORE) {
+    return;
+  }
+
+  arc::ArcSessionManager* const session_manager = arc::ArcSessionManager::Get();
+  ASSERT_NE(nullptr, session_manager);
+  arc::ArcPaiStarter* const pai_starter = session_manager->pai_starter();
+  ASSERT_NE(nullptr, pai_starter);
+
+  app_instance()->set_pai_state_response(arc::mojom::PaiFlowState::NO_APPS);
+  SendPlayStoreApp();
+  EXPECT_FALSE(pai_starter->started());
+  EXPECT_TRUE(pai_starter->IsRetryScheduledForTesting());
+
+  // Disconnecting while waiting for retry stops `retry_timer_` even when
+  // `pending_` is false.
+  arc_app_test()->StopArcInstance();
+  EXPECT_FALSE(pai_starter->IsRetryScheduledForTesting());
+
+  arc_app_test()->RestartArcInstance();
+  SendPlayStoreApp();
+  EXPECT_TRUE(pai_starter->started());
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+}
+
+TEST_P(ArcPlayStoreAppTest,
+       PaiStarterResetsPendingOnDisconnectAfterPlayStoreNotReady) {
+  if (GetArcState() == ArcState::ARC_WITHOUT_PLAY_STORE) {
+    return;
+  }
+
+  ArcAppListPrefs* const prefs = ArcAppListPrefs::Get(profile());
+  ASSERT_NE(nullptr, prefs);
+  arc::ArcSessionManager* const session_manager = arc::ArcSessionManager::Get();
+  ASSERT_NE(nullptr, session_manager);
+  arc::ArcPaiStarter* const pai_starter = session_manager->pai_starter();
+  ASSERT_NE(nullptr, pai_starter);
+
+  app_instance()->set_defer_pai_response(true);
+  SendPlayStoreApp();
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+
+  // An app list refresh omitting Play Store clears `ready_apps_` without
+  // notifying OnAppStatesChanged() because Play Store is a default app.
+  SendRefreshAppList({});
+  std::unique_ptr<ArcAppListPrefs::AppInfo> play_store =
+      prefs->GetApp(arc::kPlayStoreAppId);
+  ASSERT_NE(nullptr, play_store);
+  EXPECT_FALSE(play_store->ready);
+
+  arc_app_test()->StopArcInstance();
+  auto stale_callback = app_instance()->TakePendingPaiCallback();
+  ASSERT_FALSE(stale_callback.is_null());
+  std::move(stale_callback).Run(arc::mojom::PaiFlowState::SUCCEEDED);
+  EXPECT_FALSE(pai_starter->started());
+
+  arc_app_test()->RestartArcInstance();
+  SendPlayStoreApp();
+  EXPECT_TRUE(pai_starter->started());
+  EXPECT_EQ(1, app_instance()->start_pai_request_count());
+}
+
 TEST_P(ArcPlayStoreAppTest,
        FastAppReinstallStarterUserFinishesSelectionBeforePlayStore) {
   ASSERT_TRUE(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));

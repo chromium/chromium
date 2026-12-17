@@ -231,6 +231,12 @@ class FakeAppInstance : public mojom::AppInstance {
     pai_state_response_ = pai_state_response;
   }
 
+  void set_defer_pai_response(bool defer_pai_response) {
+    defer_pai_response_ = defer_pai_response;
+  }
+
+  StartPaiFlowCallback TakePendingPaiCallback();
+
   int launch_app_shortcut_item_count() const {
     return launch_app_shortcut_item_count_;
   }
@@ -279,6 +285,10 @@ class FakeAppInstance : public mojom::AppInstance {
   int start_pai_request_count_ = 0;
   // Response for PAI flow state;
   mojom::PaiFlowState pai_state_response_ = mojom::PaiFlowState::SUCCEEDED;
+  // When true, StartPaiFlow() does not invoke its callback, simulating an
+  // in-flight request interrupted by ARC disconnect.
+  bool defer_pai_response_ = false;
+  StartPaiFlowCallback pending_pai_callback_;
   // Number of requests to start Fast App Reinstall flows.
   int start_fast_app_reinstall_request_count_ = 0;
   // Keeps information about launch app shortcut requests.

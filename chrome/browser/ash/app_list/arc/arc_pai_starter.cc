@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/arc/arc_optin_uma.h"
 #include "chrome/browser/ash/arc/policy/arc_policy_util.h"
@@ -151,6 +152,19 @@ void ArcPaiStarter::OnAppStatesChanged(
     const ArcAppListPrefs::AppInfo& app_info) {
   if (app_id == kPlayStoreAppId && app_info.ready)
     MaybeStartPai();
+}
+
+void ArcPaiStarter::OnAppConnectionClosed() {
+  retry_timer_.Stop();
+  if (!pending_) {
+    return;
+  }
+  // If ARC shuts down or disconnects while a PAI request is in flight, cancel
+  // the pending callback and clear `pending_` so PAI can retry once Play Store
+  // becomes ready again.
+  VLOG(1) << "Reset pending PAI flow on AppInstance disconnect";
+  pending_ = false;
+  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 }  // namespace arc

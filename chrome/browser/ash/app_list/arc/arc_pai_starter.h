@@ -42,6 +42,9 @@ class ArcPaiStarter : public ArcAppListPrefs::Observer {
   // Triggers retry for testing. This fails in case retry is not scheduled.
   void TriggerRetryForTesting();
 
+  // Returns true if a retry timer is currently scheduled.
+  bool IsRetryScheduledForTesting() const { return retry_timer_.IsRunning(); }
+
   // Returns true if PAI request was already started.
   bool started() const { return started_; }
 
@@ -64,6 +67,7 @@ class ArcPaiStarter : public ArcAppListPrefs::Observer {
                        const ArcAppListPrefs::AppInfo& app_info) override;
   void OnAppStatesChanged(const std::string& app_id,
                           const ArcAppListPrefs::AppInfo& app_info) override;
+  void OnAppConnectionClosed() override;
 
   const raw_ptr<Profile> profile_;
   const raw_ptr<PrefService> pref_service_;

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -462,7 +463,17 @@ void FakeAppInstance::GetAppShortcutItems(
 
 void FakeAppInstance::StartPaiFlow(StartPaiFlowCallback callback) {
   ++start_pai_request_count_;
+  if (defer_pai_response_) {
+    CHECK(!pending_pai_callback_);
+    pending_pai_callback_ = std::move(callback);
+    return;
+  }
   std::move(callback).Run(pai_state_response_);
+}
+
+FakeAppInstance::StartPaiFlowCallback
+FakeAppInstance::TakePendingPaiCallback() {
+  return std::move(pending_pai_callback_);
 }
 
 void FakeAppInstance::StartFastAppReinstallFlow(
