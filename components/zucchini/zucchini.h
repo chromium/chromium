@@ -64,9 +64,8 @@ enum Code {
 
 }  // namespace status
 
-// Generates ensemble patch from |old_image| to |new_image| using the
-// specified |options|, writes the results to |patch_writer|, and returns a
-// status::Code.
+// Generates an ensemble patch from `old_image` to `new_image` using `options`,
+// writes it to `patch_writer` (must be non-null), and returns a `status::Code`.
 status::Code GenerateBuffer(ConstBufferView old_image,
                             ConstBufferView new_image,
                             const GenerateOptions& options,
@@ -88,7 +87,7 @@ status::Code GenerateBufferRaw(ConstBufferView old_image,
                                ConstBufferView new_image,
                                EnsemblePatchWriter* patch_writer);
 
-// Applies |patch_reader| to |old_image| to build |new_image|, which refers to
+// Applies `patch_reader` to `old_image` to build `new_image`, which refers to
 // preallocated memory of sufficient size.
 status::Code ApplyBuffer(ConstBufferView old_image,
                          const EnsemblePatchReader& patch_reader,
