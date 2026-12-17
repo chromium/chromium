@@ -5,9 +5,13 @@
 #ifndef IOS_CHROME_BROWSER_COBROWSE_MODEL_COBROWSE_BROWSER_AGENT_H_
 #define IOS_CHROME_BROWSER_COBROWSE_MODEL_COBROWSE_BROWSER_AGENT_H_
 
+#import <optional>
+#import <string_view>
+
 #import "base/callback_list.h"
 #import "base/containers/enum_set.h"
 #import "base/scoped_observation.h"
+#import "base/time/time.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_tab_helper.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
@@ -70,6 +74,13 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
  private:
   friend class BrowserUserData<CobrowseBrowserAgent>;
 
+  // Timestamp and trigger-specific histogram name of an automatic ephemeral
+  // dismissal, used to measure how quickly users reopen the sheet.
+  struct AutoDismissal {
+    base::TimeTicks timestamp;
+    std::string_view reopen_histogram;
+  };
+
   explicit CobrowseBrowserAgent(Browser* browser);
 
   // Called when eligibility changes.
@@ -98,6 +109,9 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
                 AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation,
                 AssistantAimEphemeralPreservedEvent::kMaxValue>
       recorded_preserved_events_;
+
+  // Most recent automatic ephemeral dismissal, if any.
+  std::optional<AutoDismissal> last_auto_dismissal_;
 
   // Observation of the browser's `WebStateList` to distinguish tab switches,
   // new tabs, and closed tabs for dismissal metrics.

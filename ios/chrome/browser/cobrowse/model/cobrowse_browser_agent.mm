@@ -61,6 +61,10 @@ base::DictValue BuildSessionPrefDict(CobrowseContext* context) {
   return session_dict;
 }
 
+// Maximum window after an automatic ephemeral dismissal during which reopening
+// the bottom sheet is logged to `TimeToReopenAfterAutoDismissal`.
+constexpr base::TimeDelta kReopenAfterAutoDismissalWindow = base::Minutes(3);
+
 }  // namespace
 
 // Observes `SceneState` and `TabGridState` transitions to terminate cobrowse
@@ -381,6 +385,17 @@ void CobrowseBrowserAgent::SetSessionActive(bool active) {
   }
   is_session_active_ = active;
 
+  if (active && last_auto_dismissal_.has_value()) {
+    const base::TimeDelta elapsed =
+        base::TimeTicks::Now() - last_auto_dismissal_->timestamp;
+    if (elapsed <= kReopenAfterAutoDismissalWindow) {
+      base::UmaHistogramMediumTimes(
+          kAssistantAimTimeToReopenAfterAutoDismissalHistogram, elapsed);
+      base::UmaHistogramMediumTimes(last_auto_dismissal_->reopen_histogram,
+                                    elapsed);
+    }
+    last_auto_dismissal_.reset();
+  }
   SceneState* scene_state = browser_->GetSceneState();
   if (!scene_state || scene_state.sceneSessionID.empty() ||
       (active && IsEphemeralBottomSheetEnabled())) {
@@ -401,6 +416,21 @@ void CobrowseBrowserAgent::SetSessionActive(bool active) {
 
 void CobrowseBrowserAgent::TerminateSession(
     AssistantAimDismissalReason reason) {
+  if (std::optional<std::string_view> reopen_histogram =
+          is_session_active_
+              ? AssistantAimReopenHistogramForDismissalReason(reason)
+              : std::nullopt;
+      reopen_histogram.has_value()) {
+    last_auto_dismissal_ = AutoDismissal{
+        .timestamp = base::TimeTicks::Now(),
+        .reopen_histogram = *reopen_histogram,
+    };
+  } else {
+    // Clear any stale auto-dismissal state on non-automatic or inactive
+    // termination (e.g., `kEligibilityRevoked` or `kStartSurfaceTimeout`).
+    last_auto_dismissal_.reset();
+  }
+
   if (is_session_active_) {
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
     if ([dispatcher dispatchingForProtocol:@protocol(SceneCommands)]) {

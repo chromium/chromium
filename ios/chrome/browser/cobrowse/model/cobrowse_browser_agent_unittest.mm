@@ -115,7 +115,8 @@ class CobrowseBrowserAgentTest : public PlatformTest {
   // teardown occurs in reverse declaration order (`browser_` before
   // `scene_state_` and `personal_profile_`).
   base::test::ScopedFeatureList scoped_feature_list_;
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> personal_profile_;
@@ -689,4 +690,90 @@ TEST_F(CobrowseBrowserAgentTest,
       kAssistantAimEphemeralPreservedEventHistogram,
       AssistantAimEphemeralPreservedEvent::kAppBackgrounded, 2);
   EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+}
+
+// Tests that reopening a session within 3 minutes of an automatic ephemeral
+// dismissal logs both the overall and trigger-specific
+// `TimeToReopenAfterAutoDismissal` histograms, whereas reopening after 3
+// minutes or after a non-automatic dismissal does not.
+TEST_F(CobrowseBrowserAgentTest, TimeToReopenAfterAutoDismissal) {
+  base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+
+  // Reopening within 3 minutes of a navigation dismissal logs overall and
+  // `.Navigation`.
+  agent->SetSessionActive(true);
+  agent->TerminateSession(AssistantAimDismissalReason::kWebpageNavigation);
+  task_environment_.FastForwardBy(base::Seconds(12));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, base::Seconds(12),
+      1);
+  histogram_tester.ExpectUniqueTimeSample(
+      kAssistantAimTimeToReopenAfterAutoDismissalNavigationHistogram,
+      base::Seconds(12), 1);
+
+  // Reopening after a manual close (without `TerminateSession`) does not
+  // double-log the earlier automatic dismissal.
+  agent->SetSessionActive(false);
+  task_environment_.FastForwardBy(base::Seconds(5));
+  agent->SetSessionActive(true);
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 1);
+
+  // Reopening within 3 minutes of a sheet link click logs overall and
+  // `.SheetLinkClick`.
+  agent->TerminateSession(AssistantAimDismissalReason::kSheetLinkClick);
+  task_environment_.FastForwardBy(base::Seconds(8));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 2);
+  histogram_tester.ExpectUniqueTimeSample(
+      kAssistantAimTimeToReopenAfterAutoDismissalSheetLinkClickHistogram,
+      base::Seconds(8), 1);
+
+  // Reopening within 3 minutes of a tab change logs overall and `.TabChange`.
+  agent->TerminateSession(AssistantAimDismissalReason::kTabGrid);
+  task_environment_.FastForwardBy(base::Seconds(6));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 3);
+  histogram_tester.ExpectUniqueTimeSample(
+      kAssistantAimTimeToReopenAfterAutoDismissalTabChangeHistogram,
+      base::Seconds(6), 1);
+
+  // Reopening after more than 3 minutes does not log.
+  agent->TerminateSession(AssistantAimDismissalReason::kTabSwitch);
+  task_environment_.FastForwardBy(base::Minutes(4));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 3);
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalTabChangeHistogram, 1);
+
+  // Reopening after a non-automatic dismissal does not log.
+  agent->TerminateSession(AssistantAimDismissalReason::kEligibilityRevoked);
+  task_environment_.FastForwardBy(base::Seconds(5));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 3);
+
+  // A non-automatic `TerminateSession` firing while no session is active
+  // clears any pending auto-dismissal timestamp so a later reopen does not log.
+  agent->TerminateSession(AssistantAimDismissalReason::kWebpageNavigation);
+  agent->TerminateSession(AssistantAimDismissalReason::kStartSurfaceTimeout);
+  task_environment_.FastForwardBy(base::Seconds(5));
+  agent->SetSessionActive(true);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 3);
 }
