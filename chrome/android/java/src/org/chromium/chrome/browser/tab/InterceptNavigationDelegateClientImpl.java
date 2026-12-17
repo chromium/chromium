@@ -10,7 +10,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.app.Activity;
 import android.content.Intent;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.task.PostTask;
@@ -233,9 +232,10 @@ public class InterceptNavigationDelegateClientImpl implements InterceptNavigatio
         Intent intent = new Intent();
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
+        // Start from the tab's Activity.
         ReparentingTask.from(mTab)
                 .begin(
-                        ContextUtils.getApplicationContext(),
+                        getActivity(),
                         intent,
                         /* startActivityOptions= */ null,
                         cleanupPendingTabClosure());
