@@ -395,6 +395,7 @@ class MockMediaDevicesDispatcherHost
 
   void GetAudioInputCapabilities(
       GetAudioInputCapabilitiesCallback client_callback) override {
+    ++audio_input_capabilities_counter_;
     Vector<blink::mojom::blink::AudioInputDeviceCapabilitiesPtr> result;
     blink::mojom::blink::AudioInputDeviceCapabilitiesPtr device =
         blink::mojom::blink::AudioInputDeviceCapabilities::New();
@@ -419,6 +420,12 @@ class MockMediaDevicesDispatcherHost
   }
 
   media::AudioParameters& AudioParameters() { return audio_parameters_; }
+
+  // The number of times the audio input capabilities have been queried. The
+  // processing of a request for audio from a device starts with this query.
+  int AudioInputCapabilitiesCounter() const {
+    return audio_input_capabilities_counter_;
+  }
 
   void AddMediaDevicesListener(
       bool subscribe_audio_input,
@@ -485,6 +492,7 @@ class MockMediaDevicesDispatcherHost
   }
 
  private:
+  int audio_input_capabilities_counter_ = 0;
   media::AudioParameters audio_parameters_ =
       media::AudioParameters::UnavailableDeviceParams();
   raw_ptr<blink::MediaStreamVideoSource, DanglingUntriaged> video_source_ =
@@ -570,6 +578,7 @@ class UserMediaProcessorUnderTest : public UserMediaProcessor {
   const Vector<blink::VideoCaptureSettings> EligibleVideoSettings() const {
     return EligibleVideoCaptureSettingsForTesting();
   }
+  using UserMediaProcessor::IsDispatcherHostBoundForTesting;
 
   blink::mojom::blink::MediaStreamRequestResult error_reason() const {
     return result_;
@@ -841,6 +850,27 @@ class UserMediaClientTest : public ::testing::Test {
   void LoadNewDocumentInFrame() {
     user_media_client_impl_->ContextDestroyed();
     base::RunLoop().RunUntilIdle();
+  }
+
+  // Dispatches the unload events of the frame's document.
+  void UnloadDocument() {
+    Document& document = dummy_page_holder_->GetDocument();
+    document.DispatchUnloadEvents(
+        /*unload_timing_info=*/nullptr,
+        /*will_commit_new_document_in_this_frame=*/false);
+    ASSERT_TRUE(document.UnloadStarted());
+  }
+
+  // Dispatches the unload events of the frame's document, then closes the
+  // browser end of the dispatcher host connection and waits until the
+  // processor has noticed.
+  void UnloadDocumentAndCloseDispatcherHost() {
+    ASSERT_NO_FATAL_FAILURE(UnloadDocument());
+
+    mock_dispatcher_host_.ResetReceiver();
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return !user_media_processor_->IsDispatcherHostBoundForTesting();
+    }));
   }
 
   MediaStreamTrack* RequestLocalAudioTrack(
@@ -1342,6 +1372,28 @@ TEST_F(UserMediaClientTest, ReloadFrameWhileGeneratingSources) {
   EXPECT_EQ(kRequestNotComplete, request_state());
 }
 
+// A source that is still starting when a new document is loaded in the frame
+// must be stopped like the sources that have started. Otherwise it becomes a
+// live source when it reports that it has started.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest, ReloadFrameWhileAudioSourceIsStarting) {
+  user_media_processor_->HoldAudioSourceReady();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  LoadNewDocumentInFrame();
+  EXPECT_EQ(1, mock_dispatcher_host_.stop_audio_device_counter());
+  EXPECT_EQ(1, mock_dispatcher_host_.stop_video_device_counter());
+
+  // The audio source reports that it has started only now. The report is
+  // handled by a task, so wait for a task that is posted after it.
+  user_media_processor_->SignalHeldAudioSourceReady();
+  base::RunLoop run_loop;
+  blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(user_media_processor_->HasActiveSources());
+}
+
 // The browser closes the connection to its MediaStreamDispatcherHost when the
 // document that it was bound for goes away. A request that is waiting for a
 // reply must fail, so that the requests queued behind it can proceed.
@@ -1437,6 +1489,207 @@ TEST_F(UserMediaClientTest, DispatcherHostDisconnectStopsLocalSources) {
            video_component->GetReadyState() ==
                MediaStreamSource::kReadyStateEnded;
   }));
+}
+
+// The browser also closes the connection when it tears down a document that
+// has already been unloaded, for example when its page is closed. Failing a
+// request that is waiting for a reply, or ending the tracks of the live
+// sources, would run script in the unloaded document, so neither happens.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadDoesNotFailRequestOrEndTracks) {
+  MediaStreamDescriptor* desc = RequestLocalMediaStream();
+  ASSERT_TRUE(desc);
+  MediaStreamComponent* audio_component = desc->AudioComponents()[0];
+  MediaStreamComponent* video_component = desc->VideoComponents()[0];
+
+  mock_dispatcher_host_.DoNotRunCallback();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(2, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  ASSERT_NO_FATAL_FAILURE(UnloadDocumentAndCloseDispatcherHost());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+  EXPECT_EQ(audio_component->GetReadyState(),
+            MediaStreamSource::kReadyStateLive);
+  EXPECT_EQ(video_component->GetReadyState(),
+            MediaStreamSource::kReadyStateLive);
+
+  // The request is finished when the context is destroyed.
+  base::HistogramTester histogram_tester;
+  LoadNewDocumentInFrame();
+  histogram_tester.ExpectUniqueSample(
+      "WebRTC.UserMediaRequest.GetUserMedia.DeviceCapture.Result4",
+      blink::mojom::blink::MediaStreamRequestResult::
+          FAILED_DUE_TO_SHUTDOWN_USER_MEDIA_PROCESSOR_STOP_ALL_PROCESSING,
+      1);
+}
+
+// With the kill switch turned off, a disconnect after unload is handled like
+// any other disconnect: the request fails and the tracks of the live sources
+// end.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadFailsRequestIfKillSwitchIsOff) {
+  // The feature is only defined in user_media_processor.cc, so it is turned
+  // off by name.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine(
+      /*enable_features=*/"",
+      /*disable_features=*/"UserMediaAbandonRequestOnDisconnectAfterUnload");
+
+  MediaStreamDescriptor* desc = RequestLocalMediaStream();
+  ASSERT_TRUE(desc);
+  MediaStreamComponent* audio_component = desc->AudioComponents()[0];
+  MediaStreamComponent* video_component = desc->VideoComponents()[0];
+
+  mock_dispatcher_host_.DoNotRunCallback();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  ASSERT_NO_FATAL_FAILURE(UnloadDocumentAndCloseDispatcherHost());
+  EXPECT_EQ(kRequestFailed, request_state());
+  EXPECT_EQ(blink::mojom::blink::MediaStreamRequestResult::
+                FAILED_DUE_TO_SHUTDOWN_OTHER,
+            user_media_processor_->error_reason());
+  EXPECT_EQ(audio_component->GetReadyState(),
+            MediaStreamSource::kReadyStateEnded);
+  EXPECT_EQ(video_component->GetReadyState(),
+            MediaStreamSource::kReadyStateEnded);
+}
+
+// A request that is queued behind the abandoned request must not be started,
+// as it would otherwise be processed in the unloaded document.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadDoesNotStartQueuedRequest) {
+  mock_dispatcher_host_.DoNotRunCallback();
+  user_media_client_impl_->RequestUserMediaForTest();
+  user_media_client_impl_->RequestUserMediaForTest();
+  // Only the first request has been started. The second one is queued.
+  EXPECT_EQ(1, media_devices_dispatcher_.AudioInputCapabilitiesCounter());
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+
+  // The call below returns when the thread is idle, so a queued request that
+  // had been started would have queried the capabilities by then.
+  ASSERT_NO_FATAL_FAILURE(UnloadDocumentAndCloseDispatcherHost());
+  EXPECT_EQ(1, media_devices_dispatcher_.AudioInputCapabilitiesCounter());
+}
+
+// A request that fails before it is sent to the browser is rejected by a task
+// that is posted when it fails. If the request is abandoned before that task
+// runs, the task must leave it alone. Rejecting it would run script in the
+// unloaded document, and the request would be failed a second time when the
+// context is destroyed.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadIgnoresRequestThatFailedEarlier) {
+  static constexpr char kResultHistogram[] =
+      "WebRTC.UserMediaRequest.GetUserMedia.DeviceCapture.Result4";
+
+  ASSERT_NO_FATAL_FAILURE(UnloadDocument());
+
+  // Close the connection, but do not let the processor notice yet. The request
+  // below fails while `RequestUserMedia()` is on the stack, so the task that
+  // rejects it is posted after the task that reports the disconnect.
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(user_media_processor_->IsDispatcherHostBoundForTesting());
+
+  // Audio cannot be captured from a source of this kind, which the processor
+  // finds out without asking the browser.
+  blink::MockConstraintFactory factory;
+  factory.basic().media_stream_source.SetExact(kMediaStreamSourceScreen);
+  UserMediaRequest* request = UserMediaRequest::CreateForTesting(
+      factory.CreateMediaConstraints(), MediaConstraints());
+  base::HistogramTester histogram_tester;
+  user_media_client_impl_->RequestUserMediaForTest(request);
+  EXPECT_EQ(kRequestFailed, request_state());
+  EXPECT_EQ(
+      blink::mojom::blink::MediaStreamRequestResult::CONSTRAINT_NOT_SATISFIED,
+      user_media_processor_->error_reason());
+  EXPECT_FALSE(user_media_processor_->IsDispatcherHostBoundForTesting());
+  histogram_tester.ExpectTotalCount(kResultHistogram, 0);
+
+  // The request is finished once, when the context is destroyed.
+  LoadNewDocumentInFrame();
+  histogram_tester.ExpectUniqueSample(
+      kResultHistogram,
+      blink::mojom::blink::MediaStreamRequestResult::
+          FAILED_DUE_TO_SHUTDOWN_USER_MEDIA_PROCESSOR_STOP_ALL_PROCESSING,
+      1);
+}
+
+// A request that waits for its sources to start must not complete either once
+// the connection of an unloaded document has been closed. This is the case of
+// an audio source, which is a pending local source while it is starting.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadIgnoresAudioSourceThatStartsLater) {
+  user_media_processor_->HoldAudioSourceReady();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  ASSERT_NO_FATAL_FAILURE(UnloadDocumentAndCloseDispatcherHost());
+
+  // The report of the audio source is handled by a task, so wait for a task
+  // that is posted after it.
+  StartMockedVideoSource(user_media_processor_);
+  user_media_processor_->SignalHeldAudioSourceReady();
+  base::RunLoop run_loop;
+  blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_EQ(kRequestNotComplete, request_state());
+}
+
+// Same as above, for a video source, which is a local source from the time it
+// is created. The audio source of the request has started by the time the
+// connection is closed, so the video source is the last one to report.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterUnloadIgnoresVideoSourceThatStartsLater) {
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  ASSERT_NO_FATAL_FAILURE(UnloadDocumentAndCloseDispatcherHost());
+
+  StartMockedVideoSource(user_media_processor_);
+  EXPECT_EQ(kRequestNotComplete, request_state());
+}
+
+// A window can be reused for the document that replaces its initial empty
+// document. If the browser then closes the connection of the initial empty
+// document, a request that is still waiting for a reply over it must fail,
+// even though that document has been unloaded: the window is still in use, and
+// the requests of the new document are queued behind the failed one.
+// See crbug.com/598051360.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectAfterDocumentIsReplacedFailsRequestInFlight) {
+  mock_dispatcher_host_.DoNotRunCallback();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  LocalFrame& frame = dummy_page_holder_->GetFrame();
+  LocalDOMWindow* const window = frame.DomWindow();
+  Document* const initial_document = frame.GetDocument();
+  initial_document->DispatchUnloadEvents(
+      /*unload_timing_info=*/nullptr,
+      /*will_commit_new_document_in_this_frame=*/true);
+  ASSERT_TRUE(initial_document->UnloadStarted());
+  frame.ForceSynchronousDocumentInstall(AtomicString("text/html"),
+                                        *SharedBuffer::Create());
+  ASSERT_EQ(frame.DomWindow(), window);
+  ASSERT_NE(frame.GetDocument(), initial_document);
+
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return request_state() == kRequestFailed; }));
+  EXPECT_EQ(blink::mojom::blink::MediaStreamRequestResult::
+                FAILED_DUE_TO_SHUTDOWN_OTHER,
+            user_media_processor_->error_reason());
 }
 
 // A window can be reused for the document that replaces its initial empty
