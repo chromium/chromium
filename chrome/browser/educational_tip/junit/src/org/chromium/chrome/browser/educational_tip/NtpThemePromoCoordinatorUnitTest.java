@@ -62,7 +62,7 @@ public class NtpThemePromoCoordinatorUnitTest {
         assertEquals(
                 SnackBarState.PROMO_OPEN,
                 NtpCustomizationPromoManager.getForProfile(mProfile).getStateForTesting());
-        verify(mActionDelegate).openNtpThemeCustomizationBottomSheet();
+        verify(mActionDelegate).openNtpThemeCustomizationBottomSheet(mProfile);
         verify(mOnModuleClickedCallback).run();
     }
 }

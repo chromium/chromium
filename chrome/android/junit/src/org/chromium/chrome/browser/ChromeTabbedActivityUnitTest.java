@@ -16,6 +16,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
@@ -93,6 +94,8 @@ import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
+import org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinator;
+import org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinatorFactory;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -104,6 +107,7 @@ import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
+import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
@@ -128,10 +132,14 @@ import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.ui.IncognitoRestoreAppLaunchDrawBlocker;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.supervised_user.SupervisedUserConstants;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -502,6 +510,72 @@ public class ChromeTabbedActivityUnitTest {
                 mActivity.createEducationTipModuleActionDelegate();
         // Should return early without throwing any NPE or creating IPH coordinator
         delegate.openTabGroupIphDialog();
+    }
+
+    @Test
+    public void
+            testEducationTipModuleActionDelegate_openNtpThemeCustomizationBottomSheet_usesGivenProfile() {
+        RootUiCoordinator rootUiCoordinator = mock(RootUiCoordinator.class);
+        when(rootUiCoordinator.getBottomSheetController())
+                .thenReturn(mock(ManagedBottomSheetController.class));
+        TestChromeTabbedActivity activity =
+                createActivityForEducationTipModuleActionDelegate(rootUiCoordinator);
+        NtpCustomizationCoordinatorFactory factory = mock(NtpCustomizationCoordinatorFactory.class);
+        when(factory.create(any(), any(), any(), anyInt(), any(), any(), any()))
+                .thenReturn(mock(NtpCustomizationCoordinator.class));
+        NtpCustomizationCoordinatorFactory.setInstanceForTesting(factory);
+        Profile profile = mock(Profile.class);
+
+        activity.createEducationTipModuleActionDelegate()
+                .openNtpThemeCustomizationBottomSheet(profile);
+
+        // The bottom sheet is opened for the given profile, not the profile of the activity.
+        verify(factory)
+                .create(
+                        any(),
+                        any(),
+                        argThat(profileSupplier -> profileSupplier.get() == profile),
+                        eq(NtpCustomizationCoordinator.BottomSheetType.THEME),
+                        any(),
+                        any(),
+                        any());
+    }
+
+    @Test
+    public void
+            testEducationTipModuleActionDelegate_createBottomSheetSigninAndHistorySyncCoordinator_usesGivenProfile() {
+        RootUiCoordinator rootUiCoordinator = mock(RootUiCoordinator.class);
+        SettableMonotonicObservableSupplier<BottomSheetController> bottomSheetControllerSupplier =
+                ObservableSuppliers.createMonotonic();
+        bottomSheetControllerSupplier.set(mock(BottomSheetController.class));
+        when(rootUiCoordinator.getBottomSheetControllerSupplier())
+                .thenReturn(bottomSheetControllerSupplier);
+        TestChromeTabbedActivity activity =
+                createActivityForEducationTipModuleActionDelegate(rootUiCoordinator);
+        SigninAndHistorySyncActivityLauncher launcher =
+                mock(SigninAndHistorySyncActivityLauncher.class);
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(launcher);
+        Profile profile = mock(Profile.class);
+
+        activity.createEducationTipModuleActionDelegate()
+                .createBottomSheetSigninAndHistorySyncCoordinator(
+                        profile,
+                        mock(BottomSheetSigninAndHistorySyncCoordinator.Delegate.class),
+                        SigninAccessPoint.HISTORY_SYNC_EDUCATIONAL_TIP);
+
+        // The sign-in flow uses the given profile, not the profile of the activity.
+        verify(launcher)
+                .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        argThat(profileSupplier -> profileSupplier.get() == profile),
+                        any(),
+                        any(),
+                        any(),
+                        eq(SigninAccessPoint.HISTORY_SYNC_EDUCATIONAL_TIP));
     }
 
     @Test
@@ -2311,5 +2385,19 @@ public class ChromeTabbedActivityUnitTest {
         } finally {
             userActionTester.tearDown();
         }
+    }
+
+    private TestChromeTabbedActivity createActivityForEducationTipModuleActionDelegate(
+            RootUiCoordinator rootUiCoordinator) {
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        activity.setWindowAndroidForTesting(mock(ActivityWindowAndroid.class));
+        activity.setSnackbarManagerForTesting(mock(SnackbarManager.class));
+        activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
+        SettableMonotonicObservableSupplier<ModalDialogManager> modalDialogManagerSupplier =
+                ObservableSuppliers.createMonotonic();
+        modalDialogManagerSupplier.set(mock(ModalDialogManager.class));
+        activity.setModalDialogManagerSupplierForTesting(modalDialogManagerSupplier);
+        return activity;
     }
 }

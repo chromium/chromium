@@ -62,6 +62,7 @@ public class HistorySyncPromoCoordinator
         if (SigninFeatureMap.getInstance().isActivitylessSigninAllEntryPointEnabled()) {
             mSignInCoordinator =
                     mActionDelegate.createBottomSheetSigninAndHistorySyncCoordinator(
+                            profile,
                             new BottomSheetSigninAndHistorySyncCoordinator.Delegate() {
                                 @Override
                                 public void onFlowComplete(
@@ -89,7 +90,8 @@ public class HistorySyncPromoCoordinator
                                 // ChromeTabbedActivity so that the promo is dismissed only after
                                 // the history sync activity is complete. Otherwise the promo will
                                 // be dismissed too early.
-                                mActionDelegate.showHistorySyncOptInLegacy(removeModuleCallback);
+                                mActionDelegate.showHistorySyncOptInLegacy(
+                                        profile, removeModuleCallback);
                             }
                             onModuleClickedCallback.run();
                         });

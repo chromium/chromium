@@ -39,7 +39,7 @@ public class NtpThemePromoCoordinator implements EducationalTipCardProvider {
         mOnClickedRunnable =
                 callbackController.makeCancelable(
                         () -> {
-                            mActionDelegate.openNtpThemeCustomizationBottomSheet();
+                            mActionDelegate.openNtpThemeCustomizationBottomSheet(mProfile);
                             onModuleClickedCallback.run();
                         });
     }

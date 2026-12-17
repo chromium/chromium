@@ -3131,19 +3131,21 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     var windowAndroid = assertNonNull(getWindowAndroid());
                     var bottomSheetController =
                             assertNonNull(mRootUiCoordinator.getBottomSheetController());
+                    Profile originalProfile = getOriginalProfile();
                     mTipsPromoCoordinator =
                             new TipsPromoCoordinator(
                                     this,
                                     bottomSheetController,
                                     this::createQuickDeleteController,
                                     createBottomSheetSigninCoordinator(
+                                            originalProfile,
                                             new BottomSheetSigninAndHistorySyncCoordinator
                                                     .Delegate() {},
                                             SigninAccessPoint.TIPS_NOTIFICATION),
                                     getTabCreator(/* incognito= */ false),
                                     windowAndroid,
                                     getCurrentTabModel().isIncognito(),
-                                    getOriginalProfile(),
+                                    originalProfile,
                                     () -> assumeNonNull(mLayoutManager),
                                     fromTipsNotifications);
                     mTipsPromoCoordinator.showBottomSheet();
@@ -3945,7 +3947,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             }
 
             @Override
-            public void openNtpThemeCustomizationBottomSheet() {
+            public void openNtpThemeCustomizationBottomSheet(Profile profile) {
                 var bottomSheetController =
                         assertNonNull(mRootUiCoordinator.getBottomSheetController());
                 var windowAndroid = assertNonNull(getWindowAndroid());
@@ -3954,7 +3956,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                 .create(
                                         ChromeTabbedActivity.this,
                                         bottomSheetController,
-                                        mTabModelProfileSupplier,
+                                        () -> profile,
                                         NtpCustomizationCoordinator.BottomSheetType.THEME,
                                         windowAndroid,
                                         mModuleRegistrySupplier.get(),
@@ -3981,11 +3983,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             }
 
             @Override
-            public void showHistorySyncOptInLegacy(Runnable dismissHistorySyncModuleCallback) {
+            public void showHistorySyncOptInLegacy(
+                    Profile profile, Runnable dismissHistorySyncModuleCallback) {
                 BottomSheetSigninAndHistorySyncConfig bottomSheetConfig =
                         createHistorySyncBottomSheetConfig();
 
-                var profile = assertNonNull(mTabModelSelector.getCurrentModel().getProfile());
                 @Nullable Intent intent =
                         SigninAndHistorySyncActivityLauncherImpl.get()
                                 .createBottomSheetSigninIntentOrShowError(
@@ -4038,9 +4040,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             @Override
             public BottomSheetSigninAndHistorySyncCoordinator
                     createBottomSheetSigninAndHistorySyncCoordinator(
+                            Profile profile,
                             BottomSheetSigninAndHistorySyncCoordinator.Delegate delegate,
                             @SigninAccessPoint int accessPoint) {
-                return createBottomSheetSigninCoordinator(delegate, accessPoint);
+                return createBottomSheetSigninCoordinator(profile, delegate, accessPoint);
             }
 
             @Override
@@ -4051,9 +4054,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             }
 
             @Override
-            public boolean isFuseboxGuidedTourEligible() {
+            public boolean isFuseboxGuidedTourEligible(Profile profile) {
                 return FuseboxFeatureUtils.isFuseboxGuidedTourEligible(
-                        ChromeTabbedActivity.this, mTabModelProfileSupplier.get());
+                        ChromeTabbedActivity.this, profile);
             }
 
             @Override
@@ -4097,11 +4100,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     }
 
     private BottomSheetSigninAndHistorySyncCoordinator createBottomSheetSigninCoordinator(
+            Profile profile,
             BottomSheetSigninAndHistorySyncCoordinator.Delegate delegate,
             @SigninAccessPoint int accessPoint) {
         OneshotSupplierImpl<Profile> profileSupplier = new OneshotSupplierImpl<>();
-        getProfileProviderSupplier()
-                .onAvailable(pp -> profileSupplier.set(pp.getOriginalProfile()));
+        profileSupplier.set(profile);
         var windowAndroid = assertNonNull(getWindowAndroid());
         return SigninAndHistorySyncActivityLauncherImpl.get()
                 .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(

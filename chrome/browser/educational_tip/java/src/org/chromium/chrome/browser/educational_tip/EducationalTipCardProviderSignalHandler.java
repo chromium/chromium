@@ -69,7 +69,8 @@ public class EducationalTipCardProviderSignalHandler {
             case ModuleType.FUSEBOX_PROMO:
                 inputContext.addEntry(
                         "is_fusebox_eligible",
-                        ProcessedValue.fromBoolean(actionDelegate.isFuseboxGuidedTourEligible()));
+                        ProcessedValue.fromBoolean(
+                                actionDelegate.isFuseboxGuidedTourEligible(profile)));
                 return inputContext;
             case ModuleType.NTP_THEME_PROMO:
                 inputContext.addEntry(

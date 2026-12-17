@@ -248,12 +248,12 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
     @Test
     public void testCreateInputContext_FuseboxPromoCard() {
         String signalKey = "is_fusebox_eligible";
-        when(mActionDelegate.isFuseboxGuidedTourEligible()).thenReturn(true);
+        when(mActionDelegate.isFuseboxGuidedTourEligible(mProfile)).thenReturn(true);
         InputContext inputContext = createInputContext(ModuleType.FUSEBOX_PROMO);
         assertEquals(2, inputContext.getSizeForTesting());
         assertTrue(inputContext.getEntryValue(signalKey).booleanValue);
 
-        when(mActionDelegate.isFuseboxGuidedTourEligible()).thenReturn(false);
+        when(mActionDelegate.isFuseboxGuidedTourEligible(mProfile)).thenReturn(false);
         assertFalse(
                 createInputContext(ModuleType.FUSEBOX_PROMO).getEntryValue(signalKey).booleanValue);
     }
