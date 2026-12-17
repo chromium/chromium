@@ -136,13 +136,17 @@ def MaybeUpload(
     # Fail if the item generation is not 0 (i.e. if it already exists).
     ['-h', 'x-goog-if-generation-match:0', 'cp']
     + extra_gsutil_args
-    + ['-n', filename, 'gs://%s/%s/' % (gcs_bucket, gcs_platform)]
+    + [filename, 'gs://%s/%s/' % (gcs_bucket, gcs_platform)]
   )
   if do_upload:
     print('Uploading %s to Google Cloud Storage...' % filename)
     exit_code = RunGsutil(gsutil_args)
     if exit_code != 0:
       print("gsutil failed, exit_code: %s" % exit_code)
+      print(
+        "If a precondition did not hold, a package at this revision likely "
+        "already exists."
+      )
       sys.exit(exit_code)
   else:
     print('To upload, run:')
@@ -215,9 +219,6 @@ def UploadPDBsToSymbolServer(binaries):
     exit_code = RunGsutil(gsutil_args)
     if exit_code != 0:
       print("gsutil failed, exit_code: %s" % exit_code)
-      print(
-        "If a precondition did not hold, a package at this revision likely aready exists."
-      )
       sys.exit(exit_code)
 
 
