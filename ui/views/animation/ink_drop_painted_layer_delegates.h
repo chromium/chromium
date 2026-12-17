@@ -5,14 +5,11 @@
 #ifndef UI_VIEWS_ANIMATION_INK_DROP_PAINTED_LAYER_DELEGATES_H_
 #define UI_VIEWS_ANIMATION_INK_DROP_PAINTED_LAYER_DELEGATES_H_
 
-#include <vector>
-
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/layer_delegate.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/geometry/vector2d_f.h"
-#include "ui/gfx/shadow_value.h"
 #include "ui/views/views_export.h"
 
 namespace views {
@@ -31,7 +28,7 @@ class VIEWS_EXPORT BasePaintedLayerDelegate : public ui::LayerDelegate {
 
   // Defines how to place the layer by providing an offset from the origin of
   // the parent to the visual center of the layer.
-  virtual gfx::Vector2dF GetCenteringOffset() const;
+  gfx::Vector2dF GetCenteringOffset() const;
 
   // ui::LayerDelegate:
   void OnDeviceScaleFactorChanged(float old_device_scale_factor,
@@ -119,39 +116,6 @@ class VIEWS_EXPORT RoundedRectangleLayerDelegate
 
   // The radius of the corners.
   int corner_radius_;
-};
-
-// A BasePaintedLayerDelegate that paints a shadow around the outside of a
-// specified roundrect, and also fills the round rect.
-class VIEWS_EXPORT BorderShadowLayerDelegate : public BasePaintedLayerDelegate {
- public:
-  BorderShadowLayerDelegate(const std::vector<gfx::ShadowValue>& shadows,
-                            const gfx::Rect& shadowed_area_bounds,
-                            SkColor fill_color,
-                            int corner_radius);
-
-  BorderShadowLayerDelegate(const BorderShadowLayerDelegate&) = delete;
-  BorderShadowLayerDelegate& operator=(const BorderShadowLayerDelegate&) =
-      delete;
-
-  ~BorderShadowLayerDelegate() override;
-
-  // BasePaintedLayerDelegate:
-  gfx::RectF GetPaintedBounds() const override;
-  gfx::Vector2dF GetCenteringOffset() const override;
-  void OnPaintLayer(const ui::PaintContext& context) override;
-
- private:
-  gfx::Rect GetTotalRect() const;
-
-  const std::vector<gfx::ShadowValue> shadows_;
-
-  // The bounds of the shadowed area.
-  const gfx::Rect bounds_;
-
-  const SkColor fill_color_;
-
-  const int corner_radius_;
 };
 
 }  // namespace views
