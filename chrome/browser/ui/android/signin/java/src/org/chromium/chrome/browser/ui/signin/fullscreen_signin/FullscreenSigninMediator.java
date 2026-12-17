@@ -17,12 +17,15 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
 import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.ui.signin.AccountPreviewPreferenceStringUtils;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninController;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.browser.ui.signin.R;
@@ -44,10 +47,12 @@ import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninE
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.UmaLinkClicked;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.Phase;
 import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.components.signin.AccountUtils;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.identitymanager.IdentityManager.RefreshTokensLoadingState;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserSelectableType;
@@ -63,6 +68,7 @@ import org.chromium.ui.util.TokenHolder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * State-machine implementation of {@link FullscreenSigninCoordinator.Mediator}, behind {@link
@@ -202,10 +208,11 @@ class FullscreenSigninMediator
     @Override
     public void setConfig(FullscreenSigninConfig config) {
         if (mDestroyed) return;
-        // Fields not re-rendered by render() must stay fixed across setConfig().
+        // Only title and subtitle may change across setConfig().
         assert config.dismissText.equals(mConfig.dismissText);
         assert config.logoId == mConfig.logoId;
         assert config.shouldDisableSignin == mConfig.shouldDisableSignin;
+        assert Objects.equals(config.selectedAccountEmail, mConfig.selectedAccountEmail);
         mConfig = config;
         render();
     }
@@ -348,11 +355,8 @@ class FullscreenSigninMediator
         // TODO(crbug.com/571803558): Remove once MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS is
         // enabled by default. The cache must read accounts from IdentityManager too.
         assert SigninFeatureMap.isEnabled(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS);
-        IdentityManager identityManager =
-                assertNonNull(
-                        IdentityServicesProvider.get().getIdentityManager(getOriginalProfile()));
         ProfileDataCache profileDataCache =
-                ProfileDataCache.createWithDefaultImageSize(mContext, identityManager);
+                ProfileDataCache.createWithDefaultImageSize(mContext, getIdentityManager());
         mProfileDataCache = profileDataCache;
         // addObserver() doesn't notify synchronously for accounts already loaded.
         profileDataCache.addObserver(mProfileDataCacheObserver);
@@ -368,6 +372,9 @@ class FullscreenSigninMediator
         mModel.set(
                 FullscreenSigninProperties.SHOW_ENTERPRISE_MANAGEMENT_NOTICE,
                 mStateMachine.shouldShowEnterpriseManagementNotice());
+        mModel.set(
+                FullscreenSigninProperties.ENABLE_ACCOUNT_SELECTION,
+                mStateMachine.isAccountSelectionEnabled());
         mModel.set(
                 FullscreenSigninProperties.SHOULD_HIDE_DISMISS_BUTTON,
                 mStateMachine.shouldHideDismissButton());
@@ -406,6 +413,18 @@ class FullscreenSigninMediator
         }
         if (mStateMachine.isSyncDataManaged()) {
             return mContext.getString(R.string.signin_fre_subtitle_without_sync);
+        }
+        // TODO(crbug.com/553530451): Migrate access point specific subtitle customization to a per
+        // access point string delegate instead of checking individual access points here.
+        AccountPreviewPreference shownAccountPreference = mStateMachine.getShownAccountPreference();
+        if (mAccessPoint == SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO
+                && shownAccountPreference != null) {
+            String customizedSubtitle =
+                    AccountPreviewPreferenceStringUtils.getSubtitleForDefaultFlow(
+                            mContext, shownAccountPreference);
+            if (customizedSubtitle != null) {
+                return customizedSubtitle;
+            }
         }
         return mConfig.subtitle;
     }
@@ -447,6 +466,11 @@ class FullscreenSigninMediator
         return assertNonNull(mDelegate.getProfileSupplier().get()).getOriginalProfile();
     }
 
+    private IdentityManager getIdentityManager() {
+        return assertNonNull(
+                IdentityServicesProvider.get().getIdentityManager(getOriginalProfile()));
+    }
+
     private boolean hasPolicies() {
         return assertNonNull(mDelegate.getPolicyLoadListener().get());
     }
@@ -454,22 +478,18 @@ class FullscreenSigninMediator
     // FullscreenSigninStateMachine.ExternalState implementation.
 
     /**
-     * Returns the filtered account IDs from {@link ProfileDataCache}, or null until native is
+     * Returns the filtered accounts from {@link ProfileDataCache}, or null until native is
      * initialized and the accounts have finished loading.
      *
      * <p>Assumes MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS is enabled, which must be the default
      * before this mediator launches.
      */
     @Override
-    public @Nullable List<CoreAccountId> getAccountIdsIfLoaded() {
+    public @Nullable List<AccountInfo> getAccountsIfLoaded() {
         if (mProfileDataCache == null || !mProfileDataCache.getAccounts().isFulfilled()) {
             return null;
         }
-        List<CoreAccountId> accountIds = new ArrayList<>();
-        for (AccountInfo account : mProfileDataCache.getFilteredAccountInfoIfFulfilledOrEmpty()) {
-            accountIds.add(account.getId());
-        }
-        return accountIds;
+        return mProfileDataCache.getFilteredAccountInfoIfFulfilledOrEmpty();
     }
 
     @Override
@@ -480,6 +500,43 @@ class FullscreenSigninMediator
     @Override
     public boolean isChildAccountStatusLoaded() {
         return mChildAccountStatusSupplier.get() != null;
+    }
+
+    @Override
+    public @Nullable String getConfiguredAccountEmail() {
+        return mConfig.selectedAccountEmail;
+    }
+
+    @Override
+    public boolean isAccountHiddenFromAccountList(String email) {
+        assert mProfileDataCache != null && mProfileDataCache.getAccounts().isFulfilled();
+        IdentityManager identityManager = getIdentityManager();
+        if (identityManager.getRefreshTokensLoadingState() != RefreshTokensLoadingState.SUCCEEDED) {
+            return false;
+        }
+        // An account is hidden if IdentityManager has it on the device, but ProfileDataCache
+        // excludes it from this profile (e.g. signed in to another profile).
+        AccountInfo account =
+                AccountUtils.findAccountByEmail(
+                        identityManager.getExtendedAccountInfoForAccountsWithRefreshToken(), email);
+        if (account == null) return false;
+        for (DisplayableProfileData profileData : mProfileDataCache.getAccounts().getResult()) {
+            if (profileData.getAccountId().equals(account.getId())) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public @Nullable AccountPreviewPreference getPreferredAccount() {
+        assert mDelegate.getNativeInitializationPromise().isFulfilled();
+        if (!mDelegate.canUsePreferredAccount()
+                || !SigninFeatureMap.isEnabled(
+                        SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)) {
+            return null;
+        }
+        AccountPreviewDataService service =
+                IdentityServicesProvider.get().getAccountPreviewDataService(getOriginalProfile());
+        return service != null ? service.getPreferredAccountForSignin() : null;
     }
 
     @Override

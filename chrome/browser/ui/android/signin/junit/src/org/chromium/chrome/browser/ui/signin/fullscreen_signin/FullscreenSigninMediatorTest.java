@@ -369,12 +369,32 @@ public class FullscreenSigninMediatorTest {
         createMediator();
         initializeNative();
         assertSelectedAccountIsDisplayed(TestAccounts.ACCOUNT1);
+        assertTrue(mModel.get(FullscreenSigninProperties.ENABLE_ACCOUNT_SELECTION));
 
         mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertNoAccountIsDisplayed();
         assertFalse(mModel.get(FullscreenSigninProperties.ENABLE_ACCOUNT_SELECTION));
+    }
+
+    @Test
+    public void testSelectedAccount_keptAcrossAccountUpdates() {
+        setUpSigninSupported(true);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
+        mSelectedAccountEmail = TestAccounts.ACCOUNT2.getEmail();
+        createMediator();
+        initializeNative();
+        assertSelectedAccountIsDisplayed(TestAccounts.ACCOUNT2);
+
+        mAccountManagerTestRule.addAccount(TestAccounts.TEST_ACCOUNT_NO_NAME);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertSelectedAccountIsDisplayed(TestAccounts.ACCOUNT2);
+
+        mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT2.getId());
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertSelectedAccountIsDisplayed(TestAccounts.ACCOUNT1);
     }
 
     @Test
@@ -985,7 +1005,6 @@ public class FullscreenSigninMediatorTest {
 
     @Test
     public void testSigninFunnel_pendingSelectedAccount_noAccountSelectedEventLogged() {
-        assumeFalse(mIsStateMachineEnabled);
         setUpSigninSupported(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
@@ -1033,7 +1052,7 @@ public class FullscreenSigninMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testPreselectedAccountSignedInToOtherProfile_selectsPreferredAccount() {
-        assumeLegacyMediatorWithIdentityManager();
+        assumeTrue(mIsIdentityManagerSourceOfAccounts);
         FeatureOverrides.enable(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
