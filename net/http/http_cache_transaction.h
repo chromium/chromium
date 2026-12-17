@@ -508,8 +508,9 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
   // Fixes the response headers to match expectations for a HEAD request.
   void FixHeadersForHead();
 
-  // Called to write a response to the cache entry. |truncated| indicates if the
-  // entry should be marked as incomplete.
+  // Called to write a response to the cache entry. `truncated` indicates if the
+  // entry should be marked as incomplete. Must not be called by a non-writer
+  // transaction while `entry_` is actively compressing its body.
   int WriteResponseInfoToEntry(const HttpResponseInfo& response,
                                bool truncated);
 
@@ -524,7 +525,9 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
   // Configures the transaction to read from the network and stop writing to the
   // entry. It will release the entry if possible. Returns true if caching could
   // be stopped successfully. It will not be stopped if there are multiple
-  // transactions writing to the cache simultaneously.
+  // transactions writing to the cache simultaneously. Note: dooming the entry
+  // restarts queued transactions synchronously, which may re-entrantly destroy
+  // `this`.
   bool StopCachingImpl(bool success);
 
   // Informs the HttpCache that this transaction is done with the entry and
@@ -532,7 +535,8 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
   // transaction has not yet finished fully writing or reading the request
   // to/from the entry. If |entry_is_complete| is false the result may be either
   // a truncated or a doomed entry based on whether the stored response can be
-  // resumed or not.
+  // resumed or not. Note: dooming the entry restarts queued transactions
+  // synchronously, which may re-entrantly destroy `this`.
   void DoneWithEntry(bool entry_is_complete);
 
   // Dooms the given entry so that it will not be reused for other requests,
@@ -612,6 +616,12 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
 
   // Returns true if this transaction is a member of entry_->writers.
   bool InWriters() const;
+
+  // Returns true if this transaction may update cached response info (stream 0)
+  // on `entry_`. Returns false if `entry_` is null or while `entry_`'s writer
+  // is actively compressing the entry body so stream-0 compression metadata
+  // finalized at EOF is not overwritten.
+  bool CanUpdateCachedResponseInfo() const;
 
   // Called to signal completion of asynchronous IO. Note that this callback is
   // used in the conventional sense where one layer calls the callback of the

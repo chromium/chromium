@@ -23,6 +23,7 @@
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -33,6 +34,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
@@ -18344,9 +18346,1303 @@ TEST_F(HttpCacheTest, ZstdCompressCanJoinBlocksDuringCompression) {
   EXPECT_EQ(std::string(kCompressibleBody), body1);
 }
 
+namespace {
+
+// Starts a compressing CDT writer on `request`, reads `kCompressibleBody` to
+// activate compression, and returns the live `MockDiskEntry`.
+scoped_refptr<MockDiskEntry> StartCompressingWriter(MockHttpCache* cache,
+                                                    MockHttpRequest& request,
+                                                    Context* writer_context) {
+  writer_context->trans = cache->CreateTransaction();
+  if (!writer_context->trans) {
+    ADD_FAILURE() << "CreateTransaction returned null";
+    return nullptr;
+  }
+  writer_context->result = writer_context->trans->Start(
+      &request, writer_context->callback.callback(), NetLogWithSource());
+  EXPECT_THAT(writer_context->callback.GetResult(writer_context->result),
+              IsOk());
+
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(2048);
+  writer_context->result = writer_context->trans->Read(
+      buf.get(), buf->size(), writer_context->callback.callback());
+  EXPECT_EQ(static_cast<int>(std::string_view(kCompressibleBody).size()),
+            writer_context->callback.GetResult(writer_context->result));
+
+  return cache->disk_cache()->GetDiskEntryRef(request.CacheKey());
+}
+
+// Advances a compressing writer to EOF and pauses its stream-0 write inside
+// `DoCacheWriteCompressedMetadata` (after `zstd_uncompressed_body_size` has
+// been written to `MockDiskEntry`'s stream-0 buffer).
+void PauseAtCompressedMetadataWrite(Context* writer_context,
+                                    MockDiskEntry* disk_entry) {
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(2048);
+  disk_entry->SetDefer(MockDiskEntry::DEFER_WRITE);
+  writer_context->result = writer_context->trans->Read(
+      buf.get(), buf->size(), writer_context->callback.callback());
+  ASSERT_EQ(ERR_IO_PENDING, writer_context->result);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return disk_entry->HasDeferredOperation(); }));
+
+  disk_entry->ResumeDiskEntryOperation();
+  disk_entry->SetDefer(MockDiskEntry::DEFER_WRITE);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return disk_entry->HasDeferredOperation() ||
+           writer_context->callback.have_result();
+  }));
+  ASSERT_FALSE(writer_context->callback.have_result());
+  HttpResponseInfo in_flight_info;
+  bool truncated = false;
+  ASSERT_TRUE(
+      MockHttpCache::ReadResponseInfo(disk_entry, &in_flight_info, &truncated));
+  ASSERT_TRUE(in_flight_info.zstd_uncompressed_body_size.has_value());
+}
+
+// Verifies stream 0 has `zstd_uncompressed_body_size` matching `expected_body`,
+// populates `out_cached_info` if non-null, and verifies a follow-up cache hit
+// decompresses to `expected_body`.
+void VerifyCompressedEntryAndCacheHit(MockHttpCache* cache,
+                                      MockHttpRequest& verify_request,
+                                      std::string_view expected_body,
+                                      HttpResponseInfo* out_cached_info) {
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_TRUE(cache->OpenBackendEntry(verify_request.CacheKey(), &entry));
+  disk_cache::ScopedEntryPtr closer(entry);
+  HttpResponseInfo cached_info;
+  bool truncated = false;
+  ASSERT_TRUE(MockHttpCache::ReadResponseInfo(entry, &cached_info, &truncated));
+  ASSERT_TRUE(cached_info.zstd_uncompressed_body_size.has_value());
+  EXPECT_EQ(static_cast<int64_t>(expected_body.size()),
+            *cached_info.zstd_uncompressed_body_size);
+  if (out_cached_info) {
+    *out_cached_info = cached_info;
+  }
+  closer.reset();
+
+  auto verify = std::make_unique<Context>();
+  verify->trans = cache->CreateTransaction();
+  ASSERT_TRUE(verify->trans);
+  verify->result = verify->trans->Start(
+      &verify_request, verify->callback.callback(), NetLogWithSource());
+  ASSERT_THAT(verify->callback.GetResult(verify->result), IsOk());
+  EXPECT_TRUE(verify->trans->GetResponseInfo()->was_cached);
+  auto [body, rv] = ReadBodyAndStatus(verify->trans.get());
+  EXPECT_EQ(0, rv);
+  EXPECT_EQ(expected_body, body);
+}
+
+// Runs `concurrent_request` while `writer_context` is finalizing compression so
+// `concurrent_request` reads pre-finalization stream 0 and executes
+// `DoCacheReadResponseComplete` strictly between
+// `DoCacheWriteCompressedMetadata`'s stream-0 write and
+// `DoCacheWriteCompressedMetadataComplete`. Verifies via `ConnectedCallback`
+// that the race window was hit and that both transactions return
+// `kCompressibleBody`.
+void RunConcurrentReadDuringCompressedMetadataWrite(
+    MockHttpCache* cache,
+    MockHttpRequest& writer_request,
+    MockHttpRequest& concurrent_request,
+    Context* writer_context,
+    scoped_refptr<MockDiskEntry> disk_entry) {
+  const std::string cache_key = writer_request.CacheKey();
+
+  // Defer c1's ReadData(0) so c1 captures the pre-finalization stream-0
+  // snapshot (without zstd_uncompressed_body_size).
+  disk_entry->SetDefer(MockDiskEntry::DEFER_READ);
+
+  int connected_calls = 0;
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache->CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->trans->SetConnectedCallback(base::BindLambdaForTesting(
+      [&](const TransportInfo& info, CompletionOnceCallback callback) -> int {
+        ++connected_calls;
+        if (connected_calls == 1) {
+          // Confirm c1 ran strictly inside the race window after c0 wrote
+          // zstd_uncompressed_body_size to stream 0 and while c0 is still in
+          // Writers.
+          EXPECT_EQ(1, cache->GetCountWriterTransactions(cache_key));
+          HttpResponseInfo in_flight_info;
+          bool truncated = false;
+          EXPECT_TRUE(MockHttpCache::ReadResponseInfo(
+              disk_entry.get(), &in_flight_info, &truncated));
+          EXPECT_TRUE(in_flight_info.zstd_uncompressed_body_size.has_value());
+        }
+        return OK;
+      }));
+  c1->result = c1->trans->Start(&concurrent_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_EQ(ERR_IO_PENDING, c1->result);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return disk_entry->HasDeferredOperation(); }));
+
+  // Trigger c0's EOF read and schedule resuming c1's ReadData(0) callback one
+  // task hop later so c1's DoCacheReadResponseComplete runs strictly after
+  // c0's DoCacheWriteCompressedMetadata writes stream 0 and before
+  // DoCacheWriteCompressedMetadataComplete finishes.
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(2048);
+  writer_context->result = writer_context->trans->Read(
+      buf.get(), buf->size(), writer_context->callback.callback());
+  ASSERT_EQ(ERR_IO_PENDING, writer_context->result);
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&MockDiskEntry::ResumeDiskEntryOperation, disk_entry));
+
+  EXPECT_EQ(0, writer_context->callback.GetResult(writer_context->result));
+  writer_context->trans.reset();
+
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_EQ(2, connected_calls);
+  auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+  EXPECT_EQ(0, rv1);
+  EXPECT_EQ(std::string(kCompressibleBody), body1);
+  c1->trans.reset();
+}
+
+}  // namespace
+
+// A concurrent prefetch (or non-prefetch reuse of an in-flight prefetch)
+// reading cached headers before DoCacheWriteCompressedMetadata completes must
+// not overwrite stream 0 with stale metadata omitting
+// zstd_uncompressed_body_size.
+TEST_F(HttpCacheTest, ZstdCompressConcurrentPrefetchDoesNotOverwriteMetadata) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+
+  for (bool writer_is_prefetch : {false, true}) {
+    SCOPED_TRACE(writer_is_prefetch ? "prefetch_then_normal"
+                                    : "normal_then_prefetch");
+    MockHttpCache cache;
+
+    ScopedMockTransaction transaction(kSimpleGET_Transaction);
+    transaction.did_use_shared_dictionary = true;
+    transaction.response_headers = "Cache-Control: max-age=10000\n";
+    transaction.data = kCompressibleBody;
+
+    MockHttpRequest writer_request(transaction);
+    if (writer_is_prefetch) {
+      writer_request.load_flags |= LOAD_PREFETCH;
+    }
+
+    auto c0 = std::make_unique<Context>();
+    scoped_refptr<MockDiskEntry> disk_entry =
+        StartCompressingWriter(&cache, writer_request, c0.get());
+    ASSERT_TRUE(disk_entry);
+
+    MockHttpRequest concurrent_request(transaction);
+    if (!writer_is_prefetch) {
+      concurrent_request.load_flags |= LOAD_PREFETCH;
+    }
+    ASSERT_NO_FATAL_FAILURE(RunConcurrentReadDuringCompressedMetadataWrite(
+        &cache, writer_request, concurrent_request, c0.get(), disk_entry));
+
+    HttpResponseInfo cached_info;
+    MockHttpRequest verify_request(transaction);
+    ASSERT_NO_FATAL_FAILURE(VerifyCompressedEntryAndCacheHit(
+        &cache, verify_request, kCompressibleBody, &cached_info));
+    EXPECT_EQ(!writer_is_prefetch, cached_info.unused_since_prefetch);
+    EXPECT_EQ(1, cache.network_layer()->transaction_count());
+
+    // After the normal follow-up hit above, unused_since_prefetch must be
+    // cleared while zstd_uncompressed_body_size remains intact.
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_TRUE(cache.OpenBackendEntry(verify_request.CacheKey(), &entry));
+    disk_cache::ScopedEntryPtr closer(entry);
+    HttpResponseInfo after_hit_info;
+    bool truncated = false;
+    ASSERT_TRUE(
+        MockHttpCache::ReadResponseInfo(entry, &after_hit_info, &truncated));
+    ASSERT_TRUE(after_hit_info.zstd_uncompressed_body_size.has_value());
+    EXPECT_EQ(static_cast<int64_t>(std::string_view(kCompressibleBody).size()),
+              *after_hit_info.zstd_uncompressed_body_size);
+    EXPECT_FALSE(after_hit_info.unused_since_prefetch);
+  }
+}
+
+// A concurrent stale-while-revalidate request must not overwrite stream 0
+// while Writers is finalizing a zstd-compressed entry.
+TEST_F(HttpCacheTest,
+       ZstdCompressConcurrentStaleWhileRevalidateDoesNotOverwriteMetadata) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+  base::SimpleTestClock clock;
+  MockHttpCache cache;
+  cache.http_cache()->SetClockForTesting(&clock);
+  cache.network_layer()->SetClock(&clock);
+  clock.Advance(base::Seconds(10));
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.data = kCompressibleBody;
+  transaction.response_headers =
+      "Last-Modified: Sat, 18 Apr 2007 01:10:43 GMT\n"
+      "Age: 10801\n"
+      "Cache-Control: max-age=0,stale-while-revalidate=86400\n";
+
+  MockHttpRequest writer_request(transaction);
+  auto c0 = std::make_unique<Context>();
+  scoped_refptr<MockDiskEntry> disk_entry =
+      StartCompressingWriter(&cache, writer_request, c0.get());
+  ASSERT_TRUE(disk_entry);
+
+  MockHttpRequest swr_request(transaction);
+  swr_request.load_flags |= LOAD_SUPPORT_ASYNC_REVALIDATION;
+  ASSERT_NO_FATAL_FAILURE(RunConcurrentReadDuringCompressedMetadataWrite(
+      &cache, writer_request, swr_request, c0.get(), disk_entry));
+
+  HttpResponseInfo cached_info;
+  MockHttpRequest verify_request(transaction);
+  verify_request.load_flags |= LOAD_SUPPORT_ASYNC_REVALIDATION;
+  ASSERT_NO_FATAL_FAILURE(VerifyCompressedEntryAndCacheHit(
+      &cache, verify_request, kCompressibleBody, &cached_info));
+  EXPECT_FALSE(cached_info.stale_revalidate_timeout.is_null());
+  EXPECT_EQ(1, cache.network_layer()->transaction_count());
+}
+
+// Concurrent conditional 304 responses (both cache-initiated READ_WRITE
+// validation and externally conditionalized UPDATE) must not overwrite stream 0
+// while Writers is finalizing a zstd-compressed entry, and must doom the entry
+// rather than leaving stale pre-304 headers on disk.
+TEST_F(HttpCacheTest, ZstdCompressConcurrent304DoesNotOverwriteMetadata) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+
+  for (bool external_conditional : {false, true}) {
+    SCOPED_TRACE(external_conditional ? "UPDATE mode" : "READ_WRITE mode");
+    MockHttpCache cache;
+
+    int max_age_on_304 = 7200;
+    ScopedMockTransaction transaction(kSimpleGET_Transaction);
+    transaction.did_use_shared_dictionary = true;
+    transaction.data = kCompressibleBody;
+    transaction.response_headers =
+        "ETag: \"v1\"\n"
+        "Cache-Control: max-age=3600\n";
+    transaction.handler = base::BindLambdaForTesting(
+        [&](const HttpRequestInfo* request, std::string* response_status,
+            std::string* response_headers, std::string* response_data) {
+          if (request->extra_headers.HasHeader(
+                  HttpRequestHeaders::kIfNoneMatch)) {
+            response_status->assign("HTTP/1.1 304 Not Modified");
+            response_headers->assign(base::StringPrintf(
+                "ETag: \"v1\"\nCache-Control: max-age=%d\n", max_age_on_304));
+            response_data->clear();
+          }
+        });
+
+    MockHttpRequest writer_request(transaction);
+    auto c0 = std::make_unique<Context>();
+    scoped_refptr<MockDiskEntry> disk_entry =
+        StartCompressingWriter(&cache, writer_request, c0.get());
+    ASSERT_TRUE(disk_entry);
+
+    // Start c1 while c0 is in Writers, and pause c1's conditional network
+    // request in ConnectedCallback after c1 has already read stale stream 0.
+    MockHttpRequest reval_request(transaction);
+    if (external_conditional) {
+      reval_request.extra_headers.SetHeader(HttpRequestHeaders::kIfNoneMatch,
+                                            "\"v1\"");
+    } else {
+      reval_request.load_flags |= LOAD_VALIDATE_CACHE;
+    }
+
+    CompletionOnceCallback resume_c1_connect;
+    bool paused_once = false;
+    auto c1 = std::make_unique<Context>();
+    c1->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c1->trans);
+    c1->trans->SetConnectedCallback(base::BindLambdaForTesting(
+        [&](const TransportInfo& info, CompletionOnceCallback callback) -> int {
+          if (!paused_once) {
+            paused_once = true;
+            resume_c1_connect = std::move(callback);
+            return ERR_IO_PENDING;
+          }
+          return OK;
+        }));
+    c1->result = c1->trans->Start(&reval_request, c1->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_EQ(ERR_IO_PENDING, c1->result);
+    ASSERT_TRUE(base::test::RunUntil([&]() { return paused_once; }));
+
+    ASSERT_NO_FATAL_FAILURE(
+        PauseAtCompressedMetadataWrite(c0.get(), disk_entry.get()));
+
+    // Resume c1 so it receives 304 and runs `DoUpdateCachedResponse()` while
+    // c0's metadata write is still in progress.
+    const std::string cache_key = writer_request.CacheKey();
+    std::move(resume_c1_connect).Run(OK);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return external_conditional
+                 ? c1->callback.have_result()
+                 : cache.GetCountWriterTransactions(cache_key) == 0;
+    }));
+
+    // Confirm c1 doomed the entry strictly while c0's metadata write was still
+    // in flight and left `zstd_uncompressed_body_size` intact in stream 0.
+    EXPECT_TRUE(disk_entry->HasDeferredOperation());
+    EXPECT_EQ(0, cache.GetCountWriterTransactions(cache_key));
+    EXPECT_EQ(external_conditional, c1->callback.have_result());
+    {
+      disk_cache::Entry* active_entry = nullptr;
+      EXPECT_FALSE(cache.OpenBackendEntry(cache_key, &active_entry));
+      disk_cache::ScopedEntryPtr closer(active_entry);
+    }
+    {
+      HttpResponseInfo in_flight_info;
+      bool truncated = false;
+      ASSERT_TRUE(MockHttpCache::ReadResponseInfo(disk_entry.get(),
+                                                  &in_flight_info, &truncated));
+      EXPECT_TRUE(in_flight_info.zstd_uncompressed_body_size.has_value());
+    }
+    EXPECT_EQ(2, cache.network_layer()->transaction_count());
+
+    // Resume c0's metadata write completion.
+    disk_entry->ResumeDiskEntryOperation();
+
+    EXPECT_EQ(0, c0->callback.GetResult(c0->result));
+    c0->trans.reset();
+
+    ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+    if (external_conditional) {
+      EXPECT_EQ(304, c1->trans->GetResponseInfo()->headers->response_code());
+      c1->trans.reset();
+
+      // Doomed entry must not remain cached with stale pre-304 headers.
+      disk_cache::Entry* active_entry = nullptr;
+      EXPECT_FALSE(cache.OpenBackendEntry(cache_key, &active_entry));
+      disk_cache::ScopedEntryPtr closer(active_entry);
+
+      // Repopulate the cache with a fresh compressed entry before checking the
+      // non-concurrent 304 path below.
+      MockHttpRequest repopulate_request(transaction);
+      auto repop = std::make_unique<Context>();
+      repop->trans = cache.CreateTransaction();
+      ASSERT_TRUE(repop->trans);
+      repop->result = repop->trans->Start(
+          &repopulate_request, repop->callback.callback(), NetLogWithSource());
+      ASSERT_THAT(repop->callback.GetResult(repop->result), IsOk());
+      EXPECT_FALSE(repop->trans->GetResponseInfo()->was_cached);
+      auto [repop_body, repop_rv] = ReadBodyAndStatus(repop->trans.get());
+      EXPECT_EQ(0, repop_rv);
+      EXPECT_EQ(std::string(kCompressibleBody), repop_body);
+      repop->trans.reset();
+    } else {
+      // `READ_WRITE` `c1` restarted on `ERR_CACHE_RACE` and fetched a fresh
+      // response after the doomed entry finished writing.
+      EXPECT_EQ(3, cache.network_layer()->transaction_count());
+      auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+      EXPECT_EQ(0, rv1);
+      EXPECT_EQ(std::string(kCompressibleBody), body1);
+      c1->trans.reset();
+    }
+
+    HttpResponseInfo cached_info;
+    MockHttpRequest verify_request(transaction);
+    ASSERT_NO_FATAL_FAILURE(VerifyCompressedEntryAndCacheHit(
+        &cache, verify_request, kCompressibleBody, &cached_info));
+    EXPECT_EQ(base::Seconds(3600), cached_info.headers->GetMaxAgeValue());
+
+    // Benign non-concurrent 304 after writing finished must still update
+    // headers while preserving zstd_uncompressed_body_size.
+    max_age_on_304 = 10800;
+    auto c2 = std::make_unique<Context>();
+    c2->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c2->trans);
+    c2->result = c2->trans->Start(&reval_request, c2->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_THAT(c2->callback.GetResult(c2->result), IsOk());
+    if (!external_conditional) {
+      auto [body2, rv2] = ReadBodyAndStatus(c2->trans.get());
+      EXPECT_EQ(0, rv2);
+      EXPECT_EQ(std::string(kCompressibleBody), body2);
+    }
+    c2->trans.reset();
+
+    ASSERT_NO_FATAL_FAILURE(VerifyCompressedEntryAndCacheHit(
+        &cache, verify_request, kCompressibleBody, &cached_info));
+    EXPECT_EQ(base::Seconds(10800), cached_info.headers->GetMaxAgeValue());
+  }
+}
+
+// Calling DoneReading() before EOF on a compressing writer must doom the
+// entry rather than keeping unfinalized compressed bytes without metadata.
+TEST_F(HttpCacheTest, ZstdCompressDoneReadingEarlyDoomsEntry) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.response_headers = "Cache-Control: max-age=10000\n";
+  transaction.data = kCompressibleBody;
+
+  MockHttpRequest request(transaction);
+  auto c0 = std::make_unique<Context>();
+  ASSERT_TRUE(StartCompressingWriter(&cache, request, c0.get()));
+
+  // Signal DoneReading() before EOF. Because the compressed frame and stream-0
+  // metadata were never finalized, the entry must be doomed.
+  c0->trans->DoneReading();
+  c0->trans.reset();
+
+  disk_cache::Entry* entry = nullptr;
+  EXPECT_FALSE(cache.OpenBackendEntry(request.CacheKey(), &entry));
+  disk_cache::ScopedEntryPtr closer(entry);
+
+  // A subsequent request must fetch fresh data rather than serving an
+  // unfinalized entry.
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result =
+      c1->trans->Start(&request, c1->callback.callback(), NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_FALSE(c1->trans->GetResponseInfo()->was_cached);
+  auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+  EXPECT_EQ(0, rv1);
+  EXPECT_EQ(std::string(kCompressibleBody), body1);
+  EXPECT_EQ(2, cache.network_layer()->transaction_count());
+}
+
+// Invoking StopCaching() during the async compressed metadata write window must
+// doom the active entry without spuriously dooming a newer replacement entry
+// created before the doomed metadata write completes.
+TEST_F(HttpCacheTest,
+       ZstdCompressStopCachingDuringMetadataWritePreservesNewEntry) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.data = kCompressibleBody;
+
+  MockHttpRequest request(transaction);
+  auto c0 = std::make_unique<Context>();
+  scoped_refptr<MockDiskEntry> disk_entry =
+      StartCompressingWriter(&cache, request, c0.get());
+  ASSERT_TRUE(disk_entry);
+
+  ASSERT_NO_FATAL_FAILURE(
+      PauseAtCompressedMetadataWrite(c0.get(), disk_entry.get()));
+
+  // StopCaching immediately dooms c0's entry.
+  c0->trans->StopCaching();
+
+  // Before c0's deferred metadata write completes, start a brand-new writer
+  // for the same URL and keep its ActiveEntry live in active_entries_ while
+  // c0's doomed metadata write finishes.
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result =
+      c1->trans->Start(&request, c1->callback.callback(), NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_FALSE(c1->trans->GetResponseInfo()->was_cached);
+  ASSERT_TRUE(cache.IsWriterPresent(request.CacheKey()));
+  ASSERT_EQ(2, cache.network_layer()->transaction_count());
+
+  // Resuming c0's doomed metadata write must not doom c1's live ActiveEntry.
+  disk_entry->ResumeDiskEntryOperation();
+  EXPECT_EQ(0, c0->callback.GetResult(c0->result));
+  c0->trans.reset();
+
+  // Finish reading c1 so its entry is committed to disk, then verify a cache
+  // hit returns the decompressed body without fetching again.
+  auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+  EXPECT_EQ(0, rv1);
+  EXPECT_EQ(std::string(kCompressibleBody), body1);
+  c1->trans.reset();
+
+  ASSERT_NO_FATAL_FAILURE(VerifyCompressedEntryAndCacheHit(
+      &cache, request, kCompressibleBody, /*out_cached_info=*/nullptr));
+  EXPECT_EQ(2, cache.network_layer()->transaction_count());
+}
+
+// If StopCaching() or premature DoneReading() restarts a queued
+// LOAD_ONLY_FROM_CACHE transaction whose synchronous callback destroys the
+// writer transaction (and Writers), neither Writers nor Transaction may access
+// freed member state afterward.
+TEST_F(HttpCacheTest,
+       ZstdCompressReentrantWriterRemovalOnStopCachingOrDoneReading) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+
+  for (bool use_done_reading : {false, true}) {
+    SCOPED_TRACE(use_done_reading ? "done_reading" : "stop_caching");
+    MockHttpCache cache(HttpCache::DefaultBackend::InMemory(1024 * 1024));
+
+    ScopedMockTransaction transaction(kSimpleGET_Transaction);
+    transaction.did_use_shared_dictionary = true;
+    transaction.data = kCompressibleBody;
+
+    MockHttpRequest writer_request(transaction);
+    auto c0 = std::make_unique<Context>();
+    c0->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c0->trans);
+    c0->result = c0->trans->Start(&writer_request, c0->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+
+    auto buf = base::MakeRefCounted<IOBufferWithSize>(2048);
+    c0->result =
+        c0->trans->Read(buf.get(), buf->size(), c0->callback.callback());
+    ASSERT_EQ(static_cast<int>(std::string_view(kCompressibleBody).size()),
+              c0->callback.GetResult(c0->result));
+
+    MockHttpRequest cache_only_request(transaction);
+    cache_only_request.load_flags |= LOAD_ONLY_FROM_CACHE;
+    int c1_rv = OK;
+    bool c1_callback_ran = false;
+    auto c1 = std::make_unique<Context>();
+    c1->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c1->trans);
+    int start_rv = c1->trans->Start(&cache_only_request,
+                                    base::BindLambdaForTesting([&](int rv) {
+                                      c1_callback_ran = true;
+                                      c1_rv = rv;
+                                      c0->trans.reset();
+                                    }),
+                                    NetLogWithSource());
+    ASSERT_EQ(ERR_IO_PENDING, start_rv);
+    const std::string cache_key = writer_request.CacheKey();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return cache.GetCountDoneHeadersQueue(cache_key) == 1; }));
+
+    if (use_done_reading) {
+      c0->trans->DoneReading();
+    } else {
+      c0->trans->StopCaching();
+    }
+    EXPECT_TRUE(c1_callback_ran);
+    EXPECT_EQ(ERR_CACHE_MISS, c1_rv);
+    EXPECT_EQ(nullptr, c0->trans);
+  }
+}
+
+// Non-regression: when a concurrent main-frame reuse of a CDT restricted
+// prefetch arrives before the writer reads its first body chunk (so compression
+// has not started), it still clears prefetch flags and joins Writers in
+// parallel without stalling.
+TEST_F(HttpCacheTest,
+       ZstdCompressBeforeFirstBodyReadConcurrentPrefetchJoinsWriters) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.response_headers = "Cache-Control: max-age=10000\n";
+  transaction.data = kCompressibleBody;
+
+  MockHttpRequest prefetch_request(transaction);
+  prefetch_request.load_flags |=
+      LOAD_PREFETCH | LOAD_RESTRICTED_PREFETCH_FOR_MAIN_FRAME;
+  auto c0 = std::make_unique<Context>();
+  c0->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c0->trans);
+  c0->result = c0->trans->Start(&prefetch_request, c0->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+
+  const std::string cache_key = prefetch_request.CacheKey();
+  ASSERT_EQ(1, cache.GetCountWriterTransactions(cache_key));
+
+  // Before c0 reads any body data, start a concurrent main-frame reuse request.
+  MockHttpRequest reuse_request(transaction);
+  reuse_request.load_flags |= LOAD_CAN_USE_RESTRICTED_PREFETCH_FOR_MAIN_FRAME;
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result = c1->trans->Start(&reuse_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_TRUE(c1->trans->GetResponseInfo()->restricted_prefetch);
+  EXPECT_EQ(2, cache.GetCountWriterTransactions(cache_key));
+
+  auto [body0, rv0] = ReadBodyAndStatus(c0->trans.get());
+  EXPECT_EQ(0, rv0);
+  EXPECT_EQ(std::string(kCompressibleBody), body0);
+  c0->trans.reset();
+
+  auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+  EXPECT_EQ(0, rv1);
+  EXPECT_EQ(std::string(kCompressibleBody), body1);
+  c1->trans.reset();
+
+  // Entry was stored uncompressed with both prefetch flags cleared.
+  {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_TRUE(cache.OpenBackendEntry(cache_key, &entry));
+    disk_cache::ScopedEntryPtr closer(entry);
+    HttpResponseInfo cached_info;
+    bool truncated = false;
+    ASSERT_TRUE(
+        MockHttpCache::ReadResponseInfo(entry, &cached_info, &truncated));
+    EXPECT_FALSE(cached_info.zstd_uncompressed_body_size.has_value());
+    EXPECT_EQ(static_cast<int>(std::string_view(kCompressibleBody).size()),
+              entry->GetDataSize(1));
+  }
+  MockHttpRequest normal_request(transaction);
+  auto c2 = std::make_unique<Context>();
+  c2->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c2->trans);
+  c2->result = c2->trans->Start(&normal_request, c2->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c2->callback.GetResult(c2->result), IsOk());
+  EXPECT_TRUE(c2->trans->GetResponseInfo()->was_cached);
+  EXPECT_FALSE(c2->trans->GetResponseInfo()->unused_since_prefetch);
+  EXPECT_FALSE(c2->trans->GetResponseInfo()->restricted_prefetch);
+  auto [body2, rv2] = ReadBodyAndStatus(c2->trans.get());
+  EXPECT_EQ(0, rv2);
+  EXPECT_EQ(std::string(kCompressibleBody), body2);
+  EXPECT_EQ(1, cache.network_layer()->transaction_count());
+}
+
+// If a non-joining concurrent transaction writes stream 0 before a CDT writer
+// reads its first body chunk, Writers::BlockCompression() must prevent future
+// compression so an in-flight async stream-0 write cannot race with or be
+// overwritten by DoCacheWriteCompressedMetadata().
+TEST_F(HttpCacheTest, ZstdCompressPreChunk1Stream0WriteBlocksCompression) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+
+  for (bool external_update_304 : {false, true}) {
+    SCOPED_TRACE(external_update_304 ? "external_update_304"
+                                     : "deferred_prefetch_write");
+    MockHttpCache cache;
+
+    ScopedMockTransaction transaction(kSimpleGET_Transaction);
+    transaction.did_use_shared_dictionary = true;
+    transaction.response_headers =
+        "ETag: \"v1\"\n"
+        "Cache-Control: max-age=3600\n";
+    transaction.data = kCompressibleBody;
+    transaction.handler = base::BindRepeating([](const HttpRequestInfo* request,
+                                                 std::string* response_status,
+                                                 std::string* response_headers,
+                                                 std::string* response_data) {
+      if (request->extra_headers.HasHeader(HttpRequestHeaders::kIfNoneMatch)) {
+        response_status->assign("HTTP/1.1 304 Not Modified");
+        response_headers->assign(
+            "ETag: \"v1\"\n"
+            "Cache-Control: max-age=7200\n");
+        response_data->clear();
+      }
+    });
+
+    MockHttpRequest writer_request(transaction);
+    auto c0 = std::make_unique<Context>();
+    c0->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c0->trans);
+    c0->result = c0->trans->Start(&writer_request, c0->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+
+    const std::string cache_key = writer_request.CacheKey();
+    scoped_refptr<MockDiskEntry> disk_entry =
+        cache.disk_cache()->GetDiskEntryRef(cache_key);
+    ASSERT_TRUE(disk_entry);
+    ASSERT_EQ(1, cache.GetCountWriterTransactions(cache_key));
+
+    // Before c0 reads any body data, run a concurrent transaction that writes
+    // stream 0 without joining Writers.
+    auto c1 = std::make_unique<Context>();
+    c1->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c1->trans);
+    MockHttpRequest concurrent_request(transaction);
+    if (external_update_304) {
+      concurrent_request.extra_headers.SetHeader(
+          HttpRequestHeaders::kIfNoneMatch, "\"v1\"");
+      c1->result = c1->trans->Start(
+          &concurrent_request, c1->callback.callback(), NetLogWithSource());
+      ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+      EXPECT_EQ(304, c1->trans->GetResponseInfo()->headers->response_code());
+      c1->trans.reset();
+    } else {
+      // Defer c1's stream-0 prefetch write so c1 stays in headers_transaction_
+      // (all_writers_.size() remains 1) while c0 reads its entire body.
+      concurrent_request.load_flags |= LOAD_PREFETCH;
+      disk_entry->SetDefer(MockDiskEntry::DEFER_WRITE);
+      c1->result = c1->trans->Start(
+          &concurrent_request, c1->callback.callback(), NetLogWithSource());
+      ASSERT_EQ(ERR_IO_PENDING, c1->result);
+      ASSERT_TRUE(base::test::RunUntil(
+          [&]() { return disk_entry->HasDeferredOperation(); }));
+    }
+
+    // c0 remains sole writer, reads the full body, and must store it
+    // uncompressed because c1 already wrote stream 0.
+    ASSERT_EQ(1, cache.GetCountWriterTransactions(cache_key));
+    auto [body0, rv0] = ReadBodyAndStatus(c0->trans.get());
+    EXPECT_EQ(0, rv0);
+    EXPECT_EQ(std::string(kCompressibleBody), body0);
+    c0->trans.reset();
+
+    if (!external_update_304) {
+      disk_entry->ResumeDiskEntryOperation();
+      ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+      auto [body1, rv1] = ReadBodyAndStatus(c1->trans.get());
+      EXPECT_EQ(0, rv1);
+      EXPECT_EQ(std::string(kCompressibleBody), body1);
+      c1->trans.reset();
+    }
+
+    // Verify stream 1 was stored uncompressed and stream 0 preserved c1's
+    // metadata update without zstd_uncompressed_body_size.
+    {
+      disk_cache::Entry* entry = nullptr;
+      ASSERT_TRUE(cache.OpenBackendEntry(cache_key, &entry));
+      disk_cache::ScopedEntryPtr closer(entry);
+      HttpResponseInfo cached_info;
+      bool truncated = false;
+      ASSERT_TRUE(
+          MockHttpCache::ReadResponseInfo(entry, &cached_info, &truncated));
+      EXPECT_FALSE(cached_info.zstd_uncompressed_body_size.has_value());
+      EXPECT_EQ(static_cast<int>(std::string_view(kCompressibleBody).size()),
+                entry->GetDataSize(1));
+      if (external_update_304) {
+        EXPECT_EQ(base::Seconds(7200), cached_info.headers->GetMaxAgeValue());
+      } else {
+        EXPECT_TRUE(cached_info.unused_since_prefetch);
+      }
+    }
+
+    // Subsequent cache hit serves clean plaintext without hitting the network.
+    auto c2 = std::make_unique<Context>();
+    c2->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c2->trans);
+    c2->result = c2->trans->Start(&writer_request, c2->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_THAT(c2->callback.GetResult(c2->result), IsOk());
+    EXPECT_TRUE(c2->trans->GetResponseInfo()->was_cached);
+    auto [body2, rv2] = ReadBodyAndStatus(c2->trans.get());
+    EXPECT_EQ(0, rv2);
+    EXPECT_EQ(std::string(kCompressibleBody), body2);
+  }
+}
+
+// If a concurrent credentialed 304 matches an anonymous entry whose writer is
+// actively compressing (so `was_fetched_with_credentials = true` cannot be
+// persisted to stream 0), the entry must be doomed to preserve CORP isolation.
+TEST_F(HttpCacheTest,
+       ZstdCompressConcurrentCredentialed304DoomsAnonymousEntry) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {features::kSplitCacheByIncludeCredentials});
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.data = kCompressibleBody;
+  transaction.response_headers =
+      "ETag: \"v1\"\n"
+      "Cache-Control: max-age=3600\n";
+  transaction.handler = base::BindRepeating([](const HttpRequestInfo* request,
+                                               std::string* response_status,
+                                               std::string* response_headers,
+                                               std::string* response_data) {
+    if (request->extra_headers.HasHeader(HttpRequestHeaders::kIfNoneMatch)) {
+      response_status->assign("HTTP/1.1 304 Not Modified");
+      response_headers->assign(
+          "ETag: \"v1\"\n"
+          "Cache-Control: max-age=7200\n");
+      response_data->clear();
+    }
+  });
+
+  MockHttpRequest writer_request(transaction);
+  writer_request.may_include_credentials = false;
+  writer_request.load_flags |= LOAD_DO_NOT_SAVE_COOKIES;
+  auto c0 = std::make_unique<Context>();
+  scoped_refptr<MockDiskEntry> disk_entry =
+      StartCompressingWriter(&cache, writer_request, c0.get());
+  ASSERT_TRUE(disk_entry);
+  ASSERT_FALSE(c0->trans->GetResponseInfo()->was_fetched_with_credentials);
+
+  MockHttpRequest reval_request(transaction);
+  reval_request.may_include_credentials = true;
+  reval_request.extra_headers.SetHeader(HttpRequestHeaders::kIfNoneMatch,
+                                        "\"v1\"");
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result = c1->trans->Start(&reval_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_EQ(304, c1->trans->GetResponseInfo()->headers->response_code());
+  c1->trans.reset();
+
+  auto [rem0, rv0] = ReadBodyAndStatus(c0->trans.get());
+  EXPECT_EQ(0, rv0);
+  EXPECT_TRUE(rem0.empty());
+  c0->trans.reset();
+
+  disk_cache::Entry* entry = nullptr;
+  EXPECT_FALSE(cache.OpenBackendEntry(writer_request.CacheKey(), &entry));
+  disk_cache::ScopedEntryPtr closer(entry);
+}
+
+// If a concurrent 304 carries a certificate status error while `Writers` is
+// actively compressing (so `WriteResponseInfoToEntry()` is skipped), the entry
+// must still be doomed rather than staying cached.
+TEST_F(HttpCacheTest, ZstdCompressConcurrentCertError304DoomsEntry) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {});
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.data = kCompressibleBody;
+  transaction.response_headers =
+      "ETag: \"v1\"\n"
+      "Cache-Control: max-age=3600\n";
+  transaction.handler = base::BindRepeating([](const HttpRequestInfo* request,
+                                               std::string* response_status,
+                                               std::string* response_headers,
+                                               std::string* response_data) {
+    if (request->extra_headers.HasHeader(HttpRequestHeaders::kIfNoneMatch)) {
+      response_status->assign("HTTP/1.1 304 Not Modified");
+      response_headers->assign(
+          "ETag: \"v1\"\n"
+          "Cache-Control: max-age=7200\n");
+      response_data->clear();
+    }
+  });
+
+  MockHttpRequest writer_request(transaction);
+  auto c0 = std::make_unique<Context>();
+  scoped_refptr<MockDiskEntry> disk_entry =
+      StartCompressingWriter(&cache, writer_request, c0.get());
+  ASSERT_TRUE(disk_entry);
+
+  transaction.cert_status = CERT_STATUS_REVOKED;
+  MockHttpRequest reval_request(transaction);
+  reval_request.extra_headers.SetHeader(HttpRequestHeaders::kIfNoneMatch,
+                                        "\"v1\"");
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result = c1->trans->Start(&reval_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_EQ(304, c1->trans->GetResponseInfo()->headers->response_code());
+  c1->trans.reset();
+
+  auto [rem0, rv0] = ReadBodyAndStatus(c0->trans.get());
+  EXPECT_EQ(0, rv0);
+  EXPECT_TRUE(rem0.empty());
+  c0->trans.reset();
+
+  disk_cache::Entry* entry = nullptr;
+  EXPECT_FALSE(cache.OpenBackendEntry(writer_request.CacheKey(), &entry));
+  disk_cache::ScopedEntryPtr closer(entry);
+}
+
+// Re-entrant destruction of a headers-phase transaction from `StopCachingImpl`
+// on a concurrent cert-error 304 must unwind `Transaction::DoLoop()` cleanly
+// without touching freed member state.
+TEST_F(HttpCacheTest,
+       ZstdCompressConcurrentCertError304ReentrantDestructionSafe) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {features::kSplitCacheByIncludeCredentials});
+
+  for (bool became_credentialed : {false, true}) {
+    SCOPED_TRACE(became_credentialed ? "became_credentialed" : "same_creds");
+    MockHttpCache cache(HttpCache::DefaultBackend::InMemory(1024 * 1024));
+
+    ScopedMockTransaction transaction(kSimpleGET_Transaction);
+    transaction.did_use_shared_dictionary = true;
+    transaction.data = kCompressibleBody;
+    transaction.response_headers =
+        "ETag: \"v1\"\n"
+        "Cache-Control: max-age=3600\n";
+    transaction.handler = base::BindRepeating([](const HttpRequestInfo* request,
+                                                 std::string* response_status,
+                                                 std::string* response_headers,
+                                                 std::string* response_data) {
+      if (request->extra_headers.HasHeader(HttpRequestHeaders::kIfNoneMatch)) {
+        response_status->assign("HTTP/1.1 304 Not Modified");
+        response_headers->assign(
+            "ETag: \"v1\"\n"
+            "Cache-Control: max-age=7200\n");
+        response_data->clear();
+      }
+    });
+
+    MockHttpRequest writer_request(transaction);
+    if (became_credentialed) {
+      writer_request.may_include_credentials = false;
+      writer_request.load_flags |= LOAD_DO_NOT_SAVE_COOKIES;
+    }
+    auto c0 = std::make_unique<Context>();
+    c0->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c0->trans);
+    c0->result = c0->trans->Start(&writer_request, c0->callback.callback(),
+                                  NetLogWithSource());
+    ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+
+    auto buf = base::MakeRefCounted<IOBufferWithSize>(2048);
+    c0->result =
+        c0->trans->Read(buf.get(), buf->size(), c0->callback.callback());
+    ASSERT_EQ(static_cast<int>(std::string_view(kCompressibleBody).size()),
+              c0->callback.GetResult(c0->result));
+
+    int c2_rv = OK;
+    bool c2_callback_ran = false;
+    CompletionOnceCallback resume_c1_connect;
+    bool c1_paused = false;
+
+    // Enter `headers_transaction_` with `c1` first, paused before the 304
+    // response arrives, then queue `c2` in `add_to_entry_queue_`.
+    transaction.cert_status = CERT_STATUS_REVOKED;
+    MockHttpRequest reval_request(transaction);
+    reval_request.may_include_credentials = true;
+    reval_request.extra_headers.SetHeader(HttpRequestHeaders::kIfNoneMatch,
+                                          "\"v1\"");
+    MockHttpRequest cache_only_request(transaction);
+    cache_only_request.load_flags |= LOAD_ONLY_FROM_CACHE;
+    auto c1 = std::make_unique<Context>();
+    auto c2 = std::make_unique<Context>();
+    c1->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c1->trans);
+    c1->trans->SetConnectedCallback(base::BindLambdaForTesting(
+        [&](const TransportInfo& info, CompletionOnceCallback callback) -> int {
+          c1_paused = true;
+          resume_c1_connect = std::move(callback);
+          return ERR_IO_PENDING;
+        }));
+    int c1_start_rv = c1->trans->Start(&reval_request, c1->callback.callback(),
+                                       NetLogWithSource());
+    ASSERT_EQ(ERR_IO_PENDING, c1_start_rv);
+    ASSERT_TRUE(base::test::RunUntil([&]() { return c1_paused; }));
+
+    c2->trans = cache.CreateTransaction();
+    ASSERT_TRUE(c2->trans);
+    int c2_start_rv = c2->trans->Start(&cache_only_request,
+                                       base::BindLambdaForTesting([&](int rv) {
+                                         c2_callback_ran = true;
+                                         c2_rv = rv;
+                                         c1->trans.reset();
+                                       }),
+                                       NetLogWithSource());
+    ASSERT_EQ(ERR_IO_PENDING, c2_start_rv);
+    const std::string cache_key = writer_request.CacheKey();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return cache.GetCountAddToEntryQueue(cache_key) == 1; }));
+
+    std::move(resume_c1_connect).Run(OK);
+    ASSERT_TRUE(base::test::RunUntil([&]() { return c2_callback_ran; }));
+    EXPECT_EQ(ERR_CACHE_MISS, c2_rv);
+    EXPECT_EQ(nullptr, c1->trans);
+
+    auto [rem0, rv0] = ReadBodyAndStatus(c0->trans.get());
+    EXPECT_EQ(0, rv0);
+    EXPECT_TRUE(rem0.empty());
+    c0->trans.reset();
+  }
+}
+
+// If a compressing anonymous entry is doomed by a concurrent credentialed
+// `UPDATE` 304, an anonymous request still waiting in `add_to_entry_queue_`
+// must restart with `ERR_CACHE_RACE` when compression finishes rather than
+// reading the doomed entry with `was_fetched_with_credentials == false`.
+TEST_F(HttpCacheTest,
+       ZstdCompressQueuedAnonymousRequestAfterCredentialed304Restarts) {
+  AddScopedFeatureList().InitWithFeatures(
+      {features::kHttpCacheZstdCompression,
+       features::kHttpCacheZstdDecompression},
+      {features::kSplitCacheByIncludeCredentials});
+  MockHttpCache cache;
+
+  int full_get_count = 0;
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.did_use_shared_dictionary = true;
+  transaction.data = kCompressibleBody;
+  transaction.response_headers =
+      "ETag: \"v1\"\n"
+      "Cache-Control: max-age=3600\n";
+  transaction.handler = base::BindLambdaForTesting(
+      [&](const HttpRequestInfo* request, std::string* response_status,
+          std::string* response_headers, std::string* response_data) {
+        if (request->extra_headers.HasHeader(
+                HttpRequestHeaders::kIfNoneMatch)) {
+          response_status->assign("HTTP/1.1 304 Not Modified");
+          response_headers->assign(
+              "ETag: \"v1\"\n"
+              "Cache-Control: max-age=7200\n");
+          response_data->clear();
+        } else {
+          ++full_get_count;
+        }
+      });
+
+  MockHttpRequest anon_request(transaction);
+  anon_request.may_include_credentials = false;
+  anon_request.load_flags |= LOAD_DO_NOT_SAVE_COOKIES;
+  auto c0 = std::make_unique<Context>();
+  scoped_refptr<MockDiskEntry> disk_entry =
+      StartCompressingWriter(&cache, anon_request, c0.get());
+  ASSERT_TRUE(disk_entry);
+  ASSERT_EQ(1, full_get_count);
+
+  // Hold `headers_transaction_` with credentialed `UPDATE` request `c1`.
+  CompletionOnceCallback resume_c1_connect;
+  bool c1_paused = false;
+  MockHttpRequest cred_reval_request(transaction);
+  cred_reval_request.may_include_credentials = true;
+  cred_reval_request.extra_headers.SetHeader(HttpRequestHeaders::kIfNoneMatch,
+                                             "\"v1\"");
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->trans->SetConnectedCallback(base::BindLambdaForTesting(
+      [&](const TransportInfo& info, CompletionOnceCallback callback) -> int {
+        if (!c1_paused) {
+          c1_paused = true;
+          resume_c1_connect = std::move(callback);
+          return ERR_IO_PENDING;
+        }
+        return OK;
+      }));
+  c1->result = c1->trans->Start(&cred_reval_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_EQ(ERR_IO_PENDING, c1->result);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return c1_paused; }));
+
+  // Queue `c_hold` ahead of `c2` in `add_to_entry_queue_` so `c_hold` captures
+  // `headers_transaction_` after `c1` completes, keeping `c2` in
+  // `add_to_entry_queue_` when `c0` finishes compressing.
+  CompletionOnceCallback resume_hold_connect;
+  bool hold_paused = false;
+  MockHttpRequest hold_request(transaction);
+  hold_request.load_flags |= LOAD_VALIDATE_CACHE;
+  auto c_hold = std::make_unique<Context>();
+  c_hold->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c_hold->trans);
+  c_hold->trans->SetConnectedCallback(base::BindLambdaForTesting(
+      [&](const TransportInfo& info, CompletionOnceCallback callback) -> int {
+        if (!hold_paused) {
+          hold_paused = true;
+          resume_hold_connect = std::move(callback);
+          return ERR_IO_PENDING;
+        }
+        return OK;
+      }));
+  c_hold->result = c_hold->trans->Start(
+      &hold_request, c_hold->callback.callback(), NetLogWithSource());
+  ASSERT_EQ(ERR_IO_PENDING, c_hold->result);
+
+  auto c2 = std::make_unique<Context>();
+  c2->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c2->trans);
+  c2->result = c2->trans->Start(&anon_request, c2->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_EQ(ERR_IO_PENDING, c2->result);
+
+  ASSERT_NO_FATAL_FAILURE(
+      PauseAtCompressedMetadataWrite(c0.get(), disk_entry.get()));
+
+  // Complete `c1` (dooming the entry) and wait for `c_hold` to occupy
+  // `headers_transaction_`, leaving `c2` queued in `add_to_entry_queue_`.
+  std::move(resume_c1_connect).Run(OK);
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_EQ(304, c1->trans->GetResponseInfo()->headers->response_code());
+  c1->trans.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return hold_paused; }));
+  ASSERT_FALSE(c2->callback.have_result());
+
+  // Finish `c0`'s compressed write. `c2` must restart and hit the network
+  // instead of reading the doomed compressed entry.
+  disk_entry->ResumeDiskEntryOperation();
+  EXPECT_EQ(0, c0->callback.GetResult(c0->result));
+  c0->trans.reset();
+
+  // Discard detached `c_hold` so it does not issue a competing retry fetch.
+  c_hold->trans.reset();
+
+  ASSERT_THAT(c2->callback.GetResult(c2->result), IsOk());
+  EXPECT_FALSE(c2->trans->GetResponseInfo()->was_cached);
+  EXPECT_EQ(2, full_get_count);
+  auto [body2, rv2] = ReadBodyAndStatus(c2->trans.get());
+  EXPECT_EQ(0, rv2);
+  EXPECT_EQ(kCompressibleBody, body2);
+  c2->trans.reset();
+}
+
 #endif  // !defined(NET_DISABLE_ZSTD_COMPRESS)
 
 #endif  // !defined(NET_DISABLE_ZSTD)
+
+// Non-regression: when an uncompressed restricted prefetch is actively writing
+// to an entry, a concurrent main-frame navigation reusing it must still join
+// Writers and clear unused_since_prefetch and restricted_prefetch on disk.
+TEST_F(HttpCacheTest, UncompressedConcurrentRestrictedPrefetchClearsFlags) {
+  MockHttpCache cache;
+
+  ScopedMockTransaction transaction(kSimpleGET_Transaction);
+  transaction.response_headers = "Cache-Control: max-age=10000\n";
+  transaction.data = "0123456789abcdefghij";
+
+  MockHttpRequest prefetch_request(transaction);
+  prefetch_request.load_flags |=
+      LOAD_PREFETCH | LOAD_RESTRICTED_PREFETCH_FOR_MAIN_FRAME;
+
+  // Start transaction 0 (uncompressed restricted prefetch) and read only the
+  // first half so it remains an active writer in Writers.
+  auto c0 = std::make_unique<Context>();
+  c0->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c0->trans);
+  c0->result = c0->trans->Start(&prefetch_request, c0->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(10);
+  c0->result = c0->trans->Read(buf.get(), buf->size(), c0->callback.callback());
+  ASSERT_EQ(10, c0->callback.GetResult(c0->result));
+
+  // While c0 is still writing, start a concurrent main-frame reuse request.
+  MockHttpRequest reuse_request(transaction);
+  reuse_request.load_flags |= LOAD_CAN_USE_RESTRICTED_PREFETCH_FOR_MAIN_FRAME;
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result = c1->trans->Start(&reuse_request, c1->callback.callback(),
+                                NetLogWithSource());
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  EXPECT_TRUE(c1->trans->GetResponseInfo()->unused_since_prefetch);
+  EXPECT_TRUE(c1->trans->GetResponseInfo()->restricted_prefetch);
+  EXPECT_EQ(2, cache.GetCountWriterTransactions(prefetch_request.CacheKey()));
+
+  // Finish both transactions.
+  std::string rem0;
+  ASSERT_THAT(ReadTransaction(c0->trans.get(), &rem0), IsOk());
+  EXPECT_EQ("abcdefghij", rem0);
+  c0->trans.reset();
+
+  std::string body1;
+  ASSERT_THAT(ReadTransaction(c1->trans.get(), &body1), IsOk());
+  EXPECT_EQ("0123456789abcdefghij", body1);
+  c1->trans.reset();
+
+  EXPECT_EQ(1, cache.network_layer()->transaction_count());
+
+  // Stream 0 must have cleared both flags, allowing a subsequent normal
+  // request without LOAD_CAN_USE_RESTRICTED_PREFETCH_FOR_MAIN_FRAME to reuse
+  // the cached entry.
+  MockHttpRequest normal_request(transaction);
+  HttpResponseInfo response_info;
+  RunTransactionTestWithRequest(cache.http_cache(), transaction, normal_request,
+                                &response_info);
+  EXPECT_TRUE(response_info.was_cached);
+  EXPECT_FALSE(response_info.network_accessed);
+  EXPECT_FALSE(response_info.unused_since_prefetch);
+  EXPECT_FALSE(response_info.restricted_prefetch);
+  EXPECT_EQ(1, cache.network_layer()->transaction_count());
+}
+
+// Non-regression: concurrent sparse 206 range requests on an uncompressed
+// entry must still persist updated original_response_time to stream 0 while
+// another writer is active.
+TEST_F(HttpCacheRangeGetTest,
+       UncompressedConcurrentSparse206UpdatesOriginalResponseTime) {
+  base::SimpleTestClock clock;
+  MockHttpCache cache;
+  cache.http_cache()->SetClockForTesting(&clock);
+  cache.network_layer()->SetClock(&clock);
+  clock.Advance(base::Seconds(100));
+
+  ScopedMockTransaction transaction(kRangeGET_TransactionOK);
+
+  MockHttpRequest request1(transaction);
+  auto c0 = std::make_unique<Context>();
+  c0->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c0->trans);
+  c0->result =
+      c0->trans->Start(&request1, c0->callback.callback(), NetLogWithSource());
+  ASSERT_THAT(c0->callback.GetResult(c0->result), IsOk());
+  const base::Time response_time1 = c0->trans->GetResponseInfo()->response_time;
+
+  // Read 5 bytes so c0 remains active in Writers and the entry is sparse.
+  auto buffer = base::MakeRefCounted<IOBufferWithSize>(5);
+  c0->result = c0->trans->Read(buffer.get(), 5, c0->callback.callback());
+  ASSERT_EQ(5, c0->callback.GetResult(c0->result));
+  const std::string first_read(buffer->data(), 5);
+
+  // Advance clock and start concurrent range request while c0 is in Writers.
+  clock.Advance(base::Seconds(10));
+  transaction.request_headers = "Range: bytes = 30-39\r\n" EXTRA_HEADER;
+  MockHttpRequest request2(transaction);
+  auto c1 = std::make_unique<Context>();
+  c1->trans = cache.CreateTransaction();
+  ASSERT_TRUE(c1->trans);
+  c1->result =
+      c1->trans->Start(&request2, c1->callback.callback(), NetLogWithSource());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return cache.GetCountDoneHeadersQueue(request2.CacheKey()) == 1;
+  }));
+  ASSERT_TRUE(cache.IsWriterPresent(request2.CacheKey()));
+  ASSERT_EQ(2, cache.network_layer()->transaction_count());
+
+  // Confirm stream 0 already persisted c1's updated original_response_time
+  // while c0 is still active in Writers.
+  {
+    scoped_refptr<MockDiskEntry> disk_entry =
+        cache.disk_cache()->GetDiskEntryRef(request1.CacheKey());
+    ASSERT_TRUE(disk_entry);
+    HttpResponseInfo in_flight_info;
+    bool truncated = false;
+    ASSERT_TRUE(MockHttpCache::ReadResponseInfo(disk_entry.get(),
+                                                &in_flight_info, &truncated));
+    EXPECT_GT(in_flight_info.original_response_time, response_time1);
+  }
+
+  // Finish both range requests.
+  ReadRemainingAndVerifyTransaction(c0->trans.get(), first_read, transaction);
+  ASSERT_THAT(c1->callback.GetResult(c1->result), IsOk());
+  const base::Time response_time2 = c1->trans->GetResponseInfo()->response_time;
+  ASSERT_GT(response_time2, response_time1);
+  transaction.data = "rg: 30-39 ";
+  ReadAndVerifyTransaction(c1->trans.get(), transaction);
+  c0->trans.reset();
+  c1->trans.reset();
+
+  // No extra network transaction should have occurred from a spurious restart.
+  EXPECT_EQ(2, cache.network_layer()->transaction_count());
+
+  // Verify stream 0 persisted the updated original_response_time.
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_TRUE(cache.OpenBackendEntry(request1.CacheKey(), &entry));
+  disk_cache::ScopedEntryPtr closer(entry);
+  HttpResponseInfo cached_info;
+  bool truncated = false;
+  ASSERT_TRUE(MockHttpCache::ReadResponseInfo(entry, &cached_info, &truncated));
+  EXPECT_EQ(response_time2, cached_info.original_response_time);
+}
 
 TEST_F(HttpCacheTest, InvalidationFilterDomains) {
   AddScopedFeatureList().InitAndEnableFeature(

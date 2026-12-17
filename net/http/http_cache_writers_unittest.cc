@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -30,6 +31,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if !defined(NET_DISABLE_ZSTD_COMPRESS)
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
+#endif  // !defined(NET_DISABLE_ZSTD_COMPRESS)
+
 using net::test::IsError;
 using net::test::IsOk;
 
@@ -41,6 +48,13 @@ namespace {
 std::string GenerateCacheKey(const std::string_view url) {
   return base::StrCat({"1/0/", url});
 }
+
+#if !defined(NET_DISABLE_ZSTD_COMPRESS)
+constexpr std::string_view kCompressibleBody =
+    "The quick brown fox jumps over the lazy dog. "
+    "The quick brown fox jumps over the lazy dog. "
+    "The quick brown fox jumps over the lazy dog. ";
+#endif  // !defined(NET_DISABLE_ZSTD_COMPRESS)
 }  // namespace
 
 class WritersTest;
@@ -70,9 +84,20 @@ class TestHttpCache : public HttpCache {
                                  TransactionSet make_readers) override {
     done_writing_to_entry_count_ += 1;
     make_readers_size_ = make_readers.size();
+    last_done_writing_success_ = success;
+    last_done_writing_should_keep_entry_ = should_keep_entry;
   }
 
-  void WritersDoomEntryRestartTransactions(ActiveEntry* entry) override {}
+  void WritersDoomEntryRestartTransactions(ActiveEntry* entry) override {
+    doom_entry_count_ += 1;
+    if (on_doom_entry_callback_) {
+      std::move(on_doom_entry_callback_).Run();
+    }
+  }
+
+  void set_on_doom_entry_callback(base::OnceClosure callback) {
+    on_doom_entry_callback_ = std::move(callback);
+  }
 
   int WritersDoneWritingToEntryCount() const {
     return done_writing_to_entry_count_;
@@ -80,9 +105,21 @@ class TestHttpCache : public HttpCache {
 
   size_t MakeReadersSize() const { return make_readers_size_; }
 
+  bool LastDoneWritingSuccess() const { return last_done_writing_success_; }
+
+  bool LastDoneWritingShouldKeepEntry() const {
+    return last_done_writing_should_keep_entry_;
+  }
+
+  int DoomEntryCount() const { return doom_entry_count_; }
+
  private:
   int done_writing_to_entry_count_ = 0;
   size_t make_readers_size_ = 0u;
+  bool last_done_writing_success_ = false;
+  bool last_done_writing_should_keep_entry_ = false;
+  int doom_entry_count_ = 0;
+  base::OnceClosure on_doom_entry_callback_;
 };
 
 class WritersTest : public TestWithTaskEnvironment {
@@ -509,6 +546,11 @@ class WritersTest : public TestWithTaskEnvironment {
     return writers_->CanAddWriters(&parallel_writing_pattern_);
   }
 
+  void ResetWriters() {
+    entry_ = nullptr;
+    writers_.reset();
+  }
+
   ScopedMockTransaction scoped_transaction_;
   MockHttpCache cache_;
   std::unique_ptr<HttpCache::Writers> writers_;
@@ -848,5 +890,160 @@ TEST_F(WritersTest, ContentEncodingShouldNotTruncate) {
   EXPECT_FALSE(ShouldTruncate());
   EXPECT_FALSE(ShouldKeepEntry());
 }
+
+#if !defined(NET_DISABLE_ZSTD_COMPRESS)
+// Removing the sole writer with success=true while compression is active must
+// still mark the entry unsuccessful and doom it so unfinalized compressed data
+// is never preserved without metadata.
+TEST_F(WritersTest, RemoveTransactionWithSuccessWhileCompressingDoomsEntry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kHttpCacheZstdCompression,
+                                 features::kHttpCacheZstdDecompression},
+                                {});
+
+  scoped_transaction_.did_use_shared_dictionary = true;
+  scoped_transaction_.response_headers = "Cache-Control: max-age=10000\n";
+  scoped_transaction_.data = kCompressibleBody;
+  request_ = MockHttpRequest(scoped_transaction_);
+
+  CreateWritersAddTransaction();
+  TestHttpCacheTransaction* transaction = transactions_.front().get();
+
+  TestCompletionCallback callback;
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(64);
+  int rv =
+      writers_->Read(buf.get(), buf->size(), callback.callback(), transaction);
+  ASSERT_EQ(64, callback.GetResult(rv));
+  ASSERT_TRUE(writers_->compressing_for_cache());
+
+  writers_->RemoveTransaction(transaction, /*success=*/true);
+
+  EXPECT_EQ(1, test_cache_.WritersDoneWritingToEntryCount());
+  EXPECT_FALSE(test_cache_.LastDoneWritingSuccess());
+  EXPECT_FALSE(test_cache_.LastDoneWritingShouldKeepEntry());
+}
+
+// StopCaching(keep_entry=true) during CACHE_WRITE_COMPRESSED_METADATA (when
+// compressor_ has already been reset to null while compressing_for_cache_ is
+// still true) must still force doom and finish without promoting readers.
+TEST_F(WritersTest, StopCachingDuringCompressedMetadataWriteDoomsEntry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kHttpCacheZstdCompression,
+                                 features::kHttpCacheZstdDecompression},
+                                {});
+
+  scoped_transaction_.did_use_shared_dictionary = true;
+  scoped_transaction_.response_headers = "Cache-Control: max-age=10000\n";
+  scoped_transaction_.data = kCompressibleBody;
+  request_ = MockHttpRequest(scoped_transaction_);
+
+  CreateWritersAddTransaction();
+  TestHttpCacheTransaction* transaction = transactions_.front().get();
+
+  TestCompletionCallback callback;
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(512);
+  int rv =
+      writers_->Read(buf.get(), buf->size(), callback.callback(), transaction);
+  ASSERT_EQ(static_cast<int>(kCompressibleBody.size()), callback.GetResult(rv));
+  ASSERT_TRUE(writers_->compressing_for_cache());
+
+  MockDiskEntry* mock_entry = static_cast<MockDiskEntry*>(disk_entry_);
+  mock_entry->SetDefer(MockDiskEntry::DEFER_WRITE);
+
+  TestCompletionCallback eof_callback;
+  rv = writers_->Read(buf.get(), buf->size(), eof_callback.callback(),
+                      transaction);
+  ASSERT_EQ(ERR_IO_PENDING, rv);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return mock_entry->HasDeferredOperation(); }));
+
+  // Resume finalize body write and defer the metadata write (index 0).
+  mock_entry->ResumeDiskEntryOperation();
+  mock_entry->SetDefer(MockDiskEntry::DEFER_WRITE);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return mock_entry->HasDeferredOperation() || eof_callback.have_result();
+  }));
+  ASSERT_FALSE(eof_callback.have_result());
+  ASSERT_GT(disk_entry_->GetDataSize(0), 0);
+
+  // StopCaching(true) during metadata write must still doom the entry.
+  EXPECT_TRUE(writers_->StopCaching(/*keep_entry=*/true));
+  EXPECT_FALSE(ShouldKeepEntry());
+  EXPECT_EQ(1, test_cache_.DoomEntryCount());
+
+  // Complete the deferred metadata write and verify Writers finishes with
+  // success=false and should_keep_entry=false.
+  mock_entry->ResumeDiskEntryOperation();
+  EXPECT_EQ(0, eof_callback.WaitForResult());
+  EXPECT_EQ(1, test_cache_.WritersDoneWritingToEntryCount());
+  EXPECT_FALSE(test_cache_.LastDoneWritingSuccess());
+  EXPECT_FALSE(test_cache_.LastDoneWritingShouldKeepEntry());
+}
+
+// StopCaching(keep_entry=true) while compressing must remain safe if
+// WritersDoomEntryRestartTransactions synchronously destroys `writers_`.
+TEST_F(WritersTest, StopCachingWhileCompressingReentrantDestructionSafe) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kHttpCacheZstdCompression,
+                                 features::kHttpCacheZstdDecompression},
+                                {});
+
+  scoped_transaction_.did_use_shared_dictionary = true;
+  scoped_transaction_.response_headers = "Cache-Control: max-age=10000\n";
+  scoped_transaction_.data = kCompressibleBody;
+  request_ = MockHttpRequest(scoped_transaction_);
+
+  CreateWritersAddTransaction();
+  TestHttpCacheTransaction* transaction = transactions_.front().get();
+
+  TestCompletionCallback callback;
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(512);
+  int rv =
+      writers_->Read(buf.get(), buf->size(), callback.callback(), transaction);
+  ASSERT_EQ(static_cast<int>(kCompressibleBody.size()), callback.GetResult(rv));
+  ASSERT_TRUE(writers_->compressing_for_cache());
+
+  test_cache_.set_on_doom_entry_callback(
+      base::BindOnce(&WritersTest::ResetWriters, base::Unretained(this)));
+
+  EXPECT_TRUE(writers_->StopCaching(/*keep_entry=*/true));
+  EXPECT_EQ(nullptr, writers_);
+  EXPECT_EQ(1, test_cache_.DoomEntryCount());
+}
+
+// OnCacheWriteFailure() must remain safe if WritersDoomEntryRestartTransactions
+// synchronously destroys `writers_` during an async cache write failure.
+TEST_F(WritersTest, OnCacheWriteFailureReentrantDestructionSafe) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kHttpCacheZstdCompression,
+                                 features::kHttpCacheZstdDecompression},
+                                {});
+
+  scoped_transaction_.did_use_shared_dictionary = true;
+  scoped_transaction_.response_headers = "Cache-Control: max-age=10000\n";
+  scoped_transaction_.data = kCompressibleBody;
+  request_ = MockHttpRequest(scoped_transaction_);
+
+  CreateWritersAddTransaction();
+  TestHttpCacheTransaction* transaction = transactions_.front().get();
+
+  // Trigger a zstd compression limit failure (ERR_CACHE_WRITE_FAILURE) inside
+  // DoCacheWriteData -> DoCacheWriteDataComplete -> OnCacheWriteFailure while
+  // WritersDoomEntryRestartTransactions synchronously destroys `writers_`.
+  test_cache_.set_compression_max_size_for_testing(64);
+  test_cache_.set_on_doom_entry_callback(
+      base::BindOnce(&WritersTest::ResetWriters, base::Unretained(this)));
+
+  TestCompletionCallback callback;
+  auto buf = base::MakeRefCounted<IOBufferWithSize>(512);
+  int rv =
+      writers_->Read(buf.get(), buf->size(), callback.callback(), transaction);
+  EXPECT_EQ(ERR_IO_PENDING, rv);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return writers_ == nullptr; }));
+
+  EXPECT_EQ(nullptr, writers_);
+  EXPECT_EQ(1, test_cache_.DoomEntryCount());
+}
+#endif  // !defined(NET_DISABLE_ZSTD_COMPRESS)
 
 }  // namespace net
