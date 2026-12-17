@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/version.h"
 #include "media/cdm/cenc_utils.h"
 #include "third_party/widevine/cdm/widevine_cdm_common.h"
@@ -36,6 +37,14 @@ bool WidevineDrmDelegateAndroid::SupportsRawCencInitData(
     const base::Version& cdm_version) const {
   return cdm_version.IsValid() &&
          cdm_version >= base::Version(kMinRawCencInitDataCdmVersion);
+}
+
+bool WidevineDrmDelegateAndroid::ShouldUseGetKeyRequestForUpdate(
+    base::span<const uint8_t> response) const {
+  // Players may pass concatenated ISO BMFF 'pssh' box(es) (e.g. embedded
+  // keys in the PSSH to support key rotation) to MediaKeySession.update().
+  std::vector<uint8_t> ignored_pssh_data;
+  return media::GetPsshData(response, GetUUID(), &ignored_pssh_data);
 }
 
 bool WidevineDrmDelegateAndroid::OnCreateSession(

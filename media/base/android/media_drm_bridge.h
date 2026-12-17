@@ -356,6 +356,10 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
                            ProvisionAfterDestroyedWhileProvisioning_Widevine);
   FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
+                           PsshUpdate_RejectedBeforeKeysLoaded);
+  FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
+                           PsshUpdate_NotifiesAdditionalUsableKeyOnlyOnResolve);
+  FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
                            SupportsRawCencInitData_CachesPerInstance);
   FRIEND_TEST_ALL_PREFIXES(
       MediaDrmBridgeTest,
@@ -413,6 +417,13 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   // Called on the |task_runner_| when there is additional usable key.
   void OnHasAdditionalUsableKey();
 
+  // Routes UpdateSession() using |delegate| (when present), handling raw PSSH
+  // updates via MediaDrm.getKeyRequest().
+  void UpdateSessionInternal(const MediaDrmBridgeDelegate* delegate,
+                             const std::string& session_id,
+                             const std::vector<uint8_t>& response,
+                             std::unique_ptr<SimpleCdmPromise> promise);
+
   // Converts `last_create_error_` to `CreateCdmStatus` using
   // `security_level_`. Returns `CreateCdmStatus::kSuccess` if no create error
   // was recorded.
@@ -469,6 +480,15 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // Cached result of SupportsRawCencInitData() for this MediaDrm instance.
   std::optional<bool> supports_raw_cenc_init_data_;
+
+  // Sessions whose keys MediaDrm has reported as usable. PSSH updates before
+  // a session's initial license loads are rejected with INVALID_STATE_ERROR.
+  base::flat_set<std::string> sessions_with_keys_;
+
+  // Promise IDs for in-flight PSSH UpdateSession() calls. MediaDrm doesn't
+  // fire a key status change when a PSSH update loads embedded keys, so
+  // ResolvePromise() notifies waiting decoders via OnHasAdditionalUsableKey().
+  base::flat_set<uint32_t> pending_pssh_update_promises_;
 
   // Error recorded when creating MediaDrmBridge Java object or completing its
   // initialization. Only set on failure.

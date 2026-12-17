@@ -36,6 +36,7 @@
 #include "media/base/android/media_drm_bridge_client.h"
 #include "media/base/android/media_drm_bridge_delegate.h"
 #include "media/base/cdm_key_information.h"
+#include "media/base/cdm_promise.h"
 #include "media/base/logging_override_if_enabled.h"
 #include "media/base/media_drm_key_type.h"
 #include "media/base/media_switches.h"
@@ -593,15 +594,10 @@ void MediaDrmBridge::UpdateSession(const std::string& session_id,
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(2) << __func__;
 
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_response =
-      base::android::ToJavaByteArray(env, response);
-  ScopedJavaLocalRef<jbyteArray> j_session_id =
-      ToJavaByteArray(env, session_id);
-  uint32_t promise_id =
-      cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
-  Java_MediaDrmBridge_updateSession(env, j_media_drm_, j_session_id, j_response,
-                                    promise_id);
+  MediaDrmBridgeClient* client = GetMediaDrmBridgeClient();
+  MediaDrmBridgeDelegate* delegate =
+      client ? client->GetMediaDrmBridgeDelegate(scheme_uuid_) : nullptr;
+  UpdateSessionInternal(delegate, session_id, response, std::move(promise));
 }
 
 void MediaDrmBridge::CloseSession(const std::string& session_id,
@@ -702,6 +698,13 @@ void MediaDrmBridge::Unprovision() {
 
 void MediaDrmBridge::ResolvePromise(uint32_t promise_id) {
   DVLOG(2) << __func__;
+  if (pending_pssh_update_promises_.erase(promise_id)) {
+    // MediaDrm doesn't fire a key status change when a PSSH update loads
+    // embedded keys, so notify waiting decoders once the promise resolves.
+    task_runner_->PostTask(
+        FROM_HERE, base::BindOnce(&MediaDrmBridge::OnHasAdditionalUsableKey,
+                                  weak_factory_.GetWeakPtr()));
+  }
   cdm_promise_adapter_.ResolvePromise(promise_id);
 }
 
@@ -723,6 +726,7 @@ void MediaDrmBridge::RejectPromise(uint32_t promise_id,
                                    MediaDrmSystemCode system_code,
                                    const std::string& error_message) {
   DVLOG(2) << __func__;
+  pending_pssh_update_promises_.erase(promise_id);
   cdm_promise_adapter_.RejectPromise(promise_id, exception_code,
                                      base::checked_cast<uint32_t>(system_code),
                                      error_message);
@@ -921,6 +925,7 @@ void MediaDrmBridge::OnSessionClosed(JNIEnv* env,
   DVLOG(2) << __func__;
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
+  sessions_with_keys_.erase(session_id);
   task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(
@@ -963,6 +968,13 @@ void MediaDrmBridge::OnSessionKeysChange(
 
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
+  if (is_key_release) {
+    sessions_with_keys_.erase(session_id);
+  } else if (std::ranges::any_of(cdm_keys_info, [](const auto& key_info) {
+               return key_info->status == CdmKeyInformation::USABLE;
+             })) {
+    sessions_with_keys_.insert(session_id);
+  }
   task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(session_keys_change_cb_, std::move(session_id),
@@ -1170,6 +1182,41 @@ void MediaDrmBridge::ProcessProvisionResponse(bool success,
 
   Java_MediaDrmBridge_processProvisionResponse(env, j_media_drm_, success,
                                                j_response);
+}
+
+void MediaDrmBridge::UpdateSessionInternal(
+    const MediaDrmBridgeDelegate* delegate,
+    const std::string& session_id,
+    const std::vector<uint8_t>& response,
+    std::unique_ptr<SimpleCdmPromise> promise) {
+  DCHECK(task_runner_->BelongsToCurrentThread());
+
+  const bool is_pssh = SupportsRawCencInitData(delegate) &&
+                       delegate->ShouldUseGetKeyRequestForUpdate(response);
+  if (is_pssh && !sessions_with_keys_.contains(session_id)) {
+    uint32_t promise_id =
+        cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
+    // Reject PSSH updates before the session's initial license has loaded to
+    // keep behavior consistent across platforms and avoid calling
+    // MediaDrm.getKeyRequest() on uninitialized sessions.
+    RejectPromise(promise_id, CdmPromise::Exception::INVALID_STATE_ERROR,
+                  MediaDrmSystemCode::ILLEGAL_STATE,
+                  "PSSH update received before session keys loaded.");
+    return;
+  }
+
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jbyteArray> j_response =
+      base::android::ToJavaByteArray(env, response);
+  ScopedJavaLocalRef<jbyteArray> j_session_id =
+      ToJavaByteArray(env, session_id);
+  uint32_t promise_id =
+      cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
+  if (is_pssh) {
+    pending_pssh_update_promises_.insert(promise_id);
+  }
+  Java_MediaDrmBridge_updateSession(env, j_media_drm_, j_session_id, j_response,
+                                    is_pssh, promise_id);
 }
 
 void MediaDrmBridge::OnHasAdditionalUsableKey() {

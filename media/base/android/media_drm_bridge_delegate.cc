@@ -5,6 +5,7 @@
 #include "media/base/android/media_drm_bridge_delegate.h"
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/version.h"
 
 namespace media {
@@ -17,6 +18,11 @@ MediaDrmBridgeDelegate::~MediaDrmBridgeDelegate() {
 
 bool MediaDrmBridgeDelegate::SupportsRawCencInitData(
     const base::Version& cdm_version) const {
+  return false;
+}
+
+bool MediaDrmBridgeDelegate::ShouldUseGetKeyRequestForUpdate(
+    base::span<const uint8_t> response) const {
   return false;
 }
 

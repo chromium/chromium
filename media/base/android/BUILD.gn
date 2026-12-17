@@ -212,6 +212,7 @@ if (is_android) {
       "java/src/test/org/chromium/media/CommunicationDeviceListenerTest.java",
       "java/src/test/org/chromium/media/MediaCodecBridgeBuilderTest.java",
       "java/src/test/org/chromium/media/MediaCodecUtilTest.java",
+      "java/src/test/org/chromium/media/MediaDrmBridgeTest.java",
       "java/src/test/org/chromium/media/MediaDrmSessionManagerTest.java",
       "java/src/test/org/chromium/media/MediaFormatBuilderTest.java",
     ]

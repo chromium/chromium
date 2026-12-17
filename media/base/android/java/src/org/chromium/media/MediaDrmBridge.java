@@ -11,6 +11,8 @@ import android.media.MediaCrypto;
 import android.media.MediaDrm;
 import android.os.Build;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
@@ -77,6 +79,9 @@ public class MediaDrmBridge {
     private static final String SESSION_SHARING = "sessionSharing";
     private static final String ENABLE = "enable";
     private static final long INVALID_NATIVE_MEDIA_DRM_BRIDGE = 0;
+
+    // ConvertInitDataType() in media_drm_bridge.cc maps EmeInitDataType::CENC to "video/mp4".
+    private static final String CENC_MIME_TYPE = "video/mp4";
 
     // See http://dashif.org/identifiers/content_protection/ for Scheme UUIDs for different Key
     // systems.
@@ -249,6 +254,24 @@ public class MediaDrmBridge {
 
     private boolean isWidevine() {
         return mKeySystemUuid.equals(WIDEVINE_UUID);
+    }
+
+    @VisibleForTesting
+    MediaDrmBridge(
+            MediaDrm mediaDrm,
+            UUID keySystemUuid,
+            int securityLevel,
+            long nativeMediaDrmBridge,
+            MediaDrmStorageBridge storage,
+            SessionId mediaCryptoSession) {
+        mKeySystemUuid = keySystemUuid;
+        mSecurityLevel = securityLevel;
+        mMediaDrm = mediaDrm;
+        mRequiresMediaCrypto = true;
+        mNativeMediaDrmBridge = nativeMediaDrmBridge;
+        mStorage = storage;
+        mSessionManager = new MediaDrmSessionManager(mStorage);
+        mMediaCryptoSession = mediaCryptoSession;
     }
 
     private MediaDrmBridge(
@@ -908,7 +931,8 @@ public class MediaDrmBridge {
      * @param optionalParameters Additional data to pass to getKeyRequest.
      * @param promiseId Promise ID for this call.
      */
-    private void createSession(
+    @VisibleForTesting
+    void createSession(
             byte[] initData,
             String mime,
             int keyType,
@@ -1061,11 +1085,14 @@ public class MediaDrmBridge {
      * Update a session with response.
      *
      * @param emeSessionId Reference ID of session to be updated.
-     * @param response Response data from the server.
+     * @param response Response data from the server, or raw PSSH boxes when {@code isPssh} is true.
+     * @param isPssh Whether {@code response} carries raw PSSH boxes to pass to
+     *     MediaDrm.getKeyRequest() instead of MediaDrm.provideKeyResponse().
      * @param promiseId Promise ID of this call.
      */
     @CalledByNative
-    private void updateSession(byte[] emeSessionId, byte[] response, final long promiseId) {
+    @VisibleForTesting
+    void updateSession(byte[] emeSessionId, byte[] response, boolean isPssh, final long promiseId) {
         if (mMediaDrm == null) {
             onPromiseRejected(
                     promiseId,
@@ -1084,19 +1111,24 @@ public class MediaDrmBridge {
             return;
         }
 
+        SessionInfo sessionInfo = mSessionManager.get(sessionId);
+        if (sessionInfo == null) {
+            assert false; // Should never happen.
+            onPromiseRejected(
+                    promiseId,
+                    MediaDrmSystemCode.INVALID_SESSION_ID,
+                    "Internal error: No info for session: " + sessionId);
+            return;
+        }
+
+        if (isPssh) {
+            updateSessionWithPssh(sessionId, sessionInfo, response, promiseId);
+            return;
+        }
+
         Log.i(TAG, "updateSession(%s)", sessionId);
         int systemCode = MediaDrmSystemCode.UPDATE_FAILED;
         try {
-            SessionInfo sessionInfo = mSessionManager.get(sessionId);
-            if (sessionInfo == null) {
-                assert false; // Should never happen.
-                onPromiseRejected(
-                        promiseId,
-                        MediaDrmSystemCode.INVALID_SESSION_ID,
-                        "Internal error: No info for session: " + sessionId);
-                return;
-            }
-
             boolean isKeyRelease = sessionInfo.keyType() == MediaDrm.KEY_TYPE_RELEASE;
 
             byte[] keySetId = null;
@@ -1137,6 +1169,43 @@ public class MediaDrmBridge {
             systemCode = MediaDrmSystemCode.UPDATE_FAILED;
         }
         onPromiseRejected(promiseId, systemCode, "Update session failed.");
+    }
+
+    /**
+     * Update a session with raw PSSH boxes via MediaDrm.getKeyRequest() (e.g. for embedded keys in
+     * the PSSH to support key rotation).
+     */
+    private void updateSessionWithPssh(
+            SessionId sessionId, SessionInfo sessionInfo, byte[] psshData, final long promiseId) {
+        if (sessionInfo.keyType() == MediaDrm.KEY_TYPE_RELEASE) {
+            onPromiseRejected(
+                    promiseId,
+                    MediaDrmSystemCode.ILLEGAL_STATE,
+                    "Cannot update session with PSSH while releasing.");
+            return;
+        }
+
+        if (!CENC_MIME_TYPE.equals(sessionInfo.mimeType())) {
+            onPromiseRejected(
+                    promiseId,
+                    MediaDrmSystemCode.ILLEGAL_STATE,
+                    "PSSH update requires a CENC session.");
+            return;
+        }
+
+        Log.i(TAG, "updateSessionWithPssh(%s)", sessionId);
+        MediaDrm.KeyRequest request =
+                getKeyRequest(
+                        sessionId, psshData, sessionInfo.mimeType(), sessionInfo.keyType(), null);
+        if (request == null || request.getRequestType() != MediaDrm.KeyRequest.REQUEST_TYPE_NONE) {
+            onPromiseRejected(
+                    promiseId,
+                    MediaDrmSystemCode.GET_KEY_REQUEST_FAILED,
+                    "Failed to process PSSH in updateSession.");
+            return;
+        }
+
+        onPromiseResolved(promiseId);
     }
 
     /** Load persistent license from storage. */
@@ -1255,7 +1324,8 @@ public class MediaDrmBridge {
      * release response.
      */
     @CalledByNative
-    private void removeSession(byte[] emeId, final long promiseId) {
+    @VisibleForTesting
+    void removeSession(byte[] emeId, final long promiseId) {
         SessionId sessionId = getSessionIdByEmeId(emeId);
         if (sessionId == null) {
             onPromiseRejected(

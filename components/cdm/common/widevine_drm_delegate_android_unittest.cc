@@ -160,4 +160,29 @@ TEST(WidevineDrmDelegateAndroidTest, OnCreateSession_ValidatesInitData) {
   EXPECT_TRUE(init_data_out.empty());
 }
 
+TEST(WidevineDrmDelegateAndroidTest,
+     ShouldUseGetKeyRequestForUpdate_DistinguishesPsshFromLicenseResponse) {
+  WidevineDrmDelegateAndroid delegate;
+
+  const std::vector<uint8_t> matching_pssh =
+      BuildPsshBox(kWidevineUuid, {0x12, 0x04, 0x01, 0x02, 0x03, 0x04});
+  const std::vector<uint8_t> other_pssh =
+      BuildPsshBox(kOtherSystemId, {0xaa, 0xbb});
+  const std::vector<uint8_t> multi_pssh = Concat(other_pssh, matching_pssh);
+
+  // Valid PSSH box(es) for this key system should route to getKeyRequest().
+  EXPECT_TRUE(delegate.ShouldUseGetKeyRequestForUpdate(matching_pssh));
+  EXPECT_TRUE(delegate.ShouldUseGetKeyRequestForUpdate(multi_pssh));
+
+  // Standard license responses, other key system PSSH boxes, empty spans, and
+  // malformed boxes must continue using provideKeyResponse().
+  const std::vector<uint8_t> license_response = {
+      0x08, 0x01, 0x12, 0x08, 0xde, 0xad, 0xbe, 0xef, 0x01, 0x02, 0x03, 0x04};
+  EXPECT_FALSE(delegate.ShouldUseGetKeyRequestForUpdate(license_response));
+  EXPECT_FALSE(delegate.ShouldUseGetKeyRequestForUpdate(other_pssh));
+  EXPECT_FALSE(delegate.ShouldUseGetKeyRequestForUpdate({}));
+  EXPECT_FALSE(delegate.ShouldUseGetKeyRequestForUpdate(
+      std::vector<uint8_t>{0x00, 0x01}));
+}
+
 }  // namespace cdm

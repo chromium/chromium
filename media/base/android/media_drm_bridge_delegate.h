@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/version.h"
 #include "media/base/android/media_drm_bridge_client.h"
 #include "media/base/eme_constants.h"
@@ -32,9 +33,16 @@ class MEDIA_EXPORT MediaDrmBridgeDelegate {
   virtual const UUID GetUUID() const = 0;
 
   // Returns whether this delegate supports passing raw CENC initData
-  // (concatenated 'pssh' boxes) directly to MediaDrm in CreateSession,
-  // given the platform CDM's |cdm_version|.
+  // (concatenated 'pssh' boxes) directly to MediaDrm in CreateSession and
+  // UpdateSession, given the platform CDM's |cdm_version|.
   virtual bool SupportsRawCencInitData(const base::Version& cdm_version) const;
+
+  // Returns whether UpdateSession should route |response| to
+  // MediaDrm.getKeyRequest() instead of MediaDrm.provideKeyResponse() (used
+  // when |response| carries raw 'pssh' box(es) with embedded keys for key
+  // rotation). Only called when SupportsRawCencInitData() returns true.
+  virtual bool ShouldUseGetKeyRequestForUpdate(
+      base::span<const uint8_t> response) const;
 
   // Invoked from CreateSession.
   // If |init_data_out| is filled, it replaces |init_data| to send to the
