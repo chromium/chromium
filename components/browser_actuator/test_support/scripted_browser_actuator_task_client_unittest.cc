@@ -60,7 +60,8 @@ class ScriptedBrowserActuatorTaskClientTest : public testing::Test {
   }
 
   void Start(ScriptedBrowserActuatorTaskClient& client) {
-    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer_);
+    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer_,
+                     {});
   }
 
   // Runs the tasks that are due now, without advancing to the idle timeout.
@@ -294,7 +295,8 @@ TEST_F(ScriptedBrowserActuatorTaskClientTest, EveryNamedScenarioCompletes) {
         .WillOnce(testing::SaveArg<0>(&actual_result));
 
     ScriptedBrowserActuatorTaskClient client(*scenario);
-    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer);
+    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer,
+                     {});
     task_environment_.FastForwardUntilNoTasksRemain();
 
     EXPECT_TRUE(client.fake().is_completed());
@@ -308,6 +310,32 @@ TEST_F(ScriptedBrowserActuatorTaskClientTest, EveryNamedScenarioCompletes) {
 TEST_F(ScriptedBrowserActuatorTaskClientTest, UnknownScenarioName) {
   EXPECT_FALSE(
       ScriptedBrowserActuatorTaskClient::GetScenario("no-such-scenario"));
+}
+
+TEST_F(ScriptedBrowserActuatorTaskClientTest, ForwardsStartTaskOptionsToFake) {
+  ScriptedBrowserActuatorTaskClient default_client(
+      Scenario{Step::TaskCompleted(CompletionStatus::kSucceeded)});
+  Start(default_client);
+  EXPECT_EQ(default_client.fake().start_options(),
+            BrowserActuatorTaskClient::StartTaskOptions{
+                .execution_mode =
+                    BrowserActuatorTaskClient::ExecutionMode::kUnspecified});
+  EXPECT_CALL(observer_,
+              OnTaskCompleted(HasStatus(CompletionStatus::kSucceeded)));
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  ScriptedBrowserActuatorTaskClient headed_client(
+      Scenario{Step::TaskCompleted(CompletionStatus::kSucceeded)});
+  headed_client.StartTask(
+      UseCase::kAutoPasswordChange, MakePayload(), &observer_,
+      {.execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeaded});
+  EXPECT_EQ(
+      headed_client.fake().start_options(),
+      BrowserActuatorTaskClient::StartTaskOptions{
+          .execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeaded});
+  EXPECT_CALL(observer_,
+              OnTaskCompleted(HasStatus(CompletionStatus::kSucceeded)));
+  task_environment_.FastForwardUntilNoTasksRemain();
 }
 
 }  // namespace

@@ -40,13 +40,15 @@ void FakeBrowserActuatorTaskClient::SetIdleTimeout(
 void FakeBrowserActuatorTaskClient::StartTask(
     UseCase use_case,
     const google::protobuf::MessageLite& feature_payload,
-    Observer* observer) {
+    Observer* observer,
+    StartTaskOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!start_task_called()) << "StartTask() is valid once.";
   CHECK(observer);
 
   observer_ = observer;
   use_case_ = use_case;
+  start_options_ = options;
   feature_payload_type_url_ =
       base::StrCat({"type.googleapis.com/", feature_payload.GetTypeName()});
   serialized_feature_payload_ = feature_payload.SerializeAsString();
@@ -131,6 +133,12 @@ std::optional<BrowserActuatorTaskClient::UseCase>
 FakeBrowserActuatorTaskClient::use_case() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return use_case_;
+}
+
+std::optional<BrowserActuatorTaskClient::StartTaskOptions>
+FakeBrowserActuatorTaskClient::start_options() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return start_options_;
 }
 
 const std::string& FakeBrowserActuatorTaskClient::feature_payload_type_url()

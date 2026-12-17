@@ -53,7 +53,8 @@ class FakeBrowserActuatorTaskClientTest : public testing::Test {
   }
 
   void Start(FakeBrowserActuatorTaskClient& client) {
-    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer_);
+    client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer_,
+                     {});
   }
 
   // Runs the tasks that are due now, without advancing to the idle timeout.
@@ -68,17 +69,42 @@ TEST_F(FakeBrowserActuatorTaskClientTest, RecordsStartTaskArguments) {
   FakeBrowserActuatorTaskClient client;
   EXPECT_FALSE(client.start_task_called());
   EXPECT_EQ(client.use_case(), std::nullopt);
+  EXPECT_EQ(client.start_options(), std::nullopt);
 
   Start(client);
 
   EXPECT_TRUE(client.start_task_called());
   EXPECT_EQ(client.use_case(), UseCase::kAutoPasswordChange);
+  EXPECT_EQ(client.start_options(),
+            BrowserActuatorTaskClient::StartTaskOptions{
+                .execution_mode =
+                    BrowserActuatorTaskClient::ExecutionMode::kUnspecified});
   EXPECT_EQ(
       client.feature_payload_type_url(),
       "type.googleapis.com/browser_actuator.AutoPasswordChangeTaskPayload");
   EXPECT_EQ(client.serialized_feature_payload(),
             MakePayload().SerializeAsString());
   EXPECT_FALSE(client.is_completed());
+}
+
+TEST_F(FakeBrowserActuatorTaskClientTest, RecordsStartTaskOptions) {
+  FakeBrowserActuatorTaskClient headed_client;
+  headed_client.StartTask(
+      UseCase::kAutoPasswordChange, MakePayload(), &observer_,
+      {.execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeaded});
+  EXPECT_EQ(
+      headed_client.start_options(),
+      BrowserActuatorTaskClient::StartTaskOptions{
+          .execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeaded});
+
+  FakeBrowserActuatorTaskClient headless_client;
+  headless_client.StartTask(
+      UseCase::kAutoPasswordChange, MakePayload(), &observer_,
+      {.execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeadless});
+  EXPECT_EQ(headless_client.start_options(),
+            BrowserActuatorTaskClient::StartTaskOptions{
+                .execution_mode =
+                    BrowserActuatorTaskClient::ExecutionMode::kHeadless});
 }
 
 TEST_F(FakeBrowserActuatorTaskClientTest, ManualStartWorklogAndCompletion) {

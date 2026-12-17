@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_BROWSER_ACTUATOR_INTERNAL_BROWSER_ACTUATOR_TASK_CLIENT_IMPL_H_
 #define COMPONENTS_BROWSER_ACTUATOR_INTERNAL_BROWSER_ACTUATOR_TASK_CLIENT_IMPL_H_
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -89,7 +90,8 @@ class BrowserActuatorTaskClientImpl
   // BrowserActuatorTaskClient:
   void StartTask(UseCase use_case,
                  const google::protobuf::MessageLite& payload,
-                 BrowserActuatorTaskClient::Observer* observer) override;
+                 BrowserActuatorTaskClient::Observer* observer,
+                 StartTaskOptions options) override;
   void Cancel() override;
 
   // TaskIngressEventDelegate:
@@ -132,11 +134,8 @@ class BrowserActuatorTaskClientImpl
   State state_ GUARDED_BY_CONTEXT(sequence_checker_) = State::kIdle;
   bool start_task_called_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   std::string session_id_ GUARDED_BY_CONTEXT(sequence_checker_);
-  UseCase use_case_ GUARDED_BY_CONTEXT(sequence_checker_) =
-      UseCase::kAutoPasswordChange;
-  std::string type_url_ GUARDED_BY_CONTEXT(sequence_checker_);
-  std::string payload_ GUARDED_BY_CONTEXT(sequence_checker_);
-  std::string client_id_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::optional<TaskIngressUpstreamPayload> start_payload_
+      GUARDED_BY_CONTEXT(sequence_checker_);
   raw_ptr<BrowserActuatorTaskClient::Observer> observer_
       GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
   bool has_active_session_ GUARDED_BY_CONTEXT(sequence_checker_) = false;

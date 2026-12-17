@@ -84,7 +84,8 @@ class ScriptedBrowserActuatorTaskClient : public BrowserActuatorTaskClient {
   // BrowserActuatorTaskClient:
   void StartTask(UseCase use_case,
                  const google::protobuf::MessageLite& feature_payload,
-                 Observer* observer) override;
+                 Observer* observer,
+                 StartTaskOptions options) override;
   void Cancel() override;
 
   // Stops the scenario and forwards `SimulateShutdown()` to the inner fake.

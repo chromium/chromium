@@ -62,6 +62,19 @@ TaskUseCase ToProtoTaskUseCase(BrowserActuatorTaskClient::UseCase use_case) {
   NOTREACHED();
 }
 
+TaskExecutionMode ToProtoTaskExecutionMode(
+    BrowserActuatorTaskClient::ExecutionMode execution_mode) {
+  switch (execution_mode) {
+    case BrowserActuatorTaskClient::ExecutionMode::kUnspecified:
+      return TASK_EXECUTION_MODE_UNSPECIFIED;
+    case BrowserActuatorTaskClient::ExecutionMode::kHeaded:
+      return TASK_EXECUTION_MODE_HEADED;
+    case BrowserActuatorTaskClient::ExecutionMode::kHeadless:
+      return TASK_EXECUTION_MODE_HEADLESS;
+  }
+  NOTREACHED();
+}
+
 std::string_view FeaturePayloadTypeUrlPrefix(
     BrowserActuatorTaskClient::UseCase use_case) {
   switch (use_case) {
@@ -161,7 +174,8 @@ BrowserActuatorTaskClientImpl::~BrowserActuatorTaskClientImpl() {
 void BrowserActuatorTaskClientImpl::StartTask(
     UseCase use_case,
     const google::protobuf::MessageLite& payload,
-    BrowserActuatorTaskClient::Observer* observer) {
+    BrowserActuatorTaskClient::Observer* observer,
+    StartTaskOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!start_task_called_);
   start_task_called_ = true;
@@ -174,17 +188,21 @@ void BrowserActuatorTaskClientImpl::StartTask(
     return;
   }
   CHECK_EQ(state_, State::kIdle);
-  client_id_ = device_id_provider_.Run();
-  if (client_id_.empty()) {
+  std::string client_id = device_id_provider_.Run();
+  if (client_id.empty()) {
     state_ = State::kDone;
     NotifyTaskCompleted(
         {CompletionStatus::kFailed, "Sync device ID is unavailable"});
     return;
   }
-  use_case_ = use_case;
   PackedPayload packed = PackFeaturePayload(use_case, payload);
-  type_url_ = std::move(packed.type_url);
-  payload_ = std::move(packed.value);
+  TaskIngressUpstreamPayload& upstream = start_payload_.emplace();
+  StartTaskCommand* cmd = upstream.mutable_start_task();
+  cmd->set_use_case(ToProtoTaskUseCase(use_case));
+  cmd->mutable_feature_payload()->set_type_url(std::move(packed.type_url));
+  cmd->mutable_feature_payload()->set_value(std::move(packed.value));
+  cmd->set_client_id(std::move(client_id));
+  cmd->set_execution_mode(ToProtoTaskExecutionMode(options.execution_mode));
   start_retries_remaining_ = std::max(0, kTaskIngressMaxStartRetries.Get());
   transient_retry_count_ = 0;
   current_session_had_transient_error_ = false;
@@ -195,19 +213,14 @@ void BrowserActuatorTaskClientImpl::StartTask(
 void BrowserActuatorTaskClientImpl::SendStartRequest() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(transport_service_);
+  CHECK(start_payload_.has_value());
   state_ = State::kStarting;
   if (handler_factory_) {
     handler_factory_->RegisterSessionClient(session_id_,
                                             weak_ptr_factory_.GetWeakPtr());
   }
-  TaskIngressUpstreamPayload payload;
-  StartTaskCommand* cmd = payload.mutable_start_task();
-  cmd->set_use_case(ToProtoTaskUseCase(use_case_));
-  cmd->mutable_feature_payload()->set_type_url(type_url_);
-  cmd->mutable_feature_payload()->set_value(payload_);
-  cmd->set_client_id(client_id_);
   pending_session_ = transport_service_->StartClientSession(
-      session_id_, stream_transport::PayloadType::kTaskIngress, payload,
+      session_id_, stream_transport::PayloadType::kTaskIngress, *start_payload_,
       base::BindOnce(&BrowserActuatorTaskClientImpl::OnSessionStarted,
                      weak_ptr_factory_.GetWeakPtr()));
 }
@@ -385,9 +398,7 @@ const std::string& BrowserActuatorTaskClientImpl::session_id() const {
 
 void BrowserActuatorTaskClientImpl::ClearStartupBuffers() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  type_url_ = {};
-  payload_ = {};
-  client_id_ = {};
+  start_payload_.reset();
 }
 
 void BrowserActuatorTaskClientImpl::StopAllTimers() {

@@ -183,9 +183,10 @@ ScriptedBrowserActuatorTaskClient::~ScriptedBrowserActuatorTaskClient() {
 void ScriptedBrowserActuatorTaskClient::StartTask(
     UseCase use_case,
     const google::protobuf::MessageLite& feature_payload,
-    Observer* observer) {
+    Observer* observer,
+    StartTaskOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  fake_.StartTask(use_case, feature_payload, observer);
+  fake_.StartTask(use_case, feature_payload, observer, options);
   ScheduleNextStep();
 }
 

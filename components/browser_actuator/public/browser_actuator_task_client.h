@@ -19,6 +19,17 @@ class BrowserActuatorTaskClient {
  public:
   enum class UseCase { kAutoPasswordChange };
   enum class CompletionStatus { kSucceeded, kFailed, kCancelled };
+  // Visibility mode requested by the client for newly created task surfaces.
+  // `kUnspecified` lets the server apply the use case's default mode.
+  enum class ExecutionMode { kUnspecified, kHeaded, kHeadless };
+
+  // Optional parameters for `StartTask()`.
+  struct StartTaskOptions {
+    friend bool operator==(const StartTaskOptions&,
+                           const StartTaskOptions&) = default;
+
+    ExecutionMode execution_mode = ExecutionMode::kUnspecified;
+  };
 
   // Final outcome and diagnostic details of an executed task.
   struct Result {
@@ -75,7 +86,8 @@ class BrowserActuatorTaskClient {
   // inside `StartTask()`, `Cancel()`, or `~BrowserActuatorTaskClient()`.
   virtual void StartTask(UseCase use_case,
                          const google::protobuf::MessageLite& feature_payload,
-                         Observer* observer) = 0;
+                         Observer* observer,
+                         StartTaskOptions options) = 0;
 
   // Cancels an ongoing task, resulting in an asynchronous `OnTaskCompleted()`
   // call with `CompletionStatus::kCancelled`.

@@ -279,7 +279,7 @@ TEST_F(AgentBrowserServiceFactoryTest,
   payload.set_domain("example.com");
   client_with_guid->StartTask(
       BrowserActuatorTaskClient::UseCase::kAutoPasswordChange, payload,
-      &observer);
+      &observer, {});
   EXPECT_EQ(recording_transport->start_count(), 1);
 
   TaskIngressUpstreamPayload upstream;
@@ -305,7 +305,7 @@ TEST_F(AgentBrowserServiceFactoryTest,
       });
   client_without_guid->StartTask(
       BrowserActuatorTaskClient::UseCase::kAutoPasswordChange, payload,
-      &observer);
+      &observer, {});
   EXPECT_EQ(recording_transport->start_count(), 1);
   run_loop.Run();
 }
@@ -400,7 +400,8 @@ TEST_F(AgentBrowserServiceFactoryTest,
   payload.set_domain("example.com");
   task_client->StartTask(
       BrowserActuatorTaskClient::UseCase::kAutoPasswordChange, payload,
-      observer.get());
+      observer.get(),
+      {.execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeadless});
 
   profile.reset();
   observer.reset();

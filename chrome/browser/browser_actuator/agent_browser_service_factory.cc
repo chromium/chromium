@@ -185,8 +185,9 @@ class ScopedFakeTaskClientFactory {
     // BrowserActuatorTaskClient:
     void StartTask(UseCase use_case,
                    const google::protobuf::MessageLite& feature_payload,
-                   Observer* observer) override {
-      client_.StartTask(use_case, feature_payload, observer);
+                   Observer* observer,
+                   StartTaskOptions options) override {
+      client_.StartTask(use_case, feature_payload, observer, options);
     }
     void Cancel() override { client_.Cancel(); }
 
