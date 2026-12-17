@@ -20,7 +20,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/web_distiller/content/browser/distiller_javascript_utils.h"
 #include "components/web_distiller/content/browser/test/test_util.h"
@@ -429,13 +428,7 @@ class TestDistillerPageWebContents : public DistillerPageWebContents {
   base::WeakPtrFactory<TestDistillerPageWebContents> test_weak_factory_{this};
 };
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_BasicDistillationWorks DISABLED_BasicDistillationWorks
-#else
-#define MAYBE_BasicDistillationWorks BasicDistillationWorks
-#endif
-IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_BasicDistillationWorks) {
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, BasicDistillationWorks) {
   DistillerPageWebContents distiller_page(
       shell()->web_contents()->GetBrowserContext(),
       shell()->web_contents()->GetContainerBounds().size(),
@@ -457,13 +450,7 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
               Not(HasSubstr("questionable content")));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_HandlesRelativeLinks DISABLED_HandlesRelativeLinks
-#else
-#define MAYBE_HandlesRelativeLinks HandlesRelativeLinks
-#endif
-IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_HandlesRelativeLinks) {
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, HandlesRelativeLinks) {
   DistillerPageWebContents distiller_page(
       shell()->web_contents()->GetBrowserContext(),
       shell()->web_contents()->GetContainerBounds().size(),
@@ -486,13 +473,7 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
               HasSubstr("href=\"http://www.google.com/absolutelink.html\""));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_HandlesRelativeImages DISABLED_HandlesRelativeImages
-#else
-#define MAYBE_HandlesRelativeImages HandlesRelativeImages
-#endif
-IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_HandlesRelativeImages) {
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, HandlesRelativeImages) {
   DistillerPageWebContents distiller_page(
       shell()->web_contents()->GetBrowserContext(),
       shell()->web_contents()->GetContainerBounds().size(),
@@ -515,13 +496,7 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
               HasSubstr("src=\"http://www.google.com/absoluteimage.png\""));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_HandlesRelativeVideos DISABLED_HandlesRelativeVideos
-#else
-#define MAYBE_HandlesRelativeVideos HandlesRelativeVideos
-#endif
-IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_HandlesRelativeVideos) {
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, HandlesRelativeVideos) {
   DistillerPageWebContents distiller_page(
       shell()->web_contents()->GetBrowserContext(),
       shell()->web_contents()->GetContainerBounds().size(),
@@ -544,13 +519,7 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
               HasSubstr("src=\"http://www.google.com/absolute_video.ogg\""));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_VisibilityDetection DISABLED_VisibilityDetection
-#else
-#define MAYBE_VisibilityDetection VisibilityDetection
-#endif
-IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_VisibilityDetection) {
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, VisibilityDetection) {
   DistillerPageWebContents distiller_page(
       shell()->web_contents()->GetBrowserContext(),
       shell()->web_contents()->GetContainerBounds().size(),
@@ -702,14 +671,8 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, HandlesShadowDOM) {
   EXPECT_THAT(html, Not(HasSubstr("Unslotted sidebar navigation links")));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DistillerContentsIgnoreRedirects \
-  DISABLED_DistillerContentsIgnoreRedirects
-#else
-#define MAYBE_DistillerContentsIgnoreRedirects DistillerContentsIgnoreRedirects
-#endif
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_DistillerContentsIgnoreRedirects) {
+                       DistillerContentsIgnoreRedirects) {
   GURL article_url(embedded_test_server()->GetURL(kSimpleArticlePath));
   std::string redirect_path = "/server-redirect?" + article_url.spec();
 
@@ -806,14 +769,8 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
   EXPECT_THAT(distiller_result_->html(), HasSubstr("Lorem ipsum"));
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_UsingCurrentWebContentsWrongUrl \
-  DISABLED_UsingCurrentWebContentsWrongUrl
-#else
-#define MAYBE_UsingCurrentWebContentsWrongUrl UsingCurrentWebContentsWrongUrl
-#endif
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_UsingCurrentWebContentsWrongUrl) {
+                       UsingCurrentWebContentsWrongUrl) {
   std::string url("/bogus");
   bool expect_new_web_contents = false;
   bool wait_for_document_loaded = true;
@@ -822,15 +779,8 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
   EXPECT_EQ("", distiller_result_->title());
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_UsingCurrentWebContentsNotFinishedLoadingYet \
-  DISABLED_UsingCurrentWebContentsNotFinishedLoadingYet
-#else
-#define MAYBE_UsingCurrentWebContentsNotFinishedLoadingYet \
-  UsingCurrentWebContentsNotFinishedLoadingYet
-#endif
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_UsingCurrentWebContentsNotFinishedLoadingYet) {
+                       UsingCurrentWebContentsNotFinishedLoadingYet) {
   std::string url(kSimpleArticlePath);
   bool expect_new_web_contents = false;
   bool wait_for_document_loaded = false;
@@ -839,15 +789,8 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
   EXPECT_EQ("Test Page Title", distiller_result_->title());
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_UsingCurrentWebContentsReadyForDistillation \
-  DISABLED_UsingCurrentWebContentsReadyForDistillation
-#else
-#define MAYBE_UsingCurrentWebContentsReadyForDistillation \
-  UsingCurrentWebContentsReadyForDistillation
-#endif
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_UsingCurrentWebContentsReadyForDistillation) {
+                       UsingCurrentWebContentsReadyForDistillation) {
   std::string url(kSimpleArticlePath);
   bool expect_new_web_contents = false;
   bool wait_for_document_loaded = true;
@@ -992,15 +935,8 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
   EXPECT_EQ("", distiller_result_->title());
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PageDestroyedBeforeFinishDistillation \
-  DISABLED_PageDestroyedBeforeFinishDistillation
-#else
-#define MAYBE_PageDestroyedBeforeFinishDistillation \
-  PageDestroyedBeforeFinishDistillation
-#endif
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
-                       MAYBE_PageDestroyedBeforeFinishDistillation) {
+                       PageDestroyedBeforeFinishDistillation) {
   content::WebContents* current_web_contents = shell()->web_contents();
 
   base::RunLoop url_loaded_runner;
