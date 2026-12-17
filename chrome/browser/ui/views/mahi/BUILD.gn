@@ -71,14 +71,17 @@ source_set("unit_tests") {
   ]
   deps = [
     ":mahi",
+    "//ash:test_support",
     "//base",
+    "//chrome/browser:global_features",
     "//chrome/browser/ash/mahi/web_contents/test_support",
     "//chrome/browser/ui/ash/editor_menu:utils",
     "//chrome/browser/ui/ash/read_write_cards",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/views",
     "//chromeos/components/mahi/public/cpp",
     "//chromeos/resources:strings",
+    "//components/application_locale_storage",
     "//testing/gtest",
     "//ui/events:test_support",
     "//ui/views",

@@ -274,8 +274,12 @@ source_set("unit_tests") {
     ":save_address_profile_view",
     ":update_address_profile_view",
     "//base/i18n:language_tag",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
     "//components/application_locale_storage",
+    "//components/autofill/core/browser:test_support",
+    "//components/prefs:test_support",
+    "//content/test:test_support",
   ]
 }
 

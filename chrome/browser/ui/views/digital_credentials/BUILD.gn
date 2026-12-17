@@ -47,8 +47,9 @@ if (!is_android) {
       "//base/test:test_support",
       "//chrome/browser:chrome_content_browser_client",
       "//chrome/browser/digital_credentials",
-      "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_path_utils",
+      "//chrome/test/base:in_process_browser_test",
+      "//chrome/test/base:ui_test_utils",
       "//device/bluetooth:mocks",
       "//ui/events:test_support",
     ]

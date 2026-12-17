@@ -100,8 +100,10 @@ if (is_win || use_dbus) {
     sources = []
     deps = [
       ":status_icons",
+      "//base/test:test_support",
       "//chrome/browser/status_icons",
-      "//chrome/test:test_support",
+      "//chrome/test/views",
+      "//content/test:test_support",
       "//testing/gtest",
       "//ui/gfx",
       "//ui/views:test_support",
@@ -113,7 +115,10 @@ if (is_win || use_dbus) {
         "status_tray_win_unittest.cc",
       ]
       deps += [
+        "//base/test:test_config",
+        "//base/test:test_support",
         "//ui/display",
+        "//ui/gfx:test_support",
         "//ui/gfx/geometry",
       ]
     }
