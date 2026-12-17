@@ -381,6 +381,8 @@ ReadAnythingContentsWrapper ReadAnythingController::GetOrCreateWebUIWrapper(
 #if BUILDFLAG(ENABLE_PRINTING)
     // Lets Immersive Reading Mode print this `WebContents`. Printing and print
     // attribution are attached once, for the `WebContents`'s whole lifetime.
+    // This `WebContents` never outlives `tab_`, so it is never printed
+    // without a tab to attribute the print to.
     if (features::IsImmersiveReadAnythingPrintEnabled()) {
       printing::InitializePrintingForWebContents(
           web_ui_wrapper_->web_contents());

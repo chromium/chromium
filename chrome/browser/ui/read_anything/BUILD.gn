@@ -240,6 +240,13 @@ source_set("browser_tests") {
     if (enterprise_cloud_content_analysis) {
       deps += [ "//chrome/browser/enterprise/connectors/test:test_support" ]
     }
+    if (enterprise_watermark) {
+      deps += [
+        "//components/enterprise/watermarking",
+        "//components/enterprise/watermarking/content",
+        "//skia",
+      ]
+    }
     if (is_chromeos) {
       deps += [
         "//chrome/browser/ash/policy/dlp",

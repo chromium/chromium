@@ -30,6 +30,7 @@
 #if BUILDFLAG(ENTERPRISE_WATERMARK)
 #include "components/enterprise/watermarking/content/watermark_text_container.h"  // nogncheck
 #include "components/enterprise/watermarking/mojom/watermark.mojom.h"  // nogncheck
+#include "components/printing/browser/print_attribution.h"
 #endif
 
 namespace printing {
@@ -373,11 +374,13 @@ mojom::PrintCompositor* PrintCompositeClient::CreateCompositeRequest(
   compositor_->SetUserAgent(user_agent_);
 
 #if BUILDFLAG(ENTERPRISE_WATERMARK)
-  auto* watermark_text_container =
-      enterprise_watermark::WatermarkTextContainer::FromWebContents(
-          web_contents());
-  if (watermark_text_container) {
-    compositor_->SetWatermarkBlock(watermark_text_container->Serialize());
+  if (content::WebContents* watermark_source =
+          GetPrintAttributionContents(*web_contents())) {
+    if (auto* watermark_text_container =
+            enterprise_watermark::WatermarkTextContainer::FromWebContents(
+                watermark_source)) {
+      compositor_->SetWatermarkBlock(watermark_text_container->Serialize());
+    }
   }
 #endif
   return compositor_.get();
