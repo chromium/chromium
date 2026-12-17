@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -2100,6 +2102,97 @@ TEST_F(SpareRenderProcessHostShardUnitTest, GlobalLimitOverride) {
       CreateForUrl(browser_context(), GURL("http://b.com"));
   EXPECT_NE(si1->GetOrCreateProcessForTesting(),
             si2->GetOrCreateProcessForTesting());
+}
+
+TEST_F(RenderProcessHostUnitTest, CreateBlockedHandleOverlapping) {
+  std::vector<bool> notifications;
+  MockRenderProcessHost rph(browser_context());
+  base::CallbackListSubscription subscription =
+      rph.RegisterBlockStateChangedCallback(base::BindRepeating(
+          [](std::vector<bool>* out, bool blocked) { out->push_back(blocked); },
+          &notifications));
+
+  EXPECT_FALSE(rph.IsBlocked());
+
+  {
+    base::ScopedClosureRunner handle1 = rph.CreateBlockedHandle();
+    EXPECT_TRUE(rph.IsBlocked());
+    EXPECT_THAT(notifications, testing::ElementsAre(true));
+
+    {
+      base::ScopedClosureRunner handle2 = rph.CreateBlockedHandle();
+      EXPECT_TRUE(rph.IsBlocked());
+      EXPECT_THAT(notifications, testing::ElementsAre(true));
+
+      handle1.RunAndReset();
+      EXPECT_TRUE(rph.IsBlocked());
+      EXPECT_THAT(notifications, testing::ElementsAre(true));
+    }
+
+    EXPECT_FALSE(rph.IsBlocked());
+    EXPECT_THAT(notifications, testing::ElementsAre(true, false));
+  }
+}
+
+TEST_F(RenderProcessHostUnitTest, CreateBlockedHandleOutlivesHost) {
+  base::ScopedClosureRunner dangling_handle;
+  {
+    MockRenderProcessHost rph(browser_context());
+    dangling_handle = rph.CreateBlockedHandle();
+    EXPECT_TRUE(rph.IsBlocked());
+  }
+  dangling_handle.RunAndReset();
+}
+
+TEST_F(RenderProcessHostUnitTest, CreateBlockedHandleResetOnSimulatedExit) {
+  std::vector<bool> notifications;
+  MockRenderProcessHost rph(browser_context());
+  base::CallbackListSubscription subscription =
+      rph.RegisterBlockStateChangedCallback(base::BindRepeating(
+          [](std::vector<bool>* out, bool blocked) { out->push_back(blocked); },
+          &notifications));
+
+  base::ScopedClosureRunner stale_handle = rph.CreateBlockedHandle();
+  EXPECT_TRUE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true));
+
+  rph.SimulateRenderProcessExit(base::TERMINATION_STATUS_PROCESS_CRASHED, 0);
+  EXPECT_FALSE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false));
+
+  stale_handle.RunAndReset();
+  EXPECT_FALSE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false));
+
+  base::ScopedClosureRunner fresh_handle = rph.CreateBlockedHandle();
+  EXPECT_TRUE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false, true));
+  fresh_handle.RunAndReset();
+  EXPECT_FALSE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false, true, false));
+}
+
+TEST_F(RenderProcessHostUnitTest,
+       CreateBlockedHandleReentrantExitDuringNotify) {
+  std::vector<bool> notifications;
+  MockRenderProcessHost rph(browser_context());
+  base::CallbackListSubscription subscription =
+      rph.RegisterBlockStateChangedCallback(
+          base::BindLambdaForTesting([&](bool blocked) {
+            notifications.push_back(blocked);
+            if (blocked) {
+              rph.SimulateRenderProcessExit(
+                  base::TERMINATION_STATUS_PROCESS_CRASHED, 0);
+            }
+          }));
+
+  base::ScopedClosureRunner handle = rph.CreateBlockedHandle();
+  EXPECT_FALSE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false));
+
+  handle.RunAndReset();
+  EXPECT_FALSE(rph.IsBlocked());
+  EXPECT_THAT(notifications, testing::ElementsAre(true, false));
 }
 
 }  // namespace content

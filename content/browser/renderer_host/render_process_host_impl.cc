@@ -23,6 +23,7 @@
 #include "base/base_switches.h"
 #include "base/byte_size.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/clang_profiling_buildflags.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
@@ -38,6 +39,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -4523,18 +4525,31 @@ bool RenderProcessHostImpl::IsDeletingSoon() {
   return deleting_soon_;
 }
 
-void RenderProcessHostImpl::SetBlocked(bool blocked) {
-  if (blocked == is_blocked_)
-    return;
+base::ScopedClosureRunner RenderProcessHostImpl::CreateBlockedHandle() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  // Construct the handle before notifying observers so that a re-entrant
+  // `ResetIPC()` during `Notify(true)` invalidates it cleanly.
+  base::ScopedClosureRunner handle(
+      base::BindOnce(&RenderProcessHostImpl::DecrementBlockedCount,
+                     instance_weak_factory_.GetWeakPtr()));
+  if (++blocked_count_ == 1) {
+    MaybeNotifyVizOfRendererBlockStateChanged(true);
+    blocked_state_changed_callback_list_.Notify(true);
+  }
+  return handle;
+}
 
-  is_blocked_ = blocked;
-
-  MaybeNotifyVizOfRendererBlockStateChanged(blocked);
-  blocked_state_changed_callback_list_.Notify(blocked);
+void RenderProcessHostImpl::DecrementBlockedCount() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK_GT(blocked_count_, 0u);
+  if (--blocked_count_ == 0) {
+    MaybeNotifyVizOfRendererBlockStateChanged(false);
+    blocked_state_changed_callback_list_.Notify(false);
+  }
 }
 
 bool RenderProcessHostImpl::IsBlocked() {
-  return is_blocked_;
+  return blocked_count_ > 0;
 }
 
 void RenderProcessHostImpl::PauseSocketManagerForRenderFrameHost(
@@ -6138,6 +6153,12 @@ void RenderProcessHostImpl::ResetIPC() {
 
   instance_weak_factory_.InvalidateWeakPtrs();
   pending_fast_shutdown_for_non_live_rfhs_ = false;
+
+  if (blocked_count_ > 0) {
+    blocked_count_ = 0;
+    MaybeNotifyVizOfRendererBlockStateChanged(false);
+    blocked_state_changed_callback_list_.Notify(false);
+  }
 
   // It's important not to wait for the DeleteTask to delete the channel
   // proxy. Kill it off now. That way, in case the profile is going away, the

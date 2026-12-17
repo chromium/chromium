@@ -7980,13 +7980,13 @@ void RenderFrameHostImpl::RunJavaScriptDialog(
 
   // While a JS message dialog is showing, tabs in the same process shouldn't
   // process input events.
-  GetProcess()->SetBlocked(true);
+  base::ScopedClosureRunner process_block = GetProcess()->CreateBlockedHandle();
 
   delegate_->RunJavaScriptDialog(
       this, message, default_prompt, dialog_type,
       disable_third_party_subframe_suppresion,
       base::BindOnce(&RenderFrameHostImpl::JavaScriptDialogClosed,
-                     weak_ptr_factory_.GetWeakPtr(),
+                     weak_ptr_factory_.GetWeakPtr(), std::move(process_block),
                      std::move(ipc_response_callback)));
 }
 
@@ -8056,7 +8056,7 @@ void RenderFrameHostImpl::RunBeforeUnloadConfirm(
 
   // While a JS beforeunload dialog is showing, tabs in the same process
   // shouldn't process input events.
-  GetProcess()->SetBlocked(true);
+  base::ScopedClosureRunner process_block = GetProcess()->CreateBlockedHandle();
 
   // The beforeunload dialog for this frame may have been triggered by a
   // browser-side request to this frame or a frame up in the frame hierarchy.
@@ -8091,9 +8091,10 @@ void RenderFrameHostImpl::RunBeforeUnloadConfirm(
       },
       weak_ptr_factory_.GetWeakPtr(), form_edit_scope, user_edit_scope,
       std::move(ipc_response_callback));
-  auto dialog_closed_callback = base::BindOnce(
-      &RenderFrameHostImpl::JavaScriptDialogClosed,
-      weak_ptr_factory_.GetWeakPtr(), std::move(ipc_callback_wrapper));
+  auto dialog_closed_callback =
+      base::BindOnce(&RenderFrameHostImpl::JavaScriptDialogClosed,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(process_block),
+                     std::move(ipc_callback_wrapper));
 
   delegate_->RunBeforeUnloadConfirm(this, is_reload,
                                     std::move(dialog_closed_callback));
@@ -13437,10 +13438,11 @@ void RenderFrameHostImpl::AdvanceFocus(blink::mojom::FocusType type,
 }
 
 void RenderFrameHostImpl::JavaScriptDialogClosed(
+    base::ScopedClosureRunner process_block,
     JavaScriptDialogCallback dialog_closed_callback,
     bool success,
     const std::u16string& user_input) {
-  GetProcess()->SetBlocked(false);
+  process_block.RunAndReset();
   std::move(dialog_closed_callback).Run(success, user_input);
   // If executing as part of beforeunload event handling, there may have been
   // timers stopped in this frame or a frame up in the frame hierarchy. Restart

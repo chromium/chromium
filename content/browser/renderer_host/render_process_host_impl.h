@@ -120,6 +120,7 @@ namespace base {
 class CommandLine;
 class PersistentMemoryAllocator;
 class ReadOnlySharedMemoryRegion;
+class ScopedClosureRunner;
 #if BUILDFLAG(IS_ANDROID)
 namespace android {
 enum class ChildBindingState;
@@ -283,7 +284,7 @@ class CONTENT_EXPORT RenderProcessHostImpl
   base::SafeRef<RenderProcessHost> GetSafeRef() const override;
   bool IsInitializedAndNotDead() override;
   bool IsDeletingSoon() override;
-  void SetBlocked(bool blocked) override;
+  base::ScopedClosureRunner CreateBlockedHandle() override;
   bool IsBlocked() override;
   base::CallbackListSubscription RegisterBlockStateChangedCallback(
       const BlockStateChangedCallback& cb) override;
@@ -1401,6 +1402,9 @@ class CONTENT_EXPORT RenderProcessHostImpl
 
   bool ShouldPauseChannelUntilProcessLaunched();
 
+  // Decrements `blocked_count_` and notifies observers when it reaches zero.
+  void DecrementBlockedCount();
+
   mojo::OutgoingInvitation mojo_invitation_;
 
   // These cover mutually-exclusive cases. While keep-alive is time-based,
@@ -1538,9 +1542,9 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // Note: There may be frame-level disablers not tracked here.
   bool sudden_termination_allowed_ = true;
 
-  // Set to true if this process is blocked and shouldn't be sent input events.
-  // The checking of this actually happens in the RenderWidgetHost.
-  bool is_blocked_ = false;
+  // Incremented while this process is blocked and shouldn't be sent input
+  // events. The checking of this actually happens in the RenderWidgetHost.
+  size_t blocked_count_ = 0;
 
   // The clients who want to know when the blocked state has changed.
   BlockStateChangedCallbackList blocked_state_changed_callback_list_;

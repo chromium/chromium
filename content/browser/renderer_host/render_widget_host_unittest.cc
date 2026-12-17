@@ -15,6 +15,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -170,11 +171,6 @@ class RenderWidgetHostProcess : public MockRenderProcessHost {
   ~RenderWidgetHostProcess() override {}
 
   bool IsInitializedAndNotDead() override { return true; }
-  void SetBlocked(bool blocked) override { is_blocked_ = blocked; }
-  bool IsBlocked() override { return is_blocked_; }
-
- private:
-  bool is_blocked_ = false;
 };
 
 // TestView --------------------------------------------------------------------
@@ -2523,7 +2519,7 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnUnconsumedEscapeKeyDown) {
 TEST_F(RenderWidgetHostTest,
        DismissUnboundedSurfaceOnUnforwardedEscapeKeyDown) {
   view_->set_has_active_unbounded_surface(true);
-  process_->SetBlocked(true);
+  base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
 
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
   EXPECT_TRUE(host_->mock_render_input_router()
@@ -2538,8 +2534,6 @@ TEST_F(RenderWidgetHostTest,
                   ->GetAndResetDispatchedMessages()
                   .empty());
   EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
-
-  process_->SetBlocked(false);
 }
 
 // If the renderer becomes unresponsive before it acks an Escape keydown sent
@@ -2998,7 +2992,7 @@ TEST_F(RenderWidgetHostTest,
 
   BlockingOwnerDelegate blocking_owner_delegate(host_.get());
   host_->set_owner_delegate(&blocking_owner_delegate);
-  process_->SetBlocked(true);
+  base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
 
   bool key_press_listener_called = false;
   auto listener =
@@ -3061,7 +3055,7 @@ TEST_F(RenderWidgetHostTest,
 TEST_F(RenderWidgetHostTest, BlockedProcessChildFramePreHandlesKeyboardEvent) {
   host_->SetupForInputRouterTest();
   host_->set_owner_delegate(nullptr);
-  process_->SetBlocked(true);
+  base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
 
   input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
                                     WebInputEvent::kNoModifiers,
@@ -3109,7 +3103,7 @@ TEST_F(RenderWidgetHostTest, DelegateIgnoreInputSkipsPreHandleKeyboardEvent) {
 TEST_F(RenderWidgetHostTest,
        BlockedProcessDestructionDuringPreHandleKeyboardEvent) {
   host_->SetupForInputRouterTest();
-  process_->SetBlocked(true);
+  base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
   delegate_->set_prehandle_keyboard_event(false);
   delegate_->set_prehandle_keyboard_event_closure(
       base::BindLambdaForTesting([this]() {
@@ -3127,10 +3121,10 @@ TEST_F(RenderWidgetHostTest,
 TEST_F(RenderWidgetHostTest,
        BlockedProcessReentrantUnblockDoesNotForwardKeyboardEvent) {
   host_->SetupForInputRouterTest();
-  process_->SetBlocked(true);
+  base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
   delegate_->set_prehandle_keyboard_event(false);
   delegate_->set_prehandle_keyboard_event_closure(
-      base::BindLambdaForTesting([this]() { process_->SetBlocked(false); }));
+      base::BindLambdaForTesting([&]() { blocked_handle.RunAndReset(); }));
 
   input::NativeWebKeyboardEvent esc(WebInputEvent::Type::kRawKeyDown,
                                     WebInputEvent::kNoModifiers,

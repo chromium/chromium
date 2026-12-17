@@ -3978,4 +3978,69 @@ IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
   EXPECT_TRUE(WaitForLoadStop(popup->web_contents()));
 }
 
+IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
+                       BlockedHandleResetOnProcessDiedAndReuse) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  RenderProcessHost* rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+
+  host_destructions_ = 0;
+  process_exits_ = 0;
+
+  std::vector<bool> block_states;
+  base::CallbackListSubscription subscription =
+      rph->RegisterBlockStateChangedCallback(
+          base::BindRepeating([](std::vector<bool>* states,
+                                 bool blocked) { states->push_back(blocked); },
+                              &block_states));
+
+  base::ScopedClosureRunner stale_handle = rph->CreateBlockedHandle();
+  EXPECT_TRUE(rph->IsBlocked());
+  EXPECT_EQ(block_states, std::vector<bool>({true}));
+
+  // Crash the renderer process while the blocked handle is still live.
+  mojo::Remote<mojom::TestService> service;
+  rph->BindReceiver(service.BindNewPipeAndPassReceiver());
+  base::RunLoop run_loop;
+  SetProcessExitCallback(rph, run_loop.QuitClosure());
+  {
+    ScopedAllowRendererCrashes scoped_allow_renderer_crashes(rph);
+    service->DoSomething(base::DoNothing());
+    run_loop.Run();
+  }
+
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+  EXPECT_FALSE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false}));
+
+  // Reload to reuse `rph` and drop the pre-crash handle. The process must
+  // remain unblocked and overlapping fresh handles must keep it blocked until
+  // both are released (even out of order).
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  EXPECT_EQ(rph, shell()->web_contents()->GetPrimaryMainFrame()->GetProcess());
+  stale_handle.RunAndReset();
+  EXPECT_FALSE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false}));
+
+  base::ScopedClosureRunner fresh_handle1 = rph->CreateBlockedHandle();
+  EXPECT_TRUE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false, true}));
+
+  base::ScopedClosureRunner fresh_handle2 = rph->CreateBlockedHandle();
+  EXPECT_TRUE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false, true}));
+
+  fresh_handle1.RunAndReset();
+  EXPECT_TRUE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false, true}));
+
+  fresh_handle2.RunAndReset();
+  EXPECT_FALSE(rph->IsBlocked());
+  EXPECT_EQ(block_states, (std::vector<bool>{true, false, true, false}));
+}
+
 }  // namespace content

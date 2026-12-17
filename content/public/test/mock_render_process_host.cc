@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/lazy_instance.h"
@@ -111,6 +112,7 @@ void MockRenderProcessHost::SimulateRenderProcessExit(
     int exit_code) {
   has_connection_ = false;
   renderer_variations_configuration_.reset();
+  ResetBlockedState();
   ChildProcessTerminationInfo termination_info;
   termination_info.status = status;
   termination_info.exit_code = exit_code;
@@ -340,16 +342,41 @@ bool MockRenderProcessHost::IsDeletingSoon() {
   return deletion_callback_called_;
 }
 
-void MockRenderProcessHost::SetBlocked(bool blocked) {}
+base::ScopedClosureRunner MockRenderProcessHost::CreateBlockedHandle() {
+  // Construct the handle before notifying observers so that a re-entrant
+  // `SimulateRenderProcessExit()` during `Notify(true)` invalidates it cleanly.
+  base::ScopedClosureRunner handle(
+      base::BindOnce(&MockRenderProcessHost::DecrementBlockedCount,
+                     blocked_handle_weak_ptr_factory_.GetWeakPtr()));
+  if (++blocked_count_ == 1) {
+    blocked_state_changed_callback_list_.Notify(true);
+  }
+  return handle;
+}
+
+void MockRenderProcessHost::DecrementBlockedCount() {
+  CHECK_GT(blocked_count_, 0u);
+  if (--blocked_count_ == 0) {
+    blocked_state_changed_callback_list_.Notify(false);
+  }
+}
+
+void MockRenderProcessHost::ResetBlockedState() {
+  blocked_handle_weak_ptr_factory_.InvalidateWeakPtrs();
+  if (blocked_count_ > 0) {
+    blocked_count_ = 0;
+    blocked_state_changed_callback_list_.Notify(false);
+  }
+}
 
 bool MockRenderProcessHost::IsBlocked() {
-  return false;
+  return blocked_count_ > 0;
 }
 
 base::CallbackListSubscription
 MockRenderProcessHost::RegisterBlockStateChangedCallback(
     const BlockStateChangedCallback& cb) {
-  return {};
+  return blocked_state_changed_callback_list_.Add(cb);
 }
 
 void MockRenderProcessHost::Cleanup() {
@@ -381,6 +408,7 @@ void MockRenderProcessHost::Cleanup() {
     RenderProcessHostImpl::UnregisterHost(GetID());
     has_connection_ = false;
     deletion_callback_called_ = true;
+    ResetBlockedState();
   }
 }
 

@@ -550,11 +550,9 @@ void PrintViewManager::SetupScriptedPrintPreview(
   print_preview_state_ = SCRIPTED_PREVIEW;
   map[rph] = base::BindOnce(&OnScriptedPrintPreviewReply, std::move(callback));
   scripted_print_preview_rph_ = rph;
-  CHECK(!scripted_print_preview_rph_set_blocked_, base::NotFatalUntil::M162);
-  if (!scripted_print_preview_rph_->IsBlocked()) {
-    scripted_print_preview_rph_->SetBlocked(true);
-    scripted_print_preview_rph_set_blocked_ = true;
-  }
+  CHECK(!scripted_print_preview_rph_block_, base::NotFatalUntil::M162);
+  scripted_print_preview_rph_block_ =
+      scripted_print_preview_rph_->CreateBlockedHandle();
 }
 
 void PrintViewManager::ShowScriptedPrintPreview() {
@@ -706,10 +704,7 @@ void PrintViewManager::SetAccessibilityTree(
 }
 
 void PrintViewManager::MaybeUnblockScriptedPreviewRPH() {
-  if (scripted_print_preview_rph_set_blocked_) {
-    scripted_print_preview_rph_->SetBlocked(false);
-    scripted_print_preview_rph_set_blocked_ = false;
-  }
+  scripted_print_preview_rph_block_.RunAndReset();
 }
 
 void PrintViewManager::SetPrintPreviewRenderFrameHost(

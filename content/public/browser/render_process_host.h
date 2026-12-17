@@ -436,9 +436,15 @@ class CONTENT_EXPORT RenderProcessHost : public IPC::Listener,
   // Returns the renderer channel.
   virtual IPC::ChannelProxy* GetChannel() = 0;
 
-  // Sets whether this render process is blocked. This means that input events
-  // should not be sent to it, nor other timely signs of life expected from it.
-  virtual void SetBlocked(bool blocked) = 0;
+  // Marks this render process as blocked until the returned handle is
+  // destroyed or run. While blocked, input events should not be sent to it,
+  // nor other timely signs of life expected from it. Multiple callers may hold
+  // overlapping handles; the process remains blocked while any handle is live.
+  // Must be called, and the returned handle destroyed or run, on
+  // `BrowserThread::UI`. Safe to release after `this` is destroyed or across
+  // renderer process exit/reuse (renderer process exit clears any outstanding
+  // block and invalidates prior handles so later release is a no-op).
+  [[nodiscard]] virtual base::ScopedClosureRunner CreateBlockedHandle() = 0;
   virtual bool IsBlocked() = 0;
 
   using BlockStateChangedCallbackList = base::RepeatingCallbackList<void(bool)>;

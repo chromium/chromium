@@ -37,6 +37,10 @@
 #include "content/public/browser/android/child_process_importance.h"
 #endif
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace blink {
 class StorageKey;
 }  // namespace blink
@@ -130,7 +134,7 @@ class MockRenderProcessHost : public RenderProcessHost {
   base::SafeRef<RenderProcessHost> GetSafeRef() const override;
   bool IsInitializedAndNotDead() override;
   bool IsDeletingSoon() override;
-  void SetBlocked(bool blocked) override;
+  base::ScopedClosureRunner CreateBlockedHandle() override;
   bool IsBlocked() override;
   base::CallbackListSubscription RegisterBlockStateChangedCallback(
       const BlockStateChangedCallback& cb) override;
@@ -350,6 +354,9 @@ class MockRenderProcessHost : public RenderProcessHost {
   int pending_views() const { return pending_view_count_; }
 
  private:
+  void DecrementBlockedCount();
+  void ResetBlockedState();
+
   // Stores IPC messages that would have been sent to the renderer.
   int bad_msg_count_;
   ChildProcessId id_;
@@ -396,6 +403,11 @@ class MockRenderProcessHost : public RenderProcessHost {
   // Returned by GetProcess(), which hands out references.
   const base::Process null_process_;
   const base::Process current_process_ = base::Process::Current();
+
+  size_t blocked_count_ = 0;
+  BlockStateChangedCallbackList blocked_state_changed_callback_list_;
+  base::WeakPtrFactory<MockRenderProcessHost> blocked_handle_weak_ptr_factory_{
+      this};
   base::WeakPtrFactory<MockRenderProcessHost> weak_ptr_factory_{this};
 };
 

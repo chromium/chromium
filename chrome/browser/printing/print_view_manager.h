@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/containers/queue.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/printing/print_view_manager_base.h"
@@ -206,8 +207,8 @@ class PrintViewManager : public PrintViewManagerBase,
   // Keeps track of the pending callback during scripted print preview.
   raw_ptr<content::RenderProcessHost> scripted_print_preview_rph_ = nullptr;
 
-  // True if `scripted_print_preview_rph_` needs to be unblocked.
-  bool scripted_print_preview_rph_set_blocked_ = false;
+  // Keeps the renderer process blocked while scripted print preview is active.
+  base::ScopedClosureRunner scripted_print_preview_rph_block_;
 
   // Indicates whether we're switching from print preview to system dialog. This
   // flag is true between PrintForSystemDialogNow() and PrintPreviewDone().

@@ -232,6 +232,10 @@
 #include "media/mojo/mojom/remoting.mojom-forward.h"
 #endif
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace blink {
 class AssociatedInterfaceRegistry;
 class DocumentPolicy;
@@ -4182,9 +4186,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
                            JavaScriptDialogCallback callback);
 
   // Callback function used to handle the dialog being closed. It will reset
-  // the state in the associated RenderFrameHostImpl and call the associated
-  // callback when done.
-  void JavaScriptDialogClosed(JavaScriptDialogCallback response_callback,
+  // `process_block` and call `response_callback` when done.
+  void JavaScriptDialogClosed(base::ScopedClosureRunner process_block,
+                              JavaScriptDialogCallback response_callback,
                               bool success,
                               const std::u16string& user_input);
 
