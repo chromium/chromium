@@ -66,11 +66,11 @@ inline void RecordDownstreamPayloadDropped(DownstreamPayloadDropReason reason) {
 }
 
 // Command variant of a downstream control payload delivered to
-// `ControlTransportHandler::OnMessage()`. Values 1-6 and 8-9 mirror the
-// `ControlCommand` proto oneof field numbers (value 7 is assigned on the
-// server), with `kUnspecified` used for unset, unrecognized, or unparsable
-// payloads. These values are persisted to logs. Entries should not be
-// renumbered and numeric values should never be reused.
+// `ControlTransportHandler::OnMessage()`. Values 1-9 mirror the
+// `ControlCommand` proto oneof field numbers, with `kUnspecified` used for
+// unset, unrecognized, or unparsable payloads. These values are persisted to
+// logs. Entries should not be renumbered and numeric values should never be
+// reused.
 //
 // LINT.IfChange(DownstreamControlCommand)
 enum class DownstreamControlCommand {
@@ -81,7 +81,7 @@ enum class DownstreamControlCommand {
   kStartSessionAck = 4,
   kResendUpstream = 5,
   kUpstreamUnavailable = 6,
-  // Value 7 is assigned on the server.
+  kDownstreamUnavailable = 7,
   kReconnectSession = 8,
   kReconnectSessionAck = 9,
   kMaxValue = kReconnectSessionAck,

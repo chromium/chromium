@@ -87,6 +87,12 @@ void ControlTransportHandler::OnMessage(PayloadType payload_type,
           DownstreamControlCommand::kUpstreamUnavailable);
       DLOG(WARNING) << "Ignoring unexpected downstream UpstreamUnavailable";
       break;
+    case browser_actuator::ControlCommand::kDownstreamUnavailable:
+      RecordDownstreamControlCommand(
+          DownstreamControlCommand::kDownstreamUnavailable);
+      // TODO(crbug.com/593540340): Request downstream replay on receipt.
+      DLOG(WARNING) << "Received DownstreamUnavailable; skipping";
+      break;
     case browser_actuator::ControlCommand::kReconnectSession: {
       RecordDownstreamControlCommand(
           DownstreamControlCommand::kReconnectSession);

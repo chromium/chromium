@@ -34,9 +34,12 @@ message ControlCommand {
     // Client-to-server notification that a requested upstream envelope is no
     // longer available in Chrome's replay buffer.
     UpstreamUnavailable upstream_unavailable = 6;
-    // Field 7 is assigned on the server.
-    // Server-to-client request asking an active Chrome session to reconnect
-    // its WatchSessions stream.
+    // Server-to-client tombstone sent in place of an undeliverable downstream
+    // message so the sequencer can advance.
+    DownstreamUnavailable downstream_unavailable = 7;
+    // Server-to-client request sent via FCM wake asking an active Chrome
+    // session to reconnect its WatchSessions stream without starting a new
+    // session.
     ReconnectSession reconnect_session = 8;
     // Client-to-server confirmation that an active Chrome session processed
     // ReconnectSession.
@@ -79,7 +82,13 @@ message ControlCommand {
     Reason reason = 1;
   }
 
-  // Asks an active Chrome session to reconnect its WatchSessions stream.
+  // Sent from the server to Chrome in place of a downstream message it could
+  // not deliver so the sequencer can advance. The original payloads are lost.
+  // TODO(crbug.com/593540340): Request downstream replay on receipt.
+  message DownstreamUnavailable {}
+
+  // Sent downstream via FCM wake to ask an active Chrome session to reconnect
+  // its WatchSessions stream without starting a new session.
   message ReconnectSession {}
 
   // Confirmation sent from Chrome to server that ReconnectSession was
